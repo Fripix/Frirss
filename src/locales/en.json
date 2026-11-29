@@ -683,6 +683,7 @@
         "translate": "Translate",
         "original": "Original",
         "share": "Share",
+        "instapaper": "Save to Instapaper",
         "focus": "Focus mode (full width)",
         "fontSize": "Text size (A− / A+)"
       }
@@ -1206,5 +1207,32 @@
     "regenerate": "Regenerate",
     "retranslate": "Retranslate",
     "separator": ", "
+  },
+  "instapaper": {
+    "save": "Save to Instapaper",
+    "saved": "Saved to Instapaper",
+    "openSettings": "Preferences",
+    "connected": "Instapaper is connected",
+    "connectedAs": "Connected to the Instapaper account {{username}}.",
+    "connectedNoName": "Connected to Instapaper.",
+    "privacy": "Only the FriRSS server talks to Instapaper, and it sends only the address and title of the articles you save. Nothing from Instapaper loads in your browser.",
+    "revokeHint": "Disconnect forgets the token in FriRSS. To revoke it at Instapaper too, open your application on instapaper.com and regenerate its token.",
+    "disconnect": "Disconnect",
+    "intro": "Adds a “Save to Instapaper” button to the reading pane. It needs a personal token, created once on your Instapaper account:",
+    "step1": "Open the application creation page (signed in to Instapaper):",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "Give it a title, for example “FriRSS”, tick the terms and submit. “Application URL” and “Callback URIs” can stay empty.",
+    "step3": "In “Your Apps”, open the application, click “Generate access token” and paste the token below.",
+    "tokenLabel": "Access token",
+    "connect": "Connect",
+    "connecting": "Checking…",
+    "errors": {
+      "tokenInvalid": "Instapaper refuses this token. Check it, or generate a new one.",
+      "notConnected": "Instapaper is no longer connected. Add your token in Preferences → Account.",
+      "rateLimited": "Too many saves at once. Try again in a moment.",
+      "rejected": "Instapaper did not accept this article.",
+      "forbidden": "Instapaper denies access to this application. Check it on instapaper.com.",
+      "unreachable": "Instapaper is not responding. Try again later."
+    }
   }
 }

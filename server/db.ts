@@ -123,6 +123,20 @@ if (!columnExists('servers', 'refresh_token')) {
   db.exec(`ALTER TABLE servers ADD COLUMN refresh_token TEXT`);
 }
 
+// Jeton personnel Instapaper d'un compte (bouton « Enregistrer sur
+// Instapaper »). Une table à part plutôt qu'une préférence : `GET
+// /api/preferences` renvoie TOUTES les préférences au navigateur, et ce jeton
+// ne doit jamais en sortir. Chiffré au repos comme `servers.freshrss_token`.
+// `username` n'est qu'un libellé d'affichage, relu à la connexion (`/me`).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS instapaper_accounts (
+    user_id  INTEGER PRIMARY KEY,
+    token    TEXT    NOT NULL,
+    username TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+`);
+
 // ── Default global settings ─────────────────────────────────────────
 const initSetting = db.prepare(`
   INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)

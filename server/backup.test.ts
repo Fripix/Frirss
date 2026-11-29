@@ -9,6 +9,7 @@ function wipe() {
   db.prepare('DELETE FROM sessions').run();
   db.prepare('DELETE FROM ai_user_keys').run();
   db.prepare('DELETE FROM ai_providers').run();
+  db.prepare('DELETE FROM instapaper_accounts').run();
   db.prepare('DELETE FROM preferences').run();
   db.prepare('DELETE FROM servers').run();
   db.prepare('DELETE FROM users').run();
@@ -155,6 +156,27 @@ describe('applyBackup', () => {
     const after = collectBackup();
     expect(after.ai_providers).toEqual(before.ai_providers);
     expect(after.ai_user_keys).toEqual(before.ai_user_keys);
+  });
+
+  it('emporte et restaure le jeton Instapaper, chiffré tel quel', () => {
+    db.prepare("INSERT INTO instapaper_accounts (user_id, token, username) VALUES (1, 'enc:v1:insta', 'alice@example.com')").run();
+    const before = collectBackup();
+    expect(before.instapaper_accounts).toEqual([{ user_id: 1, token: 'enc:v1:insta', username: 'alice@example.com' }]);
+
+    wipe();
+    applyBackup(before);
+
+    expect(collectBackup().instapaper_accounts).toEqual(before.instapaper_accounts);
+  });
+
+  it("restaure une sauvegarde d'avant Instapaper et efface les jetons présents", () => {
+    const ancienne = collectBackup() as Partial<ReturnType<typeof collectBackup>>;
+    delete ancienne.instapaper_accounts;
+    // Chiffré sous la clé qu'on remplace : il ne doit pas survivre à la restauration.
+    db.prepare("INSERT INTO instapaper_accounts (user_id, token) VALUES (1, 'enc:v1:vieux')").run();
+
+    expect(() => applyBackup(ancienne)).not.toThrow();
+    expect(db.prepare('SELECT COUNT(*) c FROM instapaper_accounts').get()).toMatchObject({ c: 0 });
   });
 
   it('restaure une sauvegarde antérieure aux résumés par IA, sans fournisseur', () => {

@@ -683,6 +683,7 @@
         "translate": "Übersetzen",
         "original": "Original",
         "share": "Teilen",
+        "instapaper": "Bei Instapaper speichern",
         "focus": "Fokusmodus (volle Breite)",
         "fontSize": "Textgröße (A− / A+)"
       }
@@ -1206,5 +1207,32 @@
     "regenerate": "Neu generieren",
     "retranslate": "Neu übersetzen",
     "separator": ", "
+  },
+  "instapaper": {
+    "save": "Bei Instapaper speichern",
+    "saved": "Bei Instapaper gespeichert",
+    "openSettings": "Einstellungen",
+    "connected": "Instapaper ist verbunden",
+    "connectedAs": "Verbunden mit dem Instapaper-Konto {{username}}.",
+    "connectedNoName": "Mit Instapaper verbunden.",
+    "privacy": "Nur der FriRSS-Server spricht mit Instapaper, und er sendet nur Adresse und Titel der Artikel, die Sie speichern. Nichts von Instapaper wird in Ihrem Browser geladen.",
+    "revokeHint": "Trennen vergisst das Token in FriRSS. Um es auch bei Instapaper zu widerrufen, öffnen Sie Ihre Anwendung auf instapaper.com und erzeugen Sie ihr Token neu.",
+    "disconnect": "Trennen",
+    "intro": "Fügt dem Lesebereich eine Schaltfläche „Bei Instapaper speichern“ hinzu. Dafür braucht es ein persönliches Token, das Sie einmalig in Ihrem Instapaper-Konto erstellen:",
+    "step1": "Öffnen Sie die Seite zum Erstellen einer Anwendung (bei Instapaper angemeldet):",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "Geben Sie ihr einen Titel, zum Beispiel „FriRSS“, akzeptieren Sie die Bedingungen und bestätigen Sie. „Application URL“ und „Callback URIs“ können leer bleiben.",
+    "step3": "Öffnen Sie unter „Your Apps“ die Anwendung, klicken Sie auf „Generate access token“ und fügen Sie das Token unten ein.",
+    "tokenLabel": "Zugriffstoken",
+    "connect": "Verbinden",
+    "connecting": "Wird geprüft…",
+    "errors": {
+      "tokenInvalid": "Instapaper lehnt dieses Token ab. Prüfen Sie es oder erzeugen Sie ein neues.",
+      "notConnected": "Instapaper ist nicht mehr verbunden. Fügen Sie Ihr Token unter Einstellungen → Konto hinzu.",
+      "rateLimited": "Zu viele Speicherungen auf einmal. Versuchen Sie es gleich noch einmal.",
+      "rejected": "Instapaper hat diesen Artikel nicht angenommen.",
+      "forbidden": "Instapaper verweigert dieser Anwendung den Zugriff. Prüfen Sie sie auf instapaper.com.",
+      "unreachable": "Instapaper antwortet nicht. Versuchen Sie es später noch einmal."
+    }
   }
 }

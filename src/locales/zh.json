@@ -683,6 +683,7 @@
         "translate": "翻译",
         "original": "原文",
         "share": "分享",
+        "instapaper": "保存到 Instapaper",
         "focus": "专注模式（全宽）",
         "fontSize": "文字大小（A− / A+）"
       }
@@ -1206,5 +1207,32 @@
     "regenerate": "重新生成",
     "retranslate": "重新翻译",
     "separator": "，"
+  },
+  "instapaper": {
+    "save": "保存到 Instapaper",
+    "saved": "已保存到 Instapaper",
+    "openSettings": "偏好设置",
+    "connected": "Instapaper 已连接",
+    "connectedAs": "已连接到 Instapaper 账户 {{username}}。",
+    "connectedNoName": "已连接到 Instapaper。",
+    "privacy": "只有 FriRSS 服务器与 Instapaper 通信，且只发送你保存的文章的地址和标题。你的浏览器不会加载任何来自 Instapaper 的内容。",
+    "revokeHint": "断开连接会让 FriRSS 忘记该令牌。若要在 Instapaper 上也撤销它，请在 instapaper.com 打开你的应用并重新生成令牌。",
+    "disconnect": "断开连接",
+    "intro": "在阅读窗格中添加“保存到 Instapaper”按钮。需要一个个人令牌，只需在你的 Instapaper 账户中创建一次：",
+    "step1": "打开创建应用的页面（需已登录 Instapaper）：",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "填写标题，例如“FriRSS”，勾选条款并提交。“Application URL”和“Callback URIs”可以留空。",
+    "step3": "在“Your Apps”中打开该应用，点击“Generate access token”，然后把令牌粘贴到下方。",
+    "tokenLabel": "访问令牌",
+    "connect": "连接",
+    "connecting": "正在验证…",
+    "errors": {
+      "tokenInvalid": "Instapaper 拒绝了此令牌。请检查，或生成新的令牌。",
+      "notConnected": "Instapaper 已不再连接。请在 偏好设置 → 账户 中添加你的令牌。",
+      "rateLimited": "一次保存太多。请稍后再试。",
+      "rejected": "Instapaper 未接受这篇文章。",
+      "forbidden": "Instapaper 拒绝此应用访问。请在 instapaper.com 上检查它。",
+      "unreachable": "Instapaper 没有响应。请稍后再试。"
+    }
   }
 }

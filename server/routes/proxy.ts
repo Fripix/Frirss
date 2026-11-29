@@ -190,7 +190,7 @@ router.use(requireAuth);
 // et la protection contournable en changeant d'URL. Une seule instance
 // partagée = un seul magasin, donc un seul seau : `FRIRSS_PROXY_RATE_LIMIT`
 // borne ce qu'un compte peut faire émettre au backend par `/api/proxy`,
-// `/api/extract`, `/api/ai` et la relève (`POST /api/servers/:id/actualize`,
+// `/api/extract`, `/api/ai`, `/api/instapaper` et la relève (`POST /api/servers/:id/actualize`,
 // qui y échappait jusqu'en 1.8.0 ; le test du jeton maître passe par elle).
 // Les appels sortants du SSO n'y sont pas : le retour du fournisseur est
 // anonyme et a sa propre limite, par adresse (`/api/auth/oidc/callback`).

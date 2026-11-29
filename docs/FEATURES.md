@@ -6657,6 +6657,58 @@ Vignette cliquable (façade) au lieu d'un `<iframe>` chargé d'emblée.
   16:9. Sans effet visible (la CSS fixe les deux dimensions), mais un mécanisme
   prévu pour les images d'un flux n'a rien à faire sur notre propre balisage.
 
+### Enregistrer sur Instapaper
+Bouton « Enregistrer sur Instapaper » dans le volet de lecture (barre desktop,
+juste après « Partager », et feuille « … » au doigt), plus sa commande de
+palette. Il n'existe que pour un compte qui a branché son **jeton personnel**
+dans Préférences → Compte → Instapaper (discussion #36, cycle 1.11.1).
+
+- **Où** : `server/instapaper.ts` (appels, stockage), `server/routes/instapaper.ts`,
+  `src/stores/instapaperStore.ts`, `src/components/Preferences/InstapaperSection.tsx`,
+  `src/lib/instapaperErrors.ts`, bouton dans `ReadingPane.tsx`
+  (`saveArticleToInstapaper`), registre `toolbarItems.ts` (`instapaper`).
+- **Routes** : `GET /api/instapaper` (état : `connected`, `username`, jamais le
+  jeton), `PUT /api/instapaper` (`{ token }`, vérifié par `GET /me` chez
+  Instapaper AVANT d'être gardé), `DELETE /api/instapaper` (oublie le jeton),
+  `POST /api/instapaper/save` (`{ url, title }`, `http(s)` seulement, ≤ 2 048
+  caractères ; titre ≤ 500). Même seau que le proxy (`FRIRSS_PROXY_RATE_LIMIT`).
+- **Tout passe par le serveur** : le navigateur ne parle qu'à FriRSS, la CSP
+  (`connect-src 'self'`) l'interdirait de toute façon. Instapaper reçoit
+  l'adresse et le titre de l'article, et l'IP du serveur ; rien d'autre. Le
+  site d'Instapaper charge Google Tag Manager et Sentry : aucun lien ni script
+  de leur site dans FriRSS, en dehors du lien de la page de création
+  d'application dans les Préférences (onglet séparé, geste de l'utilisateur).
+- **Hôte figé** (`INSTAPAPER_API`, `https://www.instapaper.com/api/2`), et
+  `redirect: 'error'` : une 3xx n'emmène pas l'en-tête `Authorization` ailleurs.
+  Délai de 10 s.
+- **Le jeton, jamais le mot de passe** : les conditions de l'API interdisent de
+  stocker le mot de passe (la Simple API v1 est donc exclue), et un jeton se
+  révoque sur instapaper.com. L'utilisateur crée une application « Owner Only »
+  sur son propre compte (un titre suffit) puis « Generate access token » :
+  aucun identifiant d'application FriRSS n'est publié dans le dépôt (Instapaper
+  coupe les clés publiées). La connexion OAuth 2 « en un bouton » est
+  impossible en auto-hébergé (adresse de retour publique fixe et revue humaine).
+- **Stockage** : table `instapaper_accounts` (`user_id`, `token` chiffré comme
+  `servers.freshrss_token`, `username` pour l'affichage), à part des
+  préférences parce que `GET /api/preferences` renvoie tout au navigateur.
+  Supprimée avec le compte (`ON DELETE CASCADE`), emportée par la sauvegarde
+  (table optionnelle, comme `ai_user_keys`).
+- **Erreurs** : `token_invalid` (422), `rate_limited` (429), `rejected` (422,
+  Instapaper refuse l'article, site exclu par exemple), `forbidden` (403,
+  application suspendue), `unreachable` (502), `not_connected` (409),
+  `invalid_url` (400). **Jamais 401** : l'intercepteur du client lirait un 401
+  comme une session FriRSS morte. Le bandeau d'erreur propose « Préférences »
+  quand le remède est d'y reconnecter le jeton.
+- **Piège — un clic, un article** : les conditions de l'API interdisent tout
+  ajout automatique (depuis un flux, une règle). Ne pas brancher ce bouton sur
+  un automatisme ni ajouter de route par lot.
+- **Piège — pas le logo d'Instapaper** : leurs conditions interdisent de
+  laisser croire à un partenariat. Icône générique (boîte de réception).
+- **Textes** : famille `instapaper` dans les dix locales, libellé de barre
+  `preferences.toolbars.items.instapaper`.
+- **Tests** : `server/test/instapaper.test.ts` (routes, chiffrement, jeton jamais
+  rendu, cascade), `server/backup.test.ts` (aller-retour du jeton).
+
 ---
 
 ## Abonnements
@@ -9818,7 +9870,8 @@ comptes et mots de passe (hachages bcrypt), serveurs avec leur jeton FreshRSS et
 leur jeton maître, la **clé qui déchiffre ces jetons**, le secret JWT, le secret
 client OIDC, toutes les préférences et tous les réglages d'instance, les
 **fournisseurs IA et les clés personnelles** (`ai_providers`, `ai_user_keys`,
-chiffrées telles qu'en base : la clé d'instance part avec elles). Restaurée,
+chiffrées telles qu'en base : la clé d'instance part avec elles), et les jetons
+Instapaper (`instapaper_accounts`, chiffrés de même). Restaurée,
 l'instance est celle qu'on avait.
 
 - **Une restauration lit jusqu'à 64 Mio** (`MAX_BACKUP_BYTES`, et un bloc
@@ -10287,6 +10340,10 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 | POST | `/api/ai/summary` | Résumer un article |
 | POST | `/api/ai/translate` | Traduire un lot de segments (résumé ou article ; 1 à 1 000 segments non vides, ≤ 200 000 octets) ; `cacheOnly` = relire le cache sans appel (404 `not_cached`) |
 | PUT | `/api/ai/keys/:providerId` | Clé personnelle (enregistrer ou effacer) |
+| GET | `/api/instapaper` | État de la connexion Instapaper (jamais le jeton) |
+| PUT | `/api/instapaper` | Brancher un jeton Instapaper, vérifié avant d'être gardé |
+| DELETE | `/api/instapaper` | Oublier le jeton Instapaper |
+| POST | `/api/instapaper/save` | Enregistrer un article sur Instapaper (`url`, `title`) |
 | GET | `/api/admin/ai/providers` | Lister fournisseurs et réglages IA |
 | POST | `/api/admin/ai/providers` | Créer un fournisseur |
 | PUT | `/api/admin/ai/providers/order` | Réordonner les fournisseurs |
@@ -10353,7 +10410,8 @@ Chaque famille correspond à une zone de l'interface :
 `app` · `sidebar` · `addFeed` · `articleList` · `articleRow` · `swipe` ·
 `emptyState` · `readingPane` · `preferences` · `login` · `admin` · `servers` ·
 `dates` · `time` · `viewMode` · `connection` · `update` ·
-`refresh` · `saved` · `backup` · `toast` · `palette` · `ai` · `dialog`
+`refresh` · `saved` · `backup` · `toast` · `palette` · `ai` · `dialog` ·
+`instapaper`
 
 ---
 

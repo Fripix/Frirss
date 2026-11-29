@@ -18,6 +18,11 @@ export interface BackupPayload {
    */
   ai_providers?: Row[];
   ai_user_keys?: Row[];
+  /**
+   * Jetons Instapaper, chiffrés comme les clés IA. Optionnels pour la même
+   * raison : une sauvegarde d'avant le bouton Instapaper n'en porte pas.
+   */
+  instapaper_accounts?: Row[];
   environment: Record<string, string>;
 }
 
@@ -77,6 +82,7 @@ export function collectBackup(): BackupPayload {
     settings: db.prepare('SELECT * FROM settings ORDER BY key').all() as Row[],
     ai_providers: db.prepare('SELECT * FROM ai_providers ORDER BY id').all() as Row[],
     ai_user_keys: db.prepare('SELECT * FROM ai_user_keys ORDER BY user_id, provider_id').all() as Row[],
+    instapaper_accounts: db.prepare('SELECT * FROM instapaper_accounts ORDER BY user_id').all() as Row[],
     environment: collectEnvironment(),
   };
 }
@@ -102,7 +108,7 @@ export function summarizeBackup(payload: unknown): {
 
 const TABLES = ['users', 'servers', 'preferences', 'settings'] as const;
 /** Tables arrivées après le format : absentes d'une sauvegarde ancienne, jamais mal formées. */
-const OPTIONAL_TABLES = ['ai_providers', 'ai_user_keys'] as const;
+const OPTIONAL_TABLES = ['ai_providers', 'ai_user_keys', 'instapaper_accounts'] as const;
 
 /**
  * Réglages sans lesquels l'instance restaurée serait irrécupérable :
@@ -203,6 +209,8 @@ export function applyBackup(payload: unknown): void {
     // leurs clés admin sont chiffrées sous la clé qu'on s'apprête à remplacer.
     db.prepare('DELETE FROM ai_user_keys').run();
     db.prepare('DELETE FROM ai_providers').run();
+    // Même raison : jetons chiffrés sous la clé qu'on s'apprête à remplacer.
+    db.prepare('DELETE FROM instapaper_accounts').run();
     db.prepare('DELETE FROM preferences').run();
     db.prepare('DELETE FROM servers').run();
     db.prepare('DELETE FROM users').run();
@@ -215,6 +223,7 @@ export function applyBackup(payload: unknown): void {
     insertRows('settings', p.settings);
     insertRows('ai_providers', p.ai_providers ?? []);
     insertRows('ai_user_keys', p.ai_user_keys ?? []);
+    insertRows('instapaper_accounts', p.instapaper_accounts ?? []);
     // Sur l'état réel, pas sur sa représentation : une valeur que la base
     // convertit autrement que prévu ne doit pas laisser l'instance sans admin
     // capable de se connecter. Lever ici annule toute la transaction.

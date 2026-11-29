@@ -34,6 +34,7 @@ FriRSS holds the credentials to your FreshRSS server, so a few things are not op
 - **Registration is closed by default.** Only the very first account — the administrator — can be created without someone opening sign-ups in *Preferences → Administration*.
 - Proxied requests are **rate-limited per user** (`FRIRSS_PROXY_RATE_LIMIT`), so an account cannot turn the backend into an open relay, and each one is bounded in time. Behind a reverse proxy, the login limit counts each client separately, and changing your password is limited per account.
 - Article and feed links that are not `http`/`https` are never opened nor turned into links.
+- The optional Instapaper token is encrypted at rest like FreshRSS tokens and only ever sent to `www.instapaper.com` (see below).
 - JWT verification is pinned to HS256, and the runtime image ships neither npm nor its dependency tree — nothing there is executed, and it was the source of most reported CVEs.
 
 Dependency and image scans run on every push and can be launched by hand; the current state is in [GitHub Actions](https://github.com/Fripix/Frirss/actions/workflows/security.yml).
@@ -182,6 +183,29 @@ What the exemption costs is the same as for the issuer: an attacker holding an
 send it a JSON POST and read back a short error detail (the test button
 returns it). That is a limited probe, and a minor one next to what an admin
 account already grants.
+
+### Save to Instapaper: a fixed host, a personal token
+
+The "Save to Instapaper" button (off until a user connects a token in
+*Preferences → Account*) is the one outbound call a regular user can trigger
+towards a third-party service. The backend calls `https://www.instapaper.com/api/2`
+and nothing else: the host is a constant in the code, no request field picks it,
+and redirects are refused, so the token in the `Authorization` header never
+follows a 3xx elsewhere. Calls share the per-user `FRIRSS_PROXY_RATE_LIMIT`
+bucket and time out after 10 seconds.
+
+What Instapaper receives: the address and title of the article the user saves,
+the token, and the server's IP address. The browser never talks to Instapaper
+(the CSP `connect-src 'self'` would forbid it anyway), so none of the trackers on
+instapaper.com run inside FriRSS.
+
+The token is a personal access token from an "Owner Only" application the user
+creates on their own Instapaper account; FriRSS ships no Instapaper application
+key. It is checked against Instapaper before it is stored, encrypted at rest
+with the instance key like FreshRSS tokens, never returned by any route, deleted
+with the account, and carried by the encrypted backup. As with AI keys, an app
+admin can decrypt it from a backup. Disconnecting forgets it in FriRSS; revoking
+it is done on instapaper.com, where regenerating the token invalidates the old one.
 
 ### The anti-SSRF guard does not pin the resolved address
 

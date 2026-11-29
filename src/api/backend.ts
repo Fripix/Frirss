@@ -344,6 +344,41 @@ export async function updateAiSettings(settings: Partial<AiAdminSettings>): Prom
   await backend.put('/admin/ai/settings', settings);
 }
 
+// ── Instapaper ───────────────────────────────────────────────────────
+// Le jeton ne fait que l'aller (connexion) : le serveur ne le renvoie jamais.
+
+export interface InstapaperStatus { connected: boolean; username: string | null }
+
+export async function getInstapaper(): Promise<InstapaperStatus> {
+  const { data } = await backend.get<InstapaperStatus>('/instapaper');
+  return data;
+}
+
+/** Vérifié auprès d'Instapaper avant d'être gardé : un jeton faux rend 422 `token_invalid`. */
+export async function connectInstapaper(token: string): Promise<InstapaperStatus> {
+  const { data } = await backend.put<InstapaperStatus>('/instapaper', { token });
+  return data;
+}
+
+export async function disconnectInstapaper(): Promise<InstapaperStatus> {
+  const { data } = await backend.delete<InstapaperStatus>('/instapaper');
+  return data;
+}
+
+export async function saveToInstapaper(url: string, title: string): Promise<void> {
+  await backend.post('/instapaper/save', { url, title });
+}
+
+/** Code d'erreur d'un appel Instapaper (`token_invalid`, `rate_limited`…), `null` si inconnu. */
+export function instapaperErrorCode(err: unknown): string | null {
+  const response = (err as { response?: { status?: number; data?: { error?: unknown } } })?.response;
+  // Le plafond de FriRSS lui-même (`FRIRSS_PROXY_RATE_LIMIT`) répond 429 avec
+  // une phrase, pas un code : pour l'utilisateur, c'est le même « trop vite ».
+  if (response?.status === 429) return 'rate_limited';
+  const code = response?.data?.error;
+  return typeof code === 'string' ? code : null;
+}
+
 // ── Sauvegarde & restauration ────────────────────────────────────────
 
 /**

@@ -15,3 +15,18 @@ la release publiée.
 > Pour la 1.4.12, le menu du clic droit passé aux icônes et groupes, et le
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
+
+## Ajouté
+
+- **Enregistrer sur Instapaper** (discussion #36). Bouton « Enregistrer sur
+  Instapaper » dans le volet de lecture (après « Partager », dans la feuille
+  « … » au doigt, et dans la palette de commandes), masquable comme les autres
+  dans Mise en page. Il n'apparaît que pour un compte qui a branché son jeton
+  personnel dans Préférences → Compte → Instapaper : on crée une application
+  sur son compte Instapaper (un titre suffit), on clique « Generate access
+  token », on colle le jeton. Le jeton est vérifié avant d'être gardé, chiffré
+  en base, jamais renvoyé au navigateur ; « Déconnecter » l'oublie. Seul le
+  serveur parle à Instapaper, et ne lui envoie que l'adresse et le titre de
+  l'article : rien d'Instapaper ne se charge dans le navigateur. La sauvegarde
+  emporte le jeton. Chaînes ajoutées : famille `instapaper.*`,
+  `preferences.toolbars.items.instapaper`.

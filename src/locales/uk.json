@@ -713,6 +713,7 @@
         "translate": "Перекласти",
         "original": "Оригінал",
         "share": "Поділитися",
+        "instapaper": "Зберегти в Instapaper",
         "focus": "Режим фокусування (на всю ширину)",
         "fontSize": "Розмір тексту (A− / A+)"
       }
@@ -1264,5 +1265,32 @@
     "regenerate": "Згенерувати знову",
     "retranslate": "Перекласти знову",
     "separator": ", "
+  },
+  "instapaper": {
+    "save": "Зберегти в Instapaper",
+    "saved": "Збережено в Instapaper",
+    "openSettings": "Налаштування",
+    "connected": "Instapaper підключено",
+    "connectedAs": "Підключено до облікового запису Instapaper {{username}}.",
+    "connectedNoName": "Підключено до Instapaper.",
+    "privacy": "З Instapaper спілкується лише сервер FriRSS, і він надсилає тільки адресу й заголовок статей, які ви зберігаєте. Нічого від Instapaper не завантажується у ваш браузер.",
+    "revokeHint": "Відключення видаляє токен із FriRSS. Щоб відкликати його і в Instapaper, відкрийте свій застосунок на instapaper.com і згенеруйте токен заново.",
+    "disconnect": "Відключити",
+    "intro": "Додає кнопку «Зберегти в Instapaper» до панелі читання. Потрібен особистий токен, який створюється один раз у вашому обліковому записі Instapaper:",
+    "step1": "Відкрийте сторінку створення застосунку (увійшовши в Instapaper):",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "Дайте йому назву, наприклад «FriRSS», прийміть умови й підтвердьте. Поля «Application URL» і «Callback URIs» можна залишити порожніми.",
+    "step3": "У «Your Apps» відкрийте застосунок, натисніть «Generate access token» і вставте токен нижче.",
+    "tokenLabel": "Токен доступу",
+    "connect": "Підключити",
+    "connecting": "Перевірка…",
+    "errors": {
+      "tokenInvalid": "Instapaper відхиляє цей токен. Перевірте його або згенеруйте новий.",
+      "notConnected": "Instapaper більше не підключено. Додайте токен у Налаштування → Обліковий запис.",
+      "rateLimited": "Забагато збережень одночасно. Спробуйте ще раз за мить.",
+      "rejected": "Instapaper не прийняв цю статтю.",
+      "forbidden": "Instapaper забороняє доступ цьому застосунку. Перевірте його на instapaper.com.",
+      "unreachable": "Instapaper не відповідає. Спробуйте пізніше."
+    }
   }
 }

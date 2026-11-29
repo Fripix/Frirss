@@ -683,6 +683,7 @@
         "translate": "Vertalen",
         "original": "Origineel",
         "share": "Delen",
+        "instapaper": "Opslaan in Instapaper",
         "focus": "Focusmodus (volledige breedte)",
         "fontSize": "Tekstgrootte (A− / A+)"
       }
@@ -1206,5 +1207,32 @@
     "regenerate": "Opnieuw genereren",
     "retranslate": "Opnieuw vertalen",
     "separator": ", "
+  },
+  "instapaper": {
+    "save": "Opslaan in Instapaper",
+    "saved": "Opgeslagen in Instapaper",
+    "openSettings": "Voorkeuren",
+    "connected": "Instapaper is verbonden",
+    "connectedAs": "Verbonden met het Instapaper-account {{username}}.",
+    "connectedNoName": "Verbonden met Instapaper.",
+    "privacy": "Alleen de FriRSS-server praat met Instapaper, en die stuurt alleen het adres en de titel van de artikelen die u opslaat. Er wordt niets van Instapaper in uw browser geladen.",
+    "revokeHint": "Verbreken vergeet het token in FriRSS. Om het ook bij Instapaper in te trekken, opent u uw applicatie op instapaper.com en genereert u het token opnieuw.",
+    "disconnect": "Verbreken",
+    "intro": "Voegt een knop ‘Opslaan in Instapaper’ toe aan het leespaneel. Daarvoor is een persoonlijk token nodig, dat u één keer in uw Instapaper-account aanmaakt:",
+    "step1": "Open de pagina om een applicatie aan te maken (ingelogd bij Instapaper):",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "Geef haar een titel, bijvoorbeeld ‘FriRSS’, vink de voorwaarden aan en bevestig. ‘Application URL’ en ‘Callback URIs’ mogen leeg blijven.",
+    "step3": "Open onder ‘Your Apps’ de applicatie, klik op ‘Generate access token’ en plak het token hieronder.",
+    "tokenLabel": "Toegangstoken",
+    "connect": "Verbinden",
+    "connecting": "Controleren…",
+    "errors": {
+      "tokenInvalid": "Instapaper weigert dit token. Controleer het of genereer een nieuw.",
+      "notConnected": "Instapaper is niet meer verbonden. Voeg uw token toe in Voorkeuren → Account.",
+      "rateLimited": "Te veel opslagen tegelijk. Probeer het zo opnieuw.",
+      "rejected": "Instapaper heeft dit artikel niet geaccepteerd.",
+      "forbidden": "Instapaper weigert deze applicatie de toegang. Controleer haar op instapaper.com.",
+      "unreachable": "Instapaper reageert niet. Probeer het later opnieuw."
+    }
   }
 }

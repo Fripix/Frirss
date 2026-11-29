@@ -34,7 +34,9 @@ import AiSummary, { type AiSummaryProps } from './AiSummary';
 import { fillSwipeGhost, removeSwipeGhost, type GhostAi } from './swipeGhost';
 import { expandOnFirstSummary } from './aiPanelExpand';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
-import { requestAiSummary, requestAiTranslation, type AiSummaryResult, type AiProviderView } from '../../api/backend';
+import { requestAiSummary, requestAiTranslation, saveToInstapaper, instapaperErrorCode, type AiSummaryResult, type AiProviderView } from '../../api/backend';
+import { useInstapaperStore, instapaperConnected } from '../../stores/instapaperStore';
+import { instapaperErrorKey } from '../../lib/instapaperErrors';
 import { useAuthStore } from '../../stores/authStore';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { stripMediaForSummary, fitSummaryPayload } from '../../lib/aiPayload';
@@ -202,6 +204,38 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       pushToast(t('toast.copyFailed'), { tone: 'error' });
     }
   }, [pushToast, t]);
+
+  // « Enregistrer sur Instapaper » : seulement si le compte a branché son jeton
+  // (Préférences → Compte). Le serveur fait l'appel ; le navigateur ne parle
+  // qu'à FriRSS. Une adresse `http(s)` seulement, comme « Original ».
+  const instapaperOn = useInstapaperStore(instapaperConnected);
+  const openPreferencesFromPane = useThemeStore((s) => s.openPreferences);
+  // L'article en cours d'envoi : un second clic pendant l'appel ne repart pas.
+  const [instapaperSaving, setInstapaperSaving] = useState<string | null>(null);
+  const instapaperSavingRef = useRef<string | null>(null);
+  const saveArticleToInstapaper = useCallback(async (article: Article) => {
+    const url = safeHref(article.url);
+    if (!url || instapaperSavingRef.current) return;
+    instapaperSavingRef.current = article.id;
+    setInstapaperSaving(article.id);
+    try {
+      // Le titre brut, pas « Sans titre » : vide, Instapaper le devine lui-même.
+      await saveToInstapaper(url, article.title ?? '');
+      pushToast(t('instapaper.saved'));
+    } catch (err) {
+      const code = instapaperErrorCode(err);
+      const fixInPrefs = code === 'token_invalid' || code === 'not_connected' || code === 'forbidden';
+      pushToast(t(instapaperErrorKey(code)), {
+        tone: 'error',
+        ...(fixInPrefs ? { action: { label: t('instapaper.openSettings'), run: () => openPreferencesFromPane('account') } } : {}),
+      });
+      // Jeton oublié ailleurs (autre appareil) : l'état local suit le serveur.
+      if (code === 'not_connected') void useInstapaperStore.getState().load();
+    } finally {
+      instapaperSavingRef.current = null;
+      setInstapaperSaving(null);
+    }
+  }, [pushToast, t, openPreferencesFromPane]);
 
   // Full content extraction state
   const [extractedContent, setExtractedContent] = useState<ExtractedContent | null>(null);
@@ -1369,10 +1403,11 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const showTranslateBtn = aiUsable && shown('translate');
   const showOriginalBtn = !!safeHref(selectedArticle?.url) && shown('original');
   const showShareBtn = !!selectedArticle?.url && shown('share');
+  const showInstapaperBtn = instapaperOn && !!safeHref(selectedArticle?.url) && shown('instapaper');
   const showFocusBtn = shown('focus');
   const showFontBtn = shown('fontSize');
   const markGroup = showReadBtn || showStarBtn || showReadLaterBtn;
-  const toolGroup = showFullBtn || showSummarizeBtn || showTranslateBtn || showOriginalBtn || showShareBtn;
+  const toolGroup = showFullBtn || showSummarizeBtn || showTranslateBtn || showOriginalBtn || showShareBtn || showInstapaperBtn;
   const [, sepLabels, sepTools] = separatorsBefore([markGroup, showLabelsBtn, toolGroup]);
   const readingBarEmpty = !showBackBtn && !markGroup && !showLabelsBtn && !toolGroup && !showFocusBtn && !showFontBtn;
   // ☰ de secours (L-10, relecture 1.9.0). En 2 colonnes et en grille,
@@ -1418,6 +1453,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     if (showTranslatedBody) offers.push({ command: 'showSource', item: 'translate', label: t('ai.showSource') });
     if (safeHref(a.url)) offers.push({ command: 'original', item: 'original', label: t('preferences.shortcuts.openOriginal') });
     if (a.url) offers.push({ command: 'share', item: 'share', label: canNativeShare ? t('readingPane.share') : t('readingPane.copyLink') });
+    if (instapaperOn && safeHref(a.url) && online && !instapaperSaving) offers.push({ command: 'instapaper', item: 'instapaper', label: t('instapaper.save') });
     if (fontVal > fontMin) offers.push({ command: 'fontDown', item: 'fontSize', label: t('sidebar.reduceText') });
     if (fontVal < fontMax) offers.push({ command: 'fontUp', item: 'fontSize', label: t('sidebar.enlargeText') });
     return offers;
@@ -1438,6 +1474,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     // La même ouverture que la touche O (`openExternal`, REG-027), pas une copie.
     else if (command === 'original') openExternal(a.url);
     else if (command === 'share') void shareArticle(a);
+    else if (command === 'instapaper') void saveArticleToInstapaper(a);
     else if (command === 'fontDown') decFont();
     else if (command === 'fontUp') incFont();
   });
@@ -1451,6 +1488,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     // (Retour seul visible et passage en 2 colonnes, article sans URL…) :
     // sans ceci, la nouvelle barre ne recevait jamais son repli.
     readingBarEmpty, showBack, showSidebarRescue,
+    // Le bouton Instapaper apparaît quand le compte branche son jeton.
+    showInstapaperBtn,
   ]);
 
   if (!selectedArticle) {
@@ -1855,6 +1894,24 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
             </svg>
             <span className="toolbar-label toolbar-label-secondary">{canNativeShare ? t('readingPane.share') : t('readingPane.copyLink')}</span>
+          </button>
+        )}
+
+        {/* Enregistrer sur Instapaper : icône générique, pas le logo
+            d'Instapaper (leurs conditions interdisent de laisser croire à un
+            partenariat). */}
+        {showInstapaperBtn && (
+          <button
+            onClick={() => saveArticleToInstapaper(article)}
+            disabled={!online || instapaperSaving === article.id}
+            aria-busy={instapaperSaving === article.id}
+            className="action-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-default"
+            style={{ color: 'var(--reading-meta)', border: '1.5px solid transparent' }}
+            title={t('instapaper.save')}
+            aria-label={t('instapaper.save')}
+          >
+            <InstapaperIcon className="w-4 h-4" strokeWidth={1.5} />
+            <span className="toolbar-label toolbar-label-secondary">{t('instapaper.save')}</span>
           </button>
         )}
 
@@ -2415,6 +2472,17 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                 <span className="font-medium">{canNativeShare ? t('readingPane.share') : t('readingPane.copyLink')}</span>
               </button>
             )}
+            {instapaperOn && safeHref(article.url) && (
+              <button
+                onClick={() => { setReadSettingsOpen(false); void saveArticleToInstapaper(article); }}
+                disabled={!online || instapaperSaving === article.id}
+                className="sheet-row w-full flex items-center gap-3 px-4 py-3 text-left disabled:cursor-default disabled:opacity-40"
+                style={{ color: 'var(--reading-text)', borderTop: '1px solid var(--panel-border)' }}
+              >
+                <InstapaperIcon className="w-5 h-5 flex-shrink-0" strokeWidth={1.6} />
+                <span className="font-medium">{t('instapaper.save')}</span>
+              </button>
+            )}
             {/* Au doigt, une infobulle ne se voit pas : « Rien à traduire » est
                 écrit sous la rangée, qui garde son libellé pour nom accessible. */}
             {aiUsable && (['to', 'with'] as const).map((which) => (
@@ -2496,6 +2564,15 @@ function SummarizeIcon({ className, strokeWidth = 1.5 }: { className: string; st
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={strokeWidth} aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+    </svg>
+  );
+}
+
+/** Flèche vers une boîte de réception, pour « Enregistrer sur Instapaper » (pas leur logo). */
+function InstapaperIcon({ className, strokeWidth = 1.5 }: { className: string; strokeWidth?: number }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={strokeWidth} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 3.75H6.912a2.25 2.25 0 00-2.15 1.588L2.35 13.177a2.25 2.25 0 00-.1.661V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 00-2.15-1.588H15M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859M12 3v8.25m0 0l-3-3m3 3l3-3" />
     </svg>
   );
 }

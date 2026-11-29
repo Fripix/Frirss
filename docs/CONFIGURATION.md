@@ -45,7 +45,7 @@ Rarely needed: the defaults suit a home instance.
 | Variable | Description | Default |
 |---|---|---|
 | `FRIRSS_REFRESH_MAX_FEEDS` | Number of feeds to refresh per button press (non-integer or < 1 → default) | `1000` |
-| `FRIRSS_PROXY_RATE_LIMIT` | Proxied, article-extraction and AI requests allowed per user per minute — one shared budget (`0` disables; non-integer or negative → default) | `600` |
+| `FRIRSS_PROXY_RATE_LIMIT` | Proxied, article-extraction, AI and Instapaper requests allowed per user per minute — one shared budget (`0` disables; non-integer or negative → default) | `600` |
 | `FRIRSS_DATA_DIR` | SQLite database directory | `/app/data` |
 
 <details>
@@ -76,3 +76,20 @@ Rarely needed: the defaults suit a home instance.
 </details>
 
 Single sign-on is configured at runtime in *Preferences → Administration* (issuer, client ID, client secret).
+
+## Save to Instapaper
+
+Each user can add a **Save to Instapaper** button to the reading pane. It is set
+up per account, in the app, with a personal token from Instapaper; there is
+nothing for the operator to configure.
+
+1. Signed in to Instapaper, open <https://www.instapaper.com/developers/applications/create>.
+2. Give the application a title (for example "FriRSS"), fill in the contact email if asked, tick the API terms and submit. *Application URL* and *Callback URIs* can stay empty: the application stays in "Owner Only" mode, which is all a personal token needs.
+3. In *Your Apps*, open the application and click **Generate access token**. The token is shown once.
+4. In FriRSS, paste it in *Preferences → Account → Instapaper* and click **Connect**.
+
+The button then appears next to *Share* (desktop toolbar, the "…" sheet on touch screens, and the command palette). It can be hidden in *Preferences → Layout* like the other buttons.
+
+What leaves the instance: only the FriRSS **server** talks to `www.instapaper.com`, and it sends the address and title of the article you save. Nothing from Instapaper loads in your browser. The token is checked before it is stored, encrypted in the database, and never sent back to the browser.
+
+To stop: **Disconnect** forgets the token in FriRSS. To revoke it on Instapaper's side too, open the application in *Your Apps* and regenerate (or revoke) its token.

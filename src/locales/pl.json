@@ -713,6 +713,7 @@
         "translate": "Przetłumacz",
         "original": "Oryginał",
         "share": "Udostępnij",
+        "instapaper": "Zapisz w Instapaper",
         "focus": "Tryb skupienia (pełna szerokość)",
         "fontSize": "Rozmiar tekstu (A− / A+)"
       }
@@ -1264,5 +1265,32 @@
     "regenerate": "Wygeneruj ponownie",
     "retranslate": "Przetłumacz ponownie",
     "separator": ", "
+  },
+  "instapaper": {
+    "save": "Zapisz w Instapaper",
+    "saved": "Zapisano w Instapaper",
+    "openSettings": "Preferencje",
+    "connected": "Instapaper jest połączony",
+    "connectedAs": "Połączono z kontem Instapaper {{username}}.",
+    "connectedNoName": "Połączono z Instapaper.",
+    "privacy": "Z Instapaper rozmawia tylko serwer FriRSS i wysyła mu wyłącznie adres i tytuł zapisywanych artykułów. Nic z Instapaper nie ładuje się w Twojej przeglądarce.",
+    "revokeHint": "Rozłączenie usuwa token z FriRSS. Aby unieważnić go także w Instapaper, otwórz swoją aplikację na instapaper.com i wygeneruj jej token ponownie.",
+    "disconnect": "Rozłącz",
+    "intro": "Dodaje przycisk „Zapisz w Instapaper” do panelu czytania. Potrzebny jest osobisty token, tworzony raz na Twoim koncie Instapaper:",
+    "step1": "Otwórz stronę tworzenia aplikacji (zalogowany w Instapaper):",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "Nadaj jej tytuł, na przykład „FriRSS”, zaakceptuj warunki i zatwierdź. Pola „Application URL” i „Callback URIs” mogą zostać puste.",
+    "step3": "W „Your Apps” otwórz aplikację, kliknij „Generate access token” i wklej token poniżej.",
+    "tokenLabel": "Token dostępu",
+    "connect": "Połącz",
+    "connecting": "Sprawdzanie…",
+    "errors": {
+      "tokenInvalid": "Instapaper odrzuca ten token. Sprawdź go lub wygeneruj nowy.",
+      "notConnected": "Instapaper nie jest już połączony. Dodaj token w Preferencje → Konto.",
+      "rateLimited": "Zbyt wiele zapisów naraz. Spróbuj ponownie za chwilę.",
+      "rejected": "Instapaper nie przyjął tego artykułu.",
+      "forbidden": "Instapaper odmawia dostępu tej aplikacji. Sprawdź ją na instapaper.com.",
+      "unreachable": "Instapaper nie odpowiada. Spróbuj później."
+    }
   }
 }

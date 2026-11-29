@@ -683,6 +683,7 @@
         "translate": "Traduci",
         "original": "Originale",
         "share": "Condividi",
+        "instapaper": "Salva su Instapaper",
         "focus": "Modalità Focus (larghezza piena)",
         "fontSize": "Dimensione del testo (A− / A+)"
       }
@@ -1206,5 +1207,32 @@
     "regenerate": "Rigenera",
     "retranslate": "Ritraduci",
     "separator": ", "
+  },
+  "instapaper": {
+    "save": "Salva su Instapaper",
+    "saved": "Salvato su Instapaper",
+    "openSettings": "Preferenze",
+    "connected": "Instapaper è collegato",
+    "connectedAs": "Collegato all’account Instapaper {{username}}.",
+    "connectedNoName": "Collegato a Instapaper.",
+    "privacy": "Solo il server di FriRSS parla con Instapaper, e gli invia solo l’indirizzo e il titolo degli articoli che salvi. Nulla di Instapaper viene caricato nel tuo browser.",
+    "revokeHint": "Scollegare dimentica il token in FriRSS. Per revocarlo anche su Instapaper, apri la tua applicazione su instapaper.com e rigenera il suo token.",
+    "disconnect": "Scollega",
+    "intro": "Aggiunge un pulsante «Salva su Instapaper» al pannello di lettura. Serve un token personale, da creare una sola volta sul tuo account Instapaper:",
+    "step1": "Apri la pagina di creazione dell’applicazione (con l’accesso a Instapaper):",
+    "step1Link": "instapaper.com/developers/applications/create",
+    "step2": "Dalle un titolo, per esempio «FriRSS», accetta le condizioni e conferma. «Application URL» e «Callback URIs» possono restare vuoti.",
+    "step3": "In «Your Apps», apri l’applicazione, fai clic su «Generate access token» e incolla il token qui sotto.",
+    "tokenLabel": "Token di accesso",
+    "connect": "Collega",
+    "connecting": "Verifica…",
+    "errors": {
+      "tokenInvalid": "Instapaper rifiuta questo token. Controllalo o generane uno nuovo.",
+      "notConnected": "Instapaper non è più collegato. Aggiungi il tuo token in Preferenze → Account.",
+      "rateLimited": "Troppi salvataggi in una volta. Riprova tra un momento.",
+      "rejected": "Instapaper non ha accettato questo articolo.",
+      "forbidden": "Instapaper nega l’accesso a questa applicazione. Controllala su instapaper.com.",
+      "unreachable": "Instapaper non risponde. Riprova più tardi."
+    }
   }
 }

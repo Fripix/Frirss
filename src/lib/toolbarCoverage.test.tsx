@@ -49,6 +49,7 @@ import CommandPalette from '../components/CommandPalette';
 import { useFeedStore } from '../stores/feedStore';
 import { useUiStore } from '../stores/uiStore';
 import { useAiStore } from '../stores/aiStore';
+import { useInstapaperStore } from '../stores/instapaperStore';
 import { TOOLBAR_ITEMS, DEFAULT_TOOLBAR_VISIBILITY, type ToolbarItemId, type ToolbarVisibility } from './toolbarItems';
 import { probeToolbarCommands } from './toolbarCommands';
 
@@ -83,6 +84,8 @@ function setup(panelLayout: Layout, visibility: ToolbarVisibility = DEFAULT_TOOL
   // Panneau IA pas affiché d'office : c'est alors que le bouton « Résumer » est dans la barre.
   useUiStore.setState({ panelLayout, toolbarVisibility: visibility, sidebarVisible: true, commandPaletteOpen: false, aiPanelAlways: false, aiAutoSummary: false } as never);
   useAiStore.setState({ config: { enabled: true, providers: [provider], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: 1 } } as never);
+  // Jeton Instapaper branché : c'est alors que son bouton est dans la barre.
+  useInstapaperStore.setState({ status: { connected: true, username: 'u' } });
   useFeedStore.setState({
     articles, selectedArticle: articles[0], filter: 'all', selectedFeed: FEED, subscriptions: [FEED],
     unreadCounts: { 'feed/1': 2 }, labels: [{ id: LABEL }], categoryIds: [], searchQuery: '', randomView: false,

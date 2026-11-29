@@ -43,6 +43,7 @@ import i18next from 'i18next';
 import { useUiStore, UI_SYNC_KEYS } from '../stores/uiStore';
 import { useThemeStore, THEME_SYNC_KEYS } from '../stores/themeStore';
 import { useAiStore } from '../stores/aiStore';
+import { useInstapaperStore } from '../stores/instapaperStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
 import { jwtUserId } from './jwtUserId';
@@ -409,6 +410,7 @@ export async function hydratePrefs(): Promise<void> {
 
   startSync();
   void useAiStore.getState().load();
+  void useInstapaperStore.getState().load();
 
   if (dirty.size) void pushNow();
 }
