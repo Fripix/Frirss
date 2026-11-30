@@ -36,6 +36,7 @@ import { useKeyboardNav } from './useKeyboardNav';
 import { useUiStore } from '../stores/uiStore';
 import { openExternal } from '../lib/openExternal';
 import { useAiStore } from '../stores/aiStore';
+import { useInstapaperStore, INSTAPAPER_SAVE_EVENT } from '../stores/instapaperStore';
 import ArticleContextMenu from '../components/ArticleList/ArticleContextMenu';
 import SavedCategoryPicker from '../components/ArticleList/SavedCategoryPicker';
 import Popover from '../components/ReadingPane/Popover';
@@ -232,5 +233,56 @@ describe('useKeyboardNav — sous une surface flottante', () => {
     render(SURFACES['un Popover']());
     press({ key: 'k', metaKey: true });
     expect(useUiStore.getState().commandPaletteOpen).toBe(true);
+  });
+});
+
+// Discussion #36 : `i` enregistre l'article ouvert sur Instapaper, seulement si
+// le compte a branché son jeton. Sinon la touche reste au navigateur.
+describe('useKeyboardNav — Enregistrer sur Instapaper', () => {
+  const saved: Event[] = [];
+  const on = (e: Event) => { saved.push(e); };
+
+  beforeEach(() => {
+    localStorage.clear();
+    useUiStore.getState().resetShortcuts();
+    useUiStore.setState({ shortcutHelpOpen: false, commandPaletteOpen: false, sidebarVisible: true });
+    store.selectedArticle = { id: 'a1', read: false, url: 'https://example.com/a' };
+    useInstapaperStore.setState({ status: { connected: true, username: 'alice' } });
+    saved.length = 0;
+    window.addEventListener(INSTAPAPER_SAVE_EVENT, on);
+    render(<Harness />);
+  });
+  afterEach(() => {
+    window.removeEventListener(INSTAPAPER_SAVE_EVENT, on);
+    useInstapaperStore.setState({ status: null });
+    cleanup();
+  });
+
+  it('i demande l’enregistrement, une fois par appui', () => {
+    const e = press({ key: 'i' });
+    expect(saved).toHaveLength(1);
+    expect(e.defaultPrevented).toBe(true);
+    press({ key: 'i', repeat: true });
+    expect(saved).toHaveLength(1);
+  });
+
+  it('sans compte Instapaper branché, la touche reste au navigateur', () => {
+    useInstapaperStore.setState({ status: { connected: false, username: null } });
+    const e = press({ key: 'i' });
+    expect(saved).toHaveLength(0);
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('sans article ouvert, rien ne part', () => {
+    store.selectedArticle = null;
+    const e = press({ key: 'i' });
+    expect(saved).toHaveLength(0);
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it.each(['metaKey', 'ctrlKey', 'altKey'])('%s+i reste au navigateur', (mod) => {
+    const e = press({ key: 'i', [mod]: true });
+    expect(saved).toHaveLength(0);
+    expect(e.defaultPrevented).toBe(false);
   });
 });

@@ -29,7 +29,9 @@ la release publiée.
   serveur parle à Instapaper, et ne lui envoie que l'adresse (débarrassée des
   marqueurs de suivi `utm_*`, `fbclid`…) et le titre de l'article : rien d'Instapaper ne se charge dans le navigateur. La sauvegarde
   emporte le jeton. Chaînes ajoutées : famille `instapaper.*`,
-  `preferences.toolbars.items.instapaper`.
+  `preferences.toolbars.items.instapaper`, `preferences.shortcuts.instapaper`.
+  Raccourci clavier **`i`** (réassignable dans Préférences → Clavier) : il
+  n'agit qu'une fois le jeton branché, sinon la touche reste au navigateur.
 
 ## Corrigé
 

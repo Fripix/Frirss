@@ -459,6 +459,7 @@
       "summarize": "用 AI 生成文章摘要",
       "translate": "用 AI 翻译文章",
       "nextUnreadFeed": "下一个有未读的订阅源",
+      "instapaper": "保存到 Instapaper",
       "unassigned": "未设置按键"
     },
     "offline": {

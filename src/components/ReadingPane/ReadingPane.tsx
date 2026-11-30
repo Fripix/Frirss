@@ -35,7 +35,7 @@ import { fillSwipeGhost, removeSwipeGhost, type GhostAi } from './swipeGhost';
 import { expandOnFirstSummary } from './aiPanelExpand';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { requestAiSummary, requestAiTranslation, saveToInstapaper, instapaperErrorCode, type AiSummaryResult, type AiProviderView } from '../../api/backend';
-import { useInstapaperStore, instapaperConnected } from '../../stores/instapaperStore';
+import { useInstapaperStore, instapaperConnected, INSTAPAPER_SAVE_EVENT } from '../../stores/instapaperStore';
 import { instapaperErrorKey } from '../../lib/instapaperErrors';
 import { useAuthStore } from '../../stores/authStore';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
@@ -1103,6 +1103,16 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       window.removeEventListener(AI_SUMMARIZE_PROBE, onProbe);
     };
   }, [aiUsable, online, selectedArticle, aiResult, handleSummarize]);
+
+  // Raccourci « Enregistrer sur Instapaper » (`i`, discussion #36) : mêmes
+  // conditions que le bouton — compte branché, adresse web, en ligne. Un envoi
+  // déjà en cours fait ignorer la touche (garde de saveArticleToInstapaper).
+  useEffect(() => {
+    if (!selectedArticle || !instapaperOn || !online || !safeHref(selectedArticle.url)) return;
+    const onSave = () => { void saveArticleToInstapaper(selectedArticle); };
+    window.addEventListener(INSTAPAPER_SAVE_EVENT, onSave);
+    return () => window.removeEventListener(INSTAPAPER_SAVE_EVENT, onSave);
+  }, [selectedArticle, instapaperOn, online, saveArticleToInstapaper]);
 
   // Résumé et traduction automatiques : la règle du flux, sinon d'une de ses
   // catégories, sinon (résumé seulement) le réglage global — `autoFor`.

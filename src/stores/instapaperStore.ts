@@ -46,3 +46,6 @@ useAuthStore.subscribe((state, prev) => {
 });
 
 export const instapaperConnected = (s: InstapaperState): boolean => s.status?.connected === true;
+
+/** Demande au volet de lecture d'enregistrer l'article ouvert (raccourci clavier). */
+export const INSTAPAPER_SAVE_EVENT = 'frirss:instapaper-save';

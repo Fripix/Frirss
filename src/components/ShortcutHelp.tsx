@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { useUiStore, shortcutGroups, AI_SHORTCUTS } from '../stores/uiStore';
+import { useUiStore, shortcutGroups, AI_SHORTCUTS, INSTAPAPER_SHORTCUT } from '../stores/uiStore';
+import { useInstapaperStore, instapaperConnected } from '../stores/instapaperStore';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
@@ -29,6 +30,7 @@ export default function ShortcutHelp() {
   useReturnFocus(open);
   const shortcuts = useUiStore((s) => s.shortcuts);
   const aiAvailable = useAiStore(aiUsable);
+  const instapaperOn = useInstapaperStore(instapaperConnected);
   const openPreferences = useThemeStore((s) => s.openPreferences);
   const panelRef = useRef<HTMLDivElement>(null);
   useFocusTrap(panelRef, open);
@@ -64,6 +66,7 @@ export default function ShortcutHelp() {
   const actions = [...grouped, ...Object.keys(shortcuts).filter((a) => !grouped.includes(a))]
     // Un raccourci pour une fonction éteinte n'est que du bruit.
     .filter((a) => !AI_SHORTCUTS.includes(a) || aiAvailable)
+    .filter((a) => a !== INSTAPAPER_SHORTCUT || instapaperOn)
     // Une action sans touche (`''`) n'a rien à montrer : elle se règle dans les Préférences.
     .filter((a) => !!shortcuts[a]);
 

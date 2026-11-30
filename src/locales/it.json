@@ -459,6 +459,7 @@
       "summarize": "Riassumi l’articolo (IA)",
       "translate": "Traduci l’articolo (IA)",
       "nextUnreadFeed": "Feed successivo con articoli non letti",
+      "instapaper": "Salva su Instapaper",
       "unassigned": "Nessun tasto"
     },
     "offline": {

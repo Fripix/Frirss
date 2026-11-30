@@ -459,6 +459,7 @@
       "summarize": "Summarize the article (AI)",
       "translate": "Translate the article (AI)",
       "nextUnreadFeed": "Next feed with unread articles",
+      "instapaper": "Save to Instapaper",
       "unassigned": "No key"
     },
     "offline": {

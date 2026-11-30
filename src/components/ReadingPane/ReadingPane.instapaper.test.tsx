@@ -50,7 +50,7 @@ import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { DEFAULT_TOOLBAR_VISIBILITY } from '../../lib/toolbarItems';
 import { probeToolbarCommands, runToolbarCommand } from '../../lib/toolbarCommands';
-import { useInstapaperStore } from '../../stores/instapaperStore';
+import { useInstapaperStore, INSTAPAPER_SAVE_EVENT } from '../../stores/instapaperStore';
 import { saveToInstapaper } from '../../api/backend';
 
 const article = (over: Partial<Article> = {}) => ({
@@ -129,5 +129,32 @@ describe('volet — Enregistrer sur Instapaper', () => {
     await act(async () => { fireEvent.click(button(c)!); });
     expect(saveToInstapaper).toHaveBeenCalledTimes(1);
     await act(async () => { release(); await Promise.resolve(); });
+  });
+});
+
+// Le raccourci `i` passe par un événement que le volet écoute (useKeyboardNav
+// le lance) : mêmes conditions que le bouton, même s'il est masqué.
+describe('volet — raccourci Instapaper', () => {
+  const fire = () => act(async () => { window.dispatchEvent(new CustomEvent(INSTAPAPER_SAVE_EVENT)); await Promise.resolve(); });
+
+  it('enregistre l’article ouvert, bouton masqué ou non', async () => {
+    vi.mocked(saveToInstapaper).mockResolvedValue(undefined);
+    await show({ connected: true, hidden: ['instapaper'] });
+    await fire();
+    expect(saveToInstapaper).toHaveBeenCalledWith('https://example.com/1', 'Titre');
+    expect(useUiStore.getState().toasts.map((t) => t.message)).toContain('instapaper.saved');
+  });
+
+  it('sans jeton, sans adresse web ou hors ligne : rien ne part', async () => {
+    await show({ connected: false });
+    await fire();
+    cleanup();
+    await show({ connected: true, art: article({ url: 'javascript:alert(1)' }) });
+    await fire();
+    cleanup();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    await show({ connected: true });
+    await fire();
+    expect(saveToInstapaper).not.toHaveBeenCalled();
   });
 });

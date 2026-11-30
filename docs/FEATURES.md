@@ -1170,6 +1170,15 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   avait déjà mis `t` sur une autre action, cette action-là gagne (sa branche
   passe avant dans `useKeyboardNav.ts`) et l'aide-mémoire liste les deux
   actions sur `t` : en réassigner une.
+- **Enregistrer sur Instapaper** : `instapaper`, touche `i` par défaut (discussion #36,
+  1.11.1). Même garde que l'IA (ni ⌘I / Ctrl+I, ni Alt, ni touche maintenue),
+  et elle n'agit que si le compte a branché son jeton et qu'un article est
+  ouvert ; sinon la touche reste au navigateur, et ni la barre du bas ni
+  l'aide-mémoire ne la montrent (`INSTAPAPER_SHORTCUT`). Elle lance
+  `frirss:instapaper-save` (`INSTAPAPER_SAVE_EVENT`), que le volet écoute avec
+  les conditions du bouton (adresse web, en ligne, envoi déjà en cours), même
+  quand le bouton est masqué de la barre. Même rattrapage des raccourcis
+  enregistrés avant son ajout (`withDefaultShortcuts`).
 - **Aide-mémoire sur `?`** (1.4.5) : fenêtre listant **tous** les raccourcis
   configurables avec les touches **réellement configurées**, plus les gestes
   intégrés dans une section à part — les mélanger laisserait croire qu'on peut
@@ -6669,7 +6678,8 @@ Vignette cliquable (façade) au lieu d'un `<iframe>` chargé d'emblée.
 Bouton « Enregistrer sur Instapaper » dans le volet de lecture (barre desktop,
 juste après « Partager », et feuille « … » au doigt), plus sa commande de
 palette. Il n'existe que pour un compte qui a branché son **jeton personnel**
-dans Préférences → Compte → Instapaper (discussion #36, cycle 1.11.1).
+dans Préférences → Compte → Instapaper (discussion #36, cycle 1.11.1). Raccourci
+`i` (voir « Raccourcis clavier »).
 
 - **Où** : `server/instapaper.ts` (appels, stockage), `server/routes/instapaper.ts`,
   `src/stores/instapaperStore.ts`, `src/components/Preferences/InstapaperSection.tsx`,

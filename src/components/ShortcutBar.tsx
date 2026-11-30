@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { useUiStore, shortcutGroups, AI_SHORTCUTS } from '../stores/uiStore';
+import { useUiStore, shortcutGroups, AI_SHORTCUTS, INSTAPAPER_SHORTCUT } from '../stores/uiStore';
+import { useInstapaperStore, instapaperConnected } from '../stores/instapaperStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore, aiUsable } from '../stores/aiStore';
 import { useBreakpoint } from '../hooks/useBreakpoint';
@@ -14,6 +15,7 @@ export default function ShortcutBar() {
   const panelLayout = useUiStore((s) => s.panelLayout);
   const selectedArticle = useFeedStore((s) => s.selectedArticle);
   const aiAvailable = useAiStore(aiUsable);
+  const instapaperOn = useInstapaperStore(instapaperConnected);
   const breakpoint = useBreakpoint();
   const barShown = useUiStore((s) => s.toolbarVisibility.shortcutBar);
 
@@ -25,6 +27,7 @@ export default function ShortcutBar() {
   // Un raccourci pour une fonction éteinte n'est que du bruit.
   const actions = (shortcutGroups[context] || shortcutGroups.list)
     .filter((a) => !AI_SHORTCUTS.includes(a) || aiAvailable)
+    .filter((a) => a !== INSTAPAPER_SHORTCUT || instapaperOn)
     // Une action sans touche (`''` : sa touche par défaut était déjà prise) n'a rien à montrer.
     .filter((a) => !!shortcuts[a]);
 

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore, aiUsable } from '../stores/aiStore';
+import { useInstapaperStore, instapaperConnected, INSTAPAPER_SAVE_EVENT } from '../stores/instapaperStore';
 import { useUiStore } from '../stores/uiStore';
 import { effectiveLayout } from '../lib/effectiveLayout';
 import { useAuthStore } from '../stores/authStore';
@@ -8,7 +9,7 @@ import { openExternal } from '../lib/openExternal';
 
 // Actions qui ne sont pas idempotentes : les rejouer défait ou multiplie.
 // `nextUnreadFeed` aussi : une touche tenue sauterait de flux en flux.
-const TOGGLE_ACTIONS = ['toggleStar', 'readLater', 'toggleSidebar', 'openOriginal', 'nextUnreadFeed'];
+const TOGGLE_ACTIONS = ['toggleStar', 'readLater', 'toggleSidebar', 'openOriginal', 'nextUnreadFeed', 'instapaper'];
 
 export function useKeyboardNav(): void {
   const shortcuts = useUiStore((s) => s.shortcuts);
@@ -171,6 +172,16 @@ export function useKeyboardNav(): void {
         e.preventDefault();
         const event = key === shortcuts.summarize ? 'frirss:ai-summarize' : 'frirss:ai-translate';
         window.dispatchEvent(new CustomEvent(event));
+      } else if (key === shortcuts.instapaper
+          && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat
+          && store.selectedArticle
+          && instapaperConnected(useInstapaperStore.getState())) {
+        // Discussion #36. Même garde que l'IA : sans article ou sans compte
+        // Instapaper branché, la touche reste au navigateur. Le volet de
+        // lecture fait le reste (adresse web, hors-ligne, envoi déjà en cours),
+        // exactement comme pour son bouton.
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(INSTAPAPER_SAVE_EVENT));
       }
     }
 

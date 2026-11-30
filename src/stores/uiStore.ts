@@ -110,6 +110,9 @@ const defaultShortcuts: Shortcuts = {
   summarize: 's',
   translate: 't',
   nextUnreadFeed: 'n',
+  // Discussion #36. N'agit que si le compte a branché Instapaper (garde dans
+  // useKeyboardNav) ; sinon la touche reste au navigateur.
+  instapaper: 'i',
 };
 
 /**
@@ -1481,16 +1484,20 @@ export const shortcutActions = [
   'nextArticle', 'prevArticle', 'openArticle',
   'markRead', 'markUnread', 'toggleStar',
   'openOriginal', 'toggleSidebar', 'search', 'readLater', 'summarize', 'translate',
-  'nextUnreadFeed',
+  'nextUnreadFeed', 'instapaper',
 ];
 
 // For the shortcut footer — only show contextual shortcuts
 export const shortcutGroups: Record<string, string[]> = {
   list: ['prevArticle', 'nextArticle', 'openArticle', 'markRead', 'markUnread', 'toggleStar', 'readLater', 'search'],
-  reading: ['prevArticle', 'nextArticle', 'markRead', 'markUnread', 'toggleStar', 'readLater', 'openOriginal', 'summarize', 'translate'],
+  reading: ['prevArticle', 'nextArticle', 'markRead', 'markUnread', 'toggleStar', 'readLater', 'openOriginal', 'summarize', 'translate', 'instapaper'],
 };
 
 // Raccourcis qui lancent un appel IA : masqués dans l'aide-mémoire et la barre
 // du bas tant que l'IA est inutilisable (leur garde clavier commune vit dans
 // `useKeyboardNav.ts`).
 export const AI_SHORTCUTS = ['summarize', 'translate'];
+
+// Raccourci d'Instapaper : masqué de même tant que le compte n'a pas branché
+// son jeton (garde clavier dans `useKeyboardNav.ts`).
+export const INSTAPAPER_SHORTCUT = 'instapaper';
