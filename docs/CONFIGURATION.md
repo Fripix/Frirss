@@ -90,6 +90,10 @@ nothing for the operator to configure.
 
 The button then appears next to *Share* (desktop toolbar, the "…" sheet on touch screens, and the command palette). It can be hidden in *Preferences → Layout* like the other buttons.
 
+Keyboard: with an article open, press <kbd>i</kbd> to save it (reassignable in *Preferences → Keyboard*). The key, like the button, only exists once a token is connected; before that, `i` is left to the browser and does not appear in the shortcut bar or the `?` help.
+
+Without a token, nothing changes: no button, no shortcut, no command, and the server never contacts Instapaper for that account. There is no instance-wide switch for the operator: each user decides by connecting a token or not. On iPhone and iPad, *Share* opens the system share sheet, where the Instapaper app appears if it is installed, with no token at all.
+
 What leaves the instance: only the FriRSS **server** talks to `www.instapaper.com`, and it sends the address and title of the article you save. Tracking markers in that address (`utm_*`, `fbclid`, `gclid`…) are removed first. Nothing from Instapaper loads in your browser. The token is checked before it is stored, encrypted in the database, and never sent back to the browser.
 
 To stop: **Disconnect** forgets the token in FriRSS. To revoke it on Instapaper's side too, open the application in *Your Apps* and regenerate (or revoke) its token.
