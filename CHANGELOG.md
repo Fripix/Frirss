@@ -6,6 +6,36 @@ release live on its [release page](https://github.com/Fripix/Frirss/releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 FriRSS follows [semantic versioning](https://semver.org/).
 
+## [1.11.1] - 2026-11-30
+
+## Ajouté
+
+- **Enregistrer sur Instapaper** (discussion #36). Bouton « Enregistrer sur
+  Instapaper » dans le volet de lecture (après « Partager », dans la feuille
+  « … » au doigt, et dans la palette de commandes), masquable comme les autres
+  dans Mise en page. Il n'apparaît que pour un compte qui a branché son jeton
+  personnel dans Préférences → Compte → Instapaper : on crée une application
+  sur son compte Instapaper (un titre suffit), on clique « Generate access
+  token », on colle le jeton. Le jeton est vérifié avant d'être gardé, chiffré
+  en base, jamais renvoyé au navigateur ; « Déconnecter » l'oublie. Seul le
+  serveur parle à Instapaper, et ne lui envoie que l'adresse (débarrassée des
+  marqueurs de suivi `utm_*`, `fbclid`…) et le titre de l'article : rien d'Instapaper ne se charge dans le navigateur. La sauvegarde
+  emporte le jeton. Chaînes ajoutées : famille `instapaper.*`,
+  `preferences.toolbars.items.instapaper`, `preferences.shortcuts.instapaper`.
+  Raccourci clavier **`i`** (réassignable dans Préférences → Clavier) : il
+  n'agit qu'une fois le jeton branché, sinon la touche reste au navigateur.
+
+## Corrigé
+
+- **Nom du flux coupé dans l'en-tête de l'article** (ordinateur) : avec une
+  colonne de lecture étroite, la source devenait « CLO… » en même temps que
+  l'auteur. C'est maintenant l'auteur qui se coupe d'abord ; le nom complet de
+  la source s'affiche au survol.
+- **Vignettes presque blanches en thème sombre** pendant leur chargement, dans
+  la liste : elles prennent le gris de survol du thème, comme dans la grille.
+- **Titres arabes, persans ou hébreux alignés à gauche dans la liste** : ils
+  s'alignent à droite, comme dans l'article ouvert (titre et résumé).
+
 ## [1.11.0] - 2026-11-26
 
 ## Ajouté
