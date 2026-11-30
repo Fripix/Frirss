@@ -30,3 +30,14 @@ la release publiée.
   marqueurs de suivi `utm_*`, `fbclid`…) et le titre de l'article : rien d'Instapaper ne se charge dans le navigateur. La sauvegarde
   emporte le jeton. Chaînes ajoutées : famille `instapaper.*`,
   `preferences.toolbars.items.instapaper`.
+
+## Corrigé
+
+- **Nom du flux coupé dans l'en-tête de l'article** (ordinateur) : avec une
+  colonne de lecture étroite, la source devenait « CLO… » en même temps que
+  l'auteur. C'est maintenant l'auteur qui se coupe d'abord ; le nom complet de
+  la source s'affiche au survol.
+- **Vignettes presque blanches en thème sombre** pendant leur chargement, dans
+  la liste : elles prennent le gris de survol du thème, comme dans la grille.
+- **Titres arabes, persans ou hébreux alignés à gauche dans la liste** : ils
+  s'alignent à droite, comme dans l'article ouvert (titre et résumé).

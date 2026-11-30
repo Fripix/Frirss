@@ -2186,7 +2186,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         )}
         <span
           dir="auto"
-          className={`article-title truncate ${article.read ? 'font-normal' : 'font-medium'}`}
+          className={`article-title text-start truncate ${article.read ? 'font-normal' : 'font-medium'}`}
           data-theme={article.read ? 'list-title-read' : 'list-title'}
           style={{
             color: article.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)',
@@ -2244,7 +2244,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
       style={{ borderBottom: '1px solid var(--panel-border)', ...(stagger?.style ?? {}) }}
     >
       {thumbnail && viewMode === 'preview' && (
-        <div className="article-row__thumb rounded overflow-hidden flex-shrink-0 bg-gray-100">
+        <div className="article-row__thumb rounded overflow-hidden flex-shrink-0">
           <img
             src={thumbnail}
             alt=""
@@ -2275,7 +2275,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
 
         <h3
           dir="auto"
-          className={`article-title leading-snug mb-1 ${article.read ? 'font-normal' : 'font-semibold'}`}
+          className={`article-title text-start leading-snug mb-1 ${article.read ? 'font-normal' : 'font-semibold'}`}
           data-theme={article.read ? 'list-title-read' : 'list-title'}
           style={{ color: article.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)' }}
         >
@@ -2285,7 +2285,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         </h3>
 
         {viewMode !== 'compact' && (
-          <p dir="auto" className="line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
+          <p dir="auto" className="text-start line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
             <Highlighted text={resultSummary(article, searchTerms ?? [])} terms={searchTerms} />
           </p>
         )}

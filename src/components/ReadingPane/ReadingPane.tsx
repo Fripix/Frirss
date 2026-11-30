@@ -2058,6 +2058,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             /* ── Desktop: single-line layout ── */
             <div className="flex items-center gap-2 mb-3">
               <span
+                title={article.source}
                 className="text-xs font-semibold uppercase tracking-wide min-w-0 truncate"
                 style={{ color: 'var(--list-source)' }}
               >
@@ -2066,8 +2067,12 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               {article.author && (
                 <>
                   <span className="flex-shrink-0" style={{ color: 'var(--reading-meta)' }}>·</span>
-                  {/* C'est l'auteur (souvent une adresse e-mail) qui cède la place. */}
-                  <span className="text-xs min-w-0 truncate" title={article.author} style={{ color: 'var(--reading-meta)' }}>
+                  {/* C'est l'auteur (souvent une adresse e-mail) qui cède la place :
+                      `flex-shrink: 1000` lui fait absorber presque tout le manque de
+                      largeur, la source ne se coupe qu'une fois l'auteur réduit à rien.
+                      À poids égal, les deux se coupaient ensemble (« CLO… » dans une
+                      colonne de 480 px). */}
+                  <span className="text-xs min-w-0 truncate" title={article.author} style={{ color: 'var(--reading-meta)', flexShrink: 1000 }}>
                     {article.author}
                   </span>
                 </>

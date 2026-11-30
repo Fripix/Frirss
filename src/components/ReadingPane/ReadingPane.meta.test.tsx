@@ -84,6 +84,17 @@ describe('ReadingPane — auteur écrit de droite à gauche (M9)', () => {
     expect(span.textContent).toBe(AUTHOR);
     expect(span.className).toContain('truncate');
   });
+
+  // M5 (campagne 1.9.2) : à poids égal, source et auteur se coupaient ensemble
+  // (« CLO… » dans une colonne de 480 px). L'auteur cède d'abord.
+  it('sur ordinateur, c’est l’auteur qui cède la place, pas la source', async () => {
+    const c = await show(make());
+    const author = c.getByTitle(AUTHOR);
+    const source = c.getAllByTitle('Zoomit').find((el) => el.textContent === 'Zoomit')!;
+    expect(source.className).toContain('truncate');
+    expect(Number(author.style.flexShrink)).toBeGreaterThan(100);
+    expect(source.style.flexShrink).toBe('');
+  });
 });
 
 describe('ReadingPane — catégorie vidée de ses flux (M8)', () => {

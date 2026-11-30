@@ -187,3 +187,27 @@ describe('vignette de la vue Aperçu (issue #34)', () => {
     expect(thumb.className).not.toMatch(/\bw-20\b|\bh-16\b/);
   });
 });
+
+// M8 (campagne 1.9.2) : la ligne porte `text-left` ; un titre arabe ou persan
+// (`dir="auto"`) héritait de cet alignement et restait collé à gauche.
+// M6 : la vignette n'a plus de fond `bg-gray-100`, presque blanc en thème sombre.
+describe('ArticleRow — titres de droite à gauche, fond de vignette', () => {
+  const TITLE = 'عنوان المقال';
+  const props = { showSource: true, rowActions: DEFAULT_ROW_ACTIONS, active: false, onSelect: noop, onToggleStar: noop, onToggleRead: noop, onToggleReadLater: noop, onOpenSource: noop };
+  for (const viewMode of ['compact', 'preview'] as const) {
+    it(`${viewMode} : le titre s’aligne selon son sens d’écriture`, () => {
+      const { container } = render(<ArticleRow {...props} article={{ ...base, title: TITLE }} viewMode={viewMode} />);
+      const auto = container.querySelectorAll('[dir="auto"]');
+      expect(auto.length).toBeGreaterThan(0);
+      for (const el of auto) expect(el.className).toContain('text-start');
+    });
+  }
+  it('la vignette n’a pas de fond clair figé', () => {
+    const { container } = render(
+      <ArticleRow {...props} article={{ ...base, content: '<p><img src="https://example.com/i.jpg" width="600" height="400"></p><p>body</p>' }} viewMode="preview" />,
+    );
+    const thumb = container.querySelector('.article-row__thumb');
+    expect(thumb).toBeTruthy();
+    expect(thumb!.className).not.toContain('bg-gray');
+  });
+});

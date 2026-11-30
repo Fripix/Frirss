@@ -711,6 +711,9 @@ les listes (deux colonnes et côte à côte) ; la grille a ses propres réglages
   ligne, et ne descend jamais sous les 80 px d'origine. **`align-self:
   flex-start`** : la ligne étire ses enfants, et une hauteur étirée l'emporte
   sur `aspect-ratio` (80 × 138 au premier déploiement de test).
+- **Fond pendant le chargement** : `var(--list-hover)`, comme la carte de la
+  grille. L'ancien `bg-gray-100` faisait des pavés presque blancs (jusqu'à
+  160 × 128) en thème sombre (M6 de la campagne 1.9.2, corrigé en 1.11.1).
 - **Propre à l'appareil** (décision du 2026-11-24), hors `UI_SYNC_KEYS` : la
   bonne taille n'est pas la même sur téléphone et sur grand écran. Commune à
   tous les thèmes ; une valeur hors bornes retombe sur 80. L'aide sous le
@@ -1293,6 +1296,11 @@ lignes, barre verticale pour les non-lus. Scroll infini paginé. En-têtes de
 groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grille.
 
 - **Où** : `src/components/ArticleList/`
+- **Titres de droite à gauche** : la ligne porte `text-left`, le titre et le
+  résumé `dir="auto"` **et** `text-start`. Sans `text-start`, un titre arabe ou
+  persan héritait de l'alignement à gauche alors que l'article ouvert est à
+  droite (M8 de la campagne 1.9.2, corrigé en 1.11.1). La carte de la grille
+  n'a pas de `text-left` et n'en a pas besoin.
 - **L'aperçu d'une carte est du texte** (`src/lib/articlePreview.ts`, appelé
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
   balises retirées puis entités décodées par `decodeEntities`, le décodeur de
@@ -3098,7 +3106,7 @@ Cliquer une catégorie affiche les articles de tous ses flux.
 
 ## Volet de lecture
 
-Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0), étiquettes en pastilles, corps HTML
+Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (M5 de la campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle, étiquettes en pastilles, corps HTML
 **assaini**, liens en accent — chaque lien du corps s'ouvre dans un **nouvel
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
