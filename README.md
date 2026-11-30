@@ -92,6 +92,7 @@ A note in the interest of honesty: this is a personal project and I'm not a deve
 - **Search that really filters** the view you are in, read articles included.
 - **Mark everything as read — with *Undo*.** Nothing destructive happens in one click, and you can jump straight to the next feed with unread articles.
 - **Optional AI summaries and translations** with the provider you choose, a local Ollama or a cloud one. Nothing is sent anywhere by default.
+- **Save to Instapaper** in one click or with <kbd>i</kbd>, with your own token. Off until you connect one.
 - **Three columns, two or a grid**, oldest first or at random, chosen feed by feed.
 - **Keyboard first** — a command palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) and fourteen reassignable shortcuts.
 - **Make it yours** — six themes, your own colors, font and thumbnail sizes, a narrower reading column if you want one, your app name and logo.
