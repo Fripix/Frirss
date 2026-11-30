@@ -104,6 +104,7 @@ That's it: your feeds are there.
 - **Reach FriRSS from outside your home** through a reverse proxy with HTTPS, and set `FRIRSS_BASE_URL` to its public address — details below.
 - **Make it faster** with Redis: lists open instantly and work is shared between your devices (see [Cache (Redis)](CONFIGURATION.md#cache-redis)).
 - **Keep a backup** — see [Backups](#backups).
+- **Save to Instapaper** — nothing to set up on your side: each user connects their own token in *Preferences → Account → Instapaper* (steps in [Save to Instapaper](CONFIGURATION.md#save-to-instapaper)). The server then needs outbound HTTPS to `www.instapaper.com`.
 
 <details>
 <summary>Reverse proxy and local AI: the details</summary>
@@ -154,7 +155,8 @@ Two things are worth backing up, and they are not the same thing.
 
 *Preferences → Administration → Backup* produces a single file holding
 everything FriRSS knows about itself: accounts and their password hashes, the
-configured FreshRSS servers, their tokens **and the key that decrypts them**,
+configured FreshRSS servers, their tokens, each user's Instapaper token **and the
+key that decrypts them**,
 preferences, and instance settings. It does not hold your articles — those live
 in FreshRSS. A backup made by 1.9.0 or later cannot be restored on an older
 FriRSS (upgrade first); older backups still restore.
