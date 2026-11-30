@@ -81,7 +81,15 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
     if (ok) {
       onClose();
     } else {
-      setError(t('addFeed.error'));
+      // Le motif vient du magasin (`addFeedError`) : refus de FreshRSS, serveur
+      // injoignable, plafond de requêtes — ou rien de sûr, et le message général.
+      const reason = useFeedStore.getState().addFeedError;
+      setError(t(
+        reason === 'refused' ? 'addFeed.errorRefused'
+          : reason === 'unreachable' ? 'addFeed.errorUnreachable'
+            : reason === 'rate-limit' ? 'addFeed.errorRateLimited'
+              : 'addFeed.error',
+      ));
     }
   }
 

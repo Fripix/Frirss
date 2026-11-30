@@ -30,6 +30,14 @@ la release publiée.
   au lieu d'émojis.
 - **Étiquettes** : le réglage « A→Z » s'appelle « Trier par ordre
   alphabétique », traduit dans les dix langues (`preferences.labels.sortAlpha`).
+- **Barre de la liste** (ordinateur) : le nom d'une icône s'affiche dès que la
+  souris arrive dessus, au lieu d'attendre l'infobulle du navigateur. Deux
+  pictogrammes redessinés parce qu'ils se confondaient avec leur voisin :
+  « Standard » et « Barre des serveurs ».
+- **Ajouter un flux** dit ce qui s'est passé : adresse refusée par FreshRSS,
+  FreshRSS injoignable ou trop de requêtes, au lieu d'un seul message. Chaînes
+  ajoutées : `addFeed.errorRefused`, `addFeed.errorUnreachable`,
+  `addFeed.errorRateLimited`.
 - **Au doigt, c'est l'appui qui répond** : lignes, cartes de la grille et
   boutons teintés réagissent pendant l'appui, plus après.
 
@@ -66,6 +74,8 @@ la release publiée.
 - **Rideau « mise à jour »** : il laissait voir les bords de l'écran pendant
   son apparition. **Tablette** : la liste ne saute plus à l'ouverture d'un
   article.
+- **Recherche sans résultat** : « Chercher dans tous les flux » n'apparaît plus
+  quand la recherche couvrait déjà tous les flux (le bouton relançait la même).
 - **Lecteurs d'écran** : cinq champs n'avaient que leur texte d'exemple pour
   nom (recherche, nouvelle catégorie, nouvelle étiquette, jeton à la connexion).
 

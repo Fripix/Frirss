@@ -1050,6 +1050,24 @@ html {
   .layout-toggle { display: flex; }
 }
 
+/* Nom d'une icône au survol (`HoverTip.tsx`) : encre et fond du thème,
+   inversés, pour se détacher sur un panneau clair comme sur un sombre. Pas
+   d'animation : la bulle doit être là avant que la question se pose. */
+.hover-tip {
+  position: fixed;
+  z-index: 1100;
+  pointer-events: none;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--panel-bg);
+  background: var(--list-title);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
 /* Les deux entrées cliquables de la barre des raccourcis (palette, aide). La
    barre garde sa hauteur : au doigt, c'est la zone sensible qui s'étend
    au-dessus et au-dessous, pas le bouton (exempté du `min-height` tactile). */

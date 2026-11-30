@@ -84,3 +84,32 @@ describe('AddFeedDialog — flux déjà abonné', () => {
     expect(addFeed).not.toHaveBeenCalled();
   });
 });
+
+// Un seul message, « Erreur lors de l'ajout du flux », quelle que soit la cause.
+describe('AddFeedDialog — motif d’un échec', () => {
+  const fail = async (reason: string | null) => {
+    addFeed.mockImplementationOnce(async () => { useFeedStore.setState({ addFeedError: reason } as never); return false as never; });
+    open();
+    await act(async () => { fireEvent.click(addButton()); });
+  };
+
+  it('une adresse refusée par FreshRSS le dit', async () => {
+    await fail('refused');
+    expect(screen.getByRole('alert').textContent).toBe('addFeed.errorRefused');
+  });
+
+  it('un serveur injoignable le dit', async () => {
+    await fail('unreachable');
+    expect(screen.getByRole('alert').textContent).toBe('addFeed.errorUnreachable');
+  });
+
+  it('le plafond de requêtes le dit', async () => {
+    await fail('rate-limit');
+    expect(screen.getByRole('alert').textContent).toBe('addFeed.errorRateLimited');
+  });
+
+  it('une cause inconnue garde le message général', async () => {
+    await fail('failed');
+    expect(screen.getByRole('alert').textContent).toBe('addFeed.error');
+  });
+});

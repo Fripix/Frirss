@@ -1323,6 +1323,28 @@ Affichage compact inspiré de GoodRead : source en accent, titre, résumé sur d
 lignes, barre verticale pour les non-lus. Scroll infini paginé. En-têtes de
 groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grille.
 
+- **Nom d'une icône au survol** (1.11.2, `src/components/HoverTip.tsx`) : les
+  icônes de la barre de la liste — densités, bascules d'options, dispositions,
+  Rechercher et les autres boutons de la barre — portent `data-tip` au lieu de
+  `title`. Un seul composant, monté une fois dans `App.tsx`, écoute le document
+  et affiche le nom **dès que la souris arrive**, dans une bulle en
+  `position: fixed` rendue à la racine, à côté des toasts (`.hover-tip`, encre
+  et fond du thème inversés, sans animation ; pas de portail, ce n'est pas une
+  couche à fermer par « Retour »).
+  L'infobulle du navigateur attendait une seconde : onze commandes n'avaient
+  pas de nom visible. Souris seulement (un `mouseover` qui suit un toucher est
+  ignoré) ; le nom accessible reste l'`aria-label`, la bulle est
+  `aria-hidden`. Tout autre bouton d'icône peut l'adopter en posant `data-tip`.
+- **Deux pictogrammes redessinés** (1.11.2) parce qu'ils se confondaient avec
+  leur voisin : « Standard » (deux articles, titre et résumé plus court, au
+  lieu de trois traits égaux à côté des quatre de « Compact ») et « Barre des
+  serveurs » (deux serveurs empilés, au lieu d'une fenêtre à bandeau à côté du
+  calendrier des séparateurs de date).
+- **Recherche sans résultat** : « Chercher dans tous les flux » n'est proposé
+  que s'il élargit vraiment (un flux, une catégorie ou une étiquette choisi,
+  ou la vue Favoris / À lire plus tard). Sans flux choisi, sous Tous ou Non
+  lus, la recherche couvre déjà tout et le bouton relançait la même (1.11.2).
+
 - **Où** : `src/components/ArticleList/`
 - **Titres de droite à gauche** : la ligne porte `text-left`, le titre et le
   résumé `dir="auto"` **et** `text-start`. Sans `text-start`, un titre arabe ou
@@ -6907,6 +6929,15 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   le flux partait en silence sans catégorie. Tests :
   `addFeedCheck.test.ts`, `AddFeedDialog.checks.test.tsx`,
   `feedStore.labelNames.test.ts`.
+- **Motif d'un échec** (1.11.2, `src/lib/addFeedError.ts`) : la boîte n'avait
+  qu'un message, « Erreur lors de l'ajout du flux ». `addFeed` retient le motif
+  dans `feedStore.addFeedError` (remis à `null` au succès) et la boîte le dit :
+  **adresse refusée par FreshRSS** (400 — FreshRSS ne dit pas pourquoi, le
+  message invite donc à vérifier que l'adresse mène à un flux RSS ou Atom),
+  **FreshRSS injoignable** (aucune réponse, 502, 503, 504), **plafond de
+  requêtes** (429) ; tout autre cas garde le message général. Même règle que
+  `scanError.ts` : dire ce que la réponse établit, jamais plus. Chaînes :
+  `addFeed.errorRefused`, `addFeed.errorUnreachable`, `addFeed.errorRateLimited`.
 - **Flux déjà abonné reconnu sur place** (1.9.0, `subscribedFeed`) : une
   adresse égale à celle d'un abonnement — hôte sans casse, port par défaut,
   fragment et barre finale ignorés, `http` et `https` confondus ; chemin et

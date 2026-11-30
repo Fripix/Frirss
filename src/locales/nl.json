@@ -75,7 +75,10 @@
     "add": "Toevoegen",
     "adding": "Toevoegen…",
     "error": "Fout bij het toevoegen van de feed",
-    "alreadySubscribed": "Je bent al geabonneerd op deze feed: ‘{{name}}’."
+    "alreadySubscribed": "Je bent al geabonneerd op deze feed: ‘{{name}}’.",
+    "errorRefused": "FreshRSS heeft dit adres geweigerd. Controleer of het naar een RSS- of Atom-feed leidt.",
+    "errorUnreachable": "FreshRSS reageert niet. Controleer de verbinding en probeer het opnieuw.",
+    "errorRateLimited": "Te veel aanvragen — probeer het over een minuut opnieuw"
   },
   "articleList": {
     "allFeeds": "Alle feeds",

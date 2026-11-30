@@ -75,7 +75,10 @@
     "add": "添加",
     "adding": "添加中…",
     "error": "添加订阅源失败",
-    "alreadySubscribed": "你已订阅此订阅源：“{{name}}”。"
+    "alreadySubscribed": "你已订阅此订阅源：“{{name}}”。",
+    "errorRefused": "FreshRSS 拒绝了此地址。请确认它指向 RSS 或 Atom 订阅源。",
+    "errorUnreachable": "FreshRSS 没有响应。请检查网络连接后重试。",
+    "errorRateLimited": "请求过多 — 请一分钟后重试"
   },
   "articleList": {
     "allFeeds": "全部订阅源",

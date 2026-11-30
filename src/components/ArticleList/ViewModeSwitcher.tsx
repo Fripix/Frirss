@@ -20,8 +20,10 @@ export default function ViewModeSwitcher() {
       id: 'simple',
       title: t('viewMode.standard'),
       icon: (
+        // Deux articles, chacun un titre et un résumé plus court : trois traits
+        // égaux se confondaient avec les quatre de « Compact ».
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6h16.5M3.75 9.75h9m-9 4.5h16.5m-16.5 3.75h9" />
         </svg>
       ),
     },
@@ -43,7 +45,9 @@ export default function ViewModeSwitcher() {
           key={mode.id}
           onClick={() => setViewMode(mode.id)}
           {...noFocusOnPointer}
-          title={mode.title}
+          // Le nom au survol, tout de suite (`HoverTip`), à la place de l'infobulle
+          // du navigateur qui attend une seconde.
+          data-tip={mode.title}
           aria-label={mode.title}
           aria-pressed={viewMode === mode.id}
           className={`p-1 rounded transition-all ${

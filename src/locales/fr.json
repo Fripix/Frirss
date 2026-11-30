@@ -75,7 +75,10 @@
     "add": "Ajouter",
     "adding": "Ajout…",
     "error": "Erreur lors de l’ajout du flux",
-    "alreadySubscribed": "Ce flux est déjà dans vos abonnements : « {{name}} »."
+    "alreadySubscribed": "Ce flux est déjà dans vos abonnements : « {{name}} ».",
+    "errorRefused": "FreshRSS a refusé cette adresse. Vérifiez qu’elle mène bien à un flux RSS ou Atom.",
+    "errorUnreachable": "FreshRSS ne répond pas. Vérifiez la connexion, puis réessayez.",
+    "errorRateLimited": "Trop de requêtes — réessayez dans une minute"
   },
   "articleList": {
     "allFeeds": "Tous les flux",

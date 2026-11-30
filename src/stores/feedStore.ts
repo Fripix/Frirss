@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { nextUnreadView, orderSidebarCategories, UNCATEGORIZED } from '../lib/sidebarOrder';
+import { addFeedFailure, type AddFeedFailure } from '../lib/addFeedError';
 import {
   getSubscriptionList,
   getUnreadCounts,
@@ -1052,6 +1053,8 @@ export interface FeedState {
   deleteCategory: (categoryId: string) => Promise<boolean>;
   moveFeedToCategory: (feedId: string, categoryName: string) => Promise<boolean>;
   addFeed: (feedUrl: string, title?: string, categoryId?: string, categoryLabel?: string) => Promise<boolean>;
+  /** Motif du dernier `addFeed` échoué, pour le message de la boîte ; `null` après un succès. */
+  addFeedError: AddFeedFailure | null;
   removeFeed: (feedId: string) => Promise<boolean>;
   selectNextArticle: () => void;
   selectPrevArticle: () => void;
@@ -3695,19 +3698,22 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const owners = nameOwners(get());
     if (categoryLabel?.trim() && !(categoryId && owners.categories.includes(categoryId))) {
       const choice = newCategoryChoice(categoryLabel, owners);
-      if (!choice.id) return false;
+      if (!choice.id) { set({ addFeedError: 'failed' }); return false; }
       categoryId = choice.id;
       categoryLabel = choice.label;
     }
     try {
       await subscribeFeed(feedUrl, title, categoryId, categoryLabel);
       structureChanged(); // une relecture en vol ne l'écrase pas (R2-4)
+      set({ addFeedError: null });
       await get().loadSubscriptions();
       return true;
-    } catch {
+    } catch (err) {
+      set({ addFeedError: addFeedFailure(err) });
       return false;
     }
   },
+  addFeedError: null,
 
   removeFeed: async (feedId) => {
     // Relevés AVANT l'appel : après une bascule de serveur pendant l'attente,

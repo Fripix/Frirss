@@ -28,6 +28,7 @@ import ShortcutBar from './components/ShortcutBar';
 import OfflineBanner from './components/OfflineBanner';
 import Toaster from './components/Toaster';
 import ShortcutHelp from './components/ShortcutHelp';
+import HoverTip from './components/HoverTip';
 import CommandPalette from './components/CommandPalette';
 import { effectiveLayout } from './lib/effectiveLayout';
 import { statusBarColor } from './lib/statusBarColor';
@@ -488,6 +489,7 @@ export default function App() {
         {transitionLayer}
       <Toaster />
       <ShortcutHelp />
+      <HoverTip />
       <CommandPalette />
       </>
     );
@@ -538,6 +540,7 @@ export default function App() {
         {transitionLayer}
       <Toaster />
       <ShortcutHelp />
+      <HoverTip />
       <CommandPalette />
       </>
     );
@@ -618,6 +621,7 @@ export default function App() {
       {transitionLayer}
       <Toaster />
       <ShortcutHelp />
+      <HoverTip />
       <CommandPalette />
     </>
   );

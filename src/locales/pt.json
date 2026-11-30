@@ -75,7 +75,10 @@
     "add": "Adicionar",
     "adding": "A adicionar…",
     "error": "Erro ao adicionar o feed",
-    "alreadySubscribed": "Já subscreve este feed: «{{name}}»."
+    "alreadySubscribed": "Já subscreve este feed: «{{name}}».",
+    "errorRefused": "O FreshRSS recusou este endereço. Verifique se conduz a um feed RSS ou Atom.",
+    "errorUnreachable": "O FreshRSS não responde. Verifique a ligação e tente novamente.",
+    "errorRateLimited": "Muitos pedidos — tente novamente num minuto"
   },
   "articleList": {
     "allFeeds": "Todos os feeds",

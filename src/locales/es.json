@@ -75,7 +75,10 @@
     "add": "Añadir",
     "adding": "Añadiendo…",
     "error": "Error al añadir la fuente",
-    "alreadySubscribed": "Ya estás suscrito a esta fuente: «{{name}}»."
+    "alreadySubscribed": "Ya estás suscrito a esta fuente: «{{name}}».",
+    "errorRefused": "FreshRSS ha rechazado esta dirección. Compruebe que lleva a una fuente RSS o Atom.",
+    "errorUnreachable": "FreshRSS no responde. Compruebe la conexión e inténtelo de nuevo.",
+    "errorRateLimited": "Demasiadas solicitudes — inténtelo de nuevo en un minuto"
   },
   "articleList": {
     "allFeeds": "Todas las fuentes",

@@ -75,7 +75,10 @@
     "add": "Hinzufügen",
     "adding": "Wird hinzugefügt…",
     "error": "Fehler beim Hinzufügen des Feeds",
-    "alreadySubscribed": "Dieser Feed ist bereits abonniert: „{{name}}“."
+    "alreadySubscribed": "Dieser Feed ist bereits abonniert: „{{name}}“.",
+    "errorRefused": "FreshRSS hat diese Adresse abgelehnt. Prüfen Sie, ob sie zu einem RSS- oder Atom-Feed führt.",
+    "errorUnreachable": "FreshRSS antwortet nicht. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "errorRateLimited": "Zu viele Anfragen – in einer Minute erneut versuchen"
   },
   "articleList": {
     "allFeeds": "Alle Feeds",

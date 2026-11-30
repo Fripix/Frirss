@@ -79,7 +79,10 @@
     "add": "Dodaj",
     "adding": "Dodawanie…",
     "error": "Błąd podczas dodawania kanału",
-    "alreadySubscribed": "Ten kanał jest już w subskrypcjach: „{{name}}”."
+    "alreadySubscribed": "Ten kanał jest już w subskrypcjach: „{{name}}”.",
+    "errorRefused": "FreshRSS odrzucił ten adres. Sprawdź, czy prowadzi do kanału RSS lub Atom.",
+    "errorUnreachable": "FreshRSS nie odpowiada. Sprawdź połączenie i spróbuj ponownie.",
+    "errorRateLimited": "Zbyt wiele żądań — spróbuj ponownie za minutę"
   },
   "articleList": {
     "allFeeds": "Wszystkie kanały",

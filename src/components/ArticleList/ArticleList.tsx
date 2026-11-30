@@ -1490,6 +1490,7 @@ export default function ArticleList() {
           <EmptyState
             filter={filter}
             searchQuery={searchQuery}
+            scoped={!!selectedFeed}
             failed={bodyState === 'failed'}
             onRetry={() => {
               // « Nouveau tirage » et « Réessayer » disparaissent sous le
@@ -1734,7 +1735,7 @@ function ToolbarBtn({ icon, label, text, shortcut, onClick, active, pressed, dis
         color: active ? 'var(--on-accent)' : 'var(--list-summary)',
         background: active ? 'var(--accent)' : undefined,
       }}
-      title={shortcut ? `${label} (${shortcut})` : label}
+      data-tip={shortcut ? `${label} (${shortcut})` : label}
       // The label is hidden by `iconOnly`, and by CSS on mobile — without this
       // the button has no accessible name at all in those cases.
       aria-label={label}
@@ -1879,6 +1880,9 @@ function SheetRow({ icon, label, active, onClick }: SheetRowProps) {
 interface EmptyStateProps {
   filter: Filter;
   searchQuery: string;
+  /** Un flux, une catégorie ou une étiquette est choisi : la recherche ne
+   *  couvre pas tout, « Chercher dans tous les flux » a donc un sens. */
+  scoped: boolean;
   /** Liste vide parce que le chargement a échoué — voir `listBodyState`. */
   failed: boolean;
   onRetry: () => void;
@@ -1893,7 +1897,7 @@ interface EmptyStateProps {
   onLoadMore: () => void;
 }
 
-function EmptyState({ filter, searchQuery, failed, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
+function EmptyState({ filter, searchQuery, scoped, failed, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
   const { t } = useTranslation();
   let icon: ReactNode;
   let title: string;
@@ -1986,7 +1990,10 @@ function EmptyState({ filter, searchQuery, failed, onRetry, awaitingPage, loadMo
       busy: loadMoreBusy,
     };
   } else if (searchQuery) {
-    action = {
+    // Seulement si cela élargit vraiment : sans flux choisi, sous Tous ou Non
+    // lus (qui ne restreint pas une recherche), on cherche déjà partout, et le
+    // bouton relançait la même recherche.
+    if (scoped || filter === 'starred' || filter === 'readlater') action = {
       label: t('emptyState.noResultsAction'),
       run: () => {
         const store = useFeedStore.getState();
@@ -2342,7 +2349,7 @@ function DateSepToggle({ active, onClick }: ToggleProps) {
   return (
     <button
       onClick={onClick}
-      title={active ? t('articleList.hideDateSep') : t('articleList.showDateSep')}
+      data-tip={active ? t('articleList.hideDateSep') : t('articleList.showDateSep')}
       aria-label={t('articleList.dateSeparators')}
       aria-pressed={active}
       {...noFocusOnPointer}
@@ -2362,19 +2369,18 @@ function TopbarToggle() {
   return (
     <button
       onClick={toggleTopbar}
-      title={topbarVisible ? t('articleList.hideTopbar') : t('articleList.showTopbar')}
+      data-tip={topbarVisible ? t('articleList.hideTopbar') : t('articleList.showTopbar')}
       aria-label={t('articleList.serverBar')}
       aria-pressed={topbarVisible}
       {...noFocusOnPointer}
       className={`option-toggle ${topbarVisible ? 'option-toggle--on' : ''}`}
     >
-      {/* Top-panel icon — window with a solid top bar (filled when shown) */}
-      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round">
-        <rect x="3" y="4" width="18" height="16" rx="2.5" />
-        {topbarVisible && (
-          <path d="M5 4h14a2 2 0 0 1 2 2v2.5H3V6a2 2 0 0 1 2-2z" fill="currentColor" stroke="none" />
-        )}
-        <path d="M3 8.5h18" />
+      {/* Deux serveurs empilés. L'ancienne fenêtre à bandeau — un rectangle
+          arrondi barré d'un trait — se confondait avec le calendrier voisin. */}
+      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3.5" y="4.5" width="17" height="6.5" rx="2" />
+        <rect x="3.5" y="13" width="17" height="6.5" rx="2" />
+        <path d="M7.25 7.75h.01M7.25 16.25h.01" strokeWidth={2.2} />
       </svg>
     </button>
   );
@@ -2389,7 +2395,7 @@ function FaviconToggle() {
   return (
     <button
       onClick={toggle}
-      title={label}
+      data-tip={label}
       aria-label={label}
       aria-pressed={on}
       {...noFocusOnPointer}
@@ -2414,7 +2420,7 @@ function SourceToggle({ active, onClick, tooltip }: SourceToggleProps) {
   return (
     <button
       onClick={onClick}
-      title={tooltip}
+      data-tip={tooltip}
       aria-label={tooltip}
       aria-pressed={active}
       {...noFocusOnPointer}
@@ -2456,7 +2462,7 @@ function LayoutToggle({ overridden }: { overridden?: boolean }) {
       )}
       <button
         onClick={() => setPanelLayout('2')}
-        title={tip(t('articleList.listOnly'))}
+        data-tip={tip(t('articleList.listOnly'))}
         aria-label={t('articleList.listOnly')}
         aria-pressed={panelLayout === '2'}
         {...noFocusOnPointer}
@@ -2474,7 +2480,7 @@ function LayoutToggle({ overridden }: { overridden?: boolean }) {
       </button>
       <button
         onClick={() => setPanelLayout('3')}
-        title={tip(t('articleList.listAndReading'))}
+        data-tip={tip(t('articleList.listAndReading'))}
         aria-label={t('articleList.listAndReading')}
         aria-pressed={panelLayout === '3'}
         {...noFocusOnPointer}
@@ -2493,7 +2499,7 @@ function LayoutToggle({ overridden }: { overridden?: boolean }) {
       </button>
       <button
         onClick={() => setPanelLayout('grid')}
-        title={tip(t('articleList.gridLayout'))}
+        data-tip={tip(t('articleList.gridLayout'))}
         aria-label={t('articleList.gridLayout')}
         aria-pressed={panelLayout === 'grid'}
         {...noFocusOnPointer}

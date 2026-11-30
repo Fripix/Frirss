@@ -142,6 +142,13 @@ describe('addFeed — mêmes règles de nom de catégorie que Préférences', ()
     expect(await useFeedStore.getState().addFeed('https://example.com/b', '', L('SANS CATÉGORIE'), 'SANS CATÉGORIE')).toBe(true);
     expect(api.subscribeFeed).toHaveBeenLastCalledWith('https://example.com/b', '', L('Sans catégorie'), 'Sans catégorie');
   });
+  it('un refus de FreshRSS est retenu avec son motif, puis oublié au succès suivant', async () => {
+    vi.mocked(api.subscribeFeed).mockRejectedValueOnce({ response: { status: 400 } } as never);
+    expect(await useFeedStore.getState().addFeed('https://example.com/page', '', '', '')).toBe(false);
+    expect(useFeedStore.getState().addFeedError).toBe('refused');
+    expect(await useFeedStore.getState().addFeed('https://example.com/rss', '', '', '')).toBe(true);
+    expect(useFeedStore.getState().addFeedError).toBeNull();
+  });
   it('sans catégorie, ou un nom libre : envoyé tel quel', async () => {
     expect(await useFeedStore.getState().addFeed('https://example.com/rss', 'Nom', '', '')).toBe(true);
     expect(api.subscribeFeed).toHaveBeenLastCalledWith('https://example.com/rss', 'Nom', '', '');
