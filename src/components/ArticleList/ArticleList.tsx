@@ -678,14 +678,24 @@ export default function ArticleList() {
       }
       st.dist = 0;
     }
+    // Le système a repris le contact (notification, geste système) : aucun
+    // `touchend` ne viendra. La liste revient à sa place, sans rafraîchir.
+    function onCancel() {
+      if (!st.pulling) return;
+      st.pulling = false;
+      st.dist = 0;
+      setPull(0);
+    }
 
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
     el.addEventListener('touchend', onEnd, { passive: true });
+    el.addEventListener('touchcancel', onCancel, { passive: true });
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onCancel);
     };
   }, [isDesktop, silentRefresh]);
 
@@ -2129,7 +2139,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
       position: 'fixed', left: '-9999px', top: '0',
       maxWidth: '220px', padding: '6px 12px',
       borderRadius: '8px', fontSize: '11px', fontWeight: '600',
-      background: 'var(--accent)', color: '#fff',
+      background: 'var(--accent)', color: 'var(--on-accent)',
       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
     });
@@ -2173,7 +2183,8 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             de l'utilisateur. Mesures : docs/FEATURES.md. */}
         {showSource && (
           <span
-            className="font-medium uppercase truncate"
+            dir="auto"
+            className="font-medium uppercase truncate text-start"
             data-theme="list-source"
             title={article.source}
             style={{
@@ -2248,6 +2259,8 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           <img
             src={thumbnail}
             alt=""
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
             onError={(e) => { const p = e.currentTarget.parentElement; if (p) p.style.display = 'none'; }}
           />
@@ -2261,14 +2274,16 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           )}
           {showSource && (
             <span
-              className="font-semibold uppercase tracking-wide"
+              dir="auto"
+              className="font-semibold uppercase tracking-wide min-w-0 truncate text-start"
               data-theme="list-source"
+              title={article.source}
               style={{ color: 'var(--list-source)', fontSize: 'var(--fs-list-source)' }}
             >
               {article.source}
             </span>
           )}
-          <span className="text-[10px]" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
+          <span className="text-[10px] flex-shrink-0" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
             {timeAgo(article.published, t)}
           </span>
         </div>

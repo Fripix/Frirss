@@ -7,11 +7,19 @@
 /* Teintes tirées de la couleur du texte : un survol `bg-black/5` ne se voit
    pas sur un fond sombre, `bg-white/5` pas sur un fond clair. Celles-ci
    restent visibles sur tous les thèmes (garde-fou : themeTints.test.ts). */
-.hover-tint:hover { background-color: color-mix(in srgb, currentColor 8%, transparent); }
-.hover-tint-strong:hover { background-color: color-mix(in srgb, currentColor 14%, transparent); }
+/* Un survol ne s'écrit que sous `(hover: hover)` : au doigt, `:hover` reste
+   collé jusqu'au toucher suivant (garde-fou : hoverOnlyWithPointer.test.ts).
+   Sans survol, c'est l'appui (`:active`) qui répond, avec la même teinte. */
+@media (hover: hover) {
+  .hover-tint:hover { background-color: color-mix(in srgb, currentColor 8%, transparent); }
+  .hover-tint-strong:hover { background-color: color-mix(in srgb, currentColor 14%, transparent); }
+  .hover-danger-tint:hover { background-color: color-mix(in srgb, var(--danger) 12%, transparent); }
+}
+.hover-tint:active { background-color: color-mix(in srgb, currentColor 8%, transparent); }
+.hover-tint-strong:active { background-color: color-mix(in srgb, currentColor 14%, transparent); }
+.hover-danger-tint:active { background-color: color-mix(in srgb, var(--danger) 12%, transparent); }
 .active-tint:active { background-color: color-mix(in srgb, currentColor 10%, transparent); }
 .tint { background-color: color-mix(in srgb, currentColor 12%, transparent); }
-.hover-danger-tint:hover { background-color: color-mix(in srgb, var(--danger) 12%, transparent); }
 .text-danger { color: var(--danger); }
 .danger-note { color: var(--danger); background-color: color-mix(in srgb, var(--danger) 10%, transparent); }
 /* La carte de connexion est sombre et fixe, quel que soit le thème : son erreur
@@ -252,9 +260,11 @@ html {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
-.server-seg:not(.server-seg-active):hover {
-  color: var(--topbar-text-active) !important;
-  background: rgba(255, 255, 255, 0.05);
+@media (hover: hover) {
+  .server-seg:not(.server-seg-active):hover {
+    color: var(--topbar-text-active) !important;
+    background: rgba(255, 255, 255, 0.05);
+  }
 }
 
 .server-seg-add {
@@ -262,9 +272,11 @@ html {
   transition: color 0.18s ease, background 0.18s ease;
 }
 
-.server-seg-add:hover {
-  color: var(--topbar-text-active);
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) {
+  .server-seg-add:hover {
+    color: var(--topbar-text-active);
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 /* Resizable handle */
@@ -285,10 +297,15 @@ html {
   inset: 0 -3px;
 }
 
-.resize-handle:hover,
 .resize-handle.active {
   background: var(--resize-handle-hover);
   box-shadow: 0 0 0 1px var(--resize-handle-hover);
+}
+@media (hover: hover) {
+  .resize-handle:hover {
+    background: var(--resize-handle-hover);
+    box-shadow: 0 0 0 1px var(--resize-handle-hover);
+  }
 }
 
 /* Line clamp utility */
@@ -326,15 +343,17 @@ html {
   pointer-events: none;
 }
 
-.sidebar-feed-item:not(.sidebar-feed-active):hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--sidebar-text-active) !important;
-  transform: translateX(4px);
-}
+@media (hover: hover) {
+  .sidebar-feed-item:not(.sidebar-feed-active):hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--sidebar-text-active) !important;
+    transform: translateX(4px);
+  }
 
-.sidebar-feed-item:not(.sidebar-feed-active):hover::before {
-  opacity: 1;
-  background: linear-gradient(90deg, var(--accent) 0%, transparent 3px);
+  .sidebar-feed-item:not(.sidebar-feed-active):hover::before {
+    opacity: 1;
+    background: linear-gradient(90deg, var(--accent) 0%, transparent 3px);
+  }
 }
 
 .sidebar-feed-active {
@@ -368,10 +387,12 @@ html {
   }
 }
 
-.sidebar-feed-edit-btn:hover {
-  opacity: 1 !important;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
+@media (hover: hover) {
+  .sidebar-feed-edit-btn:hover {
+    opacity: 1 !important;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+  }
 }
 
 /* Colonne de lecture limitée (préférence `limitReadingColumn`, désactivée
@@ -398,8 +419,10 @@ html {
   text-decoration-color: var(--accent-glow);
 }
 
-.article-content a:hover {
-  text-decoration-color: var(--reading-link);
+@media (hover: hover) {
+  .article-content a:hover {
+    text-decoration-color: var(--reading-link);
+  }
 }
 
 .article-content {
@@ -454,8 +477,10 @@ html {
 @keyframes rs-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
 .article-content blockquote {
-  border-left: 3px solid var(--accent);
-  padding-left: 1em;
+  /* Propriétés logiques : dans un article en arabe ou en persan (`dir="auto"`
+     par bloc), la barre et le retrait passent du côté où la ligne commence. */
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 1em;
   margin: 1em 0;
   color: var(--reading-meta);
 }
@@ -506,7 +531,7 @@ html {
 
 .article-content ul,
 .article-content ol {
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
   margin-bottom: 1em;
 }
 
@@ -538,7 +563,7 @@ html {
 .article-content td {
   border: 1px solid var(--panel-border);
   padding: 0.5em 0.75em;
-  text-align: left;
+  text-align: start;
 }
 
 .article-content th {
@@ -571,10 +596,12 @@ html {
   text-decoration: none;
 }
 
-.action-btn:hover {
-  background: color-mix(in srgb, var(--reading-meta) 8%, transparent) !important;
-  color: var(--list-title) !important;
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .action-btn:hover {
+    background: color-mix(in srgb, var(--reading-meta) 8%, transparent) !important;
+    color: var(--list-title) !important;
+    transform: translateY(-1px);
+  }
 }
 
 .action-btn:active {
@@ -583,17 +610,23 @@ html {
 }
 /* Bouton scindé (« Traduire l'article » + chevron) : deux moitiés accolées
    qui ne doivent pas se décoller l'une de l'autre au survol ou à l'appui. */
-.action-split .action-btn:hover,
 .action-split .action-btn:active {
   transform: none;
+}
+@media (hover: hover) {
+  .action-split .action-btn:hover {
+    transform: none;
+  }
 }
 .action-split .action-btn:disabled {
   cursor: default;
   opacity: 0.45;
 }
-.action-split .action-btn:disabled:hover {
-  background: transparent !important;
-  color: var(--reading-meta) !important;
+@media (hover: hover) {
+  .action-split .action-btn:disabled:hover {
+    background: transparent !important;
+    color: var(--reading-meta) !important;
+  }
 }
 
 /* ── Article appear animation ─────────────────────────────────────── */
@@ -697,8 +730,18 @@ html {
   transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
-.article-row:hover {
-  transform: translateX(2px);
+@media (hover: hover) {
+  .article-row:hover {
+    transform: translateX(2px);
+  }
+}
+
+/* L'appui sur une ligne : la teinte du survol, 70 ms après le contact — un
+   défilement qui commence sur la ligne ne la fait pas clignoter. Pas pendant
+   l'appui sur un de ses boutons (étoile, ✓…), qui répond lui-même. */
+.article-row:not(.article-row-active):active:not(:has(button:active)) {
+  background-color: var(--list-hover);
+  transition: background-color 0s 70ms;
 }
 
 /* Marquer lu changeait la graisse et la couleur d'un coup. La graisse ne
@@ -904,7 +947,10 @@ html {
    the same problem with an inline style, which is the symptom, not the fix.
    Checkboxes/radios are excluded: font-size does not affect them and iOS
    does not zoom for them. */
-@media (max-width: 768px) {
+/* Un téléphone couché dépasse 768 px de large (844 à 956 px sur un iPhone
+   récent) : il se reconnaît au doigt et à sa faible hauteur. Un iPad, qui ne
+   zoome pas à la saisie, garde ses champs tels quels. */
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
   input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
   textarea,
   select {
@@ -1002,6 +1048,26 @@ html {
 .layout-toggle { display: none; }
 @media (pointer: coarse) and (min-width: 768px) {
   .layout-toggle { display: flex; }
+}
+
+/* Les deux entrées cliquables de la barre des raccourcis (palette, aide). La
+   barre garde sa hauteur : au doigt, c'est la zone sensible qui s'étend
+   au-dessus et au-dessous, pas le bouton (exempté du `min-height` tactile). */
+.shortcut-global {
+  position: relative;
+  min-height: 0;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .shortcut-global:hover span { color: var(--list-title) !important; }
+}
+.shortcut-global:active kbd { transform: translateY(1px); box-shadow: none !important; }
+@media (pointer: coarse) {
+  .shortcut-global::after {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+  }
 }
 
 /* ── Offline / back-online banner — thin, pinned to the top ───────── */
@@ -1224,9 +1290,13 @@ html {
   opacity: 0.7;
   transition: opacity 0.15s ease;
 }
-.list-sidebar-reveal:hover,
 .list-sidebar-reveal:focus-visible {
   opacity: 1;
+}
+@media (hover: hover) {
+  .list-sidebar-reveal:hover {
+    opacity: 1;
+  }
 }
 @media (pointer: coarse) {
   .list-sidebar-reveal {
@@ -1266,10 +1336,15 @@ html {
   color: var(--sidebar-text);
   opacity: 1;
 }
-.list-sidebar-reveal--rail:hover,
 .list-sidebar-reveal--rail:focus-visible {
   color: var(--sidebar-text-active);
   background: color-mix(in srgb, var(--sidebar-text-active) 12%, transparent);
+}
+@media (hover: hover) {
+  .list-sidebar-reveal--rail:hover {
+    color: var(--sidebar-text-active);
+    background: color-mix(in srgb, var(--sidebar-text-active) 12%, transparent);
+  }
 }
 
 /* ── Thin top progress bar (indeterminate) — shown while the app revalidates
@@ -1319,7 +1394,9 @@ html {
   gap: 18px;
   background: color-mix(in srgb, #201f1b 88%, transparent);
   backdrop-filter: blur(4px);
-  animation: fadeSlideIn 0.2s ease both;
+  /* Un fondu seul : l'entrée d'origine partait de 80 % de la taille, et un
+     rideau plein écran laissait alors voir les bords pendant 200 ms. */
+  animation: backdropFadeIn 0.2s ease both;
 }
 .update-overlay-label {
   color: #b9b4a7;
@@ -1390,16 +1467,22 @@ html {
   cursor: pointer;
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.article-card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--panel-border));
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+@media (hover: hover) {
+  .article-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--panel-border));
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+}
+/* L'appui, au doigt comme à la souris : la carte s'enfonce un peu. */
+.article-card:active:not(:has(button:active)) {
+  transform: scale(0.98);
 }
 .article-card--active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
 }
-.article-card--read { opacity: 0.62; }
+.article-card--read { opacity: var(--card-read-opacity, 0.62); }
 
 /* ⚠️ L'appui long qui ouvre le menu d'un article déclencherait AUSSI la
    sélection de texte d'iOS, par-dessus le menu — le piège déjà rencontré sur
@@ -1422,6 +1505,11 @@ html {
    long, qui passerait par-dessus le menu de l'article, et le flash gris au
    toucher, que la ligne n'a pas. La ligne coupe déjà la bulle sous
    `hover: none` ; sur le lien, la règle vaut sans condition de média. */
+/* Un mot sans espace (mot composé allemand, adresse en guise de titre) se
+   coupe où il faut au lieu de passer sous les boutons de la ligne. */
+.article-title {
+  overflow-wrap: anywhere;
+}
 .article-title-link {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
@@ -1489,12 +1577,15 @@ html {
   display: flex; align-items: center; gap: 2px;
   padding: 4px 8px 8px; opacity: 0; transition: opacity 0.15s ease;
 }
-.article-card:hover .article-card__actions,
 .article-card:focus-within .article-card__actions { opacity: 1; }
+@media (hover: hover) {
+  .article-card:hover .article-card__actions { opacity: 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .article-card { transition: none; }
-  .article-card:hover { transform: none; }
+  .article-card:hover,
+  .article-card:active:not(:has(button:active)) { transform: none; }
   .article-card__actions { opacity: 1; transition: none; }
 }
 @media (hover: none) {
@@ -1513,7 +1604,9 @@ html {
   text-decoration: none;
   border-bottom: 1px solid var(--panel-border);
 }
-.yt-facade__link:hover { color: var(--accent); border-bottom-color: var(--accent); }
+@media (hover: hover) {
+  .yt-facade__link:hover { color: var(--accent); border-bottom-color: var(--accent); }
+}
 
 .yt-facade {
   position: relative;
@@ -1563,7 +1656,9 @@ html {
   border-width: 10px 0 10px 17px;
   border-color: transparent transparent transparent #fff;
 }
-.yt-facade:hover .yt-facade__play { background: #f00; }
+@media (hover: hover) {
+  .yt-facade:hover .yt-facade__play { background: #f00; }
+}
 .yt-facade__frame { width: 100%; height: 100%; border: 0; display: block; }
 /* Offline: the video cannot load, say so instead of showing a broken frame. */
 .yt-facade__offline {
@@ -1998,7 +2093,9 @@ html {
   margin: -0.125rem -0.25rem;
 }
 .prefs-link:disabled { opacity: 0.4; cursor: default; }
-.prefs-link:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) {
+  .prefs-link:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+}
 
 .prefs-card {
   border: 1px solid var(--panel-border);
@@ -2176,7 +2273,7 @@ summary:focus-visible,
   transition: width 200ms linear;
 }
 
-.toast__message { flex: 1; min-width: 0; }
+.toast__message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .toast__action {
   flex-shrink: 0;
@@ -2188,7 +2285,9 @@ summary:focus-visible,
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   transition: background-color 0.15s ease;
 }
-.toast__action:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+@media (hover: hover) {
+  .toast__action:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+}
 
 .toast__close {
   flex-shrink: 0;
@@ -2202,9 +2301,11 @@ summary:focus-visible,
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 .toast__close svg { width: 13px; height: 13px; }
-.toast__close:hover {
-  color: var(--sidebar-text-active);
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) {
+  .toast__close:hover {
+    color: var(--sidebar-text-active);
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 @keyframes toast-in {
@@ -2285,9 +2386,11 @@ summary:focus-visible,
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 .shortcut-help__close svg { width: 15px; height: 15px; }
-.shortcut-help__close:hover {
-  color: var(--list-title);
-  background: color-mix(in srgb, var(--reading-meta) 12%, transparent);
+@media (hover: hover) {
+  .shortcut-help__close:hover {
+    color: var(--list-title);
+    background: color-mix(in srgb, var(--reading-meta) 12%, transparent);
+  }
 }
 
 .shortcut-help__body {
@@ -2346,8 +2449,10 @@ summary:focus-visible,
   background: var(--panel-header-bg);
   transition: background-color 0.15s ease;
 }
-.shortcut-help__customize:hover {
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel-header-bg));
+@media (hover: hover) {
+  .shortcut-help__customize:hover {
+    background: color-mix(in srgb, var(--accent) 10%, var(--panel-header-bg));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2507,6 +2612,7 @@ summary:focus-visible,
    ces règles sont simplement inertes. */
 .article-title-target {
   view-transition-name: frirss-article-title;
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2643,7 +2749,9 @@ summary:focus-visible,
   background: var(--badge-bg);
   transition: background-color 0.15s ease;
 }
-.random-chip:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (hover: hover) {
+  .random-chip:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+}
 .random-chip__close { width: 10px; height: 10px; opacity: 0.75; }
 
 /* ── Bascules d'affichage de l'en-tête de liste ───────────────────── */
@@ -2672,7 +2780,9 @@ summary:focus-visible,
   color: var(--list-summary);
   transition: color 0.15s ease, background-color 0.15s ease;
 }
-.option-toggle:hover { color: var(--list-title); }
+@media (hover: hover) {
+  .option-toggle:hover { color: var(--list-title); }
+}
 .option-toggle--on {
   color: var(--accent);
   background: var(--panel-bg);
@@ -2700,9 +2810,11 @@ summary:focus-visible,
   transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 .sidebar-link svg { width: 15px; height: 15px; }
-.sidebar-link:hover {
-  opacity: 0.9;
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) {
+  .sidebar-link:hover {
+    opacity: 0.9;
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .sidebar-link { transition: none; }
@@ -2785,7 +2897,9 @@ summary:focus-visible,
   cursor: pointer;
   transition: filter 0.15s ease;
 }
-.new-articles-banner__load:hover { filter: brightness(1.06); }
+@media (hover: hover) {
+  .new-articles-banner__load:hover { filter: brightness(1.06); }
+}
 .new-articles-banner__load:active { filter: brightness(0.94); }
 .new-articles-banner__load span:last-child {
   overflow: hidden;
@@ -2809,9 +2923,13 @@ summary:focus-visible,
   cursor: pointer;
   transition: opacity 0.15s ease;
 }
-.new-articles-banner__dismiss:hover,
 .new-articles-banner__dismiss:focus-visible {
   opacity: 1;
+}
+@media (hover: hover) {
+  .new-articles-banner__dismiss:hover {
+    opacity: 1;
+  }
 }
 @media (pointer: coarse) {
   .new-articles-banner__dismiss { width: 44px; }
@@ -2859,8 +2977,10 @@ summary:focus-visible,
   background: transparent;
   cursor: pointer;
 }
-.search-submit:hover {
-  background: color-mix(in srgb, var(--list-summary) 12%, transparent);
+@media (hover: hover) {
+  .search-submit:hover {
+    background: color-mix(in srgb, var(--list-summary) 12%, transparent);
+  }
 }
 .search-submit:focus-visible {
   outline: 2px solid var(--accent);
@@ -2899,9 +3019,11 @@ summary:focus-visible,
   font-size: 12px;
   cursor: pointer;
 }
-.search-scan-bar button:hover {
-  color: var(--accent);
-  border-color: var(--accent);
+@media (hover: hover) {
+  .search-scan-bar button:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
 }
 @media (pointer: coarse) {
   .search-scan-bar button { min-height: 44px; }

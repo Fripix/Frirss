@@ -79,6 +79,41 @@ function mix(a: [number, number, number], b: [number, number, number], t: number
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
+/** Le gris des commandes éteintes d'une ligne (étoile, « plus tard », ✓…). */
+const INACTIVE_ICON = '#d0d1da';
+/** Seuil WCAG 1.4.11 pour une commande. */
+const CONTROL_VISIBLE = 3;
+
+/**
+ * Un thème « à fort contraste » se reconnaît à son texte secondaire : écrit à
+ * 7:1 ou plus sur le panneau (AAA), là où les autres thèmes restent vers 3-4:1.
+ * Lu sur les couleurs plutôt que sur le nom : une copie renommée du thème, ou
+ * un thème réglé à la main dans ce sens, en profite aussi.
+ */
+export function isHighContrast(panel: string, readTitle: string): boolean {
+  if (!parseHex(panel) || !parseHex(readTitle)) return false;
+  return contrastRatio(readTitle, panel) >= 7;
+}
+
+/**
+ * La couleur des commandes éteintes d'une ligne sur `panel`.
+ *
+ * Le gris d'origine reste tel quel dans un thème ordinaire (le thème par défaut
+ * garde ses contrastes, décision du 2026-11-05). Dans un thème à fort
+ * contraste, il fait 1,5:1 sur blanc : on le rapproche du texte secondaire par
+ * petits pas, jusqu'au premier qui atteint 3:1.
+ */
+export function inactiveIconOn(panel: string, readTitle: string): string {
+  if (!isHighContrast(panel, readTitle)) return INACTIVE_ICON;
+  const from = parseHex(INACTIVE_ICON)!;
+  const to = parseHex(readTitle)!;
+  for (let step = 1; step <= 20; step++) {
+    const candidate = toHex(mix(from, to, step / 20));
+    if (contrastRatio(candidate, panel) >= CONTROL_VISIBLE) return candidate;
+  }
+  return readTitle;
+}
+
 /**
  * La même couleur, éclaircie ou assombrie juste assez pour être lisible sur
  * `background`.

@@ -202,6 +202,16 @@ describe('ArticleRow — titres de droite à gauche, fond de vignette', () => {
       for (const el of auto) expect(el.className).toContain('text-start');
     });
   }
+  // 50 lignes montées = 50 images demandées d'un coup à l'ouverture d'un flux,
+  // dont la plupart hors de l'écran. La carte de la grille les différait déjà.
+  it('la vignette ne se charge qu’à l’approche de l’écran', () => {
+    const { container } = render(
+      <ArticleRow {...props} article={{ ...base, content: '<p><img src="https://example.com/i.jpg" width="600" height="400"></p><p>body</p>' }} viewMode="preview" />,
+    );
+    const img = container.querySelector('.article-row__thumb img')!;
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.getAttribute('decoding')).toBe('async');
+  });
   it('la vignette n’a pas de fond clair figé', () => {
     const { container } = render(
       <ArticleRow {...props} article={{ ...base, content: '<p><img src="https://example.com/i.jpg" width="600" height="400"></p><p>body</p>' }} viewMode="preview" />,

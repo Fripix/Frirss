@@ -368,7 +368,8 @@
       "showSpecialTotals": "显示收藏和稍后阅读的总数",
       "showSpecialUnread": "显示收藏和稍后阅读的未读数",
       "nameIsCategory": "“{{name}}”已经是一个分类。",
-      "nameIsLabel": "“{{name}}”已经是一个标签。"
+      "nameIsLabel": "“{{name}}”已经是一个标签。",
+      "sortAlpha": "按字母顺序排序"
     },
     "labelSwatches": {
       "red": "红色",

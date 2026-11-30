@@ -6,7 +6,7 @@ import { FAVICON_MAX_AGE_MS, resetFaviconSession, setFavicon } from '../lib/favi
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../api/client', () => ({ default: { get } }));
 
-import FeedFavicon from './FeedFavicon';
+import FeedFavicon, { LetterAvatar } from './FeedFavicon';
 
 const URL_ = 'https://rss.example/f.php?h=abc';
 const GLOBE = 'data:image/x-icon;base64,R0xPQkU=';
@@ -63,5 +63,18 @@ describe('FeedFavicon — icône gardée', () => {
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
     await act(async () => { await Promise.resolve(); });
     expect(container.querySelector('img')?.getAttribute('src')).toBe(GLOBE);
+  });
+});
+
+// La pastille d'un flux sans icône : même initiale que la carte sans image.
+describe('LetterAvatar — initiale', () => {
+  it('garde entier un emoji en tête de nom', () => {
+    const c = render(<LetterAvatar title="🚀 Tech" />);
+    expect(c.container.textContent).toBe('🚀');
+  });
+
+  it('ignore les espaces en tête au lieu de rendre une pastille vide', () => {
+    const c = render(<LetterAvatar title=" tech" />);
+    expect(c.container.textContent).toBe('T');
   });
 });

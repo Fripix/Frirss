@@ -232,3 +232,20 @@ describe('Préférences › Compte — lier son compte au SSO', () => {
     expect(screen.queryByRole('button', { name: 'preferences.account.ssoLink' })).toBeNull();
   });
 });
+
+// Les boutons affichaient « FR, UK, ZH » : un code ne dit pas la langue (UK,
+// c'est l'ukrainien, à côté d'un drapeau britannique pour EN). Le nom existait
+// déjà, mais seulement pour les lecteurs d'écran.
+describe('Préférences › Compte — choix de la langue', () => {
+  afterEach(cleanup);
+
+  it('chaque langue s’affiche sous son nom, dans sa propre langue', async () => {
+    useAuthStore.setState({ backendUser: { id: 1, username: 'root', role: 'user', auth_provider: 'local' } as never });
+    render(<AccountTab />);
+    await act(async () => {});
+    for (const name of ['Français', 'English', 'Українська', '简体中文']) {
+      expect(screen.getByRole('button', { name }).textContent).toContain(name);
+    }
+    expect(screen.queryByText('UK')).toBeNull();
+  });
+});

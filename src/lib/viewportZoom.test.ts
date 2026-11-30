@@ -24,8 +24,19 @@ describe('zoom à deux doigts', () => {
 
   it('les champs restent à 16 px sur petit écran (pas de zoom iOS à la saisie)', () => {
     const css = read('src/styles/index.css');
-    const block = css.match(/@media \(max-width: 768px\)\s*\{\s*input:not\(\[type='checkbox'\]\)[\s\S]*?\}/);
+    const block = css.match(/@media ([^{]*)\{\s*input:not\(\[type='checkbox'\]\)[\s\S]*?\}/);
     expect(block, 'règle des champs').not.toBeNull();
+    expect(block![1]).toContain('(max-width: 768px)');
     expect(block![0]).toMatch(/font-size:\s*16px\s*!important/);
+  });
+
+  // Un iPhone récent couché fait 844 à 956 px de large : la règle par largeur
+  // ne jouait plus, et le zoom à la saisie revenait. Un téléphone couché se
+  // reconnaît au doigt et à sa faible hauteur ; un iPad (744 px et plus de
+  // haut) garde ses champs tels quels.
+  it('ni sur un téléphone tenu en paysage', () => {
+    const css = read('src/styles/index.css');
+    const block = css.match(/@media ([^{]*)\{\s*input:not\(\[type='checkbox'\]\)/);
+    expect(block![1]).toMatch(/\(pointer: coarse\) and \(max-height: 500px\)/);
   });
 });

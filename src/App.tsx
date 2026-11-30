@@ -512,7 +512,6 @@ export default function App() {
                   minWidth: selectedArticle ? '260px' : undefined,
                   maxWidth: selectedArticle ? '380px' : undefined,
                   borderRight: selectedArticle ? '1px solid var(--panel-border)' : undefined,
-                  transition: 'width 0.15s ease',
                 }}
               >
                 <ArticleList />

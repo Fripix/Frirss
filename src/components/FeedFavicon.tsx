@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { sourceInitial } from '../lib/articleThumbnail';
 import { getFavicon, setFavicon, blobToDataUrl, faviconIsStale, refreshFavicon } from '../lib/faviconCache';
 import { readableTextOn } from '../lib/readableText';
 import client from '../api/client';
@@ -39,7 +40,7 @@ function hslToHex(h: number, s: number, l: number): string {
 }
 
 export function LetterAvatar({ title, size = 14 }: { title?: string; size?: number }) {
-  const letter = (title || '?')[0].toUpperCase();
+  const letter = sourceInitial(title ?? '');
   const color = getLetterAvatarColor(title || '');
   return (
     <div

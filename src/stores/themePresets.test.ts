@@ -281,3 +281,29 @@ describe('pickAutoTheme', () => {
     expect(pickAutoTheme(true, true, DEFAULT_THEME_NAME, 'Gone', saved)).toBeNull();
   });
 });
+
+/*
+ * Ce que le système dessine lui-même — listes déroulantes, cases, remplissage
+ * automatique, ascenseurs natifs — suit `color-scheme`, pas nos variables :
+ * en thème sombre, ces éléments restaient clairs. Et dans « Contraste élevé »,
+ * les commandes éteintes d'une ligne gardaient un gris à 1,5:1 sur blanc.
+ */
+describe('ce qui découle du thème appliqué', () => {
+  const root = () => document.documentElement.style;
+
+  it('annonce au système un thème sombre ou clair', () => {
+    useThemeStore.getState().loadSavedTheme(NIGHT_THEME_NAME);
+    expect(root().colorScheme).toBe('dark');
+    useThemeStore.getState().loadSavedTheme(DEFAULT_THEME_NAME);
+    expect(root().colorScheme).toBe('light');
+  });
+
+  it('garde le gris des commandes éteintes, sauf dans un thème à fort contraste', () => {
+    useThemeStore.getState().loadSavedTheme(DEFAULT_THEME_NAME);
+    expect(root().getPropertyValue('--star-inactive')).toBe('#d0d1da');
+    expect(root().getPropertyValue('--card-read-opacity')).toBe('0.62');
+    useThemeStore.getState().loadSavedTheme(CONTRAST_THEME_NAME);
+    expect(root().getPropertyValue('--star-inactive')).not.toBe('#d0d1da');
+    expect(root().getPropertyValue('--card-read-opacity')).toBe('0.85');
+  });
+});

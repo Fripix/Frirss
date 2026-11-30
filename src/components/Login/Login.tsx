@@ -324,6 +324,8 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
             placeholder="admin"
             required
             autoFocus
+            verbatim
+            autoComplete="username"
             // Seulement à l'inscription : les bornes du serveur (`accountFieldError`)
             // ne s'appliquent pas à un compte existant qui se connecte.
             maxLength={isRegister ? 64 : undefined}
@@ -588,6 +590,7 @@ function ServerStep() {
             onChange={setFreshrssUser}
             placeholder="admin"
             required
+            verbatim
           />
 
           <div>
@@ -630,6 +633,7 @@ function ServerStep() {
                 type="password"
                 value={refreshToken}
                 autoComplete="new-password"
+                aria-label={t('preferences.refresh.tokenLabel')}
                 placeholder={t('preferences.refresh.tokenLabel')}
                 onChange={(e) => setRefreshToken(e.target.value)}
                 className="w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 transition-all"
@@ -693,12 +697,15 @@ interface InputFieldProps {
   required?: boolean;
   autoFocus?: boolean;
   maxLength?: number;
+  /** Un identifiant : tapé tel quel, sans majuscule ni correction du clavier. */
+  verbatim?: boolean;
+  autoComplete?: string;
 }
 
 // ═════════════════════════════════════════════════════════════════════
 // Shared input field component
 // ═════════════════════════════════════════════════════════════════════
-function InputField({ id, label, type = 'text', value, onChange, placeholder, required, autoFocus, maxLength }: InputFieldProps) {
+function InputField({ id, label, type = 'text', value, onChange, placeholder, required, autoFocus, maxLength, verbatim, autoComplete }: InputFieldProps) {
   const { t } = useTranslation();
   // Voir le mot de passe qu'on tape. Posé ici plutôt qu'à chaque appel : les
   // quatre champs de mot de passe de cet écran passent tous par ce composant.
@@ -721,7 +728,8 @@ function InputField({ id, label, type = 'text', value, onChange, placeholder, re
           onChange={(e) => onChange(e.target.value)}
           required={required}
           autoFocus={autoFocus}
-          autoComplete={isPassword ? 'current-password' : undefined}
+          autoComplete={isPassword ? 'current-password' : autoComplete}
+          {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
           className={`w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 transition-all ${isPassword ? 'pr-11' : ''}`}
           style={{
             background: 'rgba(255,255,255,0.06)',

@@ -120,3 +120,15 @@ describe('SearchBar — Échap et focus', () => {
     expect(document.activeElement).toBe(opener);
   });
 });
+
+// Sur téléphone : la touche Retour du clavier dit « Rechercher », et ce qu'on
+// cherche n'est ni mis en majuscule ni « corrigé ».
+describe('SearchBar — clavier du téléphone', () => {
+  it('annonce une recherche au clavier et laisse le texte tel qu’il est tapé', () => {
+    const { container } = renderBar();
+    const input = container.querySelector('input[data-search-input]')!;
+    expect(input.getAttribute('enterkeyhint')).toBe('search');
+    expect(input.getAttribute('autocapitalize')).toBe('none');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+  });
+});

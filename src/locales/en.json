@@ -368,7 +368,8 @@
       "showSpecialTotals": "Show the total for Favorites and Read later",
       "showSpecialUnread": "Show unread for Favorites and Read later",
       "nameIsCategory": "“{{name}}” is already a category.",
-      "nameIsLabel": "“{{name}}” is already a tag."
+      "nameIsLabel": "“{{name}}” is already a tag.",
+      "sortAlpha": "Sort alphabetically"
     },
     "labelSwatches": {
       "red": "Red",

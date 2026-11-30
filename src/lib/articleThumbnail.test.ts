@@ -33,3 +33,15 @@ describe('sourceInitial', () => {
     expect(sourceInitial('')).toBe('?');
   });
 });
+
+// `nom[0]` ne prend que la moitié d'un emoji (paire de substitution) : un flux
+// nommé « 🚀 Tech » affichait « \uFFFD » dans sa pastille.
+describe('sourceInitial — noms qui ne commencent pas par une lettre simple', () => {
+  it('garde entier un emoji en tête de nom', () => {
+    expect(sourceInitial('🚀 Tech')).toBe('🚀');
+  });
+
+  it('ignore les espaces en tête', () => {
+    expect(sourceInitial('  tech')).toBe('T');
+  });
+});

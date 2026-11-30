@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useUiStore } from './uiStore';
-import { readableTextOn, readableOn } from '../lib/readableText';
+import { readableTextOn, readableOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
 import type { Theme, LabelColor } from '../types';
 
 export const DEFAULT_THEME_NAME = 'FriRSS Default';
@@ -614,8 +614,15 @@ function applyThemeToDOM(theme: Theme): void {
   // Favoris et « à lire plus tard » comptent aussi dans la barre latérale.
   root.style.setProperty('--sidebar-star', readableOn(theme.colors['sidebar-bg'], theme.colors['star-color']));
   root.style.setProperty('--sidebar-readlater', readableOn(theme.colors['sidebar-bg'], theme.colors['readlater-color']));
-  root.style.setProperty('--star-inactive', '#d0d1da');
+  // Commandes éteintes d'une ligne, et cartes lues de la grille : le gris fixe
+  // et l'estompage de 0,62 effaçaient l'un et l'autre dans « Contraste élevé ».
+  root.style.setProperty('--star-inactive', inactiveIconOn(theme.colors['panel-bg'], theme.colors['list-title-read']));
+  root.style.setProperty('--card-read-opacity', isHighContrast(theme.colors['panel-bg'], theme.colors['list-title-read']) ? '0.85' : '0.62');
   root.style.setProperty('--resize-handle-hover', theme.colors['accent']);
+
+  // Ce que le système dessine lui-même (listes déroulantes, cases, remplissage
+  // automatique) suit `color-scheme`, pas nos variables.
+  root.style.colorScheme = readableTextOn(theme.colors['panel-bg']) === LIGHT_INK ? 'dark' : 'light';
 
   // Ink that stays readable on the two colours the interface fills buttons and
   // pills with. Both are user-settable, so `#fff` written in a className was a

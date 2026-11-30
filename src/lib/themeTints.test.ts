@@ -36,6 +36,23 @@ describe('teintes qui suivent le thème', () => {
     expect(hits).toEqual([]);
   });
 
+  // Blanc sur l'accent menthe : 1,9:1 ; sur un accent citron (thème Desk) le
+  // libellé d'une cible de glisser disparaissait. `--on-accent` est calculée
+  // pour chaque thème. Cherché : un `color` blanc à trois lignes au plus d'un
+  // fond `var(--accent)`.
+  it("aucun blanc écrit en dur sur un fond d'accent", () => {
+    const hits: string[] = [];
+    for (const file of sources(ROOT)) {
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, i) => {
+        if (!/color:[^,}]*'#fff(?:fff)?'/.test(line)) return;
+        const around = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
+        if (/background:[^\n]*var\(--accent\)/.test(around)) hits.push(`${path.relative(ROOT, file)}:${i + 1}`);
+      });
+    }
+    expect(hits).toEqual([]);
+  });
+
   it('les classes de teinte existent dans la feuille de style', () => {
     const css = fs.readFileSync(path.join(ROOT, 'styles/index.css'), 'utf8');
     for (const cls of ['.hover-tint:hover', '.hover-tint-strong:hover', '.active-tint:active', '.tint', '.hover-danger-tint:hover', '.text-danger', '.danger-note']) {

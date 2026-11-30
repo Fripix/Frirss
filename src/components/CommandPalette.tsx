@@ -322,7 +322,7 @@ export default function CommandPalette() {
                     onMouseMove={() => { if (index !== active) { setChosen(true); setCursor(index); } }}
                     onClick={() => command.run()}
                   >
-                    <span className="palette__label">{command.label}</span>
+                    <span className="palette__label" dir="auto">{command.label}</span>
                     {command.hint && <span className="palette__hint">{command.hint}</span>}
                   </button>
                 ))}

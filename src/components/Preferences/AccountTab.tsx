@@ -15,7 +15,9 @@ export default function AccountTab() {
     <div>
       <div>
         <PrefHeading>{t('preferences.branding.language')}</PrefHeading>
-        <div className="grid grid-cols-3 gap-1.5">
+        {/* Deux colonnes sur téléphone : « Українська » ou « Nederlands » ne
+            tiennent pas dans un tiers de 320 px. */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {[
             { code: 'fr', flag: '🇫🇷', name: 'Français' },
             { code: 'en', flag: '🇬🇧', name: 'English' },
@@ -39,7 +41,7 @@ export default function AccountTab() {
               aria-pressed={i18n.language === lang.code}
               aria-label={lang.name}
               title={lang.name}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[13px] min-h-[44px]"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[13px] min-h-[44px] min-w-0"
               style={{
                 border: `1px solid ${i18n.language === lang.code ? 'var(--accent)' : 'var(--panel-border)'}`,
                 background: i18n.language === lang.code ? 'var(--list-selected)' : 'transparent',
@@ -48,7 +50,7 @@ export default function AccountTab() {
               }}
             >
               <span aria-hidden="true" className="text-base leading-none flex-shrink-0">{lang.flag}</span>
-              <span aria-hidden="true">{lang.code.toUpperCase()}</span>
+              <span aria-hidden="true" className="truncate">{lang.name}</span>
             </button>
           ))}
         </div>

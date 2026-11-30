@@ -70,8 +70,14 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
           // Du persan, de l'arabe, de l'hébreu s'écrivent de droite à gauche :
           // le champ suit ce qu'on y tape, la loupe garde sa place à gauche.
           dir="auto"
+          // Téléphone : la touche Retour dit « Rechercher », et les mots cherchés
+          // ne sont ni mis en majuscule ni corrigés.
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-label={t('articleList.searchIn', { scope })}
           placeholder={t('articleList.searchIn', { scope })}
           className="w-full text-xs pl-8 pr-3 py-1.5 rounded-lg border outline-none transition-colors"
           style={{

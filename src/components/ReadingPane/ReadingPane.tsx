@@ -2035,7 +2035,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             <div className={`flex items-stretch gap-3 ${chipCompact ? 'mb-1.5' : 'mb-3'}`}>
               <div className="flex-1 min-w-0">
                 <div
-                  className="text-xs font-semibold uppercase tracking-wide truncate"
+                  dir="auto"
+                  className="text-xs font-semibold uppercase tracking-wide truncate text-start"
                   style={{ color: 'var(--list-source)' }}
                 >
                   {article.source}
@@ -2069,6 +2070,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             <div className="flex items-center gap-2 mb-3">
               <span
                 title={article.source}
+                dir="auto"
                 className="text-xs font-semibold uppercase tracking-wide min-w-0 truncate"
                 style={{ color: 'var(--list-source)' }}
               >
@@ -2922,6 +2924,7 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
             onChange={(e) => setNewLabel(e.target.value)}
             aria-invalid={clash === 'category' || undefined}
             aria-describedby={refusalId}
+            aria-label={t('readingPane.newLabel')}
             placeholder={t('readingPane.newLabel')}
             className={`flex-1 ${isMobile ? 'text-sm px-3 py-2' : 'text-xs px-2 py-1'} rounded border outline-none`}
             style={{

@@ -368,7 +368,8 @@
       "showSpecialTotals": "Afficher le total des Favoris et d’À lire plus tard",
       "showSpecialUnread": "Afficher les non-lus des Favoris et d’À lire plus tard",
       "nameIsCategory": "« {{name}} » est déjà une catégorie.",
-      "nameIsLabel": "« {{name}} » est déjà une étiquette."
+      "nameIsLabel": "« {{name}} » est déjà une étiquette.",
+      "sortAlpha": "Trier par ordre alphabétique"
     },
     "labelSwatches": {
       "red": "Rouge",

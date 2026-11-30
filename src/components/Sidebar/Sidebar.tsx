@@ -595,6 +595,7 @@ export default function Sidebar() {
                 <button
                   data-view-id={cat.id}
                   onClick={organizeMode ? undefined : () => selectCategory({ id: cat.id, label: cat.label })}
+                  dir="auto"
                   className="truncate flex-1 text-left uppercase tracking-widest"
                 >
                   {cat.label}
@@ -1253,12 +1254,14 @@ export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organize
           title={t('sidebar.loadError')}
         />
       )}
-      <span className="truncate flex-1 text-left">
+      {/* `dir="auto"` : tronqué dans un bloc de gauche à droite, un nom arabe ou
+          persan perdait son début. L'alignement reste à gauche. */}
+      <span dir="auto" className="truncate flex-1 text-left">
         {feed.title}
       </span>
       {/* Right side: fixed height container to avoid layout shift */}
       {!organizeMode && (
-        <span className="flex-shrink-0 w-6 h-5 flex items-center justify-center relative">
+        <span className="flex-shrink-0 min-w-6 h-5 flex items-center justify-center relative">
           {/* Compte et « ⋯ » sont rendus tous deux ; c'est le CSS qui échange
               l'un pour l'autre au survol, sous `(hover: hover)`. Un état
               JavaScript de survol se coinçait (mouseleave perdu, ou une tape qui
@@ -1369,6 +1372,7 @@ export function SavedCategoryList({ prefix, adding: forcedAdding, onAddingDone }
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => { if (!name.trim()) stopAdding(); }}
+            aria-label={t('saved.newCategory')}
             placeholder={t('saved.newCategory')}
             className="w-full px-2 py-1 rounded text-[13px]"
             style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--sidebar-text-active)', border: 'none', outline: 'none' }}
@@ -1469,7 +1473,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
           dragOver ? 'drop-highlight' : active ? 'tint' : 'hover-tint'
         }`}
         style={{
-          color: dragOver ? '#fff' : active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
+          color: dragOver ? 'var(--on-accent)' : active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
           background: dragOver ? 'var(--accent)' : undefined,
           borderRadius: '6px',
           margin: dragOver ? '2px 6px' : '0',
@@ -1478,7 +1482,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
         }}
       >
         {icon}
-        <span className="flex-1 text-left font-medium truncate">{label}</span>
+        <span dir="auto" className="flex-1 text-left font-medium truncate">{label}</span>
         {dragOver && (
           <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -1870,7 +1874,7 @@ export function LabelGroupHeader({ name, count, unread, isCollapsed, isSelected,
           style={{ color: iconColor, opacity: 0.6 }}
         />
         {/* Name */}
-        <span id={nameId} className="truncate flex-1 text-left font-semibold">{name}</span>
+        <span id={nameId} dir="auto" className="truncate flex-1 text-left font-semibold">{name}</span>
         <LabelCounts unread={unread} count={count} />
       </button>
     </div>
@@ -1962,7 +1966,7 @@ function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, isPa
         isChild ? 'pl-10' : 'pl-7'
       } ${dragOver ? '' : isSelected ? 'sidebar-feed-active' : ''}`}
       style={{
-        color: dragOver ? '#fff' : isSelected ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
+        color: dragOver ? 'var(--on-accent)' : isSelected ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
         background: dragOver ? 'var(--accent)' : undefined,
         borderRadius: dragOver ? '6px' : undefined,
         margin: dragOver ? '2px 6px' : '0',
@@ -1974,13 +1978,13 @@ function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, isPa
     >
       <LabelTagIcon
         style={dragOver
-          ? { color: '#fff', opacity: 1 }
+          ? { color: 'var(--on-accent)', opacity: 1 }
           : isParentEntry
             ? { color: labelColor || 'var(--accent)', opacity: 0.5 }
             : { color: iconColor, opacity: labelColor ? 0.7 : 0.45 }
         }
       />
-      <span className="truncate flex-1 text-left">{name}</span>
+      <span dir="auto" className="truncate flex-1 text-left">{name}</span>
       {!dragOver && <LabelCounts unread={unread} count={count} />}
       {dragOver && (
         <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

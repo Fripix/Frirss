@@ -1024,6 +1024,21 @@ d'adopter la disposition mobile.
 - **Où** : `src/hooks/useBreakpoint.ts`, `src/components/MobileDrawer.tsx`, `src/components/MobileStack.tsx`
 - **Règle** : conditionner le **survol** à `(hover: hover)`, jamais à la largeur —
   une tablette avec trackpad est un pointeur fin. Cibles tactiles ≥ 44 pt.
+  Tenue partout depuis 1.11.2 : `future.hoverOnlyWhenSupported` dans
+  `tailwind.config.js` pour les classes `hover:`, et chaque règle `:hover` de
+  `src/styles/index.css` sous `@media (hover: hover)` (garde-fou
+  `src/styles/hoverOnlyWithPointer.test.ts`, qui n'excepte que les ascenseurs
+  dessinés et les règles qui annulent un survol). Avant, le survol restait
+  appliqué après un toucher : ligne teintée comme l'article ouvert, carte de
+  grille soulevée, lignes décalées sur une tablette en paysage (disposition
+  « ordinateur », hors de portée des exceptions `data-layout`).
+  **Sans survol, c'est l'appui qui répond** : `.hover-tint:active` et ses
+  variantes, `.article-row:active` (teinte du survol, 70 ms après le contact
+  pour qu'un défilement ne fasse pas clignoter la ligne, et pas pendant l'appui
+  sur un de ses boutons), `.article-card:active` (`scale(0.98)`).
+- **Champs à 16 px** (pas de zoom d'iOS à la saisie) : sous 768 px de large,
+  **et** sur un téléphone tenu en paysage (`(pointer: coarse) and (max-height:
+  500px)` — un iPhone récent couché fait 844 à 956 px). Un iPad garde ses champs.
 - **Geste retour Android** (`src/lib/historyLayers.ts`, testé ;
   `src/hooks/useAndroidBack.ts`) : chaque surface qui recouvre l'écran pousse
   une entrée d'historique, et un retour (geste depuis le bord, bouton
@@ -1139,6 +1154,10 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   croire. Le libellé de la touche suit le clavier (`src/lib/platformKeys.ts`) :
   nommer ⌘ sur une machine qui n'a pas cette touche est la pire des deux
   erreurs.
+  Elles se **cliquent** (1.11.2) : ce sont des boutons (`.shortcut-global`) qui
+  ouvrent la palette et l'aide-mémoire — à la souris, ou sur une tablette sans
+  clavier, rien d'autre de visible n'y menait. La barre garde sa hauteur : au
+  doigt, la zone sensible s'étend au-dessus et au-dessous par un pseudo-élément.
 - **Une seule ligne, jamais de défilement** (1.8.0) : à 1280 px avec un
   article ouvert, la barre débordait (barre de défilement horizontale, palette
   et aide poussées hors de vue). Les raccourcis du contexte vivent dans une
@@ -1310,6 +1329,18 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   persan héritait de l'alignement à gauche alors que l'article ouvert est à
   droite (M8 de la campagne 1.9.2, corrigé en 1.11.1). La carte de la grille
   n'a pas de `text-left` et n'en a pas besoin.
+- **Noms de droite à gauche** (1.11.2) : la source d'une ligne ou d'une carte,
+  un nom de flux, de catégorie ou d'étiquette dans la barre latérale et une
+  entrée de la palette portent `dir="auto"`. Tronqué dans un bloc de gauche à
+  droite, un nom arabe ou persan trop long perdait son **début**. La barre
+  latérale garde `text-left` (colonne alignée).
+- **Mot sans espace** (1.11.2) : `.article-title`, `.article-title-target` (titre
+  du volet) et `.toast__message` portent `overflow-wrap: anywhere` ; la source
+  d'une ligne Standard est tronquée (`min-w-0 truncate`) comme en Compact.
+- **Vignette d'une ligne** (vue Aperçu) : `loading="lazy"` et
+  `decoding="async"`, comme la carte de la grille (1.11.2).
+- **Tirer pour rafraîchir** écoute aussi `touchcancel` (1.11.2) : un geste
+  repris par le système remet la liste à sa place sans rafraîchir.
 - **L'aperçu d'une carte est du texte** (`src/lib/articlePreview.ts`, appelé
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
   balises retirées puis entités décodées par `decodeEntities`, le décodeur de
@@ -2894,6 +2925,9 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   entièrement dans la gouttière de 32 px que `pl-8` réserve, aucun recouvrement
   du texte saisi. Le champ est en `dir="auto"` (1.9.0) : une requête en persan,
   en arabe ou en hébreu s'écrit de droite à gauche ; la loupe reste à gauche.
+  Sur téléphone (1.11.2) : `enterKeyHint="search"` (la touche Retour dit
+  « Rechercher »), ni majuscule ni correction automatiques ; le champ porte un
+  `aria-label` (son texte d'exemple ne le nommait pas).
 - **Balayage** (`feedStore.runScan`) : le périmètre est lu page par page via
   `fetchStreamPage` (tranches de `SCAN_PAGE` = 1 000, la continuation de chaque
   page ouvrant la suivante), et chaque tranche est filtrée au passage : **seule
@@ -8459,6 +8493,18 @@ réglage clair/sombre du système.
   d'accent écrivaient encore `#fff` en dur, dont l'onglet actif des
   Préférences — le plus visible, dans le thème par défaut — et les boutons
   principaux (Préparer le hors-ligne, Télécharger la sauvegarde, Enregistrer).
+  Garde-fou depuis 1.11.2 (`src/lib/themeTints.test.ts`) : aucun `color` blanc à
+  trois lignes d'un fond `var(--accent)` — il restait les cibles d'un
+  glisser-déposer de la barre latérale et l'image fantôme d'un article glissé.
+- **Autres valeurs dérivées** (1.11.2, `applyThemeToDOM()`) :
+  `--star-inactive`, le gris des commandes éteintes d'une ligne
+  (`inactiveIconOn`), reste `#d0d1da` dans un thème ordinaire et se rapproche du
+  texte secondaire jusqu'à 3:1 dans un thème **à fort contraste** — reconnu à
+  ses couleurs (`isHighContrast` : titre lu à 7:1 ou plus sur le panneau), pas
+  à son nom, pour qu'une copie renommée en profite ; `--card-read-opacity`
+  (0,62, ou 0,85 dans ce cas) estompe une carte lue de la grille ; et
+  `color-scheme` (`dark` ou `light` selon le fond du panneau), que suivent les
+  listes déroulantes et les cases dessinées par le système.
 - **Piège** : `--sidebar-header-from` / `--sidebar-header-to` sont des **clés de
   thème**, pas des variables CSS ; seul `--sidebar-header-bg` est publié.
 - **Ligne « Enregistrer le thème actuel » à 320 px** (1.9.0) : le champ du
@@ -8585,7 +8631,11 @@ icônes d'action), **Clavier** (raccourcis, touches et gestes fixes), **Flux**
 (serveurs FreshRSS, catégories), **Étiquettes**, **Hors ligne** (préparer,
 images), **IA** (montrée quand l'IA est activée ou pour un administrateur),
 **Compte** (langue, mot de passe, liaison SSO), puis **Administration** pour les
-administrateurs. « Général », un bloc de onze réglages sans ordre, a été
+administrateurs. La langue se choisit par son **nom dans sa propre langue**
+(« Français », « Українська », « 简体中文 ») depuis 1.11.2, sur deux colonnes au
+téléphone et trois au-delà ; avant, des codes (« FR », « UK », « ZH »). Dans
+Étiquettes, le tri s'appelle « Trier par ordre alphabétique »
+(`preferences.labels.sortAlpha`), plus « A→Z » écrit en dur. « Général », un bloc de onze réglages sans ordre, a été
 réparti entre Lecture, Clavier et Compte ; `openPreferences('general')` mène
 encore à Lecture.
 
@@ -8805,9 +8855,12 @@ Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
 ## Administration
 
 Gestion des comptes (création, édition, rôle, mot de passe, suppression ;
-comptes liés au SSO marqués « Local + SSO », déliables par 🔗), mode
-d'authentification, configuration OIDC, URL break-glass, ouverture des
-inscriptions, animation de connexion.
+comptes liés au SSO marqués « Local + SSO », déliables par l'icône du maillon
+barré), mode d'authentification, configuration OIDC, URL break-glass, ouverture
+des inscriptions, animation de connexion. Les boutons d'un compte sont des
+icônes au trait depuis 1.11.2 (crayon, clé, maillon barré, croix) : les émojis
+d'avant se dessinaient autrement sur chaque appareil et ne suivaient pas le
+thème (garde-fou `src/components/noEmojiIcons.test.ts`, toute l'interface).
 
 - **Où** : `server/routes/admin.ts`, `src/components/Preferences/AdminTab.tsx`
 - **`PUT /api/admin/settings` tout ou rien** (1.9.0,

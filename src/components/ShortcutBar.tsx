@@ -18,6 +18,8 @@ export default function ShortcutBar() {
   const instapaperOn = useInstapaperStore(instapaperConnected);
   const breakpoint = useBreakpoint();
   const barShown = useUiStore((s) => s.toolbarVisibility.shortcutBar);
+  const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen);
+  const setShortcutHelpOpen = useUiStore((s) => s.setShortcutHelpOpen);
 
   // No keyboard shortcuts bar on touch devices. Sur desktop, masquable depuis
   // Préférences → Mise en page : le volet et la liste récupèrent sa hauteur.
@@ -42,9 +44,11 @@ export default function ShortcutBar() {
   // Les deux entrées « toujours là » — la palette et l'aide-mémoire — sont
   // séparées du reste : elles ne sont pas réassignables et ne dépendent pas du
   // contexte, contrairement à tout ce qui les précède.
-  const globals: Array<[string, string]> = [
-    [`${commandKeyLabel()}K`, t('palette.title')],
-    ['?', t('preferences.shortcuts.helpTitle')],
+  // Dessinées comme des touches, elles se cliquent aussi : à la souris, ou sur
+  // une tablette sans clavier, c'est le seul accès visible à l'une et à l'autre.
+  const globals: Array<[string, string, () => void]> = [
+    [`${commandKeyLabel()}K`, t('palette.title'), () => setCommandPaletteOpen(true)],
+    ['?', t('preferences.shortcuts.helpTitle'), () => setShortcutHelpOpen(true)],
   ];
 
   return (
@@ -105,8 +109,8 @@ export default function ShortcutBar() {
         className="flex items-center gap-3 flex-shrink-0 pl-3"
         style={{ borderLeft: '1px solid var(--panel-border)' }}
       >
-        {globals.map(([key, label]) => (
-          <div key={key} className="flex items-center gap-1 flex-shrink-0">
+        {globals.map(([key, label, open]) => (
+          <button key={key} type="button" onClick={open} className="shortcut-global flex items-center gap-1 flex-shrink-0 rounded">
             <kbd
               className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 text-[9px] font-mono font-medium rounded"
               style={{
@@ -121,7 +125,7 @@ export default function ShortcutBar() {
             <span className="text-[9px]" style={{ color: 'var(--list-summary)' }}>
               {label}
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

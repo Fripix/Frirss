@@ -376,7 +376,8 @@
       "showSpecialTotals": "Pokaż łączną liczbę w Ulubionych i Do przeczytania później",
       "showSpecialUnread": "Pokaż nieprzeczytane w Ulubionych i Do przeczytania później",
       "nameIsCategory": "„{{name}}” to już kategoria.",
-      "nameIsLabel": "„{{name}}” to już etykieta."
+      "nameIsLabel": "„{{name}}” to już etykieta.",
+      "sortAlpha": "Sortuj alfabetycznie"
     },
     "labelSwatches": {
       "red": "Czerwony",

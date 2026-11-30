@@ -368,7 +368,8 @@
       "showSpecialTotals": "Totaal tonen voor Favorieten en Later lezen",
       "showSpecialUnread": "Ongelezen tonen voor Favorieten en Later lezen",
       "nameIsCategory": "‘{{name}}’ is al een categorie.",
-      "nameIsLabel": "‘{{name}}’ is al een label."
+      "nameIsLabel": "‘{{name}}’ is al een label.",
+      "sortAlpha": "Alfabetisch sorteren"
     },
     "labelSwatches": {
       "red": "Rood",

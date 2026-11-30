@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import ShortcutBar from './ShortcutBar';
 import { useUiStore } from '../stores/uiStore';
 import { useFeedStore } from '../stores/feedStore';
@@ -139,5 +139,26 @@ describe('ShortcutBar — masquable depuis Préférences → Mise en page', () =
     hidden.unmount();
     useUiStore.setState({ toolbarVisibility: { ...DEFAULT_TOOLBAR_VISIBILITY } });
     expect(render(<ShortcutBar />).container.firstChild).not.toBeNull();
+  });
+});
+
+/*
+ * « ⌘K Palette de commandes » et « ? Raccourcis clavier » sont dessinées comme
+ * des touches, mais ne répondaient pas au clic : à la souris, ou sur un iPad
+ * sans clavier, rien de visible n'ouvrait la palette ni l'aide-mémoire.
+ */
+describe('ShortcutBar — palette et aide-mémoire au clic', () => {
+  beforeEach(() => useUiStore.setState({ commandPaletteOpen: false, shortcutHelpOpen: false }));
+
+  it('ouvre la palette de commandes', () => {
+    const { getByRole } = render(<ShortcutBar />);
+    fireEvent.click(getByRole('button', { name: /palette\.title/ }));
+    expect(useUiStore.getState().commandPaletteOpen).toBe(true);
+  });
+
+  it('ouvre l’aide-mémoire des raccourcis', () => {
+    const { getByRole } = render(<ShortcutBar />);
+    fireEvent.click(getByRole('button', { name: /preferences\.shortcuts\.helpTitle/ }));
+    expect(useUiStore.getState().shortcutHelpOpen).toBe(true);
   });
 });

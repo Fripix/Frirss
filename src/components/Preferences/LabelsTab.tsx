@@ -247,8 +247,8 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
       <PrefIntro>{t('preferences.labels.description')}</PrefIntro>
       <PrefCard>
         <PrefRow
-          label="A→Z"
-          control={<ToggleSwitch checked={labelSortAlpha} onChange={setLabelSortAlpha} ariaLabel="A→Z" />}
+          label={t('preferences.labels.sortAlpha')}
+          control={<ToggleSwitch checked={labelSortAlpha} onChange={setLabelSortAlpha} ariaLabel={t('preferences.labels.sortAlpha')} />}
         />
         <PrefRow
           label={t('preferences.labels.showCounts')}

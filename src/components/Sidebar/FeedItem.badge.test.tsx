@@ -73,3 +73,29 @@ describe('compteur de non-lus d’une ligne de flux — survol', () => {
     expect(css).toMatch(/@media \(hover: hover\)\s*\{[^}]*\.sidebar-feed-item:hover \.sidebar-feed-edit-btn/);
   });
 });
+
+describe('ligne de flux — noms et comptes hors norme', () => {
+  const noop = () => {};
+  const row = (title: string, unread: number) => render(
+    <FeedItem feed={{ id: 'feed/1', title } as Subscription} isSelected={false} unreadCount={unread}
+      showFavicons={false} organizeMode={false} onSelect={noop} onContextMenu={noop} onOpenMenu={noop}
+      onDragStart={noop} onDragOver={noop} onDrop={noop} />,
+  );
+
+  // Tronqué dans un bloc de gauche à droite, un nom arabe ou persan trop long
+  // perdait son DÉBUT, la partie qui l'identifie.
+  it('le nom suit son propre sens de lecture', () => {
+    const c = row('عالم التقنية', 3);
+    const name = [...c.container.querySelectorAll('span')].find((el) => el.textContent === 'عالم التقنية');
+    expect(name?.getAttribute('dir')).toBe('auto');
+  });
+
+  // La case du compte était figée à 24 px : à partir de quatre chiffres, la
+  // pastille en sortait et mordait sur la fin du nom.
+  it('la case du compte s’élargit avec le nombre', () => {
+    const c = row('Clubic', 12345);
+    const box = c.container.querySelector('.unread-badge')?.closest('span.relative');
+    expect(box?.className).toContain('min-w-6');
+    expect(box?.className).not.toMatch(/(^|\s)w-6(\s|$)/);
+  });
+});

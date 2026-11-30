@@ -115,6 +115,7 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-label={t('saved.newCategory')}
             placeholder={t('saved.newCategory')}
             className="flex-1 min-w-0 px-2 py-1 rounded text-xs"
             style={{ border: '1px solid var(--panel-border)', background: 'var(--panel-header-bg)', color: 'var(--list-title)' }}

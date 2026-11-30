@@ -15,3 +15,57 @@ la release publiée.
 > Pour la 1.4.12, le menu du clic droit passé aux icônes et groupes, et le
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
+
+## Modifié
+
+- **Langue de l'interface** (Préférences → Compte) : chaque bouton affiche le
+  nom de la langue dans sa propre langue (« Français », « Українська »,
+  « 简体中文 ») au lieu d'un code (« FR », « UK », « ZH »). Deux colonnes sur
+  téléphone, trois au-delà.
+- **Barre des raccourcis** (ordinateur) : « ⌘K Palette de commandes » et
+  « ? Raccourcis clavier » se cliquent. À la souris, ou sur une tablette sans
+  clavier, c'était le seul accès visible et il ne répondait pas.
+- **Administration** : les boutons d'un compte (modifier, mot de passe, délier
+  le SSO, supprimer) sont des icônes au trait, comme le reste de l'interface,
+  au lieu d'émojis.
+- **Étiquettes** : le réglage « A→Z » s'appelle « Trier par ordre
+  alphabétique », traduit dans les dix langues (`preferences.labels.sortAlpha`).
+- **Au doigt, c'est l'appui qui répond** : lignes, cartes de la grille et
+  boutons teintés réagissent pendant l'appui, plus après.
+
+## Corrigé
+
+- **Survol resté « collé » après un toucher** (téléphone, tablette) : la ligne
+  dont on venait de toucher le ✓ gardait la teinte du survol, presque celle de
+  l'article ouvert ; la carte de grille restait soulevée ; sur une tablette en
+  paysage, lignes et flux restaient décalés de quelques pixels. Tout survol est
+  maintenant réservé aux pointeurs qui survolent.
+- **Thème « Contraste élevé »** : étoile, « plus tard », « ouvrir à la source »
+  et ✓ éteints étaient presque invisibles (gris à 1,5:1 sur blanc), et une
+  carte lue de la grille trop estompée. Les autres thèmes ne changent pas.
+- **Mot très long sans espace** (mot composé, adresse en guise de titre) : il
+  se coupe au lieu de sortir de la ligne, du titre de l'article ou d'un
+  message ; un nom de flux ou une étiquette trop longs sont tronqués.
+- **Arabe, persan, hébreu** : un nom de flux, de catégorie ou d'étiquette trop
+  long perdait son début ; dans l'article, la barre de citation et les puces
+  restaient du mauvais côté.
+- **Vue Aperçu** : les vignettes hors de l'écran ne se chargent plus toutes à
+  l'ouverture d'un flux.
+- **Zoom de la page à la saisie** sur un téléphone tenu en paysage.
+- **Tirer pour rafraîchir** : la liste pouvait rester décalée vers le bas quand
+  le système interrompait le geste (notification, geste système).
+- **Connexion sur téléphone** : le clavier ne met plus de majuscule à
+  l'identifiant et ne le corrige plus ; la recherche affiche la touche
+  « Rechercher ».
+- **Cibles d'un glisser-déposer** dans la barre latérale : libellé illisible
+  sur un accent clair (blanc écrit en dur).
+- **Thèmes sombres** : listes déroulantes et cases dessinées par le système
+  restaient claires.
+- **Pastille d'un flux sans icône** : un nom commençant par un émoji donnait un
+  caractère cassé ; un compteur de quatre chiffres ou plus mordait sur le nom.
+- **Rideau « mise à jour »** : il laissait voir les bords de l'écran pendant
+  son apparition. **Tablette** : la liste ne saute plus à l'ouverture d'un
+  article.
+- **Lecteurs d'écran** : cinq champs n'avaient que leur texte d'exemple pour
+  nom (recherche, nouvelle catégorie, nouvelle étiquette, jeton à la connexion).
+

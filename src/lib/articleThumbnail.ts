@@ -12,6 +12,8 @@ export function extractImageFromContent(html: string): string | null {
 
 /** Uppercase first letter of a source name, for the no-image card fallback. */
 export function sourceInitial(source: string): string {
-  const c = source?.trim()?.[0];
+  // `Array.from` découpe par caractère entier : `[0]` ne rendait que la moitié
+  // d'un emoji.
+  const c = Array.from(source?.trim() ?? '')[0];
   return c ? c.toUpperCase() : '?';
 }

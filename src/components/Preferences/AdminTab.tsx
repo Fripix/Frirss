@@ -402,26 +402,30 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 {/* Edit profile (display name + email) */}
                 <button
                   onClick={() => toggleEditor(user)}
-                  className="text-xs px-1.5 py-0.5 rounded"
+                  className="p-1 rounded hover-tint inline-flex"
                   style={{ color: editUserId === user.id ? 'var(--accent)' : 'var(--list-summary)' }}
                   title={t('admin.editUser')}
                   aria-label={t('admin.editUser')}
                   aria-expanded={editUserId === user.id}
                 >
-                  ✏️
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                  </svg>
                 </button>
 
                 {/* Reset password (local users only) */}
                 {user.auth_provider === 'local' && (
                   <button
                     onClick={() => togglePwEditor(user)}
-                    className="text-xs px-1.5 py-0.5 rounded"
+                    className="p-1 rounded hover-tint inline-flex"
                     style={{ color: pwUserId === user.id ? 'var(--accent)' : 'var(--list-summary)' }}
                     title={t('admin.resetPassword')}
                     aria-label={t('admin.resetPassword')}
                     aria-expanded={pwUserId === user.id}
                   >
-                    🔑
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                    </svg>
                   </button>
                 )}
 
@@ -430,12 +434,14 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 {user.auth_provider === 'local' && user.sso_linked && (
                   <button
                     onClick={() => setPending({ kind: 'unlinkSso', user })}
-                    className="text-xs px-1.5 py-0.5 rounded"
+                    className="p-1 rounded hover-tint inline-flex"
                     style={{ color: 'var(--list-summary)' }}
                     title={t('admin.unlinkSsoName', { name: user.display_name || user.username })}
                     aria-label={t('admin.unlinkSsoName', { name: user.display_name || user.username })}
                   >
-                    🔗
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.181 8.68a4.503 4.503 0 011.903 6.405m-9.768-2.782L3.56 14.06a4.5 4.5 0 006.364 6.365l3.129-3.129m5.614-5.615l1.757-1.757a4.5 4.5 0 00-6.364-6.365l-4.5 4.5c-.258.26-.479.541-.661.84m1.903 6.405a4.495 4.495 0 01-1.242-.88 4.483 4.483 0 01-1.062-1.683m6.587 2.345l5.907 5.907m-5.907-5.907L8.898 8.898M2.991 2.99L8.898 8.9" />
+                    </svg>
                   </button>
                 )}
 
@@ -443,12 +449,14 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 {!isSelf && (
                   <button
                     onClick={() => setPending({ kind: 'delete', user })}
-                    className="text-[11px] px-1.5 py-0.5 rounded"
+                    className="p-1 rounded hover-danger-tint inline-flex"
                     style={{ color: 'var(--danger)' }}
                     title={t('admin.deleteUser')}
                     aria-label={t('admin.deleteUserName', { name: user.display_name || user.username })}
                   >
-                    ×
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
                 )}
               </div>

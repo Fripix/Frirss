@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readableTextOn, readableOn, contrastRatio, DARK_INK, LIGHT_INK } from './readableText';
+import { readableTextOn, readableOn, contrastRatio, inactiveIconOn, isHighContrast, DARK_INK, LIGHT_INK } from './readableText';
 
 describe('readableTextOn', () => {
   it('puts dark text on the star yellow', () => {
@@ -80,5 +80,29 @@ describe('readableOn', () => {
   it('returns the colour untouched when it cannot be parsed', () => {
     expect(readableOn('#16233d', 'var(--accent)')).toBe('var(--accent)');
     expect(readableOn('nope', '#2a5db0')).toBe('#2a5db0');
+  });
+});
+
+/*
+ * Étoile, « plus tard », « ouvrir à la source » et ✓ éteints partagent un gris
+ * fixe (#d0d1da), pensé pour le thème par défaut. Dans « Contraste élevé », ce
+ * gris sur blanc fait 1,5:1 : les commandes d'une ligne y disparaissaient.
+ */
+describe('inactiveIconOn', () => {
+  it('garde le gris d’origine dans un thème ordinaire', () => {
+    expect(inactiveIconOn('#ffffff', '#8b8d9a')).toBe('#d0d1da'); // par défaut
+    expect(inactiveIconOn('#201f1b', '#86847b')).toBe('#d0d1da'); // Nuit
+  });
+
+  it('atteint 3:1 sur le panneau dans un thème à fort contraste', () => {
+    const icon = inactiveIconOn('#ffffff', '#3d3d3d');
+    expect(icon).not.toBe('#d0d1da');
+    expect(contrastRatio(icon, '#ffffff')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('reconnaît un thème à fort contraste à son texte secondaire', () => {
+    expect(isHighContrast('#ffffff', '#3d3d3d')).toBe(true);
+    expect(isHighContrast('#ffffff', '#8b8d9a')).toBe(false);
+    expect(isHighContrast('nope', '#3d3d3d')).toBe(false);
   });
 });
