@@ -25,7 +25,7 @@ export default function ToggleSwitch({ checked, onChange, ariaLabel, disabled, d
       className="toggle-switch rounded-full relative transition-colors flex-shrink-0 disabled:opacity-50 cursor-pointer"
       style={{ background: checked ? 'var(--accent)' : 'var(--panel-border)' }}
     >
-      <span className="toggle-switch-knob rounded-full bg-white absolute transition-all" />
+      <span className="toggle-switch-knob rounded-full bg-white absolute" />
     </button>
   );
 }

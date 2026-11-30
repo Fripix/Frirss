@@ -50,6 +50,27 @@ describe('mouvement sobre', () => {
     expect(css).toMatch(/--ease-drawer:\s*cubic-bezier\(0\.32, 0\.72, 0, 1\)/);
   });
 
+  // Animer `left` refait la mise en page à chaque image ; un `transform`
+  // reste hors du fil principal. La barre de chargement tourne en boucle tant
+  // que la liste charge, et l'interrupteur des réglages bouge sous le doigt.
+  it('la barre de chargement glisse par transformation, pas par position', () => {
+    const slide = css.match(/@keyframes top-progress-slide\s*\{([\s\S]*?\})\s*\}/)?.[1] ?? '';
+    expect(slide).toMatch(/transform:\s*translateX/);
+    expect(slide).not.toMatch(/\bleft:/);
+  });
+
+  it('le bouton d’un interrupteur glisse par transformation, pas par position', () => {
+    const on = rules((s) => s.includes('.toggle-switch[aria-checked="true"] .toggle-switch-knob'));
+    expect(on.length).toBeGreaterThan(0);
+    for (const r of on) {
+      expect(decls(r, 'left')).toEqual([]);
+      expect(decls(r, 'transform').every((v) => /^translateX\(/.test(v))).toBe(true);
+      expect(decls(r, 'transform').length).toBe(1);
+    }
+    const tsx = fs.readFileSync(path.resolve(__dirname, '../components/ToggleSwitch.tsx'), 'utf8');
+    expect(tsx).not.toMatch(/transition-all/);
+  });
+
   it('le « ⋯ » d’un flux apparaît sans grossir', () => {
     expect(css).not.toMatch(/fadeSlideIn/);
     // Sans animation, plus d'état de départ caché : il resterait invisible.

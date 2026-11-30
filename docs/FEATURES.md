@@ -8253,6 +8253,9 @@ dans quelques composants partagés.
     orientée du volet de lecture (dit dans quel sens on avance dans la liste),
     la pulsation d'un flux qui reçoit du neuf, l'échelonnement des dix
     premières lignes, la levée d'une carte de grille.
+  - **Par transformation, pas par position** : la barre de chargement du haut
+    (en boucle tant que la liste charge) et le bouton d'un interrupteur
+    glissaient en animant `left`, qui refait la mise en page à chaque image.
   - **Deux courbes, écrites une fois** dans `:root` (`index.css`) : `--ease-out`
     (ce qui apparaît ou répond) et `--ease-drawer` (ce qui glisse : tiroir,
     pile, feuille, lignes balayées). Les styles en ligne les lisent aussi.
