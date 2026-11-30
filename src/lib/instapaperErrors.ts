@@ -5,7 +5,10 @@
  */
 export function instapaperErrorKey(code: string | null): string {
   switch (code) {
-    case 'token_invalid': return 'instapaper.errors.tokenInvalid';
+    // `invalid_token` : jeton vide, trop long ou mal copié, refusé par FriRSS
+    // avant même de joindre Instapaper. Le même message qu'un jeton refusé.
+    case 'token_invalid':
+    case 'invalid_token': return 'instapaper.errors.tokenInvalid';
     case 'not_connected': return 'instapaper.errors.notConnected';
     case 'rate_limited': return 'instapaper.errors.rateLimited';
     case 'rejected':

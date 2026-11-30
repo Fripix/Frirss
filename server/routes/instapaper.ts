@@ -10,7 +10,10 @@ const router = Router();
 router.use(requireAuth);
 // Même seau que /api/proxy, /api/extract et /api/ai : un appel à Instapaper est
 // une sortie du backend, et ce plafond borne ce qu'un compte peut en émettre.
-if (proxyRateLimiter) router.use(proxyRateLimiter);
+// Seulement sur les deux routes qui sortent (PUT, POST /save) : lire l'état ou
+// « Déconnecter » ne joint pas Instapaper, et un compte qui a épuisé le seau
+// par sa lecture ordinaire doit pouvoir se déconnecter.
+const limited = proxyRateLimiter ? [proxyRateLimiter] : [];
 
 /** Un jeton d'Instapaper fait quelques dizaines de caractères ; la borne laisse de la marge. */
 export const MAX_TOKEN_CHARS = 1024;
@@ -57,11 +60,16 @@ router.get('/', (req, res) => {
 // ── PUT /api/instapaper ─────────────────────────────────────────────
 // Connecte un jeton : vérifié auprès d'Instapaper AVANT d'être gardé, pour
 // qu'une faute de copie se voie tout de suite et pas au premier enregistrement.
-router.put('/', async (req, res) => {
+router.put('/', ...limited, async (req, res) => {
   const { token } = req.body ?? {};
   if (typeof token !== 'string') return res.status(400).json({ error: 'invalid_token' });
   const clean = token.trim();
-  if (!clean || clean.length > MAX_TOKEN_CHARS) return res.status(400).json({ error: 'invalid_token' });
+  // ASCII imprimable seulement : un retour à la ligne ou un caractère accentué
+  // (copier-coller raté) ferait échouer l'en-tête HTTP avant l'envoi, et
+  // l'erreur se lirait « Instapaper ne répond pas ».
+  if (!clean || clean.length > MAX_TOKEN_CHARS || !/^[\x21-\x7e]+$/.test(clean)) {
+    return res.status(400).json({ error: 'invalid_token' });
+  }
   try {
     const { username } = await verifyToken(clean);
     setInstapaperAccount(req.user.id, clean, username);
@@ -83,7 +91,7 @@ router.delete('/', (req, res) => {
 // Un clic, un article : les conditions de l'API interdisent tout ajout
 // automatique (depuis un flux, par exemple). Aucune route ne fait de lot.
 // Les marqueurs de suivi (utm_*, fbclid…) sont retirés de l'adresse avant l'envoi.
-router.post('/save', async (req, res) => {
+router.post('/save', ...limited, async (req, res) => {
   const { url, title } = req.body ?? {};
   if (!isWebUrl(url)) return res.status(400).json({ error: 'invalid_url' });
   if (title !== undefined && typeof title !== 'string') return res.status(400).json({ error: 'invalid_title' });

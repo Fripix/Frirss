@@ -6,6 +6,7 @@ import { useUiStore } from '../stores/uiStore';
 import { effectiveLayout } from '../lib/effectiveLayout';
 import { useAuthStore } from '../stores/authStore';
 import { openExternal } from '../lib/openExternal';
+import { safeHref } from '../lib/safeHref';
 
 // Actions qui ne sont pas idempotentes : les rejouer défait ou multiplie.
 // `nextUnreadFeed` aussi : une touche tenue sauterait de flux en flux.
@@ -175,11 +176,14 @@ export function useKeyboardNav(): void {
       } else if (key === shortcuts.instapaper
           && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat
           && store.selectedArticle
+          && safeHref(store.selectedArticle.url)
+          && navigator.onLine
           && instapaperConnected(useInstapaperStore.getState())) {
-        // Discussion #36. Même garde que l'IA : sans article ou sans compte
-        // Instapaper branché, la touche reste au navigateur. Le volet de
-        // lecture fait le reste (adresse web, hors-ligne, envoi déjà en cours),
-        // exactement comme pour son bouton.
+        // Discussion #36. Même garde que l'IA : sans article à adresse web,
+        // hors ligne ou sans compte Instapaper branché, personne n'écoute
+        // l'événement — la touche reste alors au navigateur au lieu d'être
+        // avalée sans effet. Le volet refait ces contrôles et écarte un envoi
+        // déjà en cours, exactement comme pour son bouton.
         e.preventDefault();
         window.dispatchEvent(new CustomEvent(INSTAPAPER_SAVE_EVENT));
       }

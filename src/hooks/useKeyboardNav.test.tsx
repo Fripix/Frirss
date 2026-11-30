@@ -286,3 +286,40 @@ describe('useKeyboardNav — Enregistrer sur Instapaper', () => {
     expect(e.defaultPrevented).toBe(false);
   });
 });
+
+// Relecture 1.11.1 : hors ligne ou sans adresse web, personne n'écoute
+// l'événement ; la touche était quand même avalée, sans effet ni message.
+describe('useKeyboardNav — i reste au navigateur quand rien ne peut partir', () => {
+  const saved: Event[] = [];
+  const on = (e: Event) => { saved.push(e); };
+  beforeEach(() => {
+    localStorage.clear();
+    useUiStore.getState().resetShortcuts();
+    useUiStore.setState({ shortcutHelpOpen: false, commandPaletteOpen: false, sidebarVisible: true });
+    useInstapaperStore.setState({ status: { connected: true, username: 'alice' } });
+    saved.length = 0;
+    window.addEventListener(INSTAPAPER_SAVE_EVENT, on);
+    render(<Harness />);
+  });
+  afterEach(() => {
+    window.removeEventListener(INSTAPAPER_SAVE_EVENT, on);
+    useInstapaperStore.setState({ status: null });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    cleanup();
+  });
+
+  it('hors ligne', () => {
+    store.selectedArticle = { id: 'a1', read: false, url: 'https://example.com/a' };
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    const e = press({ key: 'i' });
+    expect(saved).toHaveLength(0);
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('article sans adresse web', () => {
+    store.selectedArticle = { id: 'a1', read: false, url: 'javascript:alert(1)' };
+    const e = press({ key: 'i' });
+    expect(saved).toHaveLength(0);
+    expect(e.defaultPrevented).toBe(false);
+  });
+});

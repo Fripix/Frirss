@@ -6689,7 +6689,14 @@ dans Préférences → Compte → Instapaper (discussion #36, cycle 1.11.1). Rac
   jeton), `PUT /api/instapaper` (`{ token }`, vérifié par `GET /me` chez
   Instapaper AVANT d'être gardé), `DELETE /api/instapaper` (oublie le jeton),
   `POST /api/instapaper/save` (`{ url, title }`, `http(s)` seulement, ≤ 2 048
-  caractères ; titre ≤ 500). Même seau que le proxy (`FRIRSS_PROXY_RATE_LIMIT`).
+  caractères ; titre ≤ 500). Même seau que le proxy (`FRIRSS_PROXY_RATE_LIMIT`), sur les deux
+  routes qui joignent Instapaper seulement (`PUT`, `POST /save`) : lire l'état et
+  « Déconnecter » restent possibles seau épuisé (relecture 1.11.1). Jeton en ASCII
+  imprimable seulement (`invalid_token` sinon, affiché comme un jeton refusé) :
+  un retour à la ligne collé faisait échouer l'en-tête avant l'envoi, lu
+  « Instapaper ne répond pas ». Un envoi en cours grise le bouton et la ligne du
+  menu sur **tous** les articles (un seul envoi à la fois). La touche `i` n'est
+  prise qu'en ligne, sur un article à adresse web.
 - **Marqueurs de suivi retirés** (`stripTracking`, `server/instapaper.ts`) : avant l'envoi,
   l'adresse perd ses `utm_*` et une courte liste d'identifiants de clic (`fbclid`,
   `gclid`, `msclkid`, `mc_cid`…), pour que le site d'origine n'apprenne pas que

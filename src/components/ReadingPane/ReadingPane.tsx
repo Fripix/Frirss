@@ -1913,7 +1913,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         {showInstapaperBtn && (
           <button
             onClick={() => saveArticleToInstapaper(article)}
-            disabled={!online || instapaperSaving === article.id}
+            disabled={!online || !!instapaperSaving}
             aria-busy={instapaperSaving === article.id}
             className="action-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-default"
             style={{ color: 'var(--reading-meta)', border: '1.5px solid transparent' }}
@@ -2490,7 +2490,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             {instapaperOn && safeHref(article.url) && (
               <button
                 onClick={() => { setReadSettingsOpen(false); void saveArticleToInstapaper(article); }}
-                disabled={!online || instapaperSaving === article.id}
+                disabled={!online || !!instapaperSaving}
                 className="sheet-row w-full flex items-center gap-3 px-4 py-3 text-left disabled:cursor-default disabled:opacity-40"
                 style={{ color: 'var(--reading-text)', borderTop: '1px solid var(--panel-border)' }}
               >

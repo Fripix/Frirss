@@ -158,3 +158,21 @@ describe('volet — raccourci Instapaper', () => {
     expect(saveToInstapaper).not.toHaveBeenCalled();
   });
 });
+
+// Relecture 1.11.1 : un envoi en cours bloquait tout nouvel envoi, mais seul le
+// bouton de l'article parti était grisé — celui de l'article suivant semblait
+// actif et un clic ne faisait rien, sans message.
+describe('volet — un envoi en cours grise le bouton partout', () => {
+  it('passer à un autre article pendant l’envoi : bouton grisé, puis rendu', async () => {
+    let release!: () => void;
+    vi.mocked(saveToInstapaper).mockImplementation(() => new Promise<void>((r) => { release = r; }));
+    const a = article();
+    const b = article({ id: 'r2', url: 'https://example.com/2', title: 'Autre' });
+    const c = await show({ connected: true, art: a });
+    await act(async () => { fireEvent.click(button(c)!); });
+    await act(async () => { useFeedStore.setState({ selectedArticle: b, articles: [a, b] } as never); });
+    expect((button(c) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { release(); await Promise.resolve(); });
+    expect((button(c) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

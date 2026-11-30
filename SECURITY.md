@@ -191,8 +191,10 @@ The "Save to Instapaper" button (off until a user connects a token in
 towards a third-party service. The backend calls `https://www.instapaper.com/api/2`
 and nothing else: the host is a constant in the code, no request field picks it,
 and redirects are refused, so the token in the `Authorization` header never
-follows a 3xx elsewhere. Calls share the per-user `FRIRSS_PROXY_RATE_LIMIT`
-bucket and time out after 10 seconds.
+follows a 3xx elsewhere. The two calls that reach Instapaper (connecting a token,
+saving an article) share the per-user `FRIRSS_PROXY_RATE_LIMIT` bucket and time
+out after 10 seconds; a token that is not printable ASCII is refused before any
+call.
 
 What Instapaper receives: the address (stripped of `utm_*`, `fbclid`, `gclid` and
 similar tracking markers) and title of the article the user saves,

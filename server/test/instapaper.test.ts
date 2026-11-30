@@ -130,6 +130,18 @@ describe('instapaper routes', () => {
     expect(res.body.error).toBe('unreachable');
   });
 
+  // Relecture 1.11.1 : un retour à la ligne ou un caractère accentué faisait
+  // échouer l'en-tête HTTP avant l'envoi, lu « Instapaper ne répond pas ».
+  it('un jeton mal copié est refusé sans appeler Instapaper', async () => {
+    const fetchMock = stubInstapaper();
+    for (const token of ['abc\ndef', 'jéton', 'a b', 'x'.repeat(1025)]) {
+      const res = await request(app).put('/api/instapaper').set(auth()).send({ token });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('invalid_token');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('déconnecter efface le jeton', async () => {
     const res = await request(app).delete('/api/instapaper').set(auth());
     expect(res.body).toEqual({ connected: false, username: null });
