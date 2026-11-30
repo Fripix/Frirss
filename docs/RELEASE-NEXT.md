@@ -38,6 +38,18 @@ la release publiée.
   FreshRSS injoignable ou trop de requêtes, au lieu d'un seul message. Chaînes
   ajoutées : `addFeed.errorRefused`, `addFeed.errorUnreachable`,
   `addFeed.errorRateLimited`.
+- **Gestes sur téléphone.** Un coup de pouce vif, même court, passe à
+  l'article suivant ou précédent et ferme le tiroir ; le relâcher suit la
+  vitesse du doigt ; au premier et au dernier article la page résiste au lieu
+  de partir dans le vide ; deux balayages d'affilée ne se perdent plus. La
+  feuille du bas redescend au lieu de disparaître, et se ferme en la tirant
+  vers le bas. La ligne balayée signale l'instant où lâcher déclenche l'action.
+- **« Marquer non lu » dans l'article, sur téléphone** : dans la feuille « … ».
+- **Mouvement plus sobre.** Le bandeau de relève glisse en fondu au lieu de
+  rebondir, de grossir et de lancer un anneau. Plus aucun survol ne déplace une
+  ligne d'article, un flux de la barre latérale ou un bouton de l'article. La
+  ligne choisie l'est tout de suite. La palette (⌘K) et l'aide-mémoire (`?`)
+  s'ouvrent sans animation ni flou d'arrière-plan.
 - **Au doigt, c'est l'appui qui répond** : lignes, cartes de la grille et
   boutons teintés réagissent pendant l'appui, plus après.
 
@@ -59,6 +71,8 @@ la release publiée.
   restaient du mauvais côté.
 - **Vue Aperçu** : les vignettes hors de l'écran ne se chargent plus toutes à
   l'ouverture d'un flux.
+- **Zoom à deux doigts dans l'article**, sur téléphone et tablette : le volet
+  l'interdisait sans le vouloir.
 - **Zoom de la page à la saisie** sur un téléphone tenu en paysage.
 - **Tirer pour rafraîchir** : la liste pouvait rester décalée vers le bas quand
   le système interrompait le geste (notification, geste système).

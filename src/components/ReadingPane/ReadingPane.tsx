@@ -17,6 +17,8 @@ import type { ExtractedContent } from '../../utils/extractContent';
 import { peekExtract, getExtract, getOutdatedExtract, putExtract, revalidateIfStale } from '../../lib/extractCache';
 import { revealScrollTop } from '../../lib/listScroll';
 import { scrollsHorizontallyWithin } from '../../lib/horizontalScroller';
+import { prefersReducedMotion } from '../../lib/reducedMotion';
+import { createVelocityTracker, releaseDuration, rubberBand, swipeOutcome } from '../../lib/swipeGesture';
 import { isFocusToggleTarget } from '../../lib/readingFocus';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { articleVideoRef, facadeMarkup, youtubeThumbnail } from '../../lib/youtube';
@@ -150,6 +152,17 @@ interface SwipeTouch {
   adj?: Article;
   /** Où le doigt s'est posé : un bloc qui défile de côté y garde son geste (M-11). */
   origin?: Element | null;
+  /** Course du doigt au moment où le sens du geste a été décidé : le contenu
+   *  part de sa place au lieu de sauter de ces quelques pixels. */
+  offset?: number;
+  /** Course du doigt depuis ce moment, signée. */
+  travel?: number;
+  /** Y a-t-il un article après / avant celui-ci ? Lu une fois, à la décision. */
+  hasNext?: boolean;
+  hasPrev?: boolean;
+  /** Doigt posé pendant l'animation du geste précédent : le geste commencera
+   *  au premier mouvement qui suit, au lieu d'être perdu. */
+  waiting?: boolean;
 }
 
 interface ReadingPaneProps {
@@ -560,11 +573,15 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       if (t) t.preview = null;
     }
 
-    function onTouchStart(e: TouchEvent) {
-      if (animatingRef.current) return;
+    // Vitesse du doigt au moment où il se lève : un coup vif mais court
+    // valide le geste, et le relâcher dure le temps de finir à cette vitesse.
+    const speed = createVelocityTracker();
+
+    function begin(e: TouchEvent) {
       // Remove any lingering ghost from a previous swipe still waiting on
       // extraction — snaps it to its end so two swipes never overlap.
       contentWrapperRef.current?.querySelectorAll('.swipe-ghost').forEach((g) => removeSwipeGhost(g));
+      speed.reset();
       swipeTouchRef.current = {
         startX: e.touches[0].clientX,
         startY: e.touches[0].clientY,
@@ -576,8 +593,29 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       };
     }
 
+    function onTouchStart(e: TouchEvent) {
+      // Deux doigts, c'est un zoom : rien à suivre ici.
+      if (e.touches.length > 1) { swipeTouchRef.current = {}; return; }
+      // L'article précédent finit de glisser : ce contact n'est pas perdu, le
+      // geste commencera au premier mouvement qui suit la fin de l'animation.
+      if (animatingRef.current) { swipeTouchRef.current = { waiting: true }; return; }
+      begin(e);
+    }
+
     function onTouchMove(e: TouchEvent) {
-      const t = swipeTouchRef.current;
+      let t = swipeTouchRef.current;
+      // Un second doigt s'est posé : le geste revient au zoom du navigateur.
+      if (e.touches.length > 1) {
+        swipeTouchRef.current = {};
+        const realEl = scrollContainerRef.current;
+        if (t.active && realEl) springBack(t, realEl, contentWrapperRef.current?.clientWidth || window.innerWidth, 0);
+        return;
+      }
+      if (t.waiting) {
+        if (animatingRef.current) return;
+        begin(e);
+        t = swipeTouchRef.current;
+      }
       if (t.startX === undefined || t.startY === undefined) return;
 
       const dx = e.touches[0].clientX - t.startX;
@@ -604,6 +642,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         } else if (adx > ady * 0.7) {
           t.decided = true;
           t.active = true;            // horizontal-ish (generous ~55° cone) → swipe
+          t.offset = dx;              // le contenu part de sa place, sans saut
         } else if (ady > adx * 1.4) {
           t.decided = true;
           t.active = false;           // clearly vertical → native scroll
@@ -613,6 +652,12 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         }
 
         // Pre-render adjacent article when swipe direction is decided
+        {
+          const state = useFeedStore.getState();
+          const idx = state.articles.findIndex(a => a.id === state.selectedArticle?.id);
+          t.hasNext = idx >= 0 && idx < state.articles.length - 1;
+          t.hasPrev = idx > 0;
+        }
         if (contentWrapperRef.current) {
           const state = useFeedStore.getState();
           const idx = state.articles.findIndex(a => a.id === state.selectedArticle?.id);
@@ -652,19 +697,34 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       if (!t.active) return;
 
       e.preventDefault(); // Block vertical scroll during horizontal swipe
-      swipeXRef.current = dx;
+      const travel = dx - (t.offset ?? 0);
+      t.travel = travel;
+      speed.add(e.touches[0].clientX, performance.now());
 
       // Move main container + preview via DOM (instant, no React)
       const w = contentWrapperRef.current?.clientWidth || window.innerWidth;
+      // Rien à montrer de ce côté (premier ou dernier article, ou geste
+      // inversé après le rendu de l'aperçu) : la page résiste au lieu de
+      // suivre le doigt dans le vide.
+      const shown = canGo(t, travel) ? travel : rubberBand(travel, w);
+      swipeXRef.current = shown;
       const realEl = scrollContainerRef.current;
       if (realEl) {
         realEl.style.transition = 'none';
-        realEl.style.transform = 'translateX(' + dx + 'px)';
+        realEl.style.transform = 'translateX(' + shown + 'px)';
       }
       if (t.preview) {
         t.preview.style.transition = 'none';
-        t.preview.style.transform = 'translateX(' + ((t.previewSide ?? 0) * w + dx) + 'px)';
+        t.preview.style.transform = 'translateX(' + ((t.previewSide ?? 0) * w + shown) + 'px)';
       }
+    }
+
+    /** Peut-on aller dans le sens de `travel` ? Un article existe de ce côté,
+     *  et l'aperçu rendu (s'il y en a un) est bien le sien. */
+    function canGo(t: SwipeTouch, travel: number): boolean {
+      const side = travel < 0 ? 1 : -1;
+      if (!(side === 1 ? t.hasNext : t.hasPrev)) return false;
+      return !t.preview || t.previewSide === side;
     }
 
     function onTouchEnd() {
@@ -672,21 +732,22 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       swipeTouchRef.current = {};
       if (!t.active) return;
 
-      const currentX = swipeXRef.current;
       const w = contentWrapperRef.current?.clientWidth || window.innerWidth;
-      const threshold = w * 0.2;
       const realEl = scrollContainerRef.current;
       if (!realEl) return;
 
-      const state = useFeedStore.getState();
-      const idx = state.articles.findIndex(a => a.id === state.selectedArticle?.id);
-      const hasNext = idx >= 0 && idx < state.articles.length - 1;
-      const hasPrev = idx > 0;
+      // Validé par la distance (20 % de la largeur) ou par un coup vif ; annulé
+      // si le doigt est reparti en sens inverse (`swipeOutcome`).
+      const travel = t.travel ?? 0;
+      const velocity = speed.velocity(performance.now());
+      const outcome = swipeOutcome({ dx: travel, width: w, velocity });
 
-      if ((currentX < -threshold && hasNext) || (currentX > threshold && hasPrev)) {
-        const goingNext = currentX < -threshold;
+      if (outcome !== 0 && canGo(t, travel)) {
+        const goingNext = outcome === -1;
         animatingRef.current = true;
-        const dur = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
+        // Le temps de finir la course à la vitesse du doigt, entre 160 et 300 ms.
+        const ms = prefersReducedMotion() ? 0 : releaseDuration(w - Math.abs(swipeXRef.current), velocity);
+        const dur = ms ? `transform ${ms}ms var(--ease-drawer)` : 'none';
 
         // Animate current article out, preview in — same timing = lockstep
         realEl.style.transition = dur;
@@ -797,17 +858,18 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               }
             });
           });
-        }, 320);
+        }, ms + 20);
 
       } else {
-        springBack(t, realEl, w);
+        springBack(t, realEl, w, velocity);
       }
     }
 
-    function springBack(t: SwipeTouch, realEl: HTMLElement, w: number) {
-      const dur = 'transform 0.28s cubic-bezier(0.32, 0.72, 0, 1)';
+    function springBack(t: SwipeTouch, realEl: HTMLElement, w: number, velocity: number) {
+      const ms = prefersReducedMotion() ? 0 : releaseDuration(Math.abs(swipeXRef.current), velocity, 160, 280);
+      const dur = ms ? `transform ${ms}ms var(--ease-drawer)` : 'none';
       realEl.style.transition = dur;
-      realEl.style.transform = 'translateX(0)';
+      realEl.style.transform = 'translateX(0px)';
 
       if (t.preview) {
         t.preview.style.transition = dur;
@@ -819,7 +881,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         realEl.style.transition = '';
         realEl.style.transform = '';
         cleanupPreview(t);
-      }, 300);
+      }, ms + 20);
     }
 
     // Le système reprend le contact (iOS : bandeau d'appel, centre de
@@ -830,7 +892,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       swipeTouchRef.current = {};
       const realEl = scrollContainerRef.current;
       if (!t.active || !realEl) return;
-      springBack(t, realEl, contentWrapperRef.current?.clientWidth || window.innerWidth);
+      springBack(t, realEl, contentWrapperRef.current?.clientWidth || window.innerWidth, 0);
     }
 
     el.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -2021,7 +2083,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           // clic (« Réessayer ») y laisse le focus plutôt que sur `<body>`.
           tabIndex={-1}
           className="absolute inset-0 overflow-y-auto nice-scroll outline-none"
-          style={isMobileOrTablet ? { touchAction: 'pan-y', overscrollBehaviorX: 'none', paddingBottom: '52px' } : undefined}
+          // `pinch-zoom` : sans lui, `pan-y` interdit aussi le zoom à deux
+          // doigts dans l'article, là où il sert le plus.
+          style={isMobileOrTablet ? { touchAction: 'pan-y pinch-zoom', overscrollBehaviorX: 'none', paddingBottom: '52px' } : undefined}
         >
           <article
             ref={articleRef}
@@ -2458,12 +2522,30 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                 onClick={() => { setReadSettingsOpen(false); summarizeFromBar(); }}
                 disabled={!online}
                 className="sheet-row w-full flex items-center gap-3 px-4 py-3 text-left disabled:cursor-default disabled:opacity-40"
-                style={{ color: 'var(--reading-text)', borderBottom: article.url ? '1px solid var(--panel-border)' : undefined }}
+                style={{ color: 'var(--reading-text)', borderBottom: '1px solid var(--panel-border)' }}
               >
                 <SummarizeIcon className="w-5 h-5 flex-shrink-0" strokeWidth={1.6} />
                 <span className="font-medium">{t('ai.summarizeAction')}</span>
               </button>
             )}
+            {/* Lu / non lu : ouvrir un article le marque lu, et rien dans
+                l'article ne permettait de revenir dessus sans retourner à la
+                liste. Dans la feuille, la barre du bas étant pleine à 320 px. */}
+            <button
+              type="button"
+              onClick={() => { setReadSettingsOpen(false); void toggleRead(article); }}
+              className="sheet-row w-full flex items-center gap-3 px-4 py-3 text-left"
+              style={{ color: 'var(--reading-text)', borderBottom: '1px solid var(--panel-border)' }}
+            >
+              <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
+                {article.read ? (
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                ) : (
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 9v.906a2.25 2.25 0 01-1.183 1.981l-6.478 3.488M2.25 9v.906a2.25 2.25 0 001.183 1.981l6.478 3.488m8.839 2.51l-4.66-2.51m0 0l-1.023-.55a2.25 2.25 0 00-2.134 0l-1.022.55m0 0l-4.661 2.51m16.5 1.615a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V8.844a2.25 2.25 0 011.183-1.981l7.5-4.039a2.25 2.25 0 012.134 0l7.5 4.039a2.25 2.25 0 011.183 1.98V17.25z" />
+                )}
+              </svg>
+              <span className="font-medium">{article.read ? t('readingPane.markUnread') : t('readingPane.markRead')}</span>
+            </button>
             {safeHref(article.url) && (
               <a
                 href={safeHref(article.url)} target="_blank" rel="noopener noreferrer"

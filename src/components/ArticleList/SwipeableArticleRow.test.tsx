@@ -267,3 +267,57 @@ describe('SwipeableArticleRow — balayage interrompu', () => {
     expect(left).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * L'icône de l'action grossissait en continu jusqu'au seuil : rien ne marquait
+ * l'instant où lâcher déclenche l'action. Et la ligne mettait 350 ms à revenir,
+ * long pour un geste de tri qu'on répète.
+ */
+describe('SwipeableArticleRow — seuil et retour', () => {
+  function setup() {
+    const c = render(
+      <SwipeableArticleRow onSwipeLeft={() => {}} onSwipeRight={() => {}}>
+        <div data-testid="content">row</div>
+      </SwipeableArticleRow>,
+    );
+    const content = c.getByTestId('content');
+    const action = () => c.container.querySelector<HTMLElement>('[data-swipe-action]');
+    return { c, content, action, slider: content.parentElement as HTMLElement };
+  }
+
+  it('avant le seuil, l’action n’est pas armée', () => {
+    const { content, action } = setup();
+    fireEvent.touchStart(content, at(100));
+    drag(content, 40);
+    expect(action()?.hasAttribute('data-armed')).toBe(false);
+  });
+
+  it('passé le seuil, l’action est armée et son icône le montre', () => {
+    const { content, action } = setup();
+    fireEvent.touchStart(content, at(100));
+    drag(content, 0);
+    expect(action()?.hasAttribute('data-armed')).toBe(true);
+    expect(action()?.style.transform).toBe('scale(1.15)');
+  });
+
+  it('revenir sous le seuil la désarme', () => {
+    const { content, action } = setup();
+    fireEvent.touchStart(content, at(100));
+    drag(content, 0);
+    fireEvent.touchMove(content, at(60));
+    expect(action()?.hasAttribute('data-armed')).toBe(false);
+  });
+
+  it('la ligne revient en un quart de seconde, sur la courbe commune', () => {
+    const { slider } = setup();
+    expect(slider.style.transition).toBe('transform 0.25s var(--ease-drawer)');
+  });
+
+  it('mouvement réduit : elle revient sans glisser', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /reduced-motion/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    try {
+      const { slider } = setup();
+      expect(slider.style.transition).toBe('none');
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

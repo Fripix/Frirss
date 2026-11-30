@@ -26,6 +26,17 @@
    ne suit pas `--danger` (rouge foncé des thèmes clairs, 2,7:1 sur cette carte). */
 .login-error { color: #f87171; background-color: rgba(248, 113, 113, 0.1); }
 
+/* Les deux courbes de mouvement de l'interface, écrites une fois (elles
+   étaient recopiées à la main dans la feuille et dans le code des gestes) :
+   - `--ease-out` : ce qui apparaît ou répond, départ vif et arrivée douce ;
+   - `--ease-drawer` : ce qui glisse sur l'écran (tiroir, pile, feuille, lignes
+     balayées), la courbe des panneaux d'iOS.
+   Les styles en ligne les lisent aussi (`var(--ease-drawer)`). */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -320,7 +331,9 @@ html {
 /* Sidebar feed items — hover animation */
 .sidebar-feed-item {
   position: relative;
-  transition: background 0.25s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.25s ease;
+  /* Le survol change la couleur, pas la place : une liste qu'on balaie au
+     pointeur toute la journée (quietMotion.test.ts). */
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.25s ease;
   border-radius: 6px;
   margin: 1px 0;
   /* ⚠️ L'appui long qui ouvre le menu d'un flux déclenchait AUSSI la sélection
@@ -339,7 +352,7 @@ html {
   inset: 0;
   border-radius: inherit;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.15s ease;
   pointer-events: none;
 }
 
@@ -347,7 +360,6 @@ html {
   .sidebar-feed-item:not(.sidebar-feed-active):hover {
     background: rgba(255, 255, 255, 0.06);
     color: var(--sidebar-text-active) !important;
-    transform: translateX(4px);
   }
 
   .sidebar-feed-item:not(.sidebar-feed-active):hover::before {
@@ -363,33 +375,17 @@ html {
 
 /* « ⋯ » d'une ligne de flux : rendu en permanence, montré à la place du compte
    au seul survol d'un pointeur qui survole. Au doigt, le menu s'ouvre par
-   l'appui long. L'animation rejoue à chaque apparition (display none → flex). */
+   l'appui long. Il prend la place du compte sans animation : il grossissait
+   depuis 80 % à chaque flux survolé. */
 .sidebar-feed-edit-btn {
   display: none;
-  opacity: 0;
 }
 @media (hover: hover) {
   .sidebar-feed-item:hover .sidebar-feed-edit-btn {
     display: flex;
-    animation: fadeSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
   .sidebar-feed-item:hover .sidebar-feed-count { visibility: hidden; }
-}
-
-@keyframes fadeSlideIn {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (hover: hover) {
   .sidebar-feed-edit-btn:hover {
-    opacity: 1 !important;
     background: rgba(255, 255, 255, 0.15);
     border-radius: 4px;
   }
@@ -600,23 +596,17 @@ html {
   .action-btn:hover {
     background: color-mix(in srgb, var(--reading-meta) 8%, transparent) !important;
     color: var(--list-title) !important;
-    transform: translateY(-1px);
   }
 }
 
 .action-btn:active {
-  transform: scale(0.95) translateY(0);
+  transform: scale(0.95);
   transition-duration: 80ms;
 }
 /* Bouton scindé (« Traduire l'article » + chevron) : deux moitiés accolées
-   qui ne doivent pas se décoller l'une de l'autre au survol ou à l'appui. */
+   qui ne doivent pas se décoller l'une de l'autre à l'appui. */
 .action-split .action-btn:active {
   transform: none;
-}
-@media (hover: hover) {
-  .action-split .action-btn:hover {
-    transform: none;
-  }
 }
 .action-split .action-btn:disabled {
   cursor: default;
@@ -634,7 +624,7 @@ html {
    d'opacité, sans mouvement : rien ne disait qu'on avançait dans une liste,
    ni dans quel sens. Le sens vient de `data-enter` posé par la liste. */
 .article-enter {
-  animation: articleFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: articleFadeIn 0.18s var(--ease-out) both;
 }
 
 @keyframes articleFadeIn {
@@ -727,13 +717,7 @@ html {
 
 /* ── Article list selection transition ────────────────────────────── */
 .article-row {
-  transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
-}
-
-@media (hover: hover) {
-  .article-row:hover {
-    transform: translateX(2px);
-  }
+  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 /* L'appui sur une ligne : la teinte du survol, 70 ms après le contact — un
@@ -760,7 +744,7 @@ html {
    quoi tout retrait, qui fait remonter les suivantes d'un cran, ferait rejouer
    l'animation à une ligne qui n'a pas quitté l'écran. */
 .article-row[data-stagger] {
-  animation: rowSettle 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: rowSettle 0.24s var(--ease-out) both;
 }
 
 @keyframes rowSettle {
@@ -770,6 +754,9 @@ html {
 
 .article-row-active {
   box-shadow: inset 3px 0 0 var(--accent);
+  /* La ligne choisie l'est tout de suite : au clavier, la sélection suit la
+     touche. Celle qu'on quitte, elle, s'éteint en douceur (règle de base). */
+  transition-duration: 0s;
 }
 
 /* Unread marker for the standard / preview rows. `--list-unread-bar` was only
@@ -908,13 +895,10 @@ html {
 }
 
 /* ── Mobile layout — touch targets, icon-only buttons, safe areas ─── */
-:where([data-layout="mobile"]) .article-row:hover { transform: none; }
 :where([data-layout="mobile"]) .sidebar-feed-item:not(.sidebar-feed-active):hover {
-  transform: none;
   background: transparent;
 }
 :where([data-layout="mobile"]) .action-btn:hover {
-  transform: none;
   background: transparent !important;
 }
 /* Larger touch targets, icon-only buttons */
@@ -932,10 +916,6 @@ html {
 :where([data-layout="mobile"]) .reading-pane {
   padding-bottom: env(safe-area-inset-bottom);
 }
-
-/* ── Tablet layout — disable sticky hover ─────────────────────────── */
-:where([data-layout="tablet"]) .article-row:hover { transform: none; }
-:where([data-layout="tablet"]) .action-btn:hover { transform: none; }
 
 /* ── Mobile: avoid iOS focus-zoom (inputs must be ≥16px) ─────────── */
 /* A bare `input` selector (0-0-1) LOSES to a Tailwind size utility like
@@ -1152,13 +1132,15 @@ html {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32),
               0 0 0 4px color-mix(in srgb, var(--accent, #4cd4a1) 22%, transparent);
   pointer-events: none;
-  animation: refresh-banner-in 0.42s cubic-bezier(0.18, 1.25, 0.4, 1);
+  /* Un glissement court et un fondu. L'entrée d'origine cumulait un rebond, un
+     agrandissement depuis 90 % et un anneau : trois effets pour un message. */
+  animation: refresh-banner-in 0.22s var(--ease-out);
 }
 /* Posée par `RefreshBanner`, seul chronomètre du bandeau. Le nom de l'entrée
    reste dans la liste : retiré, elle se rejouerait au retrait de la classe. */
 .refresh-banner--leaving {
-  animation: refresh-banner-in 0.42s cubic-bezier(0.18, 1.25, 0.4, 1),
-             refresh-banner-out 0.45s ease forwards;
+  animation: refresh-banner-in 0.22s var(--ease-out),
+             refresh-banner-out 0.2s ease-out forwards;
 }
 /* Avec ses boutons : à 320 px, la phrase prend sa ligne et ils passent dessous
    ensemble, à droite. Sur une seule ligne, la marge ne trouve aucune place libre. */
@@ -1215,26 +1197,16 @@ html {
   text-decoration: none;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-/* one-shot ring that flares out from the banner on entrance to catch the eye */
-.refresh-banner::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid var(--accent, #4cd4a1);
-  animation: refresh-banner-flare 0.7s ease-out 0.1s forwards;
-}
 @keyframes refresh-banner-in {
-  from { transform: translate(-50%, -18px) scale(0.9); opacity: 0; }
-  to   { transform: translate(-50%, 0)      scale(1);   opacity: 1; }
+  from { transform: translate(-50%, -8px); opacity: 0; }
+  to   { transform: translate(-50%, 0);    opacity: 1; }
 }
 @keyframes refresh-banner-out {
-  to { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 0; transform: translate(-50%, -8px); }
 }
-@keyframes refresh-banner-flare {
-  from { transform: scale(1);    opacity: 0.55; }
-  to   { transform: scale(1.28); opacity: 0; }
-}
+/* Mouvement réduit : le même bandeau, sans déplacement. */
+@keyframes refresh-banner-in-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes refresh-banner-out-fade { to { opacity: 0; } }
 
 /* Sidebar feed row pulse — marks feeds that just received new articles. */
 .feed-new-pulse {
@@ -1245,9 +1217,8 @@ html {
   50%      { box-shadow: inset 3px 0 0 var(--accent, #4cd4a1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .refresh-banner { animation: refresh-banner-in 0.25s ease; }
-  .refresh-banner--leaving { animation: refresh-banner-in 0.25s ease, refresh-banner-out 0.45s ease forwards; }
-  .refresh-banner::after { animation: none; display: none; }
+  .refresh-banner { animation: refresh-banner-in-fade 0.2s ease; }
+  .refresh-banner--leaving { animation: refresh-banner-in-fade 0.2s ease, refresh-banner-out-fade 0.2s ease forwards; }
   .feed-new-pulse { animation: none; box-shadow: inset 3px 0 0 var(--accent, #4cd4a1); }
   .refresh-banner__icon--spin { animation: none; }
 }
@@ -1875,7 +1846,7 @@ html {
   flex-shrink: 0;
   color: var(--list-summary);
   transform: rotate(-90deg);
-  transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.24s var(--ease-drawer);
 }
 .prefs-nav-chevron[data-open="true"] { transform: rotate(0deg); }
 .prefs-nav-sep {
@@ -1904,8 +1875,8 @@ html {
 }
 .prefs-nav-pill[data-ready="true"] {
   transition:
-    transform 0.34s cubic-bezier(0.32, 0.72, 0, 1),
-    height 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+    transform 0.34s var(--ease-drawer),
+    height 0.34s var(--ease-drawer);
 }
 
 /* Le dépliage : une grille de 0fr à 1fr, seule façon d'animer une hauteur
@@ -1914,12 +1885,12 @@ html {
 .prefs-subnav {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.26s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+  transition: grid-template-rows 0.26s var(--ease-drawer), opacity 0.2s ease;
 }
 /* L'animation d'entrée seulement sur la liste qu'on vient d'ouvrir
    (`data-fresh`) : les listes repliées des sections visitées sont montées
    aussi, et la liste du téléphone réaffichée au retour la rejouerait partout. */
-.prefs-subnav[data-open="true"][data-fresh] { animation: prefs-subnav-in 0.26s cubic-bezier(0.32, 0.72, 0, 1); }
+.prefs-subnav[data-open="true"][data-fresh] { animation: prefs-subnav-in 0.26s var(--ease-drawer); }
 .prefs-subnav[data-open="false"] { grid-template-rows: 0fr; opacity: 0; }
 @keyframes prefs-subnav-in {
   from { grid-template-rows: 0fr; opacity: 0; }
@@ -1963,7 +1934,7 @@ html {
   border-radius: 2px;
   background: var(--accent);
   transform: scaleY(0);
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.2s var(--ease-drawer);
 }
 .prefs-subnav-item[aria-current="location"]::before { transform: scaleY(1); }
 
@@ -2199,14 +2170,11 @@ summary:focus-visible,
   .skeleton,
   .reading-skeleton,
   .article-enter,
-  .sidebar-feed-edit-btn,
-  .sidebar-feed-item:hover .sidebar-feed-edit-btn,
   .update-overlay,
   .offline-banner {
     animation: none;
   }
-  .reading-skeleton,
-  .sidebar-feed-edit-btn {
+  .reading-skeleton {
     opacity: 1;
   }
   .article-row,
@@ -2224,9 +2192,6 @@ summary:focus-visible,
   .reading-body-enter {
     animation: none;
   }
-  .article-row:hover,
-  .sidebar-feed-item:not(.sidebar-feed-active):hover,
-  .action-btn:hover,
   .action-btn:active {
     transform: none;
   }
@@ -2266,7 +2231,7 @@ summary:focus-visible,
   color: var(--sidebar-text-active);
   border: 1px solid var(--sidebar-divider);
   box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.45);
-  animation: toast-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: toast-in 0.26s var(--ease-out) both;
 }
 
 /* L'échec se distingue de la confirmation par un liseré, pas par un fond
@@ -2357,8 +2322,6 @@ summary:focus-visible,
   justify-content: center;
   padding: 20px;
   background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(3px);
-  animation: backdropFadeIn 0.18s ease both;
 }
 
 .shortcut-help {
@@ -2371,12 +2334,7 @@ summary:focus-visible,
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.5);
-  animation: shortcut-help-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes shortcut-help-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  /* Pas d'animation d'ouverture : appelé au clavier (`?`), il est là. */
 }
 
 .shortcut-help__head {
@@ -2474,7 +2432,6 @@ summary:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shortcut-help-backdrop, .shortcut-help { animation: none; }
 }
 
 /* ── Feuille du bas (menus du format mobile) ──────────────────────── */
@@ -2483,11 +2440,22 @@ summary:focus-visible,
   inset: 0;
   z-index: 100;
 }
+/* La copie qui finit de descendre (`leave`, BottomSheet.tsx) ne retient plus
+   rien : la tape suivante va à ce qu'elle recouvrait. Et elle ne rejoue pas
+   l'entrée — un nœud neuf relancerait `sheetSlideUp`. */
+.bottom-sheet-root[data-leaving] {
+  pointer-events: none;
+}
+.bottom-sheet-root[data-leaving] .bottom-sheet,
+.bottom-sheet-root[data-leaving] .bottom-sheet__backdrop {
+  animation: none;
+}
 .bottom-sheet__backdrop {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
   animation: backdropFadeIn 0.2s ease;
+  transition: opacity 0s ease;
 }
 .bottom-sheet {
   position: absolute;
@@ -2499,7 +2467,10 @@ summary:focus-visible,
   border-radius: 18px 18px 0 0;
   background: var(--panel-bg);
   box-shadow: 0 -8px 30px -10px rgba(0, 0, 0, 0.45);
-  animation: sheetSlideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: sheetSlideUp 0.3s var(--ease-drawer);
+  /* Relâchée sans être fermée, elle revient à sa place (durée posée en ligne,
+     nulle pendant le glisser). */
+  transition: transform 0s var(--ease-drawer);
 }
 .bottom-sheet__grip {
   width: 40px;
@@ -2647,8 +2618,6 @@ summary:focus-visible,
   align-items: flex-start;
   padding: max(48px, 10vh) 16px 16px;
   background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(3px);
-  animation: backdropFadeIn 0.15s ease both;
 }
 
 .palette {
@@ -2661,12 +2630,7 @@ summary:focus-visible,
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.55);
-  animation: palette-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes palette-in {
-  from { opacity: 0; transform: translateY(-8px) scale(0.99); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  /* Pas d'animation d'ouverture : appelée au clavier (⌘K), elle est là. */
 }
 
 .palette__input {
@@ -2745,7 +2709,6 @@ summary:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .palette, .palette-backdrop { animation: none; }
 }
 
 /* ── Repère du tirage aléatoire (bouton Aléatoire masqué) ─────────── */

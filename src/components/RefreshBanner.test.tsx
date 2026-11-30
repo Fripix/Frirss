@@ -77,9 +77,9 @@ describe('bandeau de relève — un seul chronomètre', () => {
       act(() => { useFeedStore.setState({ refreshResult: { totalNew: 4 } } as never); });
       act(() => { vi.advanceTimersByTime(2500); });
       expect(banner(container)?.className).not.toContain('refresh-banner--leaving');
-      act(() => { vi.advanceTimersByTime(2100); });
+      act(() => { vi.advanceTimersByTime(2400); });
       expect(banner(container)?.className).toContain('refresh-banner--leaving');
-      act(() => { vi.advanceTimersByTime(400); });
+      act(() => { vi.advanceTimersByTime(200); });
       expect(useFeedStore.getState().refreshResult).toBeNull();
     } finally { vi.useRealTimers(); }
   });
@@ -91,7 +91,7 @@ describe('bandeau de relève — un seul chronomètre', () => {
       useFeedStore.setState({ refreshResult: null, refreshPhase: 'idle', hasRefreshToken: false } as never);
       const c = render(<RefreshBanner />);
       act(() => { useFeedStore.setState({ refreshResult: { totalNew: 0 }, refreshPhase: 'done' } as never); });
-      act(() => { vi.advanceTimersByTime(4700); });
+      act(() => { vi.advanceTimersByTime(4900); });
       expect(banner(c.container)?.className).toContain('refresh-banner--leaving');
       act(() => { c.getByRole('button', { name: 'refresh.enable' }).focus(); });
       expect(banner(c.container)?.className).not.toContain('refresh-banner--leaving');

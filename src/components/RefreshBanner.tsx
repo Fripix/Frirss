@@ -5,7 +5,9 @@ import { useThemeStore } from '../stores/themeStore';
 import { useUiStore } from '../stores/uiStore';
 
 const SHOW_MS = 5000;
-const FADE_MS = 450;
+// La durée de `refresh-banner-out` (index.css) : les deux vont ensemble
+// (refreshBannerLayout.test.ts).
+const FADE_MS = 200;
 
 const ICONS = {
   running: <path d="M21 12a9 9 0 1 1-6.2-8.6" />,

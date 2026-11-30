@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useCallback, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../../hooks/useLongPress';
+import { prefersReducedMotion } from '../../lib/reducedMotion';
 
 /** Distance à partir de laquelle la direction du geste est décidée : la
  *  tolérance de l'appui long, importée pour que les deux ne divergent jamais. */
@@ -148,6 +149,15 @@ export default function SwipeableArticleRow({
   const isLeft = dragX < 0;  // Swiping left — reveals right-side action
   const isRight = dragX > 0; // Swiping right — reveals left-side action
   const progress = Math.min(1, Math.abs(dragX) / THRESHOLD);
+  // Passé le seuil, lâcher déclenche l'action : l'icône le dit d'un petit
+  // sursaut, au lieu de grossir en continu sans marquer cet instant.
+  const armed = Math.abs(dragX) > THRESHOLD;
+  const actionStyle = (ink: string) => ({
+    color: ink,
+    opacity: progress,
+    transform: armed ? 'scale(1.15)' : `scale(${0.8 + progress * 0.2})`,
+    transition: armed ? 'transform 140ms var(--ease-out)' : 'none',
+  });
 
   return (
     <div
@@ -164,8 +174,10 @@ export default function SwipeableArticleRow({
           style={{ background: swipeRightColor }}
         >
           <div
-            className="flex items-center gap-2"
-            style={{ color: swipeRightInk, opacity: progress, transform: `scale(${0.8 + progress * 0.2})` }}
+            data-swipe-action
+            {...(armed ? { 'data-armed': '' } : {})}
+            className="flex items-center gap-2 origin-left"
+            style={actionStyle(swipeRightInk)}
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -182,8 +194,10 @@ export default function SwipeableArticleRow({
           style={{ background: swipeLeftColor }}
         >
           <div
-            className="flex items-center gap-2"
-            style={{ color: swipeLeftInk, opacity: progress, transform: `scale(${0.8 + progress * 0.2})` }}
+            data-swipe-action
+            {...(armed ? { 'data-armed': '' } : {})}
+            className="flex items-center gap-2 origin-right"
+            style={actionStyle(swipeLeftInk)}
           >
             <span className="text-xs font-semibold">{swipeLeftLabel}</span>
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -197,7 +211,9 @@ export default function SwipeableArticleRow({
       <div
         style={{
           transform: `translateX(${dragX}px)`,
-          transition: dragging ? 'none' : 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)',
+          // Pas de seuil de vitesse ici : ce geste écrit (lu, à lire plus tard),
+          // un coup de doigt involontaire ne doit rien déclencher.
+          transition: dragging || prefersReducedMotion() ? 'none' : 'transform 0.25s var(--ease-drawer)',
           position: 'relative',
           zIndex: 1,
           background: 'var(--panel-bg)',

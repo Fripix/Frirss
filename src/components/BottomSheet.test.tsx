@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import BottomSheet from './BottomSheet';
 
 afterEach(cleanup);
@@ -183,5 +184,168 @@ describe('BottomSheet — armement retardé au lever du doigt (appui long)', () 
     vi.advanceTimersByTime(300);
     fireEvent.click(document.querySelector('.bottom-sheet-root')!);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+/*
+ * La feuille arrivait en glissant et disparaissait d'un coup. Et sa poignée,
+ * dessinée pour être tirée, ne se tirait pas.
+ */
+describe('BottomSheet — sortie et glisser pour fermer', () => {
+  const root = () => document.querySelector<HTMLElement>('.bottom-sheet-root');
+  const sheet = () => document.querySelector<HTMLElement>('.bottom-sheet-root:not([data-leaving]) .bottom-sheet')!;
+  const ui = (open: boolean, onClose = () => {}, body: ReactNode = <button type="button">Action</button>) => (
+    <BottomSheet open={open} onClose={onClose} title="Menu">{body}</BottomSheet>
+  );
+  let now = 0;
+  beforeEach(() => { now = 0; vi.spyOn(performance, 'now').mockImplementation(() => now); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  /** Un doigt posé sur la feuille en y, puis déplacé. */
+  function drag(points: Array<[y: number, t: number]>) {
+    Object.defineProperty(sheet(), 'offsetHeight', { configurable: true, value: 400 });
+    const [[y0, t0], ...rest] = points;
+    now = t0;
+    sheet().dispatchEvent(touchEvent('touchstart', [{ clientX: 100, clientY: y0 }]));
+    for (const [y, t] of rest) {
+      now = t;
+      act(() => { sheet().dispatchEvent(touchEvent('touchmove', [{ clientX: 100, clientY: y }])); });
+    }
+  }
+  const lift = (t: number) => { now = t; act(() => { sheet().dispatchEvent(touchEvent('touchend', [])); }); };
+  const offset = () => Number(sheet().style.transform.match(/translateY\((-?[\d.]+)px\)/)?.[1] ?? NaN);
+
+  // jsdom n'a pas `Element.animate` : on le fournit, en gardant la main sur la
+  // fin de l'animation.
+  let finish: () => void = () => {};
+  const frames: Array<{ transform?: string }[]> = [];
+  function withAnimations() {
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value(keyframes: { transform?: string }[]) {
+        frames.push(keyframes);
+        return { finished: new Promise<void>((resolve) => { finish = resolve; }) };
+      },
+    });
+  }
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    frames.length = 0;
+    document.querySelectorAll('[data-leaving]').forEach((n) => n.remove());
+  });
+  const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  const ghost = () => document.querySelector<HTMLElement>('.bottom-sheet-root[data-leaving]');
+
+  it('fermée, une copie finit de redescendre, puis s’en va', async () => {
+    withAnimations();
+    const view = render(ui(true));
+    view.rerender(ui(false));
+    await settle();
+    expect(ghost()).not.toBeNull();
+    expect(frames.some((k) => k[k.length - 1].transform === 'translateY(100%)')).toBe(true);
+    finish();
+    await settle();
+    expect(ghost()).toBeNull();
+  });
+
+  // La plupart des appelants démontent la feuille en fermant.
+  it('démontée par l’appelant, elle redescend de la même façon', async () => {
+    withAnimations();
+    const view = render(ui(true));
+    view.unmount();
+    await settle();
+    expect(ghost()).not.toBeNull();
+    expect(ghost()!.textContent).toContain('Action');
+    finish();
+    await settle();
+    expect(ghost()).toBeNull();
+  });
+
+  it('pendant la sortie, ce n’est plus une boîte : ni rôle, ni clic, ni focus', async () => {
+    withAnimations();
+    const view = render(ui(true));
+    view.rerender(ui(false));
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(ghost()?.hasAttribute('inert')).toBe(true);
+    expect(ghost()?.getAttribute('aria-hidden')).toBe('true');
+    finish();
+    await settle();
+  });
+
+  it('mouvement réduit : elle disparaît tout de suite', async () => {
+    withAnimations();
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /reduced-motion/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    const view = render(ui(true));
+    view.rerender(ui(false));
+    await settle();
+    expect(root()).toBeNull();
+  });
+
+  it('sans animation possible, elle disparaît tout de suite', async () => {
+    const view = render(ui(true));
+    view.rerender(ui(false));
+    await settle();
+    expect(root()).toBeNull();
+  });
+
+  it('rouverte pendant sa sortie, la nouvelle feuille est bien une boîte', async () => {
+    withAnimations();
+    const view = render(ui(true));
+    view.rerender(ui(false));
+    await settle();
+    view.rerender(ui(true));
+    expect(view.queryByRole('dialog')).not.toBeNull();
+    finish();
+    await settle();
+    expect(ghost()).toBeNull();
+    expect(view.queryByRole('dialog')).not.toBeNull();
+  });
+
+  it('suit le doigt vers le bas', () => {
+    render(ui(true));
+    drag([[300, 0], [312, 20], [352, 60]]);
+    expect(offset()).toBe(40);
+  });
+
+  it('tirée de plus d’un quart de sa hauteur, elle se ferme', () => {
+    const onClose = vi.fn();
+    render(ui(true, onClose));
+    drag([[300, 0], [312, 300], [380, 900], [432, 1500]]);   // 120 px sur 400, lentement
+    lift(1600);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('lancée d’un coup vif vers le bas, elle se ferme', () => {
+    const onClose = vi.fn();
+    render(ui(true, onClose));
+    drag([[300, 0], [312, 10], [335, 30], [360, 50]]);       // 48 px en 40 ms
+    lift(55);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('à peine tirée, lentement, elle revient à sa place', () => {
+    const onClose = vi.fn();
+    render(ui(true, onClose));
+    drag([[300, 0], [312, 300], [335, 700], [360, 1100]]);
+    lift(1200);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(offset()).toBe(0);
+  });
+
+  it('vers le haut, elle résiste', () => {
+    render(ui(true));
+    drag([[300, 0], [288, 20], [188, 60]]);                  // 100 px de plus vers le haut
+    expect(offset()).toBeLessThan(0);
+    expect(offset()).toBeGreaterThan(-60);
+  });
+
+  // Une liste qui a défilé : le geste vers le bas la fait remonter, il ne
+  // ferme pas la feuille.
+  it('ne se tire pas quand son contenu a défilé', () => {
+    render(ui(true));
+    sheet().scrollTop = 30;
+    drag([[300, 0], [312, 20], [352, 60]]);
+    expect(sheet().style.transform).not.toMatch(/translateY\(40px\)/);
   });
 });

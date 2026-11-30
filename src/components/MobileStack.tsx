@@ -78,7 +78,7 @@ export default function MobileStack({ showOverlay, focusKey, base, overlay }: Mo
   // read the preference here instead. The push/pop still happens, it just
   // happens at once.
   const reduced = prefersReducedMotion();
-  const transition = reduced ? 'none' : 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)';
+  const transition = reduced ? 'none' : 'transform 0.35s var(--ease-drawer)';
 
   return (
     <div className="h-full relative overflow-hidden">

@@ -1,11 +1,15 @@
 import { useRef, useEffect, useState, useCallback, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { prefersReducedMotion } from '../lib/reducedMotion';
+import { createVelocityTracker, swipeOutcome } from '../lib/swipeGesture';
 
 interface DrawerTouch {
   startX?: number;
   startY?: number;
   decided?: boolean;
   active?: boolean;
+  /** Course du doigt quand le sens du geste a été décidé : le tiroir part de
+   *  sa place au lieu de sauter de ces quelques pixels. */
+  offset?: number;
 }
 
 interface MobileDrawerProps {
@@ -20,13 +24,15 @@ interface MobileDrawerProps {
  * - Slides in from the left with dark backdrop
  * - Interactive close: swipe left follows finger
  * - Backdrop opacity tracks drawer position
- * - Close via: backdrop tap, swipe left, Escape
+ * - Close via: backdrop tap, swipe left (dragged a third of the way, or a
+ *   quick flick), Escape
  */
 export default function MobileDrawer({ open, onClose, children, width = 280 }: MobileDrawerProps) {
   const drawerRef = useRef<HTMLElement>(null);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const touchRef = useRef<DrawerTouch>({});
+  const speed = useRef(createVelocityTracker()).current;
 
   // Lock body scroll
   useEffect(() => {
@@ -61,13 +67,14 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
   // ── Touch handlers (via native listener for passive:false) ───────
   const handleTouchStart = useCallback((e: ReactTouchEvent<HTMLDivElement>) => {
     const x = e.touches[0].clientX;
+    speed.reset();
     touchRef.current = {
       startX: x,
       startY: e.touches[0].clientY,
       decided: false,
       active: false,
     };
-  }, []);
+  }, [speed]);
 
   useEffect(() => {
     const el = drawerRef.current;
@@ -84,30 +91,34 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
         if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
           t.decided = true;
           t.active = Math.abs(dx) > Math.abs(dy);
+          t.offset = dx;
         }
         return;
       }
       if (!t.active) return;
 
       e.preventDefault();
-      setDragX(Math.min(0, dx)); // Only leftward
+      speed.add(e.touches[0].clientX, performance.now());
+      setDragX(Math.min(0, dx - (t.offset ?? 0))); // Only leftward
       setDragging(true);
     }
 
     el.addEventListener('touchmove', handleMove, { passive: false });
     return () => el.removeEventListener('touchmove', handleMove);
-  }, [open]);
+  }, [open, speed]);
 
   const handleTouchEnd = useCallback(() => {
     if (!dragging) { touchRef.current = {}; return; }
 
-    if (dragX < -(width * 0.35)) {
-      onClose();
-    }
+    // Tiré de plus d'un tiers, ou lancé d'un coup vif vers la gauche.
+    const closes = swipeOutcome({
+      dx: dragX, width, velocity: speed.velocity(performance.now()), ratio: 0.35, minTravel: 20,
+    }) === -1;
+    if (closes) onClose();
     setDragX(0);
     setDragging(false);
     touchRef.current = {};
-  }, [dragging, dragX, width, onClose]);
+  }, [dragging, dragX, width, onClose, speed]);
 
   // iOS reprend le contact (`touchcancel`) : rien n'est décidé, le tiroir
   // revient. Sans cela il restait à moitié tiré, et la tape suivante dedans le
@@ -126,7 +137,7 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
   const reduced = prefersReducedMotion();
   const transition = dragging || reduced
     ? 'none'
-    : 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.35s ease';
+    : 'transform 0.28s var(--ease-drawer), opacity 0.28s ease';
 
   return (
     <>
@@ -137,7 +148,7 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
           background: 'rgba(0,0,0,0.5)',
           opacity: open ? (dragging ? progress : 1) : 0,
           pointerEvents: open ? 'auto' : 'none',
-          transition: dragging || reduced ? 'none' : 'opacity 0.35s ease',
+          transition: dragging || reduced ? 'none' : 'opacity 0.28s ease',
         }}
         onClick={onClose}
       />

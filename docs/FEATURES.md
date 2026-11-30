@@ -1513,6 +1513,26 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   compté depuis l'ouverture ne suffit pas** — première tentative, insuffisante :
   l'écho n'arrive pas après l'ouverture mais au **lever du doigt**, donc après
   un appui long de durée quelconque.
+- **La feuille redescend, et se tire** (1.11.2). Elle arrivait en glissant et
+  disparaissait d'un coup ; sa poignée ne se tirait pas.
+  - **Sortie** : à la fermeture — `open` repassé à faux **ou** feuille démontée,
+    ce que font la plupart des huit appelants — une **copie** de ce qui était à
+    l'écran finit de descendre (`leave`, `Element.animate`, 200 ms, courbe
+    `--ease-drawer`), puis s'enlève. Une copie parce que l'appelant vide le
+    contenu du même geste. Elle porte `data-leaving`, `inert`, `aria-hidden`,
+    plus de rôle, et ne retient ni clic ni focus. Rien sous mouvement réduit ni
+    là où `Element.animate` manque. Le nettoyage attend une micro-tâche et ne
+    copie que si le nœud a vraiment quitté le document (le mode strict rejoue
+    les nettoyages).
+  - **Glisser pour fermer** : la feuille suit le doigt vers le bas (le voile
+    s'éclaircit avec elle) et **résiste** vers le haut ; tirée de plus d'un
+    quart de sa hauteur, ou lancée d'un coup vif, elle se ferme, à la vitesse
+    du doigt (160 à 250 ms). Pas quand son contenu a défilé : le geste est
+    alors à lui.
+- **« Marquer non lu » dans l'article, au doigt** (1.11.2) : deuxième rangée de
+  la feuille « … » du volet (après « Résumer », qui reste la première). Ouvrir
+  un article le marque lu, et rien dans l'article ne permettait de revenir
+  dessus sans retourner à la liste.
 - **Bascules d'affichage groupées** : nom du flux, icônes des flux, séparateurs
   de date et barre serveur vivent dans une même piste (`.option-track`), comme
   la densité et la disposition en avaient déjà une. Leur état actif passe par
@@ -3429,6 +3449,31 @@ libellés disaient « plein écran » jusqu'en 1.8.0) au double-clic. Contenu bi
   l'animation) porte l'article visé. À l'arrivée, le vrai article est commité
   en `flushSync` **derrière** le fantôme, qui ne se fond qu'ensuite : sans ce
   maintien, le fondu découvrirait un article encore vide.
+  **Le geste lit la vitesse du doigt** (1.11.2, `src/lib/swipeGesture.ts`,
+  partagé avec le tiroir et la feuille du bas) :
+  - **validé** par la distance (20 % de la largeur, comme avant) **ou** par un
+    coup vif d'au moins 24 px (0,4 px/ms, mesuré sur les 100 dernières ms) ;
+    **annulé** si le doigt repart en sens inverse avant de se lever ;
+  - **le relâcher dure le temps de finir la course à cette vitesse**, entre 160
+    et 300 ms (280 pour un retour), au lieu de 300 ms fixes ; le verrou du geste
+    suit cette durée ;
+  - **pas de saut** quand le sens est décidé (la course déjà faite est
+    retranchée) ;
+  - **résistance** au premier et au dernier article, et pour un geste inversé
+    après le rendu du fantôme (`rubberBand`) : la page ne part plus dans le
+    vide, et un geste inversé ne peut plus ouvrir l'article du mauvais côté ;
+  - **un doigt posé pendant le glissement précédent n'est plus perdu** : le
+    geste commence au premier mouvement qui suit la fin de l'animation ;
+  - **deux doigts rendent le geste au zoom** : `touch-action: pan-y pinch-zoom`
+    sur le volet (sans `pinch-zoom`, `pan-y` interdisait aussi le zoom, pourtant
+    voulu), et un second doigt annule le balayage en cours ;
+  - **mouvement réduit** : l'article change sans glisser.
+  Le tiroir (`MobileDrawer`) se ferme de même d'un coup de doigt (ou tiré d'un
+  tiers), sans saut, et se relâche en 280 ms. La ligne balayée
+  (`SwipeableArticleRow`) revient en 250 ms et **marque le seuil** : passé
+  80 px, l'icône de l'action fait un petit sursaut (`data-armed`). Elle ne lit
+  **pas** la vitesse : ce geste écrit, un coup de doigt involontaire ne doit
+  rien déclencher.
   **Le fantôme montre ce que le rendu montrera** (`swipeGhost.tsx`, 1.10.0) :
   `dir="auto"` sur le titre, le corps et chaque bloc, mêmes marges que
   l'`<article>`, colonne de lecture limitée de l'appareil, et la boîte
@@ -8188,6 +8233,29 @@ dans quelques composants partagés.
   (`MobileStack`, `MobileDrawer`) posent leurs durées en style en ligne, hors
   d'atteinte du CSS : elles lisent `prefersReducedMotion()`
   (`src/lib/reducedMotion.ts`).
+- **Mouvement sobre** (1.11.2, garde-fou `src/styles/quietMotion.test.ts`) : ce
+  qu'on fait cent fois par jour, ou au clavier, ne s'anime pas.
+  - **Aucun survol ne déplace** une ligne d'article (2 px), un flux de la barre
+    latérale (4 px) ni un bouton de l'article (1 px) : le survol change la
+    couleur, en 150 ms dans la barre latérale. Le « ⋯ » d'un flux prend la
+    place du compte sans grossir.
+  - **La ligne choisie l'est tout de suite** (`.article-row-active`,
+    `transition-duration: 0s`) : au clavier, la sélection suit la touche ; la
+    ligne quittée s'éteint en 200 ms.
+  - **Palette (⌘K) et aide-mémoire (`?`)** s'ouvrent sans fondu, glissement ni
+    flou d'arrière-plan : appelées au clavier, elles sont là.
+  - **Bandeau de relève** : il glisse de 8 px en fondu (220 ms) et s'efface en
+    200 ms (`FADE_MS`, qui suit la durée CSS). Avant : 420 ms avec rebond,
+    agrandissement depuis 90 % et anneau de 700 ms, puis 450 ms de sortie. Sous
+    mouvement réduit, un fondu seul (`refresh-banner-in-fade`, `-out-fade`).
+  - **Gardés, parce que leur raison est écrite à côté** : la contraction du
+    compteur de non-lus (seul signe que l'écriture est passée), l'entrée
+    orientée du volet de lecture (dit dans quel sens on avance dans la liste),
+    la pulsation d'un flux qui reçoit du neuf, l'échelonnement des dix
+    premières lignes, la levée d'une carte de grille.
+  - **Deux courbes, écrites une fois** dans `:root` (`index.css`) : `--ease-out`
+    (ce qui apparaît ou répond) et `--ease-drawer` (ce qui glisse : tiroir,
+    pile, feuille, lignes balayées). Les styles en ligne les lisent aussi.
 - **Noms accessibles** : les boutons à icône seule portent un `aria-label` en
   plus du `title` (une infobulle, que le tactile n'affiche jamais et que les
   lecteurs d'écran annoncent inégalement). **Règle** : ne jamais poser
