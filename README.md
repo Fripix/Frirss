@@ -87,8 +87,7 @@ A note in the interest of honesty: this is a personal project and I'm not a deve
 ## Features
 
 - **Three panes on desktop, an app on your phone** — install it as a PWA, with swipe gestures and pull-to-refresh.
-- **The full article**, even when a feed only sends a summary.
-- **Offline reading**, images included.
+- **The full article**, even when a feed only sends a summary, and **offline reading**, images included.
 - **Search that really filters** the view you are in, read articles included.
 - **Mark everything as read — with *Undo*.** Nothing destructive happens in one click, and you can jump straight to the next feed with unread articles.
 - **Optional AI summaries and translations** with the provider you choose, a local Ollama or a cloud one. Nothing is sent anywhere by default.
