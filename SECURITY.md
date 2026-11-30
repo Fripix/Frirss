@@ -194,7 +194,8 @@ and redirects are refused, so the token in the `Authorization` header never
 follows a 3xx elsewhere. Calls share the per-user `FRIRSS_PROXY_RATE_LIMIT`
 bucket and time out after 10 seconds.
 
-What Instapaper receives: the address and title of the article the user saves,
+What Instapaper receives: the address (stripped of `utm_*`, `fbclid`, `gclid` and
+similar tracking markers) and title of the article the user saves,
 the token, and the server's IP address. The browser never talks to Instapaper
 (the CSP `connect-src 'self'` would forbid it anyway), so none of the trackers on
 instapaper.com run inside FriRSS.

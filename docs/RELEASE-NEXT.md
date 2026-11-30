@@ -26,7 +26,7 @@ la release publiée.
   sur son compte Instapaper (un titre suffit), on clique « Generate access
   token », on colle le jeton. Le jeton est vérifié avant d'être gardé, chiffré
   en base, jamais renvoyé au navigateur ; « Déconnecter » l'oublie. Seul le
-  serveur parle à Instapaper, et ne lui envoie que l'adresse et le titre de
-  l'article : rien d'Instapaper ne se charge dans le navigateur. La sauvegarde
+  serveur parle à Instapaper, et ne lui envoie que l'adresse (débarrassée des
+  marqueurs de suivi `utm_*`, `fbclid`…) et le titre de l'article : rien d'Instapaper ne se charge dans le navigateur. La sauvegarde
   emporte le jeton. Chaînes ajoutées : famille `instapaper.*`,
   `preferences.toolbars.items.instapaper`.

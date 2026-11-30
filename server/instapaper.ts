@@ -75,6 +75,42 @@ export async function verifyToken(token: string): Promise<{ username: string | n
   return { username: typeof me?.username === 'string' ? me.username : null };
 }
 
+/**
+ * Marqueurs de suivi publicitaire ou de campagne, en plus de tout `utm_*`.
+ * Volontairement court : un paramètre qui sert à la page (`id`, `p`, `ref`…)
+ * ne doit jamais partir, sinon l'adresse enregistrée ne mène plus à l'article.
+ */
+const TRACKING_PARAMS = new Set([
+  'fbclid', 'gclid', 'gclsrc', 'dclid', 'gbraid', 'wbraid', 'msclkid', 'yclid', 'twclid', 'ttclid', 'igshid',
+  'mc_cid', 'mc_eid', '_hsenc', '_hsmi', 'mkt_tok', 'oly_anon_id', 'oly_enc_id', 'vero_id', 'vero_conv',
+]);
+
+function isTrackingParam(pair: string): boolean {
+  const key = pair.split('=', 1)[0].replace(/\+/g, ' ');
+  let name: string;
+  try { name = decodeURIComponent(key); } catch { name = key; }
+  name = name.toLowerCase();
+  return name.startsWith('utm_') || TRACKING_PARAMS.has(name);
+}
+
+/**
+ * Retire les marqueurs de suivi d'une adresse avant de l'envoyer à Instapaper :
+ * le site d'origine ne doit pas apprendre que le lecteur vient d'un flux RSS.
+ * Le reste de l'adresse est gardé octet pour octet (pas de réencodage par
+ * `URLSearchParams`), et une adresse sans marqueur revient telle quelle.
+ */
+export function stripTracking(raw: string): string {
+  const hashAt = raw.indexOf('#');
+  const qAt = raw.indexOf('?');
+  if (qAt < 0 || (hashAt >= 0 && qAt > hashAt)) return raw;
+  const end = hashAt < 0 ? raw.length : hashAt;
+  const pairs = raw.slice(qAt + 1, end).split('&');
+  const kept = pairs.filter((p) => !isTrackingParam(p));
+  if (kept.length === pairs.length) return raw;
+  const query = kept.filter(Boolean).join('&');
+  return raw.slice(0, qAt) + (query ? `?${query}` : '') + raw.slice(end);
+}
+
 /** Enregistre un article. Une adresse déjà présente remonte en tête, sans doublon. */
 export async function saveBookmark(token: string, url: string, title: string): Promise<void> {
   // Le titre est envoyé dès qu'on l'a : sans lui, Instapaper va chercher la

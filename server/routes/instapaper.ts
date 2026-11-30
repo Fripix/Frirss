@@ -3,7 +3,7 @@ import { Router, type Response } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { proxyRateLimiter } from './proxy.js';
 import {
-  InstapaperError, verifyToken, saveBookmark, instapaperAccount, setInstapaperAccount, deleteInstapaperAccount,
+  InstapaperError, verifyToken, saveBookmark, stripTracking, instapaperAccount, setInstapaperAccount, deleteInstapaperAccount,
 } from '../instapaper.js';
 
 const router = Router();
@@ -82,6 +82,7 @@ router.delete('/', (req, res) => {
 // ── POST /api/instapaper/save ───────────────────────────────────────
 // Un clic, un article : les conditions de l'API interdisent tout ajout
 // automatique (depuis un flux, par exemple). Aucune route ne fait de lot.
+// Les marqueurs de suivi (utm_*, fbclid…) sont retirés de l'adresse avant l'envoi.
 router.post('/save', async (req, res) => {
   const { url, title } = req.body ?? {};
   if (!isWebUrl(url)) return res.status(400).json({ error: 'invalid_url' });
@@ -89,7 +90,7 @@ router.post('/save', async (req, res) => {
   const acc = instapaperAccount(req.user.id);
   if (!acc) return res.status(409).json({ error: 'not_connected' });
   try {
-    await saveBookmark(acc.token, url, (title ?? '').trim().slice(0, MAX_TITLE_CHARS));
+    await saveBookmark(acc.token, stripTracking(url), (title ?? '').trim().slice(0, MAX_TITLE_CHARS));
     res.json({ ok: true });
   } catch (err) {
     sendError(res, err);

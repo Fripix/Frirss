@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import app from '../index.js';
 import db from '../db.js';
-import { INSTAPAPER_API, codeForStatus } from '../instapaper.js';
+import { INSTAPAPER_API, codeForStatus, stripTracking } from '../instapaper.js';
 import { isWebUrl } from '../routes/instapaper.js';
 
 let adminToken: string;
@@ -97,6 +97,13 @@ describe('instapaper routes', () => {
     expect(JSON.parse(init.body)).toEqual({ url: 'https://example.com/article', title: 'Un article' });
   });
 
+  it('retire les marqueurs de suivi avant l’envoi', async () => {
+    const fetchMock = stubInstapaper(201, { id: 1 });
+    await request(app).post('/api/instapaper/save').set(auth())
+      .send({ url: 'https://example.com/article?id=7&utm_source=rss&utm_medium=feed', title: 'A' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).url).toBe('https://example.com/article?id=7');
+  });
+
   it('refuse une adresse qui n’est pas web, sans appeler Instapaper', async () => {
     const fetchMock = stubInstapaper();
     for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'pas une url', '', `https://e.com/${'a'.repeat(2048)}`, 12]) {
@@ -149,5 +156,21 @@ describe('isWebUrl / codeForStatus', () => {
   it('400 = rejected, le reste inconnu = unreachable', () => {
     expect(codeForStatus(400)).toBe('rejected');
     expect(codeForStatus(503)).toBe('unreachable');
+  });
+});
+
+describe('stripTracking', () => {
+  it('retire utm_* et les identifiants de clic, garde le reste tel quel', () => {
+    expect(stripTracking('https://e.com/a?utm_source=rss&utm_medium=feed')).toBe('https://e.com/a');
+    expect(stripTracking('https://e.com/a?id=42&utm_campaign=x&p=2')).toBe('https://e.com/a?id=42&p=2');
+    expect(stripTracking('https://e.com/a?fbclid=abc&q=caf%C3%A9+cr%C3%A8me')).toBe('https://e.com/a?q=caf%C3%A9+cr%C3%A8me');
+    expect(stripTracking('https://e.com/a?UTM_Source=x&gclid=1&msclkid=2#suite')).toBe('https://e.com/a#suite');
+    expect(stripTracking('https://e.com/a?utm%5Fsource=x&b=1')).toBe('https://e.com/a?b=1');
+  });
+  it('ne touche pas une adresse sans marqueur, ni un ? dans l’ancre', () => {
+    for (const url of [
+      'https://e.com/a', 'https://e.com/a?ref=home&x=1', 'https://e.com/a?a=1&&b=2',
+      'https://e.com/a#x?utm_source=y', 'https://e.com/a?utmost=1&my_utm_source=1',
+    ]) expect(stripTracking(url)).toBe(url);
   });
 });

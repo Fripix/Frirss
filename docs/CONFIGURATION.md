@@ -90,6 +90,6 @@ nothing for the operator to configure.
 
 The button then appears next to *Share* (desktop toolbar, the "…" sheet on touch screens, and the command palette). It can be hidden in *Preferences → Layout* like the other buttons.
 
-What leaves the instance: only the FriRSS **server** talks to `www.instapaper.com`, and it sends the address and title of the article you save. Nothing from Instapaper loads in your browser. The token is checked before it is stored, encrypted in the database, and never sent back to the browser.
+What leaves the instance: only the FriRSS **server** talks to `www.instapaper.com`, and it sends the address and title of the article you save. Tracking markers in that address (`utm_*`, `fbclid`, `gclid`…) are removed first. Nothing from Instapaper loads in your browser. The token is checked before it is stored, encrypted in the database, and never sent back to the browser.
 
 To stop: **Disconnect** forgets the token in FriRSS. To revoke it on Instapaper's side too, open the application in *Your Apps* and regenerate (or revoke) its token.

@@ -6672,6 +6672,12 @@ dans Préférences → Compte → Instapaper (discussion #36, cycle 1.11.1).
   Instapaper AVANT d'être gardé), `DELETE /api/instapaper` (oublie le jeton),
   `POST /api/instapaper/save` (`{ url, title }`, `http(s)` seulement, ≤ 2 048
   caractères ; titre ≤ 500). Même seau que le proxy (`FRIRSS_PROXY_RATE_LIMIT`).
+- **Marqueurs de suivi retirés** (`stripTracking`, `server/instapaper.ts`) : avant l'envoi,
+  l'adresse perd ses `utm_*` et une courte liste d'identifiants de clic (`fbclid`,
+  `gclid`, `msclkid`, `mc_cid`…), pour que le site d'origine n'apprenne pas que
+  le lecteur vient d'un flux. Le reste de l'adresse est gardé tel quel (pas de
+  réencodage) ; `ref`, `id`, `p` ne sont jamais touchés, sans quoi le lien
+  enregistré pourrait ne plus mener à l'article.
 - **Tout passe par le serveur** : le navigateur ne parle qu'à FriRSS, la CSP
   (`connect-src 'self'`) l'interdirait de toute façon. Instapaper reçoit
   l'adresse et le titre de l'article, et l'IP du serveur ; rien d'autre. Le
