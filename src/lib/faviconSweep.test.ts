@@ -58,7 +58,9 @@ describe('sweepUnusedFavicons', () => {
   });
 
   it('oublie la date d’une icône qui n’est plus dans le stockage', () => {
-    localStorage.setItem('frirss_faviconChecked', JSON.stringify({ [OLD]: NOW - FAVICON_UNUSED_MAX_AGE_MS - 1000 }));
+    setFavicon(OLD, ICON, NOW - FAVICON_UNUSED_MAX_AGE_MS - 1000);
+    localStorage.removeItem(P + OLD); // retirée entre-temps (stockage plein : `writeLocal`)
+    resetFaviconSession({ dropMemory: true });
     sweepUnusedFavicons(NOW);
     expect(dates()).toEqual({});
   });

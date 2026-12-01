@@ -501,17 +501,26 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   navigateur qui avait chargé les icônes pendant que FreshRSS servait son
   **icône par défaut** (un globe, en 200, pour une adresse qu'il n'a pas —
   après le passage de ses adresses de 8 à 11 caractères) gardait le globe,
-  alors que FreshRSS avait depuis la vraie icône (REG-256). **Gardée à la
-  taille où elle s'affiche** (1.11.2, issue #37) : avant d'entrer dans le
-  stockage, l'icône est redessinée en PNG de 32 px de côté, 48 px sur un écran
-  à triple densité (`shrinkFavicon`, `faviconPixels`), par moitiés successives
-  pour rester nette, jamais agrandie. Une icône que le navigateur ne sait pas
-  réduire et qui dépasse 16 000 caractères (`FAVICON_MAX_CHARS`) ne vaut que
-  pour la session. Avant, elle se gardait telle que le site la sert, jusqu'à
-  288 Ko pour 16 px à l'écran : quelques centaines de flux remplissaient le
-  quota du `localStorage` (REG-296). Les icônes gardées trop grosses par une
-  version précédente sont redemandées dès leur premier affichage, les autres
-  à leur revérification de la semaine. **Ménage** (1.11.2, même issue) : une
+  alors que FreshRSS avait depuis la vraie icône (REG-256). **Gardée à
+  96 px au plus** (1.11.2, issue #37) : avant d'entrer dans le stockage,
+  l'icône est réécrite en PNG de 96 px de côté au plus (`shrinkFavicon`,
+  `FAVICON_PX`), par moitiés successives, jamais agrandie. 96 px est le double
+  de ce que le plus dense des écrans affiche (16 px × 3) : gardée à la taille
+  exacte de l'affichage, le navigateur la retaillait une seconde fois et elle
+  sortait floue (REG-298). Une icône déjà assez petite est réécrite à sa
+  taille, parce qu'un `.ico` embarque souvent plusieurs tailles et pèse cinq à
+  dix fois ses pixels ; l'originale reste quand la réécriture n'est pas plus
+  légère. Un dessin vectoriel ou un GIF (il peut être animé) qui tient dans le
+  stockage garde son format. Une icône qui dépasse encore 32 000 caractères
+  (`FAVICON_MAX_CHARS`) ne vaut que pour la session. La réécriture attend
+  l'événement `load` de l'image, jamais `decode()` : il ne répond pas tant que
+  la page n'est pas affichée, et dans Safari un décodage en attente fait
+  dessiner une image vide (REG-299). Avant, l'icône se gardait telle que le site la
+  sert, jusqu'à 288 Ko pour 16 px à l'écran : quelques centaines de flux
+  remplissaient le quota du `localStorage` (REG-296). **Changement de taille
+  gardée** : la taille est notée à côté des dates (`frirss_faviconSize`) ; si
+  elle diffère (icônes gardées par une version précédente), aucune date ne
+  compte et chaque icône est redemandée à son premier affichage. **Ménage** (1.11.2, même issue) : une
   icône que rien n'a demandé depuis 30 jours, ou sans date, quitte le stockage
   (`sweepUnusedFavicons`), une fois par session, une minute après la première
   icône demandée ; celles demandées dans la session restent, quelle que soit

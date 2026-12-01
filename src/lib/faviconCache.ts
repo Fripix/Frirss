@@ -17,11 +17,12 @@
 // encore — après son changement de format d'adresse) gardait le globe pour
 // toujours, alors que FreshRSS avait depuis la vraie icône (2026-11-24).
 //
-// Taille (1.11.2, issue #37) : une icône se garde à la taille où elle
-// s'affiche (`shrinkFavicon`), jamais telle que le site la sert. Gardées
-// entières — jusqu'à 288 Ko pour 16 px à l'écran —, 381 icônes remplissaient
-// le quota du `localStorage` (5 Mo), et toute autre écriture échouait. Au-delà
-// de `FAVICON_MAX_CHARS`, une icône ne vaut que pour la session.
+// Taille (1.11.2, issue #37) : une icône se garde à `FAVICON_PX` de côté au
+// plus (`shrinkFavicon`), jamais telle que le site la sert. Gardées entières —
+// jusqu'à 288 Ko pour 16 px à l'écran —, 381 icônes remplissaient le quota du
+// `localStorage` (5 Mo), et toute autre écriture échouait. Au-delà de
+// `FAVICON_MAX_CHARS`, une icône ne vaut que pour la session. Quand la taille
+// gardée change d'une version à l'autre, tout est redemandé (`SIZE_KEY`).
 //
 // Ménage (1.11.2, même issue) : une icône que rien n'a demandé depuis un mois
 // quitte le stockage (`sweepUnusedFavicons`), une fois par session. Avant,
@@ -35,10 +36,27 @@ const PREFIX = 'frirss_favicon:';
 const CHECKED_KEY = 'frirss_faviconChecked';
 export const FAVICON_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /**
- * Longueur maximale d'une icône gardée dans le stockage. Un PNG de 48 × 48
- * pèse au pire 9 Ko, soit 12 000 caractères en base64 ; la plupart, 1 à 4 Ko.
+ * Taille des icônes auxquelles se rapportent les dates de `CHECKED_KEY`. Si
+ * elle n'est pas `FAVICON_PX`, les icônes ont été gardées par une version qui
+ * les gardait autrement : leurs dates ne comptent pas, tout est redemandé.
  */
-export const FAVICON_MAX_CHARS = 16_000;
+const SIZE_KEY = 'frirss_faviconSize';
+/**
+ * Côté maximal, en pixels, d'une icône gardée. Une icône s'affiche en 14 ou
+ * 16 px CSS, soit 48 pixels sur l'écran le plus dense (× 3) : elle se garde au
+ * double. À la taille exacte de l'affichage (32 px, premier essai), le
+ * navigateur la retaillait une seconde fois — 28 pixels dans la barre latérale
+ * d'un écran Retina — et elle sortait floue. Le double coûte peu : la place
+ * était prise par quelques images de plusieurs centaines de pixels, pas par
+ * celles-ci. La plupart des icônes font 96 px ou moins et ne sont pas touchées.
+ */
+export const FAVICON_PX = 96;
+/**
+ * Longueur maximale d'une icône gardée dans le stockage. Un PNG de 96 × 96
+ * pèse 1 à 14 Ko (18 000 caractères en base64 pour le plus lourd de 68 icônes
+ * réelles) ; une photo peut dépasser, elle ne vaut alors que pour la session.
+ */
+export const FAVICON_MAX_CHARS = 32_000;
 /**
  * Sans demande depuis ce délai, une icône gardée est tenue pour abandonnée.
  * Une icône affichée est revérifiée chaque semaine : sa date ne vieillit pas.
@@ -46,20 +64,7 @@ export const FAVICON_MAX_CHARS = 16_000;
 export const FAVICON_UNUSED_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Le ménage attend que l'écran ait demandé ses icônes : il ne retire pas celles-là. */
 export const FAVICON_SWEEP_DELAY_MS = 60 * 1000;
-/** Taille d'affichage la plus grande d'une icône de flux, en pixels CSS. */
-const FAVICON_CSS_PX = 16;
-
-/**
- * Côté, en pixels, de l'icône gardée : ce que l'écran peut montrer, pas plus.
- * Le stockage est propre à l'appareil, sa densité aussi. Plancher à 32 (zoom
- * du navigateur, second écran), plafond à 48 (téléphones à triple densité).
- */
-export function faviconPixels(): number {
-  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  return Math.min(48, Math.max(32, Math.ceil(FAVICON_CSS_PX * dpr)));
-}
-
-/** Gardée avant 1.11.2, en taille d'origine : à redemander sans attendre. */
+/** Trop lourde pour le stockage : elle ne vaut que pour la session. */
 export function faviconIsOversized(value: string): boolean {
   return value.length > FAVICON_MAX_CHARS;
 }
@@ -72,6 +77,8 @@ function checkedTimes(): Record<string, number> {
   if (checked) return checked;
   checked = {};
   try {
+    // Dates d'icônes gardées à une autre taille : aucune ne compte.
+    if (localStorage.getItem(SIZE_KEY) !== String(FAVICON_PX)) return checked;
     const raw = JSON.parse(localStorage.getItem(CHECKED_KEY) ?? '{}');
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       for (const [k, v] of Object.entries(raw)) if (typeof v === 'number') checked[k] = v;
@@ -87,6 +94,7 @@ function markChecked(url: string, now: number): void {
   times[url] = now;
   try {
     localStorage.setItem(CHECKED_KEY, JSON.stringify(times));
+    localStorage.setItem(SIZE_KEY, String(FAVICON_PX));
   } catch {
     // Quota/unavailable — la date vaut pour cette session.
   }
@@ -219,6 +227,23 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/**
+ * L'image chargée, prête à être dessinée. On attend l'événement `load`, jamais
+ * `decode()` : il ne répond pas tant que la page n'est pas affichée (onglet
+ * ouvert en arrière-plan), et dans Safari un décodage demandé mais pas encore
+ * rendu fait dessiner du vide. Sa seule présence sert de repère : sans lui
+ * (jsdom, navigateur d'avant 2019), aucune image ne se charge ici, et l'icône
+ * reste telle quelle.
+ */
+function loaded(img: HTMLImageElement, src: string): Promise<void> {
+  if (typeof img.decode !== 'function') return Promise.reject(new Error('no image support'));
+  return new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('unreadable'));
+    img.src = src;
+  });
+}
+
 function drawScaled(source: CanvasImageSource, width: number, height: number): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -230,23 +255,28 @@ function drawScaled(source: CanvasImageSource, width: number, height: number): H
   return canvas;
 }
 
+/** Un dessin vectoriel est net à toutes les tailles, un GIF peut être animé. */
+const KEEPS_ITS_FORMAT = /^data:image\/(svg\+xml|gif)[;,]/;
+
 /**
- * Ramène une icône (`data:`) à la taille où elle s'affiche, en PNG. Jamais
- * agrandie. Rend l'originale quand il n'y a rien à gagner ou que le
+ * Réécrit une icône (`data:`) en PNG de `px` de côté au plus. Jamais
+ * agrandie. Une icône déjà assez petite est réécrite à sa taille : un `.ico`
+ * embarque souvent plusieurs tailles et pèse cinq à dix fois ses pixels.
+ * Rend l'originale quand la réécriture n'est pas plus légère, ou que le
  * navigateur ne sait pas la décoder ou la redessiner : c'est alors
- * `setFavicon` qui refuse de la garder si elle est trop grosse.
+ * `setFavicon` qui refuse de la garder si elle est trop grosse. Un dessin
+ * vectoriel ou un GIF qui tient dans le stockage garde son format.
  *
- * La réduction descend par moitiés : d'un seul coup de 512 à 32 px, Safari et
- * Firefox ne lisent qu'un pixel sur seize et l'icône sort crénelée.
+ * La réduction descend par moitiés : d'un seul coup de 512 à 96 px, Safari et
+ * Firefox ne lisent qu'un pixel sur cinq et l'icône sort crénelée.
  */
-export async function shrinkFavicon(dataUrl: string, px = faviconPixels()): Promise<string> {
+export async function shrinkFavicon(dataUrl: string, px = FAVICON_PX): Promise<string> {
   try {
+    if (KEEPS_ITS_FORMAT.test(dataUrl) && !faviconIsOversized(dataUrl)) return dataUrl;
     const img = new Image();
-    img.src = dataUrl;
-    await img.decode();
+    await loaded(img, dataUrl);
     const natural = Math.max(img.naturalWidth, img.naturalHeight);
     if (!natural) return dataUrl;
-    if (natural <= px && !faviconIsOversized(dataUrl)) return dataUrl;
 
     const scale = Math.min(1, px / natural);
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
