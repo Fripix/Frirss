@@ -53,6 +53,53 @@ describe('une icône trop grosse ne se garde pas', () => {
   });
 });
 
+describe('stockage plein : une icône affichée passe avant une icône abandonnée', () => {
+  /** Un stockage qui refuse dès que le total dépasse `limit` caractères. */
+  function fakeQuota(limit: number) {
+    const real = Storage.prototype.setItem;
+    return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      let used = 0;
+      for (let i = 0; i < this.length; i++) {
+        const k = this.key(i)!;
+        if (k !== key) used += k.length + (this.getItem(k)?.length ?? 0);
+      }
+      if (used + key.length + value.length > limit) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      real.call(this, key, value);
+    });
+  }
+  afterEach(() => vi.restoreAllMocks());
+  const OLD = 'https://rss.example/f.php?h=ancienne';
+  const ICON = 'data:image/png;base64,' + 'A'.repeat(200);
+
+  // FreshRSS change parfois toutes ses adresses d'icônes d'un coup : pendant
+  // un mois, les anciennes et les nouvelles cohabitent. À 1000 flux, cela ne
+  // tient plus dans le quota ; les nouvelles n'étaient alors plus gardées.
+  it('celles que la session n’a pas demandées cèdent la place', () => {
+    localStorage.setItem('frirss_favicon:' + OLD, ICON);
+    fakeQuota(400);
+    setFavicon(URL_, ICON);
+    expect(localStorage.getItem('frirss_favicon:' + URL_)).toBe(ICON);
+    expect(localStorage.getItem('frirss_favicon:' + OLD)).toBeNull();
+  });
+
+  it('celles que la session affiche restent, quitte à ne pas garder la nouvelle', () => {
+    localStorage.setItem('frirss_favicon:' + OLD, ICON);
+    getFavicon(OLD); // affichée
+    fakeQuota(400);
+    setFavicon(URL_, ICON);
+    expect(localStorage.getItem('frirss_favicon:' + OLD)).toBe(ICON);
+    expect(getFavicon(URL_)).toBe(ICON); // elle sert quand même pour la session
+  });
+
+  it('rien d’autre que des icônes n’est retiré', () => {
+    localStorage.setItem('frirss_viewMode', 'list');
+    localStorage.setItem('frirss_favicon:' + OLD, ICON);
+    fakeQuota(400);
+    setFavicon(URL_, ICON);
+    expect(localStorage.getItem('frirss_viewMode')).toBe('list');
+  });
+});
+
 describe('changement de la taille gardée', () => {
   const NOW = 1_800_000_000_000;
 

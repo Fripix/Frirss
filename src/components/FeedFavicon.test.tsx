@@ -60,6 +60,15 @@ describe('FeedFavicon — icône gardée', () => {
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
   });
 
+  // Jamais gardée (premier chargement) : chaque endroit de l'écran la
+  // demandait pour lui. À 400 flux, 450 requêtes au lieu de 400.
+  it('une seule requête quand deux endroits montrent une icône jamais gardée', async () => {
+    get.mockResolvedValue(imageBlob('REAL'));
+    const { container } = render(<><FeedFavicon iconUrl={URL_} title="A" /><FeedFavicon iconUrl={URL_} title="A" size={16} /></>);
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(2));
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('une seule requête quand la barre latérale et la liste montrent la même icône', async () => {
     localStorage.setItem('frirss_favicon:' + URL_, GLOBE);
     get.mockResolvedValue(imageBlob('REAL'));

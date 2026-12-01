@@ -520,7 +520,24 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   remplissaient le quota du `localStorage` (REG-296). **Changement de taille
   gardée** : la taille est notée à côté des dates (`frirss_faviconSize`) ; si
   elle diffère (icônes gardées par une version précédente), aucune date ne
-  compte et chaque icône est redemandée à son premier affichage. **Ménage** (1.11.2, même issue) : une
+  compte et chaque icône est redemandée à son premier affichage. **File d'attente** (1.11.2, même issue,
+  `src/lib/faviconQueue.ts`) : toute icône demandée au serveur passe par une
+  file, quatre requêtes à la fois, une seule par adresse même si plusieurs
+  endroits de l'écran la montrent. Chaque icône coûte une requête comptée dans
+  le quota du compte (`FRIRSS_PROXY_RATE_LIMIT`, partagé avec la lecture,
+  l'extraction, l'IA et Instapaper) : la file lit le quota que le serveur
+  annonce dans ses réponses (`RateLimit-Limit`, `-Remaining`, `-Reset`) et
+  s'arrête jusqu'à la remise à zéro dès qu'il en reste la moitié ou moins ; un
+  refus (429) l'arrête de même, une minute à défaut d'indication. Une icône
+  jamais gardée (une pastille-lettre attend) passe avant les revérifications.
+  Avant, toutes partaient ensemble — premier chargement, revérification de la
+  semaine, changement de version — et au-delà de 550 flux environ un seul
+  chargement épuisait le quota : icônes refusées, et toute autre requête du
+  compte avec elles jusqu'à la fin de la minute (REG-300). Mesuré à 1000 flux :
+  toutes les icônes en 2 min 40, aucune refusée, environ 290 requêtes par
+  minute toujours libres. **Stockage plein** : quand une icône ne rentre pas,
+  celles que la session n'a pas demandées (adresses abandonnées) cèdent la
+  place, puis un seul nouvel essai (REG-301). **Ménage** (1.11.2, même issue) : une
   icône que rien n'a demandé depuis 30 jours, ou sans date, quitte le stockage
   (`sweepUnusedFavicons`), une fois par session, une minute après la première
   icône demandée ; celles demandées dans la session restent, quelle que soit

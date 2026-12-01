@@ -30,6 +30,8 @@
 // par FreshRSS : la moitié des entrées d'une installation ancienne.
 // ═══════════════════════════════════════════════════════════════════════
 
+import { resetFaviconQueue } from './faviconQueue';
+
 const MEM = new Map<string, string>();
 const PREFIX = 'frirss_favicon:';
 /** Date de la dernière vérification de chaque icône, une seule clé JSON. */
@@ -174,8 +176,31 @@ export function setFavicon(url: string | undefined, value: string, now = Date.no
     if (faviconIsOversized(value)) localStorage.removeItem(PREFIX + url);
     else localStorage.setItem(PREFIX + url, value);
   } catch {
-    // Quota/unavailable — the in-memory copy still serves this session.
+    // Plein : les icônes que cette session n'a pas demandées cèdent la place,
+    // puis un seul nouvel essai. Sinon la copie en mémoire sert la session.
+    try {
+      if (dropUnrequested()) localStorage.setItem(PREFIX + url, value);
+    } catch {
+      // Toujours plein, ou stockage indisponible.
+    }
   }
+}
+
+/**
+ * Retire du stockage les icônes que la session n'a pas demandées, quel que
+ * soit leur âge : une icône affichée passe avant une icône abandonnée. Quand
+ * FreshRSS change toutes ses adresses d'un coup, anciennes et nouvelles
+ * cohabitent un mois ; à 1000 flux cela dépasse le quota, et les nouvelles
+ * n'étaient plus gardées. Rend vrai s'il y avait quelque chose à retirer.
+ */
+function dropUnrequested(): boolean {
+  const drop: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(PREFIX) && !MEM.has(key.slice(PREFIX.length))) drop.push(key);
+  }
+  for (const key of drop) localStorage.removeItem(key);
+  return drop.length > 0;
 }
 
 /** L'icône gardée doit-elle être redemandée (jamais vérifiée, ou trop ancienne) ? */
@@ -209,6 +234,7 @@ export function refreshFavicon(
 
 /** Tests : oublie la session (et la mémoire, pour simuler un rechargement). */
 export function resetFaviconSession({ dropMemory = false }: { dropMemory?: boolean } = {}): void {
+  resetFaviconQueue();
   tried.clear();
   checked = null;
   if (sweepTimer) clearTimeout(sweepTimer);

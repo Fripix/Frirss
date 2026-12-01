@@ -68,6 +68,11 @@ la release publiée.
   16 px à l'écran. Elles se gardent maintenant à 96 px au plus, sans perte de
   netteté ; celles déjà gardées se réduisent toutes seules, et celles qui ne
   servent plus (flux désabonné) s'en vont au bout d'un mois.
+- **Avec beaucoup de flux, les icônes épuisaient le quota de requêtes du
+  compte** (#37) : au-delà de 550 flux environ, un chargement pouvait bloquer
+  toute autre requête pendant une minute. Les icônes passent maintenant par
+  une file d'attente qui laisse toujours la moitié du quota au reste. Vérifié
+  jusqu'à 1000 flux.
 - **Survol resté « collé » après un toucher** (téléphone, tablette) : la ligne
   dont on venait de toucher le ✓ gardait la teinte du survol, presque celle de
   l'article ouvert ; la carte de grille restait soulevée ; sur une tablette en

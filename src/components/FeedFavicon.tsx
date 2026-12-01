@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { sourceInitial } from '../lib/articleThumbnail';
 import { getFavicon, setFavicon, blobToDataUrl, faviconIsStale, refreshFavicon, shrinkFavicon } from '../lib/faviconCache';
+import { queueFavicon, quotaFromHeaders, type FaviconAnswer } from '../lib/faviconQueue';
 import { readableTextOn } from '../lib/readableText';
 import client from '../api/client';
 
@@ -58,20 +59,29 @@ export function LetterAvatar({ title, size = 14 }: { title?: string; size?: numb
   );
 }
 
+type Headers = Record<string, unknown> | undefined;
+const quotaOf = (headers: Headers) => quotaFromHeaders((name) => headers?.[name]);
+
 /**
  * L'icône par le client authentifié (proxy + jeton), en `data:` gardable,
- * ramenée à la taille gardée (`shrinkFavicon`) ; `null` si la
- * réponse n'est pas une image (page d'erreur HTML) ou échoue.
+ * ramenée à la taille gardée (`shrinkFavicon`) ; `value: null` si la réponse
+ * n'est pas une image (page d'erreur HTML) ou échoue. Avec ce que le serveur
+ * dit de son quota de requêtes, pour la file (`faviconQueue`).
  */
-async function fetchFaviconDataUrl(iconUrl: string): Promise<string | null> {
+async function fetchFavicon(iconUrl: string): Promise<FaviconAnswer> {
   try {
     const response = await client.get<Blob>(iconUrl, { responseType: 'blob' });
-    if (!response.data.type || !response.data.type.startsWith('image')) return null;
-    return await shrinkFavicon(await blobToDataUrl(response.data));
-  } catch {
-    return null;
+    const quota = quotaOf(response.headers as Headers);
+    if (!response.data.type || !response.data.type.startsWith('image')) return { value: null, quota };
+    return { value: await shrinkFavicon(await blobToDataUrl(response.data)), quota };
+  } catch (err) {
+    const response = (err as { response?: { status?: number; headers?: Headers } } | null)?.response;
+    return { value: null, quota: quotaOf(response?.headers), refused: response?.status === 429 };
   }
 }
+
+/** Revérification : l'ancienne icône reste à l'écran, rien ne presse. */
+const recheckFavicon = (iconUrl: string) => queueFavicon(iconUrl, fetchFavicon);
 
 export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: string; title?: string; size?: number }) {
   // Seed synchronously from the persistent cache → the icon paints on the
@@ -98,7 +108,7 @@ export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: s
       setSrc(cached);
       setFailed(false);
       if (cached.startsWith('data:') && faviconIsStale(iconUrl)) {
-        void refreshFavicon(iconUrl, fetchFaviconDataUrl).then((fresh) => {
+        void refreshFavicon(iconUrl, recheckFavicon).then((fresh) => {
           if (!cancelled && fresh) setSrc(fresh);
         });
       }
@@ -106,8 +116,9 @@ export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: s
     }
 
     // Strategy 1: fetch through the authenticated client (proxy + auth), then
-    // persist as a data URL so it survives reloads.
-    fetchFaviconDataUrl(iconUrl)
+    // persist as a data URL so it survives reloads. Through the queue, ahead
+    // of the rechecks: a letter is on screen in its place.
+    queueFavicon(iconUrl, fetchFavicon, { urgent: true })
       .then((dataUrl) => {
         if (!dataUrl) throw new Error('Not an image');
         if (cancelled) return;
