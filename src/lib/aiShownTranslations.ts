@@ -1,4 +1,5 @@
 import type { AiLanguage } from './aiLanguages';
+import { writeLocal } from './localStore';
 
 /**
  * Mémoire PAR APPAREIL des traductions d'article affichées : quand on revient
@@ -42,7 +43,7 @@ function load(userId: string): Table {
 function save(userId: string, table: Table): void {
   try {
     if (Object.keys(table).length === 0) localStorage.removeItem(storageKey(userId));
-    else localStorage.setItem(storageKey(userId), JSON.stringify(table));
+    else writeLocal(storageKey(userId), JSON.stringify(table));
   } catch {
     /* stockage plein ou refusé : on oublie */
   }

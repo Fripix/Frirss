@@ -11,6 +11,7 @@
 // article are intentionally not restored.
 // ═══════════════════════════════════════════════════════════════════════
 import type { Subscription, Filter } from '../types';
+import { writeLocal } from './localStore';
 
 export interface LastView {
   feed: Subscription | null;
@@ -29,7 +30,7 @@ export function saveLastView(
   view: LastView,
 ): void {
   try {
-    localStorage.setItem(keyFor(serverId), JSON.stringify(view));
+    writeLocal(keyFor(serverId), JSON.stringify(view));
   } catch {
     // Storage unavailable/full — resuming is best-effort, never fatal.
   }

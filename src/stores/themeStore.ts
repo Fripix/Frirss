@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { useUiStore } from './uiStore';
 import { readableTextOn, readableOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
 import type { Theme, LabelColor } from '../types';
+import { writeLocal } from '../lib/localStore';
 
 export const DEFAULT_THEME_NAME = 'FriRSS Default';
 export const NIGHT_THEME_NAME = 'FriRSS Night';
@@ -573,7 +574,7 @@ function loadLabelColors(): Record<string, LabelColor> {
 }
 
 function saveLabelColors(labelColors: Record<string, LabelColor>): void {
-  localStorage.setItem('frirss_labelColors', JSON.stringify(labelColors));
+  writeLocal('frirss_labelColors', JSON.stringify(labelColors));
 }
 
 function applyThemeToDOM(theme: Theme): void {
@@ -932,7 +933,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
           ...state.theme,
           colors: { ...state.theme.colors, [key]: value },
         };
-        localStorage.setItem('frirss_theme', JSON.stringify(next));
+        writeLocal('frirss_theme', JSON.stringify(next));
         applyThemeToDOM(next);
         return { theme: next };
       });
@@ -944,7 +945,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
           ...state.theme,
           fontSizes: { ...state.theme.fontSizes, [key]: value },
         };
-        localStorage.setItem('frirss_theme', JSON.stringify(next));
+        writeLocal('frirss_theme', JSON.stringify(next));
         applyThemeToDOM(next);
         return { theme: next };
       });
@@ -953,7 +954,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     setThemeName: (name) => {
       set((state) => {
         const next: Theme = { ...state.theme, name };
-        localStorage.setItem('frirss_theme', JSON.stringify(next));
+        writeLocal('frirss_theme', JSON.stringify(next));
         return { theme: next };
       });
     },
@@ -969,7 +970,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       } else {
         next = [...savedThemes, snapshot];
       }
-      localStorage.setItem('frirss_savedThemes', JSON.stringify(next));
+      writeLocal('frirss_savedThemes', JSON.stringify(next));
       // After saving, the base theme becomes the saved snapshot
       set({ savedThemes: next, baseTheme: JSON.parse(JSON.stringify(snapshot)) });
     },
@@ -979,7 +980,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       const found = savedThemes.find((t) => t.name === name);
       if (found) {
         const loaded: Theme = JSON.parse(JSON.stringify(found)); // deep clone
-        localStorage.setItem('frirss_theme', JSON.stringify(loaded));
+        writeLocal('frirss_theme', JSON.stringify(loaded));
         applyThemeToDOM(loaded);
         set({ theme: loaded, baseTheme: JSON.parse(JSON.stringify(found)) });
       }
@@ -990,7 +991,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       if (name === defaultTheme.name) return;
       set((state) => {
         const next = state.savedThemes.filter((t) => t.name !== name);
-        localStorage.setItem('frirss_savedThemes', JSON.stringify(next));
+        writeLocal('frirss_savedThemes', JSON.stringify(next));
         return { savedThemes: next };
       });
     },
@@ -1020,7 +1021,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
         };
         // Logo travels with the theme but lives in uiStore — not part of the theme object
         delete merged.logo;
-        localStorage.setItem('frirss_theme', JSON.stringify(merged));
+        writeLocal('frirss_theme', JSON.stringify(merged));
         applyThemeToDOM(merged);
         set({ theme: merged, baseTheme: JSON.parse(JSON.stringify(merged)) });
         if (imported.logo) {
@@ -1109,7 +1110,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     resetToDefault: () => {
       const { baseTheme } = get();
       const reset: Theme = JSON.parse(JSON.stringify(baseTheme));
-      localStorage.setItem('frirss_theme', JSON.stringify(reset));
+      writeLocal('frirss_theme', JSON.stringify(reset));
       applyThemeToDOM(reset);
       set({ theme: reset });
     },
@@ -1119,7 +1120,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       const { baseTheme } = get();
       set((state) => {
         const next: Theme = { ...state.theme, colors: { ...baseTheme.colors } };
-        localStorage.setItem('frirss_theme', JSON.stringify(next));
+        writeLocal('frirss_theme', JSON.stringify(next));
         applyThemeToDOM(next);
         return { theme: next };
       });
@@ -1134,7 +1135,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
           ...state.theme,
           colors: { ...state.theme.colors, [key]: baseTheme.colors[key] },
         };
-        localStorage.setItem('frirss_theme', JSON.stringify(next));
+        writeLocal('frirss_theme', JSON.stringify(next));
         applyThemeToDOM(next);
         return { theme: next };
       });
@@ -1151,7 +1152,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       const { baseTheme } = get();
       set((state) => {
         const next: Theme = { ...state.theme, fontSizes: { ...baseTheme.fontSizes } };
-        localStorage.setItem('frirss_theme', JSON.stringify(next));
+        writeLocal('frirss_theme', JSON.stringify(next));
         applyThemeToDOM(next);
         return { theme: next };
       });
@@ -1164,14 +1165,14 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     },
 
     setFollowSystem: (on) => {
-      localStorage.setItem('frirss_followSystem', String(on));
+      writeLocal('frirss_followSystem', String(on));
       set({ followSystem: on });
       get().syncSystemTheme();
     },
 
     setSchemeTheme: (scheme, name) => {
       const key = scheme === 'dark' ? 'darkThemeName' : 'lightThemeName';
-      localStorage.setItem(`frirss_${key}`, name);
+      writeLocal(`frirss_${key}`, name);
       set({ [key]: name } as Partial<ThemeState>);
       get().syncSystemTheme();
     },
@@ -1189,7 +1190,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
         colors: { ...target.colors },
         fontSizes: { ...theme.fontSizes },
       };
-      localStorage.setItem('frirss_theme', JSON.stringify(next));
+      writeLocal('frirss_theme', JSON.stringify(next));
       applyThemeToDOM(next);
       set({ theme: next, baseTheme: resolveBaseTheme(next, savedThemes) });
     },
@@ -1209,29 +1210,29 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
           colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(pt.colors, pt.name) }),
           fontSizes: { ...defaultTheme.fontSizes, ...pt.fontSizes },
         };
-        localStorage.setItem('frirss_theme', JSON.stringify(merged));
+        writeLocal('frirss_theme', JSON.stringify(merged));
         applyThemeToDOM(merged);
         patch.theme = merged;
       }
 
       if (Array.isArray(prefs.savedThemes)) {
         const list = ensureShippedThemes(prefs.savedThemes as Theme[]);
-        localStorage.setItem('frirss_savedThemes', JSON.stringify(list));
+        writeLocal('frirss_savedThemes', JSON.stringify(list));
         patch.savedThemes = list;
       }
 
       if (prefs.labelColors && typeof prefs.labelColors === 'object') {
-        localStorage.setItem('frirss_labelColors', JSON.stringify(prefs.labelColors));
+        writeLocal('frirss_labelColors', JSON.stringify(prefs.labelColors));
         patch.labelColors = prefs.labelColors;
       }
 
       if (typeof prefs.followSystem === 'boolean') {
-        localStorage.setItem('frirss_followSystem', String(prefs.followSystem));
+        writeLocal('frirss_followSystem', String(prefs.followSystem));
         patch.followSystem = prefs.followSystem;
       }
       for (const key of ['lightThemeName', 'darkThemeName'] as const) {
         if (typeof prefs[key] === 'string') {
-          localStorage.setItem(`frirss_${key}`, prefs[key] as string);
+          writeLocal(`frirss_${key}`, prefs[key] as string);
           patch[key] = prefs[key];
         }
       }

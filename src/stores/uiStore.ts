@@ -19,6 +19,7 @@ import { clampReadingBody, MOBILE_READING_DEFAULT } from '../lib/readingFontSize
 import { GRID_CARD_WIDTH_DEFAULT, normalizeGridCardFill, normalizeGridCardWidth, normalizeGridImageRatio, type GridImageRatio } from '../lib/gridCards';
 import { LIST_THUMB_WIDTH_DEFAULT, normalizeListThumbWidth } from '../lib/listThumbnail';
 import { READING_COLUMN_WIDTH_DEFAULT, normalizeReadingColumnWidth } from '../lib/readingColumn';
+import { writeLocal } from '../lib/localStore';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -560,7 +561,7 @@ function withFeedOverride<K extends 'layout' | 'order' | 'autoExtract' | 'aiProv
   const next = { ...settings, [feedId]: entry };
   if (Object.keys(entry).length === 0) delete next[feedId];
 
-  localStorage.setItem('frirss_feedSettings', JSON.stringify(next));
+  writeLocal('frirss_feedSettings', JSON.stringify(next));
   return next;
 }
 
@@ -586,7 +587,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // Article list view mode
   viewMode: localStorage.getItem('frirss_viewMode') || 'preview',
   setViewMode: (mode) => {
-    localStorage.setItem('frirss_viewMode', mode);
+    writeLocal('frirss_viewMode', mode);
     set({ viewMode: mode });
   },
 
@@ -595,7 +596,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   mobileReadingFontSize: parseInt(localStorage.getItem('frirss_mobileReadingFontSize') ?? '', 10) || MOBILE_READING_DEFAULT,
   setMobileReadingFontSize: (px) => {
     const v = clampReadingBody(px, true);
-    localStorage.setItem('frirss_mobileReadingFontSize', String(v));
+    writeLocal('frirss_mobileReadingFontSize', String(v));
     set({ mobileReadingFontSize: v });
   },
 
@@ -604,7 +605,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleFavicons: () => {
     set((state) => {
       const next = !state.showFavicons;
-      localStorage.setItem('frirss_showFavicons', JSON.stringify(next));
+      writeLocal('frirss_showFavicons', JSON.stringify(next));
       return { showFavicons: next };
     });
   },
@@ -614,7 +615,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setRowAction: (kind, visible) => {
     set((state) => {
       const next = { ...state.rowActions, [kind]: visible };
-      localStorage.setItem('frirss_rowActions', JSON.stringify(next));
+      writeLocal('frirss_rowActions', JSON.stringify(next));
       return { rowActions: next };
     });
   },
@@ -624,14 +625,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setToolbarVisible: (id, visible) => {
     set((state) => {
       const next = { ...state.toolbarVisibility, [id]: visible };
-      localStorage.setItem('frirss_toolbarVisibility', JSON.stringify(next));
+      writeLocal('frirss_toolbarVisibility', JSON.stringify(next));
       return { toolbarVisibility: next };
     });
   },
   resetToolbarZone: (zone) => {
     set((state) => {
       const next = resetZone(state.toolbarVisibility, zone);
-      localStorage.setItem('frirss_toolbarVisibility', JSON.stringify(next));
+      writeLocal('frirss_toolbarVisibility', JSON.stringify(next));
       return { toolbarVisibility: next };
     });
   },
@@ -647,12 +648,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleSidebar: () => {
     set((state) => {
       const next = !state.sidebarVisible;
-      if (state.sidebarIsPreference) localStorage.setItem('frirss_sidebarVisible', JSON.stringify(next));
+      if (state.sidebarIsPreference) writeLocal('frirss_sidebarVisible', JSON.stringify(next));
       return { sidebarVisible: next };
     });
   },
   setSidebarVisible: (v) => {
-    if (get().sidebarIsPreference) localStorage.setItem('frirss_sidebarVisible', JSON.stringify(v));
+    if (get().sidebarIsPreference) writeLocal('frirss_sidebarVisible', JSON.stringify(v));
     set({ sidebarVisible: v });
   },
 
@@ -666,7 +667,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleTopbar: () => {
     set((state) => {
       const next = !state.topbarVisible;
-      localStorage.setItem('frirss_topbarVisible', JSON.stringify(next));
+      writeLocal('frirss_topbarVisible', JSON.stringify(next));
       return { topbarVisible: next };
     });
   },
@@ -678,7 +679,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // Custom category order (array of category IDs)
   categoryOrder: loadJson('frirss_categoryOrder', [] as string[]),
   setCategoryOrder: (order) => {
-    localStorage.setItem('frirss_categoryOrder', JSON.stringify(order));
+    writeLocal('frirss_categoryOrder', JSON.stringify(order));
     set({ categoryOrder: order });
   },
 
@@ -687,7 +688,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setFeedOrder: (catId, feedIds) => {
     set((state) => {
       const next = { ...state.feedOrder, [catId]: feedIds };
-      localStorage.setItem('frirss_feedOrder', JSON.stringify(next));
+      writeLocal('frirss_feedOrder', JSON.stringify(next));
       return { feedOrder: next };
     });
   },
@@ -695,34 +696,34 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // Label ordering: flat array of label IDs in display order
   labelOrder: loadJson('frirss_labelOrder', [] as string[]),
   setLabelOrder: (order) => {
-    localStorage.setItem('frirss_labelOrder', JSON.stringify(order));
+    writeLocal('frirss_labelOrder', JSON.stringify(order));
     set({ labelOrder: order });
   },
   // When true, ignore custom order and sort alphabetically
   labelSortAlpha: loadJson('frirss_labelSortAlpha', true),
   setLabelSortAlpha: (v) => {
-    localStorage.setItem('frirss_labelSortAlpha', JSON.stringify(v));
+    writeLocal('frirss_labelSortAlpha', JSON.stringify(v));
     set({ labelSortAlpha: v });
   },
   // Show the article count next to each label in the sidebar.
   showLabelCounts: loadJson('frirss_showLabelCounts', true),
   setShowLabelCounts: (v) => {
-    localStorage.setItem('frirss_showLabelCounts', JSON.stringify(v));
+    writeLocal('frirss_showLabelCounts', JSON.stringify(v));
     set({ showLabelCounts: v });
   },
   showLabelUnread: loadJson('frirss_showLabelUnread', false),
   setShowLabelUnread: (v) => {
-    localStorage.setItem('frirss_showLabelUnread', JSON.stringify(v));
+    writeLocal('frirss_showLabelUnread', JSON.stringify(v));
     set({ showLabelUnread: v });
   },
   showSpecialTotals: loadJson('frirss_showSpecialTotals', true),
   setShowSpecialTotals: (v) => {
-    localStorage.setItem('frirss_showSpecialTotals', JSON.stringify(v));
+    writeLocal('frirss_showSpecialTotals', JSON.stringify(v));
     set({ showSpecialTotals: v });
   },
   showSpecialUnread: loadJson('frirss_showSpecialUnread', false),
   setShowSpecialUnread: (v) => {
-    localStorage.setItem('frirss_showSpecialUnread', JSON.stringify(v));
+    writeLocal('frirss_showSpecialUnread', JSON.stringify(v));
     set({ showSpecialUnread: v });
   },
 
@@ -731,7 +732,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleHideReadFeeds: () => {
     set((state) => {
       const next = !state.hideReadFeeds;
-      localStorage.setItem('frirss_hideReadFeeds', JSON.stringify(next));
+      writeLocal('frirss_hideReadFeeds', JSON.stringify(next));
       return { hideReadFeeds: next };
     });
   },
@@ -742,66 +743,66 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // explicitly keeps their choice — the stored value wins.
   confirmMarkAllRead: loadJson('frirss_confirmMarkAllRead', true),
   setConfirmMarkAllRead: (v) => {
-    localStorage.setItem('frirss_confirmMarkAllRead', JSON.stringify(v));
+    writeLocal('frirss_confirmMarkAllRead', JSON.stringify(v));
     set({ confirmMarkAllRead: v });
   },
 
   showListFavicons: loadJson('frirss_showListFavicons', true),
   toggleShowListFavicons: () => set((state) => {
     const next = !state.showListFavicons;
-    localStorage.setItem('frirss_showListFavicons', JSON.stringify(next));
+    writeLocal('frirss_showListFavicons', JSON.stringify(next));
     return { showListFavicons: next };
   }),
 
   markReadOnScroll: loadJson('frirss_markReadOnScroll', false),
   setMarkReadOnScroll: (v) => {
-    localStorage.setItem('frirss_markReadOnScroll', JSON.stringify(v));
+    writeLocal('frirss_markReadOnScroll', JSON.stringify(v));
     set({ markReadOnScroll: v });
   },
 
   // Seul un `false` explicite l'éteint : c'est le défaut qui doit gagner.
   showNewArticlesPill: loadJson<boolean>('frirss_showNewArticlesPill', true) !== false,
   setShowNewArticlesPill: (v) => {
-    localStorage.setItem('frirss_showNewArticlesPill', JSON.stringify(v));
+    writeLocal('frirss_showNewArticlesPill', JSON.stringify(v));
     set({ showNewArticlesPill: v });
   },
 
   // Seul un `true` explicite le replie : c'est le défaut (déplié) qui doit gagner.
   aiPanelCollapsed: loadJson<boolean>('frirss_aiPanelCollapsed', false) === true,
   setAiPanelCollapsed: (v) => {
-    localStorage.setItem('frirss_aiPanelCollapsed', JSON.stringify(v));
+    writeLocal('frirss_aiPanelCollapsed', JSON.stringify(v));
     set({ aiPanelCollapsed: v });
   },
 
   aiPanelAutoExpanded: loadJson<boolean>('frirss_aiPanelAutoExpanded', false) === true,
   markAiPanelAutoExpanded: () => {
-    localStorage.setItem('frirss_aiPanelAutoExpanded', 'true');
+    writeLocal('frirss_aiPanelAutoExpanded', 'true');
     set({ aiPanelAutoExpanded: true });
   },
 
   aiSummaryRatio: normalizeAiSummaryRatio(loadJson<unknown>('frirss_aiSummaryRatio', 20)),
   setAiSummaryRatio: (v) => {
     const value = normalizeAiSummaryRatio(v);
-    localStorage.setItem('frirss_aiSummaryRatio', JSON.stringify(value));
+    writeLocal('frirss_aiSummaryRatio', JSON.stringify(value));
     set({ aiSummaryRatio: value });
   },
 
   gridCardWidth: normalizeGridCardWidth(loadJson<unknown>('frirss_gridCardWidth', GRID_CARD_WIDTH_DEFAULT)),
   setGridCardWidth: (v) => {
     const value = normalizeGridCardWidth(v);
-    localStorage.setItem('frirss_gridCardWidth', JSON.stringify(value));
+    writeLocal('frirss_gridCardWidth', JSON.stringify(value));
     set({ gridCardWidth: value });
   },
   gridImageRatio: normalizeGridImageRatio(loadJson<unknown>('frirss_gridImageRatio', '16:9')),
   setGridImageRatio: (v) => {
     const value = normalizeGridImageRatio(v);
-    localStorage.setItem('frirss_gridImageRatio', JSON.stringify(value));
+    writeLocal('frirss_gridImageRatio', JSON.stringify(value));
     set({ gridImageRatio: value });
   },
   gridCardFill: normalizeGridCardFill(loadJson<unknown>('frirss_gridCardFill', true)),
   setGridCardFill: (v) => {
     const value = normalizeGridCardFill(v);
-    localStorage.setItem('frirss_gridCardFill', JSON.stringify(value));
+    writeLocal('frirss_gridCardFill', JSON.stringify(value));
     set({ gridCardFill: value });
   },
   resetGridCards: () => {
@@ -813,41 +814,41 @@ export const useUiStore = create<UiState>()((set, get) => ({
   listThumbWidth: normalizeListThumbWidth(loadJson<unknown>('frirss_listThumbWidth', LIST_THUMB_WIDTH_DEFAULT)),
   setListThumbWidth: (v) => {
     const value = normalizeListThumbWidth(v);
-    localStorage.setItem('frirss_listThumbWidth', JSON.stringify(value));
+    writeLocal('frirss_listThumbWidth', JSON.stringify(value));
     set({ listThumbWidth: value });
   },
   resetListThumb: () => get().setListThumbWidth(LIST_THUMB_WIDTH_DEFAULT),
   limitReadingColumn: loadJson<boolean>('frirss_limitReadingColumn', false) === true,
   setLimitReadingColumn: (v) => {
-    localStorage.setItem('frirss_limitReadingColumn', JSON.stringify(v));
+    writeLocal('frirss_limitReadingColumn', JSON.stringify(v));
     set({ limitReadingColumn: v });
   },
   readingColumnWidth: normalizeReadingColumnWidth(loadJson<unknown>('frirss_readingColumnWidth', READING_COLUMN_WIDTH_DEFAULT)),
   setReadingColumnWidth: (v) => {
     const value = normalizeReadingColumnWidth(v);
-    localStorage.setItem('frirss_readingColumnWidth', JSON.stringify(value));
+    writeLocal('frirss_readingColumnWidth', JSON.stringify(value));
     set({ readingColumnWidth: value });
   },
 
   aiPreferredProvider: normalizeAiProviderId(loadJson<unknown>('frirss_aiPreferredProvider', null)),
   setAiPreferredProvider: (id) => {
     const value = normalizeAiProviderId(id);
-    localStorage.setItem('frirss_aiPreferredProvider', JSON.stringify(value));
+    writeLocal('frirss_aiPreferredProvider', JSON.stringify(value));
     set({ aiPreferredProvider: value });
   },
   aiFallback: loadJson<unknown>('frirss_aiFallback', true) !== false,
   setAiFallback: (on) => {
-    localStorage.setItem('frirss_aiFallback', JSON.stringify(on));
+    writeLocal('frirss_aiFallback', JSON.stringify(on));
     set({ aiFallback: on });
   },
   aiAutoSummary: loadJson<unknown>('frirss_aiAutoSummary', false) === true,
   setAiAutoSummary: (on) => {
-    localStorage.setItem('frirss_aiAutoSummary', JSON.stringify(on));
+    writeLocal('frirss_aiAutoSummary', JSON.stringify(on));
     set({ aiAutoSummary: on });
   },
   aiPanelAlways: loadJson<unknown>('frirss_aiPanelAlways', true) !== false,
   setAiPanelAlways: (on) => {
-    localStorage.setItem('frirss_aiPanelAlways', JSON.stringify(on));
+    writeLocal('frirss_aiPanelAlways', JSON.stringify(on));
     set({ aiPanelAlways: on });
   },
   aiCategoryPanel: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryPanel', {})),
@@ -855,12 +856,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const next = { ...get().aiCategoryPanel };
     if (typeof v === 'boolean') next[name] = v;
     else delete next[name];
-    localStorage.setItem('frirss_aiCategoryPanel', JSON.stringify(next));
+    writeLocal('frirss_aiCategoryPanel', JSON.stringify(next));
     set({ aiCategoryPanel: next });
   },
   aiAutoSummaryTranslate: loadJson<unknown>('frirss_aiAutoSummaryTranslate', false) === true,
   setAiAutoSummaryTranslate: (on) => {
-    localStorage.setItem('frirss_aiAutoSummaryTranslate', JSON.stringify(on));
+    writeLocal('frirss_aiAutoSummaryTranslate', JSON.stringify(on));
     set({ aiAutoSummaryTranslate: on });
   },
   aiCategoryAutoSummaryTranslate: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryAutoSummaryTranslate', {})),
@@ -868,7 +869,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const next = { ...get().aiCategoryAutoSummaryTranslate };
     if (typeof v === 'boolean') next[name] = v;
     else delete next[name];
-    localStorage.setItem('frirss_aiCategoryAutoSummaryTranslate', JSON.stringify(next));
+    writeLocal('frirss_aiCategoryAutoSummaryTranslate', JSON.stringify(next));
     set({ aiCategoryAutoSummaryTranslate: next });
   },
   aiCategoryProviders: normalizeAiCategoryProviders(loadJson<unknown>('frirss_aiCategoryProviders', {})),
@@ -877,7 +878,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const value = normalizeAiProviderId(id);
     if (value === null) delete next[name];
     else next[name] = value;
-    localStorage.setItem('frirss_aiCategoryProviders', JSON.stringify(next));
+    writeLocal('frirss_aiCategoryProviders', JSON.stringify(next));
     set({ aiCategoryProviders: next });
   },
   setFeedAiProvider: (feedId, id) => {
@@ -887,13 +888,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
   aiTranslationLanguage: normalizeAiTranslationLanguage(loadJson<unknown>('frirss_aiTranslationLanguage', 'ui')),
   setAiTranslationLanguage: (v) => {
     const value = normalizeAiTranslationLanguage(v);
-    localStorage.setItem('frirss_aiTranslationLanguage', JSON.stringify(value));
+    writeLocal('frirss_aiTranslationLanguage', JSON.stringify(value));
     set({ aiTranslationLanguage: value });
   },
   aiTranslationProvider: normalizeAiProviderId(loadJson<unknown>('frirss_aiTranslationProvider', null)),
   setAiTranslationProvider: (id) => {
     const value = normalizeAiProviderId(id);
-    localStorage.setItem('frirss_aiTranslationProvider', JSON.stringify(value));
+    writeLocal('frirss_aiTranslationProvider', JSON.stringify(value));
     set({ aiTranslationProvider: value });
   },
   aiCategoryAutoTranslate: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryAutoTranslate', {})),
@@ -901,7 +902,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const next = { ...get().aiCategoryAutoTranslate };
     if (typeof v === 'boolean') next[name] = v;
     else delete next[name];
-    localStorage.setItem('frirss_aiCategoryAutoTranslate', JSON.stringify(next));
+    writeLocal('frirss_aiCategoryAutoTranslate', JSON.stringify(next));
     set({ aiCategoryAutoTranslate: next });
   },
   aiCategoryAutoSummary: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryAutoSummary', {})),
@@ -909,7 +910,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const next = { ...get().aiCategoryAutoSummary };
     if (typeof v === 'boolean') next[name] = v;
     else delete next[name];
-    localStorage.setItem('frirss_aiCategoryAutoSummary', JSON.stringify(next));
+    writeLocal('frirss_aiCategoryAutoSummary', JSON.stringify(next));
     set({ aiCategoryAutoSummary: next });
   },
   // Un choix de fournisseur peut désigner un fournisseur payant : il repart
@@ -918,12 +919,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // interrupteur de sécurité n'engagent aucun coût par eux-mêmes.
   forgetAiAccountChoices: () => {
     const feedSettings = withoutAiFeedOverrides(get().feedSettings);
-    localStorage.setItem('frirss_feedSettings', JSON.stringify(feedSettings));
+    writeLocal('frirss_feedSettings', JSON.stringify(feedSettings));
     for (const k of ['aiCategoryAutoTranslate', 'aiCategoryAutoSummary', 'aiCategoryProviders', 'aiCategoryPanel', 'aiCategoryAutoSummaryTranslate']) {
-      localStorage.setItem(`frirss_${k}`, JSON.stringify({}));
+      writeLocal(`frirss_${k}`, JSON.stringify({}));
     }
     for (const k of ['aiPreferredProvider', 'aiTranslationProvider']) {
-      localStorage.setItem(`frirss_${k}`, JSON.stringify(null));
+      writeLocal(`frirss_${k}`, JSON.stringify(null));
     }
     set({
       feedSettings, aiCategoryAutoTranslate: {}, aiCategoryAutoSummary: {}, aiCategoryProviders: {}, aiCategoryPanel: {}, aiCategoryAutoSummaryTranslate: {},
@@ -932,12 +933,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   aiAutoTranslateConfirmed: loadJson<unknown>('frirss_aiAutoTranslateConfirmed', false) === true,
   setAiAutoTranslateConfirmed: (v) => {
-    localStorage.setItem('frirss_aiAutoTranslateConfirmed', JSON.stringify(v));
+    writeLocal('frirss_aiAutoTranslateConfirmed', JSON.stringify(v));
     set({ aiAutoTranslateConfirmed: v });
   },
   aiAutoSummaryConfirmed: loadJson<unknown>('frirss_aiAutoSummaryConfirmed', false) === true,
   setAiAutoSummaryConfirmed: (v) => {
-    localStorage.setItem('frirss_aiAutoSummaryConfirmed', JSON.stringify(v));
+    writeLocal('frirss_aiAutoSummaryConfirmed', JSON.stringify(v));
     set({ aiAutoSummaryConfirmed: v });
   },
   setFeedAiAutoTranslate: (feedId, v) => {
@@ -955,26 +956,26 @@ export const useUiStore = create<UiState>()((set, get) => ({
 
   inlineVideos: loadJson('frirss_inlineVideos', true),
   setInlineVideos: (v) => {
-    localStorage.setItem('frirss_inlineVideos', JSON.stringify(v));
+    writeLocal('frirss_inlineVideos', JSON.stringify(v));
     set({ inlineVideos: v });
   },
 
   prefsNavAutoCollapse: loadJson('frirss_prefsNavAutoCollapse', false),
   setPrefsNavAutoCollapse: (v) => {
-    localStorage.setItem('frirss_prefsNavAutoCollapse', JSON.stringify(v));
+    writeLocal('frirss_prefsNavAutoCollapse', JSON.stringify(v));
     set({ prefsNavAutoCollapse: v });
   },
 
   markAllJumpNext: loadJson('frirss_markAllJumpNext', false),
   setMarkAllJumpNext: (v) => {
-    localStorage.setItem('frirss_markAllJumpNext', JSON.stringify(v));
+    writeLocal('frirss_markAllJumpNext', JSON.stringify(v));
     set({ markAllJumpNext: v });
   },
 
   // Whole ÉTIQUETTES section collapsed?
   labelsCollapsed: loadJson('frirss_labelsCollapsed', false),
   setLabelsCollapsed: (v) => {
-    localStorage.setItem('frirss_labelsCollapsed', JSON.stringify(v));
+    writeLocal('frirss_labelsCollapsed', JSON.stringify(v));
     set({ labelsCollapsed: v });
   },
 
@@ -986,7 +987,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
       const list = state.savedCategoryNames[prefix] ?? [];
       if (list.includes(clean)) return {};
       const next = { ...state.savedCategoryNames, [prefix]: [...list, clean] };
-      localStorage.setItem('frirss_savedCategoryNames', JSON.stringify(next));
+      writeLocal('frirss_savedCategoryNames', JSON.stringify(next));
       return { savedCategoryNames: next };
     });
   },
@@ -996,7 +997,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
         ...state.savedCategoryNames,
         [prefix]: (state.savedCategoryNames[prefix] ?? []).filter((n) => n !== name),
       };
-      localStorage.setItem('frirss_savedCategoryNames', JSON.stringify(next));
+      writeLocal('frirss_savedCategoryNames', JSON.stringify(next));
       return { savedCategoryNames: next };
     });
   },
@@ -1005,14 +1006,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setSavedCollapsed: (prefix, v) => {
     set((state) => {
       const next = { ...state.savedCollapsed, [prefix]: v };
-      localStorage.setItem('frirss_savedCollapsed', JSON.stringify(next));
+      writeLocal('frirss_savedCollapsed', JSON.stringify(next));
       return { savedCollapsed: next };
     });
   },
   toggleSavedCollapsed: (prefix) => {
     set((state) => {
       const next = { ...state.savedCollapsed, [prefix]: !state.savedCollapsed[prefix] };
-      localStorage.setItem('frirss_savedCollapsed', JSON.stringify(next));
+      writeLocal('frirss_savedCollapsed', JSON.stringify(next));
       return { savedCollapsed: next };
     });
   },
@@ -1021,7 +1022,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleLabelGroup: (name) => {
     set((state) => {
       const next = { ...state.collapsedLabelGroups, [name]: !state.collapsedLabelGroups[name] };
-      localStorage.setItem('frirss_collapsedLabelGroups', JSON.stringify(next));
+      writeLocal('frirss_collapsedLabelGroups', JSON.stringify(next));
       return { collapsedLabelGroups: next };
     });
   },
@@ -1030,7 +1031,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleCategoryCollapsed: (catId) => {
     set((state) => {
       const next = { ...state.collapsedCategories, [catId]: !state.collapsedCategories[catId] };
-      localStorage.setItem('frirss_collapsedCategories', JSON.stringify(next));
+      writeLocal('frirss_collapsedCategories', JSON.stringify(next));
       return { collapsedCategories: next };
     });
   },
@@ -1040,14 +1041,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setFeedUnreadOnly: (feedKey, on) => {
     set((state) => {
       const next = { ...state.unreadOnlyByFeed, [feedKey]: on };
-      localStorage.setItem('frirss_unreadOnlyByFeed', JSON.stringify(next));
+      writeLocal('frirss_unreadOnlyByFeed', JSON.stringify(next));
       return { unreadOnlyByFeed: next };
     });
   },
   unreadOnlyScope: normalizeUnreadScope(loadJson('frirss_unreadOnlyScope', 'feed')),
   unreadOnlyAll: loadJson<boolean>('frirss_unreadOnlyAll', false) === true,
   setUnreadOnlyAll: (on) => {
-    localStorage.setItem('frirss_unreadOnlyAll', JSON.stringify(on));
+    writeLocal('frirss_unreadOnlyAll', JSON.stringify(on));
     set({ unreadOnlyAll: on });
   },
   // Un seul `set` pour les trois champs : la synchronisation (prefsSync) voit
@@ -1060,16 +1061,16 @@ export const useUiStore = create<UiState>()((set, get) => ({
         currentKey,
       );
       if (next.scope === state.unreadOnlyScope) return {};
-      localStorage.setItem('frirss_unreadOnlyScope', JSON.stringify(next.scope));
-      localStorage.setItem('frirss_unreadOnlyAll', JSON.stringify(next.all));
-      localStorage.setItem('frirss_unreadOnlyByFeed', JSON.stringify(next.byFeed));
+      writeLocal('frirss_unreadOnlyScope', JSON.stringify(next.scope));
+      writeLocal('frirss_unreadOnlyAll', JSON.stringify(next.all));
+      writeLocal('frirss_unreadOnlyByFeed', JSON.stringify(next.byFeed));
       return { unreadOnlyScope: next.scope, unreadOnlyAll: next.all, unreadOnlyByFeed: next.byFeed };
     });
   },
   // Auto-refresh the offline cache on app open (local, throttled in App).
   autoOffline: loadJson('frirss_autoOffline', false),
   setAutoOffline: (v) => {
-    localStorage.setItem('frirss_autoOffline', JSON.stringify(v));
+    writeLocal('frirss_autoOffline', JSON.stringify(v));
     set({ autoOffline: v });
   },
 
@@ -1077,7 +1078,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // stored presets ('custom') that no longer exist.
   offlineImagePreset: normalizeImagePreset(loadJson('frirss_offlineImagePreset', 'standard')),
   setOfflineImagePreset: (p) => {
-    localStorage.setItem('frirss_offlineImagePreset', JSON.stringify(p));
+    writeLocal('frirss_offlineImagePreset', JSON.stringify(p));
     set({ offlineImagePreset: p });
   },
   offlineImageSizes: loadJson('frirss_offlineImageSizes', {} as OfflineImageSizes),
@@ -1087,12 +1088,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
       // A cleared/zero field means "follow the suggestion" — drop the entry.
       if (mb > 0) next[preset] = Math.round(mb);
       else delete next[preset];
-      localStorage.setItem('frirss_offlineImageSizes', JSON.stringify(next));
+      writeLocal('frirss_offlineImageSizes', JSON.stringify(next));
       return { offlineImageSizes: next };
     });
   },
   resetOfflineImageSizes: () => {
-    localStorage.setItem('frirss_offlineImageSizes', JSON.stringify({}));
+    writeLocal('frirss_offlineImageSizes', JSON.stringify({}));
     set({ offlineImageSizes: {} });
   },
 
@@ -1101,7 +1102,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleDateSeparators: () => {
     set((state) => {
       const next = !state.showDateSeparators;
-      localStorage.setItem('frirss_showDateSeparators', JSON.stringify(next));
+      writeLocal('frirss_showDateSeparators', JSON.stringify(next));
       return { showDateSeparators: next };
     });
   },
@@ -1111,7 +1112,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleGridDateSeparators: () => {
     set((state) => {
       const next = !state.gridDateSeparators;
-      localStorage.setItem('frirss_gridDateSeparators', JSON.stringify(next));
+      writeLocal('frirss_gridDateSeparators', JSON.stringify(next));
       return { gridDateSeparators: next };
     });
   },
@@ -1122,14 +1123,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
   toggleShowSourceInFeed: () => {
     set((state) => {
       const next = !state.showSourceInFeed;
-      localStorage.setItem('frirss_showSourceInFeed', JSON.stringify(next));
+      writeLocal('frirss_showSourceInFeed', JSON.stringify(next));
       return { showSourceInFeed: next };
     });
   },
   toggleShowSourceInAll: () => {
     set((state) => {
       const next = !state.showSourceInAll;
-      localStorage.setItem('frirss_showSourceInAll', JSON.stringify(next));
+      writeLocal('frirss_showSourceInAll', JSON.stringify(next));
       return { showSourceInAll: next };
     });
   },
@@ -1137,7 +1138,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   // Layout: 2 panels or 3 panels
   panelLayout: localStorage.getItem('frirss_panelLayout') || '3',
   setPanelLayout: (layout) => {
-    localStorage.setItem('frirss_panelLayout', layout);
+    writeLocal('frirss_panelLayout', layout);
     set({ panelLayout: layout });
   },
 
@@ -1149,11 +1150,11 @@ export const useUiStore = create<UiState>()((set, get) => ({
   autoExtractDefault: loadJson<boolean>('frirss_autoExtractDefault', false) === true,
   startupView: normalizeStartupView(loadJson('frirss_startupView', 'last')),
   setStartupView: (v) => {
-    localStorage.setItem('frirss_startupView', JSON.stringify(v));
+    writeLocal('frirss_startupView', JSON.stringify(v));
     set({ startupView: v });
   },
   setAutoExtractDefault: (on) => {
-    localStorage.setItem('frirss_autoExtractDefault', JSON.stringify(on));
+    writeLocal('frirss_autoExtractDefault', JSON.stringify(on));
     set({ autoExtractDefault: on });
   },
   setFeedLayout: (feedId, layout) => {
@@ -1161,13 +1162,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   articleOrder: normalizeArticleOrder(loadJson('frirss_articleOrder', 'newest')),
   setArticleOrder: (order) => {
-    localStorage.setItem('frirss_articleOrder', JSON.stringify(order));
+    writeLocal('frirss_articleOrder', JSON.stringify(order));
     set({ articleOrder: order });
   },
   randomCount: normalizeRandomCount(loadJson('frirss_randomCount', RANDOM_DEFAULT_COUNT)),
   setRandomCount: (count) => {
     const randomCount = normalizeRandomCount(count);
-    localStorage.setItem('frirss_randomCount', JSON.stringify(randomCount));
+    writeLocal('frirss_randomCount', JSON.stringify(randomCount));
     set({ randomCount });
   },
   randomWindowAmount: normalizeRandomAmount(loadJson('frirss_randomWindowAmount', 0)),
@@ -1175,8 +1176,8 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setRandomWindow: (amount, unit) => {
     const randomWindowAmount = normalizeRandomAmount(amount);
     const randomWindowUnit = normalizeRandomUnit(unit);
-    localStorage.setItem('frirss_randomWindowAmount', JSON.stringify(randomWindowAmount));
-    localStorage.setItem('frirss_randomWindowUnit', JSON.stringify(randomWindowUnit));
+    writeLocal('frirss_randomWindowAmount', JSON.stringify(randomWindowAmount));
+    writeLocal('frirss_randomWindowUnit', JSON.stringify(randomWindowUnit));
     set({ randomWindowAmount, randomWindowUnit });
   },
   setFeedArticleOrder: (feedId, order) => {
@@ -1187,7 +1188,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const key = randomViewKey(serverId, viewId);
     const { [key]: _dropped, ...others } = get().randomViews;
     const randomViews: Record<string, true> = on ? { ...others, [key]: true } : others;
-    localStorage.setItem('frirss_randomViews', JSON.stringify(randomViews));
+    writeLocal('frirss_randomViews', JSON.stringify(randomViews));
     set({ randomViews });
   },
   moveViewRandom: (serverId, oldId, newId) => {
@@ -1208,23 +1209,23 @@ export const useUiStore = create<UiState>()((set, get) => ({
   })(),
   setAppTitle: (title) => {
     const val = title.trim() || 'FriRSS';
-    localStorage.setItem('frirss_appTitle', val);
+    writeLocal('frirss_appTitle', val);
     set({ appTitle: val });
   },
   setAppLogo: (dataUrl) => {
     if (dataUrl) {
-      localStorage.setItem('frirss_appLogo', dataUrl);
+      writeLocal('frirss_appLogo', dataUrl);
     } else {
       localStorage.removeItem('frirss_appLogo');
     }
     set({ appLogo: dataUrl || null });
   },
   setLogoMode: (mode) => {
-    localStorage.setItem('frirss_logoMode', mode);
+    writeLocal('frirss_logoMode', mode);
     set({ logoMode: mode });
   },
   setLayoutMode: (mode) => {
-    localStorage.setItem('frirss_layoutMode', mode);
+    writeLocal('frirss_layoutMode', mode);
     set({ layoutMode: mode });
   },
 
@@ -1233,12 +1234,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setShortcut: (action, key) => {
     set((state) => {
       const next = { ...state.shortcuts, [action]: key };
-      localStorage.setItem('frirss_shortcuts', JSON.stringify(next));
+      writeLocal('frirss_shortcuts', JSON.stringify(next));
       return { shortcuts: next };
     });
   },
   resetShortcuts: () => {
-    localStorage.setItem('frirss_shortcuts', JSON.stringify(defaultShortcuts));
+    writeLocal('frirss_shortcuts', JSON.stringify(defaultShortcuts));
     set({ shortcuts: { ...defaultShortcuts } });
   },
 
@@ -1268,7 +1269,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
 
   refreshHintDismissed: loadJson('frirss_refreshHintDismissed', false),
   dismissRefreshHint: () => {
-    localStorage.setItem('frirss_refreshHintDismissed', JSON.stringify(true));
+    writeLocal('frirss_refreshHintDismissed', JSON.stringify(true));
     set({ refreshHintDismissed: true });
   },
 
@@ -1300,7 +1301,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     // n'envoie plus que les clés modifiées : une clé jamais touchée reste
     // absente, et ce tri continue de la régler à chaque démarrage.)
     if (!has('confirmMarkAllRead') && legacyRules) {
-      localStorage.setItem('frirss_confirmMarkAllRead', 'false');
+      writeLocal('frirss_confirmMarkAllRead', 'false');
       next.confirmMarkAllRead = false;
     }
 
@@ -1309,12 +1310,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
     // celui-ci n'a jamais vu l'avertissement de coût qui conditionne son
     // activation. Un compte qui l'a allumé porte la clé, et la garde.
     if (!has('aiAutoSummary') && legacyRules) {
-      localStorage.setItem('frirss_aiAutoSummary', 'false');
+      writeLocal('frirss_aiAutoSummary', 'false');
       next.aiAutoSummary = false;
     }
     // Même règle pour la traduction automatique du résumé : un appel de plus.
     if (!has('aiAutoSummaryTranslate') && legacyRules) {
-      localStorage.setItem('frirss_aiAutoSummaryTranslate', 'false');
+      writeLocal('frirss_aiAutoSummaryTranslate', 'false');
       next.aiAutoSummaryTranslate = false;
     }
     // Le panneau « Résumé IA » : visible, comme il l'a toujours été, pour un
@@ -1322,13 +1323,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
     // locale peut venir d'un autre compte de ce navigateur. Sans coût, donc
     // « allumé » (le contraire du résumé automatique ci-dessus).
     if (!has('aiPanelAlways') && legacyRules) {
-      localStorage.setItem('frirss_aiPanelAlways', 'true');
+      writeLocal('frirss_aiPanelAlways', 'true');
       next.aiPanelAlways = true;
     }
     // Et les deux avertissements de coût : ils se confirment par compte.
     for (const k of ['aiAutoTranslateConfirmed', 'aiAutoSummaryConfirmed'] as const) {
       if (!has(k) && legacyRules) {
-        localStorage.setItem(`frirss_${k}`, 'false');
+        writeLocal(`frirss_${k}`, 'false');
         next[k] = false;
       }
     }
@@ -1343,36 +1344,36 @@ export const useUiStore = create<UiState>()((set, get) => ({
     if (legacyRules) {
       for (const k of ['aiCategoryAutoTranslate', 'aiCategoryAutoSummary', 'aiCategoryProviders', 'aiCategoryPanel', 'aiCategoryAutoSummaryTranslate'] as const) {
         if (!has(k)) {
-          localStorage.setItem(`frirss_${k}`, JSON.stringify({}));
+          writeLocal(`frirss_${k}`, JSON.stringify({}));
           next[k] = {};
         }
       }
       for (const k of ['aiPreferredProvider', 'aiTranslationProvider'] as const) {
         if (!has(k)) {
-          localStorage.setItem(`frirss_${k}`, JSON.stringify(null));
+          writeLocal(`frirss_${k}`, JSON.stringify(null));
           next[k] = null;
         }
       }
       if (!has('feedSettings')) {
         const feedSettings = withoutAiFeedOverrides(get().feedSettings);
-        localStorage.setItem('frirss_feedSettings', JSON.stringify(feedSettings));
+        writeLocal('frirss_feedSettings', JSON.stringify(feedSettings));
         next.feedSettings = feedSettings;
       }
     }
 
     // Raw-string keys
     if (has('viewMode') && typeof prefs.viewMode === 'string') {
-      localStorage.setItem('frirss_viewMode', prefs.viewMode);
+      writeLocal('frirss_viewMode', prefs.viewMode);
       next.viewMode = prefs.viewMode;
     }
     if (has('appTitle') && typeof prefs.appTitle === 'string') {
       const val = prefs.appTitle.trim() || 'FriRSS';
-      localStorage.setItem('frirss_appTitle', val);
+      writeLocal('frirss_appTitle', val);
       next.appTitle = val;
     }
     if (has('appLogo')) {
       if (prefs.appLogo) {
-        localStorage.setItem('frirss_appLogo', String(prefs.appLogo));
+        writeLocal('frirss_appLogo', String(prefs.appLogo));
         next.appLogo = prefs.appLogo;
       } else {
         localStorage.removeItem('frirss_appLogo');
@@ -1380,7 +1381,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
       }
     }
     if (has('logoMode') && (prefs.logoMode === 'small' || prefs.logoMode === 'large')) {
-      localStorage.setItem('frirss_logoMode', prefs.logoMode);
+      writeLocal('frirss_logoMode', prefs.logoMode);
       next.logoMode = prefs.logoMode;
     }
 
@@ -1442,7 +1443,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
           : k === 'aiAutoTranslateConfirmed' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().aiAutoTranslateConfirmed)
           : k === 'aiAutoSummaryConfirmed' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().aiAutoSummaryConfirmed)
           : prefs[k];
-        localStorage.setItem(`frirss_${k}`, JSON.stringify(value));
+        writeLocal(`frirss_${k}`, JSON.stringify(value));
         next[k] = value;
       }
     }

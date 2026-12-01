@@ -16,6 +16,12 @@
 // son icône par défaut (un globe, en 200, pour une adresse qu'il n'a pas
 // encore — après son changement de format d'adresse) gardait le globe pour
 // toujours, alors que FreshRSS avait depuis la vraie icône (2026-11-24).
+//
+// Taille (1.11.2, issue #37) : une icône se garde à la taille où elle
+// s'affiche (`shrinkFavicon`), jamais telle que le site la sert. Gardées
+// entières — jusqu'à 288 Ko pour 16 px à l'écran —, 381 icônes remplissaient
+// le quota du `localStorage` (5 Mo), et toute autre écriture échouait. Au-delà
+// de `FAVICON_MAX_CHARS`, une icône ne vaut que pour la session.
 // ═══════════════════════════════════════════════════════════════════════
 
 const MEM = new Map<string, string>();
@@ -23,6 +29,28 @@ const PREFIX = 'frirss_favicon:';
 /** Date de la dernière vérification de chaque icône, une seule clé JSON. */
 const CHECKED_KEY = 'frirss_faviconChecked';
 export const FAVICON_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Longueur maximale d'une icône gardée dans le stockage. Un PNG de 48 × 48
+ * pèse au pire 9 Ko, soit 12 000 caractères en base64 ; la plupart, 1 à 4 Ko.
+ */
+export const FAVICON_MAX_CHARS = 16_000;
+/** Taille d'affichage la plus grande d'une icône de flux, en pixels CSS. */
+const FAVICON_CSS_PX = 16;
+
+/**
+ * Côté, en pixels, de l'icône gardée : ce que l'écran peut montrer, pas plus.
+ * Le stockage est propre à l'appareil, sa densité aussi. Plancher à 32 (zoom
+ * du navigateur, second écran), plafond à 48 (téléphones à triple densité).
+ */
+export function faviconPixels(): number {
+  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  return Math.min(48, Math.max(32, Math.ceil(FAVICON_CSS_PX * dpr)));
+}
+
+/** Gardée avant 1.11.2, en taille d'origine : à redemander sans attendre. */
+export function faviconIsOversized(value: string): boolean {
+  return value.length > FAVICON_MAX_CHARS;
+}
 
 let checked: Record<string, number> | null = null;
 /** Adresses déjà redemandées dans cette session (réussite ou échec). */
@@ -75,7 +103,10 @@ export function setFavicon(url: string | undefined, value: string, now = Date.no
   MEM.set(url, value);
   markChecked(url, now);
   try {
-    localStorage.setItem(PREFIX + url, value);
+    // Trop grosse (réduction impossible) : la session seulement, et l'entrée
+    // qu'une version précédente aurait gardée quitte le stockage.
+    if (faviconIsOversized(value)) localStorage.removeItem(PREFIX + url);
+    else localStorage.setItem(PREFIX + url, value);
   } catch {
     // Quota/unavailable — the in-memory copy still serves this session.
   }
@@ -125,4 +156,53 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
+}
+
+function drawScaled(source: CanvasImageSource, width: number, height: number): HTMLCanvasElement | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
+/**
+ * Ramène une icône (`data:`) à la taille où elle s'affiche, en PNG. Jamais
+ * agrandie. Rend l'originale quand il n'y a rien à gagner ou que le
+ * navigateur ne sait pas la décoder ou la redessiner : c'est alors
+ * `setFavicon` qui refuse de la garder si elle est trop grosse.
+ *
+ * La réduction descend par moitiés : d'un seul coup de 512 à 32 px, Safari et
+ * Firefox ne lisent qu'un pixel sur seize et l'icône sort crénelée.
+ */
+export async function shrinkFavicon(dataUrl: string, px = faviconPixels()): Promise<string> {
+  try {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const natural = Math.max(img.naturalWidth, img.naturalHeight);
+    if (!natural) return dataUrl;
+    if (natural <= px && !faviconIsOversized(dataUrl)) return dataUrl;
+
+    const scale = Math.min(1, px / natural);
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    let source: CanvasImageSource = img;
+    let w = img.naturalWidth;
+    let h = img.naturalHeight;
+    while (Math.max(w, h) > 2 * Math.max(width, height)) {
+      w = Math.ceil(w / 2);
+      h = Math.ceil(h / 2);
+      const half = drawScaled(source, w, h);
+      if (!half) return dataUrl;
+      source = half;
+    }
+    const out = drawScaled(source, width, height)?.toDataURL('image/png');
+    return out && out.startsWith('data:image/') && out.length < dataUrl.length ? out : dataUrl;
+  } catch {
+    return dataUrl;
+  }
 }

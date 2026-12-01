@@ -10,6 +10,7 @@ import BackupBlock from './admin/BackupBlock';
 import ConfirmDialog from '../ConfirmDialog';
 import { PrefHeading } from './prefsUi';
 import { useUiStore } from '../../stores/uiStore';
+import { writeLocal } from '../../lib/localStore';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -287,7 +288,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
     await updateAdminSettings({ loginAnimation: v });
     setSettings((s) => ({ ...s, loginAnimation: v }));
     // Refresh the client cache so the next login uses the new choice immediately
-    localStorage.setItem('frirss_loginAnimation', v);
+    writeLocal('frirss_loginAnimation', v);
   }
 
   async function toggleSso() {

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { sourceInitial } from '../lib/articleThumbnail';
-import { getFavicon, setFavicon, blobToDataUrl, faviconIsStale, refreshFavicon } from '../lib/faviconCache';
+import { getFavicon, setFavicon, blobToDataUrl, faviconIsStale, faviconIsOversized, refreshFavicon, shrinkFavicon } from '../lib/faviconCache';
 import { readableTextOn } from '../lib/readableText';
 import client from '../api/client';
 
@@ -59,14 +59,15 @@ export function LetterAvatar({ title, size = 14 }: { title?: string; size?: numb
 }
 
 /**
- * L'icône par le client authentifié (proxy + jeton), en `data:` gardable ;
- * `null` si la réponse n'est pas une image (page d'erreur HTML) ou échoue.
+ * L'icône par le client authentifié (proxy + jeton), en `data:` gardable,
+ * ramenée à la taille où elle s'affiche (`shrinkFavicon`) ; `null` si la
+ * réponse n'est pas une image (page d'erreur HTML) ou échoue.
  */
 async function fetchFaviconDataUrl(iconUrl: string): Promise<string | null> {
   try {
     const response = await client.get<Blob>(iconUrl, { responseType: 'blob' });
     if (!response.data.type || !response.data.type.startsWith('image')) return null;
-    return await blobToDataUrl(response.data);
+    return await shrinkFavicon(await blobToDataUrl(response.data));
   } catch {
     return null;
   }
@@ -89,13 +90,14 @@ export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: s
     // Already resolved (this session or a previous one): shown at once. A
     // kept `data:` icon is asked again in the background once it is a week
     // old (or undated, from before 1.10.0) — FreshRSS's default globe used to
-    // stay forever (`refreshFavicon`). A directly-loadable URL needs nothing:
-    // the browser revalidates it itself.
+    // stay forever (`refreshFavicon`) — and at once when it was kept at its
+    // original size, before 1.11.2 (issue #37). A directly-loadable URL needs
+    // nothing: the browser revalidates it itself.
     const cached = getFavicon(iconUrl);
     if (cached) {
       setSrc(cached);
       setFailed(false);
-      if (cached.startsWith('data:') && faviconIsStale(iconUrl)) {
+      if (cached.startsWith('data:') && (faviconIsStale(iconUrl) || faviconIsOversized(cached))) {
         void refreshFavicon(iconUrl, fetchFaviconDataUrl).then((fresh) => {
           if (!cancelled && fresh) setSrc(fresh);
         });

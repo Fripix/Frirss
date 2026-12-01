@@ -36,6 +36,7 @@ import MobileDrawer from './components/MobileDrawer';
 import MobileStack from './components/MobileStack';
 import { useArticleFocusReturn } from './hooks/useArticleFocusReturn';
 import AppMain from './components/AppMain';
+import { writeLocal } from './lib/localStore';
 
 // Preferences is a heavy, rarely-opened panel → load it on demand
 const Preferences = lazy(() => import('./components/Preferences/Preferences'));
@@ -149,7 +150,7 @@ export default function App() {
       .then((s) => {
         if (s && typeof s.loginAnimation === 'string') {
           loginVariantRef.current = s.loginAnimation;
-          localStorage.setItem('frirss_loginAnimation', s.loginAnimation);
+          writeLocal('frirss_loginAnimation', s.loginAnimation);
         }
       })
       .catch(() => {});
@@ -300,7 +301,7 @@ export default function App() {
         // Noté au lancement, pas avant : noté 8 s plus tôt, un rechargement
         // entre-temps (celui qui suit une mise à jour) la sautait pour une heure.
         timers.push(setTimeout(() => {
-          localStorage.setItem('frirss_lastOfflinePrep', String(Date.now()));
+          writeLocal('frirss_lastOfflinePrep', String(Date.now()));
           void useFeedStore.getState().prepareOffline();
         }, 8000));
       }
@@ -423,7 +424,7 @@ export default function App() {
   const resizeSidebar = useCallback((delta: number) => {
     setSidebarWidth((w) => {
       const next = Math.min(MAX_SIDEBAR, Math.max(MIN_SIDEBAR, w + delta));
-      localStorage.setItem('frirss_sidebarWidth', String(next));
+      writeLocal('frirss_sidebarWidth', String(next));
       return next;
     });
   }, []);
@@ -431,7 +432,7 @@ export default function App() {
   const resizeList = useCallback((delta: number) => {
     setListWidth((w) => {
       const next = Math.max(MIN_LIST, w + delta);
-      localStorage.setItem('frirss_listWidth', String(next));
+      writeLocal('frirss_listWidth', String(next));
       return next;
     });
   }, []);

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { User, ServerConnection } from '../types';
+import { writeLocal } from '../lib/localStore';
 
 /**
  * Auth store — two layers:
@@ -46,8 +47,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   backendUser: JSON.parse(localStorage.getItem('frirss_backendUser') || 'null'),
 
   setBackendAuth: (token, user) => {
-    localStorage.setItem('frirss_backendToken', token);
-    localStorage.setItem('frirss_backendUser', JSON.stringify(user));
+    writeLocal('frirss_backendToken', token);
+    writeLocal('frirss_backendUser', JSON.stringify(user));
     set({ backendToken: token, backendUser: user, sessionEnded: false });
   },
 
@@ -110,8 +111,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     !!localStorage.getItem('frirss_activeServerId'),
 
   setFreshrssAuth: (serverId, serverUrl) => {
-    localStorage.setItem('frirss_serverUrl', serverUrl);
-    localStorage.setItem('frirss_activeServerId', String(serverId));
+    writeLocal('frirss_serverUrl', serverUrl);
+    writeLocal('frirss_activeServerId', String(serverId));
     set({ serverUrl, activeServerId: serverId, isAuthenticated: true });
   },
 

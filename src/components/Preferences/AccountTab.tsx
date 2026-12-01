@@ -3,6 +3,7 @@ import { loadLanguage } from '../../i18n';
 import AccountSection from './AccountSection';
 import InstapaperSection from './InstapaperSection';
 import { PrefHeading } from './prefsUi';
+import { writeLocal } from '../../lib/localStore';
 
 /**
  * Préférences → Compte : la langue de l'interface, puis le mot de passe et le
@@ -36,7 +37,7 @@ export default function AccountTab() {
               onClick={async () => {
                 await loadLanguage(lang.code);
                 i18n.changeLanguage(lang.code);
-                localStorage.setItem('frirss_language', lang.code);
+                writeLocal('frirss_language', lang.code);
               }}
               aria-pressed={i18n.language === lang.code}
               aria-label={lang.name}

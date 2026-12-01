@@ -49,6 +49,7 @@ import { useAuthStore } from '../stores/authStore';
 import { jwtUserId } from './jwtUserId';
 import { effectiveOrder } from './effectiveOrder';
 import { changedKeys, mergeForRelecture, pickKeys, type PrefsSnapshot } from './prefsDiff';
+import { writeLocal } from './localStore';
 
 let hydrating = false;
 let started = false;
@@ -109,7 +110,7 @@ function readStored<T>(key: string): T | null {
 
 function writeStored(key: string, value: unknown): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    writeLocal(key, JSON.stringify(value));
   } catch {
     /* quota, mode privé : sans reprise après rechargement */
   }

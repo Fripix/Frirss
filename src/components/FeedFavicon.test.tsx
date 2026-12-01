@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, waitFor, act } from '@testing-library/react';
-import { FAVICON_MAX_AGE_MS, resetFaviconSession, setFavicon } from '../lib/faviconCache';
+import { FAVICON_MAX_AGE_MS, FAVICON_MAX_CHARS, resetFaviconSession, setFavicon } from '../lib/faviconCache';
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../api/client', () => ({ default: { get } }));
@@ -38,6 +38,19 @@ describe('FeedFavicon — icône gardée', () => {
     await act(async () => { await Promise.resolve(); });
     expect(container.querySelector('img')?.getAttribute('src')).toBe(GLOBE);
     expect(get).not.toHaveBeenCalled();
+  });
+
+  // Issue #37 : gardée en taille d'origine avant le correctif, elle occupe le
+  // stockage. Elle n'attend pas la semaine : redemandée, elle revient réduite.
+  it('redemande tout de suite une icône gardée trop grosse, même vérifiée récemment', async () => {
+    const big = 'data:image/png;base64,' + 'A'.repeat(FAVICON_MAX_CHARS + 1);
+    localStorage.setItem('frirss_favicon:' + URL_, big);
+    localStorage.setItem('frirss_faviconChecked', JSON.stringify({ [URL_]: Date.now() }));
+    get.mockResolvedValue(imageBlob('REAL'));
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(big);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(localStorage.getItem('frirss_favicon:' + URL_)).not.toBe(big));
   });
 
   it('redemande une icône vérifiée il y a plus d’une semaine', async () => {

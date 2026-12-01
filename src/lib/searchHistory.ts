@@ -12,6 +12,7 @@
  * Local à l'appareil, jamais synchronisé : l'historique de recherche est la
  * sorte de trace qu'on ne s'attend pas à voir apparaître sur un autre écran.
  */
+import { writeLocal } from './localStore';
 
 export const MAX_SEARCH_HISTORY = 5;
 
@@ -58,7 +59,7 @@ export function loadSearchHistory(serverId: ServerId): string[] {
 
 function save(serverId: ServerId, list: string[]): void {
   try {
-    localStorage.setItem(storageKey(serverId), JSON.stringify(list));
+    writeLocal(storageKey(serverId), JSON.stringify(list));
   } catch {
     /* quota plein ou stockage refusé : une suggestion perdue n'est pas une panne */
   }

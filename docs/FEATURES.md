@@ -501,8 +501,27 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   navigateur qui avait chargé les icônes pendant que FreshRSS servait son
   **icône par défaut** (un globe, en 200, pour une adresse qu'il n'a pas —
   après le passage de ses adresses de 8 à 11 caractères) gardait le globe,
-  alors que FreshRSS avait depuis la vraie icône (REG-256). Tests :
-  `faviconCache.test.ts`, `FeedFavicon.test.tsx`.
+  alors que FreshRSS avait depuis la vraie icône (REG-256). **Gardée à la
+  taille où elle s'affiche** (1.11.2, issue #37) : avant d'entrer dans le
+  stockage, l'icône est redessinée en PNG de 32 px de côté, 48 px sur un écran
+  à triple densité (`shrinkFavicon`, `faviconPixels`), par moitiés successives
+  pour rester nette, jamais agrandie. Une icône que le navigateur ne sait pas
+  réduire et qui dépasse 16 000 caractères (`FAVICON_MAX_CHARS`) ne vaut que
+  pour la session. Avant, elle se gardait telle que le site la sert, jusqu'à
+  288 Ko pour 16 px à l'écran : quelques centaines de flux remplissaient le
+  quota du `localStorage` (REG-296). Les icônes gardées trop grosses par une
+  version précédente sont redemandées dès leur premier affichage, les autres
+  à leur revérification de la semaine. Tests : `faviconCache.test.ts`,
+  `faviconSize.test.ts`, `FeedFavicon.test.tsx`.
+- **Stockage du navigateur plein ou refusé** (1.11.2, issue #37) : aucune
+  écriture dans le `localStorage` ne peut faire tomber l'application. Elles
+  passent toutes par `writeLocal` (`src/lib/localStore.ts`), qui ne lève
+  jamais : le réglage vaut alors pour la session. Avant de renoncer, les
+  icônes de flux gardées cèdent leur place (elles se rechargent seules), puis
+  l'écriture est retentée une fois : un réglage passe avant un cache. Avant,
+  redimensionner une colonne avec un stockage plein affichait l'écran
+  d'erreur (REG-295). Un garde-fou interdit tout `localStorage.setItem`
+  écrit ailleurs (`localStore.test.ts`).
 - **« Ajouter un flux » dans le tiroir du téléphone** (1.9.0) : le libellé
   est **dans** le bouton, contre son « + », à droite de la ligne ; toute la
   pastille « Ajouter un flux + » se touche. Seul à gauche, il suivait

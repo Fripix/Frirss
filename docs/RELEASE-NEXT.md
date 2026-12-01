@@ -60,6 +60,13 @@ la release publiée.
 
 ## Corrigé
 
+- **Écran d'erreur en redimensionnant une colonne** quand le stockage du
+  navigateur était plein (#37). Un réglage qui ne peut pas s'enregistrer vaut
+  maintenant pour la session, sans rien casser.
+- **Icônes de flux qui remplissaient le stockage du navigateur** (#37) : elles
+  se gardaient en taille d'origine, parfois plusieurs centaines de Ko pour
+  16 px à l'écran. Elles se gardent maintenant à la taille où elles
+  s'affichent ; celles déjà gardées se réduisent toutes seules.
 - **Survol resté « collé » après un toucher** (téléphone, tablette) : la ligne
   dont on venait de toucher le ✓ gardait la teinte du survol, presque celle de
   l'article ouvert ; la carte de grille restait soulevée ; sur une tablette en
