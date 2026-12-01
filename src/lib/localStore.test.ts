@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeLocal } from './localStore';
+import { forgetLegacyFavicons, writeLocal } from './localStore';
 
 /*
  * Issue #37 : redimensionner une colonne affichait l'écran d'erreur. Le
@@ -50,29 +50,35 @@ describe('writeLocal', () => {
     expect(writeLocal('frirss_sidebarWidth', '280')).toBe(false);
   });
 
-  it('plein d’icônes de flux : elles cèdent la place, le réglage est écrit', () => {
-    localStorage.setItem('frirss_favicon:https://a.example/f.php?h=1', 'i'.repeat(60));
-    localStorage.setItem('frirss_favicon:https://b.example/f.php?h=2', 'i'.repeat(60));
-    localStorage.setItem('frirss_viewMode', 'list');
-    fakeQuota(230);
-    expect(writeLocal('frirss_sidebarWidth', '280')).toBe(true);
-    expect(localStorage.getItem('frirss_sidebarWidth')).toBe('280');
-    // Seules les icônes partent (elles se rechargent) : pas les réglages.
-    expect(localStorage.getItem('frirss_viewMode')).toBe('list');
-    expect(Object.keys(localStorage).filter((k) => k.startsWith('frirss_favicon:'))).toEqual([]);
+});
+
+// Jusqu'aux bêtas de la 1.11.2, le navigateur gardait les icônes de flux dans
+// ce stockage (issue #37). Le serveur les garde désormais : les anciennes
+// entrées ne servent plus à rien et occupaient jusqu'au quota entier.
+describe('forgetLegacyFavicons', () => {
+  it('retire les icônes gardées par les versions précédentes, et leurs dates', () => {
+    localStorage.setItem('frirss_favicon:https://a.example/f.php?h=1', 'data:image/png;base64,AAAA');
+    localStorage.setItem('frirss_faviconChecked', '{}');
+    localStorage.setItem('frirss_faviconSize', '96');
+    forgetLegacyFavicons();
+    expect(Object.keys(localStorage)).toEqual([]);
   });
 
-  it('tant qu’il reste de la place, les icônes gardées ne sont pas touchées', () => {
-    localStorage.setItem('frirss_favicon:https://a.example/f.php?h=1', 'icone');
-    writeLocal('frirss_sidebarWidth', '280');
-    expect(localStorage.getItem('frirss_favicon:https://a.example/f.php?h=1')).toBe('icone');
+  it('ne touche à rien d’autre', () => {
+    localStorage.setItem('frirss_viewMode', 'list');
+    localStorage.setItem('frirss_favicon:https://a.example/f.php?h=1', 'x');
+    forgetLegacyFavicons();
+    expect(Object.keys(localStorage)).toEqual(['frirss_viewMode']);
+  });
+
+  it('stockage refusé : ne lève pas', () => {
+    vi.spyOn(Storage.prototype, 'key').mockImplementation(() => { throw new Error('denied'); });
+    expect(() => forgetLegacyFavicons()).not.toThrow();
   });
 });
 
 describe('aucune écriture directe dans le stockage', () => {
-  // `faviconCache` écrit lui-même : une icône qui ne rentre pas ne doit pas
-  // vider les autres pour se faire de la place.
-  const ALLOWED = new Set(['lib/localStore.ts', 'lib/faviconCache.ts']);
+  const ALLOWED = new Set(['lib/localStore.ts']);
   const SRC = path.resolve(__dirname, '..');
 
   function sources(dir: string): string[] {

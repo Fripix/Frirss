@@ -54,6 +54,24 @@ export default defineConfig({
         // route falls back to when it has nothing.
         runtimeCaching: [
           {
+            // Icônes des flux, gardées par le serveur (`server/routes/favicons.ts`).
+            // Il demande au navigateur de les garder une semaine ; Safari ne
+            // garde pas une réponse demandée avec `Authorization`, et chaque
+            // ouverture les redemandait toutes. Le service worker les garde
+            // donc lui-même, le temps de la revérification du serveur.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === '/api/favicon',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'frirss-feed-icons',
+              expiration: {
+                maxEntries: 3000,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+                purgeOnQuotaError: true,
+              },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: ({ request }) => request.destination === 'image',
             handler: 'CacheFirst',
             options: {

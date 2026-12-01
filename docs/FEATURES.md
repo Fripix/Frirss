@@ -489,71 +489,59 @@ tard » l'y classe — **à la souris seulement** (au doigt, l'appui long ouvre
 le menu ; voir *Menu d'un article*, piège Chrome Android).
 
 - **Où** : `src/components/Sidebar/Sidebar.tsx`, `src/stores/uiStore.ts`
-- **Icônes des flux** (`src/components/FeedFavicon.tsx`, `src/lib/faviconCache.ts`) :
-  l'`iconUrl` de FreshRSS (`f.php?h=…`) passe par le client authentifié et
-  se garde en `data:` dans le `localStorage` (`frirss_favicon:<url>`) : affichée
-  dès le premier rendu après un rechargement, sans éclair. Repli sur une
-  pastille-lettre si rien ne charge. **Revérifiée chaque semaine** (1.10.0) :
-  une icône gardée depuis plus de 7 jours, ou sans date (gardée avant la
-  1.10.0, `frirss_faviconChecked`), reste affichée et se redemande une fois en
-  arrière-plan, une requête par adresse et par session (`refreshFavicon`) ;
-  un échec garde l'ancienne. Avant, elle était gardée pour toujours : un
-  navigateur qui avait chargé les icônes pendant que FreshRSS servait son
-  **icône par défaut** (un globe, en 200, pour une adresse qu'il n'a pas —
-  après le passage de ses adresses de 8 à 11 caractères) gardait le globe,
-  alors que FreshRSS avait depuis la vraie icône (REG-256). **Gardée à
-  96 px au plus** (1.11.2, issue #37) : avant d'entrer dans le stockage,
-  l'icône est réécrite en PNG de 96 px de côté au plus (`shrinkFavicon`,
-  `FAVICON_PX`), par moitiés successives, jamais agrandie. 96 px est le double
-  de ce que le plus dense des écrans affiche (16 px × 3) : gardée à la taille
-  exacte de l'affichage, le navigateur la retaillait une seconde fois et elle
-  sortait floue (REG-298). Une icône déjà assez petite est réécrite à sa
-  taille, parce qu'un `.ico` embarque souvent plusieurs tailles et pèse cinq à
-  dix fois ses pixels ; l'originale reste quand la réécriture n'est pas plus
-  légère. Un dessin vectoriel ou un GIF (il peut être animé) qui tient dans le
-  stockage garde son format. Une icône qui dépasse encore 32 000 caractères
-  (`FAVICON_MAX_CHARS`) ne vaut que pour la session. La réécriture attend
-  l'événement `load` de l'image, jamais `decode()` : il ne répond pas tant que
-  la page n'est pas affichée, et dans Safari un décodage en attente fait
-  dessiner une image vide (REG-299). Avant, l'icône se gardait telle que le site la
-  sert, jusqu'à 288 Ko pour 16 px à l'écran : quelques centaines de flux
-  remplissaient le quota du `localStorage` (REG-296). **Changement de taille
-  gardée** : la taille est notée à côté des dates (`frirss_faviconSize`) ; si
-  elle diffère (icônes gardées par une version précédente), aucune date ne
-  compte et chaque icône est redemandée à son premier affichage. **File d'attente** (1.11.2, même issue,
-  `src/lib/faviconQueue.ts`) : toute icône demandée au serveur passe par une
-  file, quatre requêtes à la fois, une seule par adresse même si plusieurs
-  endroits de l'écran la montrent. Chaque icône coûte une requête comptée dans
-  le quota du compte (`FRIRSS_PROXY_RATE_LIMIT`, partagé avec la lecture,
-  l'extraction, l'IA et Instapaper) : la file lit le quota que le serveur
-  annonce dans ses réponses (`RateLimit-Limit`, `-Remaining`, `-Reset`) et
-  s'arrête jusqu'à la remise à zéro dès qu'il en reste la moitié ou moins ; un
-  refus (429) l'arrête de même, une minute à défaut d'indication. Une icône
-  jamais gardée (une pastille-lettre attend) passe avant les revérifications.
-  Avant, toutes partaient ensemble — premier chargement, revérification de la
-  semaine, changement de version — et au-delà de 550 flux environ un seul
-  chargement épuisait le quota : icônes refusées, et toute autre requête du
-  compte avec elles jusqu'à la fin de la minute (REG-300). Mesuré à 1000 flux :
-  toutes les icônes en 2 min 40, aucune refusée, environ 290 requêtes par
-  minute toujours libres. **Stockage plein** : quand une icône ne rentre pas,
-  celles que la session n'a pas demandées (adresses abandonnées) cèdent la
-  place, puis un seul nouvel essai (REG-301). **Ménage** (1.11.2, même issue) : une
-  icône que rien n'a demandé depuis 30 jours, ou sans date, quitte le stockage
-  (`sweepUnusedFavicons`), une fois par session, une minute après la première
-  icône demandée ; celles demandées dans la session restent, quelle que soit
-  leur date. Avant, une icône gardée ne partait jamais : flux désabonné, ou
-  adresse d'icône changée par FreshRSS, l'ancienne entrée restait (REG-297).
-  Tests : `faviconCache.test.ts`, `faviconSize.test.ts`,
-  `faviconSweep.test.ts`, `FeedFavicon.test.tsx`.
+- **Icônes des flux, gardées par le serveur** (1.11.2, issue #37 ;
+  `server/routes/favicons.ts`, `src/lib/feedIcons.ts`,
+  `src/components/FeedFavicon.tsx`) : le navigateur demande l'icône d'un flux
+  au serveur FriRSS (GET `/api/favicon`, paramètres `s` = serveur et `u` =
+  adresse de l'icône, connexion exigée comme pour le reste de l'API). Le serveur la demande **une fois** à
+  FreshRSS (`f.php?h=…`, sans jeton : FreshRSS sert ses icônes sans
+  connexion), par `fetchUpstream` (garde anti-SSRF à chaque saut, réécritures
+  internes), seulement sur le serveur FreshRSS du compte
+  (`targetBelongsToServer`, segments `..` refusés), six demandes à la fois
+  pour toute l'instance, une seule par adresse. Il la garde dans la table
+  `favicons` (hors sauvegarde : un cache), **telle que FreshRSS la sert**,
+  jamais redessinée, 1 Mo au plus, et seulement si c'est une image ; sinon
+  404, et le navigateur essaie l'adresse de FreshRSS directement, puis la
+  pastille-lettre. **Revérification par le serveur** : passé une semaine,
+  l'icône est rendue tout de suite puis redemandée à FreshRSS en arrière-plan ;
+  un échec garde l'ancienne et repousse l'essai d'une semaine. C'est ce qui
+  remplace le globe que FreshRSS sert pour une icône qu'il n'a pas encore
+  (REG-256). **Ménage** : au plus une fois par jour, au passage d'une demande,
+  les icônes que personne n'a demandées depuis 30 jours partent, puis les
+  moins récemment demandées au-delà de 20 000 (REG-297). La route a son
+  propre plafond par compte (3000 par minute) : les icônes ne prennent rien au
+  quota du proxy (`FRIRSS_PROXY_RATE_LIMIT`) (REG-300). Réponse :
+  `Cache-Control: private, max-age=604800`, ETag (304 au navigateur qui l'a
+  déjà), `Content-Security-Policy: default-src 'none'; sandbox` (une icône
+  SVG n'exécute rien). **Dans le navigateur**, rien n'est écrit dans le
+  `localStorage` : le service worker garde les réponses une semaine (route
+  `frirss-feed-icons`, `CacheFirst`, `vite.config.js`), parce que Safari ne
+  garde pas une réponse demandée avec `Authorization` et redemandait toutes
+  les icônes à chaque ouverture ; Chrome les garde aussi dans son cache
+  ordinaire. Une icône déjà reçue dans la session s'affiche au premier rendu,
+  une seule demande par adresse même si plusieurs endroits la montrent ; en
+  attendant la réponse, sa place reste vide à sa taille (une pastille-lettre y
+  clignoterait à chaque rechargement). Mesuré à 1000 flux (2026-12-01) :
+  premier chargement, 1050 icônes affichées en 3 s, 1000 demandes à FreshRSS ;
+  second navigateur (Safari), aucune demande à FreshRSS ; rechargement, aucune
+  demande au serveur, dans Chrome comme dans Safari. **Avant** (jusqu'aux
+  bêtas de la 1.11.2), chaque navigateur demandait chaque icône à FreshRSS
+  par le proxy, la gardait dans son `localStorage` et la revérifiait chaque
+  semaine : gardées telles que le site les sert (jusqu'à 288 Ko pour 16 px à
+  l'écran), quelques centaines remplissaient le quota (REG-296) ; une icône
+  ne partait jamais (REG-297) ; au-delà de 550 flux, les demandes épuisaient
+  le quota du proxy (REG-300). Les entrées qu'elles ont laissées
+  (`frirss_favicon:*`, `frirss_faviconChecked`, `frirss_faviconSize`) sont
+  retirées au démarrage (`forgetLegacyFavicons`, `src/main.tsx`). Tests :
+  `server/test/favicons.test.ts`, `FeedFavicon.test.tsx`,
+  `feedIcons.test.ts`, `localStore.test.ts`.
 - **Stockage du navigateur plein ou refusé** (1.11.2, issue #37) : aucune
   écriture dans le `localStorage` ne peut faire tomber l'application. Elles
   passent toutes par `writeLocal` (`src/lib/localStore.ts`), qui ne lève
-  jamais : le réglage vaut alors pour la session. Avant de renoncer, les
-  icônes de flux gardées cèdent leur place (elles se rechargent seules), puis
-  l'écriture est retentée une fois : un réglage passe avant un cache. Avant,
-  redimensionner une colonne avec un stockage plein affichait l'écran
-  d'erreur (REG-295). Un garde-fou interdit tout `localStorage.setItem`
-  écrit ailleurs (`localStore.test.ts`).
+  jamais : le réglage vaut alors pour la session. Avant, redimensionner une
+  colonne avec un stockage plein affichait l'écran d'erreur (REG-295). Un
+  garde-fou interdit tout `localStorage.setItem` écrit ailleurs
+  (`localStore.test.ts`).
 - **« Ajouter un flux » dans le tiroir du téléphone** (1.9.0) : le libellé
   est **dans** le bouton, contre son « + », à droite de la ligne ; toute la
   pastille « Ajouter un flux + » se touche. Seul à gauche, il suivait
@@ -10612,6 +10600,7 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 | POST | `/api/setup/restore/preview` | Idem, instance vierge uniquement |
 | POST | `/api/setup/restore` | Idem, instance vierge uniquement |
 | ALL | `/api/proxy` | Passage vers FreshRSS ; extraction d'articles en repli |
+| GET | `/api/favicon` | Icône d'un flux (`s` = serveur, `u` = adresse), gardée par le serveur pour tous les appareils (`server/routes/favicons.ts`) |
 | GET | `/api/extract` | Article extrait côté serveur, depuis le cache partagé ou fraîchement |
 
 **Les erreurs de `/api` sont du JSON, jamais la page HTML d'Express.** Une route

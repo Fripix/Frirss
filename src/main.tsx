@@ -7,6 +7,7 @@ import TopProgressBar from './components/TopProgressBar';
 import UpdatePrompt from './components/UpdatePrompt';
 import RefreshBanner from './components/RefreshBanner';
 import './styles/index.css';
+import { forgetLegacyFavicons } from './lib/localStore';
 
 function render() {
   createRoot(document.getElementById('root')!).render(
@@ -21,6 +22,10 @@ function render() {
     </StrictMode>
   );
 }
+
+// Les icônes de flux que les versions précédentes gardaient dans le stockage
+// du navigateur : le serveur les garde désormais (issue #37).
+forgetLegacyFavicons();
 
 // Preload the initial language (saved choice, else browser language; a no-op
 // for FR) so the UI never flashes fallback strings before its chunk arrives.

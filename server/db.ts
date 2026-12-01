@@ -137,6 +137,19 @@ db.exec(`
   );
 `);
 
+// Icônes des flux, gardées pour tous les appareils (`routes/favicons.ts`).
+// Un cache : hors sauvegarde (`backup.ts` liste ses tables), et rien ne s'y
+// perd qu'on ne puisse redemander à FreshRSS. Dates en millisecondes.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS favicons (
+    url          TEXT    PRIMARY KEY,
+    content_type TEXT    NOT NULL,
+    body         BLOB    NOT NULL,
+    checked_at   INTEGER NOT NULL,
+    used_at      INTEGER NOT NULL
+  );
+`);
+
 // ── Default global settings ─────────────────────────────────────────
 const initSetting = db.prepare(`
   INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)

@@ -6,25 +6,8 @@
  * d'erreur (issue #37) : ici l'échec se rend en `false`, et la valeur vaut
  * pour la session.
  *
- * Avant de renoncer, les icônes de flux gardées (`frirss_favicon:*`) cèdent
- * leur place : c'est le seul contenu volumineux du stockage, et il se
- * recharge tout seul. Un réglage passe avant un cache.
- *
- * Toute écriture passe par ici (`localStore.test.ts` le vérifie), sauf celles
- * de `faviconCache`, qui ne doit pas vider le cache pour y ranger une icône.
+ * Toute écriture passe par ici (`localStore.test.ts` le vérifie).
  */
-
-const DISPOSABLE_PREFIX = 'frirss_favicon:';
-
-function dropDisposable(): boolean {
-  const keys: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(DISPOSABLE_PREFIX)) keys.push(key);
-  }
-  for (const key of keys) localStorage.removeItem(key);
-  return keys.length > 0;
-}
 
 /** Écrit `value` sous `key`. Rend `false` si le stockage n'en veut pas. */
 export function writeLocal(key: string, value: string): boolean {
@@ -32,13 +15,27 @@ export function writeLocal(key: string, value: string): boolean {
     localStorage.setItem(key, value);
     return true;
   } catch {
-    // Plein ou refusé : on libère ce qui se recharge, puis un seul nouvel essai.
-  }
-  try {
-    if (!dropDisposable()) return false;
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
     return false;
+  }
+}
+
+/**
+ * Jusqu'aux bêtas de la 1.11.2, le navigateur gardait lui-même les icônes de
+ * flux ici (`frirss_favicon:*`, et leurs dates) : quelques centaines de flux
+ * remplissaient le stockage (issue #37). Le serveur les garde désormais
+ * (`server/routes/favicons.ts`) ; ce qu'il en reste est retiré au démarrage.
+ */
+export function forgetLegacyFavicons(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('frirss_favicon:') || key === 'frirss_faviconChecked' || key === 'frirss_faviconSize')) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // Stockage indisponible : rien à retirer.
   }
 }

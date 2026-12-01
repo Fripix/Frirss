@@ -63,16 +63,13 @@ la release publiée.
 - **Écran d'erreur en redimensionnant une colonne** quand le stockage du
   navigateur était plein (#37). Un réglage qui ne peut pas s'enregistrer vaut
   maintenant pour la session, sans rien casser.
-- **Icônes de flux qui remplissaient le stockage du navigateur** (#37) : elles
-  se gardaient en taille d'origine, parfois plusieurs centaines de Ko pour
-  16 px à l'écran. Elles se gardent maintenant à 96 px au plus, sans perte de
-  netteté ; celles déjà gardées se réduisent toutes seules, et celles qui ne
-  servent plus (flux désabonné) s'en vont au bout d'un mois.
-- **Avec beaucoup de flux, les icônes épuisaient le quota de requêtes du
-  compte** (#37) : au-delà de 550 flux environ, un chargement pouvait bloquer
-  toute autre requête pendant une minute. Les icônes passent maintenant par
-  une file d'attente qui laisse toujours la moitié du quota au reste. Vérifié
-  jusqu'à 1000 flux.
+- **Icônes de flux qui remplissaient le stockage du navigateur** (#37) : chaque
+  navigateur les gardait en taille d'origine, parfois plusieurs centaines de
+  Ko pour 16 px à l'écran, et avec beaucoup de flux leurs demandes bloquaient
+  le compte une minute. Le serveur FriRSS les garde maintenant pour tous les
+  appareils, les revérifie lui-même chaque semaine et retire celles qui ne
+  servent plus ; le navigateur n'en garde plus rien dans son stockage.
+  Vérifié jusqu'à 1000 flux.
 - **Survol resté « collé » après un toucher** (téléphone, tablette) : la ligne
   dont on venait de toucher le ✓ gardait la teinte du survol, presque celle de
   l'article ouvert ; la carte de grille restait soulevée ; sur une tablette en

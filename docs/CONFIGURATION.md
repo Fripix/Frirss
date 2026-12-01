@@ -45,7 +45,7 @@ Rarely needed: the defaults suit a home instance.
 | Variable | Description | Default |
 |---|---|---|
 | `FRIRSS_REFRESH_MAX_FEEDS` | Number of feeds to refresh per button press (non-integer or < 1 → default) | `1000` |
-| `FRIRSS_PROXY_RATE_LIMIT` | Proxied, article-extraction, AI and Instapaper requests allowed per user per minute — one shared budget; feed icons never take more than half of it (`0` disables; non-integer or negative → default) | `600` |
+| `FRIRSS_PROXY_RATE_LIMIT` | Proxied, article-extraction, AI and Instapaper requests allowed per user per minute — one shared budget; feed icons have their own (`0` disables; non-integer or negative → default) | `600` |
 | `FRIRSS_DATA_DIR` | SQLite database directory | `/app/data` |
 
 <details>

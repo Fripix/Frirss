@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { sourceInitial } from '../lib/articleThumbnail';
-import { getFavicon, setFavicon, blobToDataUrl, faviconIsStale, refreshFavicon, shrinkFavicon } from '../lib/faviconCache';
-import { queueFavicon, quotaFromHeaders, type FaviconAnswer } from '../lib/faviconQueue';
+import { knownFeedIcon, loadFeedIcon } from '../lib/feedIcons';
 import { readableTextOn } from '../lib/readableText';
-import client from '../api/client';
 
 /**
  * Favicon d'un flux, avec repli sur une pastille-lettre colorée.
@@ -11,8 +9,11 @@ import client from '../api/client';
  * Vivait dans `Sidebar.tsx` et n'y servait qu'elle. La liste d'articles
  * affichait la source en majuscules de 10 px : repérer « les articles du
  * Register » dans une vue Tous les flux demandait de lire au lieu de
- * reconnaître. Le cache, le repli et les deux stratégies de chargement
- * existaient déjà — il n'y avait qu'à les sortir d'ici.
+ * reconnaître.
+ *
+ * L'icône vient du serveur FriRSS, qui la garde pour tous les appareils
+ * (`src/lib/feedIcons.ts`, issue #37). Sans icône côté serveur, l'adresse de
+ * FreshRSS est essayée directement ; si rien ne charge, la pastille-lettre.
  *
  * `size` est en pixels : 14 dans la barre latérale (densité d'origine), 16
  * dans la liste, où la ligne est plus haute.
@@ -59,104 +60,44 @@ export function LetterAvatar({ title, size = 14 }: { title?: string; size?: numb
   );
 }
 
-type Headers = Record<string, unknown> | undefined;
-const quotaOf = (headers: Headers) => quotaFromHeaders((name) => headers?.[name]);
-
-/**
- * L'icône par le client authentifié (proxy + jeton), en `data:` gardable,
- * ramenée à la taille gardée (`shrinkFavicon`) ; `value: null` si la réponse
- * n'est pas une image (page d'erreur HTML) ou échoue. Avec ce que le serveur
- * dit de son quota de requêtes, pour la file (`faviconQueue`).
- */
-async function fetchFavicon(iconUrl: string): Promise<FaviconAnswer> {
-  try {
-    const response = await client.get<Blob>(iconUrl, { responseType: 'blob' });
-    const quota = quotaOf(response.headers as Headers);
-    if (!response.data.type || !response.data.type.startsWith('image')) return { value: null, quota };
-    return { value: await shrinkFavicon(await blobToDataUrl(response.data)), quota };
-  } catch (err) {
-    const response = (err as { response?: { status?: number; headers?: Headers } } | null)?.response;
-    return { value: null, quota: quotaOf(response?.headers), refused: response?.status === 429 };
-  }
-}
-
-/** Revérification : l'ancienne icône reste à l'écran, rien ne presse. */
-const recheckFavicon = (iconUrl: string) => queueFavicon(iconUrl, fetchFavicon);
+type Shown = 'pending' | 'server' | 'direct' | 'letter';
 
 export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: string; title?: string; size?: number }) {
-  // Seed synchronously from the persistent cache → the icon paints on the
-  // first frame after a reload, with no flash and no re-fetch.
-  const [src, setSrc] = useState<string | null>(() => getFavicon(iconUrl));
-  const [failed, setFailed] = useState(false);
+  // Déjà reçue dans la session : affichée au premier rendu.
+  const initial = iconUrl ? knownFeedIcon(iconUrl) : null;
+  const [src, setSrc] = useState<string | null>(initial ?? null);
+  const [shown, setShown] = useState<Shown>(!iconUrl ? 'letter' : initial ? 'server' : initial === null ? 'direct' : 'pending');
 
   useEffect(() => {
-    if (!iconUrl) {
-      setFailed(true);
+    if (!iconUrl) { setShown('letter'); return; }
+    const now = knownFeedIcon(iconUrl);
+    if (now !== undefined) {
+      setSrc(now);
+      setShown(now ? 'server' : 'direct');
       return;
     }
-
     let cancelled = false;
-
-    // Already resolved (this session or a previous one): shown at once. A
-    // kept `data:` icon is asked again in the background once it is a week
-    // old — FreshRSS's default globe used to stay forever (`refreshFavicon`) —
-    // or undated: kept before 1.10.0, or by a version that kept another size
-    // (at its original size before 1.11.2, issue #37). A directly-loadable URL
-    // needs nothing: the browser revalidates it itself.
-    const cached = getFavicon(iconUrl);
-    if (cached) {
-      setSrc(cached);
-      setFailed(false);
-      if (cached.startsWith('data:') && faviconIsStale(iconUrl)) {
-        void refreshFavicon(iconUrl, recheckFavicon).then((fresh) => {
-          if (!cancelled && fresh) setSrc(fresh);
-        });
-      }
-      return () => { cancelled = true; };
-    }
-
-    // Strategy 1: fetch through the authenticated client (proxy + auth), then
-    // persist as a data URL so it survives reloads. Through the queue, ahead
-    // of the rechecks: a letter is on screen in its place.
-    queueFavicon(iconUrl, fetchFavicon, { urgent: true })
-      .then((dataUrl) => {
-        if (!dataUrl) throw new Error('Not an image');
-        if (cancelled) return;
-        setFavicon(iconUrl, dataUrl);
-        setSrc(dataUrl);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        // Strategy 2: load the image directly (works if the server allows
-        // unauthenticated access); the plain URL is cacheable as-is.
-        const img = new Image();
-        img.onload = () => {
-          if (cancelled) return;
-          setFavicon(iconUrl, iconUrl);
-          setSrc(iconUrl);
-        };
-        img.onerror = () => {
-          if (cancelled) return;
-          console.warn('[FriRSS] Favicon failed to load:', iconUrl);
-          setFailed(true);
-        };
-        img.src = iconUrl;
-      });
-
+    setShown('pending');
+    void loadFeedIcon(iconUrl).then((got) => {
+      if (cancelled) return;
+      setSrc(got);
+      setShown(got ? 'server' : 'direct');
+    });
     return () => { cancelled = true; };
   }, [iconUrl]);
 
-  if (failed || !iconUrl || !src) {
-    return <LetterAvatar title={title} size={size} />;
-  }
+  if (shown === 'letter' || !iconUrl) return <LetterAvatar title={title} size={size} />;
+  // En attendant le serveur : la place de l'icône, vide. Une pastille-lettre
+  // ici clignoterait à chaque rechargement, le temps de lire le cache.
+  if (shown === 'pending') return <div className="flex-shrink-0" style={{ width: size, height: size }} />;
 
   return (
     <img
-      src={src}
+      src={shown === 'server' && src ? src : iconUrl}
       alt=""
       className="rounded flex-shrink-0"
       style={{ width: size, height: size }}
-      onError={() => setFailed(true)}
+      onError={() => setShown(shown === 'server' ? 'direct' : 'letter')}
     />
   );
 }

@@ -1,90 +1,119 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, waitFor, act } from '@testing-library/react';
-import { FAVICON_MAX_AGE_MS, resetFaviconSession, setFavicon } from '../lib/faviconCache';
+import { render, cleanup, waitFor, act, fireEvent } from '@testing-library/react';
+import { useAuthStore } from '../stores/authStore';
+import { resetFeedIcons } from '../lib/feedIcons';
 
-const get = vi.hoisted(() => vi.fn());
-vi.mock('../api/client', () => ({ default: { get } }));
+const fetchFeedIcon = vi.hoisted(() => vi.fn());
+vi.mock('../api/backend', () => ({ fetchFeedIcon }));
 
 import FeedFavicon, { LetterAvatar } from './FeedFavicon';
 
+/*
+ * Issue #37 : le navigateur gardait lui-même les icônes de flux dans son
+ * `localStorage` et les revérifiait chaque semaine ; quelques centaines de
+ * flux remplissaient ce stockage. Le serveur FriRSS les garde désormais pour
+ * tous les appareils (`server/routes/favicons.ts`) : le navigateur les lui
+ * demande, et son cache ordinaire les garde une semaine.
+ */
+
 const URL_ = 'https://rss.example/f.php?h=abc';
-const GLOBE = 'data:image/x-icon;base64,R0xPQkU=';
-const imageBlob = (body: string, type = 'image/png') => ({ data: new Blob([body], { type }) });
+const imageBlob = (type = 'image/png') => new Blob(['PNG'], { type });
+let objectUrls = 0;
 
 beforeEach(() => {
   localStorage.clear();
-  resetFaviconSession({ dropMemory: true });
-  get.mockReset();
+  resetFeedIcons();
+  fetchFeedIcon.mockReset();
+  useAuthStore.setState({ activeServerId: '7' });
+  objectUrls = 0;
+  URL.createObjectURL = vi.fn(() => `blob:icon-${++objectUrls}`);
 });
 afterEach(cleanup);
 
-// Le globe de FreshRSS restait pour toujours une fois gardé (capture de Fripix,
-// 2026-11-24) : l'icône gardée s'affiche tout de suite, puis se répare.
-describe('FeedFavicon — icône gardée', () => {
-  it('affiche l’icône gardée tout de suite, puis celle que le serveur sert aujourd’hui', async () => {
-    localStorage.setItem('frirss_favicon:' + URL_, GLOBE); // gardée avant 1.10.0, sans date
-    get.mockResolvedValue(imageBlob('REAL'));
+const img = (c: HTMLElement) => c.querySelector('img');
+
+describe('FeedFavicon — icône gardée par le serveur FriRSS', () => {
+  it('affiche l’icône que le serveur a gardée', async () => {
+    fetchFeedIcon.mockResolvedValue(imageBlob());
     const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(GLOBE);
-    await waitFor(() => expect(container.querySelector('img')?.getAttribute('src')).not.toBe(GLOBE));
-    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
-    expect(get).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(img(container)?.getAttribute('src')).toBe('blob:icon-1'));
+    expect(fetchFeedIcon).toHaveBeenCalledWith('7', URL_);
   });
 
-  it('ne redemande pas une icône vérifiée récemment', async () => {
-    setFavicon(URL_, GLOBE, Date.now());
-    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
-    await act(async () => { await Promise.resolve(); });
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(GLOBE);
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  // Issue #37 : gardée par une version précédente, à une autre taille (en
-  // entier avant 1.11.2). Elle n'attend pas la semaine : redemandée dès son
-  // premier affichage, elle revient à la taille gardée.
-  it('redemande tout de suite une icône gardée par une version précédente, même vérifiée récemment', async () => {
-    localStorage.setItem('frirss_favicon:' + URL_, GLOBE);
-    localStorage.setItem('frirss_faviconChecked', JSON.stringify({ [URL_]: Date.now() }));
-    get.mockResolvedValue(imageBlob('REAL'));
-    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(GLOBE);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(localStorage.getItem('frirss_favicon:' + URL_)).not.toBe(GLOBE));
-  });
-
-  it('redemande une icône vérifiée il y a plus d’une semaine', async () => {
-    setFavicon(URL_, GLOBE, Date.now() - FAVICON_MAX_AGE_MS - 1000);
-    get.mockResolvedValue(imageBlob('REAL'));
-    render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  });
-
-  // Jamais gardée (premier chargement) : chaque endroit de l'écran la
-  // demandait pour lui. À 400 flux, 450 requêtes au lieu de 400.
-  it('une seule requête quand deux endroits montrent une icône jamais gardée', async () => {
-    get.mockResolvedValue(imageBlob('REAL'));
+  it('une seule demande quand plusieurs endroits montrent la même icône', async () => {
+    fetchFeedIcon.mockResolvedValue(imageBlob());
     const { container } = render(<><FeedFavicon iconUrl={URL_} title="A" /><FeedFavicon iconUrl={URL_} title="A" size={16} /></>);
     await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(2));
-    expect(get).toHaveBeenCalledTimes(1);
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(1);
   });
 
-  it('une seule requête quand la barre latérale et la liste montrent la même icône', async () => {
-    localStorage.setItem('frirss_favicon:' + URL_, GLOBE);
-    get.mockResolvedValue(imageBlob('REAL'));
-    render(<><FeedFavicon iconUrl={URL_} title="A" /><FeedFavicon iconUrl={URL_} title="A" size={16} /></>);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-    await act(async () => { await Promise.resolve(); });
-    expect(get).toHaveBeenCalledTimes(1);
+  it('déjà reçue dans la session : affichée tout de suite, sans nouvelle demande', async () => {
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    const first = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(first.container)).not.toBeNull());
+    first.unmount();
+    const again = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    expect(img(again.container)?.getAttribute('src')).toBe('blob:icon-1'); // au premier rendu
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(1);
   });
 
-  it('garde l’icône gardée si le serveur répond autre chose qu’une image', async () => {
-    localStorage.setItem('frirss_favicon:' + URL_, GLOBE);
-    get.mockResolvedValue(imageBlob('<html>', 'text/html'));
+  it('en attendant la réponse, une place vide à sa taille, pas une pastille qui clignote', async () => {
+    let answer!: (b: Blob) => void;
+    fetchFeedIcon.mockReturnValue(new Promise<Blob>((r) => { answer = r; }));
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" size={16} />);
+    expect(img(container)).toBeNull();
+    expect(container.textContent).toBe('');
+    const box = container.firstElementChild as HTMLElement;
+    expect([box.style.width, box.style.height]).toEqual(['16px', '16px']);
+    await act(async () => { answer(imageBlob()); });
+    expect(img(container)).not.toBeNull();
+  });
+
+  it('le serveur n’a pas d’icône : l’adresse de FreshRSS est essayée directement', async () => {
+    fetchFeedIcon.mockRejectedValue(new Error('404'));
     const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-    await act(async () => { await Promise.resolve(); });
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(GLOBE);
+    await waitFor(() => expect(img(container)?.getAttribute('src')).toBe(URL_));
+  });
+
+  it('ce qui revient n’est pas une image : l’adresse de FreshRSS est essayée directement', async () => {
+    fetchFeedIcon.mockResolvedValue(imageBlob('text/html'));
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
+    await waitFor(() => expect(img(container)?.getAttribute('src')).toBe(URL_));
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('si rien ne charge, la pastille-lettre', async () => {
+    fetchFeedIcon.mockRejectedValue(new Error('404'));
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
+    await waitFor(() => expect(img(container)).not.toBeNull());
+    fireEvent.error(img(container)!);
+    expect(img(container)).toBeNull();
+    expect(container.textContent).toBe('C');
+  });
+
+  it('sans adresse d’icône : la pastille-lettre, sans rien demander', () => {
+    const { container } = render(<FeedFavicon title="Clubic" />);
+    expect(container.textContent).toBe('C');
+    expect(fetchFeedIcon).not.toHaveBeenCalled();
+  });
+
+  it('n’écrit rien dans le stockage du navigateur', async () => {
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
+    await waitFor(() => expect(img(container)).not.toBeNull());
+    expect(localStorage.length).toBe(0);
+  });
+
+  // REG-298, REG-299 : redessinée dans le navigateur, l'icône sortait floue,
+  // ou vide dans Safari. Elle s'affiche telle que FreshRSS la sert.
+  it('n’est jamais redessinée dans le navigateur', async () => {
+    const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="Clubic" />);
+    await waitFor(() => expect(img(container)).not.toBeNull());
+    expect(draw).not.toHaveBeenCalled();
+    draw.mockRestore();
   });
 });
 
