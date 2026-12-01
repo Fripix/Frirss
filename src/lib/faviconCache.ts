@@ -22,6 +22,11 @@
 // entières — jusqu'à 288 Ko pour 16 px à l'écran —, 381 icônes remplissaient
 // le quota du `localStorage` (5 Mo), et toute autre écriture échouait. Au-delà
 // de `FAVICON_MAX_CHARS`, une icône ne vaut que pour la session.
+//
+// Ménage (1.11.2, même issue) : une icône que rien n'a demandé depuis un mois
+// quitte le stockage (`sweepUnusedFavicons`), une fois par session. Avant,
+// elle y restait pour toujours — flux désabonné, ou adresse d'icône changée
+// par FreshRSS : la moitié des entrées d'une installation ancienne.
 // ═══════════════════════════════════════════════════════════════════════
 
 const MEM = new Map<string, string>();
@@ -34,6 +39,13 @@ export const FAVICON_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * pèse au pire 9 Ko, soit 12 000 caractères en base64 ; la plupart, 1 à 4 Ko.
  */
 export const FAVICON_MAX_CHARS = 16_000;
+/**
+ * Sans demande depuis ce délai, une icône gardée est tenue pour abandonnée.
+ * Une icône affichée est revérifiée chaque semaine : sa date ne vieillit pas.
+ */
+export const FAVICON_UNUSED_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Le ménage attend que l'écran ait demandé ses icônes : il ne retire pas celles-là. */
+export const FAVICON_SWEEP_DELAY_MS = 60 * 1000;
 /** Taille d'affichage la plus grande d'une icône de flux, en pixels CSS. */
 const FAVICON_CSS_PX = 16;
 
@@ -80,9 +92,54 @@ function markChecked(url: string, now: number): void {
   }
 }
 
+let sweepTimer: ReturnType<typeof setTimeout> | null = null;
+let sweepPlanned = false;
+
+/** Programme le ménage de la session, à la première icône demandée. */
+function planSweep(): void {
+  if (sweepPlanned) return;
+  sweepPlanned = true;
+  sweepTimer = setTimeout(() => { sweepTimer = null; sweepUnusedFavicons(); }, FAVICON_SWEEP_DELAY_MS);
+}
+
+/**
+ * Retire du stockage les icônes que rien n'a demandé depuis
+ * `FAVICON_UNUSED_MAX_AGE_MS` (ou sans date : gardées avant 1.10.0 et jamais
+ * réaffichées depuis), et oublie leur date. Celles demandées dans la session
+ * restent, quelle que soit leur date : une icône affichée dont le serveur ne
+ * répond plus ne doit pas disparaître. Rend le nombre d'icônes retirées.
+ */
+export function sweepUnusedFavicons(now = Date.now()): number {
+  try {
+    const times = checkedTimes();
+    const unused = (url: string) => {
+      const at = times[url];
+      return at === undefined || now - at > FAVICON_UNUSED_MAX_AGE_MS;
+    };
+    const drop: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(PREFIX)) continue;
+      const url = key.slice(PREFIX.length);
+      if (!MEM.has(url) && unused(url)) drop.push(url);
+    }
+    for (const url of drop) localStorage.removeItem(PREFIX + url);
+    let forgotten = 0;
+    for (const url of Object.keys(times)) {
+      if (!MEM.has(url) && unused(url)) { delete times[url]; forgotten++; }
+    }
+    if (forgotten) localStorage.setItem(CHECKED_KEY, JSON.stringify(times));
+    return drop.length;
+  } catch {
+    // Stockage indisponible : rien à ranger.
+    return 0;
+  }
+}
+
 /** Resolved favicon src for a URL (memory → localStorage), or null if unknown. */
 export function getFavicon(url: string | undefined): string | null {
   if (!url) return null;
+  planSweep();
   const cached = MEM.get(url);
   if (cached) return cached;
   try {
@@ -100,6 +157,7 @@ export function getFavicon(url: string | undefined): string | null {
 /** Cache a resolved favicon src (write-through to localStorage), checked now. */
 export function setFavicon(url: string | undefined, value: string, now = Date.now()): void {
   if (!url || !value) return;
+  planSweep();
   MEM.set(url, value);
   markChecked(url, now);
   try {
@@ -145,6 +203,9 @@ export function refreshFavicon(
 export function resetFaviconSession({ dropMemory = false }: { dropMemory?: boolean } = {}): void {
   tried.clear();
   checked = null;
+  if (sweepTimer) clearTimeout(sweepTimer);
+  sweepTimer = null;
+  sweepPlanned = false;
   if (dropMemory) MEM.clear();
 }
 

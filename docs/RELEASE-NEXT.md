@@ -66,7 +66,8 @@ la release publiée.
 - **Icônes de flux qui remplissaient le stockage du navigateur** (#37) : elles
   se gardaient en taille d'origine, parfois plusieurs centaines de Ko pour
   16 px à l'écran. Elles se gardent maintenant à la taille où elles
-  s'affichent ; celles déjà gardées se réduisent toutes seules.
+  s'affichent ; celles déjà gardées se réduisent toutes seules, et celles
+  qui ne servent plus (flux désabonné) s'en vont au bout d'un mois.
 - **Survol resté « collé » après un toucher** (téléphone, tablette) : la ligne
   dont on venait de toucher le ✓ gardait la teinte du survol, presque celle de
   l'article ouvert ; la carte de grille restait soulevée ; sur une tablette en

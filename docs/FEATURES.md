@@ -511,8 +511,14 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   288 Ko pour 16 px à l'écran : quelques centaines de flux remplissaient le
   quota du `localStorage` (REG-296). Les icônes gardées trop grosses par une
   version précédente sont redemandées dès leur premier affichage, les autres
-  à leur revérification de la semaine. Tests : `faviconCache.test.ts`,
-  `faviconSize.test.ts`, `FeedFavicon.test.tsx`.
+  à leur revérification de la semaine. **Ménage** (1.11.2, même issue) : une
+  icône que rien n'a demandé depuis 30 jours, ou sans date, quitte le stockage
+  (`sweepUnusedFavicons`), une fois par session, une minute après la première
+  icône demandée ; celles demandées dans la session restent, quelle que soit
+  leur date. Avant, une icône gardée ne partait jamais : flux désabonné, ou
+  adresse d'icône changée par FreshRSS, l'ancienne entrée restait (REG-297).
+  Tests : `faviconCache.test.ts`, `faviconSize.test.ts`,
+  `faviconSweep.test.ts`, `FeedFavicon.test.tsx`.
 - **Stockage du navigateur plein ou refusé** (1.11.2, issue #37) : aucune
   écriture dans le `localStorage` ne peut faire tomber l'application. Elles
   passent toutes par `writeLocal` (`src/lib/localStore.ts`), qui ne lève
