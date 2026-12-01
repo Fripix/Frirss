@@ -53,7 +53,7 @@ backend.interceptors.response.use(
 // ── Icônes des flux ─────────────────────────────────────────────────
 /**
  * L'icône d'un flux, gardée par le serveur FriRSS (`server/routes/favicons.ts`).
- * Le cache du navigateur garde la réponse une semaine : une icône déjà reçue
+ * Le service worker garde la réponse deux semaines : une icône déjà reçue
  * ne repart pas sur le réseau.
  */
 export async function fetchFeedIcon(serverId: string, iconUrl: string): Promise<Blob> {

@@ -17,8 +17,8 @@ import { hasDotSegment } from '../writeToken.js';
  *
  * Ici, le serveur demande une icône une fois à FreshRSS et la garde (table
  * `favicons`, hors sauvegarde : ce n'est qu'un cache). Il la rend telle que
- * FreshRSS la sert, sans la retoucher, et dit au navigateur de la garder une
- * semaine dans son cache ordinaire (`Cache-Control: private`). Passé une
+ * FreshRSS la sert, sans la retoucher, et dit au navigateur de la garder deux
+ * semaines dans son cache ordinaire (`Cache-Control: private`). Passé une
  * semaine, il la rend quand même et la revérifie juste après, en arrière-plan :
  * FreshRSS sert un globe pour une icône qu'il n'a pas encore (REG-256). Une
  * icône que personne n'a demandée depuis un mois s'en va, au plus une fois par
@@ -43,8 +43,15 @@ export const FAVICON_MAX_ROWS = 20_000;
 const FAVICON_UPSTREAM_CONCURRENCY = 6;
 const FAVICON_FETCH_TIMEOUT_MS = 15_000;
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
-/** Une semaine dans le cache du navigateur : autant que la revérification. */
-const BROWSER_MAX_AGE_S = FAVICON_RECHECK_MS / 1000;
+/**
+ * Deux semaines dans le cache du navigateur. À l'échéance, chaque appareil
+ * retélécharge ses icônes (Safari en entier : il ne garde pas d'ETag pour une
+ * réponse authentifiée) ; deux semaines plutôt qu'une divisent ce trafic par
+ * deux (décision du mainteneur, 2026-12-01). Le serveur, lui, revérifie chaque
+ * semaine : une icône changée lui arrive vite, aux appareils en deux semaines
+ * au plus.
+ */
+export const FAVICON_BROWSER_MAX_AGE_S = 14 * 24 * 60 * 60;
 /** Une icône n'exécute rien, même SVG, même ouverte seule. */
 const ICON_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
@@ -182,7 +189,7 @@ router.get('/', async (req, res) => {
     if (now - row.used_at > SWEEP_EVERY_MS) markUsed.run(now, u);
   }
 
-  res.set('Cache-Control', `private, max-age=${BROWSER_MAX_AGE_S}`);
+  res.set('Cache-Control', `private, max-age=${FAVICON_BROWSER_MAX_AGE_S}`);
   res.set('Content-Security-Policy', ICON_CSP);
   res.type(row.content_type);
   // `send` d'un Buffer pose l'ETag et répond 304 au navigateur qui l'a déjà.

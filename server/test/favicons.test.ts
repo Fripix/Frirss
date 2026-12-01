@@ -109,10 +109,12 @@ describe('/api/favicon — une icône demandée une fois pour tous les appareils
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('dit au navigateur de la garder une semaine, pour lui seul', async () => {
+  // Deux semaines, pas une : chaque appareil retélécharge ses icônes à
+  // l'échéance (Safari en entier), décision du mainteneur du 2026-12-01.
+  it('dit au navigateur de la garder deux semaines, pour lui seul', async () => {
     const u = fresh();
     served.set(u, image(ICON));
-    expect((await getIcon(u)).headers['cache-control']).toBe('private, max-age=604800');
+    expect((await getIcon(u)).headers['cache-control']).toBe('private, max-age=1209600');
   });
 
   it('une icône gardée ne se redemande pas à FreshRSS, quel que soit l’appareil', async () => {

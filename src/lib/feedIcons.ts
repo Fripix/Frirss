@@ -4,8 +4,8 @@ import { useAuthStore } from '../stores/authStore';
 /*
  * Icônes des flux, demandées au serveur FriRSS (`GET /api/favicon`), qui les
  * garde pour tous les appareils et les revérifie lui-même. Le navigateur n'en
- * garde rien dans son stockage : son cache ordinaire garde chaque réponse une
- * semaine (`Cache-Control: private`), et ici une icône déjà reçue dans la
+ * garde rien dans son stockage : le service worker garde chaque réponse deux
+ * semaines (`vite.config.js`), et ici une icône déjà reçue dans la
  * session est rendue tout de suite, sans nouvelle demande, même si plusieurs
  * endroits de l'écran la montrent.
  *

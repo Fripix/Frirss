@@ -511,14 +511,17 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   moins récemment demandées au-delà de 20 000 (REG-297). La route a son
   propre plafond par compte (3000 par minute) : les icônes ne prennent rien au
   quota du proxy (`FRIRSS_PROXY_RATE_LIMIT`) (REG-300). Réponse :
-  `Cache-Control: private, max-age=604800`, ETag (304 au navigateur qui l'a
+  `Cache-Control: private, max-age=1209600` (deux semaines), ETag (304 au navigateur qui l'a
   déjà), `Content-Security-Policy: default-src 'none'; sandbox` (une icône
   SVG n'exécute rien). **Dans le navigateur**, rien n'est écrit dans le
-  `localStorage` : le service worker garde les réponses une semaine (route
+  `localStorage` : le service worker garde les réponses deux semaines (route
   `frirss-feed-icons`, `CacheFirst`, `vite.config.js`), parce que Safari ne
   garde pas une réponse demandée avec `Authorization` et redemandait toutes
   les icônes à chaque ouverture ; Chrome les garde aussi dans son cache
-  ordinaire. Une icône déjà reçue dans la session s'affiche au premier rendu,
+  ordinaire. Deux semaines plutôt qu'une : à l'échéance, chaque appareil
+  retélécharge ses icônes (Safari en entier, environ 11 Mo à 1000 flux) ; le
+  serveur revérifie chaque semaine, une icône changée arrive donc aux appareils
+  en deux semaines au plus. Une icône déjà reçue dans la session s'affiche au premier rendu,
   une seule demande par adresse même si plusieurs endroits la montrent ; en
   attendant la réponse, sa place reste vide à sa taille (une pastille-lettre y
   clignoterait à chaque rechargement). Mesuré à 1000 flux (2026-12-01) :
