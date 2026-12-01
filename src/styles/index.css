@@ -2304,6 +2304,17 @@ summary:focus-visible,
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* La copie qui finit de s'effacer quand un message est retiré (`Toaster.tsx`).
+   Posée hors de la pile, à la place exacte qu'il occupait ; sans `animation:
+   none` elle rejouerait l'entrée au lieu de sortir. */
+.toast[data-leaving] {
+  position: fixed;
+  z-index: 80;
+  margin: 0;
+  animation: none;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
@@ -2582,6 +2593,14 @@ summary:focus-visible,
   border: 1px solid transparent;
   background: var(--accent);
   color: var(--on-accent);
+  transition: opacity 0.15s ease;
+}
+/* Le court délai pendant lequel la validation refuse de répondre (garde contre
+   le double-clic) : le bouton s'y montre en attente, puis s'allume. Sans cela
+   on tapait, rien ne se passait, et on retapait. */
+.confirm-dialog__confirm[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 .confirm-dialog__confirm--danger {
   background: var(--danger);

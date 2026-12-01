@@ -127,6 +127,10 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, warn
             className={danger ? 'confirm-dialog__confirm confirm-dialog__confirm--danger' : 'confirm-dialog__confirm'}
             onClick={handleConfirm}
             disabled={busy}
+            // Pendant la grâce il refuse de répondre : il le montre (estompé)
+            // et le dit, au lieu de rester muet sous le doigt. Pas `disabled` :
+            // il garde sa place dans l'ordre de tabulation.
+            aria-disabled={armed ? undefined : true}
             aria-busy={busy}
           >
             {busy && (

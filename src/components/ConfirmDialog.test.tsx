@@ -232,3 +232,40 @@ describe('ConfirmDialog — fond désarmé pendant la grâce', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
+
+/*
+ * Pendant la grâce, « Marquer lu » ne répondait pas et rien ne le disait : on
+ * tapait, rien ne se passait, on retapait. Le bouton se montre maintenant en
+ * attente (estompé, `aria-disabled`) le temps qu'il refuse, puis s'allume.
+ * Pas `disabled` : le bouton garde sa place dans l'ordre de tabulation.
+ */
+describe('ConfirmDialog — la grâce se voit', () => {
+  it('le bouton de validation est annoncé en attente, puis prêt', () => {
+    vi.useFakeTimers();
+    try {
+      ouvrir();
+      const confirm = () => screen.getByRole('button', { name: 'Marquer lu' });
+      expect(confirm().getAttribute('aria-disabled')).toBe('true');
+      expect((confirm() as HTMLButtonElement).disabled).toBe(false);
+      attendre(CONFIRM_GRACE_MS + 10);
+      expect(confirm().hasAttribute('aria-disabled')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Annuler, lui, répond tout de suite et ne se montre pas en attente', () => {
+    ouvrir();
+    expect(screen.getByRole('button', { name: 'dialog.cancel' }).hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('l’attente a un style, et il s’allume en douceur', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const css = fs.readFileSync(path.resolve(__dirname, '../styles/index.css'), 'utf8');
+    const rule = css.match(/\.confirm-dialog__confirm\[aria-disabled='true'\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/opacity:\s*0?\.\d+/);
+    const base = css.match(/\.confirm-dialog__confirm\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(base).toMatch(/transition:\s*opacity/);
+  });
+});

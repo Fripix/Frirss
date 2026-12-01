@@ -1,11 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUiStore, type Toast } from '../stores/uiStore';
+import { prefersReducedMotion } from '../lib/reducedMotion';
 
 /** Durée d'affichage. Plus long quand une action est proposée : il faut le
  *  temps de lire, de décider, puis d'atteindre le bouton. */
 const PLAIN_MS = 3800;
 const WITH_ACTION_MS = 6500;
+
+/** Sortie plus courte que l'entrée (260 ms) : ce qui part ne retient pas. */
+const EXIT_MS = 160;
+
+/**
+ * Finit d'effacer un message qui vient d'être retiré.
+ *
+ * Retiré du magasin, il quitte le DOM dans la même image : il arrivait en
+ * glissant et partait d'un coup. Même procédé que la feuille du bas : une copie
+ * inerte, posée à la place qu'il occupait (`rect`, mesuré avant le retrait),
+ * s'efface puis s'en va. Elle vit hors de la région `aria-live` — une copie
+ * dedans serait relue — et ne prend ni clic ni focus.
+ *
+ * Rien sous « mouvement réduit », ni là où `Element.animate` n'existe pas : le
+ * message disparaît alors comme avant, d'un coup.
+ */
+function leave(row: HTMLElement, rect: DOMRect) {
+  if (prefersReducedMotion() || typeof row.animate !== 'function') return;
+  const ghost = row.cloneNode(true) as HTMLElement;
+  ghost.setAttribute('data-leaving', '');
+  ghost.setAttribute('inert', '');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.left = `${rect.left}px`;
+  ghost.style.top = `${rect.top}px`;
+  ghost.style.width = `${rect.width}px`;
+  document.body.appendChild(ghost);
+  const done = () => ghost.remove();
+  ghost.animate(
+    [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(6px)' }],
+    { duration: EXIT_MS, easing: 'ease-out', fill: 'forwards' },
+  ).finished.then(done, done);
+}
 
 /**
  * Messages transitoires, en bas de l'écran.
@@ -54,6 +87,18 @@ function ToastRow({ toast }: { toast: Toast }) {
   useEffect(() => {
     if (focused && !rowRef.current?.contains(document.activeElement)) setFocused(false);
   }, [focused, toast]);
+
+  // Au démontage, la mesure se prend tant que le message est encore en place ;
+  // la copie n'est posée qu'une fois le retrait confirmé (le mode strict rejoue
+  // ce nettoyage sans rien retirer).
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    return () => {
+      if (!row) return;
+      const rect = row.getBoundingClientRect();
+      queueMicrotask(() => { if (!row.isConnected) leave(row, rect); });
+    };
+  }, []);
 
   useEffect(() => {
     if (working || held) return;

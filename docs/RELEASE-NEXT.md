@@ -50,6 +50,11 @@ la release publiée.
   ligne d'article, un flux de la barre latérale ou un bouton de l'article. La
   ligne choisie l'est tout de suite. La palette (⌘K) et l'aide-mémoire (`?`)
   s'ouvrent sans animation ni flou d'arrière-plan.
+- **Les messages du bas de l'écran s'effacent** au lieu de disparaître d'un
+  coup.
+- **Boîte de confirmation** : pendant le court instant où le bouton de
+  validation ne répond pas encore (garde contre le double-clic), il est
+  estompé, puis s'allume.
 - **Au doigt, c'est l'appui qui répond** : lignes, cartes de la grille et
   boutons teintés réagissent pendant l'appui, plus après.
 

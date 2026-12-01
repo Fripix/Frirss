@@ -1529,6 +1529,23 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     quart de sa hauteur, ou lancée d'un coup vif, elle se ferme, à la vitesse
     du doigt (160 à 250 ms). Pas quand son contenu a défilé : le geste est
     alors à lui.
+- **Un message s'efface au lieu de disparaître** (1.11.2). Un message du bas de
+  l'écran (toast) arrivait en glissant et partait d'un coup, quelle que soit la
+  cause : délai écoulé, croix, action. Même procédé que la feuille du bas : au
+  démontage de sa rangée (`Toaster.tsx`, `leave`), une **copie** inerte s'efface
+  en 160 ms (opacité, 6 px vers le bas) puis s'enlève. Elle est posée dans
+  `<body>`, à la place exacte mesurée avant le retrait (`.toast[data-leaving]` :
+  `position: fixed`, `animation: none` pour ne pas rejouer l'entrée) — **hors de
+  la région `aria-live`**, où une copie serait relue — avec `inert` et
+  `aria-hidden`. Rien sous mouvement réduit ni là où `Element.animate` manque.
+- **La grâce de la boîte de confirmation se voit** (1.11.2). Pendant les 350 ms
+  où la validation refuse de répondre (`CONFIRM_GRACE_MS`, garde contre le
+  double-clic de l'issue #17), le bouton ne disait rien : on tapait, rien ne se
+  passait, on retapait. Il porte maintenant `aria-disabled="true"` et s'affiche
+  estompé (opacité 0,5), puis s'allume (transition d'opacité de 150 ms). Pas
+  `disabled` : il garde sa place dans l'ordre de tabulation, et le focus de
+  départ reste sur Annuler. La boîte elle-même n'a toujours pas d'animation
+  d'entrée (seul son voile fond).
 - **« Marquer non lu » dans l'article, au doigt** (1.11.2) : deuxième rangée de
   la feuille « … » du volet (après « Résumer », qui reste la première). Ouvrir
   un article le marque lu, et rien dans l'article ne permettait de revenir
