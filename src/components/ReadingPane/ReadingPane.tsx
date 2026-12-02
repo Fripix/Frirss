@@ -10,6 +10,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { buildArticleBody, displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
+import { displayAuthor } from '../../lib/articleAuthor';
 import { readProgressPercent } from '../../lib/readProgress';
 import type { Article } from '../../types';
 import { articleTitle } from '../../lib/articleTitle';
@@ -1587,6 +1588,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   }
 
   const article = selectedArticle;
+  // Sans auteur de FreshRSS, celui de l'article complet affiché (m11).
+  const author = displayAuthor(article?.author, extractFor === article?.id ? extractedContent?.byline : undefined, showingExtract);
   const date = formatArticleDate(article.published);
 
   // Traduction de l'article : le bouton (barre d'outils, barre du bas), son
@@ -2108,7 +2111,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                 <div className="text-xs truncate mt-0.5" style={{ color: 'var(--reading-meta)' }}>
                   {/* L'auteur isolé : écrit de droite à gauche (persan, arabe),
                       il emportait le jour avec lui et coupait la date en deux. */}
-                  {article.author && <><bdi>{article.author}</bdi>{' · '}</>}{date}
+                  {author && <><bdi>{author}</bdi>{' · '}</>}{date}
                 </div>
               </div>
               {showReadingTime && (
@@ -2140,7 +2143,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               >
                 {article.source}
               </span>
-              {article.author && (
+              {author && (
                 <>
                   <span className="flex-shrink-0" style={{ color: 'var(--reading-meta)' }}>·</span>
                   {/* C'est l'auteur (souvent une adresse e-mail) qui cède la place :
@@ -2148,8 +2151,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                       largeur, la source ne se coupe qu'une fois l'auteur réduit à rien.
                       À poids égal, les deux se coupaient ensemble (« CLO… » dans une
                       colonne de 480 px). */}
-                  <span className="text-xs min-w-0 truncate" title={article.author} style={{ color: 'var(--reading-meta)', flexShrink: 1000 }}>
-                    {article.author}
+                  <span className="text-xs min-w-0 truncate" title={author} style={{ color: 'var(--reading-meta)', flexShrink: 1000 }}>
+                    {author}
                   </span>
                 </>
               )}

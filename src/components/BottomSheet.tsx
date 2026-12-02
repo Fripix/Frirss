@@ -113,7 +113,8 @@ function leave(root: HTMLElement, ms: number) {
  *
  * Glisser pour fermer : la feuille suit le doigt vers le bas (et résiste vers
  * le haut) ; tirée de plus d'un quart de sa hauteur, ou lancée d'un coup vif,
- * elle se ferme. Pas quand son contenu a défilé : le geste est alors à lui.
+ * elle se ferme. Pas quand son contenu a défilé, ni vers le haut quand une
+ * liste sous le doigt peut encore défiler : le geste est alors à elle.
  */
 export default function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
   const armed = useRef(false);
@@ -152,16 +153,35 @@ export default function BottomSheet({ open, onClose, title, children }: BottomSh
   useEffect(() => {
     const el = sheetRef.current;
     if (!el || !open) return;
-    let start: { y: number; x: number; decided: boolean; active: boolean; offset: number } | null = null;
+    let start: { y: number; x: number; decided: boolean; active: boolean; offset: number; scrollers: HTMLElement[] } | null = null;
     let travel = 0;
     const height = () => el.offsetHeight || FALLBACK_HEIGHT;
 
+    /**
+     * Les blocs qui défilent sous le doigt, de lui jusqu'à la feuille
+     * comprise : une liste de la feuille (`max-h-[40vh]`, les 28 langues de
+     * « Traduire en… »), ou la feuille elle-même en paysage. Ne regarder que
+     * la feuille rendait ces listes immobiles (campagne 1.11.2, R1).
+     */
+    function scrollersUnder(target: EventTarget | null): HTMLElement[] {
+      const found: HTMLElement[] = [];
+      for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+        if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
+          const overflow = getComputedStyle(node).overflowY;
+          if (overflow === 'auto' || overflow === 'scroll') found.push(node);
+        }
+        if (node === el) break;
+      }
+      return found;
+    }
+
     function onStart(e: TouchEvent) {
+      const scrollers = scrollersUnder(e.target);
       // Contenu défilé : le geste vers le bas le fait remonter, il est à lui.
-      if (e.touches.length !== 1 || el!.scrollTop > 0) { start = null; return; }
+      if (e.touches.length !== 1 || el!.scrollTop > 0 || scrollers.some((n) => n.scrollTop > 0)) { start = null; return; }
       speed.reset();
       travel = 0;
-      start = { y: e.touches[0].clientY, x: e.touches[0].clientX, decided: false, active: false, offset: 0 };
+      start = { y: e.touches[0].clientY, x: e.touches[0].clientX, decided: false, active: false, offset: 0, scrollers };
     }
     function onMove(e: TouchEvent) {
       if (!start || e.touches.length !== 1) return;
@@ -170,7 +190,10 @@ export default function BottomSheet({ open, onClose, title, children }: BottomSh
       if (!start.decided) {
         if (Math.abs(dy) < DECIDE_PX && Math.abs(dx) < DECIDE_PX) return;
         start.decided = true;
-        start.active = Math.abs(dy) > Math.abs(dx);
+        // Vers le haut, un contenu qui peut encore défiler le fait défiler :
+        // le geste est à lui. Sinon la feuille résiste, comme avant.
+        const contentScrolls = dy < 0 && start.scrollers.some((n) => n.scrollTop + n.clientHeight < n.scrollHeight - 1);
+        start.active = Math.abs(dy) > Math.abs(dx) && !contentScrolls;
         start.offset = dy;   // la feuille part de sa place, sans saut
         if (!start.active) return;
       }

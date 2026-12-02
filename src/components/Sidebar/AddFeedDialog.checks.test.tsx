@@ -113,3 +113,35 @@ describe('AddFeedDialog — motif d’un échec', () => {
     expect(screen.getByRole('alert').textContent).toBe('addFeed.error');
   });
 });
+
+/* Campagne 1.11.2, m5 : après un refus, l'ancienne erreur restait en bas quand
+ * on tapait une autre adresse (un doublon, une adresse invalide). */
+describe('AddFeedDialog — une erreur parle de l’adresse essayée', () => {
+  async function refuse() {
+    addFeed.mockResolvedValueOnce(false);
+    useFeedStore.setState({ addFeedError: 'refused' } as never);
+    open();
+    await act(async () => { fireEvent.submit(addButton().closest('form')!); });
+    expect(screen.queryByRole('alert')?.textContent).toBe('addFeed.errorRefused');
+  }
+
+  it('une autre adresse tapée : l’erreur s’en va', async () => {
+    await refuse();
+    fireEvent.change(screen.getByLabelText(/addFeed.urlLabel/), { target: { value: 'https://example.com/feed' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('le titre changé : l’erreur reste, elle parle toujours de la même adresse', async () => {
+    await refuse();
+    fireEvent.change(screen.getByLabelText(/addFeed.nameLabel/), { target: { value: 'Mon titre' } });
+    expect(screen.queryByRole('alert')).not.toBeNull();
+  });
+
+  it('un nouvel essai refusé : la nouvelle erreur s’affiche', async () => {
+    await refuse();
+    fireEvent.change(screen.getByLabelText(/addFeed.urlLabel/), { target: { value: 'https://example.net/rss' } });
+    addFeed.mockResolvedValueOnce(false);
+    await act(async () => { fireEvent.submit(addButton().closest('form')!); });
+    expect(screen.queryByRole('alert')?.textContent).toBe('addFeed.errorRefused');
+  });
+});

@@ -177,6 +177,8 @@
     "morePagesAction": "Wczytaj więcej",
     "loadFailed": "Nie udało się wczytać artykułów",
     "loadFailedHint": "Serwer nie odpowiedział lub odrzucił żądanie.",
+    "serverRefused": "FreshRSS odrzuca połączenie",
+    "serverRefusedHint": "Hasło API mogło się zmienić. Zaktualizuj je w Preferencje › Serwery.",
     "loadFailedAction": "Spróbuj ponownie"
   },
   "readingPane": {
@@ -747,6 +749,7 @@
     "errorUsernameShort": "Nazwa użytkownika musi mieć co najmniej 3 znaki.",
     "errorRegistrationClosed": "Rejestracja na tej instancji jest zamknięta.",
     "errorUsernameTaken": "Ta nazwa użytkownika jest już zajęta.",
+    "notRemembered": "Ta przeglądarka nie ma już miejsca, by zapamiętać logowanie: po odświeżeniu trzeba będzie zalogować się ponownie.",
     "errorPasswordShort": "Hasło musi mieć co najmniej 6 znaków.",
     "errorPasswordMismatch": "Hasła nie są zgodne.",
     "errorEmailInvalid": "Wprowadź prawidłowy adres e-mail.",

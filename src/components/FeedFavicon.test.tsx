@@ -117,6 +117,98 @@ describe('FeedFavicon — icône gardée par le serveur FriRSS', () => {
   });
 });
 
+const failure = (status?: number) => Object.assign(new Error(String(status ?? 'network')), status ? { response: { status } } : {});
+
+/* Campagne 1.11.2, m8 : après une panne passagère de `/api/favicon`, l'icône
+ * n'était plus redemandée avant un rechargement. */
+describe('FeedFavicon — panne passagère du serveur', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('une erreur du serveur : redemandée au prochain affichage, passé 30 s', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    fetchFeedIcon.mockRejectedValueOnce(failure(503)).mockResolvedValue(imageBlob());
+    const first = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(first.container)?.getAttribute('src')).toBe(URL_));
+    first.unmount();
+    const soon = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    expect(img(soon.container)?.getAttribute('src')).toBe(URL_);
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(1);
+    soon.unmount();
+    vi.setSystemTime(Date.now() + 31_000);
+    const later = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(later.container)?.getAttribute('src')).toBe('blob:icon-1'));
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(2);
+  });
+
+  it('réseau coupé : redemandée aussi, passé 30 s', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    fetchFeedIcon.mockRejectedValueOnce(failure()).mockResolvedValue(imageBlob());
+    const first = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(first.container)).not.toBeNull());
+    first.unmount();
+    vi.setSystemTime(Date.now() + 31_000);
+    const later = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(later.container)?.getAttribute('src')).toBe('blob:icon-1'));
+  });
+
+  it('le serveur n’a pas d’icône (404) : pas redemandée dans la session', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    fetchFeedIcon.mockRejectedValue(failure(404));
+    const first = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(first.container)?.getAttribute('src')).toBe(URL_));
+    first.unmount();
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    const later = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    expect(img(later.container)?.getAttribute('src')).toBe(URL_);
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it('une icône reçue n’est jamais redemandée dans la session', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    const first = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(first.container)).not.toBeNull());
+    first.unmount();
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    render(<FeedFavicon iconUrl={URL_} title="A" />);
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(1);
+  });
+});
+
+/* Campagne 1.11.2, m7 : sur un nouvel appareil avec des centaines de flux, en
+ * HTTP/1.1 (six connexions), les demandes d'icônes passaient avant « marquer
+ * lu ». Quatre à la fois au plus : il reste de la place pour le reste. */
+describe('FeedFavicon — quatre demandes à la fois', () => {
+  it('au-delà de quatre, les autres attendent leur tour, et toutes finissent', async () => {
+    const answers: Array<() => void> = [];
+    fetchFeedIcon.mockImplementation(() => new Promise<Blob>((r) => answers.push(() => r(imageBlob()))));
+    const { container } = render(<>{Array.from({ length: 10 }, (_, i) => <FeedFavicon key={i} iconUrl={`${URL_}${i}`} title="A" />)}</>);
+    await waitFor(() => expect(fetchFeedIcon).toHaveBeenCalledTimes(4));
+    await act(async () => { answers.shift()!(); });
+    await waitFor(() => expect(fetchFeedIcon).toHaveBeenCalledTimes(5));
+    for (let round = 0; round < 10 && answers.length; round++) {
+      await act(async () => { while (answers.length) answers.shift()!(); });
+    }
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(10));
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(10);
+  });
+});
+
+/* Campagne 1.11.2, m4 : le lecteur d'écran lisait la lettre avant le nom du
+ * flux (« B Banc Limites »). Le nom est toujours écrit à côté. */
+describe('LetterAvatar — lecteur d’écran', () => {
+  it('la pastille est muette pour le lecteur d’écran', () => {
+    const c = render(<LetterAvatar title="Banc Limites" />);
+    expect(c.container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('la place vide de l’attente aussi', () => {
+    fetchFeedIcon.mockReturnValue(new Promise<Blob>(() => {}));
+    const { container } = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    expect(container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
 // La pastille d'un flux sans icône : même initiale que la carte sans image.
 describe('LetterAvatar — initiale', () => {
   it('garde entier un emoji en tête de nom', () => {

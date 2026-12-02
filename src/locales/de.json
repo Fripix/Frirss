@@ -169,6 +169,8 @@
     "morePagesAction": "Mehr laden",
     "loadFailed": "Artikel konnten nicht geladen werden",
     "loadFailedHint": "Der Server hat nicht geantwortet oder die Anfrage abgelehnt.",
+    "serverRefused": "FreshRSS verweigert die Verbindung",
+    "serverRefusedHint": "Das API-Passwort hat sich vielleicht geändert. Aktualisieren Sie es unter Einstellungen › Server.",
     "loadFailedAction": "Erneut versuchen"
   },
   "readingPane": {
@@ -717,6 +719,7 @@
     "errorUsernameShort": "Der Benutzername muss mindestens 3 Zeichen lang sein.",
     "errorRegistrationClosed": "Die Registrierung ist auf dieser Instanz geschlossen.",
     "errorUsernameTaken": "Dieser Benutzername ist bereits vergeben.",
+    "notRemembered": "Dieser Browser hat keinen Platz mehr, um die Anmeldung zu speichern: Nach dem Neuladen müssen Sie sich erneut anmelden.",
     "errorPasswordShort": "Das Passwort muss mindestens 6 Zeichen lang sein.",
     "errorPasswordMismatch": "Die Passwörter stimmen nicht überein.",
     "errorEmailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",

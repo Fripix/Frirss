@@ -348,4 +348,96 @@ describe('BottomSheet — sortie et glisser pour fermer', () => {
     drag([[300, 0], [312, 20], [352, 60]]);
     expect(sheet().style.transform).not.toMatch(/translateY\(40px\)/);
   });
+  /*
+   * Campagne 1.11.2, R1 : une liste qui déborde DANS la feuille (les 28
+   * langues de « Traduire en… », `max-h-[40vh]`) ou la feuille elle-même en
+   * paysage ne défilaient plus au doigt : seul le défilement de la feuille
+   * était regardé, et tout geste vertical était annulé.
+   */
+  describe('une liste qui défile dans la feuille', () => {
+    /** Un bloc qui déborde : `height` visibles sur `content`. */
+    function scroller(el: HTMLElement, { height = 200, content = 600, top = 0 } = {}) {
+      el.style.overflowY = 'auto';
+      Object.defineProperty(el, 'clientHeight', { configurable: true, value: height });
+      Object.defineProperty(el, 'scrollHeight', { configurable: true, value: content });
+      el.scrollTop = top;
+      return el;
+    }
+    const list = (items = 28) => (
+      <div data-testid="list">{Array.from({ length: items }, (_, i) => <button key={i} type="button">Langue {i}</button>)}</div>
+    );
+    /** Le doigt posé sur `target`, puis déplacé ; rend le dernier `touchmove`. */
+    function dragOn(target: HTMLElement, points: Array<[y: number, t: number]>): Event {
+      Object.defineProperty(sheet(), 'offsetHeight', { configurable: true, value: 400 });
+      const [[y0, t0], ...rest] = points;
+      now = t0;
+      target.dispatchEvent(touchEvent('touchstart', [{ clientX: 100, clientY: y0 }]));
+      let last!: Event;
+      for (const [y, t] of rest) {
+        now = t;
+        last = touchEvent('touchmove', [{ clientX: 100, clientY: y }]);
+        act(() => { target.dispatchEvent(last); });
+      }
+      return last;
+    }
+    const inner = () => document.querySelector<HTMLElement>('[data-testid="list"]')!;
+    const firstItem = () => inner().querySelector('button')!;
+
+    it('vers le haut sur la liste en tête : la liste défile, la feuille ne bouge pas', () => {
+      render(ui(true, () => {}, list()));
+      scroller(inner());
+      const move = dragOn(firstItem(), [[300, 0], [288, 20], [188, 60]]);
+      expect(move.defaultPrevented).toBe(false);
+      expect(offset() || 0).toBe(0);
+    });
+
+    it('vers le bas sur la liste défilée : la liste remonte, la feuille reste', () => {
+      const onClose = vi.fn();
+      render(ui(true, onClose, list()));
+      scroller(inner(), { top: 120 });
+      const move = dragOn(firstItem(), [[300, 0], [312, 20], [352, 60]]);
+      lift(70);
+      expect(move.defaultPrevented).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('vers le bas sur la liste en tête : la feuille suit le doigt, comme avant', () => {
+      render(ui(true, () => {}, list()));
+      scroller(inner());
+      dragOn(firstItem(), [[300, 0], [312, 20], [352, 60]]);
+      expect(offset()).toBe(40);
+    });
+
+    // Comme une feuille d'iOS : la liste rebondit, la feuille ne bouge pas.
+    it('vers le haut sur la liste arrivée en bas : le geste reste à la liste', () => {
+      render(ui(true, () => {}, list()));
+      scroller(inner(), { top: 400 });
+      const move = dragOn(firstItem(), [[300, 0], [288, 20], [188, 60]]);
+      expect(move.defaultPrevented).toBe(false);
+      expect(offset() || 0).toBe(0);
+    });
+
+    it('la feuille elle-même déborde (paysage) : vers le haut, elle défile', () => {
+      render(ui(true));
+      scroller(sheet(), { height: 300, content: 500 });
+      const move = dragOn(sheet().querySelector('button')!, [[300, 0], [288, 20], [188, 60]]);
+      expect(move.defaultPrevented).toBe(false);
+      expect(offset() || 0).toBe(0);
+    });
+
+    it('le doigt hors de la liste (sur le titre) : la feuille résiste vers le haut, comme avant', () => {
+      render(ui(true, () => {}, list()));
+      scroller(inner());
+      const title = sheet().querySelector<HTMLElement>('h2, [id]') ?? sheet();
+      dragOn(title === inner() ? sheet() : title, [[300, 0], [288, 20], [188, 60]]);
+      expect(offset()).toBeLessThan(0);
+    });
+
+    it('une liste qui ne déborde pas : vers le haut, la feuille résiste', () => {
+      render(ui(true, () => {}, list(3)));
+      scroller(inner(), { height: 200, content: 200 });
+      dragOn(firstItem(), [[300, 0], [288, 20], [188, 60]]);
+      expect(offset()).toBeLessThan(0);
+    });
+  });
 });

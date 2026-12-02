@@ -146,9 +146,19 @@ db.exec(`
     content_type TEXT    NOT NULL,
     body         BLOB    NOT NULL,
     checked_at   INTEGER NOT NULL,
-    used_at      INTEGER NOT NULL
+    used_at      INTEGER NOT NULL,
+    settled      INTEGER NOT NULL DEFAULT 0
   );
 `);
+// Préversions de 1.11.2 : la table existait sans `settled` (icône confirmée
+// par une seconde lecture identique). Les icônes déjà gardées repartent
+// provisoires : relues une heure plus tard, rien de plus.
+if (!columnExists('favicons', 'settled')) {
+  db.exec(`ALTER TABLE favicons ADD COLUMN settled INTEGER NOT NULL DEFAULT 0`);
+}
+// Le ménage retire les moins récemment demandées, à chaque écriture au-delà
+// du plafond : sans index, un tri de toute la table à chaque fois.
+db.exec(`CREATE INDEX IF NOT EXISTS favicons_used_at ON favicons(used_at)`);
 
 // ── Default global settings ─────────────────────────────────────────
 const initSetting = db.prepare(`

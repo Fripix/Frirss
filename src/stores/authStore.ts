@@ -19,7 +19,9 @@ import { writeLocal } from '../lib/localStore';
 export interface AuthState {
   backendToken: string | null;
   backendUser: User | null;
-  setBackendAuth: (token: string, user: User | null) => void;
+  /** Faux si le navigateur n'a pas pu la garder (stockage plein) : la session
+   *  vaut pour cet onglet, pas après un rechargement. */
+  setBackendAuth: (token: string, user: User | null) => boolean;
   /**
    * `'session_ended'` : le serveur a refusé la session (401 de notre
    * middleware, voir `endsCurrentSession`). L'écran de connexion le dit
@@ -47,9 +49,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   backendUser: JSON.parse(localStorage.getItem('frirss_backendUser') || 'null'),
 
   setBackendAuth: (token, user) => {
-    writeLocal('frirss_backendToken', token);
+    const kept = writeLocal('frirss_backendToken', token);
     writeLocal('frirss_backendUser', JSON.stringify(user));
     set({ backendToken: token, backendUser: user, sessionEnded: false });
+    return kept;
   },
 
   sessionEnded: false,

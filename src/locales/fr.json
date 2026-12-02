@@ -169,6 +169,8 @@
     "morePagesAction": "Charger la suite",
     "loadFailed": "Impossible de charger les articles",
     "loadFailedHint": "Le serveur n’a pas répondu ou a refusé la demande.",
+    "serverRefused": "FreshRSS refuse la connexion",
+    "serverRefusedHint": "Le mot de passe d’API a peut-être changé. Mettez-le à jour dans Préférences › Serveurs.",
     "loadFailedAction": "Réessayer"
   },
   "readingPane": {
@@ -717,6 +719,7 @@
     "errorUsernameShort": "Le nom d’utilisateur doit contenir au moins 3 caractères.",
     "errorRegistrationClosed": "Les inscriptions sont fermées sur cette instance.",
     "errorUsernameTaken": "Ce nom d’utilisateur est déjà pris.",
+    "notRemembered": "Ce navigateur n’a plus de place pour garder la connexion : il faudra vous reconnecter après un rechargement.",
     "errorPasswordShort": "Le mot de passe doit contenir au moins 6 caractères.",
     "errorPasswordMismatch": "Les mots de passe ne correspondent pas.",
     "errorEmailInvalid": "Veuillez saisir une adresse e-mail valide.",

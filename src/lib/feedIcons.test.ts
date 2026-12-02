@@ -18,4 +18,12 @@ describe('icônes des flux — gardées par le service worker', () => {
     expect(route).toMatch(/maxAgeSeconds: 14 \* 24 \* 60 \* 60/);
     expect(route).toMatch(/statuses: \[200\]/);
   });
+
+  // Campagne 1.11.2, m1 : le globe que FreshRSS sert pour une icône qu'il n'a
+  // pas encore restait deux semaines dans le service worker. Seules les
+  // icônes confirmées par le serveur y entrent.
+  it('seules les icônes confirmées par le serveur sont gardées', () => {
+    const route = config.match(/url\.pathname === '\/api\/favicon'[\s\S]{0,900}?\n {10}\},/)?.[0] ?? '';
+    expect(route).toMatch(/headers: \{ 'x-frirss-icon': 'settled' \}/);
+  });
 });

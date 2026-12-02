@@ -70,8 +70,10 @@ const CONFIG = {
   // coupait j/k, `s`, `t` tant que l'article restait ouvert. La garde du
   // clavier ignore aussi `.article-content` ; on retire en plus l'attribut ici,
   // pour qu'aucun autre lecteur du marqueur n'ait à s'en souvenir.
-  // (`sanitizeExtracted` refuse déjà tous les `data-*`.)
-  FORBID_ATTR: ['data-floating-surface'],
+  // (`sanitizeExtracted` refuse déjà tous les `data-*`.) Même chose pour
+  // `data-tip`, le texte de la bulle d'aide de l'app (`HoverTip`) : un article
+  // y affichait le sien, comme s'il venait de FriRSS (campagne 1.11.2, m9).
+  FORBID_ATTR: ['data-floating-surface', 'data-tip'],
 };
 
 /**

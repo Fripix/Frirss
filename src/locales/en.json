@@ -169,6 +169,8 @@
     "morePagesAction": "Load more",
     "loadFailed": "Couldn't load the articles",
     "loadFailedHint": "The server didn't answer or refused the request.",
+    "serverRefused": "FreshRSS refused the connection",
+    "serverRefusedHint": "The API password may have changed. Update it in Preferences › Servers.",
     "loadFailedAction": "Try again"
   },
   "readingPane": {
@@ -717,6 +719,7 @@
     "errorUsernameShort": "The username must be at least 3 characters long.",
     "errorRegistrationClosed": "Registration is closed on this instance.",
     "errorUsernameTaken": "This username is already taken.",
+    "notRemembered": "This browser has no room left to keep you signed in: you will need to sign in again after a reload.",
     "errorPasswordShort": "Password must be at least 6 characters.",
     "errorPasswordMismatch": "Passwords do not match.",
     "errorEmailInvalid": "Please enter a valid email address.",

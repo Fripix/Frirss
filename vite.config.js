@@ -58,7 +58,10 @@ export default defineConfig({
             // Il demande au navigateur de les garder deux semaines ; Safari ne
             // garde pas une réponse demandée avec `Authorization`, et chaque
             // ouverture les redemandait toutes. Le service worker les garde
-            // donc lui-même, autant (`FAVICON_BROWSER_MAX_AGE_S`).
+            // donc lui-même, autant (`FAVICON_BROWSER_MAX_AGE_S`), mais
+            // seulement celles que le serveur a confirmées : une icône neuve
+            // peut être le globe que FreshRSS sert en attendant la vraie.
+            // « Vider les images » vide ce cache (`FEED_ICON_CACHE_NAME`).
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === '/api/favicon',
             handler: 'CacheFirst',
             options: {
@@ -68,7 +71,7 @@ export default defineConfig({
                 maxAgeSeconds: 14 * 24 * 60 * 60,
                 purgeOnQuotaError: true,
               },
-              cacheableResponse: { statuses: [200] },
+              cacheableResponse: { statuses: [200], headers: { 'x-frirss-icon': 'settled' } },
             },
           },
           {

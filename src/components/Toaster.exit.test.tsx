@@ -80,6 +80,41 @@ describe('Toaster — un message s’efface au lieu de disparaître', () => {
     expect(ghost()!.style.width).toBe('320px');
   });
 
+  /* Campagne 1.11.2, m6 : chaque disposition (téléphone, tablette, bureau)
+   * monte son propre `<Toaster/>`. Une rotation démontait l'ancien, dont la
+   * copie s'effaçait pendant que le nouveau montrait le même message : deux
+   * messages pendant ~170 ms. */
+  it('changement de disposition : le message n’est pas retiré, pas de copie', async () => {
+    withAnimations();
+    const before = render(<Toaster />);
+    push();
+    before.unmount();
+    render(<Toaster />);
+    await settle();
+    expect(ghost()).toBeNull();
+    expect(document.querySelectorAll('.toast:not([data-leaving])')).toHaveLength(1);
+  });
+
+  it('retiré pendant que la disposition change : la copie s’efface quand même', async () => {
+    withAnimations();
+    const before = render(<Toaster />);
+    push();
+    act(() => { useUiStore.getState().dismissToast(useUiStore.getState().toasts[0].id); before.unmount(); });
+    await settle();
+    expect(ghost()).not.toBeNull();
+  });
+
+  it('deux messages, un seul retiré : une seule copie', async () => {
+    withAnimations();
+    render(<Toaster />);
+    push();
+    act(() => { useUiStore.getState().pushToast('Deuxième'); });
+    dismiss();
+    await settle();
+    expect(document.querySelectorAll('.toast[data-leaving]')).toHaveLength(1);
+    expect(ghost()!.textContent).toContain('Article envoyé');
+  });
+
   it('mouvement réduit : il disparaît tout de suite', async () => {
     withAnimations();
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: /reduced-motion/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));

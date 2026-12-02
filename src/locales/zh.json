@@ -169,6 +169,8 @@
     "morePagesAction": "加载更多",
     "loadFailed": "无法加载文章",
     "loadFailedHint": "服务器没有响应或拒绝了请求。",
+    "serverRefused": "FreshRSS 拒绝了连接",
+    "serverRefusedHint": "API 密码可能已更改。请在 偏好设置 › 服务器 中更新。",
     "loadFailedAction": "重试"
   },
   "readingPane": {
@@ -717,6 +719,7 @@
     "errorUsernameShort": "用户名至少需要 3 个字符。",
     "errorRegistrationClosed": "此实例已关闭注册。",
     "errorUsernameTaken": "该用户名已被占用。",
+    "notRemembered": "此浏览器已没有空间保存登录状态：重新加载后需要再次登录。",
     "errorPasswordShort": "密码至少需要 6 个字符。",
     "errorPasswordMismatch": "两次输入的密码不一致。",
     "errorEmailInvalid": "请输入有效的邮箱地址。",

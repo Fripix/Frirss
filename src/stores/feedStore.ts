@@ -926,6 +926,10 @@ export interface FeedState {
   // Le dernier chargement de la vue a échoué sans liste de secours : la liste
   // vide n'est pas un « tout est lu », elle le dit (`listBodyState`).
   listFailed: boolean;
+  // FreshRSS a refusé le dernier chargement (401 de LUI, pas de FriRSS) : le
+  // mot de passe d'API a sans doute changé. La liste vide le dit, et une liste
+  // hors ligne affichée à la place n'empêche pas de le dire.
+  serverRefused: boolean;
   // True while the initial subscriptions load is in flight — drives the thin
   // top progress bar so the user sees the app is revalidating (esp. after a
   // service-worker update reload, when every in-memory cache is cold).
@@ -1545,6 +1549,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   syncing: false,
   feedErrors: {}, // { [feedId]: timestamp } — tracks feeds that errored on load
   listFailed: false,
+  serverRefused: false,
 
   setFilter: (filter) => {
     closeSearch(set);
@@ -2294,17 +2299,22 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             setZeroFloor(selectedFeed.id, false); // fully loaded but some unread → drop the floor
           }
         }
-        return { articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts };
+        return { articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts, serverRefused: false };
       });
     } catch (err) {
       if (!sameView()) return;
+      // FreshRSS a refusé (401 de lui, pas de notre middleware) : le mot de
+      // passe d'API a sans doute changé (campagne 1.11.2, m3).
+      const refused = (err as { response?: { status?: number } })?.response?.status === 401 && !isBackendAuthFailure(err);
       // Offline fallback: serve the persisted list so reading still works.
       const served = await offlineList(viewAddress(selectedFeed, filter));
       if (!sameView()) return;
       if (served) {
         memSet(key, { articles: served.articles, continuation: served.continuation });
         if (served.rebuilt) rebuiltViews.add(key);
-        set({ articles: served.articles, continuation: served.continuation, loading: false, revalidating: false });
+        // La liste gardée masquerait le refus : il se dit une fois.
+        if (refused && !get().serverRefused) void pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
+        set({ articles: served.articles, continuation: served.continuation, loading: false, revalidating: false, serverRefused: refused });
         return;
       }
       console.error('[FriRSS] loadArticles error:', err);
@@ -2312,6 +2322,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         loading: false,
         revalidating: false,
         listFailed: true,
+        serverRefused: refused,
         feedErrors: selectedFeed
           ? { ...state.feedErrors, [selectedFeed.id]: Date.now() }
           : state.feedErrors,
@@ -2738,7 +2749,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // pagination locale des résultats à celle, périmée, du flux brut.
     // `listFailed: false` : l'échec de la vue nue ne dit rien de la recherche,
     // et son « Réessayer » ne recharge pas la vue pendant qu'une recherche est ouverte.
-    set({ randomView: false, searchQuery: trimmed, newInView: 0, searchVisible: PAGE_SIZE, loading: false, continuation: null, listFailed: false });
+    set({ randomView: false, searchQuery: trimmed, newInView: 0, searchVisible: PAGE_SIZE, loading: false, continuation: null, listFailed: false, serverRefused: false });
 
     // Hors ligne : aucun balayage possible. On filtre ce qu'on détient — la
     // liste en mémoire et la liste rangée pour cette vue — et la barre d'état
@@ -3935,6 +3946,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             newInView: 0,
             // … et plus d'échec à afficher, même si elle revient vide.
             listFailed: false,
+            serverRefused: false,
           };
         });
       } catch { /* ignore */ } finally {
@@ -4289,6 +4301,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       specialUnread: { starred: 0, readLater: 0 },
       feedErrors: {},
       listFailed: false,
+      // Le refus venait du serveur quitté.
+      serverRefused: false,
       // A refresh in flight belongs to the server we are leaving; its loop
       // abandons itself. Clear its state here so the banner doesn't stay
       // pinned on the new server and the re-entrancy guard doesn't wedge the
@@ -4617,7 +4631,9 @@ async function drawRandomList(): Promise<void> {
       showRandomView(false);
       return;
     }
-    useFeedStore.setState({ loading: false, revalidating: false, listFailed: true });
+    // Le refus se dit d'après CETTE réponse : un 500 n'est pas un mot de passe refusé.
+    const refused = status === 401 && !isBackendAuthFailure(err);
+    useFeedStore.setState({ loading: false, revalidating: false, listFailed: true, serverRefused: refused });
   }
 }
 

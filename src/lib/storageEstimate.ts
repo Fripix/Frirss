@@ -7,6 +7,10 @@ export const IMAGE_CACHE_NAME = 'frirss-images';
  *  the name is repeated as a literal in vite.config.js (serialized plugin). */
 export const PREPARED_IMAGE_CACHE_NAME = 'frirss-offline-images';
 
+/** Icônes des flux confirmées par le serveur, gardées par le service worker
+ *  (repris en toutes lettres dans vite.config.js). */
+export const FEED_ICON_CACHE_NAME = 'frirss-feed-icons';
+
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
@@ -41,11 +45,15 @@ export function formatBytes(
   return `${mb.toLocaleString(locale)} ${units.mb}`;
 }
 
-/** Drop every cached image, prepared or kept on display (the user-facing
- *  "empty the images" action). */
+/** Drop every cached image, prepared or kept on display, and the feed icons
+ *  (the user-facing "empty the images" action; the server keeps the icons). */
 export async function clearImageCache(): Promise<void> {
   try {
     if (typeof caches === 'undefined') return;
-    await Promise.all([caches.delete(IMAGE_CACHE_NAME), caches.delete(PREPARED_IMAGE_CACHE_NAME)]);
+    await Promise.all([
+      caches.delete(IMAGE_CACHE_NAME),
+      caches.delete(PREPARED_IMAGE_CACHE_NAME),
+      caches.delete(FEED_ICON_CACHE_NAME),
+    ]);
   } catch { /* ignore */ }
 }

@@ -169,6 +169,8 @@
     "morePagesAction": "Carregar mais",
     "loadFailed": "Não foi possível carregar os artigos",
     "loadFailedHint": "O servidor não respondeu ou recusou o pedido.",
+    "serverRefused": "O FreshRSS recusa a ligação",
+    "serverRefusedHint": "A palavra-passe da API pode ter mudado. Atualize-a em Preferências › Servidores.",
     "loadFailedAction": "Tentar novamente"
   },
   "readingPane": {
@@ -717,6 +719,7 @@
     "errorUsernameShort": "O nome de utilizador deve ter pelo menos 3 caracteres.",
     "errorRegistrationClosed": "O registo está fechado nesta instância.",
     "errorUsernameTaken": "Este nome de utilizador já está em uso.",
+    "notRemembered": "Este navegador já não tem espaço para manter a sessão: terá de iniciar sessão de novo depois de recarregar.",
     "errorPasswordShort": "A palavra-passe deve ter pelo menos 6 caracteres.",
     "errorPasswordMismatch": "As palavras-passe não coincidem.",
     "errorEmailInvalid": "Introduza um endereço de e-mail válido.",

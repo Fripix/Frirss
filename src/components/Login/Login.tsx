@@ -1,6 +1,8 @@
 import { useState, useEffect, type ReactNode, type FormEvent, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/authStore';
+import { useUiStore } from '../../stores/uiStore';
+import Toaster from '../Toaster';
 import {
   getAuthStatus,
   loginUser,
@@ -61,10 +63,16 @@ export default function Login({ oidcError }: LoginProps) {
   const backendToken = useAuthStore((s) => s.backendToken);
   const [step, setStep] = useState<'auth' | 'server'>(backendToken ? 'server' : 'auth');
 
-  if (step === 'server' || backendToken) {
-    return <ServerStep />;
-  }
-  return <AuthStep onSuccess={() => setStep('server')} oidcError={oidcError} />;
+  // Ses propres messages : les dispositions de l'application, qui montent les
+  // leurs, ne sont pas encore là (« la connexion ne tiendra pas », m2).
+  return (
+    <>
+      {step === 'server' || backendToken
+        ? <ServerStep />
+        : <AuthStep onSuccess={() => setStep('server')} oidcError={oidcError} />}
+      <Toaster />
+    </>
+  );
 }
 
 interface AuthStepProps {
@@ -149,7 +157,12 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
       } else {
         data = await loginUser(username, password);
       }
-      setBackendAuth(data.token, data.user);
+      // Stockage du navigateur plein : on entre quand même, mais un
+      // rechargement déconnectera. Le dire, plutôt qu'une déconnexion muette
+      // (campagne 1.11.2, m2).
+      if (!setBackendAuth(data.token, data.user)) {
+        useUiStore.getState().pushToast(t('login.notRemembered'), { tone: 'error' });
+      }
       onSuccess();
     } catch (err) {
       const code = (err as { response?: { status?: number } }).response?.status;
@@ -361,6 +374,8 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
             onChange={setPassword}
             required
             maxLength={isRegister ? 1024 : undefined}
+            // À l'inscription, le trousseau propose d'en créer un fort.
+            autoComplete={isRegister ? 'new-password' : undefined}
           />
 
           {isRegister && (
@@ -371,6 +386,7 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
               value={confirmPassword}
               onChange={setConfirmPassword}
               required
+              autoComplete="new-password"
             />
           )}
 
@@ -728,7 +744,7 @@ function InputField({ id, label, type = 'text', value, onChange, placeholder, re
           onChange={(e) => onChange(e.target.value)}
           required={required}
           autoFocus={autoFocus}
-          autoComplete={isPassword ? 'current-password' : autoComplete}
+          autoComplete={autoComplete ?? (isPassword ? 'current-password' : undefined)}
           {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
           className={`w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 transition-all ${isPassword ? 'pr-11' : ''}`}
           style={{

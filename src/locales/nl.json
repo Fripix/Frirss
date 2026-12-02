@@ -169,6 +169,8 @@
     "morePagesAction": "Meer laden",
     "loadFailed": "Artikelen konden niet worden geladen",
     "loadFailedHint": "De server antwoordde niet of weigerde het verzoek.",
+    "serverRefused": "FreshRSS weigert de verbinding",
+    "serverRefusedHint": "Het API-wachtwoord is misschien gewijzigd. Werk het bij in Voorkeuren › Servers.",
     "loadFailedAction": "Opnieuw proberen"
   },
   "readingPane": {
@@ -717,6 +719,7 @@
     "errorUsernameShort": "De gebruikersnaam moet minstens 3 tekens lang zijn.",
     "errorRegistrationClosed": "Registreren is gesloten op deze instantie.",
     "errorUsernameTaken": "Deze gebruikersnaam is al in gebruik.",
+    "notRemembered": "Deze browser heeft geen ruimte meer om je ingelogd te houden: na herladen moet je opnieuw inloggen.",
     "errorPasswordShort": "Het wachtwoord moet minstens 6 tekens bevatten.",
     "errorPasswordMismatch": "De wachtwoorden komen niet overeen.",
     "errorEmailInvalid": "Voer een geldig e-mailadres in.",

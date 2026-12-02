@@ -291,6 +291,16 @@ Animation de connexion configurable (aucune / portail / scanline).
 - **Voir le mot de passe** (1.4.5) : la bascule vit dans le composant partagé
   `InputField`, donc les quatre champs de mot de passe de l'écran l'ont d'un
   coup. `aria-pressed` porte l'état.
+- **Ce que le trousseau comprend** (1.11.2, campagne m10) : à l'inscription,
+  le mot de passe et sa confirmation sont `autocomplete="new-password"` (le
+  trousseau propose d'en créer un fort) ; à la connexion,
+  `current-password`. Le mot de passe d'API de FreshRSS reste
+  `current-password` : il existe déjà, dans FreshRSS.
+- **Stockage du navigateur plein à la connexion** (1.11.2, campagne m2) : on
+  entre quand même, et un message (`login.notRemembered`) dit qu'un
+  rechargement déconnectera ; avant, la déconnexion au rechargement était
+  muette. `setBackendAuth` rend faux quand le jeton n'a pas pu être gardé.
+  Test : `Login.fields.test.tsx`.
 - **Copie** (1.4.5) : en mode connexion, le sous-titre disait « Connexion »
   entre « Bienvenue sur FriRSS » et le bouton « Se connecter » — trois fois la
   même chose, dont deux inutiles. Il dit maintenant ce que l'application EST
@@ -498,32 +508,66 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   connexion), par `fetchUpstream` (garde anti-SSRF à chaque saut, réécritures
   internes), seulement sur le serveur FreshRSS du compte
   (`targetBelongsToServer`, segments `..` refusés), six demandes à la fois
-  pour toute l'instance, une seule par adresse. Il la garde dans la table
-  `favicons` (hors sauvegarde : un cache), **telle que FreshRSS la sert**,
-  jamais redessinée, 1 Mo au plus, et seulement si c'est une image ; sinon
-  404, et le navigateur essaie l'adresse de FreshRSS directement, puis la
-  pastille-lettre. **Revérification par le serveur** : passé une semaine,
-  l'icône est rendue tout de suite puis redemandée à FreshRSS en arrière-plan ;
-  un échec garde l'ancienne et repousse l'essai d'une semaine. C'est ce qui
+  pour toute l'instance et quatre au plus pour un même hôte (un serveur muet
+  laisse de la place aux autres), une seule par adresse, 15 s au plus
+  en-têtes et corps compris. Le fragment d'une adresse (`#…`) est
+  ignoré. Il la garde dans la table `favicons` (hors sauvegarde : un cache),
+  **telle que FreshRSS la sert**, jamais redessinée, 1 Mo au plus, et
+  seulement si c'est une image. Sinon, **404 si FreshRSS n'a pas d'icône**
+  à cette adresse (404, pas une image, trop grosse : l'appareil n'y revient
+  pas de la session), **503 si c'est une panne** (FreshRSS injoignable, en
+  panne, derrière une authentification frontale, délai dépassé, ou écriture
+  refusée par la base : l'appareil redemande passé 30 s) ; dans les deux cas
+  le navigateur essaie l'adresse de FreshRSS directement, puis la
+  pastille-lettre. **Un échec est retenu dix minutes**, sans nouvelle demande
+  d'ici là : pour tout le serveur déclaré (son adresse complète, chemin
+  compris : un autre compte qui déclare un autre chemin du même hôte n'y
+  touche pas) s'il est injoignable, en panne (5xx) ou derrière une
+  authentification frontale (401, 403, 407, 429), ou après **trois délais
+  dépassés de suite** ; pour cette adresse seule si l'icône manque, ou si
+  elle seule a dépassé le délai (FreshRSS va chercher chez le site une icône
+  qu'il n'a pas encore, et un site lent ne fait pas de FreshRSS un serveur
+  muet). **Icône provisoire** : une icône neuve,
+  ou qui vient de changer, est relue une heure plus tard et n'est confirmée
+  que si cette seconde lecture rend la même (colonne `settled`). C'est ce qui
   remplace le globe que FreshRSS sert pour une icône qu'il n'a pas encore
-  (REG-256). **Ménage** : au plus une fois par jour, au passage d'une demande,
-  les icônes que personne n'a demandées depuis 30 jours partent, puis les
-  moins récemment demandées au-delà de 20 000 (REG-297). La route a son
-  propre plafond par compte (3000 par minute) : les icônes ne prennent rien au
-  quota du proxy (`FRIRSS_PROXY_RATE_LIMIT`) (REG-300). Réponse :
-  `Cache-Control: private, max-age=1209600` (deux semaines), ETag (304 au navigateur qui l'a
-  déjà), `Content-Security-Policy: default-src 'none'; sandbox` (une icône
-  SVG n'exécute rien). **Dans le navigateur**, rien n'est écrit dans le
-  `localStorage` : le service worker garde les réponses deux semaines (route
-  `frirss-feed-icons`, `CacheFirst`, `vite.config.js`), parce que Safari ne
-  garde pas une réponse demandée avec `Authorization` et redemandait toutes
-  les icônes à chaque ouverture ; Chrome les garde aussi dans son cache
-  ordinaire. Deux semaines plutôt qu'une : à l'échéance, chaque appareil
-  retélécharge ses icônes (Safari en entier, environ 11 Mo à 1000 flux) ; le
-  serveur revérifie chaque semaine, une icône changée arrive donc aux appareils
-  en deux semaines au plus. Une icône déjà reçue dans la session s'affiche au premier rendu,
-  une seule demande par adresse même si plusieurs endroits la montrent ; en
-  attendant la réponse, sa place reste vide à sa taille (une pastille-lettre y
+  (REG-256). **Revérification par le serveur** : une icône confirmée est
+  redemandée à FreshRSS passé une semaine, en arrière-plan, l'ancienne rendue
+  tout de suite ; un échec garde l'ancienne et repousse l'essai.
+  **Place bornée, à chaque écriture** : 64 Mo et 20 000 icônes au plus ;
+  au-delà, les moins récemment demandées partent aussitôt (avant, le plafond
+  ne comptait que les lignes, une fois par jour, et un compte pouvait remplir
+  le disque). **Ménage** : au plus une fois par jour, au passage d'une
+  demande, les icônes que personne n'a demandées depuis 30 jours partent
+  (REG-297). Une écriture refusée (disque plein, volume en lecture seule)
+  n'arrête pas le serveur : l'icône n'est pas gardée, c'est tout. La route a
+  son propre plafond par compte (3000 par minute) : les icônes ne prennent
+  rien au quota du proxy (`FRIRSS_PROXY_RATE_LIMIT`) (REG-300). Réponse :
+  confirmée, `Cache-Control: private, max-age=1209600` (deux semaines) et
+  `X-FriRSS-Icon: settled` ; provisoire (neuve, changée, ou en cours de
+  revérification), `max-age=3600` et `X-FriRSS-Icon: provisional`. ETag (304
+  au navigateur qui l'a déjà), `Content-Security-Policy: default-src 'none';
+  sandbox` (une icône SVG n'exécute rien). **Dans le navigateur**, rien n'est
+  écrit dans le `localStorage` : le service worker garde deux semaines les
+  réponses confirmées seulement (route `frirss-feed-icons`, `CacheFirst`,
+  `cacheableResponse` sur l'en-tête `X-FriRSS-Icon`, `vite.config.js`), parce
+  que Safari ne garde pas une réponse demandée avec `Authorization` et
+  redemandait toutes les icônes à chaque ouverture ; Chrome les garde aussi
+  dans son cache ordinaire. « Vider les images » (Préférences › Hors ligne)
+  vide aussi ce cache ; le serveur, lui, les garde. Deux semaines plutôt
+  qu'une : à l'échéance, chaque appareil retélécharge ses icônes (Safari en
+  entier, environ 11 Mo à 1000 flux). Le globe d'un flux neuf est remplacé
+  dans l'heure si FreshRSS a la vraie icône à la relecture ; sinon le globe,
+  relu identique, est confirmé, et la vraie icône arrive comme une icône
+  changée : aux appareils en trois semaines au plus (une semaine pour le
+  serveur, deux pour l'appareil). Une
+  icône déjà reçue dans la session s'affiche au premier rendu, une seule
+  demande par adresse même si plusieurs endroits la montrent, **quatre
+  demandes à la fois au plus** (en HTTP/1.1, le navigateur n'ouvre que six
+  connexions : il en reste pour « marquer lu ») ; une panne (réseau, 503 ou
+  autre erreur) est réessayée au prochain affichage passé 30 s, un 404 vaut
+  pour la session. En attendant la réponse, sa place reste vide à sa
+  taille (une pastille-lettre y
   clignoterait à chaque rechargement). Mesuré à 1000 flux (2026-12-01) :
   premier chargement, 1050 icônes affichées en 3 s, 1000 demandes à FreshRSS ;
   second navigateur (Safari), aucune demande à FreshRSS ; rechargement, aucune
@@ -537,7 +581,9 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   (`frirss_favicon:*`, `frirss_faviconChecked`, `frirss_faviconSize`) sont
   retirées au démarrage (`forgetLegacyFavicons`, `src/main.tsx`). Tests :
   `server/test/favicons.test.ts`, `FeedFavicon.test.tsx`,
-  `feedIcons.test.ts`, `localStore.test.ts`.
+  `feedIcons.test.ts`, `localStore.test.ts`, `storageEstimate.test.ts`. La
+  pastille-lettre et la place vide sont muettes pour le lecteur d'écran
+  (`aria-hidden`) : le nom du flux est toujours écrit à côté.
 - **Stockage du navigateur plein ou refusé** (1.11.2, issue #37) : aucune
   écriture dans le `localStorage` ne peut faire tomber l'application. Elles
   passent toutes par `writeLocal` (`src/lib/localStore.ts`), qui ne lève
@@ -1292,7 +1338,9 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   l'attribut coupait j/k, `s`, `t` tant qu'il restait ouvert). En plus,
   `sanitizeHtml` / `sanitizeArticleBody` retirent l'attribut
   (`FORBID_ATTR`, `src/utils/sanitizeHtml.ts`) et `sanitizeExtracted` refuse
-  déjà tous les `data-*`. Les six : menu
+  déjà tous les `data-*`. Même retrait pour `data-tip`, le texte de la bulle
+  d'aide de l'app (`HoverTip`) : un article y affichait le sien, comme s'il
+  venait de FriRSS (1.11.2, campagne m9). Les six : menu
   contextuel d'article sur ordinateur (`ArticleContextMenu`, volontairement
   sans `role`), menu d'un flux (`FeedContextMenu`, ses deux états de menu ; le troisième, la confirmation du désabonnement, est un `ConfirmDialog`), sélecteur
   de catégorie (`SavedCategoryPicker`), `Popover` (« Traduire en… »,
@@ -1570,7 +1618,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     s'éclaircit avec elle) et **résiste** vers le haut ; tirée de plus d'un
     quart de sa hauteur, ou lancée d'un coup vif, elle se ferme, à la vitesse
     du doigt (160 à 250 ms). Pas quand son contenu a défilé : le geste est
-    alors à lui.
+    alors à lui. Le contenu, c'est **tout bloc qui défile sous le doigt**, de
+    lui jusqu'à la feuille comprise : une liste de la feuille (les 28 langues
+    de « Traduire en… », `max-h-[40vh]`) ou la feuille elle-même en paysage.
+    Défilé, il garde le geste ; en tête, il défile vers le haut et laisse la
+    feuille suivre le doigt vers le bas ; arrivé en bas, il rebondit sans que
+    la feuille bouge. Les bêtas de la 1.11.2 ne regardaient que la feuille :
+    une liste intérieure ne défilait plus au doigt (campagne 1.11.2, R1 ;
+    `BottomSheet.test.tsx` › une liste qui défile dans la feuille).
 - **Un message s'efface au lieu de disparaître** (1.11.2). Un message du bas de
   l'écran (toast) arrivait en glissant et partait d'un coup, quelle que soit la
   cause : délai écoulé, croix, action. Même procédé que la feuille du bas : au
@@ -1580,6 +1635,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   `position: fixed`, `animation: none` pour ne pas rejouer l'entrée) — **hors de
   la région `aria-live`**, où une copie serait relue — avec `inert` et
   `aria-hidden`. Rien sous mouvement réduit ni là où `Element.animate` manque.
+  Pas de copie pour un message **encore dans le magasin** : chaque disposition
+  (téléphone, tablette, bureau) monte son propre `<Toaster/>`, et une rotation
+  démontait l'ancien pendant que le nouveau montrait le même message (deux
+  messages ~170 ms, campagne 1.11.2, m6).
 - **La grâce de la boîte de confirmation se voit** (1.11.2). Pendant les 350 ms
   où la validation refuse de répondre (`CONFIRM_GRACE_MS`, garde contre le
   double-clic de l'issue #17), le bouton ne disait rien : on tapait, rien ne se
@@ -1932,7 +1991,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     changement de serveur) fait rendre l'état **`failed`** :
     `emptyState.loadFailed` + bouton « Réessayer » qui relance
     `loadArticles`. Des lignes déjà affichées (cache) gardent la priorité.
-    Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`.
+    **FreshRSS refuse le mot de passe d'API** (1.11.2, campagne m3) : un 401
+    de FreshRSS (pas un 401 de FriRSS, `isBackendAuthFailure`) lève aussi
+    `feedStore.serverRefused`, et l'état vide dit `emptyState.serverRefused`
+    avec où changer le mot de passe (Préférences › Serveurs). Une liste hors
+    ligne affichée à la place n'empêche pas de le dire : un message, une
+    fois. Retombé au premier chargement réussi.
+    Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`,
+    `ArticleList.serverRefused.test.tsx`.
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
     (2026-09-02).** Trois manières dont il pouvait cliquer pour rien, sans un
     mot :
@@ -3250,7 +3316,7 @@ Cliquer une catégorie affiche les articles de tous ses flux.
 
 ## Volet de lecture
 
-Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (M5 de la campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle, étiquettes en pastilles, corps HTML
+Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sans auteur donné par FreshRSS, l'en-tête prend celui de l'article complet affiché (`byline` de Readability, qui le retire du corps ; blancs réduits, 80 caractères au plus ; `src/lib/articleAuthor.ts`, 1.11.2, campagne m11 : sur worksinprogress.co, « Words by » restait seul). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (M5 de la campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle, étiquettes en pastilles, corps HTML
 **assaini**, liens en accent — chaque lien du corps s'ouvre dans un **nouvel
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
@@ -3511,7 +3577,9 @@ libellés disaient « plein écran » jusqu'en 1.8.0) au double-clic. Contenu bi
   **Le geste lit la vitesse du doigt** (1.11.2, `src/lib/swipeGesture.ts`,
   partagé avec le tiroir et la feuille du bas) :
   - **validé** par la distance (20 % de la largeur, comme avant) **ou** par un
-    coup vif d'au moins 24 px (0,4 px/ms, mesuré sur les 100 dernières ms) ;
+    coup vif de 24 px au moins, comptés une fois le sens du geste décidé
+    (environ 36 à 44 px de course du doigt en tout ; 0,4 px/ms, mesuré sur
+    les 100 dernières ms) ;
     **annulé** si le doigt repart en sens inverse avant de se lever ;
   - **le relâcher dure le temps de finir la course à cette vitesse**, entre 160
     et 300 ms (280 pour un retour), au lieu de 300 ms fixes ; le verrou du geste
@@ -6968,6 +7036,10 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   Écrit une première fois sans elle.
 
 - **Où** : `src/components/Sidebar/AddFeedDialog.tsx`, `feedStore` (`addFeed`, `renameFeed`, `removeFeed`)
+- **Une erreur d'« Ajouter un flux » parle de l'adresse essayée** (1.11.2,
+  campagne m5) : taper une autre adresse l'efface ; changer le titre ou la
+  catégorie la laisse. Elle restait affichée sous le motif suivant (doublon,
+  adresse invalide). `AddFeedDialog.checks.test.tsx`.
 - **Renommer un flux renomme aussi sa source sur les cartes** (troisième
   round 1.9.0, `feedStore.renameFeed.test.ts`) : la barre latérale et le titre
   de la vue suivaient, mais les cartes déjà chargées, l'article ouvert et les

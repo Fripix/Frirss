@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { formatBytes, clearImageCache, IMAGE_CACHE_NAME, PREPARED_IMAGE_CACHE_NAME } from './storageEstimate';
+import { formatBytes, clearImageCache, IMAGE_CACHE_NAME, PREPARED_IMAGE_CACHE_NAME, FEED_ICON_CACHE_NAME } from './storageEstimate';
 
 describe('formatBytes', () => {
   it('renders megabytes below a gigabyte', () => {
@@ -38,5 +40,19 @@ describe('clearImageCache', () => {
     expect(del).toHaveBeenCalledWith(IMAGE_CACHE_NAME);
     expect(del).toHaveBeenCalledWith(PREPARED_IMAGE_CACHE_NAME);
     expect(PREPARED_IMAGE_CACHE_NAME).not.toBe(IMAGE_CACHE_NAME);
+  });
+
+  // Campagne 1.11.2, m1 : les icônes des flux restaient. Le serveur les garde
+  // toutes ; l'appareil les redemande au besoin.
+  it('vide aussi le cache des icônes des flux', async () => {
+    const del = vi.fn(async () => true);
+    vi.stubGlobal('caches', { delete: del });
+    await clearImageCache();
+    expect(del).toHaveBeenCalledWith(FEED_ICON_CACHE_NAME);
+  });
+
+  it('le nom est celui de la route du service worker', () => {
+    const config = fs.readFileSync(path.resolve(__dirname, '../../vite.config.js'), 'utf8');
+    expect(config).toContain(`cacheName: '${FEED_ICON_CACHE_NAME}'`);
   });
 });

@@ -69,7 +69,25 @@ la release publiée.
   le compte une minute. Le serveur FriRSS les garde maintenant pour tous les
   appareils, les revérifie lui-même chaque semaine et retire celles qui ne
   servent plus ; le navigateur n'en garde plus rien dans son stockage.
-  Vérifié jusqu'à 1000 flux.
+  Vérifié jusqu'à 1000 flux. La place qu'elles prennent sur le serveur est
+  bornée (64 Mo), et le globe de FreshRSS d'un flux neuf est en général
+  remplacé dans l'heure. « Vider les images » vide aussi les icônes de l'appareil.
+- **Mot de passe d'API de FreshRSS changé** : la liste disait seulement «
+  Impossible de charger les articles ». Elle dit maintenant que FreshRSS
+  refuse la connexion, et où changer le mot de passe, même quand une liste
+  hors ligne s'affiche à la place.
+- **Stockage du navigateur plein à la connexion** : un message dit maintenant
+  que la connexion ne tiendra pas après un rechargement.
+- **Inscription** : le trousseau propose de créer un mot de passe fort.
+- **« Ajouter un flux »** : l'erreur d'une adresse refusée s'efface quand on
+  en tape une autre.
+- **Auteur de l'article complet** : sur certains sites, « Words by » restait
+  seul ; sans auteur donné par FreshRSS, l'en-tête montre celui de l'article.
+- **Lecteur d'écran** : la lettre de la pastille d'un flux sans icône n'est
+  plus lue avant son nom.
+- **Bulle d'aide** : un article ne peut plus y afficher son propre texte.
+- **Connexion lente (HTTP/1.1)** : sur un nouvel appareil avec beaucoup de
+  flux, les icônes ne retardent plus « marquer lu ».
 - **Survol resté « collé » après un toucher** (téléphone, tablette) : la ligne
   dont on venait de toucher le ✓ gardait la teinte du survol, presque celle de
   l'article ouvert ; la carte de grille restait soulevée ; sur une tablette en

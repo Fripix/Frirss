@@ -120,7 +120,9 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
               id={`${fieldId}-url`}
               type="url"
               value={feedUrl}
-              onChange={(e) => setFeedUrl(e.target.value)}
+              // Une erreur parle de l'adresse essayée : une autre adresse
+              // l'efface (campagne 1.11.2, m5).
+              onChange={(e) => { setFeedUrl(e.target.value); setError(''); }}
               placeholder={t('addFeed.urlPlaceholder')}
               required
               autoFocus

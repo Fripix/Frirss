@@ -41,11 +41,13 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${hex(0)}${hex(8)}${hex(4)}`;
 }
 
+/** Muette pour le lecteur d'écran : le nom du flux est toujours écrit à côté. */
 export function LetterAvatar({ title, size = 14 }: { title?: string; size?: number }) {
   const letter = sourceInitial(title ?? '');
   const color = getLetterAvatarColor(title || '');
   return (
     <div
+      aria-hidden="true"
       className="rounded flex-shrink-0 flex items-center justify-center font-bold leading-none"
       style={{
         width: size,
@@ -89,7 +91,7 @@ export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: s
   if (shown === 'letter' || !iconUrl) return <LetterAvatar title={title} size={size} />;
   // En attendant le serveur : la place de l'icône, vide. Une pastille-lettre
   // ici clignoterait à chaque rechargement, le temps de lire le cache.
-  if (shown === 'pending') return <div className="flex-shrink-0" style={{ width: size, height: size }} />;
+  if (shown === 'pending') return <div aria-hidden="true" className="flex-shrink-0" style={{ width: size, height: size }} />;
 
   return (
     <img

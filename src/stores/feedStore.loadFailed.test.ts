@@ -116,3 +116,95 @@ describe('feedStore — abonnements : échec d’un chargement parti sur un autr
     expect(useFeedStore.getState().syncing).toBe(true);
   });
 });
+
+/*
+ * Campagne 1.11.2, m3 : le mot de passe d'API de FreshRSS changé, la liste
+ * disait « Impossible de charger les articles », sans rien qui oriente vers ce
+ * mot de passe ; avec une liste hors ligne gardée, le refus passait inaperçu.
+ */
+describe('feedStore — FreshRSS refuse le mot de passe d’API', () => {
+  const refused = (body: unknown = 'Unauthorized!') => Object.assign(new Error('401'), { response: { status: 401, data: body } });
+
+  it('un 401 de FreshRSS : la vue a échoué, et c’est un refus du serveur', async () => {
+    vi.mocked(api.getStreamContents).mockRejectedValue(refused());
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().listFailed).toBe(true);
+    expect(useFeedStore.getState().serverRefused).toBe(true);
+  });
+
+  it('une coupure réseau n’est pas un refus', async () => {
+    vi.mocked(api.getStreamContents).mockRejectedValue(new Error('Network Error'));
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+
+  it('un 401 de FriRSS (session expirée) n’est pas un refus de FreshRSS', async () => {
+    vi.mocked(api.getStreamContents).mockRejectedValue(refused({ error: 'Session expired' }));
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+
+  it('une erreur 500 de FreshRSS n’est pas un refus du mot de passe', async () => {
+    vi.mocked(api.getStreamContents).mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500, data: '' } }));
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+
+  it('retombe au chargement suivant, réussi', async () => {
+    vi.mocked(api.getStreamContents).mockRejectedValueOnce(refused());
+    await useFeedStore.getState().loadArticles();
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null });
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+
+  it('avec une liste hors ligne gardée : elle s’affiche, et le refus se dit quand même', async () => {
+    const { listGet } = await import('../lib/offlineStore');
+    const { useUiStore } = await import('./uiStore');
+    useUiStore.setState({ toasts: [] });
+    const article = { id: 'tag:x/1', title: 'Gardé', read: false, starred: false, published: 1, crawled: 1, feedId: feed.id, categories: [] };
+    vi.mocked(listGet).mockResolvedValue({ articles: [article], continuation: null, cachedAt: Date.now() } as never);
+    useFeedStore.setState({ filter: 'all', serverRefused: false });
+    vi.mocked(api.getStreamContents).mockRejectedValue(refused());
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().articles.length).toBeGreaterThan(0);
+    expect(useFeedStore.getState().serverRefused).toBe(true);
+    await vi.waitFor(() => expect(useUiStore.getState().toasts.map((t) => t.message)).toContain('emptyState.serverRefusedHint'));
+    // Un seul message, même si la vue se recharge.
+    await useFeedStore.getState().loadArticles();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(useUiStore.getState().toasts.filter((t) => t.message === 'emptyState.serverRefusedHint')).toHaveLength(1);
+  });
+});
+
+// Relecture du correctif m3 : le refus d'un serveur restait affiché après le
+// passage à un autre, et une autre panne y passait pour un refus.
+describe('feedStore — le refus ne survit pas à sa situation', () => {
+  const refused = () => Object.assign(new Error('401'), { response: { status: 401, data: 'Unauthorized!' } });
+
+  it('changement de serveur : plus de refus', async () => {
+    vi.mocked(api.getStreamContents).mockRejectedValue(refused());
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().serverRefused).toBe(true);
+    vi.mocked(api.getSubscriptionList).mockResolvedValue([] as never);
+    vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+    useFeedStore.getState().resetAndReload();
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+
+  it('relecture silencieuse réussie : plus de refus', async () => {
+    useFeedStore.setState({ serverRefused: true, listFailed: true });
+    vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null });
+    await useFeedStore.getState().silentRefresh();
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+
+  it('une recherche repart sans refus', async () => {
+    useFeedStore.setState({ serverRefused: true });
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null });
+    vi.mocked(api.fetchStreamPage).mockResolvedValue({ items: [], continuation: null } as never);
+    await useFeedStore.getState().search('zzz');
+    expect(useFeedStore.getState().serverRefused).toBe(false);
+  });
+});

@@ -90,15 +90,21 @@ function ToastRow({ toast }: { toast: Toast }) {
 
   // Au démontage, la mesure se prend tant que le message est encore en place ;
   // la copie n'est posée qu'une fois le retrait confirmé (le mode strict rejoue
-  // ce nettoyage sans rien retirer).
+  // ce nettoyage sans rien retirer). Un message encore dans le magasin n'est
+  // pas retiré : c'est la disposition qui change (rotation, fenêtre
+  // redimensionnée), et le `<Toaster/>` de la nouvelle le montre déjà.
+  const id = toast.id;
   useLayoutEffect(() => {
     const row = rowRef.current;
     return () => {
       if (!row) return;
       const rect = row.getBoundingClientRect();
-      queueMicrotask(() => { if (!row.isConnected) leave(row, rect); });
+      queueMicrotask(() => {
+        if (row.isConnected || useUiStore.getState().toasts.some((t) => t.id === id)) return;
+        leave(row, rect);
+      });
     };
-  }, []);
+  }, [id]);
 
   useEffect(() => {
     if (working || held) return;

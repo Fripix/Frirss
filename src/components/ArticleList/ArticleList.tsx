@@ -150,6 +150,7 @@ export default function ArticleList() {
   const showNewArticlesPill = useUiStore((s) => s.showNewArticlesPill);
   const newInView = useFeedStore((s) => s.newInView);
   const listFailed = useFeedStore((s) => s.listFailed);
+  const serverRefused = useFeedStore((s) => s.serverRefused);
   const loadNewArticles = useFeedStore((s) => s.loadNewArticles);
   const dismissNewArticles = useFeedStore((s) => s.dismissNewArticles);
   // Une recherche est en cours : le bandeau de la vue qu'elle recouvre ne doit
@@ -1492,6 +1493,7 @@ export default function ArticleList() {
             searchQuery={searchQuery}
             scoped={!!selectedFeed}
             failed={bodyState === 'failed'}
+            refused={serverRefused}
             onRetry={() => {
               // « Nouveau tirage » et « Réessayer » disparaissent sous le
               // squelette : le focus passe à la liste, comme au pied du tirage.
@@ -1885,6 +1887,8 @@ interface EmptyStateProps {
   scoped: boolean;
   /** Liste vide parce que le chargement a échoué — voir `listBodyState`. */
   failed: boolean;
+  /** FreshRSS a refusé le mot de passe d'API (401 de lui) : le dire. */
+  refused?: boolean;
   onRetry: () => void;
   /** Tirage vide : voir `drawRandomList`. */
   random?: boolean;
@@ -1897,7 +1901,7 @@ interface EmptyStateProps {
   onLoadMore: () => void;
 }
 
-function EmptyState({ filter, searchQuery, scoped, failed, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
+function EmptyState({ filter, searchQuery, scoped, failed, refused, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
   const { t } = useTranslation();
   let icon: ReactNode;
   let title: string;
@@ -1911,8 +1915,10 @@ function EmptyState({ filter, searchQuery, scoped, failed, onRetry, awaitingPage
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
       </svg>
     );
-    title = t('emptyState.loadFailed');
-    subtitle = t('emptyState.loadFailedHint');
+    // Un refus de FreshRSS (mot de passe d'API changé) dit où le régler,
+    // plutôt qu'une panne sans cause (campagne 1.11.2, m3).
+    title = t(refused ? 'emptyState.serverRefused' : 'emptyState.loadFailed');
+    subtitle = t(refused ? 'emptyState.serverRefusedHint' : 'emptyState.loadFailedHint');
   } else if (awaitingPage) {
     // État neutre : la liste n'a plus de ligne à montrer mais le flux n'est
     // pas épuisé. Il n'affirme donc RIEN — ni « tout est lu », ni « aucun

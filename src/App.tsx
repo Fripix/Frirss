@@ -223,8 +223,11 @@ export default function App() {
     }
 
     if (token) {
-      // Seed the token so the API client can authenticate, then fetch the user
-      setBackendAuth(token, null);
+      // Seed the token so the API client can authenticate, then fetch the user.
+      // Stockage plein : la session vaut pour cet onglet, le dire (m2).
+      if (!setBackendAuth(token, null)) {
+        useUiStore.getState().pushToast(i18n.t('login.notRemembered'), { tone: 'error' });
+      }
       // Une panne réseau passagère ne doit pas renvoyer à l'écran de connexion :
       // `completeOidcReturn` réessaie, et ne déconnecte que sur une vraie
       // session invalide ou après le dernier échec (qu'il annonce alors).

@@ -57,6 +57,31 @@ describe('marqueur de surface flottante', () => {
   });
 });
 
+/* Campagne 1.11.2, m9 : `data-tip` est lu par la bulle d'aide de l'app
+ * (`HoverTip`). Venu du corps d'un article, il y affichait le texte de
+ * l'article, comme s'il venait de l'application. */
+describe('bulle d’aide de l’application', () => {
+  const html = '<p data-tip="Mot de passe expiré, cliquez ici" title="Titre gardé" data-keep="1">Texte</p>';
+  it('sanitizeHtml retire `data-tip`, garde `title` et les autres data-*', () => {
+    const out = sanitizeHtml(html);
+    expect(out).not.toContain('data-tip');
+    expect(out).toContain('title="Titre gardé"');
+    expect(out).toContain('data-keep="1"');
+    expect(out).toContain('Texte');
+  });
+  it('sanitizeArticleBody le retire aussi', () => {
+    const out = sanitizeArticleBody(html, Infinity);
+    expect(out).not.toContain('data-tip');
+    expect(out).toContain('Texte');
+  });
+  it('le marqueur des surfaces flottantes reste retiré', () => {
+    expect(sanitizeHtml('<div data-floating-surface data-tip="x">a</div>')).not.toMatch(/data-(floating-surface|tip)/);
+  });
+  it('un attribut voisin n’est pas pris pour lui', () => {
+    expect(sanitizeHtml('<span data-tips="1" data-tip-id="2">a</span>')).toContain('data-tips="1"');
+  });
+});
+
 describe('sanitizeArticleBody', () => {
   // `data-a×b` : DOMPurify le garde (sa règle `data-*` admet U+00D7), le
   // parseur HTML aussi, mais `×` n'est pas un caractère de nom XML.
