@@ -1,4 +1,4 @@
-# 1.11.2 — en préparation
+# 1.11.3 — en préparation
 
 Journal des changements du cycle en cours, tenu au fil de l'eau. Il alimente les
 notes de la release GitHub et les corrections du README, puis se vide une fois
