@@ -274,6 +274,12 @@ function onOnline(): void {
 // Marquer comme modifiées ici les clés synchronisées qui ont changé de référence.
 function track(keys: readonly string[], state: unknown, prev: unknown): void {
   if (hydrating) return;
+  // Session déjà passée à un autre compte (ou fermée) et pas encore relue :
+  // ce qui change maintenant n'est pas un réglage du compte synchronisé. C'est
+  // l'effacement que déclenche le départ du compte (`onSessionLeft` : choix IA)
+  // — noté ici, il resterait en attente au nom du compte parti et lui serait
+  // renvoyé à sa prochaine connexion, ou partirait sous le jeton du suivant.
+  if (started && currentOwner() !== owner) return;
   const s = state as Record<string, unknown>;
   const p = prev as Record<string, unknown>;
   let touched = false;

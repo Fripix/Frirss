@@ -430,6 +430,23 @@ describe('prefsSync — clés modifiées seulement', () => {
   // Retour OIDC : le jeton de B est posé par-dessus celui de A, encore
   // stocké, sans passer par la déconnexion (donc sans `stopSync`). Les clés
   // sales de A ne doivent ni s'appliquer ni partir sur le compte de B.
+  // Un autre compte qui prend la session dans une page déjà synchronisée
+  // (aucun chemin ne le fait aujourd'hui : le retour OIDC recharge la page) :
+  // l'effacement des choix IA (`onSessionLeft`) ne doit être ni envoyé au
+  // compte suivant, ni gardé en attente au nom du compte parti.
+  it('the AI choices wiped when another account takes over a synced page are neither pushed nor kept pending', async () => {
+    const serverA = fakeServer({ viewMode: 'normal', aiAutoSummary: true, aiAutoSummaryConfirmed: true });
+    await hydratePrefs();
+    expect(useUiStore.getState().aiAutoSummary).toBe(true);
+    save.mockClear();
+    signIn(2);
+    expect(useUiStore.getState().aiAutoSummary).toBe(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(save).not.toHaveBeenCalled();
+    expect(localStorage.getItem('frirss_prefsDirty') ?? '').not.toContain('aiAutoSummary');
+    expect(serverA.aiAutoSummary).toBe(true);
+  });
+
   it('dirty keys of another account are never applied nor pushed', async () => {
     fakeServer({ viewMode: 'normal' });
     await hydratePrefs();
