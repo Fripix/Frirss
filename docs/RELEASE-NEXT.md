@@ -15,3 +15,15 @@ la release publiée.
 > Pour la 1.4.12, le menu du clic droit passé aux icônes et groupes, et le
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
+
+## Ajouté
+
+- **Toutes les étiquettes** (discussion #7) : cliquer sur le nom de la section
+  « Étiquettes » de la barre latérale ouvre une seule liste avec tous les
+  articles qui portent au moins une étiquette, comme une catégorie ouverte. La
+  flèche à gauche replie la section (avant, le nom ne faisait que replier).
+  Chaînes ajoutées : `sidebar.allLabels`, `sidebar.expandLabels`,
+  `sidebar.collapseLabels`.
+- **Icône du flux dans l'article** (issue #38) : l'en-tête de l'article ouvert
+  montre l'icône du site devant le nom du flux, comme la barre latérale et la
+  liste, sur ordinateur et sur téléphone.

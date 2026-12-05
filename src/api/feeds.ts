@@ -5,10 +5,28 @@ import { entryIdUsec, isOlderEntry } from '../lib/entryId';
 import type { Subscription, Tag, UnreadCount, GReaderItem, GReaderStream } from '../types';
 import { UNDO_PAGE, UNDO_PAGES } from '../lib/markAllRead';
 import { fromFreshrssName } from '../lib/freshrssText';
+import {
+  isAllLabelsStream, knownAllLabelsSources, decodeLabelCursors, encodeLabelCursors, mergeLabelPages, eachLimited, unionIdsNewestFirst,
+  type LabelPage,
+} from '../lib/allLabelsStream';
+import { userLabels } from '../lib/labelNames';
+import { isSavedCategory } from '../lib/savedCategories';
+import { READ_LATER_LABEL } from '../lib/viewLists';
 
 const BASE = '/api/greader.php/reader/api/0';
 /** `i=` par requête de contenus : assez court pour toute limite de corps. */
 const CONTENTS_BATCH = 100;
+
+/** Requêtes en vol à la fois pour la vue « Toutes les étiquettes ». */
+const LABEL_FANOUT = 4;
+
+/** Les étiquettes de la vue « Toutes les étiquettes », demandées à FreshRSS si le store ne les a pas encore. */
+async function allLabelsSources(): Promise<string[]> {
+  const known = knownAllLabelsSources();
+  if (known.length) return known;
+  const tags = await getTagList();
+  return userLabels(tags, [], READ_LATER_LABEL).filter((t) => !isSavedCategory(t.id)).map((t) => t.id);
+}
 
 const FEED_PRIORITIES: ReadonlySet<string> = new Set(['important', 'main', 'category', 'feed']);
 
@@ -61,6 +79,10 @@ export async function getStreamContents(
   excludeTag: string | null = null,
   { cacheOnly = false, order = 'newest' }: { cacheOnly?: boolean; order?: ArticleOrder } = {}
 ): Promise<GReaderStream | null> {
+  if (isAllLabelsStream(streamId)) {
+    return allLabelsPage(count, continuation, (source, from) =>
+      getStreamContents(source, count, from, excludeTag, { cacheOnly, order }), order);
+  }
   const params: Record<string, string | number> = { output: 'json', n: count };
   if (continuation) params.c = continuation;
   if (excludeTag) params.xt = excludeTag;
@@ -79,6 +101,32 @@ export async function getStreamContents(
     items: data.items || [],
     continuation: data.continuation || null,
   };
+}
+
+/**
+ * Une page de la vue « Toutes les étiquettes » : chaque étiquette pas encore
+ * épuisée est lue depuis son curseur, puis les pages sont fusionnées
+ * (`mergeLabelPages`). `null` si une lecture en cache seul manque : la vue
+ * attend alors la vraie réponse, comme pour un flux ordinaire.
+ */
+async function allLabelsPage(
+  count: number,
+  continuation: string | null,
+  read: (source: string, from: string | null) => Promise<GReaderStream | null>,
+  order: ArticleOrder,
+): Promise<GReaderStream | null> {
+  const sources = await allLabelsSources();
+  const cursors = decodeLabelCursors(continuation, sources);
+  const live = sources.filter((s) => cursors[s] !== '');
+  const done = sources.filter((s) => cursors[s] === '');
+  const pages = await eachLimited(live, LABEL_FANOUT, async (source): Promise<LabelPage | null> => {
+    const from = cursors[source];
+    const page = await read(source, from);
+    return page ? { source, from, items: page.items, continuation: page.continuation } : null;
+  });
+  if (pages.some((p) => p === null)) return null;
+  const merged = mergeLabelPages(pages as LabelPage[], count, order, done);
+  return { items: merged.items, continuation: merged.more ? encodeLabelCursors(merged.cursors) : null };
 }
 
 /**
@@ -141,6 +189,10 @@ export async function getStreamItemCount(
   cap = COUNT_CAP,
   opts: { excludeRead?: boolean } = {},
 ): Promise<number> {
+  if (isAllLabelsStream(streamId)) {
+    const ids = await getStreamIdsSince(streamId, { excludeRead: !!opts.excludeRead, cutoffUsec: null, max: cap });
+    return ids.length;
+  }
   const params: Record<string, string | number> = { output: 'json', s: streamId, n: cap };
   if (opts.excludeRead) params.xt = 'user/-/state/com.google/read';
   const { data } = await client.get<{ itemRefs?: { id: string }[] }>(
@@ -173,6 +225,10 @@ export async function getUnreadItemIds(
   streamId: string,
   maxPages = UNDO_PAGES,
 ): Promise<{ ids: string[]; complete: boolean }> {
+  if (isAllLabelsStream(streamId)) {
+    const parts = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => getUnreadItemIds(s, maxPages));
+    return { ids: unionIdsNewestFirst(parts.map((p) => p.ids)), complete: parts.every((p) => p.complete) };
+  }
   const ids: string[] = [];
   let continuation: string | null = null;
   for (let page = 0; page < maxPages; page++) {
@@ -236,6 +292,12 @@ export function removeStarred(itemIds: string | string[]): Promise<void> {
 
 // Mark all items in a stream as read (up to a timestamp)
 export async function markAllAsRead(streamId: string, timestampUsec: string | number | null = null): Promise<void> {
+  // Une étiquette après l'autre : un refus s'arrête au premier, comme pour un
+  // flux seul, et les suivantes restent telles quelles.
+  if (isAllLabelsStream(streamId)) {
+    for (const source of await allLabelsSources()) await markAllAsRead(source, timestampUsec);
+    return;
+  }
   return postSigned('/mark-all-as-read', () => {
     const params = new URLSearchParams();
     params.append('s', streamId);
@@ -258,6 +320,10 @@ export async function fetchStreamPage(
   count: number,
   continuation: string | null = null,
 ): Promise<GReaderStream> {
+  if (isAllLabelsStream(streamId)) {
+    const page = await allLabelsPage(count, continuation, (s, from) => fetchStreamPage(s, count, from), 'newest');
+    return page ?? { items: [], continuation: null };
+  }
   const params: Record<string, string | number> = { output: 'json', n: count };
   if (continuation) params.c = continuation;
   const { data } = await client.get<{ items?: GReaderItem[]; continuation?: string | null }>(
@@ -276,6 +342,10 @@ export async function fetchStreamPage(
  * rend les identifiants du plus récent au plus ancien.
  */
 export async function newestItemId(streamId: string, excludeTag: string | null): Promise<string | null> {
+  if (isAllLabelsStream(streamId)) {
+    const ids = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => newestItemId(s, excludeTag));
+    return unionIdsNewestFirst([ids.filter((id): id is string => id !== null)])[0] ?? null;
+  }
   const params: Record<string, string | number> = { output: 'json', n: 1, s: streamId };
   if (excludeTag) params.xt = excludeTag;
   const { data } = await client.get<{ itemRefs?: { id: string }[] }>(`${BASE}/stream/items/ids`, { params });
@@ -292,6 +362,11 @@ export async function getStreamIdsSince(
   streamId: string,
   { excludeRead, cutoffUsec, max }: { excludeRead: boolean; cutoffUsec: bigint | null; max: number },
 ): Promise<string[]> {
+  if (isAllLabelsStream(streamId)) {
+    const parts = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) =>
+      getStreamIdsSince(s, { excludeRead, cutoffUsec, max }));
+    return unionIdsNewestFirst(parts).slice(0, max);
+  }
   const ids: string[] = [];
   const seen = new Set<string>();
   let continuation: string | null = null;
@@ -339,6 +414,10 @@ export async function getItemsByIds(ids: readonly string[]): Promise<GReaderItem
  * cliqué — ce qui évite aussi de balayer tout le flux.
  */
 export async function itemIdsNewerThanEntry(streamId: string, stopAtArticleId: string): Promise<string[]> {
+  if (isAllLabelsStream(streamId)) {
+    const parts = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => itemIdsNewerThanEntry(s, stopAtArticleId));
+    return unionIdsNewestFirst(parts);
+  }
   const stop = entryIdUsec(stopAtArticleId);
   if (stop === null) return [];
   const ids: string[] = [];

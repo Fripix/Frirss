@@ -33,6 +33,7 @@ import { formatArticleDate } from '../../utils/dates';
 import { IMAGE_CACHE_NAME, PREPARED_IMAGE_CACHE_NAME } from '../../lib/storageEstimate';
 import SavedCategoryPicker from '../ArticleList/SavedCategoryPicker';
 import BottomSheet from '../BottomSheet';
+import FeedFavicon from '../FeedFavicon';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
 import { fillSwipeGhost, removeSwipeGhost, type GhostAi } from './swipeGhost';
 import { expandOnFirstSummary } from './aiPanelExpand';
@@ -1589,6 +1590,10 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
 
   const article = selectedArticle;
   // Sans auteur de FreshRSS, celui de l'article complet affiché (m11).
+  // L'icône du flux devant son nom (issue #38) : la même que dans la barre
+  // latérale et la liste, gardée par le serveur. Sans abonnement connu (flux
+  // retiré depuis), la pastille-lettre.
+  const feedIconUrl = article ? subscriptions.find((s) => s.id === article.sourceId)?.iconUrl : undefined;
   const author = displayAuthor(article?.author, extractFor === article?.id ? extractedContent?.byline : undefined, showingExtract);
   const date = formatArticleDate(article.published);
 
@@ -2101,12 +2106,15 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             <>
             <div className={`flex items-stretch gap-3 ${chipCompact ? 'mb-1.5' : 'mb-3'}`}>
               <div className="flex-1 min-w-0">
-                <div
-                  dir="auto"
-                  className="text-xs font-semibold uppercase tracking-wide truncate text-start"
-                  style={{ color: 'var(--list-source)' }}
-                >
-                  {article.source}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />
+                  <div
+                    dir="auto"
+                    className="text-xs font-semibold uppercase tracking-wide truncate text-start min-w-0"
+                    style={{ color: 'var(--list-source)' }}
+                  >
+                    {article.source}
+                  </div>
                 </div>
                 <div className="text-xs truncate mt-0.5" style={{ color: 'var(--reading-meta)' }}>
                   {/* L'auteur isolé : écrit de droite à gauche (persan, arabe),
@@ -2135,6 +2143,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           ) : (
             /* ── Desktop: single-line layout ── */
             <div className="flex items-center gap-2 mb-3">
+              <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />
               <span
                 title={article.source}
                 dir="auto"

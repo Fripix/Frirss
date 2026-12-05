@@ -3312,11 +3312,46 @@ Cliquer une catégorie affiche les articles de tous ses flux.
 
 - **Spec** : `docs/superpowers/specs/2026-08-14-category-aggregate-view-design.md`
 
+### Toutes les étiquettes
+Cliquer le **nom** de la section « Étiquettes » de la barre latérale ouvre une
+seule liste des articles qui portent au moins une étiquette (discussion #7,
+1.11.3). La flèche à gauche du nom replie la section, comme celle d'une
+catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
+« Toutes les étiquettes ».
+
+- **Où** : `src/lib/allLabelsStream.ts` (identifiant virtuel, fusion, curseurs),
+  `src/api/feeds.ts` (chaque fonction qui lit un flux le reconnaît),
+  `LabelSection` de `src/components/Sidebar/Sidebar.tsx`.
+- **Pourquoi une fusion** : l'API greader de FreshRSS n'a pas de flux « toutes
+  les étiquettes » (son type `T` ne sert qu'à son interface web). La vue lit
+  donc chaque étiquette (quatre requêtes à la fois au plus) et fusionne les
+  pages dans l'ordre de la vue, sans doublon : un article à deux étiquettes est
+  dans les deux flux. Une page coûte une requête par étiquette.
+- **Identifiant virtuel** `user/-/state/org.frirss/all-labels` : il ne part
+  jamais vers FreshRSS. Il n'a pas la forme `user/-/label/…`, qu'un nom
+  d'étiquette pourrait reproduire. `isCategoryStreamId` le compte comme une
+  vue à plusieurs sources (source affichée sur chaque ligne) ; pas de compteur
+  de non-lus dans l'en-tête de la liste, comme une étiquette.
+- **Pagination** : la continuation est composée (`frirss-labels:` + curseurs
+  encodés), un curseur par étiquette : l'identifiant du dernier article pris
+  chez elle, que FreshRSS saute à la page suivante. Une étiquette qui a une
+  suite **borne** la fusion à son dernier article lu : sa page suivante pourrait
+  contenir des articles plus récents que ceux qu'on prendrait chez les autres.
+  Une étiquette créée entre deux pages est tenue pour épuisée.
+- **Les étiquettes réunies** sont celles de la section (sans les catégories de
+  Favoris et d'« À lire plus tard ») : le store les fournit
+  (`provideAllLabelsSources`) ; avant qu'il les ait (vue rouverte au
+  démarrage), elles sont demandées à FreshRSS (`tag/list`).
+- **Marquer tout comme lu** marque chaque étiquette, une après l'autre ; le
+  retour en arrière relève les non-lus de toutes, sans doublon.
+- **Tests** : `allLabelsStream.test.ts`, `feeds.allLabels.test.ts`,
+  `LabelSection.allLabels.test.tsx`.
+
 ---
 
 ## Volet de lecture
 
-Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sans auteur donné par FreshRSS, l'en-tête prend celui de l'article complet affiché (`byline` de Readability, qui le retire du corps ; blancs réduits, 80 caractères au plus ; `src/lib/articleAuthor.ts`, 1.11.2, campagne m11 : sur worksinprogress.co, « Words by » restait seul). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (M5 de la campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle, étiquettes en pastilles, corps HTML
+Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sans auteur donné par FreshRSS, l'en-tête prend celui de l'article complet affiché (`byline` de Readability, qui le retire du corps ; blancs réduits, 80 caractères au plus ; `src/lib/articleAuthor.ts`, 1.11.2, campagne m11 : sur worksinprogress.co, « Words by » restait seul). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (M5 de la campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle et, devant elle, l'**icône du flux** (`FeedFavicon`, 14 px, la même que dans la barre latérale et la liste, pastille-lettre à défaut ; sur ordinateur et sur téléphone, issue #38, 1.11.3), étiquettes en pastilles, corps HTML
 **assaini**, liens en accent — chaque lien du corps s'ouvre dans un **nouvel
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,

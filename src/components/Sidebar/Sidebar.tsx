@@ -28,6 +28,7 @@ import {
   savedCategories, isSavedCategory, READ_LATER_PREFIX, STARRED_PREFIX,
 } from '../../lib/savedCategories';
 import FeedFavicon from '../FeedFavicon';
+import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { resolveVersionLabel } from '../../lib/version';
 import { useBackLayer } from '../../hooks/useAndroidBack';
 
@@ -532,6 +533,8 @@ export default function Sidebar() {
               labels={labels}
               selectedFeed={selectedFeed}
               selectLabel={(label) => selectView(label)}
+              allSelected={selectedFeed?.id === ALL_LABELS_STREAM}
+              onViewAll={() => selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription)}
               onArticleDrop={(article, labelId) => {
                 if (!article.labels?.includes(labelId)) {
                   toggleArticleLabel(article, labelId);
@@ -1611,9 +1614,12 @@ interface LabelSectionProps {
   selectedFeed: Subscription | null;
   selectLabel: (label: { id: string; title: string }) => void;
   onArticleDrop: (article: Article, labelId: string) => void;
+  /** Ouvre « Toutes les étiquettes » (discussion #7) : le nom de la section, comme celui d'une catégorie. */
+  onViewAll?: () => void;
+  allSelected?: boolean;
 }
 
-export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop }: LabelSectionProps) {
+export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop, onViewAll, allSelected = false }: LabelSectionProps) {
   const { t } = useTranslation();
   const collapsed = useUiStore((s) => s.labelsCollapsed);
   const setCollapsed = useUiStore((s) => s.setLabelsCollapsed);
@@ -1669,27 +1675,44 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop 
 
   return (
     <div className="mb-1">
-      {/* Section header: "ÉTIQUETTES" — same style as feed category headers */}
+      {/* Section header: "ÉTIQUETTES" — same style and behaviour as a feed
+          category header: the chevron folds the section, the name opens every
+          tagged article in one list (discussion #7). It only folded before. */}
       <div className="flex items-center">
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="flex-1 flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold tracking-widest uppercase transition-colors hover-tint"
-          data-theme="sidebar-category-text"
-          style={{ color: 'var(--sidebar-category-text)', fontSize: 'var(--fs-sidebar-category)' }}
+        <div
+          className={`flex-1 min-w-0 flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold tracking-widest uppercase transition-colors hover-tint ${allSelected ? 'sidebar-feed-active' : ''}`}
+          data-theme={allSelected ? 'sidebar-text-active' : 'sidebar-category-text'}
+          style={{
+            color: allSelected ? 'var(--sidebar-text-active)' : 'var(--sidebar-category-text)',
+            fontSize: 'var(--fs-sidebar-category)',
+          }}
         >
-          <svg
-            className={`w-3 h-3 transition-transform flex-shrink-0 ${collapsed ? '' : 'rotate-90'}`}
-            fill="currentColor"
-            viewBox="0 0 20 20"
+          <button
+            onClick={(e) => { e.stopPropagation(); setCollapsed(!collapsed); }}
+            className="category-chevron flex-shrink-0 hover:opacity-70 transition-opacity"
+            aria-label={collapsed ? t('sidebar.expandLabels') : t('sidebar.collapseLabels')}
+            aria-expanded={!collapsed}
           >
-            <path
-              fillRule="evenodd"
-              d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-              clipRule="evenodd"
-            />
-          </svg>
-          <span className="truncate flex-1 text-left">{t('sidebar.labels')}</span>
-        </button>
+            <svg
+              className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </button>
+          <button
+            data-view-id={ALL_LABELS_STREAM}
+            onClick={onViewAll ?? (() => setCollapsed(!collapsed))}
+            className="truncate flex-1 text-left uppercase tracking-widest"
+          >
+            {t('sidebar.labels')}
+          </button>
+        </div>
         <button
           onClick={() => openPreferences('labels')}
           className="p-1.5 mr-2 rounded transition-colors hover-tint-strong"

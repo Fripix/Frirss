@@ -24,6 +24,8 @@ import {
   deleteTag,
   itemIdsNewerThanEntry, getStreamIdsSince, getItemsByIds, newestItemId,
 } from '../api/feeds';
+import { isAllLabelsStream, provideAllLabelsSources } from '../lib/allLabelsStream';
+import { isSavedCategory } from '../lib/savedCategories';
 import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry } from '../lib/entryId';
 import { articleHaystack, parseQuery, matchesTerms } from '../lib/searchMatch';
 import { previewText } from '../lib/articlePreview';
@@ -324,7 +326,7 @@ const storedKey = (key: string) => `${offlineScope()}|${key}`; // la barre laté
 // the category — so the article list should behave like the multi-source
 // "all feeds" view (show per-article source), not a single feed.
 export const isCategoryStreamId = (id?: string | null): boolean =>
-  !!id && id.startsWith('user/-/label/');
+  !!id && (id.startsWith('user/-/label/') || isAllLabelsStream(id));
 
 const STARRED_STREAM = 'user/-/state/com.google/starred';
 
@@ -4892,3 +4894,10 @@ function updateCount(counts: Record<string, number>, article: Article, delta: nu
   for (const l of article.labels ?? []) next[l] = Math.max(0, (next[l] || 0) + delta);
   return next;
 }
+
+// La vue « Toutes les étiquettes » (discussion #7) réunit les étiquettes que
+// montre la section Étiquettes : sans les catégories de Favoris et d'« À lire
+// plus tard », qui ont leur propre place.
+provideAllLabelsSources(() =>
+  useFeedStore.getState().labels.filter((l) => !isSavedCategory(l.id)).map((l) => l.id),
+);

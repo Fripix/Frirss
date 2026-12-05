@@ -1,3 +1,4 @@
+import { isAllLabelsStream } from './allLabelsStream';
 import type { Subscription } from '../types';
 
 /** "Everything but hidden": what every FreshRSS serves as the home view. */
@@ -63,7 +64,7 @@ export function viewUnreadCount(
 ): number | null {
   if (view.filter === 'starred' || view.filter === 'readlater') return null;
   if (view.selectedFeed) {
-    if (view.selectedFeed.id.startsWith('user/-/label/')) return null;
+    if (view.selectedFeed.id.startsWith('user/-/label/') || isAllLabelsStream(view.selectedFeed.id)) return null;
     return unreadCounts[view.selectedFeed.id] || 0;
   }
   return homeUnreadTotal(unreadCounts, subscriptions);
