@@ -37,3 +37,11 @@ la release publiée.
   oubliés, comme après une déconnexion. Le même utilisateur qui se reconnecte
   garde ses réglages. Une réponse Instapaper revenue après le changement de
   compte est ignorée.
+
+## Sécurité
+
+- **DOMPurify 3.5.1** (avant 3.4.17), la bibliothèque qui nettoie le HTML des
+  articles : corrige GHSA-qm7q-q8h9-jg8q et GHSA-hrxw-jjj6-2g2j, deux
+  contournements de l'option `SAFE_FOR_TEMPLATES`. FriRSS n'utilise pas cette
+  option (`src/lib/parsedDocument.ts`) : il n'était pas exposé ; la mise à jour
+  remet à zéro l'audit des dépendances et le scan de l'image.
