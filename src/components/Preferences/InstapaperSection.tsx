@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { connectInstapaper, disconnectInstapaper, instapaperErrorCode } from '../../api/backend';
 import { useInstapaperStore } from '../../stores/instapaperStore';
 import { useUiStore } from '../../stores/uiStore';
+import { sessionGuard } from '../../stores/authStore';
 import { instapaperErrorKey } from '../../lib/instapaperErrors';
 import { PrefHeading } from './prefsUi';
 
@@ -36,12 +37,17 @@ export default function InstapaperSection() {
     if (!clean) return;
     setError('');
     setBusy(true);
+    // Une réponse revenue après un changement de compte n'est plus la sienne :
+    // elle ne doit pas poser l'état Instapaper du précédent chez le suivant.
+    const stillOurs = sessionGuard();
     try {
-      useInstapaperStore.getState().set(await connectInstapaper(clean));
+      const status = await connectInstapaper(clean);
+      if (!stillOurs()) return;
+      useInstapaperStore.getState().set(status);
       setToken('');
       useUiStore.getState().pushToast(t('instapaper.connected'));
     } catch (err) {
-      setError(t(instapaperErrorKey(instapaperErrorCode(err))));
+      if (stillOurs()) setError(t(instapaperErrorKey(instapaperErrorCode(err))));
     } finally {
       setBusy(false);
     }
@@ -49,10 +55,12 @@ export default function InstapaperSection() {
 
   async function disconnect() {
     setBusy(true);
+    const stillOurs = sessionGuard();
     try {
-      useInstapaperStore.getState().set(await disconnectInstapaper());
+      const status = await disconnectInstapaper();
+      if (stillOurs()) useInstapaperStore.getState().set(status);
     } catch {
-      useUiStore.getState().pushToast(t('instapaper.errors.unreachable'), { tone: 'error' });
+      if (stillOurs()) useUiStore.getState().pushToast(t('instapaper.errors.unreachable'), { tone: 'error' });
     } finally {
       setBusy(false);
     }

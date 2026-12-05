@@ -27,3 +27,13 @@ la release publiée.
 - **Icône du flux dans l'article** (issue #38) : l'en-tête de l'article ouvert
   montre l'icône du site devant le nom du flux, comme la barre latérale et la
   liste, sur ordinateur et sur téléphone.
+
+## Corrigé
+
+- **Changement de compte sans déconnexion** : quand un retour de connexion SSO
+  ouvre la session d'un autre compte alors que le navigateur gardait encore la
+  précédente, les choix IA (résumé automatique, fournisseurs, avertissements de
+  coût déjà vus) et la connexion Instapaper du compte précédent sont désormais
+  oubliés, comme après une déconnexion. Le même utilisateur qui se reconnecte
+  garde ses réglages. Une réponse Instapaper revenue après le changement de
+  compte est ignorée.

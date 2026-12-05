@@ -442,10 +442,16 @@ describe('prefsSync — clés modifiées seulement', () => {
     // minuteurs (le réessai d'envoi de A).
     vi.clearAllTimers();
     vi.resetModules();
-    signIn(2);
     const backend = await import('../api/backend');
     const sync = await import('./prefsSync');
     const { useUiStore: freshUi } = await import('../stores/uiStore');
+    // La page neuve part du jeton de A encore stocké ; le retour OIDC pose
+    // celui de B par-dessus (App → setBackendAuth), ce qui efface au passage
+    // les choix IA de A (`onSessionLeft`) : rien de cela ne doit partir.
+    const { useAuthStore: freshAuth } = await import('../stores/authStore');
+    const tokenB = jwtFor(2);
+    localStorage.setItem('frirss_backendToken', tokenB);
+    freshAuth.setState({ backendToken: tokenB, backendUser: null });
     const stateB: Record<string, unknown> = { viewMode: 'magazine', showFavicons: true };
     vi.mocked(backend.getPreferences).mockImplementation(async () => structuredClone(stateB));
     const saveB = vi.mocked(backend.savePreferences).mockReset().mockImplementation(async (p) => { Object.assign(stateB, p); });

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { getAiConfig, type AiConfig } from '../api/backend';
-import { useAuthStore } from './authStore';
+import { useAuthStore, onSessionLeft, sessionGuard } from './authStore';
 import { useUiStore } from './uiStore';
 
 /**
@@ -50,8 +50,7 @@ export const useAiStore = create<AiState>()((set, get) => ({
     // une déconnexion, elle reviendrait APRÈS `reset()` et rendrait au compte
     // suivant les fournisseurs du précédent. Le jeton ne change qu'à la
     // connexion et à la déconnexion : un jeton différent est un autre compte.
-    const token = useAuthStore.getState().backendToken;
-    const stillOurs = () => !!token && useAuthStore.getState().backendToken === token;
+    const stillOurs = sessionGuard();
     try {
       const config = await getAiConfig();
       if (stillOurs()) set({ config });
@@ -65,7 +64,9 @@ export const useAiStore = create<AiState>()((set, get) => ({
   reset: () => set({ config: null }),
 }));
 
-// Oublier la configuration à la déconnexion : le compte suivant sur ce navigateur
+// Oublier la configuration quand la session s'en va (déconnexion, ou autre
+// session ouverte par-dessus par un retour SSO, voir `onSessionLeft`) : le
+// compte suivant sur ce navigateur
 // ne doit voir ni les fournisseurs ni la disponibilité du précédent. C'est ici
 // que l'on s'abonne, pas dans authStore, qui ne peut pas importer ce module
 // (api/backend importe authStore, et ce store importe api/backend). Le 401 qui
@@ -81,15 +82,13 @@ export const useAiStore = create<AiState>()((set, get) => ({
 // perd pas : son jeton est déjà nul, et `stopSync()` (App, à la déconnexion)
 // annule l'envoi différé avant qu'il ne parte — sa valeur serveur reste, et
 // revient à sa prochaine connexion. uiStore n'importe rien qui mène ici.
-useAuthStore.subscribe((state, prev) => {
-  if (prev.backendToken && !state.backendToken) {
-    useAiStore.getState().reset();
-    useUiStore.getState().setAiAutoSummary(false);
-    useUiStore.getState().setAiAutoSummaryTranslate(false);
-    useUiStore.getState().setAiAutoTranslateConfirmed(false);
-    useUiStore.getState().setAiAutoSummaryConfirmed(false);
-    useUiStore.getState().forgetAiAccountChoices();
-  }
+onSessionLeft(() => {
+  useAiStore.getState().reset();
+  useUiStore.getState().setAiAutoSummary(false);
+  useUiStore.getState().setAiAutoSummaryTranslate(false);
+  useUiStore.getState().setAiAutoTranslateConfirmed(false);
+  useUiStore.getState().setAiAutoSummaryConfirmed(false);
+  useUiStore.getState().forgetAiAccountChoices();
 });
 
 export const aiEnabled = (s: AiState): boolean => s.config?.enabled === true;

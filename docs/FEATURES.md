@@ -3797,10 +3797,15 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   `ReadingPane/{AiSummary,ReadingPane.ai,TranslateMenu,useArticleTranslation}.test.tsx`,
   `ReadingPane/aiPending.test.ts`,
   `Preferences/{AiTab,Preferences.ai}.test.tsx`. Traductions : famille `ai`.
-  `aiStore` oublie la configuration IA à la déconnexion (abonnement à
-  `useAuthStore` : `backendToken` passe d'une valeur à `null`, y compris sur un
-  401) : le compte suivant sur le même navigateur ne doit voir ni les
-  fournisseurs ni la disponibilité du précédent. `load()` est appelé à la
+  `aiStore` oublie la configuration IA quand le compte s'en va
+  (`onSessionLeft` de `authStore.ts` : `backendToken` passe d'une valeur à
+  `null`, y compris sur un 401, ou au jeton d'un **autre** utilisateur posé
+  sans déconnexion par un retour SSO ; le même utilisateur reconnecté avec un
+  nouveau jeton garde tout, 1.11.3) : le compte suivant sur le même navigateur
+  ne doit voir ni les fournisseurs ni la disponibilité du précédent.
+  `instapaperStore` suit la même règle, et les boutons Connecter/Déconnecter
+  d'Instapaper ignorent une réponse revenue après un changement de compte
+  (`sessionGuard`). `load()` est appelé à la
   connexion (`prefsSync.ts`) et **à chaque affichage de la section IA des
   préférences** (`AiTab`, à chaque passage de `active` à vrai, jamais pendant
   qu'elle est masquée) — sans quoi la ligne de consommation du jour restait
@@ -4494,7 +4499,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   (`aiAutoTranslate`, `aiAutoSummary`, `aiAutoSummaryTranslate`, `aiProvider`). Ils vivent aussi dans
   le localStorage, que la déconnexion ne vide pas. Deux gardes, pour
   qu'aucun compte n'en hérite sans avoir vu l'avertissement de coût. **La
-  déconnexion les remet à zéro** (abonnement de `aiStore.ts` à
+  déconnexion les remet à zéro**, comme l'arrivée d'un autre compte sans
+  déconnexion (`onSessionLeft`, abonnement de `aiStore.ts` à
   `useAuthStore` : résumé automatique, traduction automatique du résumé et
   confirmations éteints, puis
   `forgetAiAccountChoices` de `uiStore.ts`, qui remet les deux fournisseurs

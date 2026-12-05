@@ -173,11 +173,26 @@ describe('aiStore', () => {
       expect([n.aiTranslationLanguage, n.aiFallback]).toEqual(['de', false]);
       ui.setAiFallback(true);
     });
-    it('keeps the AI config while the session token merely changes', () => {
-      useAuthStore.setState({ backendToken: 't' });
+    // Un retour SSO peut poser le jeton d'un autre compte sans déconnexion.
+    const jwt = (userId: number, n = 0) => `h.${btoa(JSON.stringify({ userId, n }))}.s`;
+    it('forgets everything when another account takes over the session without a logout', () => {
+      useAuthStore.setState({ backendToken: jwt(1) });
       useAiStore.setState({ config: ON });
-      useAuthStore.setState({ backendToken: 'u' });
+      useUiStore.getState().setAiAutoSummary(true);
+      useUiStore.getState().setAiAutoSummaryConfirmed(true);
+      useAuthStore.setState({ backendToken: jwt(2) });
+      expect(useAiStore.getState().config).toBeNull();
+      expect(useUiStore.getState().aiAutoSummary).toBe(false);
+      expect(useUiStore.getState().aiAutoSummaryConfirmed).toBe(false);
+    });
+    it('keeps everything when the same user signs in again with a new token', () => {
+      useAuthStore.setState({ backendToken: jwt(1) });
+      useAiStore.setState({ config: ON });
+      useUiStore.getState().setAiAutoSummary(true);
+      useAuthStore.setState({ backendToken: jwt(1, 1) });
       expect(useAiStore.getState().config).toBe(ON);
+      expect(useUiStore.getState().aiAutoSummary).toBe(true);
+      useUiStore.getState().setAiAutoSummary(false);
     });
   });
 });

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { User, ServerConnection } from '../types';
 import { writeLocal } from '../lib/localStore';
+import { jwtUserId } from '../lib/jwtUserId';
 
 /**
  * Auth store — two layers:
@@ -124,3 +125,35 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     get().logoutBackend(reason === 'session_ended' ? reason : undefined);
   },
 }));
+
+/**
+ * Appelle `forget` quand le compte de la session s'en va : déconnexion, ou
+ * jeton d'un autre utilisateur posé sans passer par la déconnexion (retour SSO
+ * qui ouvre une session alors que le navigateur gardait encore celle d'un
+ * autre compte). Le même utilisateur qui se reconnecte (nouveau jeton, même
+ * `userId`) ne déclenche rien : l'effacement passerait pour un réglage qu'il
+ * a changé, et la synchronisation l'enverrait à son compte. Un jeton dont
+ * l'utilisateur ne se lit pas compte comme un autre compte.
+ *
+ * Pour les stores qui gardent un état par compte (IA, Instapaper) : ils s'y
+ * abonnent eux-mêmes, authStore ne pouvant pas les importer (api/backend
+ * importe authStore).
+ */
+export function onSessionLeft(forget: () => void): () => void {
+  return useAuthStore.subscribe((state, prev) => {
+    if (!prev.backendToken || state.backendToken === prev.backendToken) return;
+    const before = jwtUserId(prev.backendToken);
+    if (state.backendToken && before !== null && jwtUserId(state.backendToken) === before) return;
+    forget();
+  });
+}
+
+/**
+ * Une réponse n'appartient qu'à la session qui l'a demandée : appelé avant la
+ * requête, le test rendu dit, à son retour, si cette session est toujours là.
+ * Faux sans session au départ.
+ */
+export function sessionGuard(): () => boolean {
+  const token = useAuthStore.getState().backendToken;
+  return () => !!token && useAuthStore.getState().backendToken === token;
+}
