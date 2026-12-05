@@ -51,6 +51,17 @@ describe('api/feeds — vue « Toutes les étiquettes »', () => {
     }
   });
 
+  it('« Tout marquer comme lu » passe une étiquette que FreshRSS ne connaît plus, et s’arrête sur une autre erreur', async () => {
+    post.mockImplementation((async (_u: string, body: URLSearchParams) => {
+      if (body.get('s') === 'user/-/label/A') throw Object.assign(new Error('HTTP 400'), { response: { status: 400 } });
+    }) as never);
+    await markAllAsRead(ALL_LABELS_STREAM, '123');
+    expect(post.mock.calls.map(([, b]) => (b as URLSearchParams).get('s'))).toEqual(['user/-/label/A', 'user/-/label/B']);
+    post.mockReset().mockRejectedValue(Object.assign(new Error('Network Error'), {}));
+    await expect(markAllAsRead(ALL_LABELS_STREAM, '123')).rejects.toThrow('Network Error');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('« Tout marquer comme lu » marque chaque étiquette', async () => {
     await markAllAsRead(ALL_LABELS_STREAM, '123');
     const marked = post.mock.calls.map(([, body]) => (body as URLSearchParams).get('s'));
@@ -65,5 +76,73 @@ describe('api/feeds — vue « Toutes les étiquettes »', () => {
     }) as never);
     const r = await getUnreadItemIds(ALL_LABELS_STREAM);
     expect(r).toEqual({ ids: ['300', '200', '100'], complete: true });
+  });
+});
+
+/**
+ * Un FreshRSS fidèle sur ce qui compte ici (greader.php, streamContents) :
+ * filtre `xt` (lu), `id <= c` (ou `>=` avec r=o), `n + 1` lus puis le
+ * PREMIER jeté sans vérification, suite = dernier rendu si la page est pleine.
+ */
+function freshrss(labels: Record<string, number[]>, read: Set<number>) {
+  get.mockImplementation((async (url: string, config?: { params?: Record<string, string | number> }) => {
+    const label = decodeURIComponent(url.split('/stream/contents/')[1] ?? '');
+    const p = config?.params ?? {};
+    const n = Number(p.n);
+    const oldest = p.r === 'o';
+    const c = p.c ? Number(p.c) : null;
+    let list = [...(labels[label] ?? [])].sort((a, b) => (oldest ? a - b : b - a));
+    if (p.xt) list = list.filter((id) => !read.has(id));
+    if (c !== null) list = list.filter((id) => (oldest ? id >= c : id <= c)).slice(0, n + 1).slice(1);
+    else list = list.slice(0, n);
+    const continuation = list.length >= n ? String(list[list.length - 1]) : null;
+    return { status: 200, data: { items: list.map((id) => ({ id: hex(id) })), continuation } };
+  }) as never);
+}
+const num = (items: { id: string }[]) => items.map((i) => Number(BigInt(`0x${i.id.split('/').pop()}`)));
+
+describe('api/feeds — « Toutes les étiquettes » face à un FreshRSS réel', () => {
+  const XT = 'user/-/state/com.google/read';
+
+  it('Non lus : un article lu entre deux pages ne fait sauter aucun non-lu', async () => {
+    provideAllLabelsSources(() => ['user/-/label/A', 'user/-/label/B']);
+    const read = new Set<number>();
+    freshrss({ 'user/-/label/A': [90, 70, 65, 40], 'user/-/label/B': [80, 60, 50] }, read);
+    const first = await getStreamContents(ALL_LABELS_STREAM, 2, null, XT);
+    expect(num(first!.items)).toEqual([90, 80]);
+    // Lu à l'écran avant la page suivante : 80 sort du flux de B (xt).
+    read.add(90); read.add(80);
+    const seen = [...num(first!.items)];
+    let cont = first!.continuation;
+    while (cont) {
+      const page = await getStreamContents(ALL_LABELS_STREAM, 2, cont, XT);
+      seen.push(...num(page!.items));
+      cont = page!.continuation;
+    }
+    expect(seen).toEqual([90, 80, 70, 65, 60, 50, 40]);
+  });
+
+  it('dans les deux ordres, chaque article une fois et dans l’ordre, page après page', async () => {
+    provideAllLabelsSources(() => ['user/-/label/A', 'user/-/label/B', 'user/-/label/C']);
+    const labels = {
+      'user/-/label/A': [100, 95, 70, 60, 30, 20],
+      'user/-/label/B': [99, 95, 71, 61, 31],
+      'user/-/label/C': [10, 9, 8, 7, 6, 5, 4],
+    };
+    const all = [...new Set(Object.values(labels).flat())].sort((a, b) => b - a);
+    for (const order of ['newest', 'oldest'] as const) {
+      for (const size of [1, 2, 3, 5]) {
+        freshrss(labels, new Set());
+        const seen: number[] = [];
+        let cont: string | null = null;
+        let guard = 0;
+        do {
+          const page = await getStreamContents(ALL_LABELS_STREAM, size, cont, null, { order });
+          seen.push(...num(page!.items));
+          cont = page!.continuation;
+        } while (cont && ++guard < 100);
+        expect(seen).toEqual(order === 'newest' ? all : [...all].reverse());
+      }
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ALL_LABELS_STREAM, isAllLabelsStream, decodeLabelCursors, encodeLabelCursors, mergeLabelPages,
-  eachLimited, unionIdsNewestFirst, type LabelPage,
+  eachLimited, unionIdsNewestFirst, itemsAfter, cursorRequest, type LabelPage,
 } from './allLabelsStream';
 import type { GReaderItem } from '../types';
 
@@ -40,7 +40,7 @@ describe('allLabelsStream', () => {
     ], 10, 'newest');
     expect(ids(r.items)).toEqual([90, 80, 70]);
     expect(r.cursors.A).toBe('70');
-    expect(r.cursors.B).toBe('80'); // dernier pris chez B
+    expect(r.cursors.B).toEqual({ c: null, after: '80' }); // page de B à relire après 80
     expect(r.more).toBe(true);
   });
 
@@ -50,7 +50,7 @@ describe('allLabelsStream', () => {
       page('B', [80, 60], null),
     ], 3, 'newest');
     expect(ids(r.items)).toEqual([90, 80, 70]);
-    expect(r.cursors).toEqual({ A: '70', B: '80' });
+    expect(r.cursors).toEqual({ A: { c: null, after: '70' }, B: { c: null, after: '80' } });
     expect(r.more).toBe(true);
   });
 
@@ -69,7 +69,7 @@ describe('allLabelsStream', () => {
       page('B', [20, 40], null),
     ], 10, 'oldest');
     expect(ids(r.items)).toEqual([10, 20, 30]);
-    expect(r.cursors).toEqual({ A: '30', B: '20' });
+    expect(r.cursors).toEqual({ A: '30', B: { c: null, after: '20' } });
   });
 
   it('un article à deux étiquettes avance les deux curseurs', () => {
@@ -78,7 +78,28 @@ describe('allLabelsStream', () => {
       page('B', [90, 40], null),
     ], 1, 'newest');
     expect(ids(r.items)).toEqual([90]);
-    expect(r.cursors).toEqual({ A: '90', B: '90' });
+    expect(r.cursors).toEqual({ A: { c: null, after: '90' }, B: { c: null, after: '90' } });
+  });
+
+  it('une page prise en partie garde son départ : elle sera relue, pas reprise à son dernier article', () => {
+    const r = mergeLabelPages([page('A', [90, 50], null, '95')], 1, 'newest');
+    expect(r.cursors.A).toEqual({ c: '95', after: '90' });
+    expect(cursorRequest(r.cursors.A)).toBe('95');
+  });
+
+  it('itemsAfter écarte ce qui a déjà été montré, même si l’article repère a disparu', () => {
+    const cur = { c: null, after: '80' };
+    expect(ids(itemsAfter([item(70), item(60)], cur, 'newest'))).toEqual([70, 60]);
+    expect(ids(itemsAfter([item(90), item(80), item(70)], cur, 'newest'))).toEqual([70]);
+    expect(ids(itemsAfter([item(70), item(90)], cur, 'oldest'))).toEqual([90]);
+    expect(ids(itemsAfter([item(1)], 'c', 'newest'))).toEqual([1]);
+  });
+
+  it('les curseurs partiels font le tour encodés ; un curseur abîmé vaut une étiquette épuisée', () => {
+    const c = encodeLabelCursors({ A: { c: '95', after: '90' }, B: { c: null, after: '80' } });
+    expect(decodeLabelCursors(c, ['A', 'B'])).toEqual({ A: { c: '95', after: '90' }, B: { c: null, after: '80' } });
+    const bad = encodeLabelCursors({ A: { c: 1, after: 'x' } as never });
+    expect(decodeLabelCursors(bad, ['A'])).toEqual({ A: '' });
   });
 
   it('les étiquettes déjà épuisées restent épuisées', () => {

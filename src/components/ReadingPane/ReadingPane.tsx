@@ -183,6 +183,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const openOriginalKey = useUiStore((s) => s.shortcuts.openOriginal);
   const autoExtractDefault = useUiStore((s) => s.autoExtractDefault);
   const readingFocus = useUiStore((s) => s.readingFocus);
+  // L'icône du flux dans l'en-tête de l'article suit celle de la liste (#38) :
+  // coupée dans la liste, elle l'est aussi ici.
+  const showListFavicons = useUiStore((s) => s.showListFavicons);
   const sidebarVisible = useUiStore((s) => s.sidebarVisible);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const inlineVideos = useUiStore((s) => s.inlineVideos);
@@ -2107,7 +2110,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             <div className={`flex items-stretch gap-3 ${chipCompact ? 'mb-1.5' : 'mb-3'}`}>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />
+                  {showListFavicons && <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />}
                   <div
                     dir="auto"
                     className="text-xs font-semibold uppercase tracking-wide truncate text-start min-w-0"
@@ -2143,7 +2146,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           ) : (
             /* ── Desktop: single-line layout ── */
             <div className="flex items-center gap-2 mb-3">
-              <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />
+              {showListFavicons && <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />}
               <span
                 title={article.source}
                 dir="auto"

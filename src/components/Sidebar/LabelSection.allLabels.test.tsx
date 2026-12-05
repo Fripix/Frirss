@@ -45,4 +45,12 @@ describe('section Étiquettes : le nom ouvre la vue, la flèche replie', () => {
     );
     expect(container.querySelector('.sidebar-feed-active')).not.toBeNull();
   });
+  it('avec seulement des catégories enregistrées, le nom replie au lieu d’ouvrir une vue vide', () => {
+    const onViewAll = vi.fn();
+    const saved = [{ id: 'user/-/label/À lire plus tard/Tech', type: 'tag' }] as Tag[];
+    render(<LabelSection labels={saved} selectedFeed={null} selectLabel={() => {}} onArticleDrop={() => {}} onViewAll={onViewAll} />);
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.labels' }));
+    expect(onViewAll).not.toHaveBeenCalled();
+    expect(useUiStore.getState().labelsCollapsed).toBe(true);
+  });
 });

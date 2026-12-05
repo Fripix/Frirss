@@ -7,6 +7,7 @@ import { UNDO_PAGE, UNDO_PAGES } from '../lib/markAllRead';
 import { fromFreshrssName } from '../lib/freshrssText';
 import {
   isAllLabelsStream, knownAllLabelsSources, decodeLabelCursors, encodeLabelCursors, mergeLabelPages, eachLimited, unionIdsNewestFirst,
+  cursorRequest, itemsAfter,
   type LabelPage,
 } from '../lib/allLabelsStream';
 import { userLabels } from '../lib/labelNames';
@@ -19,6 +20,8 @@ const CONTENTS_BATCH = 100;
 
 /** Requêtes en vol à la fois pour la vue « Toutes les étiquettes ». */
 const LABEL_FANOUT = 4;
+/** Pages de FreshRSS traversées au plus pour une étiquette relue sans rien de neuf. */
+const LABEL_REREAD_HOPS = 5;
 
 /** Les étiquettes de la vue « Toutes les étiquettes », demandées à FreshRSS si le store ne les a pas encore. */
 async function allLabelsSources(): Promise<string[]> {
@@ -120,9 +123,19 @@ async function allLabelsPage(
   const live = sources.filter((s) => cursors[s] !== '');
   const done = sources.filter((s) => cursors[s] === '');
   const pages = await eachLimited(live, LABEL_FANOUT, async (source): Promise<LabelPage | null> => {
-    const from = cursors[source];
-    const page = await read(source, from);
-    return page ? { source, from, items: page.items, continuation: page.continuation } : null;
+    let from = cursors[source];
+    // Une page relue (curseur `{ c, after }`) peut n'avoir plus rien de neuf :
+    // tout ce qu'elle porte a déjà été montré. On passe alors à la suite de
+    // FreshRSS, sans quoi sa borne figerait la fusion sur place.
+    for (let hop = 0; ; hop++) {
+      const page = await read(source, cursorRequest(from));
+      if (!page) return null;
+      const items = itemsAfter(page.items, from, order);
+      if (items.length || !page.continuation || hop >= LABEL_REREAD_HOPS) {
+        return { source, from, items, continuation: page.continuation };
+      }
+      from = page.continuation;
+    }
   });
   if (pages.some((p) => p === null)) return null;
   const merged = mergeLabelPages(pages as LabelPage[], count, order, done);
@@ -292,10 +305,18 @@ export function removeStarred(itemIds: string | string[]): Promise<void> {
 
 // Mark all items in a stream as read (up to a timestamp)
 export async function markAllAsRead(streamId: string, timestampUsec: string | number | null = null): Promise<void> {
-  // Une étiquette après l'autre : un refus s'arrête au premier, comme pour un
-  // flux seul, et les suivantes restent telles quelles.
+  // Une étiquette après l'autre. FreshRSS répond 400 pour un nom qu'il ne
+  // connaît plus (étiquette supprimée ailleurs depuis la dernière lecture de
+  // la liste) : il n'y a rien à y marquer, on passe à la suivante. Toute autre
+  // erreur arrête là, comme pour un flux seul ; recommencer ne fait pas de tort.
   if (isAllLabelsStream(streamId)) {
-    for (const source of await allLabelsSources()) await markAllAsRead(source, timestampUsec);
+    for (const source of await allLabelsSources()) {
+      try {
+        await markAllAsRead(source, timestampUsec);
+      } catch (err) {
+        if ((err as { response?: { status?: number } })?.response?.status !== 400) throw err;
+      }
+    }
     return;
   }
   return postSigned('/mark-all-as-read', () => {

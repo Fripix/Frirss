@@ -36,11 +36,25 @@ export function knownAllLabelsSources(): string[] {
 }
 
 /**
- * Où reprendre chaque étiquette : la continuation FreshRSS (identifiant
- * décimal du dernier article déjà donné), `null` pour partir du début, `''`
- * pour une étiquette épuisée.
+ * Où reprendre chaque étiquette :
+ * - `null` : depuis le début ;
+ * - `''` : étiquette épuisée ;
+ * - une chaîne : la continuation de FreshRSS, après une page prise en entier ;
+ * - `{ c, after }` : une page prise en partie. On la redemande telle quelle
+ *   (même `c`) et on écarte ce qui vient jusqu'à `after` compris (identifiant
+ *   décimal du dernier article pris), au lieu de repartir de `after`.
+ *
+ * Pourquoi pas `c = after` : FreshRSS jette TOUJOURS le premier article de la
+ * page qui suit une continuation, sans vérifier que c'est bien elle
+ * (`LimitIterator`, offset 1, dans greader.php). Si l'article `after` sort du
+ * flux entre-temps (lu sous le filtre Non lus, étiquette retirée), c'est un
+ * article jamais montré qui serait jeté à sa place. Dans la vue fusionnée,
+ * `after` est n'importe où dans la page déjà affichée, donc souvent déjà lu ;
+ * redemander la même page ramène le risque à celui d'une vue ordinaire (le
+ * dernier article d'une page entière).
  */
-export type LabelCursors = Record<string, string | null>;
+export type LabelCursor = string | null | { c: string | null; after: string };
+export type LabelCursors = Record<string, LabelCursor>;
 
 /** Préfixe de la continuation composée : rien d'autre ne la produit. */
 const PREFIX = 'frirss-labels:';
@@ -69,15 +83,44 @@ export function decodeLabelCursors(continuation: string | null, sources: readonl
   const out: LabelCursors = {};
   for (const s of sources) {
     const v = known[s];
-    out[s] = typeof v === 'string' ? v : v === null ? null : '';
+    if (typeof v === 'string' || v === null) out[s] = v;
+    else if (isPartial(v)) out[s] = { c: v.c, after: v.after };
+    else out[s] = '';
   }
   return out;
 }
 
-/** Une page lue pour une étiquette, avec le curseur d'où elle part. */
+function isPartial(v: unknown): v is { c: string | null; after: string } {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.after === 'string' && /^\d+$/.test(o.after) && (o.c === null || typeof o.c === 'string');
+}
+
+/** La continuation à demander à FreshRSS pour ce curseur (pas pour `''`). */
+export function cursorRequest(cursor: LabelCursor): string | null {
+  return cursor !== null && typeof cursor === 'object' ? cursor.c : cursor;
+}
+
+/**
+ * Les articles d'une page relue qui viennent APRÈS `after` dans l'ordre de la
+ * vue : ceux d'avant ont déjà été montrés. Comparés par date, pas par
+ * identité : `after` peut avoir quitté le flux.
+ */
+export function itemsAfter(items: readonly GReaderItem[], cursor: LabelCursor, order: ArticleOrder): GReaderItem[] {
+  if (cursor === null || typeof cursor !== 'object') return [...items];
+  const bound = BigInt(cursor.after);
+  const newestFirst = order !== 'oldest';
+  return items.filter((it) => (newestFirst ? keyOf(it) < bound : keyOf(it) > bound));
+}
+
+/**
+ * Une page lue pour une étiquette : `from` est le curseur d'où elle part,
+ * `items` ses articles pas encore montrés (`itemsAfter`), `continuation` la
+ * suite de FreshRSS.
+ */
 export interface LabelPage {
   source: string;
-  from: string | null;
+  from: LabelCursor;
   items: GReaderItem[];
   continuation: string | null;
 }
@@ -98,8 +141,9 @@ function keyOf(item: GReaderItem): bigint {
  * toujours d'au moins un article, celui de l'étiquette qui fixe la borne.
  *
  * Les articles pris d'une étiquette forment le début de sa page (même ordre
- * partout, identifiants uniques) : son curseur passe au dernier pris, que
- * FreshRSS sautera à la page suivante.
+ * partout, identifiants uniques). Page prise en entier : le curseur passe à
+ * la suite de FreshRSS. En partie : la même page sera redemandée, en écartant
+ * jusqu'au dernier pris (voir `LabelCursor`).
  */
 export function mergeLabelPages(
   pages: readonly LabelPage[],
@@ -142,8 +186,9 @@ export function mergeLabelPages(
       if (takenIds.has(item.id)) lastTaken = item;
       else all = false;
     }
+    const after = lastTaken ? entryIdUsec(lastTaken.id) : null;
     if (all) cursors[p.source] = p.continuation ?? '';
-    else if (lastTaken) cursors[p.source] = entryIdUsec(lastTaken.id) ?? p.from;
+    else if (after) cursors[p.source] = { c: cursorRequest(p.from), after };
     else cursors[p.source] = p.from;
   }
   const more = Object.values(cursors).some((c) => c !== '');

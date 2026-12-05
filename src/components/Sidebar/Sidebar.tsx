@@ -1707,7 +1707,9 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
           </button>
           <button
             data-view-id={ALL_LABELS_STREAM}
-            onClick={onViewAll ?? (() => setCollapsed(!collapsed))}
+            // Que des catégories enregistrées (rangées sous Favoris / À lire plus
+            // tard, exclues de la vue) : rien à ouvrir, le nom replie comme avant.
+            onClick={(items.length > 0 ? onViewAll : undefined) ?? (() => setCollapsed(!collapsed))}
             className="truncate flex-1 text-left uppercase tracking-widest"
           >
             {t('sidebar.labels')}
