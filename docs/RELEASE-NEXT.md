@@ -23,3 +23,6 @@ la release publiée.
   pour une image de 1600 × 889) s'affichait étirée. FriRSS réserve toujours sa
   place pendant le chargement, mais une fois l'image arrivée, c'est son vrai
   format qui compte, comme dans FreshRSS.
+- **Titre de « Toutes les étiquettes » après un changement de langue** : il
+  restait dans l'ancienne langue jusqu'au prochain changement de vue, et même
+  après un redémarrage. Il suit désormais la langue choisie.

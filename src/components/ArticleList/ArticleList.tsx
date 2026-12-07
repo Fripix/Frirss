@@ -9,6 +9,7 @@ import { groupByDate } from '../../utils/dates';
 import { markAllReadAction, canMarkAllRead, UNDO_CAP } from '../../lib/markAllRead';
 import { showEndOfListMarkAll } from '../../lib/endOfList';
 import { canRandomView } from '../../lib/randomDraw';
+import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToolbarFold } from '../../hooks/useToolbarFold';
 import { useToolbarShown } from '../../hooks/useToolbarShown';
@@ -876,10 +877,16 @@ export default function ArticleList() {
     markAllAsRead();
   }
 
-  const feedName = selectedFeed ? selectedFeed.title : t('articleList.allFeeds');
+  // « Toutes les étiquettes » est nommée par FriRSS : son nom se traduit ici, à
+  // l'affichage. Le titre posé au clic (et gardé dans la dernière vue) restait
+  // dans l'ancienne langue après un changement de langue.
+  const viewName = selectedFeed
+    ? (selectedFeed.id === ALL_LABELS_STREAM ? t('sidebar.allLabels') : selectedFeed.title)
+    : null;
+  const feedName = viewName ?? t('articleList.allFeeds');
   // The view a search is scoped to — shown in the search placeholder.
-  const searchScope = selectedFeed
-    ? selectedFeed.title
+  const searchScope = viewName
+    ? viewName
     : filter === 'readlater'
       ? t('sidebar.readLater')
       : filter === 'starred'
