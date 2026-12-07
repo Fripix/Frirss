@@ -36,13 +36,22 @@ describe('normalizeImageUrl', () => {
 });
 
 describe('aspectDecl', () => {
+  // Issue #39 : un flux annonçait width="1600" height="1200" pour une image
+  // de 1600 × 889. Un `aspect-ratio:1600/1200` écrit en dur gagnait sur l'image
+  // chargée et l'étirait en 4:3. Avec `auto` devant, le format annoncé ne sert
+  // qu'à réserver la place ; une fois l'image arrivée, son vrai format gagne.
+  it('ne réserve qu’en attendant l’image : son vrai format gagne une fois chargée (#39)', () => {
+    expect(aspectDecl(el('<img width="1600" height="1200">'), null)).toBe('aspect-ratio:auto 1600/1200');
+    expect(aspectDecl(el('<img src="a.jpg">'), { width: 1600, height: 889 })).toBe('aspect-ratio:auto 1600/889');
+  });
+
   it('préfère les attributs de la balise', () => {
     expect(aspectDecl(el('<img width="800" height="450">'), { width: 10, height: 10 }))
-      .toBe('aspect-ratio:800/450');
+      .toBe('aspect-ratio:auto 800/450');
   });
 
   it('lit les chiffres de tête, comme avant (`800px`)', () => {
-    expect(aspectDecl(el('<img width="800px" height=450>'), null)).toBe('aspect-ratio:800/450');
+    expect(aspectDecl(el('<img width="800px" height=450>'), null)).toBe('aspect-ratio:auto 800/450');
   });
 
   it('ne prend pas un data-width pour un width', () => {
@@ -51,12 +60,12 @@ describe('aspectDecl', () => {
 
   it('retombe sur la mesure quand les attributs manquent', () => {
     expect(aspectDecl(el('<img src="a.jpg">'), { width: 1200, height: 800 }))
-      .toBe('aspect-ratio:1200/800');
+      .toBe('aspect-ratio:auto 1200/800');
   });
 
   it('retombe sur la mesure quand les attributs sont dégénérés', () => {
     expect(aspectDecl(el('<img width="0" height="10">'), { width: 4, height: 3 }))
-      .toBe('aspect-ratio:4/3');
+      .toBe('aspect-ratio:auto 4/3');
   });
 
   it('ne devine jamais : sans mesure utilisable, rien', () => {
@@ -70,20 +79,20 @@ describe('reserveImgAspect', () => {
   it('ajoute un style quand l’image n’en a pas', () => {
     const img = el('<img src="a.jpg" width="4" height="3">');
     reserveImgAspect(img);
-    expect(img.outerHTML).toBe('<img src="a.jpg" width="4" height="3" style="aspect-ratio:4/3">');
+    expect(img.outerHTML).toBe('<img src="a.jpg" width="4" height="3" style="aspect-ratio:auto 4/3">');
   });
 
   it('complète un style existant au lieu de l’écraser, à sa place', () => {
     const img = el('<img style="border:0" src="a.jpg" width="4" height="3">');
     reserveImgAspect(img);
-    expect(img.outerHTML).toBe('<img style="border:0;aspect-ratio:4/3" src="a.jpg" width="4" height="3">');
+    expect(img.outerHTML).toBe('<img style="border:0;aspect-ratio:auto 4/3" src="a.jpg" width="4" height="3">');
   });
 
   it('retrouve la mesure par le src de l’élément, déjà décodé', () => {
     rememberImageSize('https://ex.com/a.jpg?a=1&amp;b=2', 1200, 800);
     const img = el('<img src="https://ex.com/a.jpg?a=1&amp;b=2">');
     reserveImgAspect(img);
-    expect(img.getAttribute('style')).toBe('aspect-ratio:1200/800');
+    expect(img.getAttribute('style')).toBe('aspect-ratio:auto 1200/800');
   });
 
   it('laisse l’image intacte sans dimensions ni mesure', () => {

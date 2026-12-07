@@ -207,12 +207,12 @@ describe('réservation du format des images', () => {
 
   it('déclare aspect-ratio quand l’image annonce ses dimensions', () => {
     expect(body('<img src="a.jpg" width="800" height="450">'))
-      .toBe('<img src="a.jpg" width="800" height="450" style="aspect-ratio:800/450">');
+      .toBe('<img src="a.jpg" width="800" height="450" style="aspect-ratio:auto 800/450">');
   });
 
   it('complète un style existant au lieu de l’écraser', () => {
     expect(body('<img style="border:0" src="a.jpg" width="4" height="3">'))
-      .toBe('<img style="border:0;aspect-ratio:4/3" src="a.jpg" width="4" height="3">');
+      .toBe('<img style="border:0;aspect-ratio:auto 4/3" src="a.jpg" width="4" height="3">');
   });
 
   it('laisse l’image intacte sans dimensions utilisables', () => {
@@ -243,19 +243,19 @@ describe('réservation du format des images', () => {
     it('réserve la place d’une image sans attributs, une fois mesurée', () => {
       rememberImageSize('https://ex.com/hero.jpg', 1200, 800);
       expect(body('<img src="https://ex.com/hero.jpg">'))
-        .toBe('<img src="https://ex.com/hero.jpg" style="aspect-ratio:1200/800">');
+        .toBe('<img src="https://ex.com/hero.jpg" style="aspect-ratio:auto 1200/800">');
     });
 
     it('retrouve la mesure malgré l’échappement du flux', () => {
       rememberImageSize('https://ex.com/h.jpg?w=1&h=2', 800, 600);
       expect(body('<img src="https://ex.com/h.jpg?w=1&amp;h=2">'))
-        .toContain('aspect-ratio:800/600');
+        .toContain('aspect-ratio:auto 800/600');
     });
 
     it('laisse les attributs de la balise l’emporter', () => {
       rememberImageSize('https://ex.com/hero.jpg', 1200, 800);
       expect(body('<img src="https://ex.com/hero.jpg" width="4" height="3">'))
-        .toContain('aspect-ratio:4/3');
+        .toContain('aspect-ratio:auto 4/3');
     });
 
     it('ne touche à rien tant que l’image n’a pas été mesurée', () => {
@@ -430,7 +430,7 @@ describe('vignette de façade vidéo', () => {
   it("laisse les images de l'article, elles", () => {
     rememberImageSize('https://example.com/hero.jpg', 1200, 800);
     const out = build('<p><img src="https://example.com/hero.jpg"></p>', null, true);
-    expect(out.html).toContain('aspect-ratio:1200/800');
+    expect(out.html).toContain('aspect-ratio:auto 1200/800');
   });
 });
 

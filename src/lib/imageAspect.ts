@@ -15,7 +15,8 @@
 //  1. **Ne jamais deviner.** Pas de mesure, ou une mesure dégénérée (0) ⇒ la
 //     balise ressort telle quelle, exactement comme avant. Un mauvais
 //     `aspect-ratio` serait pire que pas de réservation du tout : il
-//     déplacerait le texte deux fois.
+//     déplacerait le texte deux fois. Et la réservation cède toujours la
+//     place au format réel une fois l'image chargée (`auto`, issue #39).
 //  2. **La carte reste bornée.** Une session de lecture dure des heures et
 //     traverse des milliers d'images ; une `Map` qui ne relâche rien finirait
 //     par peser. La plus anciennement mesurée sort quand la limite est
@@ -66,15 +67,21 @@ const leadingDigits = (value: string | null): string | null =>
 /**
  * La déclaration `aspect-ratio` à poser sur cette image, ou `null`.
  *
- * Les attributs de la balise l'emportent : ils viennent de l'éditeur du flux,
- * qui décrit l'image telle qu'il veut la voir affichée. La mesure ne sert que
- * de repli — ce qui est précisément le cas manquant.
+ * Les attributs de la balise passent avant la mesure : ils viennent de
+ * l'éditeur du flux. La mesure ne sert que de repli — ce qui est précisément
+ * le cas manquant.
+ *
+ * ⚠️ Toujours `auto` devant le format (issue #39). Ce format ne sert qu'à
+ * réserver la place tant que l'image n'est pas arrivée ; une fois chargée, son
+ * format réel l'emporte, comme le fait le navigateur avec les seuls attributs.
+ * Un flux annonçait `width="1600" height="1200"` pour une image de 1600 × 889 :
+ * l'`aspect-ratio:1600/1200` écrit en dur l'étirait en 4:3.
  */
 export function aspectDecl(img: Element, measure: ImageMeasure | null): string | null {
   const w = leadingDigits(img.getAttribute('width'));
   const h = leadingDigits(img.getAttribute('height'));
-  if (w && h && +w > 0 && +h > 0) return `aspect-ratio:${w}/${h}`;
-  if (usable(measure)) return `aspect-ratio:${measure.width}/${measure.height}`;
+  if (w && h && +w > 0 && +h > 0) return `aspect-ratio:auto ${w}/${h}`;
+  if (usable(measure)) return `aspect-ratio:auto ${measure.width}/${measure.height}`;
   return null;
 }
 

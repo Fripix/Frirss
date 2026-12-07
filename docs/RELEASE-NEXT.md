@@ -15,3 +15,11 @@ la release publiée.
 > Pour la 1.4.12, le menu du clic droit passé aux icônes et groupes, et le
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
+
+## Corrigé
+
+- **Images déformées dans l'article** (issue #39) : une image dont la balise
+  annonce de mauvaises dimensions (par exemple `width="1600" height="1200"`
+  pour une image de 1600 × 889) s'affichait étirée. FriRSS réserve toujours sa
+  place pendant le chargement, mais une fois l'image arrivée, c'est son vrai
+  format qui compte, comme dans FreshRSS.

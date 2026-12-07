@@ -125,7 +125,7 @@ describe('sanitizeArticleBody — fantôme de balayage', () => {
 
   it('reserves the aspect, drops empty paragraphs, and adds nothing else', () => {
     expect(ghost('<p> </p><img src="1.jpg" width="4" height="3"><img src="2.jpg"><img src="3.jpg"><p>x</p>'))
-      .toBe('<img src="1.jpg" width="4" height="3" style="aspect-ratio:4/3"><img src="2.jpg"><img src="3.jpg"><p>x</p>');
+      .toBe('<img src="1.jpg" width="4" height="3" style="aspect-ratio:auto 4/3"><img src="2.jpg"><img src="3.jpg"><p>x</p>');
   });
 
   it('never touches the inside of an attribute value', () => {
