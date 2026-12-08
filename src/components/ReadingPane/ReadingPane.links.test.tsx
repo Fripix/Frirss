@@ -66,6 +66,8 @@ describe('ReadingPane — liens vers l’article', () => {
     await show('https://example.com/1');
     const hrefs = articleLinks().map((a) => a.getAttribute('href'));
     expect(hrefs.filter((h) => h === 'https://example.com/1').length).toBeGreaterThanOrEqual(2);
+    // Titre en lien : équilibré lui aussi (lot B de la revue d'interface).
+    expect(document.querySelector('h1')?.classList.contains('reading-title')).toBe(true);
   });
 
   // `data:` compte autant que `javascript:` : React ne neutralise que le second.
@@ -74,6 +76,7 @@ describe('ReadingPane — liens vers l’article', () => {
     expect(articleLinks().map((a) => a.getAttribute('href'))).toEqual([]);
     // Le titre reste affiché, en texte.
     expect(container.querySelector('h1')?.textContent).toBe('Titre');
+    expect(container.querySelector('h1')?.classList.contains('reading-title')).toBe(true);
   });
 
   it('mobile : l’entrée « Ouvrir l’original » de la feuille porte l’URL https (témoin)', async () => {

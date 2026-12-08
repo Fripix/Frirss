@@ -52,3 +52,29 @@ describe('rideau de mise à jour', () => {
     expect(r).not.toMatch(/fadeSlideIn/);
   });
 });
+
+/*
+ * Lecture de l'article (revue d'interface du 2026-11-30, lot B, points 2, 3 et 6
+ * retenus le 2026-12-08) : la légende d'une image se lisait comme le paragraphe
+ * qui la suivait, collée à lui ; un titre long finissait par un mot seul sur sa
+ * dernière ligne ; les dates et sigles de certains sites sortaient soulignés en
+ * pointillé (style par défaut d'`abbr[title]`).
+ */
+describe('lecture de l’article', () => {
+  it('légende d’image : plus petite, couleur des métadonnées, détachée du texte', () => {
+    const r = rule('.article-content figcaption');
+    expect(r).toMatch(/font-size:\s*0\.85em/);
+    expect(r).toMatch(/color:\s*var\(--reading-meta\)/);
+    expect(r).toMatch(/margin-bottom:/);
+  });
+
+  it('titre de l’article : lignes équilibrées, mot trop long coupé', () => {
+    const r = rule('.reading-title');
+    expect(r).toMatch(/text-wrap:\s*balance/);
+    expect(r).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('abréviations et dates : pas de pointillé', () => {
+    expect(rule('.article-content abbr')).toMatch(/text-decoration:\s*none/);
+  });
+});

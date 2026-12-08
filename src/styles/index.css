@@ -454,6 +454,23 @@ html {
   margin: 1em 0;
 }
 
+/* Légende d'image : sans règle, « Illustration : … » se lisait comme le
+   paragraphe suivant, collée à lui (vu sur téléphone). Plus petite, couleur des
+   métadonnées, et un espace avant le texte qui reprend. */
+.article-content figcaption {
+  font-size: 0.85em;
+  line-height: 1.4;
+  color: var(--reading-meta);
+  margin-bottom: 1.25em;
+}
+
+/* Sigles et dates de certains sites (`<abbr title>`, souvent autour d'un
+   `<time>`) : le navigateur les souligne en pointillé, ce qui ressemble à un
+   lien qu'on ne peut pas suivre. */
+.article-content abbr {
+  text-decoration: none;
+}
+
 /* Loading skeleton for the article body (shown while an auto-extract feed
    fetches the full text, so the article appears once — no RSS→extract swap). */
 .reading-skeleton { animation: rs-pulse 1.4s ease-in-out infinite; }
@@ -2626,6 +2643,13 @@ summary:focus-visible,
    le temps de la transition, posé par `openArticle`. Hors transition, un seul
    élément le revendique, donc aucune collision. Là où l'API n'existe pas,
    ces règles sont simplement inertes. */
+/* Titre de l'article (volet et fantôme du balayage) : lignes de longueur
+   voisine plutôt qu'un mot seul sur la dernière ; un mot sans espace se coupe. */
+.reading-title {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
 .article-title-target {
   view-transition-name: frirss-article-title;
   overflow-wrap: anywhere;

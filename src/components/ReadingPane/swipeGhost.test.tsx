@@ -48,6 +48,8 @@ describe('fantôme du balayage — même rendu que l’article', () => {
   it('donne à chaque bloc, au titre et au corps leur sens de lecture', () => {
     const el = ghost();
     expect(el.querySelector('h1')?.getAttribute('dir')).toBe('auto');
+    // Titre équilibré comme dans l'article : sinon il se recoupe à la fin du geste.
+    expect(el.querySelector('h1')?.classList.contains('reading-title')).toBe(true);
     expect(el.querySelector('.article-content')?.getAttribute('dir')).toBe('auto');
     const paragraphs = [...el.querySelectorAll('.article-content p')];
     expect(paragraphs.length).toBe(2);

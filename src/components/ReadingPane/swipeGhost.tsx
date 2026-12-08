@@ -88,7 +88,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
             esc(o.t('readingPane.readingTime', { count: rt })) +
           '</span>') +
       '</div>' +
-      '<h1 dir="auto" class="font-bold leading-tight mb-4" style="color:var(--reading-title);font-size:var(--fs-reading-title)">' +
+      '<h1 dir="auto" class="font-bold leading-tight mb-4 reading-title" style="color:var(--reading-title);font-size:var(--fs-reading-title)">' +
         esc(articleTitle(adj, (k) => o.t(k))) +
       '</h1>' +
       tagsHtml +

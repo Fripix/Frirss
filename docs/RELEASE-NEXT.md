@@ -16,6 +16,13 @@ la release publiée.
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
 
+## Amélioré
+
+- **Lecture de l'article** : les légendes d'image sont plus petites et grisées,
+  et ne se collent plus au paragraphe qui suit ; un titre long se répartit sur
+  des lignes de longueur voisine au lieu de finir par un mot seul ; les sigles
+  et dates que certains sites soulignaient en pointillé ne le sont plus.
+
 ## Corrigé
 
 - **Images déformées dans l'article** (issue #39) : une image dont la balise
