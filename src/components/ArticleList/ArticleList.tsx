@@ -35,6 +35,7 @@ import SwipeableArticleRow from './SwipeableArticleRow';
 import { ArticleRowActions } from './ArticleActions';
 import TitleLink from './TitleLink';
 import ArticleCard from './ArticleCard';
+import { ListSkeleton } from './ListSkeleton';
 import FeedFavicon from '../FeedFavicon';
 import BottomSheet from '../BottomSheet';
 import ArticleContextMenu from './ArticleContextMenu';
@@ -1483,18 +1484,8 @@ export default function ArticleList() {
         )}
         <div style={{ transform: pull ? `translateY(${pull}px)` : undefined, transition: (pull > 0 && !refreshing) ? 'none' : 'transform 0.25s ease' }}>
         {bodyState === 'skeleton' ? (
-          <div className="py-2">
-            {[...Array(8)].map((_, i) => (
-              <div key={i} className="flex gap-3 px-4 py-3" style={{ borderBottom: '1px solid var(--panel-border)' }}>
-                <div className="skeleton w-20 h-16 rounded flex-shrink-0" />
-                <div className="flex-1 space-y-2 py-1">
-                  <div className="skeleton h-3 w-24" />
-                  <div className="skeleton h-4 w-full" />
-                  <div className="skeleton h-3 w-3/4" />
-                </div>
-              </div>
-            ))}
-          </div>
+          // La grille n'a pas de densité : ses lignes d'attente gardent la vignette.
+          <ListSkeleton viewMode={gridLayout ? 'preview' : viewMode} />
         ) : bodyState === 'empty' || bodyState === 'empty-more' || bodyState === 'failed' ? (
           <EmptyState
             filter={filter}

@@ -755,9 +755,11 @@ function GridCardsSection() {
   const fill = useUiStore((s) => s.gridCardFill);
   const setFill = useUiStore((s) => s.setGridCardFill);
 
+  // Groupe nommé comme les sections de tailles juste au-dessus : sans lui, un
+  // lecteur d'écran annonçait « Largeur des cartes » hors de tout contexte.
   return (
-    <div>
-      <PrefGroupTitle>
+    <div role="group" aria-labelledby="grid-cards-title">
+      <PrefGroupTitle id="grid-cards-title">
         {t('preferences.fontSections.grid')}
       </PrefGroupTitle>
       <div className="space-y-2">
@@ -786,7 +788,7 @@ function GridCardsSection() {
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <span id="grid-image-ratio-label" className="text-[13px] flex-1 min-w-0 truncate" style={{ color: 'var(--reading-text)' }}>
+          <span id="grid-image-ratio-label" className="text-[13px] leading-snug flex-1 min-w-0 break-words" style={{ color: 'var(--reading-text)' }}>
             {t('preferences.gridCards.ratio')}
           </span>
           <div
@@ -826,8 +828,12 @@ function GridCardsSection() {
 export function FontRow({ label, value, min, max, step, onChange, labelColor = 'var(--reading-text)' }: { label: string; value: string; min: number; max: number; step?: number; onChange: (value: string) => void; labelColor?: string }) {
   const id = useId();
   return (
+    // Le libellé passe à la ligne plutôt que d'être coupé : à 320 px,
+    // « Larghezza della colonna » et « Larghezza delle schede » perdaient leur
+    // fin (idée de la campagne 1.9.2). La valeur ne se coupe jamais : « 1200px »
+    // tenait à 0,4 px près dans ses 40 px.
     <div className="flex items-center gap-3">
-      <label htmlFor={id} className="text-[13px] flex-1 min-w-0 truncate" style={{ color: labelColor }}>
+      <label htmlFor={id} className="text-[13px] leading-snug flex-1 min-w-0 break-words" style={{ color: labelColor }}>
         {label}
       </label>
       <input
@@ -843,7 +849,7 @@ export function FontRow({ label, value, min, max, step, onChange, labelColor = '
       />
       <span
         aria-hidden="true"
-        className="text-xs font-mono w-10 text-right"
+        className="text-xs font-mono min-w-10 shrink-0 whitespace-nowrap text-right"
         style={{ color: 'var(--list-summary)' }}
       >
         {value}px

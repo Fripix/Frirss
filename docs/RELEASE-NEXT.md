@@ -31,6 +31,16 @@ la release publiée.
 - **« Mode Focus (article seul) »** remplace « Mode Focus (pleine largeur) »,
   dans toutes les langues : le mode masque la barre latérale et la liste, mais
   la colonne de lecture limitée, si elle est activée, reste limitée.
+- **Chargement de la liste** : les lignes d'attente prennent la forme du mode
+  choisi (vignette à la taille réglée en Aperçu, sans vignette en Standard, une
+  seule ligne en Compact) : la liste ne saute plus quand les articles arrivent.
+- **Préférences sur petit écran** : un libellé long de curseur passe à la
+  ligne au lieu d'être coupé (en italien à 320 px, « Larghezza della
+  colonna »). La section « Grille » est annoncée comme un groupe par les
+  lecteurs d'écran.
+- **Config nginx personnalisée** : si `FRIRSS_PORT` ne peut pas s'appliquer à
+  une config nginx montée par vos soins, le conteneur s'arrête avec un message
+  clair au lieu de passer « unhealthy » sans explication.
 
 ## Corrigé
 

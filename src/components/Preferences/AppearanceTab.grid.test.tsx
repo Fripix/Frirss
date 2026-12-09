@@ -40,6 +40,16 @@ describe('Préférences › Apparence › Tailles — section Grille (#26)', () 
     expect(radios[0].getAttribute('aria-checked')).toBe('true');
   });
 
+  // Idée de la campagne 1.9.2 : les sections de tailles sont des groupes nommés,
+  // pas la Grille ; ses réglages s'annonçaient hors de tout contexte.
+  it('forme un groupe nommé « Grille » qui contient ses réglages', () => {
+    const { getByRole } = openSizes();
+    const group = getByRole('group', { name: 'preferences.fontSections.grid' });
+    expect(group.contains(getByRole('slider', { name: 'preferences.gridCards.width' }))).toBe(true);
+    expect(group.contains(getByRole('switch', { name: 'preferences.gridCards.fill' }))).toBe(true);
+    expect(group.contains(getByRole('radiogroup'))).toBe(true);
+  });
+
   it('le curseur règle la largeur au pixel près', () => {
     const { getByText, container } = openSizes();
     const slider = container.querySelector('input[type="range"][min="160"]') as HTMLInputElement;

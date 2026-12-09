@@ -773,7 +773,13 @@ issue). Les défauts reproduisent exactement la grille d'avant.
   texte (Barre latérale, Liste d'articles, Lecture) est un **groupe nommé par
   son titre** (`role="group"` + `aria-labelledby`, 1.9.0) : « Titre » et
   « Nom du flux » existent deux fois, et rien ne les distinguait à l'oreille.
-  Test : `namedGroups.test.tsx`.
+  La section « Grille » l'est aussi depuis la 1.11.4 (`AppearanceTab.grid.test.tsx`) ;
+  la « Colonne de lecture » de Mise en page est une `section` nommée par son
+  titre. Test : `namedGroups.test.tsx`.
+- **Libellé long à la ligne** (1.11.4, idée de la campagne 1.9.2) : le
+  libellé d'un `FontRow` passe à la ligne au lieu d'être tronqué
+  (« Larghezza della colonna » perdait sa fin à 320 px), et la valeur
+  (« 1200px ») ne se coupe jamais (`FontRow.test.tsx`).
 
 ### Taille des vignettes de la liste
 Un curseur **Vignettes** dans **Préférences › Apparence › Tailles**, groupe
@@ -806,6 +812,12 @@ les listes (deux colonnes et côte à côte) ; la grille a ses propres réglages
   Même règle pour la carte de la grille. Mesuré une fois, au chargement : la
   vignette agrandie ensuite au curseur garde le choix fait à sa taille d'alors
   (`src/lib/smallThumb.ts`, idée de la campagne 1.9.2, 1.11.4).
+- **Lignes d'attente à la forme du mode** (`ListSkeleton.tsx`, idée de la
+  campagne 1.9.2, 1.11.4) : pendant le premier chargement, la vignette
+  d'attente partage la règle de taille de `.article-row__thumb`
+  (`.list-skeleton__thumb`) ; en Standard, pas de vignette ; en Compact, une
+  seule ligne. Avant, toutes avaient une vignette de 80 × 64, et la liste
+  sautait à l'arrivée des articles. La grille garde des lignes d'Aperçu.
 - **Fond pendant le chargement** : `var(--list-hover)`, comme la carte de la
   grille. L'ancien `bg-gray-100` faisait des pavés presque blancs (jusqu'à
   160 × 128) en thème sombre (M6 de la campagne 1.9.2, corrigé en 1.11.1).
@@ -9944,6 +9956,17 @@ divergentes).
   nginx and its health check » du job `docker` de la CI (réseau host, port
   8089, nginx répond sur l'adresse réseau de la machine et le 3001 refuse,
   valeurs refusées).
+- **Config nginx personnalisée** (1.11.4, idée de la campagne 1.9.2) : une
+  config montée dont la ligne `listen` a une autre forme
+  (`listen 8080 default_server;`) laissait le `sed` sans effet, et le
+  conteneur passait « unhealthy » sans un mot. L'entrypoint ne réécrit plus
+  que si nginx n'écoute pas déjà sur `FRIRSS_PORT` (sous n'importe quelle
+  forme : `listen [::]:8089;`, `listen 8089 default_server;`) ; sans ligne
+  simple à réécrire, il **s'arrête avec un message** si `FRIRSS_PORT` demande
+  un autre port que 80, et **prévient** sinon (la config reste maîtresse, le
+  contrôle de santé attend 80). L'erreur réelle du `sed` est affichée au lieu
+  d'un « not writable » qui la masquait. Le vrai bloc de l'entrypoint est joué
+  sur un fichier temporaire par `containerPort.test.ts`.
 - **nginx garde sa répartition standard** : master root qui se lie à son port
   (80 par défaut), workers abaissés au compte `nginx` par la directive `user`. Ce sont les
   workers qui touchent aux données des requêtes.

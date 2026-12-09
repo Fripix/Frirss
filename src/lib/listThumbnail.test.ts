@@ -29,7 +29,7 @@ describe('taille de la vignette de liste (issue #34)', () => {
 
 describe('index.css — .article-row__thumb', () => {
   const css = fs.readFileSync(path.join(process.cwd(), 'src/styles/index.css'), 'utf8');
-  const rule = css.match(/\.article-row__thumb\s*\{[^}]*\}/)?.[0] ?? '';
+  const rule = css.match(/\.article-row__thumb\s*(?:,[^{]*)?\{[^}]*\}/)?.[0] ?? '';
 
   // 80 × 64 : la vignette d'origine (`w-20 h-16`), sans la variable posée.
   it('garde 80 px et le rapport 5:4 d’origine par défaut', () => {

@@ -1553,10 +1553,15 @@ html {
    étire ses enfants, et une hauteur étirée l'emporte sur `aspect-ratio` (la
    vignette prenait toute la hauteur de la ligne, 80 × 138 en vrai) ;
    l'ancien `h-16` fixait la hauteur, en haut de la ligne. */
-.article-row__thumb {
+/* Même taille pour la vignette d'attente du chargement (`ListSkeleton`) : la
+   liste ne saute plus quand les articles arrivent. */
+.article-row__thumb,
+.list-skeleton__thumb {
   width: min(var(--list-thumb-w, 80px), max(80px, 40%));
   aspect-ratio: 5 / 4;
   align-self: flex-start;
+}
+.article-row__thumb {
   /* Pendant le chargement : le gris de survol de la liste, comme la grille.
      L'ancien `bg-gray-100` faisait des pavés presque blancs en thème sombre. */
   background: var(--list-hover);
