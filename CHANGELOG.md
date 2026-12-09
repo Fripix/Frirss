@@ -6,6 +6,45 @@ release live on its [release page](https://github.com/Fripix/Frirss/releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 FriRSS follows [semantic versioning](https://semver.org/).
 
+## [1.11.4] - 2026-12-09
+
+## Amélioré
+
+- **Lecture de l'article** : les légendes d'image sont plus petites et grisées,
+  et ne se collent plus au paragraphe qui suit ; un titre long se répartit sur
+  des lignes de longueur voisine au lieu de finir par un mot seul ; les sigles
+  et dates que certains sites soulignaient en pointillé ne le sont plus.
+- **Petits logos dans les vignettes** : un logo trop petit pour la vignette
+  s'affiche à sa taille, centré, au lieu d'être agrandi et flou (liste et
+  grille).
+- **Vidéos dans l'article** : une vidéo qui annonce ses dimensions garde son
+  format quand la colonne est plus étroite, sans bandes noires au-dessus et
+  au-dessous.
+- **« Mode Focus (article seul) »** remplace « Mode Focus (pleine largeur) »,
+  dans toutes les langues : le mode masque la barre latérale et la liste, mais
+  la colonne de lecture limitée, si elle est activée, reste limitée.
+- **Chargement de la liste** : les lignes d'attente prennent la forme du mode
+  choisi (vignette à la taille réglée en Aperçu, sans vignette en Standard, une
+  seule ligne en Compact) : la liste ne saute plus quand les articles arrivent.
+- **Préférences sur petit écran** : un libellé long de curseur passe à la
+  ligne au lieu d'être coupé (en italien à 320 px, « Larghezza della
+  colonna »). La section « Grille » est annoncée comme un groupe par les
+  lecteurs d'écran.
+- **Config nginx personnalisée** : si `FRIRSS_PORT` ne peut pas s'appliquer à
+  une config nginx montée par vos soins, le conteneur s'arrête avec un message
+  clair au lieu de passer « unhealthy » sans explication.
+
+## Corrigé
+
+- **Images déformées dans l'article** (issue #39) : une image dont la balise
+  annonce de mauvaises dimensions (par exemple `width="1600" height="1200"`
+  pour une image de 1600 × 889) s'affichait étirée. FriRSS réserve toujours sa
+  place pendant le chargement, mais une fois l'image arrivée, c'est son vrai
+  format qui compte, comme dans FreshRSS.
+- **Titre de « Toutes les étiquettes » après un changement de langue** : il
+  restait dans l'ancienne langue jusqu'au prochain changement de vue, et même
+  après un redémarrage. Il suit désormais la langue choisie.
+
 ## [1.11.3] - 2026-12-06
 
 ## Ajouté
