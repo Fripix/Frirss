@@ -194,7 +194,7 @@
     "readingTime": "{{count}} min",
     "labels": "Labels",
     "newLabel": "Nieuw label…",
-    "focusEnter": "Focusmodus (volledige breedte)",
+    "focusEnter": "Focusmodus (alleen artikel)",
     "focusExit": "Focusmodus verlaten",
     "focusHint": "dubbelklik op het artikel, Esc om te verlaten",
     "videoPlay": "Video afspelen",
@@ -460,7 +460,7 @@
       "escExitFocus": "Focusmodus verlaten",
       "builtInTitle": "Ingebouwde toetsen en gebaren",
       "keyDoubleClick": "Dubbelklik",
-      "doubleClickFocus": "Focusmodus (volledige breedte) op het artikel",
+      "doubleClickFocus": "Op het artikel: focusmodus (alleen artikel)",
       "keyHold": "Ingedrukt houden",
       "holdToFile": "Artikel in een categorie opslaan (Favoriet / Later lezen)",
       "customize": "Aanpassen in de voorkeuren",
@@ -694,7 +694,7 @@
         "original": "Origineel",
         "share": "Delen",
         "instapaper": "Opslaan in Instapaper",
-        "focus": "Focusmodus (volledige breedte)",
+        "focus": "Focusmodus (alleen artikel)",
         "fontSize": "Tekstgrootte (A− / A+)"
       }
     }

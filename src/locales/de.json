@@ -194,7 +194,7 @@
     "readingTime": "{{count}} Min.",
     "labels": "Labels",
     "newLabel": "Neues Label…",
-    "focusEnter": "Fokusmodus (volle Breite)",
+    "focusEnter": "Fokusmodus (nur Artikel)",
     "focusExit": "Fokusmodus verlassen",
     "focusHint": "Doppelklick auf den Artikel, Esc zum Verlassen",
     "videoPlay": "Video abspielen",
@@ -460,7 +460,7 @@
       "escExitFocus": "Fokusmodus verlassen",
       "builtInTitle": "Integrierte Tasten & Gesten",
       "keyDoubleClick": "Doppelklick",
-      "doubleClickFocus": "Fokusmodus (volle Breite) im Artikel",
+      "doubleClickFocus": "Im Artikel: Fokusmodus (nur Artikel)",
       "keyHold": "Gedrückt halten",
       "holdToFile": "Artikel in eine Kategorie einsortieren (Favorit / Später lesen)",
       "customize": "In den Einstellungen anpassen",
@@ -694,7 +694,7 @@
         "original": "Original",
         "share": "Teilen",
         "instapaper": "Bei Instapaper speichern",
-        "focus": "Fokusmodus (volle Breite)",
+        "focus": "Fokusmodus (nur Artikel)",
         "fontSize": "Textgröße (A− / A+)"
       }
     }

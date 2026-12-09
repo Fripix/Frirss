@@ -194,7 +194,7 @@
     "readingTime": "{{count}} min",
     "labels": "Etiquetas",
     "newLabel": "Nova etiqueta…",
-    "focusEnter": "Modo Foco (largura total)",
+    "focusEnter": "Modo Foco (só o artigo)",
     "focusExit": "Sair do modo Foco",
     "focusHint": "duplo clique no artigo, Esc para sair",
     "videoPlay": "Reproduzir o vídeo",
@@ -460,7 +460,7 @@
       "escExitFocus": "Sair do modo Foco",
       "builtInTitle": "Teclas e gestos integrados",
       "keyDoubleClick": "Duplo clique",
-      "doubleClickFocus": "Modo Foco (largura total) no artigo",
+      "doubleClickFocus": "No artigo: modo Foco (só o artigo)",
       "keyHold": "Manter premido",
       "holdToFile": "Arquivar o artigo numa categoria (Favorito / Ler mais tarde)",
       "customize": "Personalizar nas preferências",
@@ -694,7 +694,7 @@
         "original": "Original",
         "share": "Partilhar",
         "instapaper": "Guardar no Instapaper",
-        "focus": "Modo Foco (largura total)",
+        "focus": "Modo Foco (só o artigo)",
         "fontSize": "Tamanho do texto (A− / A+)"
       }
     }

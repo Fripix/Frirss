@@ -194,7 +194,7 @@
     "readingTime": "{{count}} min",
     "labels": "Tags",
     "newLabel": "New tag…",
-    "focusEnter": "Focus mode (full width)",
+    "focusEnter": "Focus mode (article only)",
     "focusExit": "Exit focus mode",
     "focusHint": "double-click the article, Esc to exit",
     "videoPlay": "Play video",
@@ -460,7 +460,7 @@
       "escExitFocus": "Exit focus mode",
       "builtInTitle": "Built-in keys & gestures",
       "keyDoubleClick": "Double-click",
-      "doubleClickFocus": "Focus mode (full width) on the article",
+      "doubleClickFocus": "On the article: Focus mode (article only)",
       "keyHold": "Press and hold",
       "holdToFile": "File the article into a category (Favorite / Read later)",
       "customize": "Customize in preferences",
@@ -694,7 +694,7 @@
         "original": "Original",
         "share": "Share",
         "instapaper": "Save to Instapaper",
-        "focus": "Focus mode (full width)",
+        "focus": "Focus mode (article only)",
         "fontSize": "Text size (A− / A+)"
       }
     }

@@ -194,7 +194,7 @@
     "readingTime": "{{count}} 分钟",
     "labels": "标签",
     "newLabel": "新建标签…",
-    "focusEnter": "专注模式（全宽）",
+    "focusEnter": "专注模式（仅文章）",
     "focusExit": "退出专注模式",
     "focusHint": "双击文章进入，按 Esc 退出",
     "videoPlay": "播放视频",
@@ -460,7 +460,7 @@
       "escExitFocus": "退出专注模式",
       "builtInTitle": "内置按键与手势",
       "keyDoubleClick": "双击",
-      "doubleClickFocus": "进入文章专注模式（全宽）",
+      "doubleClickFocus": "在文章上：专注模式（仅文章）",
       "keyHold": "长按",
       "holdToFile": "将文章归入分类（收藏 / 稍后阅读）",
       "customize": "可在偏好设置中自定义",
@@ -694,7 +694,7 @@
         "original": "原文",
         "share": "分享",
         "instapaper": "保存到 Instapaper",
-        "focus": "专注模式（全宽）",
+        "focus": "专注模式（仅文章）",
         "fontSize": "文字大小（A− / A+）"
       }
     }
