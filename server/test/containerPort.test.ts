@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 // Port d'écoute du conteneur (#33). En réseau « host » ou avec une IP propre
 // (macvlan, br0 d'Unraid), `-p hôte:80` ne s'applique pas : nginx doit pouvoir
@@ -70,5 +72,80 @@ describe('Node écoute seulement l’intérieur du conteneur', () => {
   it('nginx joint bien Node par 127.0.0.1', () => {
     expect(nginxConf).not.toMatch(/proxy_pass http:\/\/(localhost|\[::1\]):3001/);
     expect(nginxConf.match(/proxy_pass http:\/\/127\.0\.0\.1:3001;/g)?.length).toBeGreaterThan(0);
+  });
+});
+
+// Idée de la campagne 1.9.2 : une config nginx montée par l'utilisateur dont la
+// ligne `listen` a une autre forme (`listen 8080 default_server;`) laissait le
+// `sed` sans effet, et le conteneur passait « unhealthy » sans un mot. On joue
+// ici le vrai bloc de l'entrypoint (de la lecture de FRIRSS_PORT au démarrage
+// de nginx) sur un fichier temporaire.
+describe('FRIRSS_PORT face à une config nginx personnalisée', () => {
+  const start = entrypoint.indexOf('FRIRSS_PORT="${FRIRSS_PORT:-80}"');
+  const end = entrypoint.indexOf("# nginx d'abord");
+  const block = entrypoint.slice(start, end);
+
+  function run(conf: string, port?: string) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'frirss-port-'));
+    const site = path.join(dir, 'default.conf');
+    fs.writeFileSync(site, conf);
+    let script = block.replace('NGINX_SITE=/etc/nginx/http.d/default.conf', `NGINX_SITE='${site}'`);
+    // `sed -i` de BSD (macOS) veut un suffixe ; busybox (l'image) et GNU (CI) non.
+    if (process.platform === 'darwin') script = script.replace('sed -i -E', "sed -i '' -E");
+    const env = { ...process.env } as Record<string, string>;
+    delete env.FRIRSS_PORT;
+    if (port !== undefined) env.FRIRSS_PORT = port;
+    const res = spawnSync('sh', ['-e', '-c', script], { env, encoding: 'utf8' });
+    const after = fs.readFileSync(site, 'utf8');
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { code: res.status, stderr: res.stderr, conf: after };
+  }
+
+  it('réécrit la ligne simple de l’image, sans rien dire', () => {
+    const r = run('server {\n    listen 80;\n}\n', '8089');
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe('');
+    expect(r.conf).toMatch(/^ {4}listen 8089;$/m);
+  });
+
+  it('ne touche à rien quand le port est déjà le bon', () => {
+    const r = run('server {\n    listen 80;\n}\n');
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+
+  it('accepte une ligne d’une autre forme qui écoute déjà sur FRIRSS_PORT', () => {
+    for (const line of ['listen 8089 default_server;', 'listen [::]:8089;', 'listen 0.0.0.0:8089 http2;']) {
+      const r = run(`server {\n    ${line}\n}\n`, '8089');
+      expect(r.code, line).toBe(0);
+      expect(r.stderr, line).toBe('');
+      expect(r.conf, line).toContain(line);
+    }
+  });
+
+  it('s’arrête avec un message quand FRIRSS_PORT ne peut pas s’appliquer', () => {
+    const r = run('server {\n    listen 8080 default_server;\n}\n', '8089');
+    expect(r.code).not.toBe(0);
+    expect(r.stderr).toMatch(/FRIRSS_PORT=8089/);
+    expect(r.stderr).toMatch(/custom nginx config/);
+    expect(r.conf).toContain('listen 8080 default_server;');
+  });
+
+  it('sans FRIRSS_PORT, garde la config de l’utilisateur mais prévient pour le contrôle de santé', () => {
+    const r = run('server {\n    listen 8080 default_server;\n}\n');
+    expect(r.code).toBe(0);
+    expect(r.stderr).toMatch(/health check/);
+    expect(r.conf).toContain('listen 8080 default_server;');
+  });
+
+  it('une config à 80 sous une autre forme démarre sans message', () => {
+    const r = run('server {\n    listen 80 default_server;\n    listen [::]:80 default_server;\n}\n');
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+
+  it('ne confond pas 80 avec 8080', () => {
+    const r = run('server {\n    listen 8080 default_server;\n}\n', '80');
+    expect(r.stderr).toMatch(/health check/);
   });
 });

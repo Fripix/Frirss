@@ -27,12 +27,25 @@ if [ "$FRIRSS_PORT" = 3001 ]; then
   echo "FriRSS: FRIRSS_PORT cannot be 3001, the internal port of the backend." >&2
   exit 1
 fi
-# Réécrire la ligne `listen` seulement si elle diffère : idempotent au
-# redémarrage, et aucune écriture dans le cas habituel (utile sous `--user`,
-# où le fichier n'est pas modifiable).
-if ! grep -Eq "^[[:space:]]*listen ${FRIRSS_PORT};$" "$NGINX_SITE"; then
-  if ! sed -i -E "s/^([[:space:]]*listen )[0-9]+;$/\1${FRIRSS_PORT};/" "$NGINX_SITE" 2>/dev/null; then
-    echo "FriRSS: cannot set FRIRSS_PORT=$FRIRSS_PORT (nginx config not writable by this user)." >&2
+# Réécrire la ligne `listen` seulement si nginx n'écoute pas déjà sur ce port :
+# idempotent au redémarrage, et aucune écriture dans le cas habituel (utile
+# sous `--user`, où le fichier n'est pas modifiable).
+#
+# Une config montée par l'utilisateur peut écrire sa ligne autrement
+# (`listen 8080 default_server;`) : le `sed` ne la trouvait pas, nginx gardait
+# son port, et le conteneur passait « unhealthy » sans un mot. Une telle ligne
+# compte si elle écoute déjà sur FRIRSS_PORT ; sinon on le dit : arrêt si
+# FRIRSS_PORT demande un autre port que 80, simple avertissement à 80 (la
+# config de l'utilisateur reste maîtresse, comme avant).
+if ! grep -Eq "^[[:space:]]*listen[[:space:]]+([^;[:space:]]*:)?${FRIRSS_PORT}([[:space:]]|;)" "$NGINX_SITE"; then
+  if ! grep -Eq "^[[:space:]]*listen [0-9]+;$" "$NGINX_SITE"; then
+    if [ "$FRIRSS_PORT" != 80 ]; then
+      echo "FriRSS: cannot set FRIRSS_PORT=$FRIRSS_PORT: $NGINX_SITE has no plain 'listen <port>;' line to change (custom nginx config?). Make that file listen on $FRIRSS_PORT, or remove FRIRSS_PORT." >&2
+      exit 1
+    fi
+    echo "FriRSS: $NGINX_SITE does not listen on port 80 and has no plain 'listen <port>;' line; its own listen settings are kept. The health check uses port 80: set FRIRSS_PORT to the port that file listens on." >&2
+  elif ! sed_err=$(sed -i -E "s/^([[:space:]]*listen )[0-9]+;$/\1${FRIRSS_PORT};/" "$NGINX_SITE" 2>&1); then
+    echo "FriRSS: cannot set FRIRSS_PORT=$FRIRSS_PORT in $NGINX_SITE: ${sed_err:-write failed} (is the file writable by this user?)" >&2
     exit 1
   fi
 fi
