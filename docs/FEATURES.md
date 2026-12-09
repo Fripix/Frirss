@@ -799,6 +799,13 @@ les listes (deux colonnes et côte à côte) ; la grille a ses propres réglages
   ligne, et ne descend jamais sous les 80 px d'origine. **`align-self:
   flex-start`** : la ligne étire ses enfants, et une hauteur étirée l'emporte
   sur `aspect-ratio` (80 × 138 au premier déploiement de test).
+- **Petit logo montré à sa taille** : une image que le recadrage agrandirait
+  plus d'une fois et demie (logo de 60 × 60 dans une vignette de 160 px,
+  56 × 20 dans 80 × 64) est marquée `data-small` au chargement et s'affiche
+  centrée, sans agrandissement (`object-fit: scale-down`), au lieu d'être floue.
+  Même règle pour la carte de la grille. Mesuré une fois, au chargement : la
+  vignette agrandie ensuite au curseur garde le choix fait à sa taille d'alors
+  (`src/lib/smallThumb.ts`, idée de la campagne 1.9.2, 1.11.4).
 - **Fond pendant le chargement** : `var(--list-hover)`, comme la carte de la
   grille. L'ancien `bg-gray-100` faisait des pavés presque blancs (jusqu'à
   160 × 128) en thème sombre (M6 de la campagne 1.9.2, corrigé en 1.11.1).
@@ -841,7 +848,10 @@ comportement historique. Sur un écran étroit, le plafond ne change rien.
   effet quand le volet est déjà plus étroit que la colonne (vue côte à côte
   sur un écran de 1 280 px, téléphone). Les `iframe` et `video` du corps d'article
   sont en outre bornées à la largeur de la colonne dans tous les cas :
-  elles n'avaient aucune contrainte et pouvaient déborder du panneau.
+  elles n'avaient aucune contrainte et pouvaient déborder du panneau. La
+  `video` a en plus `height: auto` (1.11.4) : avec ses attributs `width` et
+  `height`, elle rétrécissait en largeur et gardait sa hauteur (bandes noires) ;
+  pas l'`iframe`, sans format propre, que `height: auto` écraserait à 150 px.
 - Contribution de babenaldt (PR #32, 1.10.0). Test de l'écran :
   `LayoutTab.readingColumn.test.tsx` ; magasin :
   `uiStore.limitReadingColumn.test.ts`.
@@ -3368,8 +3378,10 @@ onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
 sans barre d'adresse pour revenir en app installée ; une ancre interne `#…`
 reste dans la page) —, blocs de code et citations stylés. Mode Focus
-(pleine largeur : il masque la liste, sans plein écran du navigateur — les
-libellés disaient « plein écran » jusqu'en 1.8.0) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
+(article seul : il masque la barre latérale et la liste, sans plein écran du
+navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
+« pleine largeur » jusqu'en 1.11.3, que la colonne de lecture limitée
+démentait) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
 
 - **Où** : `src/components/ReadingPane/ReadingPane.tsx`, `src/utils/sanitizeHtml.ts`,
   `src/lib/articleBody.ts` (fabrication du corps), `src/lib/readingBody.ts`

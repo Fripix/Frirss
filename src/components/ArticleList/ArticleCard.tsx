@@ -13,6 +13,7 @@ import Highlighted from './Highlighted';
 import TitleLink from './TitleLink';
 import { resultSummary } from '../../lib/searchHighlight';
 import { useArticleMenuGestures } from '../../hooks/useArticleMenuGestures';
+import { markSmallThumb } from '../../lib/smallThumb';
 
 interface ArticleCardProps {
   article: Article;
@@ -64,6 +65,7 @@ export default function ArticleCard({
             src={thumbnail}
             alt=""
             loading="lazy"
+            onLoad={(e) => markSmallThumb(e.currentTarget)}
             onError={() => setFailedSrc(thumbnail)}
           />
         ) : (

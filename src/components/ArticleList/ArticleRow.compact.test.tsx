@@ -221,3 +221,22 @@ describe('ArticleRow — titres de droite à gauche, fond de vignette', () => {
     expect(thumb!.className).not.toContain('bg-gray');
   });
 });
+
+// Idée de la campagne 1.9.2 : un petit logo recadré pour remplir la vignette
+// était agrandi, donc flou. Une fois chargé, il est marqué pour s'afficher à
+// sa taille (`index.css` : `object-fit: scale-down`).
+describe('vignette d’un petit logo', () => {
+  const props = { showSource: true, rowActions: DEFAULT_ROW_ACTIONS, active: false, onSelect: noop, onToggleStar: noop, onToggleRead: noop, onToggleReadLater: noop, onOpenSource: noop };
+  it('est marquée au chargement', () => {
+    const { container } = render(
+      <ArticleRow {...props} article={{ ...base, content: '<p><img src="https://example.com/logo.png"></p><p>body</p>' }} viewMode="preview" />,
+    );
+    const el = container.querySelector('.article-row__thumb img') as HTMLImageElement;
+    Object.defineProperties(el, {
+      naturalWidth: { value: 56 }, naturalHeight: { value: 20 },
+      clientWidth: { value: 80 }, clientHeight: { value: 64 },
+    });
+    fireEvent.load(el);
+    expect(el.hasAttribute('data-small')).toBe(true);
+  });
+});

@@ -78,3 +78,21 @@ describe('lecture de l’article', () => {
     expect(rule('.article-content abbr')).toMatch(/text-decoration:\s*none/);
   });
 });
+
+/*
+ * Idées de la campagne 1.9.2. Une vidéo à attributs `width`/`height` rétrécissait
+ * en largeur et gardait sa hauteur : bandes noires au-dessus et au-dessous.
+ * L'iframe, elle, n'a pas de format propre : `height: auto` l'écraserait à 150 px.
+ * Un petit logo marqué par `markSmallThumb` s'affiche à sa taille, pas agrandi.
+ */
+describe('médias à leur format', () => {
+  it('vidéo : la hauteur suit la largeur', () => {
+    expect(rule('.article-content video')).toMatch(/height:\s*auto/);
+    expect(rule('.article-content iframe')).not.toMatch(/height:\s*auto/);
+  });
+  it('petit logo en vignette : à sa taille, centré', () => {
+    const m = css.match(/\.article-row__thumb img\[data-small\][^{]*\{([^}]*)\}/);
+    expect(m?.[1]).toMatch(/object-fit:\s*scale-down/);
+    expect(css).toMatch(/\.article-card__thumb img\[data-small\]/);
+  });
+});

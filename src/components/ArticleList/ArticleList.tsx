@@ -9,6 +9,7 @@ import { groupByDate } from '../../utils/dates';
 import { markAllReadAction, canMarkAllRead, UNDO_CAP } from '../../lib/markAllRead';
 import { showEndOfListMarkAll } from '../../lib/endOfList';
 import { canRandomView } from '../../lib/randomDraw';
+import { markSmallThumb } from '../../lib/smallThumb';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToolbarFold } from '../../hooks/useToolbarFold';
@@ -2282,6 +2283,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             loading="lazy"
             decoding="async"
             className="w-full h-full object-cover"
+            onLoad={(e) => markSmallThumb(e.currentTarget)}
             onError={(e) => { const p = e.currentTarget.parentElement; if (p) p.style.display = 'none'; }}
           />
         </div>

@@ -93,3 +93,20 @@ describe('vignette en échec', () => {
     expect(c.container.querySelector('.article-card__fallback')?.textContent).toBe('T');
   });
 });
+
+describe('vignette d’un petit logo', () => {
+  it('est marquée au chargement, pour s’afficher à sa taille', () => {
+    const article = { ...base, content: '<img src="https://example.com/logo.png"><p>body</p>' } as Article;
+    const c = render(
+      <ArticleCard article={article} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+        onSelect={() => {}} onToggleStar={() => {}} onToggleRead={() => {}} onToggleReadLater={() => {}} onOpenSource={() => {}} />,
+    );
+    const img = c.container.querySelector('.article-card__thumb img') as HTMLImageElement;
+    Object.defineProperties(img, {
+      naturalWidth: { value: 60 }, naturalHeight: { value: 60 },
+      clientWidth: { value: 280 }, clientHeight: { value: 158 },
+    });
+    fireEvent.load(img);
+    expect(img.hasAttribute('data-small')).toBe(true);
+  });
+});

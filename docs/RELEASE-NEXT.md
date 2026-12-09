@@ -22,6 +22,15 @@ la release publiée.
   et ne se collent plus au paragraphe qui suit ; un titre long se répartit sur
   des lignes de longueur voisine au lieu de finir par un mot seul ; les sigles
   et dates que certains sites soulignaient en pointillé ne le sont plus.
+- **Petits logos dans les vignettes** : un logo trop petit pour la vignette
+  s'affiche à sa taille, centré, au lieu d'être agrandi et flou (liste et
+  grille).
+- **Vidéos dans l'article** : une vidéo qui annonce ses dimensions garde son
+  format quand la colonne est plus étroite, sans bandes noires au-dessus et
+  au-dessous.
+- **« Mode Focus (article seul) »** remplace « Mode Focus (pleine largeur) »,
+  dans toutes les langues : le mode masque la barre latérale et la liste, mais
+  la colonne de lecture limitée, si elle est activée, reste limitée.
 
 ## Corrigé
 
