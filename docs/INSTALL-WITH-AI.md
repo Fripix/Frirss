@@ -138,7 +138,7 @@ Only if they want it:
 | `403` with a **public** FreshRSS URL | The name resolves to a private address on their network | `PROXY_INTERNAL_HOSTS=<that host name>` |
 | The FreshRSS address was `http://localhost:…` | `localhost` is the FriRSS container | Use the machine's LAN address, or the Docker name on a shared network |
 | `docker run` says the port is already allocated | Another service uses 8080 | `-p 8081:80` (or any free port) |
-| Container stops at once, `docker logs` names `FRIRSS_PORT` | Not a port number, or 3001 | A number from 1 to 65535 other than 3001, or remove the variable |
+| Container stops at once, `docker logs` names `FRIRSS_PORT` | Not a port number, or 3001, or a mounted nginx config that FriRSS cannot change (no plain `listen <port>;` line) | A number from 1 to 65535 other than 3001, or remove the variable; with your own nginx config, make it listen on that port yourself |
 | Host networking: the container stops at once (or restarts in a loop), `docker logs` shows `EADDRINUSE` with port 3001 | Another program on the host already uses port 3001 | Free port 3001 on the host, or run FriRSS with a normal `-p` port mapping |
 | `no matching manifest for linux/arm/v7` when pulling | 32-bit OS (Raspberry Pi) | A 64-bit OS (`dpkg --print-architecture` → `arm64`) |
 | Health check gives no answer | The container is not running, or started less than 15 s ago | `docker ps -a`, `docker logs frirss` |
