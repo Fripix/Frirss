@@ -294,6 +294,22 @@ describe('getStreamContents — tri par date de publication', () => {
     expect(get.mock.calls.every(([u]) => !String(u).includes('org.frirss'))).toBe(true);
   });
 
+  it('une suite `pub1:` n’est jamais passée à la lecture ordinaire : elle vaut « pas de suite »', async () => {
+    setStreams({ [FEED]: mixedStream() });
+    const first = await getStreamContents(FEED, 50, null, null, { order: 'published' });
+    expect(first!.continuation).toMatch(/^pub1:/);
+    for (const order of ['newest', 'oldest'] as const) {
+      get.mockClear();
+      await getStreamContents(FEED, 50, first!.continuation, null, { order });
+      expect(get).toHaveBeenCalledTimes(1);
+      expect((get.mock.calls[0][1] as { params: Record<string, unknown> }).params).not.toHaveProperty('c');
+    }
+    // Même illisible : le préfixe suffit.
+    get.mockClear();
+    await getStreamContents(FEED, 50, 'pub1:%%%', null, { order: 'newest' });
+    expect((get.mock.calls[0][1] as { params: Record<string, unknown> }).params).not.toHaveProperty('c');
+  });
+
   it('order newest ou oldest : aucun appel de plus, réponse intacte', async () => {
     const items = mixedStream();
     setStreams({ [FEED]: items });

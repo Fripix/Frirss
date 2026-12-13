@@ -470,7 +470,13 @@ export async function refreshPrefs(): Promise<void> {
   // Changer l'ordre ne recharge que là où l'interface le fait (Préférences,
   // menu du flux) : un ordre arrivé d'ailleurs doit recharger la liste aussi.
   // Sauf sur un tirage : il ne dépend pas de l'ordre, et changerait sous les yeux.
-  if (shownOrder() !== orderBefore && !useFeedStore.getState().randomView) void useFeedStore.getState().loadArticles();
+  // Un critère de tri changé passe par `reloadForSort`, comme depuis les
+  // Préférences : l'ancienne liste et sa suite ne restent pas le temps du
+  // chargement.
+  if (shownOrder() !== orderBefore && !useFeedStore.getState().randomView) {
+    if ('articleSort' in changes) useFeedStore.getState().reloadForSort();
+    else void useFeedStore.getState().loadArticles();
+  }
   if (Object.keys(changes).some((k) => k.startsWith('ai'))) void useAiStore.getState().load();
 }
 

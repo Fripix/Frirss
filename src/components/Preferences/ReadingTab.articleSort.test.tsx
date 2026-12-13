@@ -7,8 +7,8 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../i18n', () => ({ loadLanguage: vi.fn() }));
 
-const loadArticles = vi.fn(async () => {});
-const feedState = { selectedFeed: null, randomView: false, loadArticles };
+const reloadForSort = vi.fn();
+const feedState = { selectedFeed: null, randomView: false, reloadForSort };
 vi.mock('../../stores/feedStore', () => ({
   useFeedStore: { getState: () => feedState },
 }));
@@ -37,24 +37,18 @@ describe('ReadingTab — trier par', () => {
     expect(radio('preferences.general.articleSortReceived').getAttribute('aria-checked')).toBe('false');
   });
 
+  // Le tirage (laissé tel quel) et la remise à zéro de la liste sont décidés
+  // par `reloadForSort` dans le store : voir feedStore.publishedOrder.test.ts.
   it('range le choix et recharge la liste ouverte', () => {
     render(<ReadingTab />);
     fireEvent.click(radio('preferences.general.articleSortPublished'));
     expect(useUiStore.getState().articleSort).toBe('published');
-    expect(loadArticles).toHaveBeenCalledTimes(1);
-  });
-
-  it('ne recharge pas un tirage aléatoire', () => {
-    feedState.randomView = true;
-    render(<ReadingTab />);
-    fireEvent.click(radio('preferences.general.articleSortPublished'));
-    expect(useUiStore.getState().articleSort).toBe('published');
-    expect(loadArticles).not.toHaveBeenCalled();
+    expect(reloadForSort).toHaveBeenCalledTimes(1);
   });
 
   it('ne fait rien quand on reclique la valeur déjà choisie', () => {
     render(<ReadingTab />);
     fireEvent.click(radio('preferences.general.articleSortReceived'));
-    expect(loadArticles).not.toHaveBeenCalled();
+    expect(reloadForSort).not.toHaveBeenCalled();
   });
 });

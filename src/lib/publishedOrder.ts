@@ -109,6 +109,14 @@ export function decodePublishedCursor(continuation: string | null): PublishedCur
   return { c, held: held as string[] };
 }
 
+/**
+ * La continuation porte-t-elle notre préfixe, lisible ou non ? Pour la lecture
+ * ordinaire, qui ne doit jamais l'envoyer telle quelle à FreshRSS.
+ */
+export function hasPublishedPrefix(continuation: string | null): boolean {
+  return !!continuation && continuation.startsWith(PREFIX);
+}
+
 export function isPublishedCursor(continuation: string | null): boolean {
   return decodePublishedCursor(continuation) !== null;
 }

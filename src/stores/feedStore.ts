@@ -1116,6 +1116,7 @@ export interface FeedState {
   silentRefresh: () => Promise<void>;
   /** Remet `newInView` à zéro et recharge la liste. */
   loadNewArticles: () => Promise<void>;
+  reloadForSort: () => void;
   /** Ignore le bandeau : remet `newInView` à zéro sans rien charger. Il
    *  réapparaîtra à la prochaine arrivée. */
   dismissNewArticles: () => void;
@@ -4135,6 +4136,28 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     await get().loadArticles();
   },
 
+  reloadForSort: () => {
+    // Le critère de tri vient de changer (Préférences, ou réglage arrivé d'un
+    // autre appareil) : la vue affichée est désormais une autre liste. Un
+    // tirage ne dépend pas du tri ; une recherche se complète par le haut.
+    if (get().randomView) return;
+    if (get().searchQuery) { void get().loadArticles(); return; }
+    // Comme `showRandomView` : l'ancienne liste et sa suite ne restent pas à
+    // l'écran le temps du chargement. S'il échoue (hors connexion), elles y
+    // restaient sans la ligne « Ordre de réception » ; la suite `pub1:` partait
+    // telle quelle vers FreshRSS au défilement, et `persistCurrentView` rangeait
+    // la liste sous la clé de l'autre critère. Une liste gardée sous le nouveau
+    // critère se peint tout de suite ; sinon la liste repart vide. Une page en
+    // vol de l'ancienne liste est jetée (`listGeneration`).
+    listGeneration++;
+    const c = memGet(viewKey(get().selectedFeed, get().filter));
+    set({
+      articles: c?.articles || [], continuation: c?.continuation || null, loading: !c,
+      listReceptionOrder: receptionFlag(get(), c),
+    });
+    void get().loadArticles();
+  },
+
   dismissNewArticles: () => {
     set({ newInView: 0 });
   },
@@ -4489,6 +4512,19 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     get().loadArticles();
   },
 }));
+
+// Le critère de tri change aussi l'état « ordre de réception » d'une vue dont
+// la liste, elle, ne change pas : « Plus anciens d'abord » reste en ordre de
+// réception, et sa ligne d'en-tête doit apparaître ou partir quand le réglage
+// arrive d'un autre appareil, sans rechargement (`prefsSync` ne recharge que
+// si l'ordre de la liste change). Une vue dont la liste change est ensuite
+// remise à jour par `reloadForSort`.
+useUiStore.subscribe((now, before) => {
+  if (now.articleSort === before.articleSort) return;
+  const s = useFeedStore.getState();
+  const listReceptionOrder = receptionFlag(s, memGet(viewKey(s.selectedFeed, s.filter)));
+  if (listReceptionOrder !== s.listReceptionOrder) useFeedStore.setState({ listReceptionOrder });
+});
 
 /**
  * La file des marquages de plage (« lu au-dessus / en dessous »).

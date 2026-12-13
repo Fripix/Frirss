@@ -80,8 +80,9 @@ export default function ReadingTab() {
           }
         />
         {/* Le critère de tri joue sur la liste « Plus récents d'abord » : la
-            liste ouverte se recharge, comme pour l'ordre (le drapeau
-            « ordre de réception » se recalcule au chargement). */}
+            liste ouverte repart de celle du nouveau critère et se recharge
+            (`reloadForSort`, le même chemin qu'un réglage venu d'un autre
+            appareil). */}
         <PrefRow
           stacked
           label={t('preferences.general.articleSort')}
@@ -93,8 +94,8 @@ export default function ReadingTab() {
               onChange={(sort) => {
                 if (sort === articleSort) return;
                 setArticleSort(sort);
-                // Un tirage ne dépend pas du tri.
-                if (!useFeedStore.getState().randomView) void useFeedStore.getState().loadArticles();
+                // Un tirage ne dépend pas du tri : `reloadForSort` le laisse.
+                useFeedStore.getState().reloadForSort();
               }}
               options={[
                 { value: 'received', label: t('preferences.general.articleSortReceived') },

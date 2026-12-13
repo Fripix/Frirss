@@ -234,3 +234,79 @@ describe('feedStore — état « ordre de réception » de la liste', () => {
     expect(shownIds()).toEqual(ids([130, 120]));
   });
 });
+
+describe('feedStore — bascule du critère de tri', () => {
+  it('hors connexion : la liste et sa suite `pub1:` ne restent pas, rien n’est rangé sous l’autre critère', async () => {
+    const feed = nextFeed();
+    const cursor = encodePublishedCursor({ c: 'x', held: [dec(95)] });
+    serve(feed, { items: [130, 120].map((s) => item(feed, s, 10)), continuation: cursor });
+    useFeedStore.getState().selectView(feed, 'all');
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().continuation).toBe(cursor);
+
+    // Plus de réseau, puis le critère passe à la date de réception.
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.getStreamContents).mockRejectedValue(new Error('hors connexion'));
+    vi.mocked(offline.listPut).mockClear();
+    useUiStore.getState().setArticleSort('received');
+    useFeedStore.getState().reloadForSort();
+    // Rien à peindre sous le nouveau critère : la liste est vidée avant le chargement.
+    expect(shownIds()).toEqual([]);
+    expect(useFeedStore.getState().continuation).toBeNull();
+    await vi.waitFor(() => expect(useFeedStore.getState().loading).toBe(false));
+    expect(shownIds()).toEqual([]);
+    expect(useFeedStore.getState().continuation).toBeNull();
+
+    // Un geste qui range la liste (« lu ») et un défilement : ni la liste
+    // triée ni sa suite ne partent sous la clé de l'autre critère, ni vers FreshRSS.
+    await useFeedStore.getState().loadMore();
+    for (const call of vi.mocked(offline.listPut).mock.calls) expect(String(call[2] ?? '')).not.toMatch(/^pub1:/);
+    for (const call of vi.mocked(api.getStreamContents).mock.calls) expect(String(call[2] ?? '')).not.toMatch(/^pub1:/);
+    quiet.mockRestore();
+  });
+
+  it('une liste gardée en mémoire sous le nouveau critère s’affiche tout de suite', async () => {
+    const feed = nextFeed();
+    useUiStore.getState().setArticleSort('received');
+    serve(feed, { items: [130, 120].map((s) => item(feed, s, 10)), continuation: 'plain' });
+    useFeedStore.getState().selectView(feed, 'all');
+    await useFeedStore.getState().loadArticles();
+
+    useUiStore.getState().setArticleSort('published');
+    serve(feed, { items: [120, 130].map((s) => item(feed, s, 10)), continuation: encodePublishedCursor({ c: 'x', held: [] }) });
+    useFeedStore.getState().reloadForSort();
+    await vi.waitFor(() => expect(useFeedStore.getState().loading).toBe(false));
+    expect(useFeedStore.getState().continuation).toMatch(/^pub1:/);
+
+    // Retour à la date de réception : la liste de ce critère est en mémoire.
+    vi.mocked(api.getStreamContents).mockImplementation(() => new Promise(() => {}));
+    useUiStore.getState().setArticleSort('received');
+    useFeedStore.getState().reloadForSort();
+    expect(shownIds()).toEqual(ids([130, 120]));
+    expect(useFeedStore.getState().continuation).toBe('plain');
+  });
+
+  it('un tirage ne se recharge pas', () => {
+    useFeedStore.setState({ randomView: true });
+    useUiStore.getState().setArticleSort('received');
+    useFeedStore.getState().reloadForSort();
+    expect(api.getStreamContents).not.toHaveBeenCalled();
+  });
+
+  it('« Plus anciens d’abord » : la ligne « Ordre de réception » suit le réglage, sans rechargement', async () => {
+    const feed = nextFeed();
+    useUiStore.getState().setArticleSort('received');
+    useUiStore.getState().setFeedArticleOrder(feed.id, 'oldest');
+    useFeedStore.getState().selectView(feed, 'all');
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().listReceptionOrder).toBe(false);
+    vi.mocked(api.getStreamContents).mockClear();
+
+    // Le réglage arrive d'un autre appareil : la vue garde sa liste (même ordre).
+    useUiStore.setState({ articleSort: 'published' });
+    expect(useFeedStore.getState().listReceptionOrder).toBe(true);
+    useUiStore.setState({ articleSort: 'received' });
+    expect(useFeedStore.getState().listReceptionOrder).toBe(false);
+    expect(api.getStreamContents).not.toHaveBeenCalled();
+  });
+});

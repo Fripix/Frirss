@@ -651,10 +651,14 @@ describe('prefsSync — clés modifiées seulement', () => {
     await hydratePrefs();
     await refreshPrefs();
     expect(loadArticles).not.toHaveBeenCalled();
+    // La liste du critère d'avant ne reste pas le temps du chargement.
+    useFeedStore.setState({ articles: [{ id: 'a1' }] as never, continuation: 'suite-reception' });
     server.articleSort = 'published';
     await refreshPrefs();
     expect(useUiStore.getState().articleSort).toBe('published');
     expect(loadArticles).toHaveBeenCalledTimes(1);
+    expect(useFeedStore.getState().articles).toEqual([]);
+    expect(useFeedStore.getState().continuation).toBeNull();
   });
 
   it('reloads the AI configuration only when an ai* key changed', async () => {

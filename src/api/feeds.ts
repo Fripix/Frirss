@@ -12,7 +12,7 @@ import {
 } from '../lib/allLabelsStream';
 import { userLabels } from '../lib/labelNames';
 import {
-  releasePage, sortKeySec, encodePublishedCursor, decodePublishedCursor, isPublishedCursor,
+  releasePage, sortKeySec, encodePublishedCursor, decodePublishedCursor, isPublishedCursor, hasPublishedPrefix,
   PUBLISHED_MIN_OUT, PUBLISHED_HELD_MAX, PUBLISHED_READ_SIZES,
 } from '../lib/publishedOrder';
 import { isSavedCategory } from '../lib/savedCategories';
@@ -87,6 +87,10 @@ export async function getStreamContents(
   { cacheOnly = false, order = 'newest' }: { cacheOnly?: boolean; order?: ListOrder } = {}
 ): Promise<GReaderStream | null> {
   if (order === 'published') return publishedPage(streamId, count, continuation, excludeTag, cacheOnly);
+  // Une suite de la lecture triée arrivée dans une lecture ordinaire (le
+  // critère ou l'ordre a changé entre deux pages) ne veut rien dire pour
+  // FreshRSS : elle vaut « pas de suite », jamais un `c=` envoyé tel quel.
+  if (hasPublishedPrefix(continuation)) continuation = null;
   if (isAllLabelsStream(streamId)) {
     return allLabelsPage(count, continuation, (source, from) =>
       getStreamContents(source, count, from, excludeTag, { cacheOnly, order }), order === 'oldest' ? 'oldest' : 'newest');
