@@ -161,12 +161,30 @@ export function keepOpenRow<T extends { id: string }>(previous: readonly T[], ro
  *
  * Les lignes qui restent prennent l'état de la page quand elle les porte (lu,
  * favori), à leur place.
+ *
+ * `coversAll` : la page relue n'a pas de suite, elle couvre donc tout le flux.
+ * Toute ligne qu'elle ne porte pas a quitté la vue, quelle que soit son
+ * arrivée — sans quoi, sous « Non lus », des articles lus ailleurs restaient
+ * affichés alors que le compteur disait déjà 0. Il n'y a alors ni réserve ni
+ * borne à lire.
  */
 export function dropGoneRows<T extends { id: string }>(
   shown: readonly T[],
   page: readonly T[],
   heldIds: readonly string[],
+  coversAll = false,
 ): T[] {
+  if (coversAll) {
+    // Même identité que ci-dessous (le décimal), l'id brut faute de mieux.
+    const key = (id: string) => entryIdUsec(id) ?? id;
+    const fresh = new Map(page.map((a) => [key(a.id), a] as const));
+    const out: T[] = [];
+    for (const row of shown) {
+      const found = fresh.get(key(row.id));
+      if (found) out.push(found);
+    }
+    return out;
+  }
   const present = new Map<string, T | null>();
   let bound: bigint | null = null;
   for (const [id, fresh] of [...page.map((a) => [a.id, a] as const), ...heldIds.map((h) => [h, null] as const)]) {

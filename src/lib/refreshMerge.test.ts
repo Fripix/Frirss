@@ -176,4 +176,17 @@ describe('dropGoneRows — une liste triée par publication relue sans bouger', 
     const shown = [{ id: 'illisible' }, ...rows([1000])];
     expect(ids(dropGoneRows(shown, rows([990]), []))).toEqual(['illisible']);
   });
+
+  // Une page relue sans suite couvre tout le flux : ce qu'elle ne porte pas
+  // n'est plus dans la vue, quelle que soit son arrivée (lu ailleurs sous
+  // « Non lus », alors que le compteur dit déjà 0).
+  it('page vide sans suite : tout part', () => {
+    expect(dropGoneRows(rows([1000, 990, 900]), [], [], true)).toEqual([]);
+  });
+
+  it('page partielle sans suite : les absents partent, même arrivés avant la page', () => {
+    const shown = [{ id: gid(980), read: false }, { id: gid(1000), read: false }, { id: gid(900), read: false }, { id: gid(850), read: false }];
+    const page = [{ id: gid(1000), read: true }, { id: gid(980), read: false }, { id: gid(950), read: false }];
+    expect(dropGoneRows(shown, page, [], true)).toEqual([{ id: gid(980), read: false }, { id: gid(1000), read: true }]);
+  });
 });

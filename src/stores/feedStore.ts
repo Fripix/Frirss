@@ -4073,7 +4073,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
               };
             }
             const held = decodePublishedCursor(result.continuation)?.held ?? [];
-            let articles = dropGoneRows(state.articles, newArticles, held);
+            // Sans suite, la page relue couvre tout le flux (`coversAll`).
+            let articles = dropGoneRows(state.articles, newArticles, held, result.continuation === null);
             const selectedId = state.selectedArticle?.id;
             const fresh = selectedId ? articles.find((a) => a.id === selectedId) : undefined;
             const updatedSelected = state.selectedArticle && (fresh ?? state.selectedArticle);

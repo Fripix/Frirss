@@ -128,6 +128,20 @@ describe('feedStore — liste triée par publication, retour d’onglet', () => 
     expect(useFeedStore.getState().continuation).toBe('pub1:ancienne');
   });
 
+  it('retour d’onglet, liste défilée, page relue vide et finie : les lues ailleurs partent toutes, sauf l’article ouvert', async () => {
+    const feed = nextFeed();
+    useFeedStore.setState({
+      selectedFeed: feed, filter: 'unread',
+      articles: shownSecs.map((s) => row(feed, s)), continuation: 'pub1:ancienne',
+      selectedArticle: { ...row(feed, 115), read: true },
+    });
+    // Tout a été lu ailleurs : « Non lus » relu est vide, sans suite.
+    serve(feed, { items: [], continuation: null });
+    noteListAtTop(false);
+    await useFeedStore.getState().silentRefresh();
+    expect(shownIds()).toEqual(ids([115]));
+  });
+
   it('la pastille n’est pas remise à zéro quand la liste n’a pas été rechargée', async () => {
     const feed = nextFeed();
     setUp(feed);
