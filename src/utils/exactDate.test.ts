@@ -34,3 +34,21 @@ describe('formatExactDate — un formateur gardé par langue, même sortie', () 
     }
   });
 });
+
+describe('formatExactDate — le fuseau de l\'appareil change sans rechargement', () => {
+  it('suit le nouveau fuseau, comme toLocaleDateString', () => {
+    const tz = process.env.TZ;
+    const ms = Date.UTC(2026, 5, 15, 14, 5);
+    try {
+      process.env.TZ = 'UTC';
+      const utc = formatExactDate(ms, 'fr');
+      expect(utc).toBe(before(ms, 'fr'));
+      process.env.TZ = 'Asia/Tokyo';
+      const tokyo = formatExactDate(ms, 'fr');
+      expect(tokyo).toBe(before(ms, 'fr'));
+      expect(tokyo).not.toBe(utc);
+    } finally {
+      if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+    }
+  });
+});

@@ -988,14 +988,16 @@ date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
   ancienne de la page). Le reste attend en **réserve**. Elle lit jusqu'à avoir
   **20** articles sûrs (`PUBLISHED_MIN_OUT`), par lectures de **50**, puis
   **200**, puis **1 000** quand rien ne sort (`PUBLISHED_READ_SIZES`, un flux
-  ajouté ou un import), et ne rend jamais une page vide avec une suite. À la
+  ajouté ou un import), et ne rend jamais une page vide avec une suite, sauf
+  devant une suite qui n'avance pas (plus bas). À la
   fin du flux, toute la réserve sort. La première lecture garde l'adresse
   d'aujourd'hui (cache du serveur, « cache seul » du premier affichage, où rien
   de plus grand ne se lit). Le préchargement (`prefetchView`) s'en tient à une
   seule lecture de 50 (`singleRead`) : survoler des flux après un import ne
   fait pas relire 1 250 articles par flux. Une suite qui n'avance pas (page
-  vide, même suite) s'arrête là : ce qui est en main est rendu, comme une fin
-  bloquée.
+  vide, même suite) s'arrête là : ce qui a déjà pu sortir est rendu ; si rien
+  n'a pu sortir, la page est vide et garde sa suite avec sa réserve, et la
+  liste affiche son message habituel puis réessaie au geste suivant.
 - **La suite `pub1:` porte la réserve** : la suite de FreshRSS et les
   identifiants (décimaux) des retenus, encodés dans une continuation opaque.
   Une liste gardée garde donc sa réserve sans rien de plus dans le store. À
