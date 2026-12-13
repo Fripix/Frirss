@@ -332,6 +332,16 @@ export function noteListAtTop(atTop: boolean): void {
 }
 
 /**
+ * La vue affichée est-elle triée par date de publication ? Pour le geste
+ * « tirer pour recharger » : une telle liste ne se recoud pas par le haut, la
+ * relecture discrète n'y fait rien entrer quand elle est défilée ou qu'un
+ * article est ouvert. Le geste la recharge alors, comme la pastille.
+ */
+export function viewSortsByPublication(): boolean {
+  return viewOrder(useFeedStore.getState().selectedFeed) === 'published';
+}
+
+/**
  * Compte et serveur actifs. Tout ce qui est gardé pour le hors ligne (listes,
  * barre latérale) leur est rangé : un navigateur sert plusieurs comptes et
  * plusieurs serveurs, et les numéros de flux (`feed/12`) se recouvrent d'un

@@ -82,3 +82,44 @@ describe('tirer pour rafraîchir — geste interrompu', () => {
     expect(pulled(list)).toBeNull();
   });
 });
+
+/*
+ * Une liste triée par publication ne se recoud pas par le haut : la relecture
+ * discrète (`silentRefresh`) n'y fait rien entrer quand la liste est défilée ou
+ * qu'un article est ouvert (iPad, liste et lecteur côte à côte). Tirer y
+ * recharge donc la liste depuis le haut, comme la pastille ; ailleurs, le
+ * geste garde la relecture discrète.
+ */
+describe('tirer pour rafraîchir — liste triée par publication', () => {
+  const { loadNewArticles, silentRefresh, syncCounts } = useFeedStore.getState();
+  afterEach(() => {
+    useUiStore.setState({ articleSort: 'received' } as never);
+    useFeedStore.setState({ loadNewArticles, silentRefresh, syncCounts });
+  });
+
+  function pullAll(sort: 'received' | 'published') {
+    const loadNewArticles = vi.fn(async () => {});
+    const silentRefresh = vi.fn(async () => {});
+    const syncCounts = vi.fn(async () => {});
+    useUiStore.setState({ articleSort: sort, articleOrder: 'newest', feedSettings: {} } as never);
+    useFeedStore.setState({ loadNewArticles, silentRefresh, syncCounts } as never);
+    const c = show();
+    const list = c.container.querySelector('[data-article-scroll]')!;
+    fireEvent.touchStart(list, at(100));
+    fireEvent.touchMove(list, at(260));
+    fireEvent.touchEnd(list);
+    return { loadNewArticles, silentRefresh };
+  }
+
+  it('vue triée par publication : le geste recharge la liste depuis le haut', async () => {
+    const { loadNewArticles, silentRefresh } = pullAll('published');
+    await vi.waitFor(() => expect(loadNewArticles).toHaveBeenCalledTimes(1));
+    expect(silentRefresh).not.toHaveBeenCalled();
+  });
+
+  it('date de réception : le geste garde la relecture discrète', async () => {
+    const { loadNewArticles, silentRefresh } = pullAll('received');
+    await vi.waitFor(() => expect(silentRefresh).toHaveBeenCalledTimes(1));
+    expect(loadNewArticles).not.toHaveBeenCalled();
+  });
+});

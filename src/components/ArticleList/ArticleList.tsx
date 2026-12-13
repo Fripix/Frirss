@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { flushSync } from 'react-dom';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { useTranslation } from 'react-i18next';
-import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId, noteListAtTop } from '../../stores/feedStore';
+import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId, noteListAtTop, viewSortsByPublication } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { groupByDate, dateLocale } from '../../utils/dates';
@@ -681,8 +681,17 @@ export default function ArticleList() {
         setRefreshing(true);
         setPull(PULL_TRIGGER);
         // Tirer est un geste : un tirage se refait, là où `silentRefresh` le laisse.
-        const { randomView: drawing, syncCounts, loadArticles: redraw } = useFeedStore.getState();
-        Promise.resolve(drawing ? syncCounts().then(redraw) : silentRefresh()).finally(() => {
+        // Une liste triée par publication se recharge depuis le haut, comme
+        // avec la pastille : la relecture discrète n'y fait rien entrer quand
+        // la liste est défilée ou qu'un article est ouvert (iPad). La
+        // recherche garde son propre chemin.
+        const { randomView: drawing, searchQuery: searching, syncCounts, loadArticles: redraw, loadNewArticles } = useFeedStore.getState();
+        const reload = drawing
+          ? syncCounts().then(redraw)
+          : !searching && viewSortsByPublication()
+            ? syncCounts().then(loadNewArticles)
+            : silentRefresh();
+        Promise.resolve(reload).finally(() => {
           refreshingRef.current = false;
           setRefreshing(false);
           setPull(0);
