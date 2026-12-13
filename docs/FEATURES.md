@@ -2383,21 +2383,41 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   sécurisé ; son absence est un échec annoncé (`toast.copyFailed`).
 - **« Tout lu au-dessus / en dessous » (issue #15)** appellent
   `markReadRelative(article, 'below' | 'above')` (`useFeedStore`, testé dans
-  `src/stores/feedStore.markRange.test.ts`) : marque lu tout ce qui a été
-  inséré strictement avant (en dessous) ou après (au-dessus) l'article cliqué
-  — jamais lui-même. Le critère est l'**identifiant d'entrée** de l'article
-  (`src/lib/entryId.ts`, `isOlderEntry`/`exclusiveOlderThanEntryId`), JAMAIS sa
-  date de publication : FreshRSS compare `ts` à l'`id` d'insertion de
-  l'entrée, pas à `published` — un correctif de la revue finale, la première
-  version comparait des dates et se trompait sur tout flux dont l'ordre
-  d'insertion diverge de l'ordre de publication (import en masse, republication).
-  « En dessous » passe par `markAllAsRead` du flux avec cette borne exclusive ;
-  un identifiant illisible n'envoie aucune borne et l'action ne part pas —
-  cette garde ne couvre QUE « en dessous ». « Au-dessus » relève d'abord les
-  identifiants plus récents (`itemIdsNewerThanEntry`, qui s'arrête de
-  lui-même à l'article cliqué — pas de borne de date envoyée) puis les marque
-  par lots de 100 ; un identifiant illisible n'y empêche pas l'appel réseau,
-  seul le marquage local ne touche alors rien. **Toujours présentes dans les
+  `src/stores/feedStore.markRange.test.ts`) : marque lu ce que l'écran montre
+  au-dessus ou en dessous de l'article cliqué — jamais lui-même. Comment
+  l'action le retrouve dépend du critère de tri de la liste.
+  - **Tri par date de réception** (et toute liste restée en ordre de
+    réception, toute recherche) : l'écran suit l'ordre d'insertion, donc
+    l'action marque tout ce qui a été inséré strictement avant (en dessous)
+    ou après (au-dessus). Le critère est l'**identifiant d'entrée** de
+    l'article (`src/lib/entryId.ts`, `isOlderEntry`/`exclusiveOlderThanEntryId`),
+    JAMAIS sa date de publication : FreshRSS compare `ts` à l'`id`
+    d'insertion de l'entrée, pas à `published` — un correctif de la revue
+    finale, la première version comparait des dates et se trompait sur tout
+    flux dont l'ordre d'insertion diverge de l'ordre de publication (import en
+    masse, republication). « En dessous » passe par `markAllAsRead` du flux
+    avec cette borne exclusive ; un identifiant illisible n'envoie aucune
+    borne et l'action ne part pas — cette garde ne couvre QUE « en dessous ».
+    « Au-dessus » relève d'abord les identifiants plus récents
+    (`itemIdsNewerThanEntry`, qui s'arrête de lui-même à l'article cliqué —
+    pas de borne de date envoyée) puis les marque par lots de 100 ; un
+    identifiant illisible n'y empêche pas l'appel réseau, seul le marquage
+    local ne touche alors rien.
+  - **Tri par date de publication** (liste effectivement triée) : ce qui est
+    au-dessus à l'écran n'est plus ce qui est arrivé après — un article reçu
+    à l'instant mais publié il y a un mois s'affiche en bas. La plage se lit
+    donc sur la liste affichée (`src/lib/publishedRange.ts`). « Au-dessus » :
+    les lignes affichées avant celle cliquée, encore non lues, marquées par
+    lots de 100. « En dessous » : les lignes affichées après elle (non lues)
+    et les articles retenus en réserve (`publishedOrder.ts`), par lots ; puis,
+    si la liste a une suite, `markAllAsRead` avec une borne exclusive sur
+    l'article chargé (affiché ou retenu) le plus anciennement arrivé — tout ce
+    qui reste à charger est arrivé avant lui et se trie sous chaque ligne
+    affichée. Une arrivée illisible parmi les articles chargés retire cette
+    borne : l'action ne couvre alors que ce qui est chargé. Le critère local
+    (lignes, corpus de recherche gardé, autres listes, retour en arrière) est
+    le même : appartenance à la plage, ou arrivée strictement avant la borne.
+  **Toujours présentes dans les
   vues où elles ont un sens, quelle que soit la position de la ligne dans la
   liste chargée** : celle-ci ne dit rien de ce que le flux contient au-delà
   (page suivante non chargée, articles arrivés depuis), donc les masquer par
@@ -2442,7 +2462,8 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   antérieur de la ligne. Le message (`toast.markRangeFailed`) suit
   `writeFailureNotice` : un refus ne s'annonce que si le serveur a répondu,
   le hors-ligne véritable reste muet. Le corpus de recherche est corrigé par
-  identifiant d'entrée plutôt que jeté : contrairement à « tout marquer comme
+  le critère de la plage (identifiant d'entrée, ou celui de l'écran dans une
+  liste triée par publication) plutôt que jeté : contrairement à « tout marquer comme
   lu », le critère reste vrai pendant une recherche en cours — patché à
   l'aller INCONDITIONNELLEMENT (une plage dépasse ce qui est chargé), et
   annulé de la même façon — **même quand aucune ligne de la plage n'est
@@ -2457,7 +2478,8 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   la même que pour « Tout lu ») s'allume dès la demande, indéterminée ; en
   « au-dessus », elle se chiffre une fois le relevé des identifiants rendu
   (`total` = le nombre d'identifiants, `done` croît de cent en cent, à chaque
-  lot accepté). « En dessous » est un seul appel : elle reste indéterminée.
+  lot accepté). « En dessous » est un seul appel : elle reste indéterminée —
+  sauf dans une liste triée par publication, où ses lots se chiffrent de même.
   Aucun élément d'interface nouveau. Le champ est partagé par toutes les
   écritures de masse : un **compteur** (`bulkPending`, `beginBulk` /
   `endBulk`) ne l'éteint que quand la dernière est réglée — « Tout lu » et le

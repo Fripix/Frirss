@@ -26,6 +26,7 @@ import { useAuthStore } from './authStore';
 import { useUiStore } from './uiStore';
 import type { Article, GReaderItem, Filter } from '../types';
 import { entryIdUsec } from '../lib/entryId';
+import { encodePublishedCursor } from '../lib/publishedOrder';
 
 // Identifiants d'entrée réels, dans l'ordre d'insertion FreshRSS — PAS dans
 // l'ordre de `published`, choisi délibérément à l'envers ci-dessous. Toute
@@ -953,5 +954,148 @@ describe('markReadRelative — ne rejette jamais', () => {
 
     expect(useFeedStore.getState().bulkWork).toBeNull();
     syncCounts.mockRestore();
+  });
+});
+
+// Liste triée par publication : l'écran ne suit plus l'ordre d'arrivée. Les
+// fixtures contredisent les deux ordres exprès — `haut` est arrivé AVANT
+// `pivot` mais s'affiche au-dessus, `bas` est arrivé APRÈS mais s'affiche en
+// dessous. Un marquage qui suivrait encore l'identifiant d'entrée marquerait
+// `haut` et épargnerait `bas`.
+describe('markReadRelative — liste triée par publication', () => {
+  const T = 1_788_000_000;
+  const usecDe = (sec: number) => (BigInt(sec) * 1000000n).toString();
+  const gid = (sec: number) => `tag:google.com,2005:reader/item/${BigInt(usecDe(sec)).toString(16).padStart(16, '0')}`;
+  const ligne = (sec: number, publieSec: number, read = false): Article =>
+    ({ ...article(gid(sec), publieSec * 1000), read });
+
+  const haut = ligne(T + 1000, T + 990);
+  const lu = ligne(T + 1020, T + 970, true); // déjà lu avant l'action
+  const pivotP = ligne(T + 1050, T + 950);
+  const bas = ligne(T + 1100, T + 900);
+  const retenu = usecDe(T + 1200); // arrivé le dernier, publié il y a longtemps : en réserve
+  const suite = encodePublishedCursor({ c: 'suite', held: [retenu] });
+  // La borne : l'arrivée la plus ancienne de tout ce qui est chargé, `haut`, exclue.
+  const borneHaut = (BigInt(usecDe(T + 1000)) - 1n).toString();
+
+  beforeEach(() => {
+    useUiStore.setState({ articleSort: 'published', articleOrder: 'newest', feedSettings: {} } as never);
+    useFeedStore.setState({
+      articles: [haut, lu, pivotP, bas],
+      continuation: suite,
+      listReceptionOrder: false,
+    } as never);
+  });
+  afterEach(() => {
+    useUiStore.setState({ articleSort: 'received' } as never);
+    useFeedStore.setState({ continuation: null, listReceptionOrder: false } as never);
+  });
+
+  const lecture = () => useFeedStore.getState().articles.map((a) => [a.id, a.read]);
+
+  it('en dessous : marque ce qui est affiché en dessous, pas ce qui est arrivé avant', async () => {
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    expect(markAsRead).toHaveBeenCalledTimes(1);
+    expect(markAsRead).toHaveBeenCalledWith([bas.id, retenu]);
+    expect(markAllAsRead).toHaveBeenCalledTimes(1);
+    expect(markAllAsRead).toHaveBeenCalledWith('feed/1', borneHaut);
+    expect(itemIdsNewerThanEntry).not.toHaveBeenCalled();
+    expect(lecture()).toEqual([[haut.id, false], [lu.id, true], [pivotP.id, false], [bas.id, true]]);
+  });
+
+  it('en dessous, liste finie : aucune borne, seulement les lignes affichées', async () => {
+    useFeedStore.setState({ continuation: null } as never);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    expect(markAsRead).toHaveBeenCalledWith([bas.id]);
+    expect(markAllAsRead).not.toHaveBeenCalled();
+  });
+
+  it('au-dessus : marque les lignes non lues affichées au-dessus, et elles seules', async () => {
+    await useFeedStore.getState().markReadRelative(bas, 'above');
+
+    expect(itemIdsNewerThanEntry).not.toHaveBeenCalled();
+    expect(markAllAsRead).not.toHaveBeenCalled();
+    expect(markAsRead).toHaveBeenCalledTimes(1);
+    expect(markAsRead).toHaveBeenCalledWith([haut.id, pivotP.id]);
+    expect(lecture()).toEqual([[haut.id, true], [lu.id, true], [pivotP.id, true], [bas.id, false]]);
+  });
+
+  it('le retour en arrière rend exactement les lignes touchées', async () => {
+    vi.mocked(markAsRead).mockRejectedValueOnce(refus);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    // Le lot refusé arrête la suite : la borne ne part pas.
+    expect(markAllAsRead).not.toHaveBeenCalled();
+    expect(lecture()).toEqual([[haut.id, false], [lu.id, true], [pivotP.id, false], [bas.id, false]]);
+  });
+
+  it('une borne refusée après des lots acceptés : les lignes confirmées restent lues', async () => {
+    const plusVieux = ligne(T + 990, T + 800); // affiché en dessous, arrivé avant la borne
+    useFeedStore.setState({ articles: [haut, lu, pivotP, bas, plusVieux] } as never);
+    vi.mocked(markAllAsRead).mockRejectedValueOnce(refus);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    expect(markAsRead).toHaveBeenCalledWith([bas.id, plusVieux.id, retenu]);
+    expect(markAllAsRead).toHaveBeenCalledWith('feed/1', (BigInt(usecDe(T + 990)) - 1n).toString());
+    expect(lecture()).toEqual([
+      [haut.id, false], [lu.id, true], [pivotP.id, false], [bas.id, true], [plusVieux.id, true],
+    ]);
+  });
+
+  it('une ligne cliquée absente de la liste : rien ne part', async () => {
+    await useFeedStore.getState().markReadRelative(neuf, 'below');
+
+    expect(markAsRead).not.toHaveBeenCalled();
+    expect(markAllAsRead).not.toHaveBeenCalled();
+    expect(lecture()).toEqual([[haut.id, false], [lu.id, true], [pivotP.id, false], [bas.id, false]]);
+  });
+
+  it('le corpus gardé suit l’écran, comme les lignes', async () => {
+    page.mockResolvedValueOnce({
+      items: [
+        item(haut.id, 'haut terme', T + 990),
+        item(pivotP.id, 'pivot terme', T + 950),
+        item(bas.id, 'bas terme', T + 900),
+      ],
+      continuation: null,
+    });
+    await useFeedStore.getState().search('terme');
+    // Recherche fermée, corpus gardé ; la liste triée revient.
+    useFeedStore.setState({ searchQuery: '', searchResults: [], articles: [haut, lu, pivotP, bas], continuation: suite } as never);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    page.mockClear();
+    await useFeedStore.getState().search('terme');
+    expect(page).not.toHaveBeenCalled();
+    const lus = useFeedStore.getState().searchResults.map((a) => [a.id, a.read]);
+    expect(lus).toEqual(expect.arrayContaining([[haut.id, false], [pivotP.id, false], [bas.id, true]]));
+  });
+
+  it('« date de réception » : les appels réseau et les lignes sont ceux d’avant', async () => {
+    useUiStore.setState({ articleSort: 'received' } as never);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    expect(markAsRead).not.toHaveBeenCalled();
+    expect(markAllAsRead).toHaveBeenCalledTimes(1);
+    expect(markAllAsRead).toHaveBeenCalledWith('feed/1', (BigInt(usecDe(T + 1050)) - 1n).toString());
+    // Par arrivée : `haut` et `lu` sont arrivés avant `pivot`, `bas` après.
+    expect(lecture()).toEqual([[haut.id, true], [lu.id, true], [pivotP.id, false], [bas.id, false]]);
+  });
+
+  it('une liste restée en ordre de réception garde le chemin par identifiant d’entrée', async () => {
+    useFeedStore.setState({ listReceptionOrder: true, continuation: 'brute' } as never);
+    vi.mocked(itemIdsNewerThanEntry).mockResolvedValueOnce([]);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'above');
+
+    expect(itemIdsNewerThanEntry).toHaveBeenCalledWith('feed/1', pivotP.id);
+    expect(markAsRead).not.toHaveBeenCalled();
   });
 });

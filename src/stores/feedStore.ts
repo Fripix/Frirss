@@ -34,7 +34,7 @@ import { scanErrorKind } from '../lib/scanError';
 import {
   createCorpus, addPage, corpusIsUsable, corpusMatches, matchPage, newerEntries, prependEntries,
   patchCorpusArticle, patchCorpusByEntry, inEntryRange, applyArticlePatch, withLabel,
-  type Corpus, type CorpusEntry, type ArticlePatch,
+  type Corpus, type CorpusEntry, type ArticlePatch, type EntryRange,
 } from '../lib/searchCorpus';
 import { canMarkAllRead } from '../lib/markAllRead';
 import { afterReadChange, afterMembershipChange, type SpecialUnread } from '../lib/specialUnread';
@@ -77,6 +77,7 @@ import { canRandomView, drawIds, inDrawOrder, randomCutoffUsec, randomViewKey, R
 import { createLocalWrites, applyField, type WriteField } from '../lib/localWrites';
 import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit, dropGoneRows } from '../lib/refreshMerge';
 import { decodePublishedCursor } from '../lib/publishedOrder';
+import { publishedRange } from '../lib/publishedRange';
 import {
   viewListKey, viewListKeys, parseViewKey, preparedListKey, READ_LATER_LABEL, fallbackSources, offlineViewList, markStreamRead, PREPARED_MAX,
   type ViewAddress, type ViewList, type StoredView, type OfflineView, type OfflineSources,
@@ -151,7 +152,7 @@ function patchSearchCorpus(id: string, patch: ArticlePatch): void {
 
 /** Répercute un marquage de plage sur le corpus gardé, s'il y en a un, et sur ses résultats. */
 function patchSearchCorpusByEntry(
-  bound: { direction: 'above' | 'below'; articleId: string },
+  bound: EntryRange,
   patch: Partial<Article>,
   exclude?: (id: string) => boolean,
 ): void {
@@ -3125,6 +3126,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
    * (`src/lib/entryId.ts`), JAMAIS sa date de publication (C2) : FreshRSS
    * compare `ts` à l'`id` d'insertion de l'entrée, pas à `published`.
    *
+   * Sauf dans une liste triée par date de publication (et restée triée) : là,
+   * ce qui est au-dessus ou en dessous à l'écran n'est plus ce qui est arrivé
+   * après ou avant. La plage suit alors l'écran (`publishedRange`) : les
+   * lignes et les retenus par identifiant, puis, pour « en dessous », une
+   * borne sur l'article chargé le plus anciennement arrivé — tout ce qui reste
+   * à charger est arrivé avant lui et se trie en dessous.
+   *
    * Deux pièges corrigés après coup (revue de 85ac88f), tous deux dans le
    * retour en arrière :
    * - **C1** : `touchedIds` porte `Article.id` (forme greader hexadécimale),
@@ -3145,10 +3153,49 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Dans un tirage, « au-dessus » et « en dessous » ne veulent plus rien dire.
     if (!canMarkAllRead(filter) || randomView) return Promise.resolve();
     const streamId = resolveSearchStreamId(selectedFeed, filter, get().subscriptions);
-    const bound = { direction, articleId: article.id };
-    const touche = (a: Article) => (direction === 'below'
-      ? isOlderEntry(a.id, article.id)
-      : isOlderEntry(article.id, a.id));
+
+    // Le rollback compare des identifiants confirmés par le serveur à
+    // `touchedIds` : ces deux ensembles doivent vivre dans le MÊME espace
+    // (C1) — `touchedIds` porte la forme greader d'`Article.id`,
+    // `itemIdsNewerThanEntry` (« au-dessus ») le décimal nu de
+    // `stream/items/ids`, comme les retenus d'une liste triée par
+    // publication. `entryIdUsec` ramène les deux au même décimal.
+    const versEspaceCommun = (id: string) => entryIdUsec(id) ?? id;
+
+    // Liste triée par publication : ce que l'écran montre au-dessus ou en
+    // dessous n'est plus ce qui est arrivé après ou avant (`publishedRange`).
+    // La plage se lit sur la liste du clic, avec ses retenus. Une liste restée
+    // en ordre de réception, une recherche ou un tirage gardent le chemin par
+    // identifiant d'entrée.
+    const { articles: affichees, continuation, listReceptionOrder, searchQuery } = get();
+    const parPublication = viewOrder(selectedFeed) === 'published' && !listReceptionOrder && !searchQuery;
+    const plagePubliee = parPublication ? publishedRange(affichees, continuation, article.id, direction) : null;
+    // La ligne cliquée n'est plus dans la liste : rien ne dit ce qui est au-dessus.
+    if (parPublication && !plagePubliee) return Promise.resolve();
+    const publiee = plagePubliee && (() => {
+      // Seules les lignes encore non lues partent (C2) ; les retenus, dont on ne
+      // connaît que l'identifiant, partent tous.
+      const dejaLues = new Set(affichees.filter((a) => a.read).map((a) => a.id));
+      const ids = plagePubliee.ids.filter((id) => !dejaLues.has(id));
+      const membres = new Set(ids.map(versEspaceCommun));
+      // `publishedRange` ne pose la borne que sur des arrivées lisibles ; le
+      // critère local ne la suit que si elle part vraiment.
+      const { olderThanId } = plagePubliee;
+      const ts = olderThanId ? exclusiveOlderThanEntryId(olderThanId) : null;
+      return {
+        ids,
+        ts,
+        dans: (id: string) =>
+          membres.has(versEspaceCommun(id)) || (ts !== null && isOlderEntry(id, olderThanId as string)),
+      };
+    })();
+
+    const bound: EntryRange = publiee ? publiee.dans : { direction, articleId: article.id };
+    const touche = (a: Article) => (publiee
+      ? publiee.dans(a.id)
+      : direction === 'below'
+        ? isOlderEntry(a.id, article.id)
+        : isOlderEntry(article.id, a.id));
 
     // Borne serveur, côté « en dessous » seulement — « au-dessus » n'en envoie
     // aucune (`itemIdsNewerThanEntry` s'arrête d'elle-même à l'article
@@ -3157,9 +3204,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // réseau, ni l'écran. « Au-dessus » n'a pas cette garde : un identifiant
     // illisible n'empêche pas l'appel réseau, seul le marquage local ne
     // touche rien (`isOlderEntry` range tout identifiant illisible comme
-    // « pas plus ancien »).
-    const ts = direction === 'below' ? exclusiveOlderThanEntryId(article.id) : null;
-    if (direction === 'below' && ts === null) return Promise.resolve();
+    // « pas plus ancien »). Une liste triée par publication a sa propre borne.
+    const ts = direction === 'below' && !publiee ? exclusiveOlderThanEntryId(article.id) : null;
+    if (direction === 'below' && !publiee && ts === null) return Promise.resolve();
 
     // La vue où l'utilisateur a cliqué. L'exécution peut attendre la fin d'un
     // marquage précédent : si la vue a changé entre-temps, `articles` n'est
@@ -3196,13 +3243,6 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const touchedRows = memeVue ? articles.filter((a) => touche(a) && !a.read) : [];
       const touchedIds = new Set(touchedRows.map((a) => a.id));
       const touchedSources = new Set(touchedRows.map((a) => a.sourceId));
-
-      // Le rollback compare des identifiants confirmés par le serveur à
-      // `touchedIds` : ces deux ensembles doivent vivre dans le MÊME espace
-      // (C1) — `touchedIds` porte la forme greader d'`Article.id`,
-      // `itemIdsNewerThanEntry` (« au-dessus ») le décimal nu de
-      // `stream/items/ids`. `entryIdUsec` ramène les deux au même décimal.
-      const versEspaceCommun = (id: string) => entryIdUsec(id) ?? id;
 
       // I3/C2 pour le corpus : quelles entrées, dans la plage, CETTE action
       // fait-elle passer de non lue à lue ? Capturé ICI, avant tout patch
@@ -3297,10 +3337,56 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // qui suit — comme `toggleRead`. Sans lui, un relevé de compteurs lancé
       // pendant cette écriture ne la verrait pas et fabriquerait une fausse
       // pastille « nouveaux articles » (voir la garde en tête de fichier).
+      // Des identifiants, par lots : `editTag` accepte un tableau, mais un
+      // millier de `i=` dans une URL ne passerait pas. Un lot refusé arrête
+      // les suivants — pas la peine d'envoyer ce que le serveur vient de
+      // refuser. Faux si le contexte a changé en route : rien d'autre ne part.
+      const parLots = async (ids: string[]): Promise<boolean> => {
+        // Le total n'est connu qu'ici : jusque-là la barre dit qu'on
+        // travaille sans chiffrer ce qu'elle ignore.
+        if (ids.length) set({ bulkWork: { done: 0, total: ids.length } });
+        for (let i = 0; i < ids.length; i += 100) {
+          // Les lots restants ne partent pas vers un autre serveur ni une
+          // session fermée ; rien à défaire, l'écran n'est plus le sien.
+          if (!memeContexte()) return false;
+          const lot = ids.slice(i, i + 100);
+          // Après les écritures en vol de ses articles (relecture R2) : un
+          // « non lu » touché juste avant arrivait sinon après le lot, et
+          // l'article restait non lu chez FreshRSS. Le contexte est revu
+          // après l'attente, qui peut avoir duré.
+          const parti = await readBatchInOrder(offlineScope(), lot, async () => {
+            if (!memeContexte()) return false;
+            await markAsRead(lot);
+            return true;
+          });
+          if (!parti) return false;
+          lot.forEach((id) => confirmed.add(versEspaceCommun(id)));
+          set({ bulkWork: { done: i + lot.length, total: ids.length } });
+        }
+        return true;
+      };
+
       readWritesInFlight++;
       try {
         try {
-          if (direction === 'below') {
+          if (publiee) {
+            // Liste triée par publication : les lignes et les retenus de la
+            // plage par identifiant, puis, pour « en dessous » quand la liste a
+            // une suite, tout ce qui est arrivé avant le plus ancien chargé —
+            // une borne, comme ci-dessous. Les retenus ne sont pas des lignes :
+            // le serveur suffit, ils seront relus à jour en sortant de la réserve.
+            if (!(await parLots(publiee.ids))) return;
+            if (publiee.ts !== null) {
+              const borne = publiee.ts;
+              const parti = await boundInOrder(offlineScope(), async () => {
+                if (!memeContexte()) return false;
+                await markAllAsRead(streamId, borne);
+                return true;
+              });
+              if (!parti) return;
+            }
+            touchedIds.forEach((id) => confirmed.add(versEspaceCommun(id)));
+          } else if (direction === 'below') {
             // Une borne, pas une liste : après TOUTES les écritures « lu » en
             // vol de la portée, et devant celles qui suivent (limites
             // restantes du second round). Le contexte est revu après
@@ -3314,31 +3400,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             touchedIds.forEach((id) => confirmed.add(versEspaceCommun(id)));
           } else {
             const ids = await itemIdsNewerThanEntry(streamId, article.id);
-            // Le total n'est connu qu'ici : jusque-là la barre dit qu'on
-            // travaille sans chiffrer ce qu'elle ignore.
-            if (ids.length) set({ bulkWork: { done: 0, total: ids.length } });
-            // Par lots : `editTag` accepte un tableau, mais un millier de `i=`
-            // dans une URL ne passerait pas. Un lot refusé arrête les
-            // suivants — pas la peine d'envoyer ce que le serveur vient de
-            // refuser.
-            for (let i = 0; i < ids.length; i += 100) {
-              // Les lots restants ne partent pas vers un autre serveur ni une
-              // session fermée ; rien à défaire, l'écran n'est plus le sien.
-              if (!memeContexte()) return;
-              const lot = ids.slice(i, i + 100);
-              // Après les écritures en vol de ses articles (relecture R2) : un
-              // « non lu » touché juste avant arrivait sinon après le lot, et
-              // l'article restait non lu chez FreshRSS. Le contexte est revu
-              // après l'attente, qui peut avoir duré.
-              const parti = await readBatchInOrder(offlineScope(), lot, async () => {
-                if (!memeContexte()) return false;
-                await markAsRead(lot);
-                return true;
-              });
-              if (!parti) return;
-              lot.forEach((id) => confirmed.add(versEspaceCommun(id)));
-              set({ bulkWork: { done: i + lot.length, total: ids.length } });
-            }
+            if (!(await parLots(ids))) return;
           }
         } finally {
           readWritesInFlight--;

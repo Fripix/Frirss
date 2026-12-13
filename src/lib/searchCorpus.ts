@@ -189,8 +189,16 @@ export function patchCorpusArticle(corpus: Corpus, id: string, patch: ArticlePat
   return touched ? { ...corpus, entries } : corpus;
 }
 
+/**
+ * La plage d'un marquage « en dessous / au-dessus » : une borne d'identifiant
+ * d'entrée dans l'ordre de réception, ou, dans une liste triée par
+ * publication (`publishedRange.ts`), le critère qui suit l'écran.
+ */
+export type EntryRange = { direction: 'above' | 'below'; articleId: string } | ((id: string) => boolean);
+
 /** `id` tombe-t-il dans la plage d'un marquage « en dessous / au-dessus » ? Le pivot n'y est jamais. */
-export function inEntryRange(bound: { direction: 'above' | 'below'; articleId: string }, id: string): boolean {
+export function inEntryRange(bound: EntryRange, id: string): boolean {
+  if (typeof bound === 'function') return bound(id);
   return bound.direction === 'below'
     ? isOlderEntry(id, bound.articleId)
     : isOlderEntry(bound.articleId, id);
@@ -208,6 +216,10 @@ export function inEntryRange(bound: { direction: 'above' | 'below'; articleId: s
  * corpus corrigé par date divergerait du serveur sur les flux datés au jour
  * ou les imports en masse, où plusieurs entrées partagent une même date.
  *
+ * Dans une liste triée par publication, la plage n'est plus une borne mais
+ * le critère de l'écran (`EntryRange`) : le même que celui des lignes et du
+ * serveur, pour la même raison.
+ *
  * `exclude` retire de la plage des identifiants que le seul critère
  * d'ordre ne peut pas connaître — utilisé par le rollback de
  * `markReadRelative` (`src/stores/feedStore.ts`) pour épargner ce que le
@@ -215,7 +227,7 @@ export function inEntryRange(bound: { direction: 'above' | 'below'; articleId: s
  */
 export function patchCorpusByEntry(
   corpus: Corpus,
-  bound: { direction: 'above' | 'below'; articleId: string },
+  bound: EntryRange,
   patch: Partial<Article>,
   exclude?: (id: string) => boolean,
 ): Corpus {
