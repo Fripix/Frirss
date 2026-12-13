@@ -410,3 +410,22 @@ describe('feedStore — défilement d’une liste triée par publication', () =>
     expect(published).toStrictEqual(received);
   });
 });
+
+describe('feedStore — préchargement d’une vue triée par publication', () => {
+  it('une seule lecture, jamais agrandie : le préchargement le demande', async () => {
+    const feed = nextFeed();
+    serve(feed, { items: [120].map((s) => item(feed, s)), continuation: null });
+    await useFeedStore.getState().prefetchView(feed);
+    const calls = vi.mocked(api.getStreamContents).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][4]).toMatchObject({ order: 'published', singleRead: true });
+  });
+
+  it('une vue ouverte lit comme avant, sans cette option', async () => {
+    const feed = nextFeed();
+    serve(feed, { items: [120].map((s) => item(feed, s)), continuation: null });
+    useFeedStore.getState().selectView(feed, 'all');
+    await useFeedStore.getState().loadArticles();
+    for (const call of vi.mocked(api.getStreamContents).mock.calls) expect(call[4]).not.toHaveProperty('singleRead');
+  });
+});

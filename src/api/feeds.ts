@@ -84,9 +84,20 @@ export async function getStreamContents(
   count = 20,
   continuation: string | null = null,
   excludeTag: string | null = null,
-  { cacheOnly = false, order = 'newest' }: { cacheOnly?: boolean; order?: ListOrder } = {}
+  {
+    cacheOnly = false, order = 'newest', singleRead = false,
+  }: {
+    cacheOnly?: boolean;
+    order?: ListOrder;
+    /**
+     * Lecture triée seulement : une seule lecture de `count` articles, jamais
+     * agrandie. Pour le préchargement, qui ne doit pas relire 50 + 200 + 1 000
+     * articles par flux survolé après un import massif. Sans effet ailleurs.
+     */
+    singleRead?: boolean;
+  } = {}
 ): Promise<GReaderStream | null> {
-  if (order === 'published') return publishedPage(streamId, count, continuation, excludeTag, cacheOnly);
+  if (order === 'published') return publishedPage(streamId, count, continuation, excludeTag, cacheOnly, singleRead);
   // Une suite de la lecture triée arrivée dans une lecture ordinaire (le
   // critère ou l'ordre a changé entre deux pages) ne veut rien dire pour
   // FreshRSS : elle vaut « pas de suite », jamais un `c=` envoyé tel quel.
@@ -150,6 +161,7 @@ async function publishedPage(
   continuation: string | null,
   excludeTag: string | null,
   cacheOnly: boolean,
+  singleRead = false,
 ): Promise<GReaderStream | null> {
   const read = (from: string | null, n: number) =>
     getStreamContents(streamId, n, from, excludeTag, { cacheOnly, order: 'newest' });
@@ -164,13 +176,6 @@ async function publishedPage(
   const cursor = decodePublishedCursor(continuation);
   // Les retenus se relisent sur le réseau : le cache seul n'a rien pour eux.
   if (cursor && cacheOnly) return null;
-  let held: GReaderItem[] = [];
-  if (cursor?.held.length) {
-    // Les absents ont été supprimés entre-temps. En vue « non-lus », un retenu
-    // lu depuis n'a plus sa place.
-    held = await getItemsByIds(cursor.held);
-    if (excludeTag === READ_STATE) held = held.filter((item) => !isReadItem(item));
-  }
 
   // Renoncer : tout ce qui est en main, en ordre de réception, et la suite de
   // FreshRSS telle quelle — la page suivante passera par la lecture ordinaire.
@@ -185,13 +190,31 @@ async function publishedPage(
   let from = cursor?.c ?? null;
   let size = count;
   const out: GReaderItem[] = [];
+  // Les retenus se relisent en même temps que la première page : un aller-
+  // retour de moins à chaque reprise. Une erreur de l'un ou de l'autre est
+  // levée telle quelle (`Promise.all`), rien de partiel n'est rendu.
+  // Les absents ont été supprimés entre-temps. En vue « non-lus », un retenu
+  // lu depuis n'a plus sa place.
+  const [heldItems, firstPage] = await Promise.all([
+    cursor?.held.length ? getItemsByIds(cursor.held) : Promise.resolve([] as GReaderItem[]),
+    read(from, size),
+  ]);
+  let held = excludeTag === READ_STATE ? heldItems.filter((item) => !isReadItem(item)) : heldItems;
+  let pending: GReaderStream | null | undefined = firstPage;
   for (;;) {
-    const page = await read(from, size);
+    const asked = from;
+    const page = pending !== undefined ? pending : await read(from, size);
+    pending = undefined;
     if (!page) return null;
     // Un retenu doit pouvoir être relu par son id décimal : sans lui, on le perdrait.
     if (page.items.some((item) => entryIdUsec(item.id) === null)) {
       return giveUp([...out, ...held, ...page.items], page.continuation);
     }
+    // Une suite qui n'avance pas (page vide, même suite) : FreshRSS est bloqué
+    // là, relire ne changerait rien et la boucle ne finirait pas. Comme une fin
+    // bloquée : ce qui est en main est rendu, les retenus restent dans la suite
+    // pour un essai plus tard (une page vide avec une suite, `loadMore` sait la dire).
+    if (!page.items.length && page.continuation !== null && page.continuation === asked) break;
     const released = releasePage(held, page.items, page.continuation !== null);
     out.push(...released.out);
     held = released.held;
@@ -199,8 +222,9 @@ async function publishedPage(
     if (held.length > PUBLISHED_HELD_MAX) return giveUp([...out, ...held], from);
     if (!from || out.length >= PUBLISHED_MIN_OUT) break;
     // Les pages plus grandes ne se lisent jamais en cache seul : le proxy les
-    // garde coupées à la taille ordinaire, la vue serait trouée.
-    if (cacheOnly) {
+    // garde coupées à la taille ordinaire, la vue serait trouée. Ni pour le
+    // préchargement (`singleRead`) : une seule lecture, ce qui sort ou rien.
+    if (cacheOnly || singleRead) {
       if (!out.length) return null;
       break;
     }

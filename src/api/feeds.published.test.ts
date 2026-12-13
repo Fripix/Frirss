@@ -310,6 +310,92 @@ describe('getStreamContents — tri par date de publication', () => {
     expect((get.mock.calls[0][1] as { params: Record<string, unknown> }).params).not.toHaveProperty('c');
   });
 
+  it('une suite qui n’avance pas (page vide, même suite) : fin bloquée, ce qui est en main est rendu', async () => {
+    // Trois articles anciens arrivés ensemble : tous retenus. Puis FreshRSS
+    // rend une page vide avec la même suite, indéfiniment.
+    const held = [0, 1, 2].map((k) => art(NOW - k, NOW - 400 * DAY, k));
+    get.mockImplementation((async (_url: string, config: { params: Record<string, unknown> }) => {
+      if (get.mock.calls.length > 10) throw new Error('la lecture tourne en rond');
+      return config.params.c
+        ? { status: 200, data: { items: [], continuation: 'X' } }
+        : { status: 200, data: { items: held.map(copy), continuation: 'X' } };
+    }) as never);
+    const page = await getStreamContents(FEED, 50, null, null, { order: 'published' });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(page!.items).toEqual([]);
+    // Rien de perdu : les retenus voyagent dans la suite, pour un essai plus tard.
+    expect(decodePublishedCursor(page!.continuation)).toEqual({ c: 'X', held: held.map((i) => entryIdUsec(i.id)) });
+  });
+
+  it('un identifiant illisible au milieu d’une lecture triée : renonce sans rien perdre', async () => {
+    // Première lecture : 30 articles anciens, tous retenus ; la suivante porte un id illisible.
+    const first = Array.from({ length: 30 }, (_, i) => art(NOW - i * 600, NOW - 10 * DAY - i, i));
+    const second = [art(NOW - 40_000, NOW - 40_100, 100), { id: 'illisible', published: NOW - 50_000, categories: [] }];
+    get.mockImplementation((async (_url: string, config: { params: Record<string, unknown> }) =>
+      (config.params.c
+        ? { status: 200, data: { items: second.map(copy), continuation: 'Y' } }
+        : { status: 200, data: { items: first.map(copy), continuation: 'X' } })) as never);
+    const page = await getStreamContents(FEED, 50, null, null, { order: 'published' });
+    expect(page!.receptionOrder).toBe(true);
+    expect(new Set(ids(page!.items))).toEqual(new Set(ids([...first, ...second])));
+    expect(page!.items).toHaveLength(first.length + second.length);
+    expect(page!.continuation).toBe('Y');
+  });
+
+  it('reprise : les retenus et la page se lisent en parallèle', async () => {
+    setStreams({ [FEED]: mixedStream() });
+    const first = await getStreamContents(FEED, 50, null, null, { order: 'published' });
+    expect(decodePublishedCursor(first!.continuation)!.held.length).toBeGreaterThan(0);
+    const realGet = get.getMockImplementation()!;
+    const realPost = post.getMockImplementation()!;
+    let heldRead = false;
+    let heldReadBeforePage: boolean | null = null;
+    post.mockImplementation((async (...args: Parameters<typeof realPost>) => {
+      await new Promise((r) => setTimeout(r, 20));
+      heldRead = true;
+      return realPost(...args);
+    }) as never);
+    get.mockImplementation((async (...args: Parameters<typeof realGet>) => {
+      if (heldReadBeforePage === null) heldReadBeforePage = heldRead;
+      return realGet(...args);
+    }) as never);
+    const next = await getStreamContents(FEED, 50, first!.continuation, null, { order: 'published' });
+    expect(heldReadBeforePage).toBe(false);
+    expect(next!.items.length).toBeGreaterThan(0);
+  });
+
+  it('reprise : une erreur sur les retenus ou sur la page est levée, rien de partiel', async () => {
+    setStreams({ [FEED]: mixedStream() });
+    const first = await getStreamContents(FEED, 50, null, null, { order: 'published' });
+    post.mockRejectedValueOnce(new Error('retenus'));
+    await expect(getStreamContents(FEED, 50, first!.continuation, null, { order: 'published' })).rejects.toThrow('retenus');
+    get.mockRejectedValueOnce(new Error('page'));
+    await expect(getStreamContents(FEED, 50, first!.continuation, null, { order: 'published' })).rejects.toThrow('page');
+  });
+
+  it('`singleRead` : une seule lecture de la taille demandée, jamais agrandie', async () => {
+    const imported = Array.from({ length: 300 }, (_, i) => art(NOW - i, NOW - 400 * DAY - i * DAY, i));
+    const normal = Array.from({ length: 300 }, (_, i) => art(NOW - 3600 - i * 600, NOW - 3600 - i * 600 - 60, 1000 + i));
+    setStreams({ [FEED]: [...imported, ...normal] });
+    // Rien ne sort de la première lecture : rien à garder d'avance.
+    expect(await getStreamContents(FEED, 50, null, null, { order: 'published', singleRead: true })).toBeNull();
+    expect(sentSizes()).toEqual([50]);
+
+    // Ce qui sort est rendu, avec sa suite triée.
+    setStreams({ [FEED]: mixedStream() });
+    get.mockClear();
+    const page = await getStreamContents(FEED, 50, null, null, { order: 'published', singleRead: true });
+    expect(sentSizes()).toEqual([50]);
+    expect(page!.items.length).toBeGreaterThan(0);
+    expect(page!.continuation).toMatch(/^pub1:/);
+
+    // Sans effet sur la lecture ordinaire.
+    get.mockClear();
+    const plain = await getStreamContents(FEED, 50, null, null, { order: 'newest', singleRead: true });
+    expect(sentSizes()).toEqual([50]);
+    expect(plain!.items).toHaveLength(50);
+  });
+
   it('order newest ou oldest : aucun appel de plus, réponse intacte', async () => {
     const items = mixedStream();
     setStreams({ [FEED]: items });

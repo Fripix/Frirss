@@ -2,9 +2,7 @@
 //
 // La ligne « Ordre de réception » en tête de liste.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import { render, cleanup } from '@testing-library/react';
 import type { Article } from '../../types';
 
 vi.mock('react-i18next', () => ({

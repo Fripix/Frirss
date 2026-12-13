@@ -239,18 +239,23 @@ async function fetchArticleStream(
   selectedFeed: Subscription | null,
   count: number,
   continuation: string | null,
-  cacheOnly = false
+  cacheOnly = false,
+  // Préchargement : la lecture triée par publication s'en tient à une lecture
+  // (`singleRead`, voir `getStreamContents`). Absente sinon : les requêtes
+  // ordinaires restent celles d'avant.
+  singleRead = false
 ): Promise<GReaderStream | null> {
   // The view's order travels with every page, including the SWR first paint:
   // the server cache keys on the full URL, so the two orders never mix.
   const order = viewOrder(selectedFeed);
+  const once = singleRead ? { singleRead } : {};
   // Global starred — dedicated API
   if (filter === 'starred' && !selectedFeed) {
     return getStarredItems(count, continuation, cacheOnly, order);
   }
   // Read Later — label stream
   if (filter === 'readlater') {
-    return getStreamContents(READ_LATER_LABEL, count, continuation, null, { cacheOnly, order });
+    return getStreamContents(READ_LATER_LABEL, count, continuation, null, { cacheOnly, order, ...once });
   }
   // Specific feed, or the home view — the main stream when FreshRSS knows
   // about feed visibility, the whole reading-list otherwise.
@@ -259,7 +264,7 @@ async function fetchArticleStream(
     : homeStreamId(useFeedStore.getState().subscriptions);
   // Server-side filtering: exclude read items when showing unread only
   const excludeTag = filter === 'unread' ? 'user/-/state/com.google/read' : null;
-  const result = await getStreamContents(streamId, count, continuation, excludeTag, { cacheOnly, order });
+  const result = await getStreamContents(streamId, count, continuation, excludeTag, { cacheOnly, order, ...once });
   if (result == null) return null; // cache miss (cacheOnly)
   // Starred within a specific feed — filter client-side
   if (filter === 'starred' && selectedFeed) {
@@ -1907,7 +1912,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const serverId = useAuthStore.getState().activeServerId;
     const since = localWrites.mark();
     try {
-      const result = await fetchArticleStream(filter, feed, PAGE_SIZE, null);
+      // Une seule lecture, même triée par publication : un import massif ne
+      // fait pas relire 50 + 200 + 1 000 articles par flux survolé.
+      const result = await fetchArticleStream(filter, feed, PAGE_SIZE, null, false, true);
       if (result && useAuthStore.getState().activeServerId === serverId && !memGet(key)) {
         memSet(key, keptList(reconcile(result.items.map(normalizeArticle), filter, since), result.continuation, result.receptionOrder));
       }
