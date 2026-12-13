@@ -85,6 +85,8 @@
   },
   "articleList": {
     "receptionOrderNote": "Ordre de réception",
+    "publishedAt": "Publié le {{date}}",
+    "receivedAt": "Reçu le {{date}}",
     "allFeeds": "Tous les flux",
     "readLaterSuffix": "À lire plus tard",
     "search": "Rechercher",

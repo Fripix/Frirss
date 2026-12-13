@@ -89,6 +89,8 @@
   },
   "articleList": {
     "receptionOrderNote": "Kolejność otrzymania",
+    "publishedAt": "Opublikowano {{date}}",
+    "receivedAt": "Odebrano {{date}}",
     "allFeeds": "Wszystkie kanały",
     "readLaterSuffix": "Do przeczytania później",
     "search": "Szukaj",

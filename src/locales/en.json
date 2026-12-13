@@ -85,6 +85,8 @@
   },
   "articleList": {
     "receptionOrderNote": "Received order",
+    "publishedAt": "Published {{date}}",
+    "receivedAt": "Received {{date}}",
     "allFeeds": "All feeds",
     "readLaterSuffix": "Read later",
     "search": "Search",

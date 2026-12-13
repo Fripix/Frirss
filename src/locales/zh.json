@@ -85,6 +85,8 @@
   },
   "articleList": {
     "receptionOrderNote": "按接收顺序",
+    "publishedAt": "发布于 {{date}}",
+    "receivedAt": "接收于 {{date}}",
     "allFeeds": "全部订阅源",
     "readLaterSuffix": "稍后阅读",
     "search": "搜索",

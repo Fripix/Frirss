@@ -85,6 +85,8 @@
   },
   "articleList": {
     "receptionOrderNote": "Volgorde van ontvangst",
+    "publishedAt": "Gepubliceerd op {{date}}",
+    "receivedAt": "Ontvangen op {{date}}",
     "allFeeds": "Alle feeds",
     "readLaterSuffix": "Later lezen",
     "search": "Zoeken",

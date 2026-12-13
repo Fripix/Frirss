@@ -1,11 +1,12 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Article } from '../../types';
 import { articleTitle } from '../../lib/articleTitle';
 import { READ_LATER_LABEL } from '../../stores/feedStore';
 import { extractImageFromContent, sourceInitial } from '../../lib/articleThumbnail';
 import { timeAgo } from '../../lib/timeAgo';
+import { exactTimesTip } from '../../lib/exactTimes';
 import { articleVideoRef } from '../../lib/youtube';
 import type { RowActionSettings } from '../../lib/rowActions';
 import { ArticleRowActions } from './ArticleActions';
@@ -36,7 +37,11 @@ interface ArticleCardProps {
 export default function ArticleCard({
   article, showSource, rowActions, active, searchTerms, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu, onOpenedInBackground,
 }: ArticleCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Bulle de l'heure : retenue par carte plutôt que formatée à chaque rendu.
+  const { id: articleId, published: articlePublished } = article;
+  const locale = i18n?.language ?? 'fr';
+  const timeTip = useMemo(() => exactTimesTip({ id: articleId, published: articlePublished }, t, locale), [articleId, articlePublished, t, locale]);
   const gestures = useArticleMenuGestures(onOpenMenu, onOpenSource);
   const isReadLater = article.labels?.includes(READ_LATER_LABEL);
   const thumbnail = extractImageFromContent(article.content);
@@ -84,7 +89,7 @@ export default function ArticleCard({
       <div className="article-card__body">
         <div className="article-card__meta">
           {showSource && <span className="article-card__source" dir="auto" title={article.source}>{article.source}</span>}
-          <span className="article-card__time">{timeAgo(article.published, t)}</span>
+          <span className="article-card__time" data-tip={timeTip}>{timeAgo(article.published, t)}</span>
         </div>
         <h3 className="article-card__title article-title" dir="auto">
           <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>

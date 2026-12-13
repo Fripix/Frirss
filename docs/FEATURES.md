@@ -1471,6 +1471,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   pas de nom visible. Souris seulement (un `mouseover` qui suit un toucher est
   ignoré) ; le nom accessible reste l'`aria-label`, la bulle est
   `aria-hidden`. Tout autre bouton d'icône peut l'adopter en posant `data-tip`.
+- **Heure exacte au survol** (`src/lib/exactTimes.ts`) : l'heure relative d'une
+  ligne (« il y a 2 h », dans les trois densités et sur la carte de la grille)
+  porte un `data-tip` à deux lignes, « Publié le … » puis « Reçu le … » (la
+  réception se lit dans l'identifiant FreshRSS ; la ligne manque s'il n'est pas
+  un horodatage). Quel que soit le réglage « Trier par ». Même format de date
+  que le volet de lecture, dans la langue de l'interface ; texte retenu par
+  ligne (`useMemo`). `.hover-tip` rend le saut de ligne (`white-space:
+  pre-line`). Souris seulement : au toucher, la date exacte de publication se
+  lit déjà dans le volet de lecture.
 - **Deux pictogrammes redessinés** (1.11.2) parce qu'ils se confondaient avec
   leur voisin : « Standard » (deux articles, titre et résumé plus court, au
   lieu de trois traits égaux à côté des quatre de « Compact ») et « Barre des

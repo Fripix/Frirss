@@ -1071,6 +1071,8 @@ html {
   font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
+  /* Un saut de ligne du texte s'affiche (heure exacte : deux lignes). */
+  white-space: pre-line;
   color: var(--panel-bg);
   background: var(--list-title);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);

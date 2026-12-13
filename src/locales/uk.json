@@ -89,6 +89,8 @@
   },
   "articleList": {
     "receptionOrderNote": "Порядок отримання",
+    "publishedAt": "Опубліковано {{date}}",
+    "receivedAt": "Отримано {{date}}",
     "allFeeds": "Усі стрічки",
     "readLaterSuffix": "Прочитати пізніше",
     "search": "Пошук",

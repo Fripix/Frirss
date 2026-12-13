@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId, noteListAtTop } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
-import { groupByDate } from '../../utils/dates';
+import { groupByDate, dateLocale } from '../../utils/dates';
 import { markAllReadAction, canMarkAllRead, UNDO_CAP } from '../../lib/markAllRead';
 import { showEndOfListMarkAll } from '../../lib/endOfList';
 import { canRandomView } from '../../lib/randomDraw';
@@ -30,6 +30,7 @@ import { openArticleAtSource } from '../../lib/openArticleAtSource';
 import { markReadOnBackgroundOpen } from '../../lib/titleLink';
 import type { RowActionSettings } from '../../lib/rowActions';
 import { timeAgo } from '../../lib/timeAgo';
+import { exactTimesTip } from '../../lib/exactTimes';
 import ViewModeSwitcher from './ViewModeSwitcher';
 import SwipeableArticleRow from './SwipeableArticleRow';
 import { ArticleRowActions } from './ArticleActions';
@@ -2145,6 +2146,10 @@ interface ArticleRowProps {
  */
 export function ArticleRow({ article, viewMode, showSource, rowActions, favicon, staggerIndex, active, searchTerms, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu, onOpenedInBackground }: ArticleRowProps) {
   const { t } = useTranslation();
+  // La bulle de l'heure (publication, réception) : retenue par ligne, pour ne
+  // pas formater deux dates par ligne à chaque rendu d'une longue liste.
+  const { id: articleId, published: articlePublished } = article;
+  const timeTip = useMemo(() => exactTimesTip({ id: articleId, published: articlePublished }, t, dateLocale()), [articleId, articlePublished, t]);
   // Les appuis longs de la ligne et de ses boutons : le registre du balayage
   // qui l'enveloppe sur mobile, sinon le sien — le drag natif de la ligne
   // (Chrome Android) doit les voir tous, quelle que soit la disposition.
@@ -2244,7 +2249,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             <Highlighted text={articleTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </span>
-        <span className="text-[10px] flex-shrink-0" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
+        <span className="text-[10px] flex-shrink-0" data-theme="list-time" data-tip={timeTip} style={{ color: 'var(--list-time)' }}>
           {timeAgo(article.published, t)}
         </span>
         {/* `gap-2` (8 px), pas `gap-1` : quatre cibles de 22 px côte à côte —
@@ -2320,7 +2325,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
               {article.source}
             </span>
           )}
-          <span className="text-[10px] flex-shrink-0" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
+          <span className="text-[10px] flex-shrink-0" data-theme="list-time" data-tip={timeTip} style={{ color: 'var(--list-time)' }}>
             {timeAgo(article.published, t)}
           </span>
         </div>

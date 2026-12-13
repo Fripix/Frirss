@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import HoverTip from './HoverTip';
 
@@ -72,5 +73,15 @@ describe('HoverTip — nom d’une icône au survol', () => {
     const c = setup();
     fireEvent.mouseOver(c.getByLabelText('Vue compacte'));
     expect(tip()?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  // Deux lignes (heure exacte d'une ligne de la liste) : le texte garde son
+  // saut de ligne, et la feuille de style le rend (`pre-line`).
+  it('garde le saut de ligne d’un texte sur deux lignes', () => {
+    render(<><span data-tip={'Publié le A\nReçu le B'}>12 h</span><HoverTip /></>);
+    fireEvent.mouseOver(document.querySelector('span')!);
+    expect(tip()?.textContent).toBe('Publié le A\nReçu le B');
+    const css = readFileSync('src/styles/index.css', 'utf8');
+    expect(css).toMatch(/\.hover-tip \{[^}]*white-space: pre-line/);
   });
 });

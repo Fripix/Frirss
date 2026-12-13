@@ -24,3 +24,6 @@ la release publiée.
   haut de la liste ; vaut pour « Récents d'abord ». Quand la liste reste dans
   l'ordre de réception (« Anciens d'abord », par exemple), une ligne
   « Ordre de réception » en tête de liste le dit. Dix langues.
+- **L'heure exacte au survol** : sur la souris, survoler l'heure d'une ligne de
+  la liste (ou d'une carte) montre la date et l'heure de publication, puis
+  celles de réception. Dix langues.

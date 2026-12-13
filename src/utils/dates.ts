@@ -1,5 +1,6 @@
 import i18n from '../i18n';
 import type { Article } from '../types';
+import { formatExactDate } from './exactDate';
 
 export interface DateGroup {
   label: string | null;
@@ -112,13 +113,7 @@ export function dateLocale(): string {
  * à l'instant où le fantôme cédait la place au rendu.
  */
 export function formatArticleDate(published: number): string {
-  return new Date(published).toLocaleDateString(dateLocale(), {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatExactDate(published, dateLocale());
 }
 
 /** Jour et mois ; l'année seulement si ce n'est pas l'année courante. */
