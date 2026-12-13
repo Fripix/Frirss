@@ -23,7 +23,15 @@ la release publiée.
   date de publication, un article arrivé en retard se range à sa date, pas en
   haut de la liste ; vaut pour « Récents d'abord ». Quand la liste reste dans
   l'ordre de réception (« Anciens d'abord », par exemple), une ligne
-  « Ordre de réception » en tête de liste le dit. Dix langues.
+  « Ordre de réception » en tête de liste le dit. Dix langues. Dans une liste
+  triée par publication, revenir sur l'application ne déplace rien : tout en
+  haut et sans article ouvert, la liste se remplace par la plus récente ;
+  sinon les lignes restent à leur place (seules partent celles lues ailleurs)
+  et la pastille « N nouveaux articles » signale les nouveautés. Toucher la
+  pastille, ou tirer la liste vers le bas sur téléphone et iPad, recharge la
+  liste depuis le haut. « Tout lu au-dessus / en dessous » y suit ce que
+  l'écran montre au-dessus ou en dessous, et non plus l'ordre d'arrivée des
+  articles.
 - **L'heure exacte au survol** : sur la souris, survoler l'heure d'une ligne de
   la liste (ou d'une carte) montre la date et l'heure de publication, puis
   celles de réception. Dix langues.

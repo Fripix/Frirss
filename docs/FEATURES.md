@@ -960,9 +960,69 @@ date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
 « Récents d'abord ».
 
 - **Où** : `uiStore.articleSort` / `setArticleSort` (`ArticleSort`,
-  `src/lib/effectiveOrder.ts`) ; le réglage dans `ReadingTab.tsx`. Changer le
-  tri **recharge la vue ouverte** (comme l'ordre, sauf pendant un tirage), car
-  `listReceptionOrder` se recalcule au chargement.
+  `src/lib/effectiveOrder.ts`) ; le réglage dans `ReadingTab.tsx`. Avec
+  « Récents d'abord », l'ordre de la vue devient `published`
+  (`effectiveListOrder`) : une autre liste, gardée sous sa propre clé
+  (`…:published`), en mémoire comme hors ligne.
+- **Changer le critère remet la liste à zéro, puis la recharge**
+  (`reloadForSort` du store, appelé par les Préférences ET par un réglage
+  arrivé d'un autre appareil, `prefsSync`) : la liste gardée en mémoire sous
+  le nouveau critère s'affiche tout de suite ; sinon la liste et sa suite sont
+  vidées avant le chargement (comme à l'entrée dans un tirage), et une page en
+  vol de l'ancienne liste est jetée (`listGeneration`). Avant ce correctif, un
+  rechargement raté (hors connexion) laissait l'ancienne liste à l'écran : sa
+  suite `pub1:` partait au défilement vers FreshRSS, et un geste la rangeait
+  sous la clé de l'autre critère. Pendant un tirage, rien ne bouge ; pendant
+  une recherche, elle se complète comme d'habitude. Le drapeau
+  `listReceptionOrder` se recalcule aussi dès que le critère change (abonnement
+  du store à `articleSort`), sans rechargement : une vue « Anciens d'abord »
+  montre ou retire sa ligne « Ordre de réception » quand le réglage arrive d'un
+  autre appareil.
+- **La lecture triée** (`publishedPage` dans `src/api/feeds.ts`, règles pures
+  dans `src/lib/publishedOrder.ts`) : une lecture virtuelle derrière
+  `getStreamContents`, sur le modèle de « Toutes les étiquettes ». Elle lit les
+  pages de FreshRSS (toujours en ordre de réception), les trie par la clé
+  `min(publication, arrivée)` puis l'arrivée et l'identifiant, et ne rend que
+  ce dont la place est sûre : tout ce qui reste à lire est arrivé avant le plus
+  ancien de la page, donc se trie en dessous du seuil (l'arrivée la plus
+  ancienne de la page). Le reste attend en **réserve**. Elle lit jusqu'à avoir
+  **20** articles sûrs (`PUBLISHED_MIN_OUT`), par lectures de **50**, puis
+  **200**, puis **1 000** quand rien ne sort (`PUBLISHED_READ_SIZES`, un flux
+  ajouté ou un import), et ne rend jamais une page vide avec une suite. À la
+  fin du flux, toute la réserve sort. La première lecture garde l'adresse
+  d'aujourd'hui (cache du serveur, « cache seul » du premier affichage, où rien
+  de plus grand ne se lit). Le préchargement (`prefetchView`) s'en tient à une
+  seule lecture de 50 (`singleRead`) : survoler des flux après un import ne
+  fait pas relire 1 250 articles par flux. Une suite qui n'avance pas (page
+  vide, même suite) s'arrête là : ce qui est en main est rendu, comme une fin
+  bloquée.
+- **La suite `pub1:` porte la réserve** : la suite de FreshRSS et les
+  identifiants (décimaux) des retenus, encodés dans une continuation opaque.
+  Une liste gardée garde donc sa réserve sans rien de plus dans le store. À
+  chaque reprise, les retenus sont relus (`getItemsByIds`, en parallèle de la
+  page suivante) avec leur état à jour ; sous « Non lus », un retenu lu
+  entre-temps est écarté. Une suite `pub1:` n'est jamais envoyée à FreshRSS :
+  arrivée dans une lecture ordinaire (critère ou ordre changé entre deux
+  pages), elle vaut « pas de suite ».
+- **L'heure affichée suit la clé** : dans une liste triée, `published` d'une
+  ligne est ramené à son arrivée quand le flux la date après elle, pour que les
+  heures affichées descendent toujours ; les séparateurs de date regroupent
+  sur cette même valeur. La bulle « Publié le … » montre cette valeur aussi.
+- **Retour sur l'onglet** (`silentRefresh`) : une liste triée n'est pas dans
+  l'ordre des identifiants, `mergeRefreshedPage` ne peut pas la recoudre. Tout
+  en haut (`noteListAtTop`) et sans article ouvert, la page relue la
+  **remplace** ; sinon **aucune ligne ne bouge** et rien n'entre (la pastille
+  « N nouveaux articles » garde son compte). Seules partent les lignes qui ont
+  quitté la vue (`dropGoneRows`, `src/lib/refreshMerge.ts`) : celles arrivées
+  dans ce que la page relue et sa réserve couvrent, et absentes des deux. Une
+  page relue **sans suite** couvre tout le flux : toute ligne absente part,
+  quelle que soit son arrivée (l'article ouvert reste, `keepOpenRow`). Les
+  lignes plus anciennes que cette couverture gardent leur état affiché
+  jusqu'au prochain retour en haut ou rechargement.
+- **Tirer pour recharger** (téléphone, tablette) et la pastille rechargent une
+  liste triée **depuis le haut** (`loadNewArticles`) : la relecture discrète
+  n'y ferait rien entrer quand la liste est défilée ou qu'un article est
+  ouvert. Ailleurs, le geste garde `silentRefresh`.
 - **Ligne « Ordre de réception »** : quand le réglage demande la publication
   mais que la liste montrée est dans l'ordre de réception, `ArticleList.tsx`
   affiche une ligne discrète en tête de la zone défilante (clé
@@ -971,8 +1031,19 @@ date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
   décalage. Jamais pendant une recherche ou un tirage, jamais avec le tri par
   réception.
 - ⚠️ **« Anciens d'abord » reste dans l'ordre de réception** : le sens inverse
-  n'est pas trié par publication, la ligne le dit. Idem pour une vue qui a
-  renoncé au tri et pour une liste préparée hors ligne.
+  n'est pas trié par publication, la ligne le dit, et ses requêtes sont
+  exactement celles de la date de réception. Idem pour une liste préparée hors
+  ligne.
+- ⚠️ **Renoncement** : au-delà de **2 000** articles en réserve
+  (`PUBLISHED_HELD_MAX`, import massif), la lecture rend tout ce qu'elle a en
+  main en ordre de réception, avec la suite de FreshRSS telle quelle, et la vue
+  continue en ordre de réception (`receptionOrder`, ligne « Ordre de
+  réception »). Limite connue : cette page peut compter plus de 2 000 lignes
+  d'un coup. Pendant le défilement, le haut déjà affiché reste trié et la
+  suite vient dessous en ordre de réception ; le drapeau vaut alors pour toute
+  la liste. Un identifiant d'article illisible (pas un horodatage) fait aussi
+  renoncer, sans rien perdre : un retenu doit pouvoir se relire par son
+  identifiant décimal.
 - ⚠️ Un article arrivé en retard est placé à sa date, donc parfois sous des
   articles déjà lus : c'est voulu, ce n'est pas un article perdu.
 
@@ -1477,7 +1548,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   réception se lit dans l'identifiant FreshRSS ; la ligne manque s'il n'est pas
   un horodatage). Quel que soit le réglage « Trier par ». Même format de date
   que le volet de lecture, dans la langue de l'interface ; texte retenu par
-  ligne (`useMemo`). `.hover-tip` rend le saut de ligne (`white-space:
+  ligne (`useMemo`), un `Intl.DateTimeFormat` gardé par langue
+  (`src/utils/exactDate.ts`, même sortie que `toLocaleDateString`). `.hover-tip` rend le saut de ligne (`white-space:
   pre-line`). Souris seulement : au toucher, la date exacte de publication se
   lit déjà dans le volet de lecture.
 - **Deux pictogrammes redessinés** (1.11.2) parce qu'ils se confondaient avec
@@ -1507,7 +1579,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 - **Vignette d'une ligne** (vue Aperçu) : `loading="lazy"` et
   `decoding="async"`, comme la carte de la grille (1.11.2).
 - **Tirer pour rafraîchir** écoute aussi `touchcancel` (1.11.2) : un geste
-  repris par le système remet la liste à sa place sans rafraîchir.
+  repris par le système remet la liste à sa place sans rafraîchir. Dans une
+  liste triée par date de publication, le geste recharge la liste depuis le
+  haut (voir « Trier par date de réception ou de publication »).
 - **L'aperçu d'une carte est du texte** (`src/lib/articlePreview.ts`, appelé
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
   balises retirées puis entités décodées par `decodeEntities`, le décodeur de
@@ -2419,8 +2493,7 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   `src/stores/feedStore.markRange.test.ts`) : marque lu ce que l'écran montre
   au-dessus ou en dessous de l'article cliqué — jamais lui-même. Comment
   l'action le retrouve dépend du critère de tri de la liste.
-  - **Tri par date de réception** (et toute liste restée en ordre de
-    réception, toute recherche) : l'écran suit l'ordre d'insertion, donc
+  - **Tri par date de réception** (et toute recherche) : l'écran suit l'ordre d'insertion, donc
     l'action marque tout ce qui a été inséré strictement avant (en dessous)
     ou après (au-dessus). Le critère est l'**identifiant d'entrée** de
     l'article (`src/lib/entryId.ts`, `isOlderEntry`/`exclusiveOlderThanEntryId`),
@@ -2436,7 +2509,8 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
     pas de borne de date envoyée) puis les marque par lots de 100 ; un
     identifiant illisible n'y empêche pas l'appel réseau, seul le marquage
     local ne touche alors rien.
-  - **Tri par date de publication** (liste effectivement triée) : ce qui est
+  - **Tri par date de publication** (toute vue `published`, même quand sa
+    liste a renoncé au tri, en tout ou en partie) : ce qui est
     au-dessus à l'écran n'est plus ce qui est arrivé après — un article reçu
     à l'instant mais publié il y a un mois s'affiche en bas. La plage se lit
     donc sur la liste affichée (`src/lib/publishedRange.ts`). « Au-dessus » :
@@ -2450,6 +2524,14 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
     borne : l'action ne couvre alors que ce qui est chargé. Le critère local
     (lignes, corpus de recherche gardé, autres listes, retour en arrière) est
     le même : appartenance à la plage, ou arrivée strictement avant la borne.
+    Une liste en ordre de réception dans une telle vue passe par le même
+    chemin, exact là aussi : sa suite n'a pas de préfixe, donc aucun retenu, et
+    la borne tombe sur la plus ancienne arrivée affichée. ⚠️ Après un
+    renoncement en cours de défilement, le bas de la liste porte d'anciens
+    retenus arrivés APRÈS des lignes du haut : le chemin par identifiant
+    d'entrée, qu'elle prenait jusque-là, marquait des lignes affichées
+    au-dessus (correctif de la revue d'ensemble). « Au-dessus » n'y marque que
+    ce que l'écran montre, pas les articles arrivés depuis le chargement.
   **Toujours présentes dans les
   vues où elles ont un sens, quelle que soit la position de la ligne dans la
   liste chargée** : celle-ci ne dit rien de ce que le flux contient au-delà
