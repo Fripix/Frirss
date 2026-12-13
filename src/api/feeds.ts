@@ -11,6 +11,10 @@ import {
   type LabelPage,
 } from '../lib/allLabelsStream';
 import { userLabels } from '../lib/labelNames';
+import {
+  releasePage, sortKeySec, encodePublishedCursor, decodePublishedCursor, isPublishedCursor,
+  PUBLISHED_MIN_OUT, PUBLISHED_HELD_MAX, PUBLISHED_READ_SIZES,
+} from '../lib/publishedOrder';
 import { isSavedCategory } from '../lib/savedCategories';
 import { READ_LATER_LABEL } from '../lib/viewLists';
 
@@ -82,8 +86,8 @@ export async function getStreamContents(
   excludeTag: string | null = null,
   { cacheOnly = false, order = 'newest' }: { cacheOnly?: boolean; order?: ListOrder } = {}
 ): Promise<GReaderStream | null> {
+  if (order === 'published') return publishedPage(streamId, count, continuation, excludeTag, cacheOnly);
   if (isAllLabelsStream(streamId)) {
-    // publié : tâche 4
     return allLabelsPage(count, continuation, (source, from) =>
       getStreamContents(source, count, from, excludeTag, { cacheOnly, order }), order === 'oldest' ? 'oldest' : 'newest');
   }
@@ -92,8 +96,6 @@ export async function getStreamContents(
   if (excludeTag) params.xt = excludeTag;
   // `r=o` asks FreshRSS for the stream from the other end (ASC), continuation
   // included. Sorting locally would only reorder the pages already loaded.
-  // `published` demande le même flux que `newest` : le tri par date de
-  // publication se fait sur les pages reçues, pas dans la requête.
   if (order === 'oldest') params.r = 'o';
   const url = `${BASE}/stream/contents/${buildStreamPath(streamId)}`;
   const config: { params: typeof params; headers?: Record<string, string> } = { params };
@@ -106,6 +108,107 @@ export async function getStreamContents(
   return {
     items: data.items || [],
     continuation: data.continuation || null,
+  };
+}
+
+const READ_STATE = 'user/-/state/com.google/read';
+const isReadItem = (item: GReaderItem) => (item.categories ?? []).some((c) => c.endsWith('/state/com.google/read'));
+
+/** La taille de lecture suivante quand une lecture n'a rien rendu : elle ne fait que grandir. */
+function nextReadSize(size: number): number {
+  return PUBLISHED_READ_SIZES.find((s) => s > size) ?? size;
+}
+
+/** Identifiant décroissant (ordre de réception) ; un id illisible va à la fin, à sa place d'origine. */
+function receptionNewestFirst(items: readonly GReaderItem[]): GReaderItem[] {
+  return items
+    .map((item, i) => ({ item, i, usec: entryIdUsec(item.id) }))
+    .sort((a, b) => {
+      if (a.usec === null || b.usec === null) return a.usec === b.usec ? a.i - b.i : a.usec === null ? 1 : -1;
+      const x = BigInt(a.usec), y = BigInt(b.usec);
+      return x === y ? a.i - b.i : x > y ? -1 : 1;
+    })
+    .map((e) => e.item);
+}
+
+/**
+ * Une page triée par date de publication (spec : 2026-12-12-publication-date-sort).
+ *
+ * FreshRSS ne sert que l'ordre de réception. On lit ses pages dans ce sens,
+ * on trie, et on ne rend que les articles dont la place est sûre
+ * (`releasePage`) ; les autres restent en réserve. La réserve voyage dans la
+ * suite rendue (ids décimaux + suite de FreshRSS) : le store n'en sait rien, et
+ * les retenus sont relus à chaque reprise, avec leur état lu à jour.
+ */
+async function publishedPage(
+  streamId: string,
+  count: number,
+  continuation: string | null,
+  excludeTag: string | null,
+  cacheOnly: boolean,
+): Promise<GReaderStream | null> {
+  const read = (from: string | null, n: number) =>
+    getStreamContents(streamId, n, from, excludeTag, { cacheOnly, order: 'newest' });
+
+  // Une suite qui n'est pas la nôtre : la vue a renoncé au tri (ou le réglage a
+  // changé entre deux pages). On poursuit en ordre de réception, sans rien perdre.
+  if (continuation && !isPublishedCursor(continuation)) {
+    const page = await read(continuation, count);
+    return page && { ...page, receptionOrder: true };
+  }
+
+  const cursor = decodePublishedCursor(continuation);
+  // Les retenus se relisent sur le réseau : le cache seul n'a rien pour eux.
+  if (cursor && cacheOnly) return null;
+  let held: GReaderItem[] = [];
+  if (cursor?.held.length) {
+    // Les absents ont été supprimés entre-temps. En vue « non-lus », un retenu
+    // lu depuis n'a plus sa place.
+    held = await getItemsByIds(cursor.held);
+    if (excludeTag === READ_STATE) held = held.filter((item) => !isReadItem(item));
+  }
+
+  // Renoncer : tout ce qui est en main, en ordre de réception, et la suite de
+  // FreshRSS telle quelle — la page suivante passera par la lecture ordinaire.
+  const giveUp = (inHand: readonly GReaderItem[], c: string | null): GReaderStream => ({
+    items: receptionNewestFirst(inHand),
+    continuation: c,
+    receptionOrder: true,
+  });
+
+  // La première lecture a la taille demandée : c'est l'adresse d'aujourd'hui,
+  // celle que le cache du serveur connaît.
+  let from = cursor?.c ?? null;
+  let size = count;
+  const out: GReaderItem[] = [];
+  for (;;) {
+    const page = await read(from, size);
+    if (!page) return null;
+    // Un retenu doit pouvoir être relu par son id décimal : sans lui, on le perdrait.
+    if (page.items.some((item) => entryIdUsec(item.id) === null)) {
+      return giveUp([...out, ...held, ...page.items], page.continuation);
+    }
+    const released = releasePage(held, page.items, page.continuation !== null);
+    out.push(...released.out);
+    held = released.held;
+    from = page.continuation;
+    if (held.length > PUBLISHED_HELD_MAX) return giveUp([...out, ...held], from);
+    if (!from || out.length >= PUBLISHED_MIN_OUT) break;
+    // Les pages plus grandes ne se lisent jamais en cache seul : le proxy les
+    // garde coupées à la taille ordinaire, la vue serait trouée.
+    if (cacheOnly) {
+      if (!out.length) return null;
+      break;
+    }
+    if (!released.out.length) size = nextReadSize(size);
+  }
+
+  // L'heure affichée et les séparateurs de date suivent la clé du tri.
+  const items = out.map((item) => ({ ...item, published: sortKeySec(item) }));
+  if (!from) return { items, continuation: null };
+  return {
+    items,
+    continuation: encodePublishedCursor({ c: from, held: held.map((item) => entryIdUsec(item.id)!) }),
   };
 }
 

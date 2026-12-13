@@ -83,6 +83,8 @@ export interface GReaderItem {
 export interface GReaderStream {
   items: GReaderItem[];
   continuation: string | null;
+  /** La vue demandait le tri par publication, mais cette page est en ordre de réception. */
+  receptionOrder?: true;
 }
 
 // ── Thèmes ───────────────────────────────────────────────────────────
