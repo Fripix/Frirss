@@ -84,6 +84,7 @@
     "errorRateLimited": "Te veel aanvragen — probeer het over een minuut opnieuw"
   },
   "articleList": {
+    "receptionOrderNote": "Volgorde van ontvangst",
     "allFeeds": "Alle feeds",
     "readLaterSuffix": "Later lezen",
     "search": "Zoeken",
@@ -228,6 +229,10 @@
       "articleOrderNewest": "Nieuwste eerst",
       "articleOrderOldest": "Oudste eerst",
       "articleOrderHint": "Oudste eerst past bij lezen in volgorde van verschijnen. Elke feed kan via zijn menu een eigen volgorde houden.",
+      "articleSort": "Sorteren op",
+      "articleSortReceived": "Ontvangstdatum",
+      "articleSortPublished": "Publicatiedatum",
+      "articleSortHint": "Met de publicatiedatum wordt een te laat binnengekomen artikel op zijn datum geplaatst, niet bovenaan de lijst. Geldt voor “Nieuwste eerst”.",
       "newArticlesPill": "Nieuwe artikelen melden",
       "newArticlesPillHint": "Een banner boven aan de lijst telt de artikelen die sinds het laden zijn binnengekomen en toont ze met één klik. De lijst verandert nooit vanzelf.",
       "randomCount": "Willekeurige artikelen",

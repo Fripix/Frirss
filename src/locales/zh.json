@@ -84,6 +84,7 @@
     "errorRateLimited": "请求过多 — 请一分钟后重试"
   },
   "articleList": {
+    "receptionOrderNote": "按接收顺序",
     "allFeeds": "全部订阅源",
     "readLaterSuffix": "稍后阅读",
     "search": "搜索",
@@ -228,6 +229,10 @@
       "articleOrderNewest": "最新在前",
       "articleOrderOldest": "最早在前",
       "articleOrderHint": "最早在前适合按发布顺序阅读。每个订阅源都可以在其菜单中保留自己的排序。",
+      "articleSort": "排序依据",
+      "articleSortReceived": "接收日期",
+      "articleSortPublished": "发布日期",
+      "articleSortHint": "按发布日期排序时，迟到的文章会放在它的发布日期处，而不是列表顶部。适用于“最新在前”。",
       "newArticlesPill": "提示新文章",
       "newArticlesPillHint": "列表顶部的横幅会统计列表加载后新到的文章，点一下即可显示。列表不会自行变化。",
       "randomCount": "随机文章数",

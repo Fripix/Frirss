@@ -952,6 +952,30 @@ par un lecteur qui lit dans l'ordre de parution.
   « Hors-ligne et PWA »).
 
 
+#### Trier par date de réception ou de publication
+Réglage global « Trier par » dans Préférences → Lecture, sous « Ordre des
+articles » : **date de réception** (défaut, l'ordre de FreshRSS) ou **date de
+publication**. Avec la publication, un article arrivé en retard se range à sa
+date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
+« Récents d'abord ».
+
+- **Où** : `uiStore.articleSort` / `setArticleSort` (`ArticleSort`,
+  `src/lib/effectiveOrder.ts`) ; le réglage dans `ReadingTab.tsx`. Changer le
+  tri **recharge la vue ouverte** (comme l'ordre, sauf pendant un tirage), car
+  `listReceptionOrder` se recalcule au chargement.
+- **Ligne « Ordre de réception »** : quand le réglage demande la publication
+  mais que la liste montrée est dans l'ordre de réception, `ArticleList.tsx`
+  affiche une ligne discrète en tête de la zone défilante (clé
+  `articleList.receptionOrderNote`), avant la première bande de date. Texte
+  simple, sans bouton ni `role="alert"` ; rien n'est rendu sinon, donc aucun
+  décalage. Jamais pendant une recherche ou un tirage, jamais avec le tri par
+  réception.
+- ⚠️ **« Anciens d'abord » reste dans l'ordre de réception** : le sens inverse
+  n'est pas trié par publication, la ligne le dit. Idem pour une vue qui a
+  renoncé au tri et pour une liste préparée hors ligne.
+- ⚠️ Un article arrivé en retard est placé à sa date, donc parfois sous des
+  articles déjà lus : c'est voulu, ce n'est pas un article perdu.
+
 ### Affichage aléatoire
 Un bouton de la barre de liste (issue #27) tire au hasard des articles de la vue
 affichée, comme l'ordre aléatoire de FreshRSS : un tirage et pas une suite stable.

@@ -84,6 +84,7 @@
     "errorRateLimited": "Muitos pedidos — tente novamente num minuto"
   },
   "articleList": {
+    "receptionOrderNote": "Ordem de receção",
     "allFeeds": "Todos os feeds",
     "readLaterSuffix": "Ler mais tarde",
     "search": "Pesquisar",
@@ -228,6 +229,10 @@
       "articleOrderNewest": "Mais recentes",
       "articleOrderOldest": "Mais antigos",
       "articleOrderHint": "Mais antigos primeiro convém a quem lê por ordem de publicação. Cada feed pode manter a sua própria ordem a partir do seu menu.",
+      "articleSort": "Ordenar por",
+      "articleSortReceived": "Data de receção",
+      "articleSortPublished": "Data de publicação",
+      "articleSortHint": "Com a data de publicação, um artigo que chega tarde é colocado na sua data, não no topo da lista. Aplica-se a «Mais recentes».",
       "newArticlesPill": "Assinalar novos artigos",
       "newArticlesPillHint": "Uma faixa no topo da lista conta os artigos que chegaram desde que foi carregada e mostra-os com um clique. A lista nunca muda sozinha.",
       "randomCount": "Artigos em aleatório",

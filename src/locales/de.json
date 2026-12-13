@@ -84,6 +84,7 @@
     "errorRateLimited": "Zu viele Anfragen – in einer Minute erneut versuchen"
   },
   "articleList": {
+    "receptionOrderNote": "Eingangsreihenfolge",
     "allFeeds": "Alle Feeds",
     "readLaterSuffix": "Später lesen",
     "search": "Suchen",
@@ -228,6 +229,10 @@
       "articleOrderNewest": "Neueste zuerst",
       "articleOrderOldest": "Älteste zuerst",
       "articleOrderHint": "Älteste zuerst eignet sich zum Lesen in Erscheinungsreihenfolge. Jeder Feed kann über sein Menü eine eigene Reihenfolge behalten.",
+      "articleSort": "Sortieren nach",
+      "articleSortReceived": "Empfangsdatum",
+      "articleSortPublished": "Veröffentlichungsdatum",
+      "articleSortHint": "Mit dem Veröffentlichungsdatum wird ein verspätet eingetroffener Artikel an seinem Datum einsortiert, nicht oben in der Liste. Gilt für „Neueste zuerst“.",
       "newArticlesPill": "Neue Artikel anzeigen",
       "newArticlesPillHint": "Ein Banner oben in der Liste zählt die seit dem Laden eingetroffenen Artikel und zeigt sie mit einem Klick an. Die Liste ändert sich nie von selbst.",
       "randomCount": "Artikel im Zufallsmodus",

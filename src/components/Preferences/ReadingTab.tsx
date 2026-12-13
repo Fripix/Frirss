@@ -27,6 +27,8 @@ export default function ReadingTab() {
   const setStartupView = useUiStore((s) => s.setStartupView);
   const articleOrder = useUiStore((s) => s.articleOrder);
   const setArticleOrder = useUiStore((s) => s.setArticleOrder);
+  const articleSort = useUiStore((s) => s.articleSort);
+  const setArticleSort = useUiStore((s) => s.setArticleSort);
   const inlineVideos = useUiStore((s) => s.inlineVideos);
   const setInlineVideos = useUiStore((s) => s.setInlineVideos);
   const autoExtractDefault = useUiStore((s) => s.autoExtractDefault);
@@ -73,6 +75,30 @@ export default function ReadingTab() {
               options={[
                 { value: 'newest', label: t('preferences.general.articleOrderNewest') },
                 { value: 'oldest', label: t('preferences.general.articleOrderOldest') },
+              ]}
+            />
+          }
+        />
+        {/* Le critère de tri joue sur la liste « Plus récents d'abord » : la
+            liste ouverte se recharge, comme pour l'ordre (le drapeau
+            « ordre de réception » se recalcule au chargement). */}
+        <PrefRow
+          stacked
+          label={t('preferences.general.articleSort')}
+          hint={t('preferences.general.articleSortHint')}
+          control={
+            <Segmented
+              label={t('preferences.general.articleSort')}
+              value={articleSort}
+              onChange={(sort) => {
+                if (sort === articleSort) return;
+                setArticleSort(sort);
+                // Un tirage ne dépend pas du tri.
+                if (!useFeedStore.getState().randomView) void useFeedStore.getState().loadArticles();
+              }}
+              options={[
+                { value: 'received', label: t('preferences.general.articleSortReceived') },
+                { value: 'published', label: t('preferences.general.articleSortPublished') },
               ]}
             />
           }

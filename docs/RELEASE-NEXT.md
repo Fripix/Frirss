@@ -15,3 +15,12 @@ la release publiée.
 > Pour la 1.4.12, le menu du clic droit passé aux icônes et groupes, et le
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
+
+## Ajouté
+
+- **Trier par date de publication** : nouveau réglage « Trier par » dans
+  Préférences → Lecture (date de réception ou date de publication). Avec la
+  date de publication, un article arrivé en retard se range à sa date, pas en
+  haut de la liste ; vaut pour « Récents d'abord ». Quand la liste reste dans
+  l'ordre de réception (« Anciens d'abord », par exemple), une ligne
+  « Ordre de réception » en tête de liste le dit. Dix langues.

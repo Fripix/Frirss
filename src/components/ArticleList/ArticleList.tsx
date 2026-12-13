@@ -120,6 +120,7 @@ export default function ArticleList() {
     selectedFeed,
     randomView,
     randomDraw,
+    listReceptionOrder,
     filter,
     searchQuery,
     searchResults,
@@ -168,6 +169,7 @@ export default function ArticleList() {
   const toggleShowSourceInAll = useUiStore((s) => s.toggleShowSourceInAll);
   const feedSettings = useUiStore((s) => s.feedSettings);
   const articleOrder = useUiStore((s) => s.articleOrder);
+  const articleSort = useUiStore((s) => s.articleSort);
   const showDateSeparators = useUiStore((s) => s.showDateSeparators);
   const toggleDateSeparators = useUiStore((s) => s.toggleDateSeparators);
   const gridDateSeparators = useUiStore((s) => s.gridDateSeparators);
@@ -920,6 +922,9 @@ export default function ArticleList() {
   // sinon « Aujourd'hui » et « Hier » alterneraient à chaque ligne.
   const groups = randomView ? [{ key: 'random', label: '', articles: shownArticles }] : groupByDate(shownArticles);
   const canMarkAll = canMarkAllRead(filter) && !randomView;
+  // Le drapeau du store est déjà faux pendant une recherche ou un tirage ; on le
+  // recoupe ici pour que la ligne ne dépende que de ce qui est à l'écran.
+  const receptionNote = listReceptionOrder && articleSort === 'published' && !randomView && !searchQuery;
   const randomButton = canRandomView(filter) && !searchQuery ? {
     icon: <ShuffleIcon />,
     label: t(online || randomView ? 'articleList.random' : 'articleList.randomOffline'),
@@ -1490,6 +1495,18 @@ export default function ArticleList() {
           </div>
         )}
         <div style={{ transform: pull ? `translateY(${pull}px)` : undefined, transition: (pull > 0 && !refreshing) ? 'none' : 'transform 0.25s ease' }}>
+        {/* Le réglage demande la date de publication mais cette liste est dans
+            l'ordre de réception (sens « anciens d'abord », vue qui a renoncé au
+            tri, liste préparée hors ligne) : on le dit, sans bouton. Rien
+            n'est rendu sinon, donc aucun décalage. Texte simple, pas d'alerte. */}
+        {bodyState === 'rows' && receptionNote && (
+          <div
+            className="px-4 py-1.5 text-[11px]"
+            style={{ color: 'var(--list-time)', borderBottom: '1px solid var(--panel-border)' }}
+          >
+            {t('articleList.receptionOrderNote')}
+          </div>
+        )}
         {bodyState === 'skeleton' ? (
           // La grille n'a pas de densité : ses lignes d'attente gardent la vignette.
           <ListSkeleton viewMode={gridLayout ? 'preview' : viewMode} />

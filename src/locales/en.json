@@ -84,6 +84,7 @@
     "errorRateLimited": "Too many requests — try again in a minute"
   },
   "articleList": {
+    "receptionOrderNote": "Received order",
     "allFeeds": "All feeds",
     "readLaterSuffix": "Read later",
     "search": "Search",
@@ -228,6 +229,10 @@
       "articleOrderNewest": "Newest first",
       "articleOrderOldest": "Oldest first",
       "articleOrderHint": "Oldest first suits reading in publication order. Each feed can keep its own order from its menu.",
+      "articleSort": "Sort by",
+      "articleSortReceived": "Date received",
+      "articleSortPublished": "Date published",
+      "articleSortHint": "With date published, an article that arrives late is placed at its date, not at the top of the list. Applies to “Newest first”.",
       "newArticlesPill": "Show new articles",
       "newArticlesPillHint": "A banner at the top of the list counts the articles that arrived since it loaded, and shows them in one click. The list never changes on its own.",
       "randomCount": "Random articles",

@@ -84,6 +84,7 @@
     "errorRateLimited": "Trop de requêtes — réessayez dans une minute"
   },
   "articleList": {
+    "receptionOrderNote": "Ordre de réception",
     "allFeeds": "Tous les flux",
     "readLaterSuffix": "À lire plus tard",
     "search": "Rechercher",
@@ -228,6 +229,10 @@
       "articleOrderNewest": "Récents d’abord",
       "articleOrderOldest": "Anciens d’abord",
       "articleOrderHint": "Plus anciens d’abord convient à qui lit dans l’ordre de parution. Chaque flux peut garder son propre ordre depuis son menu.",
+      "articleSort": "Trier par",
+      "articleSortReceived": "Date de réception",
+      "articleSortPublished": "Date de publication",
+      "articleSortHint": "Avec la date de publication, un article arrivé en retard se range à sa date, pas en haut de la liste. Vaut pour « Récents d’abord ».",
       "newArticlesPill": "Signaler les nouveaux articles",
       "newArticlesPillHint": "Un bandeau en haut de la liste compte les articles arrivés depuis son chargement et les affiche d’un clic. La liste ne change jamais d’elle-même.",
       "randomCount": "Articles en aléatoire",

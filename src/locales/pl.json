@@ -88,6 +88,7 @@
     "errorRateLimited": "Zbyt wiele żądań — spróbuj ponownie za minutę"
   },
   "articleList": {
+    "receptionOrderNote": "Kolejność otrzymania",
     "allFeeds": "Wszystkie kanały",
     "readLaterSuffix": "Do przeczytania później",
     "search": "Szukaj",
@@ -236,6 +237,10 @@
       "articleOrderNewest": "Od najnowszych",
       "articleOrderOldest": "Od najstarszych",
       "articleOrderHint": "Najstarsze najpierw sprawdza się przy czytaniu w kolejności publikacji. Każdy kanał może zachować własną kolejność w swoim menu.",
+      "articleSort": "Sortuj według",
+      "articleSortReceived": "Daty otrzymania",
+      "articleSortPublished": "Daty publikacji",
+      "articleSortHint": "Przy dacie publikacji artykuł, który dotarł z opóźnieniem, trafia na swoją datę, a nie na początek listy. Dotyczy opcji „Od najnowszych”.",
       "newArticlesPill": "Informuj o nowych artykułach",
       "newArticlesPillHint": "Baner u góry listy liczy artykuły, które przyszły od jej wczytania, i pokazuje je jednym kliknięciem. Lista nigdy nie zmienia się sama.",
       "randomCount": "Artykuły losowe",
