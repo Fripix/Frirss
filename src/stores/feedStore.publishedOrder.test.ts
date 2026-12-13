@@ -310,3 +310,103 @@ describe('feedStore — bascule du critère de tri', () => {
     expect(api.getStreamContents).not.toHaveBeenCalled();
   });
 });
+
+describe('feedStore — défilement d’une liste triée par publication', () => {
+  const putsFor = (feed: Subscription) =>
+    vi.mocked(offline.listPut).mock.calls.filter((c) => String(c[0]).endsWith(`${feed.id}:all:published`));
+
+  async function open(feed: Subscription, secs: number[], continuation: string) {
+    serve(feed, { items: secs.map((s) => item(feed, s)), continuation });
+    useFeedStore.getState().selectView(feed, 'all');
+    await useFeedStore.getState().loadArticles();
+  }
+
+  it('une suite `pub1:` : la page s’ajoute, la suite avance, la liste reste triée', async () => {
+    const feed = nextFeed();
+    const c1 = encodePublishedCursor({ c: 'x1', held: [dec(95)] });
+    const c2 = encodePublishedCursor({ c: 'x2', held: [] });
+    await open(feed, [120, 110], c1);
+    vi.mocked(api.getStreamContents).mockResolvedValueOnce({ items: [100, 95].map((s) => item(feed, s)), continuation: c2 } as never);
+
+    await useFeedStore.getState().loadMore();
+
+    const call = vi.mocked(api.getStreamContents).mock.calls.at(-1)!;
+    expect(call[2]).toBe(c1);
+    expect(call[4]).toMatchObject({ order: 'published' });
+    expect(shownIds()).toEqual(ids([120, 110, 100, 95]));
+    expect(useFeedStore.getState().continuation).toBe(c2);
+    expect(useFeedStore.getState().listReceptionOrder).toBe(false);
+    expect(putsFor(feed).at(-1)?.slice(1, 3)).toEqual([useFeedStore.getState().articles, c2]);
+    expect(putsFor(feed).at(-1)?.[4]).toBe(false);
+  });
+
+  it('renoncement pendant le défilement : le drapeau vaut pour toute la liste, gardé par `finish()` et par `persistCurrentView`', async () => {
+    const feed = nextFeed();
+    await open(feed, [120, 110], encodePublishedCursor({ c: 'x1', held: [dec(140)] }));
+    expect(useFeedStore.getState().listReceptionOrder).toBe(false);
+
+    // La lecture triée renonce : tout ce qui était en main, en ordre de réception, suite sans préfixe.
+    vi.mocked(api.getStreamContents).mockResolvedValueOnce({
+      items: [140, 100].map((s) => item(feed, s)), continuation: 'plain', receptionOrder: true,
+    } as never);
+    await useFeedStore.getState().loadMore();
+    expect(shownIds()).toEqual(ids([120, 110, 140, 100]));
+    expect(useFeedStore.getState().listReceptionOrder).toBe(true);
+    expect(putsFor(feed).at(-1)?.[4]).toBe(true);
+
+    // Un geste sur une ligne range la liste : l'état suit.
+    vi.mocked(offline.listPut).mockClear();
+    await useFeedStore.getState().toggleStar(useFeedStore.getState().articles[0]);
+    expect(putsFor(feed).at(-1)?.[4]).toBe(true);
+
+    // Deux pages de doublons sur la même suite : la liste se dit finie (`finish()`), état compris.
+    vi.mocked(offline.listPut).mockClear();
+    vi.mocked(api.getStreamContents)
+      .mockResolvedValueOnce({ items: [100].map((s) => item(feed, s)), continuation: 'plain2', receptionOrder: true } as never)
+      .mockResolvedValueOnce({ items: [100].map((s) => item(feed, s)), continuation: 'plain2', receptionOrder: true } as never);
+    await useFeedStore.getState().loadMore();
+    expect(useFeedStore.getState().continuation).toBeNull();
+    const last = putsFor(feed).at(-1)!;
+    expect(last[2]).toBeNull();
+    expect(last[4]).toBe(true);
+  });
+
+  it('réglage basculé entre deux pages : la page en vol de la liste triée est jetée', async () => {
+    const feed = nextFeed();
+    const c1 = encodePublishedCursor({ c: 'x1', held: [] });
+    await open(feed, [120, 110], c1);
+    let answer: (v: never) => void = () => {};
+    vi.mocked(api.getStreamContents).mockImplementationOnce(() => new Promise((r) => { answer = r as (v: never) => void; }));
+    const more = useFeedStore.getState().loadMore();
+
+    vi.mocked(api.getStreamContents).mockImplementation(() => new Promise(() => {}));
+    useUiStore.getState().setArticleSort('received');
+    useFeedStore.getState().reloadForSort();
+    vi.mocked(offline.listPut).mockClear();
+    answer({ items: [100].map((s) => item(feed, s)), continuation: encodePublishedCursor({ c: 'x2', held: [] }) } as never);
+    await more;
+
+    expect(shownIds()).toEqual([]);
+    expect(useFeedStore.getState().continuation).toBeNull();
+    expect(offline.listPut).not.toHaveBeenCalled();
+  });
+
+  it('« Plus anciens d’abord » : exactement les mêmes requêtes avec la date de publication et la date de réception', async () => {
+    async function run(sort: 'received' | 'published') {
+      const feed = nextFeed();
+      useUiStore.getState().setArticleSort(sort);
+      useUiStore.getState().setFeedArticleOrder(feed.id, 'oldest');
+      vi.mocked(api.getStreamContents).mockClear();
+      vi.mocked(api.getStreamContents).mockImplementation((_s: string, _n?: number, c?: string | null) =>
+        Promise.resolve((c ? { items: [item(feed, 120)], continuation: null } : { items: [item(feed, 110)], continuation: 'c1' }) as never));
+      useFeedStore.getState().selectView(feed, 'all');
+      await useFeedStore.getState().loadArticles();
+      await useFeedStore.getState().loadMore();
+      return vi.mocked(api.getStreamContents).mock.calls.map((c) => [c[0] === feed.id ? 'FEED' : c[0], ...c.slice(1)]);
+    }
+    const received = await run('received');
+    const published = await run('published');
+    expect(received.length).toBeGreaterThan(1);
+    expect(published).toStrictEqual(received);
+  });
+});
