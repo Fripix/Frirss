@@ -643,6 +643,20 @@ describe('prefsSync — clés modifiées seulement', () => {
     expect(loadArticles).toHaveBeenCalledTimes(1);
   });
 
+  it('articleSort changed by refreshPrefs reloads the list', async () => {
+    const loadArticles = vi.fn(async () => {});
+    useFeedStore.setState({ loadArticles, selectedFeed: null, randomView: false });
+    useUiStore.setState({ articleOrder: 'newest', articleSort: 'received' });
+    const server = fakeServer({ articleOrder: 'newest', articleSort: 'received' });
+    await hydratePrefs();
+    await refreshPrefs();
+    expect(loadArticles).not.toHaveBeenCalled();
+    server.articleSort = 'published';
+    await refreshPrefs();
+    expect(useUiStore.getState().articleSort).toBe('published');
+    expect(loadArticles).toHaveBeenCalledTimes(1);
+  });
+
   it('reloads the AI configuration only when an ai* key changed', async () => {
     const load = vi.spyOn(useAiStore.getState(), 'load').mockResolvedValue(undefined);
     const server = fakeServer({ showFavicons: true, aiPanelCollapsed: false });

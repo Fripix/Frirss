@@ -47,7 +47,7 @@ import { useInstapaperStore } from '../stores/instapaperStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
 import { jwtUserId } from './jwtUserId';
-import { effectiveOrder } from './effectiveOrder';
+import { effectiveOrder, effectiveListOrder } from './effectiveOrder';
 import { changedKeys, mergeForRelecture, pickKeys, type PrefsSnapshot } from './prefsDiff';
 import { writeLocal } from './localStore';
 
@@ -150,10 +150,14 @@ function applyQuietly(prefs: PrefsSnapshot, opts?: { onlyPresent?: boolean }): v
   }
 }
 
-/** Ordre de la liste affichée : le global, ou celui du flux ouvert. */
+/**
+ * Ordre de la liste affichée : le global, ou celui du flux ouvert, et le critère
+ * de tri — un critère changé ailleurs est une autre liste, à recharger aussi.
+ */
 function shownOrder(): string {
   const ui = useUiStore.getState();
-  return effectiveOrder(ui.articleOrder, ui.feedSettings, useFeedStore.getState().selectedFeed?.id, useAuthStore.getState().activeServerId);
+  const order = effectiveOrder(ui.articleOrder, ui.feedSettings, useFeedStore.getState().selectedFeed?.id, useAuthStore.getState().activeServerId);
+  return effectiveListOrder(order, ui.articleSort);
 }
 
 // ── Envoi ───────────────────────────────────────────────────────────

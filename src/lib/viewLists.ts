@@ -23,6 +23,12 @@ export interface ViewAddress {
 export interface ViewList {
   articles: Article[];
   continuation: string | null;
+  /**
+   * La vue demande la date de publication, mais cette liste est en ordre de
+   * réception (la lecture triée a renoncé, ou c'est une liste préparée). Gardé
+   * avec elle, en mémoire et hors ligne ; absent : triée, ou sans objet.
+   */
+  receptionOrder?: true;
 }
 
 /** Une liste, et le moment où elle a été lue ou touchée pour la dernière fois. */
@@ -89,31 +95,34 @@ export const PREPARED_MAX = 400;
  * n'étant pas celui de l'accueil.
  */
 export function fallbackSources(view: ViewAddress): ViewAddress[] {
-  // publié : tâche 4
-  // L'« autre ordre » est l'inverse du sens. Celui de `published` reste
-  // `oldest`, comme pour `newest` ; aucun ordre ne retourne vers `published`.
+  // Une liste triée par publication ne se déduit d'aucune autre : retourner ou
+  // filtrer une liste en ordre de réception ne donne pas le tri. Elle n'a que
+  // la sienne, ou la préparation telle quelle.
+  if (view.order === 'published') return [];
+  // Aucun ordre ne retourne vers `published` : ce n'est pas un sens.
   const other: ArticleOrder = view.order === 'oldest' ? 'newest' : 'oldest';
   const reversed = { ...view, order: other };
   if (view.filter !== 'unread') return [reversed];
   return [{ ...view, filter: 'all' }, { ...view, filter: 'all', order: other }, reversed];
 }
 
-// publié : tâche 4
 /**
  * Retourner suffit : une liste vient d'un seul serveur, dans un seul ordre, alors
  * que trier sur `published` ne redirait pas l'ordre d'insertion de FreshRSS.
- * Seul le sens compte ici : l'ordre `published` se range comme `newest`.
+ * Seul le sens compte ici. Une vue `published` ne reçoit que sa propre liste ou
+ * la préparation (`fallbackSources` ne lui donne rien d'autre), toutes deux dans
+ * le sens de `newest` : rien ne s'y retourne.
  */
 const inViewOrder = (rows: Article[], from: ListOrder, view: ViewAddress) =>
   ((from === 'oldest') === (view.order === 'oldest') ? rows : [...rows].reverse());
 
-// publié : tâche 4
 /**
  * Les lignes de `candidates` qui viennent APRÈS la dernière de `rows`. Celles
  * d'avant ne sont pas des oubliées : la liste les a vues, puis perdues (un ✓ sous
  * Non lus, une purge du serveur), et les rendre ressusciterait des articles lus.
  * Une liste vide n'a pas de fin : rien ne la prolonge. L'identifiant d'entrée est
  * l'ordre même de FreshRSS ; une ligne illisible n'est jamais rapportée.
+ * Jamais appelée pour une vue `published` : sa liste n'est pas dans cet ordre.
  */
 function rowsPast(rows: Article[], candidates: Article[], order: ListOrder): Article[] {
   const last = rows[rows.length - 1];
@@ -185,7 +194,9 @@ export function offlineViewList(
   let rebuilt = true;
   if (!preparedWins) {
     const baseRows = inViewOrder(base!.articles, fromOrder!, view);
-    const tail = base!.continuation ? rowsPast(baseRows, preparedRows, view.order) : [];
+    // Une liste triée par publication ne se prolonge pas par la préparation :
+    // « après sa dernière ligne » n'a pas de sens dans l'ordre des identifiants.
+    const tail = base!.continuation && view.order !== 'published' ? rowsPast(baseRows, preparedRows, view.order) : [];
     rows = tail.length ? [...baseRows, ...tail] : baseRows;
     rebuilt = !own || tail.length > 0;
     continuation = rebuilt ? null : base!.continuation;
@@ -196,7 +207,10 @@ export function offlineViewList(
     : view.filter === 'readlater' ? a.labels.includes(READ_LATER_LABEL)
     : true);
   const articles = settled.filter((a) => belongs(a) || stays(a));
-  return { articles, continuation, rebuilt };
+  // La préparation est en ordre de réception : sous une vue `published`, elle
+  // s'affiche telle quelle et le dit. Sinon la liste exacte garde son état.
+  const reception = view.order === 'published' && (preparedWins || !!base!.receptionOrder);
+  return reception ? { articles, continuation, rebuilt, receptionOrder: true } : { articles, continuation, rebuilt };
 }
 
 /** Ce qu'un « Tout lu » touche dans une liste. */

@@ -75,7 +75,8 @@ import { startActualize, getActualizeStatus, type ActualizeJob } from '../api/ba
 import { fromFreshrssTitle, fromFreshrssName } from '../lib/freshrssText';
 import { canRandomView, drawIds, inDrawOrder, randomCutoffUsec, randomViewKey, RANDOM_MAX_IDS } from '../lib/randomDraw';
 import { createLocalWrites, applyField, type WriteField } from '../lib/localWrites';
-import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit } from '../lib/refreshMerge';
+import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit, dropGoneRows } from '../lib/refreshMerge';
+import { decodePublishedCursor } from '../lib/publishedOrder';
 import {
   viewListKey, viewListKeys, parseViewKey, preparedListKey, READ_LATER_LABEL, fallbackSources, offlineViewList, markStreamRead, PREPARED_MAX,
   type ViewAddress, type ViewList, type StoredView, type OfflineView, type OfflineSources,
@@ -301,6 +302,35 @@ const viewAddress = (feed: Subscription | null, filter: Filter): ViewAddress =>
 const viewKey = (feed: Subscription | null, filter: Filter) => viewListKey(viewAddress(feed, filter));
 
 /**
+ * `listReceptionOrder` pour une liste montrée dans cette vue. Seule la date de
+ * publication peut se dire « pas triée » ; une recherche et un tirage ont leur
+ * propre ordre. Une vue qui n'est pas `published` alors que le réglage l'est,
+ * c'est « Plus anciens d'abord » : en ordre de réception, toujours.
+ */
+function receptionFlag(
+  s: { selectedFeed: Subscription | null; searchQuery: string; randomView: boolean },
+  list: { receptionOrder?: true } | null | undefined,
+): boolean {
+  if (useUiStore.getState().articleSort !== 'published' || s.searchQuery || s.randomView) return false;
+  return viewOrder(s.selectedFeed) !== 'published' || !!list?.receptionOrder;
+}
+/** Une liste à garder, avec son état de réception seulement s'il est vrai. */
+const keptList = (articles: Article[], continuation: string | null, receptionOrder: boolean | undefined): ViewList =>
+  (receptionOrder ? { articles, continuation, receptionOrder: true } : { articles, continuation });
+
+/**
+ * La liste est-elle tout en haut ? Publiée par `ArticleList` à chaque
+ * défilement, remise à vrai quand la vue change. Une liste triée par
+ * publication ne se remplace au retour d'onglet que là (`silentRefresh`) :
+ * ailleurs, des lignes changeraient de place sous les yeux. Pas un état
+ * réactif : personne n'a à se redessiner quand elle change.
+ */
+let listAtTop = true;
+export function noteListAtTop(atTop: boolean): void {
+  listAtTop = atTop;
+}
+
+/**
  * Compte et serveur actifs. Tout ce qui est gardé pour le hors ligne (listes,
  * barre latérale) leur est rangé : un navigateur sert plusieurs comptes et
  * plusieurs serveurs, et les numéros de flux (`feed/12`) se recouvrent d'un
@@ -447,7 +477,7 @@ function markStreamReadInViews(marked: string, sourceIds: ReadonlySet<string>, s
           if (offlineScope() !== scope) return;
           if (!stored) continue;
           const articles = markStreamRead(stored.articles, patch(v));
-          if (articles !== stored.articles) await listPut(key, articles, stored.continuation);
+          if (articles !== stored.articles) await listPut(key, articles, stored.continuation, undefined, stored.receptionOrder);
         }
       }
     }
@@ -505,7 +535,7 @@ async function offlineList(view: ViewAddress): Promise<OfflineView | null> {
   });
 }
 const asStored = (record: Awaited<ReturnType<typeof listGet>>): StoredView | undefined =>
-  record && { articles: record.articles, continuation: record.continuation, at: record.cachedAt ?? 0 };
+  record && { ...keptList(record.articles, record.continuation, record.receptionOrder), at: record.cachedAt ?? 0 };
 
 // Re-persist the current view's list to the offline store after ANY optimistic
 // change, so an offline return to it reflects the latest state. Longtemps
@@ -538,7 +568,10 @@ function persistCurrentView(get: () => FeedState): void {
   const cached = memGet(key);
   if (cached) memPatch(key, cached, s.articles);
   if (rebuiltViews.has(key)) return;
-  listPut(key, s.articles, s.continuation).catch(() => {});
+  // Ni recherche ni tirage ici : pour une vue `published`, l'état affiché est
+  // celui de la liste. Pour les autres, il ne se garde pas.
+  const reception = viewOrder(s.selectedFeed) === 'published' && s.listReceptionOrder;
+  listPut(key, s.articles, s.continuation, undefined, reception).catch(() => {});
 }
 
 // Incrémentée par un « Tout lu » : la page suivante en vol est celle d'une liste
@@ -1083,6 +1116,13 @@ export interface FeedState {
   refreshResult: { totalNew: number; newByFeed: Record<string, number>; at: number } | null;
   /** Articles arrivés dans la vue affichée depuis son chargement (bandeau, discussion #14). */
   newInView: number;
+  /**
+   * Le réglage demande la date de publication, mais la liste affichée est en
+   * ordre de réception : « Plus anciens d'abord », renoncement de la lecture
+   * triée, liste préparée hors connexion. Faux pendant une recherche ou un
+   * tirage, et toujours faux avec la date de réception (`receptionFlag`).
+   */
+  listReceptionOrder: boolean;
   clearRefreshResult: () => void;
   /** Phase of a real (server-side) feed refresh; 'idle' when none is running. */
   refreshPhase: RefreshPhase;
@@ -1534,6 +1574,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   randomDraw: 0,
   refreshResult: null,
   newInView: 0,
+  listReceptionOrder: false,
   refreshPhase: 'idle',
   hasRefreshToken: false,
   replayRefusedByServer: false,
@@ -1561,7 +1602,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     closeSearch(set);
     const randomView = canRandomView(filter) && opensRandom(get().selectedFeed);
     const c = randomView ? undefined : memGet(viewKey(get().selectedFeed, filter));
-    set({ filter, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null });
+    const listReceptionOrder = receptionFlag({ selectedFeed: get().selectedFeed, searchQuery: '', randomView }, c);
+    set({ filter, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, listReceptionOrder });
     get().loadArticles();
   },
 
@@ -1587,7 +1629,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // quand la vue non lus est DEMANDÉE ; toute autre vue d'accueil relève de
     // « Tous les flux ». Ouvrir un flux ne la change pas.
     const homeEntry: HomeEntry = feed ? get().homeEntry : filter === 'unread' ? 'unread' : 'all';
-    set({ selectedFeed: feed ?? null, filter: f, homeEntry, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null });
+    const listReceptionOrder = receptionFlag({ selectedFeed: feed ?? null, searchQuery: '', randomView }, c);
+    set({ selectedFeed: feed ?? null, filter: f, homeEntry, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, listReceptionOrder });
     get().loadArticles();
   },
 
@@ -1854,7 +1897,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     try {
       const result = await fetchArticleStream(filter, feed, PAGE_SIZE, null);
       if (result && useAuthStore.getState().activeServerId === serverId && !memGet(key)) {
-        memSet(key, { articles: reconcile(result.items.map(normalizeArticle), filter, since), continuation: result.continuation });
+        memSet(key, keptList(reconcile(result.items.map(normalizeArticle), filter, since), result.continuation, result.receptionOrder));
       }
     } catch { /* best-effort */ } finally {
       prefetchInFlight.delete(key);
@@ -1903,12 +1946,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const pinned: Article[] = [];
       if (starred?.items?.length) {
         const arts = reconcile(starred.items.map(normalizeArticle), 'starred', since);
-        await listPut(starredKey, arts, starred.continuation);
+        // Lue en ordre de réception : sous une clé `published`, elle le dit.
+        await listPut(starredKey, arts, starred.continuation, undefined, parseViewKey(starredKey)?.order === 'published');
         pinned.push(...arts);
       }
       if (readLater?.items?.length) {
         const arts = reconcile(readLater.items.map(normalizeArticle), 'readlater', since);
-        await listPut(readLaterKey, arts, readLater.continuation);
+        await listPut(readLaterKey, arts, readLater.continuation, undefined, parseViewKey(readLaterKey)?.order === 'published');
         pinned.push(...arts);
       }
       // Both lists read whole: whatever else THIS scope pinned is no longer
@@ -2255,7 +2299,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // `revalidating` covers the gap this leaves: the request below (2.) stays
     // in flight until it resolves, whether or not `cached` was set.
     // La liste repart du serveur : ce qui était signalé comme nouveau y sera.
-    set({ loading: !cached, revalidating: true, newInView: 0, listFailed: false });
+    set({ loading: !cached, revalidating: true, newInView: 0, listFailed: false, listReceptionOrder: receptionFlag(get(), cached) });
 
     // 1. Server cache (SWR) — only when memory had nothing, for an instant-ish
     //    first paint (first visit this session / cross-device). Non-blocking.
@@ -2264,8 +2308,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         .then((c) => {
           if (!c || !sameView() || !get().loading) return;
           const articles = reconcile(c.items.map(normalizeArticle), filter, since);
-          memSet(key, { articles, continuation: c.continuation });
-          set({ articles, continuation: c.continuation, loading: false });
+          memSet(key, keptList(articles, c.continuation, c.receptionOrder));
+          set({ articles, continuation: c.continuation, loading: false, listReceptionOrder: receptionFlag(get(), c) });
         })
         .catch(() => {});
     }
@@ -2285,8 +2329,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }
       if (!result) { set({ loading: false, revalidating: false }); return; }
       const articles = reconcile(result.items.map(normalizeArticle), filter, since);
-      memSet(key, { articles, continuation: result.continuation });
-      listPut(key, articles, result.continuation).catch(() => {}); // persist for offline
+      memSet(key, keptList(articles, result.continuation, result.receptionOrder));
+      listPut(key, articles, result.continuation, undefined, result.receptionOrder).catch(() => {}); // persist for offline
       warmExtracts(articles, viewIdentity(get())); // background: extract the whole page for offline
       set((state) => {
         const newErrors = { ...state.feedErrors };
@@ -2305,7 +2349,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             setZeroFloor(selectedFeed.id, false); // fully loaded but some unread → drop the floor
           }
         }
-        return { articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts, serverRefused: false };
+        return {
+          articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts, serverRefused: false,
+          listReceptionOrder: receptionFlag(state, result),
+        };
       });
     } catch (err) {
       if (!sameView()) return;
@@ -2316,11 +2363,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const served = await offlineList(viewAddress(selectedFeed, filter));
       if (!sameView()) return;
       if (served) {
-        memSet(key, { articles: served.articles, continuation: served.continuation });
+        memSet(key, keptList(served.articles, served.continuation, served.receptionOrder));
         if (served.rebuilt) rebuiltViews.add(key);
         // La liste gardée masquerait le refus : il se dit une fois.
         if (refused && !get().serverRefused) void pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
-        set({ articles: served.articles, continuation: served.continuation, loading: false, revalidating: false, serverRefused: refused });
+        set({
+          articles: served.articles, continuation: served.continuation, loading: false, revalidating: false, serverRefused: refused,
+          listReceptionOrder: receptionFlag(get(), served),
+        });
         return;
       }
       console.error('[FriRSS] loadArticles error:', err);
@@ -2414,9 +2464,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // La liste se redit finie : arrêtée sur une suite que plus aucun geste ne
     // demanderait (le lecteur est en bas, la liste n'a pas grandi), elle
     // promettait une suite et restait figée.
+    // L'état de réception de la liste : une page qui renonce au tri le rend
+    // vrai pour toute la liste, dont le haut seul est trié.
+    let reception = order === 'published' && get().listReceptionOrder;
     const finish = () => set((state) => {
-      memSet(key, { articles: state.articles, continuation: null });
-      listPut(key, state.articles, null).catch(() => {});
+      memSet(key, keptList(state.articles, null, reception));
+      listPut(key, state.articles, null, undefined, reception).catch(() => {});
       return { continuation: null, loadingMore: false };
     });
 
@@ -2451,9 +2504,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // reste levé le temps de décider, pour qu'aucun défilement ne relance la
         // même suite en parallèle.
         const duplicate = page.length > 0 && articles.length === get().articles.length && next !== null;
-        memSet(key, { articles, continuation: next });
-        listPut(key, articles, next).catch(() => {}); // persist extended list
-        set({ articles, continuation: next, loadingMore: duplicate });
+        reception = order === 'published' && (reception || !!result.receptionOrder);
+        memSet(key, keptList(articles, next, reception));
+        listPut(key, articles, next, undefined, reception).catch(() => {}); // persist extended list
+        set({ articles, continuation: next, loadingMore: duplicate, ...(reception ? { listReceptionOrder: true } : {}) });
         asked = next;
         // Même vue qu'à l'ouverture : ces articles s'ajoutent au travail en
         // cours au lieu de l'annuler (voir `src/lib/warmSchedule.ts`).
@@ -2464,7 +2518,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // que son dernier article : une référence d'identifiant dit s'il y a
           // quoi que ce soit au-delà. Rien : la liste se redit finie, sans
           // relire toute la queue page par page à chaque retour d'onglet (RO-03).
-          // publié : tâche 4
+          // Rien pour `published` : sa relecture ne recoud jamais de queue, et ses
+          // pages ne repassent pas par des articles déjà chargés.
           if (order === 'oldest' && !probed) {
             probed = true;
             const beyond = await viewHasBeyond(filter, selectedFeed, get().articles);
@@ -2756,7 +2811,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // pagination locale des résultats à celle, périmée, du flux brut.
     // `listFailed: false` : l'échec de la vue nue ne dit rien de la recherche,
     // et son « Réessayer » ne recharge pas la vue pendant qu'une recherche est ouverte.
-    set({ randomView: false, searchQuery: trimmed, newInView: 0, searchVisible: PAGE_SIZE, loading: false, continuation: null, listFailed: false, serverRefused: false });
+    set({ randomView: false, searchQuery: trimmed, newInView: 0, searchVisible: PAGE_SIZE, loading: false, continuation: null, listFailed: false, serverRefused: false, listReceptionOrder: false });
 
     // Hors ligne : aucun balayage possible. On filtre ce qu'on détient — la
     // liste en mémoire et la liste rangée pour cette vue — et la barre d'état
@@ -3026,6 +3081,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         set({
           articles: cached ? cached.articles.map((a) => ({ ...a, read: true })) : [],
           continuation: cached?.continuation ?? null,
+          listReceptionOrder: receptionFlag(get(), cached),
         });
         void get().loadArticles();
       }
@@ -3923,6 +3979,32 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         if (viewKey(get().selectedFeed, get().filter) !== key || get().searchQuery || get().randomView) return;
         const newArticles = reconcile(result.items.map(normalizeArticle), filter, since);
         rebuiltViews.delete(key); // une vraie réponse : la liste affichée n'est plus construite
+        // Une liste triée par publication n'est pas dans l'ordre des
+        // identifiants : `mergeRefreshedPage` ne peut pas la recoudre. Tout en
+        // haut et sans article ouvert, la page relue la remplace ; sinon aucune
+        // ligne ne bouge et rien n'entre (la pastille garde son compte), seules
+        // partent celles qui ont quitté la vue. Une page relue en ordre de
+        // réception (la vue a renoncé au tri) se fusionne comme d'ordinaire.
+        if (viewOrder(selectedFeed) === 'published' && !result.receptionOrder) {
+          set((state) => {
+            if (listAtTop && !state.selectedArticle) {
+              return {
+                articles: newArticles, continuation: result.continuation, newInView: 0,
+                listFailed: false, serverRefused: false, listReceptionOrder: receptionFlag(state, result),
+              };
+            }
+            const held = decodePublishedCursor(result.continuation)?.held ?? [];
+            let articles = dropGoneRows(state.articles, newArticles, held);
+            const selectedId = state.selectedArticle?.id;
+            const fresh = selectedId ? articles.find((a) => a.id === selectedId) : undefined;
+            const updatedSelected = state.selectedArticle && (fresh ?? state.selectedArticle);
+            if (updatedSelected && !fresh) {
+              articles = keepOpenRow(state.articles, articles, { ...updatedSelected, read: true });
+            }
+            return { articles, selectedArticle: updatedSelected, listFailed: false, serverRefused: false };
+          });
+          return;
+        }
         // Merge: keep selectedArticle in sync if it still exists
         set((state) => {
           const selectedId = state.selectedArticle?.id;
@@ -3940,7 +4022,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // Les pages chargées au défilement restent (#30) : seule la première
           // est relue, la queue est recousue dessous (`mergeRefreshedPage`).
           const order = viewOrder(selectedFeed);
-          // publié : tâche 4
+          // `published` n'arrive ici qu'avec une page en ordre de réception :
+          // elle se recoud comme `newest`.
           const merged = mergeRefreshedPage(state.articles, state.continuation, newArticles, result.continuation, order === 'oldest' ? 'oldest' : 'newest');
           let articles = merged.articles;
           if (updatedSelected && !articles.some((a) => a.id === updatedSelected.id)) {
@@ -3956,6 +4039,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             // … et plus d'échec à afficher, même si elle revient vide.
             listFailed: false,
             serverRefused: false,
+            listReceptionOrder: receptionFlag(state, result),
           };
         });
       } catch { /* ignore */ } finally {
@@ -4609,7 +4693,7 @@ async function drawRandomList(): Promise<void> {
     if (gone && token === randomDrawToken && now.searchQuery) useFeedStore.setState({ revalidating: false });
     return gone;
   };
-  useFeedStore.setState({ articles: [], continuation: null, loading: true, revalidating: true, newInView: 0, listFailed: false });
+  useFeedStore.setState({ articles: [], continuation: null, loading: true, revalidating: true, newInView: 0, listFailed: false, listReceptionOrder: false });
   const { randomCount, randomWindowAmount, randomWindowUnit } = useUiStore.getState();
   try {
     // Les abonnements désignent le flux de l'accueil. Au démarrage et après un changement
@@ -4721,7 +4805,10 @@ function showRandomView(on: boolean): void {
   const { selectedFeed, filter, loadArticles } = useFeedStore.getState();
   listGeneration++;
   const c = on ? undefined : memGet(viewKey(selectedFeed, filter));
-  useFeedStore.setState({ randomView: on, articles: c?.articles || [], continuation: c?.continuation || null, loading: !c });
+  useFeedStore.setState({
+    randomView: on, articles: c?.articles || [], continuation: c?.continuation || null, loading: !c,
+    listReceptionOrder: receptionFlag({ selectedFeed, searchQuery: '', randomView: on }, c),
+  });
   void loadArticles();
 }
 

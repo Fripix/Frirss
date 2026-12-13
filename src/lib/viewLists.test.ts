@@ -74,6 +74,11 @@ describe('fallbackSources', () => {
     expect(fallbackSources(view({ order: 'oldest' })).map(viewListKey)[0]).toBe('7@1|feed/1:all:oldest');
   });
 
+  it('published : aucune liste ne se déduit d’une autre', () => {
+    expect(fallbackSources(view({ order: 'published' }))).toEqual([]);
+    expect(fallbackSources(view({ order: 'published', filter: 'all' }))).toEqual([]);
+  });
+
   it('les autres filtres : leur seul ordre inverse', () => {
     expect(fallbackSources(view({ filter: 'all' })).map(viewListKey)).toEqual(['7@1|feed/1:all:oldest']);
     expect(fallbackSources(view({ filter: 'readlater', feedId: '' })).map(viewListKey)).toEqual(['7@1|:readlater:oldest']);
@@ -113,13 +118,24 @@ describe('offlineViewList', () => {
     expect(v?.rebuilt).toBe(true);
   });
 
-  // Le vrai traitement de `published` viendra plus tard ; d'ici là il se range
-  // comme `newest`, sans retourner la préparation.
-  it('l’ordre published se sert comme newest', () => {
-    const own = stored(20, [line(5), line(4)], '50');
-    expect(shown(offlineViewList(view({ order: 'published' }), { own, prepared })))
-      .toEqual(shown(offlineViewList(view(), { own, prepared })));
-    expect(shown(offlineViewList(view({ order: 'published' }), { prepared }))).toEqual([5, 4, 3, 2, 1].map(id));
+  // Une liste triée par publication n'est pas dans l'ordre des identifiants :
+  // rien ne la prolonge par la préparation, qui elle est en ordre de réception.
+  it('published : la liste exacte qui l’emporte s’affiche sans fin tirée de la préparation', () => {
+    const own = stored(20, [line(4), line(5)], 'pub1:x');
+    const v = offlineViewList(view({ order: 'published' }), { own, prepared });
+    expect(v).toEqual({ articles: [line(4), line(5)], continuation: 'pub1:x', rebuilt: false });
+  });
+
+  it('published : une préparation qui l’emporte s’affiche telle quelle, en ordre de réception', () => {
+    const v = offlineViewList(view({ order: 'published' }), { prepared });
+    expect(shown(v)).toEqual([5, 4, 3, 2, 1].map(id));
+    expect(v?.receptionOrder).toBe(true);
+    expect(v?.rebuilt).toBe(true);
+  });
+
+  it('published : la liste exacte garde son état de réception', () => {
+    const own: StoredView = { ...stored(20, [line(5)], 'c'), receptionOrder: true };
+    expect(offlineViewList(view({ order: 'published' }), { own })?.receptionOrder).toBe(true);
   });
 
   it('à date égale, la liste exacte l’emporte', () => {

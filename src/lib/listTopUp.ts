@@ -32,6 +32,7 @@
  * Après le retrait d'une ligne, faut-il demander UNE page supplémentaire ?
  *
  * Appelée une seule fois par retrait confirmé, jamais depuis un effet.
+ * Vaut aussi pour une vue triée par publication : elle ne demande que la page suivante, sans rien déduire de l'ordre des identifiants.
  */
 export function shouldTopUpAfterRemoval(opts: {
   /**

@@ -145,3 +145,44 @@ export function keepOpenRow<T extends { id: string }>(previous: readonly T[], ro
   out.splice(index, 0, open);
   return out;
 }
+
+/**
+ * Relecture discrète d'une liste triée par publication, quand elle ne peut pas
+ * être remplacée (défilée, ou un article ouvert) : aucune ligne ne change de
+ * place, rien n'entre — la pastille dit les nouveautés. Seules partent les
+ * lignes qui ont quitté la vue (lues ailleurs sous Non lus, favori retiré).
+ *
+ * La page relue ne rend que ce qui est sûr ; le reste de ce qu'elle a lu est
+ * dans sa réserve (`heldIds`, ids décimaux de sa suite). Une ligne affichée y
+ * est donc PRÉSENTE si elle est dans la page ou dans la réserve. Ce qu'elle
+ * couvre se lit à l'arrivée (l'id d'entrée) : tout ce qui est arrivé depuis la
+ * plus ancienne arrivée de la page et de la réserve. Une ligne arrivée avant,
+ * la page n'en dit rien : elle reste. Sans borne lisible, rien ne part.
+ *
+ * Les lignes qui restent prennent l'état de la page quand elle les porte (lu,
+ * favori), à leur place.
+ */
+export function dropGoneRows<T extends { id: string }>(
+  shown: readonly T[],
+  page: readonly T[],
+  heldIds: readonly string[],
+): T[] {
+  const present = new Map<string, T | null>();
+  let bound: bigint | null = null;
+  for (const [id, fresh] of [...page.map((a) => [a.id, a] as const), ...heldIds.map((h) => [h, null] as const)]) {
+    const usec = entryIdUsec(id);
+    if (usec === null) return [...shown];
+    const n = BigInt(usec);
+    if (bound === null || n < bound) bound = n;
+    if (!present.has(usec) || fresh) present.set(usec, fresh);
+  }
+  if (bound === null) return [...shown];
+  const out: T[] = [];
+  for (const row of shown) {
+    const usec = entryIdUsec(row.id);
+    if (usec === null) { out.push(row); continue; }
+    if (present.has(usec)) { out.push(present.get(usec) ?? row); continue; }
+    if (BigInt(usec) < bound) out.push(row);
+  }
+  return out;
+}

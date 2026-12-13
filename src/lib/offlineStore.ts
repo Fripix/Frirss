@@ -17,6 +17,8 @@ export interface ListRecord {
   articles: Article[];
   continuation: string | null;
   cachedAt: number;
+  /** Voir `ViewList.receptionOrder`. Absent des listes rangées avant lui : faux. */
+  receptionOrder?: true;
 }
 
 // Reopened when the browser closes it (see `idbConnection.ts`).
@@ -68,12 +70,17 @@ export async function listGet(key: string): Promise<ListRecord | undefined> {
  * Range une liste. `cachedAt` : à passer pour un report d'état sur une liste
  * qu'on n'a pas relue. Sa date dit quand elle a été LUE (`offlineViewList` la
  * compare à celle des autres listes), pas quand un geste l'a touchée.
+ * `receptionOrder` : voir `ViewList` ; un simple champ de plus, sans migration.
  */
-export async function listPut(key: string, articles: Article[], continuation: string | null, cachedAt = Date.now()): Promise<void> {
+export async function listPut(
+  key: string, articles: Article[], continuation: string | null, cachedAt = Date.now(), receptionOrder = false,
+): Promise<void> {
   try {
     const db = await openDB();
+    const record: ListRecord = { key, articles, continuation, cachedAt };
+    if (receptionOrder) record.receptionOrder = true;
     await new Promise<void>((resolve) => {
-      const r = tx(db, LISTS, 'readwrite').put({ key, articles, continuation, cachedAt });
+      const r = tx(db, LISTS, 'readwrite').put(record);
       r.onsuccess = () => resolve();
       r.onerror = () => resolve();
     });

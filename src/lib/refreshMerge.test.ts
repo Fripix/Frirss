@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit } from './refreshMerge';
+import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit, dropGoneRows } from './refreshMerge';
 
 /** Identifiant greader : l'id d'entrée FreshRSS en hexadécimal sur seize caractères. */
 const gid = (n: number) => `tag:google.com,2005:reader/item/${n.toString(16).padStart(16, '0')}`;
@@ -137,5 +137,43 @@ describe('keepOpenRow — l’article ouvert reste à sa place parmi ses voisins
   it('aucun voisin retrouvé : en tête', () => {
     expect(ids(keepOpenRow(vs([1, 2, 3]), vs([7, 8]), v(2)))).toEqual(['v2', 'v7', 'v8']);
     expect(ids(keepOpenRow([], vs([7, 8]), v(2)))).toEqual(['v2', 'v7', 'v8']);
+  });
+});
+
+describe('dropGoneRows — une liste triée par publication relue sans bouger', () => {
+  it('dropGoneRows : ne retire que ce que la page couvre', () => {
+    // Liste affichée triée par publication : les arrivées ne suivent pas l'ordre.
+    // La page relue couvre les arrivées 950 à 1000 ; 940 est en réserve, ce qui
+    // étend la couverture jusqu'à 940.
+    const shown = rows([980, 1000, 960, 945, 990, 970, 930, 900]);
+    const page = rows([1000, 990, 980, 950]);
+    const held = ['940'];
+    const kept = dropGoneRows(shown, page, held);
+    // 960, 945 et 970 sont arrivés dans la couverture et manquent : lus ailleurs.
+    // 930 et 900 sont arrivés avant : la page n'en dit rien, ils restent.
+    expect(ids(kept)).toEqual(ids(rows([980, 1000, 990, 930, 900])));
+  });
+
+  it('une ligne en réserve compte comme présente, et l’ordre affiché ne bouge pas', () => {
+    const shown = rows([1000, 940, 990]);
+    const kept = dropGoneRows(shown, rows([990, 1000, 950]), ['940']);
+    expect(ids(kept)).toEqual(ids(shown));
+  });
+
+  it('les états à jour de la page remplacent les lignes affichées, à leur place', () => {
+    const shown = [{ id: gid(1000), read: false }, { id: gid(990), read: false }];
+    const kept = dropGoneRows(shown, [{ id: gid(990), read: true }, { id: gid(1000), read: false }], []);
+    expect(kept).toEqual([{ id: gid(1000), read: false }, { id: gid(990), read: true }]);
+  });
+
+  it('sans borne lisible, rien ne part', () => {
+    const shown = rows([1000, 990]);
+    expect(ids(dropGoneRows(shown, [], []))).toEqual(ids(shown));
+    expect(ids(dropGoneRows(shown, [{ id: 'illisible' }], []))).toEqual(ids(shown));
+  });
+
+  it('une ligne affichée à l’identifiant illisible reste', () => {
+    const shown = [{ id: 'illisible' }, ...rows([1000])];
+    expect(ids(dropGoneRows(shown, rows([990]), []))).toEqual(['illisible']);
   });
 });

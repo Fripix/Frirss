@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { flushSync } from 'react-dom';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { useTranslation } from 'react-i18next';
-import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId } from '../../stores/feedStore';
+import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId, noteListAtTop } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { groupByDate } from '../../utils/dates';
@@ -491,6 +491,8 @@ export default function ArticleList() {
     const el = listRef.current;
     if (!el) return;
     if (restoredKeyRef.current === scrollKeyRef.current) listScrollMem.set(scrollKeyRef.current, el.scrollTop);
+    // Une liste triée par publication ne se remplace au retour d'onglet que tout en haut.
+    noteListAtTop(el.scrollTop <= 0);
     // Les images qui finissent de charger changent `scrollHeight` sans aucun
     // rendu React : le défilement est la meilleure occasion de se remettre à
     // jour, et les hauteurs sont déjà lues juste en dessous.
@@ -541,9 +543,12 @@ export default function ArticleList() {
     const el = listRef.current;
     if (!el || loading || articles.length === 0) {
       restoredKeyRef.current = null;
+      // Une vue qui change repart d'en haut, jusqu'à sa position restaurée.
+      noteListAtTop(true);
       return;
     }
     el.scrollTop = listScrollMem.get(scrollKey) ?? 0;
+    noteListAtTop(el.scrollTop <= 0);
     restoredKeyRef.current = scrollKey;
   }, [loading, articles.length, scrollKey]);
 
