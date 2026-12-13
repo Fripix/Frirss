@@ -73,3 +73,32 @@ describe('uiStore — ordre et disposition par serveur', () => {
     expect(useUiStore.getState().feedSettings).toEqual({ '1|feed/1': { order: 'oldest' }, '2|feed/1': { order: 'newest' } });
   });
 });
+
+describe('uiStore — critère de tri des articles', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useUiStore.setState({ articleSort: 'received' });
+  });
+
+  it('trie par réception par défaut', () => {
+    expect(useUiStore.getState().articleSort).toBe('received');
+  });
+
+  it('setArticleSort retient le choix et le persiste', () => {
+    useUiStore.getState().setArticleSort('published');
+    expect(useUiStore.getState().articleSort).toBe('published');
+    expect(JSON.parse(localStorage.getItem('frirss_articleSort')!)).toBe('published');
+  });
+
+  it('articleSort est synchronisé entre appareils', () => {
+    expect(UI_SYNC_KEYS).toContain('articleSort');
+  });
+
+  it('applyServerPrefs reprend le critère venu du serveur et ignore une valeur inconnue', () => {
+    useUiStore.getState().applyServerPrefs({ articleSort: 'published' });
+    expect(useUiStore.getState().articleSort).toBe('published');
+    expect(JSON.parse(localStorage.getItem('frirss_articleSort')!)).toBe('published');
+    useUiStore.getState().applyServerPrefs({ articleSort: 'random' });
+    expect(useUiStore.getState().articleSort).toBe('received');
+  });
+});

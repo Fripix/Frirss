@@ -53,7 +53,7 @@ const sentOrder = (call: number): unknown =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  useUiStore.setState({ articleOrder: 'newest', feedSettings: {} });
+  useUiStore.setState({ articleOrder: 'newest', articleSort: 'received', feedSettings: {} });
   useFeedStore.setState({ selectedFeed: null, filter: 'all', articles: [], continuation: null, searchQuery: '' });
   vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null });
 });
@@ -106,5 +106,31 @@ describe('feedStore — ordre des articles', () => {
     // Clé de cache distincte → rien à peindre d'avance → le spinner s'affiche.
     expect(useFeedStore.getState().loading).toBe(true);
     await p;
+  });
+
+  it("le tri par publication laisse « plus anciens d'abord » tel quel : r=o, sans traitement", async () => {
+    useUiStore.getState().setArticleSort('published');
+    useUiStore.getState().setFeedArticleOrder('feed/1', 'oldest');
+    useFeedStore.setState({ selectedFeed: feed1 });
+    await useFeedStore.getState().loadArticles();
+    const calls = vi.mocked(api.getStreamContents).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (let i = 0; i < calls.length; i++) expect(sentOrder(i)).toBe('oldest');
+  });
+
+  it("le tri par publication donne à « plus récents d'abord » l'ordre published", async () => {
+    useUiStore.getState().setArticleSort('published');
+    useFeedStore.setState({ selectedFeed: feed1 });
+    await useFeedStore.getState().loadArticles();
+    expect(sentOrder(0)).toBe('published');
+  });
+
+  it('le tri par réception envoie les mêmes paramètres qu’avant', async () => {
+    useUiStore.getState().setArticleSort('received');
+    useFeedStore.setState({ selectedFeed: feed1 });
+    await useFeedStore.getState().loadArticles();
+    const calls = vi.mocked(api.getStreamContents).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call[4]).toMatchObject({ order: 'newest' });
   });
 });

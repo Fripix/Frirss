@@ -192,6 +192,7 @@ export default function ArticleList() {
   // « Au-dessus / en dessous » sont des positions ; le marquage de plage
   // raisonne en entrées plus récentes / plus anciennes. L'ordre de la vue
   // fait la traduction — sans elle, la liste inversée marquerait l'autre moitié.
+  // publié : tâche 4
   const order = effectiveOrder(articleOrder, feedSettings, selectedFeed?.id, activeServerId);
   const feedLayoutOverride = !!(selectedFeed && feedOverride(feedSettings, activeServerId, selectedFeed.id).layout);
   // Grid is a full-width layout: like 2-panel, the list body spans the whole

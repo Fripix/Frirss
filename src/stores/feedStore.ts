@@ -43,7 +43,7 @@ import { useAuthStore } from './authStore';
 import { jwtUserId } from '../lib/jwtUserId';
 import { isBackendAuthFailure } from '../lib/loginErrors';
 import { useUiStore, isUnreadOnly } from './uiStore';
-import { effectiveOrder, type ArticleOrder } from '../lib/effectiveOrder';
+import { effectiveOrder, effectiveListOrder, type ListOrder } from '../lib/effectiveOrder';
 import { effectiveAutoExtract } from '../lib/effectiveAutoExtract';
 import { worthAutoExtracting } from '../lib/extractFailures';
 import { categoryStreamFeedIds, homeStreamId, mainStreamFeedIds, READING_LIST_STREAM } from '../lib/mainStream';
@@ -282,10 +282,14 @@ const memCache = new Map<string, StoredView>();
  * par la première vraie réponse.
  */
 const rebuiltViews = new Set<string>();
-/** Order in effect for a view — the only reader of the global + per-feed settings. */
-function viewOrder(feed: Subscription | null): ArticleOrder {
+/**
+ * Order in effect for a view — the only reader of the global + per-feed settings.
+ * Le critère de tri s'y ajoute : `published` est une autre liste que `newest`.
+ */
+function viewOrder(feed: Subscription | null): ListOrder {
   const ui = useUiStore.getState();
-  return effectiveOrder(ui.articleOrder, ui.feedSettings, feed?.id, useAuthStore.getState().activeServerId);
+  const order = effectiveOrder(ui.articleOrder, ui.feedSettings, feed?.id, useAuthStore.getState().activeServerId);
+  return effectiveListOrder(order, ui.articleSort);
 }
 // The order is part of the view: the same feed read from the other end is
 // another list, in memory and in the offline store alike. So are the account
@@ -434,7 +438,7 @@ function markStreamReadInViews(marked: string, sourceIds: ReadonlySet<string>, s
   void (async () => {
     for (const feedId of new Set([marked, ''])) {
       for (const filter of ['all', 'unread', 'starred', 'readlater'] as const) {
-        for (const order of ['newest', 'oldest'] as const) {
+        for (const order of ['newest', 'oldest', 'published'] as const) {
           const v: ViewAddress = { scope, feedId, filter, order };
           const key = viewListKey(v);
           if (key === skipKey) continue;
@@ -2460,6 +2464,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // que son dernier article : une référence d'identifiant dit s'il y a
           // quoi que ce soit au-delà. Rien : la liste se redit finie, sans
           // relire toute la queue page par page à chaque retour d'onglet (RO-03).
+          // publié : tâche 4
           if (order === 'oldest' && !probed) {
             probed = true;
             const beyond = await viewHasBeyond(filter, selectedFeed, get().articles);
@@ -3934,7 +3939,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // suivaient (L-02, `keepOpenRow`).
           // Les pages chargées au défilement restent (#30) : seule la première
           // est relue, la queue est recousue dessous (`mergeRefreshedPage`).
-          const merged = mergeRefreshedPage(state.articles, state.continuation, newArticles, result.continuation, viewOrder(selectedFeed));
+          const order = viewOrder(selectedFeed);
+          // publié : tâche 4
+          const merged = mergeRefreshedPage(state.articles, state.continuation, newArticles, result.continuation, order === 'oldest' ? 'oldest' : 'newest');
           let articles = merged.articles;
           if (updatedSelected && !articles.some((a) => a.id === updatedSelected.id)) {
             articles = keepOpenRow(state.articles, articles, { ...updatedSelected, read: true });

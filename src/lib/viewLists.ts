@@ -1,5 +1,5 @@
 import { isOlderEntry } from './entryId';
-import type { ArticleOrder } from './effectiveOrder';
+import type { ArticleOrder, ListOrder } from './effectiveOrder';
 import type { Article, Filter } from '../types';
 
 /**
@@ -17,7 +17,7 @@ export interface ViewAddress {
   /** Vide pour l'accueil. */
   feedId: string;
   filter: Filter;
-  order: ArticleOrder;
+  order: ListOrder;
 }
 
 export interface ViewList {
@@ -30,16 +30,20 @@ export interface StoredView extends ViewList {
   at: number;
 }
 
-const OLDEST = ':oldest';
 const FILTERS: readonly string[] = ['all', 'unread', 'starred', 'readlater'] satisfies Filter[];
-const ORDERS: readonly ArticleOrder[] = ['newest', 'oldest'];
+const ORDERS: readonly ListOrder[] = ['newest', 'oldest', 'published'];
+/** Le suffixe de chaque ordre. `newest` n'en a pas : ses clés datent d'avant les autres. */
+const SUFFIX: Record<ListOrder, string> = { newest: '', oldest: ':oldest', published: ':published' };
 
-/** `<portée>|<flux>:<filtre>`, plus `:oldest` pour l'ordre inverse. */
+/**
+ * `<portée>|<flux>:<filtre>`, plus `:oldest` pour l'ordre inverse, `:published`
+ * pour la date de publication : deux critères ne se mêlent jamais dans une liste.
+ */
 export function viewListKey({ scope, feedId, filter, order }: ViewAddress): string {
-  return `${scope}|${feedId}:${filter}${order === 'oldest' ? OLDEST : ''}`;
+  return `${scope}|${feedId}:${filter}${SUFFIX[order]}`;
 }
 
-/** Les huit listes d'un flux, ou de l'accueil (`feedId` vide) : quatre filtres, deux ordres. */
+/** Les douze listes d'un flux, ou de l'accueil (`feedId` vide) : quatre filtres, trois ordres. */
 export function viewListKeys(scope: string, feedId: string): string[] {
   return FILTERS.flatMap((filter) => ORDERS.map((order) => viewListKey({ scope, feedId, filter: filter as Filter, order })));
 }
@@ -53,8 +57,8 @@ export function parseViewKey(key: string): ViewAddress | null {
   if (bar < 0) return null;
   const scope = key.slice(0, bar);
   let rest = key.slice(bar + 1);
-  const order: ArticleOrder = rest.endsWith(OLDEST) ? 'oldest' : 'newest';
-  if (order === 'oldest') rest = rest.slice(0, -OLDEST.length);
+  const order = ORDERS.find((o) => SUFFIX[o] && rest.endsWith(SUFFIX[o])) ?? 'newest';
+  rest = rest.slice(0, rest.length - SUFFIX[order].length);
   const colon = rest.lastIndexOf(':');
   if (colon < 0) return null;
   const filter = rest.slice(colon + 1);
@@ -85,19 +89,25 @@ export const PREPARED_MAX = 400;
  * n'étant pas celui de l'accueil.
  */
 export function fallbackSources(view: ViewAddress): ViewAddress[] {
+  // publié : tâche 4
+  // L'« autre ordre » est l'inverse du sens. Celui de `published` reste
+  // `oldest`, comme pour `newest` ; aucun ordre ne retourne vers `published`.
   const other: ArticleOrder = view.order === 'oldest' ? 'newest' : 'oldest';
   const reversed = { ...view, order: other };
   if (view.filter !== 'unread') return [reversed];
   return [{ ...view, filter: 'all' }, { ...view, filter: 'all', order: other }, reversed];
 }
 
+// publié : tâche 4
 /**
  * Retourner suffit : une liste vient d'un seul serveur, dans un seul ordre, alors
  * que trier sur `published` ne redirait pas l'ordre d'insertion de FreshRSS.
+ * Seul le sens compte ici : l'ordre `published` se range comme `newest`.
  */
-const inViewOrder = (rows: Article[], from: ArticleOrder, view: ViewAddress) =>
-  (from === view.order ? rows : [...rows].reverse());
+const inViewOrder = (rows: Article[], from: ListOrder, view: ViewAddress) =>
+  ((from === 'oldest') === (view.order === 'oldest') ? rows : [...rows].reverse());
 
+// publié : tâche 4
 /**
  * Les lignes de `candidates` qui viennent APRÈS la dernière de `rows`. Celles
  * d'avant ne sont pas des oubliées : la liste les a vues, puis perdues (un ✓ sous
@@ -105,7 +115,7 @@ const inViewOrder = (rows: Article[], from: ArticleOrder, view: ViewAddress) =>
  * Une liste vide n'a pas de fin : rien ne la prolonge. L'identifiant d'entrée est
  * l'ordre même de FreshRSS ; une ligne illisible n'est jamais rapportée.
  */
-function rowsPast(rows: Article[], candidates: Article[], order: ArticleOrder): Article[] {
+function rowsPast(rows: Article[], candidates: Article[], order: ListOrder): Article[] {
   const last = rows[rows.length - 1];
   if (!last) return [];
   const known = new Set(rows.map((a) => a.id));

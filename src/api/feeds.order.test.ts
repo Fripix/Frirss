@@ -31,4 +31,13 @@ describe('getStreamContents — ordre des articles', () => {
     await getStreamContents('feed/1', 20, 'c1', 'user/-/state/com.google/read', { order: 'oldest' });
     expect(sentParams()).toMatchObject({ c: 'c1', xt: 'user/-/state/com.google/read', r: 'o' });
   });
+
+  // Le tri par publication se fait sur les pages reçues : la requête reste
+  // celle des plus récents d'abord.
+  it("envoie pour l'ordre par publication la même requête que pour les plus récents", async () => {
+    await getStreamContents('feed/1', 20, 'c1', null, { order: 'published' });
+    await getStreamContents('feed/1', 20, 'c1', null, { order: 'newest' });
+    expect(sentParams(0)).not.toHaveProperty('r');
+    expect(sentParams(0)).toEqual(sentParams(1));
+  });
 });

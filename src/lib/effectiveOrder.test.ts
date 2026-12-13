@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { effectiveOrder, entryDirection } from './effectiveOrder';
+import { effectiveOrder, entryDirection, effectiveListOrder, normalizeArticleSort } from './effectiveOrder';
 
 describe('effectiveOrder', () => {
   it('falls back to the global order when the feed has no override', () => {
@@ -35,5 +35,25 @@ describe('entryDirection', () => {
   it('flips the direction when the view shows the oldest first', () => {
     expect(entryDirection('above', 'oldest')).toBe('below');
     expect(entryDirection('below', 'oldest')).toBe('above');
+  });
+});
+
+describe('effectiveListOrder', () => {
+  // La date de publication ne vaut que pour « plus récents d'abord » : lire les
+  // plus anciens d'abord reste l'ordre de réception.
+  it('donne published seulement pour newest et le tri par publication', () => {
+    expect(effectiveListOrder('newest', 'published')).toBe('published');
+    expect(effectiveListOrder('oldest', 'published')).toBe('oldest');
+    expect(effectiveListOrder('newest', 'received')).toBe('newest');
+    expect(effectiveListOrder('oldest', 'received')).toBe('oldest');
+  });
+});
+
+describe('normalizeArticleSort', () => {
+  it('ne garde que les deux critères connus', () => {
+    expect(normalizeArticleSort('published')).toBe('published');
+    expect(normalizeArticleSort('received')).toBe('received');
+    expect(normalizeArticleSort('n-importe-quoi')).toBe('received');
+    expect(normalizeArticleSort(undefined)).toBe('received');
   });
 });

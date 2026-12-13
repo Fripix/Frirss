@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  viewListKey, parseViewKey, preparedListKey, fallbackSources, offlineViewList, markStreamRead, READ_LATER_LABEL,
+  viewListKey, viewListKeys, parseViewKey, preparedListKey, fallbackSources, offlineViewList, markStreamRead, READ_LATER_LABEL,
   type ViewAddress, type StoredView,
 } from './viewLists';
 import type { Article } from '../types';
@@ -38,6 +38,28 @@ describe('viewListKey / parseViewKey', () => {
   it('la clé préparée n’est pas une clé de vue', () => {
     expect(preparedListKey('7@1', 'feed/1')).toBe('7@1|feed/1:prepared');
     expect(parseViewKey(preparedListKey('7@1', 'feed/1'))).toBeNull();
+  });
+});
+
+describe('l’ordre par date de publication', () => {
+  const a = { scope: 's', feedId: 'feed/1', filter: 'unread' as const };
+
+  it('a sa propre clé, et ne change pas celle des deux autres ordres', () => {
+    expect(viewListKey({ ...a, order: 'published' })).toBe('s|feed/1:unread:published');
+    expect(viewListKey({ ...a, order: 'newest' })).toBe('s|feed/1:unread');
+    expect(viewListKey({ ...a, order: 'oldest' })).toBe('s|feed/1:unread:oldest');
+  });
+
+  it('se relit', () => {
+    expect(parseViewKey('s|feed/1:unread:published')).toEqual({ ...a, order: 'published' });
+    expect(parseViewKey('s|user/-/label/x:published:all:published'))
+      .toEqual({ scope: 's', feedId: 'user/-/label/x:published', filter: 'all', order: 'published' });
+  });
+
+  it('compte dans les listes d’un flux : quatre filtres, trois ordres', () => {
+    const keys = viewListKeys('s', 'feed/1');
+    expect(keys).toHaveLength(12);
+    expect(keys).toContain('s|feed/1:readlater:published');
   });
 });
 
@@ -89,6 +111,15 @@ describe('offlineViewList', () => {
     expect(v?.articles[0].starred).toBe(true);
     expect(v?.continuation).toBeNull();
     expect(v?.rebuilt).toBe(true);
+  });
+
+  // Le vrai traitement de `published` viendra plus tard ; d'ici là il se range
+  // comme `newest`, sans retourner la préparation.
+  it('l’ordre published se sert comme newest', () => {
+    const own = stored(20, [line(5), line(4)], '50');
+    expect(shown(offlineViewList(view({ order: 'published' }), { own, prepared })))
+      .toEqual(shown(offlineViewList(view(), { own, prepared })));
+    expect(shown(offlineViewList(view({ order: 'published' }), { prepared }))).toEqual([5, 4, 3, 2, 1].map(id));
   });
 
   it('à date égale, la liste exacte l’emporte', () => {

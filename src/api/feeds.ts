@@ -1,5 +1,5 @@
 import client from './client';
-import type { ArticleOrder } from '../lib/effectiveOrder';
+import type { ArticleOrder, ListOrder } from '../lib/effectiveOrder';
 import type { FeedPriority } from '../types';
 import { entryIdUsec, isOlderEntry } from '../lib/entryId';
 import type { Subscription, Tag, UnreadCount, GReaderItem, GReaderStream } from '../types';
@@ -80,17 +80,20 @@ export async function getStreamContents(
   count = 20,
   continuation: string | null = null,
   excludeTag: string | null = null,
-  { cacheOnly = false, order = 'newest' }: { cacheOnly?: boolean; order?: ArticleOrder } = {}
+  { cacheOnly = false, order = 'newest' }: { cacheOnly?: boolean; order?: ListOrder } = {}
 ): Promise<GReaderStream | null> {
   if (isAllLabelsStream(streamId)) {
+    // publié : tâche 4
     return allLabelsPage(count, continuation, (source, from) =>
-      getStreamContents(source, count, from, excludeTag, { cacheOnly, order }), order);
+      getStreamContents(source, count, from, excludeTag, { cacheOnly, order }), order === 'oldest' ? 'oldest' : 'newest');
   }
   const params: Record<string, string | number> = { output: 'json', n: count };
   if (continuation) params.c = continuation;
   if (excludeTag) params.xt = excludeTag;
   // `r=o` asks FreshRSS for the stream from the other end (ASC), continuation
   // included. Sorting locally would only reorder the pages already loaded.
+  // `published` demande le même flux que `newest` : le tri par date de
+  // publication se fait sur les pages reçues, pas dans la requête.
   if (order === 'oldest') params.r = 'o';
   const url = `${BASE}/stream/contents/${buildStreamPath(streamId)}`;
   const config: { params: typeof params; headers?: Record<string, string> } = { params };
@@ -178,7 +181,7 @@ export async function getStarredItems(
   count = 20,
   continuation: string | null = null,
   cacheOnly = false,
-  order: ArticleOrder = 'newest'
+  order: ListOrder = 'newest'
 ): Promise<GReaderStream | null> {
   return getStreamContents('user/-/state/com.google/starred', count, continuation, null, { cacheOnly, order });
 }

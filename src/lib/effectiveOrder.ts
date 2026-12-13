@@ -9,6 +9,29 @@ export function normalizeArticleOrder(v: unknown): ArticleOrder {
   return v === 'oldest' ? 'oldest' : 'newest';
 }
 
+/**
+ * Critère du tri global. FreshRSS range toujours par réception ; `published`
+ * trie les plus récents d'abord sur la date de publication.
+ */
+export type ArticleSort = 'received' | 'published';
+
+/** Ramène une valeur stockée ou synchronisée à un critère connu ; tout le reste est la réception. */
+export function normalizeArticleSort(v: unknown): ArticleSort {
+  return v === 'published' ? 'published' : 'received';
+}
+
+/**
+ * L'ordre d'une liste : le sens, plus la date de publication. Celle-ci n'existe
+ * que pour les plus récents d'abord ; lire les plus anciens d'abord suit
+ * toujours l'ordre de réception.
+ */
+export type ListOrder = ArticleOrder | 'published';
+
+/** `published` seulement quand le sens est `newest` et le critère `published`. */
+export function effectiveListOrder(order: ArticleOrder, sort: ArticleSort): ListOrder {
+  return order === 'newest' && sort === 'published' ? 'published' : order;
+}
+
 /** A position on screen, as the row menu names it. */
 export type ScreenDirection = 'above' | 'below';
 

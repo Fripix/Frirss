@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { normalizeArticleOrder, type ArticleOrder } from '../lib/effectiveOrder';
+import { normalizeArticleOrder, normalizeArticleSort, type ArticleOrder, type ArticleSort } from '../lib/effectiveOrder';
 import { serverViewKey } from '../lib/feedOverride';
 import { useAuthStore } from './authStore';
 import {
@@ -481,6 +481,11 @@ export interface UiState {
   // effectiveOrder(), which lets a feed override it.
   articleOrder: ArticleOrder;
   setArticleOrder: (order: ArticleOrder) => void;
+  // Critère du tri : réception (FreshRSS) ou publication. Synced, comme
+  // `articleOrder`. Ne vaut que pour les plus récents d'abord : se lit à travers
+  // effectiveListOrder(), jamais seul.
+  articleSort: ArticleSort;
+  setArticleSort: (sort: ArticleSort) => void;
   /** Set (or clear, with '') this feed's article order override. */
   setFeedArticleOrder: (feedId: string, order: ArticleOrder | '') => void;
   /**
@@ -1165,6 +1170,11 @@ export const useUiStore = create<UiState>()((set, get) => ({
     writeLocal('frirss_articleOrder', JSON.stringify(order));
     set({ articleOrder: order });
   },
+  articleSort: normalizeArticleSort(loadJson('frirss_articleSort', 'received')),
+  setArticleSort: (sort) => {
+    writeLocal('frirss_articleSort', JSON.stringify(sort));
+    set({ articleSort: sort });
+  },
   randomCount: normalizeRandomCount(loadJson('frirss_randomCount', RANDOM_DEFAULT_COUNT)),
   setRandomCount: (count) => {
     const randomCount = normalizeRandomCount(count);
@@ -1392,7 +1402,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts',
       'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
       'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons', 'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed',
-      'rowActions', 'toolbarVisibility', 'articleOrder', 'autoExtractDefault', 'startupView', 'aiPanelCollapsed', 'aiSummaryRatio',
+      'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView', 'aiPanelCollapsed', 'aiSummaryRatio',
       'gridCardWidth', 'gridImageRatio', 'gridCardFill',
       'randomCount', 'randomWindowAmount', 'randomWindowUnit', 'randomViews',
       'aiPreferredProvider', 'aiFallback', 'aiAutoSummary', 'aiCategoryProviders',
@@ -1411,6 +1421,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
           : k === 'toolbarVisibility' ? normalizeToolbarVisibility(prefs[k])
           : k === 'unreadOnlyScope' ? normalizeUnreadScope(prefs[k])
           : k === 'articleOrder' ? normalizeArticleOrder(prefs[k])
+          : k === 'articleSort' ? normalizeArticleSort(prefs[k])
           : k === 'randomCount' ? normalizeRandomCount(prefs[k])
           : k === 'randomWindowAmount' ? normalizeRandomAmount(prefs[k])
           : k === 'randomWindowUnit' ? normalizeRandomUnit(prefs[k])
@@ -1471,7 +1482,7 @@ export const UI_SYNC_KEYS = [
   'feedSettings', 'appTitle', 'appLogo', 'logoMode', 'shortcuts',
   'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
   'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons',
-  'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed', 'rowActions', 'toolbarVisibility', 'articleOrder', 'autoExtractDefault', 'startupView',
+  'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed', 'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView',
   'aiPanelCollapsed', 'aiSummaryRatio', 'gridCardWidth', 'gridImageRatio', 'gridCardFill',
   'randomCount', 'randomWindowAmount', 'randomWindowUnit', 'randomViews',
   'aiPreferredProvider', 'aiFallback', 'aiAutoSummary', 'aiCategoryProviders',
