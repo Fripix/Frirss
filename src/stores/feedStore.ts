@@ -3126,7 +3126,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
    * (`src/lib/entryId.ts`), JAMAIS sa date de publication (C2) : FreshRSS
    * compare `ts` à l'`id` d'insertion de l'entrée, pas à `published`.
    *
-   * Sauf dans une liste triée par date de publication (et restée triée) : là,
+   * Sauf dans une vue triée par date de publication (même quand sa liste a
+   * renoncé au tri, en tout ou en partie) : là,
    * ce qui est au-dessus ou en dessous à l'écran n'est plus ce qui est arrivé
    * après ou avant. La plage suit alors l'écran (`publishedRange`) : les
    * lignes et les retenus par identifiant, puis, pour « en dessous », une
@@ -3164,11 +3165,17 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
     // Liste triée par publication : ce que l'écran montre au-dessus ou en
     // dessous n'est plus ce qui est arrivé après ou avant (`publishedRange`).
-    // La plage se lit sur la liste du clic, avec ses retenus. Une liste restée
-    // en ordre de réception, une recherche ou un tirage gardent le chemin par
-    // identifiant d'entrée.
-    const { articles: affichees, continuation, listReceptionOrder, searchQuery } = get();
-    const parPublication = viewOrder(selectedFeed) === 'published' && !listReceptionOrder && !searchQuery;
+    // La plage se lit sur la liste du clic, avec ses retenus. Une recherche ou
+    // un tirage gardent le chemin par identifiant d'entrée.
+    // Toute la vue `published` passe par là, même quand sa liste est en ordre
+    // de réception (`listReceptionOrder`) : après un renoncement en cours de
+    // défilement, le haut reste trié et le bas porte d'anciens retenus arrivés
+    // APRÈS des lignes du haut — le chemin par identifiant marquait alors des
+    // lignes affichées au-dessus. `publishedRange` y est exact aussi : une
+    // suite sans préfixe n'a aucun retenu, et la borne tombe sur la plus
+    // ancienne arrivée chargée, sous toutes les lignes affichées.
+    const { articles: affichees, continuation, searchQuery } = get();
+    const parPublication = viewOrder(selectedFeed) === 'published' && !searchQuery;
     const plagePubliee = parPublication ? publishedRange(affichees, continuation, article.id, direction) : null;
     // La ligne cliquée n'est plus dans la liste : rien ne dit ce qui est au-dessus.
     if (parPublication && !plagePubliee) return Promise.resolve();

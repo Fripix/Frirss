@@ -1089,13 +1089,50 @@ describe('markReadRelative — liste triée par publication', () => {
     expect(lecture()).toEqual([[haut.id, true], [lu.id, true], [pivotP.id, false], [bas.id, false]]);
   });
 
-  it('une liste restée en ordre de réception garde le chemin par identifiant d’entrée', async () => {
-    useFeedStore.setState({ listReceptionOrder: true, continuation: 'brute' } as never);
-    vi.mocked(itemIdsNewerThanEntry).mockResolvedValueOnce([]);
+  // Une vue triée par publication dont la liste est en ordre de réception (elle
+  // a renoncé dès la première page, ou c'est une liste préparée hors ligne) :
+  // `publishedRange` y reste exact — suite sans préfixe, donc aucun retenu, et
+  // la borne tombe sur la plus ancienne arrivée affichée, la dernière ligne.
+  it('une liste toute en ordre de réception suit aussi l’écran, exactement', async () => {
+    const r1 = ligne(T + 1100, T + 1090);
+    const r2 = ligne(T + 1050, T + 1040);
+    const r3 = ligne(T + 1000, T + 1010);
+    useFeedStore.setState({ articles: [r1, r2, r3], listReceptionOrder: true, continuation: 'brute' } as never);
 
-    await useFeedStore.getState().markReadRelative(pivotP, 'above');
+    await useFeedStore.getState().markReadRelative(r2, 'below');
+    expect(markAsRead).toHaveBeenCalledWith([r3.id]);
+    expect(markAllAsRead).toHaveBeenCalledWith('feed/1', (BigInt(usecDe(T + 1000)) - 1n).toString());
+    expect(lecture()).toEqual([[r1.id, false], [r2.id, false], [r3.id, true]]);
 
-    expect(itemIdsNewerThanEntry).toHaveBeenCalledWith('feed/1', pivotP.id);
-    expect(markAsRead).not.toHaveBeenCalled();
+    vi.mocked(markAsRead).mockClear();
+    vi.mocked(markAllAsRead).mockClear();
+    await useFeedStore.getState().markReadRelative(r2, 'above');
+    expect(itemIdsNewerThanEntry).not.toHaveBeenCalled();
+    expect(markAllAsRead).not.toHaveBeenCalled();
+    expect(markAsRead).toHaveBeenCalledWith([r1.id]);
+    expect(lecture()).toEqual([[r1.id, true], [r2.id, false], [r3.id, true]]);
+  });
+
+  // Renoncement pendant le défilement : le haut reste trié par publication, la
+  // suite est en ordre de réception, et elle peut porter des articles arrivés
+  // APRÈS des lignes du haut (les anciens retenus). Le chemin par identifiant
+  // marquait alors des lignes affichées au-dessus.
+  it('liste mêlée (haut trié, bas en réception) : « en dessous » ne touche aucune ligne affichée au-dessus', async () => {
+    const ancienRetenu = ligne(T + 1200, T + 880); // arrivé le dernier, sorti avec le renoncement
+    const plusVieux = ligne(T + 990, T + 870);
+    useFeedStore.setState({
+      articles: [haut, lu, pivotP, bas, ancienRetenu, plusVieux],
+      listReceptionOrder: true,
+      continuation: 'brute',
+    } as never);
+
+    await useFeedStore.getState().markReadRelative(pivotP, 'below');
+
+    expect(itemIdsNewerThanEntry).not.toHaveBeenCalled();
+    expect(markAsRead).toHaveBeenCalledWith([bas.id, ancienRetenu.id, plusVieux.id]);
+    expect(markAllAsRead).toHaveBeenCalledWith('feed/1', (BigInt(usecDe(T + 990)) - 1n).toString());
+    expect(lecture()).toEqual([
+      [haut.id, false], [lu.id, true], [pivotP.id, false], [bas.id, true], [ancienRetenu.id, true], [plusVieux.id, true],
+    ]);
   });
 });
