@@ -1114,6 +1114,7 @@
       "none": "Not summarized yet"
     },
     "ratioHint": "Target length of the summary relative to the article. Never fewer than three sentences.",
+    "ratioFixedHint": "Set by the administrator’s instructions.",
     "user": {
       "title": "Summaries",
       "ratio": "Summary length",

@@ -15,7 +15,8 @@ const NO_PROVIDERS: AiProviderView[] = [];
 /**
  * Bloc « Résumés » : la longueur visée, en pour cent de l'article (formatée par
  * la langue — « 20 % » en français, « 20% » en anglais —, sans clé de
- * traduction), puis le fournisseur préféré, le repli, le résumé automatique
+ * traduction ; grisée, avec « Fixée par la consigne de l'admin », quand
+ * l'admin a attribué une consigne de résumé au compte), puis le fournisseur préféré, le repli, le résumé automatique
  * (qu'on n'active qu'après une confirmation de coût, une fois par compte,
  * partagée avec les interrupteurs « Résumer » de « Par flux et catégorie »),
  * la traduction automatique du résumé (sans confirmation : un court appel
@@ -32,6 +33,10 @@ export default function SummariesBlock({ showIntro }: { showIntro: boolean }) {
   const defaultProvider = useAiStore((s) => s.config?.defaultProvider ?? null);
   const dailyCap = useAiStore((s) => s.config?.dailyCap ?? 0);
   const usageToday = useAiStore((s) => s.config?.usageToday ?? 0);
+  // L'admin a attribué une consigne de résumé à ce compte : elle décide de la
+  // longueur, ce réglage ne joue plus. Il se grise et le dit, au lieu d'avoir
+  // l'air actif ; la valeur réglée est gardée pour le jour où la consigne part.
+  const ratioFixed = useAiStore((s) => s.config?.summaryStyleFixed === true);
   const isAdmin = useAuthStore((s) => s.backendUser?.role === 'admin');
   const preferred = useUiStore((s) => s.aiPreferredProvider);
   const setPreferred = useUiStore((s) => s.setAiPreferredProvider);
@@ -82,17 +87,18 @@ export default function SummariesBlock({ showIntro }: { showIntro: boolean }) {
           label={(
             <span className="flex items-baseline justify-between gap-3">
               <span>{t('ai.user.ratio')}</span>
-              <span aria-hidden="true" className="font-semibold tabular-nums">{shown}</span>
+              {!ratioFixed && <span aria-hidden="true" className="font-semibold tabular-nums">{shown}</span>}
             </span>
           )}
-          hint={t('ai.ratioHint')}
+          hint={ratioFixed ? t('ai.ratioFixedHint') : t('ai.ratioHint')}
           hintId={`${uid}-ratio-hint`}
           control={(
             <input
               id={`${uid}-ratio`} type="range" min={5} max={50} step={5} value={ratio}
-              aria-label={t('ai.user.ratio')} aria-valuetext={shown} aria-describedby={`${uid}-ratio-hint`}
+              disabled={ratioFixed}
+              aria-label={t('ai.user.ratio')} aria-valuetext={ratioFixed ? t('ai.ratioFixedHint') : shown} aria-describedby={`${uid}-ratio-hint`}
               onChange={(e) => setRatio(Number(e.target.value))}
-              className="prefs-tap-row w-full cursor-pointer accent-[var(--accent)]"
+              className="prefs-tap-row w-full cursor-pointer accent-[var(--accent)] disabled:opacity-40 disabled:cursor-default"
             />
           )}
         />

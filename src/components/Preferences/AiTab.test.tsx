@@ -81,6 +81,32 @@ describe('AiTab', () => {
     const shown = getByText('35 %');
     expect(range.getAttribute('aria-valuetext')).toBe(shown.textContent);
   });
+  it('with instructions assigned by the admin, the length slider is fixed and says why', () => {
+    useAuthStore.setState({ backendUser: user });
+    useUiStore.setState({ aiSummaryRatio: 35 });
+    useAiStore.setState({ config: { enabled: true, providers: [], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: null, summaryStyleFixed: true } });
+    const { getByLabelText, getByText, queryByText } = render(<AiTab active />);
+    const range = getByLabelText('ai.user.ratio') as HTMLInputElement;
+    expect(range.disabled).toBe(true);
+    const hint = getByText('ai.ratioFixedHint');
+    expect(range.getAttribute('aria-describedby')).toContain(hint.id);
+    // Ni le pourcentage ni l'aide habituelle : la longueur ne dépend plus de ce réglage.
+    expect(queryByText('35 %')).toBeNull();
+    expect(queryByText('ai.ratioHint')).toBeNull();
+    expect(range.getAttribute('aria-valuetext')).toBe('ai.ratioFixedHint');
+    // La valeur réglée est gardée : elle reprend si la consigne est retirée.
+    expect(useUiStore.getState().aiSummaryRatio).toBe(35);
+    useAiStore.setState({ config: null });
+  });
+  it('without assigned instructions, the slider stays active', () => {
+    useAuthStore.setState({ backendUser: user });
+    useAiStore.setState({ config: { enabled: true, providers: [], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: null, summaryStyleFixed: false } });
+    const { getByLabelText, getByText, queryByText } = render(<AiTab active />);
+    expect((getByLabelText('ai.user.ratio') as HTMLInputElement).disabled).toBe(false);
+    expect(getByText('ai.ratioHint')).toBeTruthy();
+    expect(queryByText('ai.ratioFixedHint')).toBeNull();
+    useAiStore.setState({ config: null });
+  });
   it('the admin sees « Fournisseurs » first, then the blocks every user has', async () => {
     useAuthStore.setState({ backendUser: admin });
     useAiStore.setState({ config: { enabled: true, providers: [], userKeysAllowed: true, dailyCap: 0, usageToday: 0, defaultProvider: null } });

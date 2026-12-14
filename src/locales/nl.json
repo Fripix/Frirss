@@ -1114,6 +1114,7 @@
       "none": "Nog niet samengevat"
     },
     "ratioHint": "Beoogde lengte van de samenvatting ten opzichte van het artikel. Nooit minder dan drie zinnen.",
+    "ratioFixedHint": "Vastgelegd door de instructies van de beheerder.",
     "user": {
       "title": "Samenvattingen",
       "ratio": "Lengte van de samenvatting",

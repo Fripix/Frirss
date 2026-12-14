@@ -1114,6 +1114,7 @@
       "none": "Noch nicht zusammengefasst"
     },
     "ratioHint": "Angestrebte Länge der Zusammenfassung im Verhältnis zum Artikel. Nie weniger als drei Sätze.",
+    "ratioFixedHint": "Durch die Vorgaben des Administrators festgelegt.",
     "user": {
       "title": "Zusammenfassungen",
       "ratio": "Länge der Zusammenfassung",

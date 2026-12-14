@@ -272,7 +272,11 @@ export async function updateAdminSettings(settings: Record<string, unknown>): Pr
 
 // ── Résumés IA ──────────────────────────────────────────────────────
 export interface AiProviderView { id: number; name: string; type: 'anthropic' | 'openai'; hasAdminKey: boolean; shared: boolean; hasUserKey: boolean; available: boolean }
-export interface AiConfig { enabled: boolean; providers: AiProviderView[]; userKeysAllowed: boolean; dailyCap: number; usageToday: number; defaultProvider: number | null }
+export interface AiConfig {
+  enabled: boolean; providers: AiProviderView[]; userKeysAllowed: boolean; dailyCap: number; usageToday: number; defaultProvider: number | null;
+  /** L'admin a attribué une consigne de résumé à ce compte : « Longueur du résumé » ne joue plus. Le serveur l'envoie toujours. */
+  summaryStyleFixed?: boolean;
+}
 export interface AiSummaryResult { text: string; lang: string | null; providerId: number; providerName: string; model: string; fromCache: boolean; fellBackFrom?: string }
 export interface AiTranslationResult { segments: string[]; lang: string | null; same: boolean; providerId: number; providerName: string; model: string; fromCache: boolean; fellBackFrom?: string }
 export interface AiProviderAdmin { id: number; name: string; type: 'anthropic' | 'openai'; baseUrl: string; model: string; hasAdminKey: boolean; shared: boolean; position: number }

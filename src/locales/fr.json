@@ -1114,6 +1114,7 @@
       "none": "Pas encore résumé"
     },
     "ratioHint": "Longueur visée du résumé par rapport à l’article. Jamais moins de trois phrases.",
+    "ratioFixedHint": "Fixée par la consigne de l’admin.",
     "user": {
       "title": "Résumés",
       "ratio": "Longueur du résumé",

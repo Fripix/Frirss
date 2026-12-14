@@ -1114,6 +1114,7 @@
       "none": "Non ancora riassunto"
     },
     "ratioHint": "Lunghezza desiderata del riassunto rispetto all'articolo. Mai meno di tre frasi.",
+    "ratioFixedHint": "Fissata dalle istruzioni dell’amministratore.",
     "user": {
       "title": "Riassunti",
       "ratio": "Lunghezza del riassunto",

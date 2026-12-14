@@ -16,7 +16,7 @@ interface AiState {
   load: () => Promise<void>;
   reset: () => void;
 }
-const OFF: AiConfig = { enabled: false, providers: [], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: null };
+const OFF: AiConfig = { enabled: false, providers: [], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: null, summaryStyleFixed: false };
 
 /**
  * Un PREMIER chargement raté (réseau instable au démarrage d'une PWA) laissait

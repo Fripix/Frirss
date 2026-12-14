@@ -1166,6 +1166,7 @@
       "none": "Jeszcze bez podsumowania"
     },
     "ratioHint": "Docelowa długość podsumowania względem artykułu. Nigdy mniej niż trzy zdania.",
+    "ratioFixedHint": "Ustalona przez instrukcje administratora.",
     "user": {
       "title": "Podsumowania",
       "ratio": "Długość podsumowania",

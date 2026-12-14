@@ -1114,6 +1114,7 @@
       "none": "Aún sin resumir"
     },
     "ratioHint": "Longitud deseada del resumen respecto al artículo. Nunca menos de tres frases.",
+    "ratioFixedHint": "Fijada por las instrucciones del administrador.",
     "user": {
       "title": "Resúmenes",
       "ratio": "Longitud del resumen",

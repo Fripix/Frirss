@@ -1114,6 +1114,7 @@
       "none": "Ainda sem resumo"
     },
     "ratioHint": "Comprimento pretendido do resumo em relação ao artigo. Nunca menos de três frases.",
+    "ratioFixedHint": "Definido pelas instruções do administrador.",
     "user": {
       "title": "Resumos",
       "ratio": "Comprimento do resumo",
