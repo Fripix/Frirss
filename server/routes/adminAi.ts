@@ -1,5 +1,5 @@
 // server/routes/adminAi.ts
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { setSetting } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import {
@@ -8,6 +8,11 @@ import {
 } from '../ai/store.js';
 import { callProvider, listModels } from '../ai/providers.js';
 import { AiError } from '../ai/errors.js';
+import { DEFAULT_SUMMARY_STYLE } from '../ai/prompts.js';
+import {
+  SUMMARY_PROFILE_LIMITS, SummaryProfileError, readSummaryProfiles, createSummaryProfile, updateSummaryProfile,
+  deleteSummaryProfile, assignSummaryProfile,
+} from '../ai/summaryProfiles.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -140,6 +145,42 @@ router.put('/ai/settings', (req, res) => {
   if (cap !== undefined) setSetting('ai_daily_cap', String(cap));
   if (defaultProvider !== undefined) setSetting('ai_default_provider', defaultProvider === null ? '' : String(defaultProvider));
   res.json({ ok: true, settings: settingsView() });
+});
+
+// ── Consignes de résumé (issue #41) ──────────────────────────────────
+// L'admin seul les écrit et les attribue, une par compte. Les validations
+// vivent dans `summaryProfiles.ts`, qui valide tout avant d'écrire : un refus
+// ne laisse aucune écriture partielle.
+function sendProfileError(res: Response, err: unknown) {
+  if (!(err instanceof SummaryProfileError)) throw err;
+  res.status(err.code === 'not_found' ? 404 : 400).json({ error: err.code });
+}
+
+router.get('/ai/summary-profiles', (_req, res) => {
+  res.json({ ...readSummaryProfiles(), defaultText: DEFAULT_SUMMARY_STYLE, limits: SUMMARY_PROFILE_LIMITS });
+});
+
+router.post('/ai/summary-profiles', (req, res) => {
+  const { name, text } = (req.body ?? {}) as Record<string, unknown>;
+  try { res.status(201).json({ profile: createSummaryProfile({ name, text }) }); } catch (err) { sendProfileError(res, err); }
+});
+
+// Avant `/:id` : sinon « assignments » serait lu comme l'identifiant d'une consigne.
+router.put('/ai/summary-profiles/assignments', (req, res) => {
+  const { userId, profileId } = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    assignSummaryProfile(userId, profileId);
+    res.json({ ok: true, assignments: readSummaryProfiles().assignments });
+  } catch (err) { sendProfileError(res, err); }
+});
+
+router.put('/ai/summary-profiles/:id', (req, res) => {
+  const { name, text } = (req.body ?? {}) as Record<string, unknown>;
+  try { res.json({ profile: updateSummaryProfile(req.params.id, { name, text }) }); } catch (err) { sendProfileError(res, err); }
+});
+
+router.delete('/ai/summary-profiles/:id', (req, res) => {
+  try { deleteSummaryProfile(req.params.id); res.json({ ok: true }); } catch (err) { sendProfileError(res, err); }
 });
 
 export default router;

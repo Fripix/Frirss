@@ -5,6 +5,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { clearDiscoveryCache, getRedirectUri } from '../oidc.js';
 import { accountFieldError, isValidEmail } from '../validate.js';
 import { cachePurgeUser } from '../cache.js';
+import { forgetSummaryProfileOf } from '../ai/summaryProfiles.js';
 
 const router = Router();
 const SALT_ROUNDS = 12;
@@ -213,6 +214,7 @@ router.delete('/users/:id', (req, res) => {
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   // L'identifiant lu en base, pas celui de l'URL (`05` supprime le compte 5).
   void cachePurgeUser((user as { id: number }).id); // ses listes en cache partent avec lui
+  forgetSummaryProfileOf((user as { id: number }).id); // et son attribution de consigne de résumé
 
   res.json({ ok: true });
 });

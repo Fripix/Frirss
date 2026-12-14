@@ -4273,6 +4273,14 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   illisible, attribution vers une consigne ou un compte disparus = consigne
   d'origine (un résumé n'échoue pas à cause d'un réglage abîmé). Pas de
   consigne libre pour la **traduction** : son format de réponse est strict.
+  Routes, admin seulement (`adminAi.ts`) : lecture, création, modification,
+  suppression et attribution ; codes d'erreur `invalid_name`,
+  `duplicate_name`, `invalid_text`, `too_many_profiles`, `unknown_user`,
+  `unknown_profile` (400) et `not_found` (404), rien d'écrit sur un refus.
+  Supprimer une consigne retire ses attributions ; supprimer un compte retire
+  la sienne. `GET /api/ai/config` rend à chacun un booléen
+  `summaryStyleFixed` (sa longueur de résumé est fixée par une consigne) —
+  ni le nom ni le texte de la consigne ne partent vers un non-admin.
 - **Cache** : clé = article + opération + fournisseur + **modèle** (changer de
   modèle ne resert pas le résumé de l'ancien) + langue cible (`-` pour un
   résumé, la cible pour une traduction) + **longueur visée** (segment
@@ -10929,6 +10937,11 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 | POST | `/api/admin/ai/providers/:id/test` | Appel d'essai |
 | POST | `/api/admin/ai/models` | Modèles disponibles pour un fournisseur saisi |
 | PUT | `/api/admin/ai/settings` | Interrupteur, politique des clés, plafond, défaut |
+| GET | `/api/admin/ai/summary-profiles` | Consignes de résumé, attributions, texte de départ, bornes |
+| POST | `/api/admin/ai/summary-profiles` | Créer une consigne de résumé |
+| PUT | `/api/admin/ai/summary-profiles/assignments` | Attribuer une consigne à un compte (`null` : consigne d'origine) |
+| PUT | `/api/admin/ai/summary-profiles/:id` | Renommer une consigne ou modifier son texte |
+| DELETE | `/api/admin/ai/summary-profiles/:id` | Supprimer une consigne et ses attributions |
 | POST | `/api/admin/backup` | Produire la sauvegarde chiffrée |
 | POST | `/api/admin/restore/preview` | Déchiffrer et résumer, sans écrire |
 | POST | `/api/admin/restore` | Remplacer l'instance |

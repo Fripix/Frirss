@@ -100,3 +100,102 @@ describe('consigne du compte — demande de résumé', () => {
     expect((await request(app).get('/api/ai/config').set(as(userToken))).body.summaryStyleFixed).toBe(false);
   });
 });
+
+describe('consignes de résumé — routes de l’admin', () => {
+  const base = '/api/admin/ai/summary-profiles';
+  const get = () => request(app).get(base).set(as(adminToken));
+  const post = (b: object) => request(app).post(base).set(as(adminToken)).send(b);
+  const put = (id: string, b: object) => request(app).put(`${base}/${id}`).set(as(adminToken)).send(b);
+  const assign = (b: object) => request(app).put(`${base}/assignments`).set(as(adminToken)).send(b);
+  const del = (id: string) => request(app).delete(`${base}/${id}`).set(as(adminToken));
+
+  it('refuse un non-admin et une demande sans session, sur chaque route', async () => {
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    const calls = (auth: Record<string, string>) => [
+      request(app).get(base).set(auth),
+      request(app).post(base).set(auth).send({ name: 'B', text: 'b' }),
+      request(app).put(`${base}/assignments`).set(auth).send({ userId, profileId: p.id }),
+      request(app).put(`${base}/${p.id}`).set(auth).send({ name: 'C' }),
+      request(app).delete(`${base}/${p.id}`).set(auth),
+    ];
+    for (const res of await Promise.all(calls(as(userToken)))) expect(res.status).toBe(403);
+    for (const res of await Promise.all(calls({}))) expect(res.status).toBe(401);
+    expect((await get()).body).toMatchObject({ profiles: [p], assignments: {} });
+  });
+
+  it('parcours complet : créer, lister, renommer, attribuer, supprimer', async () => {
+    const empty = await get();
+    expect(empty.status).toBe(200);
+    expect(empty.body).toEqual({
+      profiles: [], assignments: {},
+      defaultText: expect.stringContaining('Write the summary in the same language as the article.'),
+      limits: { maxProfiles: 20, maxNameChars: 40, maxTextChars: 2000 },
+    });
+    const created = await post({ name: ' Points clés ', text: ' Résume en français. </style>' });
+    expect(created.status).toBe(201);
+    const id = created.body.profile.id as string;
+    expect(created.body.profile).toEqual({ id, name: 'Points clés', text: 'Résume en français.' });
+    const renamed = await put(id, { name: 'Français' });
+    expect(renamed.body).toEqual({ profile: { id, name: 'Français', text: 'Résume en français.' } });
+    const assigned = await assign({ userId, profileId: id });
+    expect(assigned.body).toEqual({ ok: true, assignments: { [userId]: id } });
+    expect((await get()).body).toMatchObject({ profiles: [{ id, name: 'Français' }], assignments: { [userId]: id } });
+    expect((await request(app).get('/api/ai/config').set(as(userToken))).body.summaryStyleFixed).toBe(true);
+    expect((await del(id)).body).toEqual({ ok: true });
+    expect((await get()).body).toMatchObject({ profiles: [], assignments: {} });
+    expect((await request(app).get('/api/ai/config').set(as(userToken))).body.summaryStyleFixed).toBe(false);
+  });
+
+  it('« assignments » n’est pas lu comme l’identifiant d’une consigne, et null rend la consigne d’origine', async () => {
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    expect((await assign({ userId, profileId: p.id })).status).toBe(200);
+    const back = await assign({ userId, profileId: null });
+    expect(back.status).toBe(200);
+    expect(back.body).toEqual({ ok: true, assignments: {} });
+  });
+
+  it('rend un code par erreur, et n’écrit rien sur un refus', async () => {
+    const p = createSummaryProfile({ name: 'Points', text: 'a' });
+    const before = (await get()).body;
+    const cases: [request.Test, number, string][] = [
+      [post({ name: '', text: 'a' }), 400, 'invalid_name'],
+      [post({ name: 'x'.repeat(41), text: 'a' }), 400, 'invalid_name'],
+      [post({ name: 'points', text: 'a' }), 400, 'duplicate_name'],
+      [post({ name: 'B', text: '<style></style>' }), 400, 'invalid_text'],
+      [post({ name: 'B', text: 'x'.repeat(2001) }), 400, 'invalid_text'],
+      [post({ text: 'a' }), 400, 'invalid_name'],
+      [put(p.id, { name: 42 }), 400, 'invalid_name'],
+      [put(p.id, { text: '' }), 400, 'invalid_text'],
+      [put('zzzzzzzz', { name: 'C' }), 404, 'not_found'],
+      [del('zzzzzzzz'), 404, 'not_found'],
+      [assign({ userId: 999999, profileId: p.id }), 400, 'unknown_user'],
+      [assign({ userId: String(userId), profileId: p.id }), 400, 'unknown_user'],
+      [assign({ userId, profileId: 'zzzzzzzz' }), 400, 'unknown_profile'],
+      [assign({ userId }), 400, 'unknown_profile'],
+    ];
+    for (const [call, status, error] of cases) {
+      const res = await call;
+      expect([res.status, res.body.error]).toEqual([status, error]);
+    }
+    expect((await get()).body).toEqual(before);
+  });
+
+  it('refuse la 21ᵉ consigne', async () => {
+    for (let i = 0; i < 20; i++) createSummaryProfile({ name: `C${i}`, text: 'a' });
+    const res = await post({ name: 'de trop', text: 'a' });
+    expect([res.status, res.body.error]).toEqual([400, 'too_many_profiles']);
+    expect((await get()).body.profiles).toHaveLength(20);
+  });
+
+  it('supprimer un compte retire son attribution du réglage', async () => {
+    const bob = await request(app).post('/api/admin/users').set(as(adminToken))
+      .send({ username: 'bob', password: 'secret123', email: 'bob@example.com', role: 'user' });
+    const bobId = bob.body.user.id as number;
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    assignSummaryProfile(bobId, p.id);
+    assignSummaryProfile(userId, p.id);
+    expect((await request(app).delete(`/api/admin/users/${bobId}`).set(as(adminToken))).status).toBe(200);
+    const raw = JSON.parse(String((db.prepare('SELECT value FROM settings WHERE key = ?').get(SUMMARY_PROFILES_KEY) as { value: string }).value));
+    expect(raw.assignments).toEqual({ [userId]: p.id });
+  });
+});
