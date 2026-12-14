@@ -212,6 +212,64 @@ describe('SummaryInstructions — bloc admin des consignes de résumé', () => {
     await waitFor(() => expect(getAiConfig).toHaveBeenCalled());
   });
 
+  it('deux attributions dont les réponses reviennent dans le désordre gardent chacune leur valeur', async () => {
+    vi.mocked(getAiSummaryProfiles).mockResolvedValue(state({ profiles: [P('a', 'Points clés')] }));
+    const answers: ((v: Record<string, string>) => void)[] = [];
+    vi.mocked(assignAiSummaryProfile).mockImplementation(() => new Promise((r) => { answers.push(r); }));
+    const { findByLabelText, getByLabelText } = render(<SummaryInstructions active />);
+    const root = await findByLabelText('Root') as HTMLSelectElement;
+    const alice = getByLabelText('alice') as HTMLSelectElement;
+    fireEvent.change(root, { target: { value: 'a' } });
+    fireEvent.change(alice, { target: { value: 'a' } });
+    await waitFor(() => expect(answers).toHaveLength(2));
+    // Le serveur a traité Root puis alice ; la réponse d'alice (complète) arrive d'abord.
+    await act(async () => { answers[1]({ 1: 'a', 2: 'a' }); });
+    await act(async () => { answers[0]({ 1: 'a' }); });
+    expect([root.value, alice.value]).toEqual(['a', 'a']);
+  });
+
+  it('l’erreur d’une attribution s’affiche près de la liste des comptes, pas en tête du bloc', async () => {
+    vi.mocked(getAiSummaryProfiles).mockResolvedValue(state({ profiles: [P('a', 'Points clés')] }));
+    vi.mocked(assignAiSummaryProfile).mockRejectedValue(new Error('réseau'));
+    const { findByLabelText, findByRole, getByText } = render(<SummaryInstructions active />);
+    fireEvent.change(await findByLabelText('alice'), { target: { value: 'a' } });
+    const alert = await findByRole('alert');
+    const who = getByText('ai.instructions.whoTitle');
+    expect(who.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('le focus ne tombe jamais sur la page : il revient au bouton d’ajout ou au bouton « Modifier »', async () => {
+    vi.mocked(getAiSummaryProfiles).mockResolvedValue(state({ profiles: [P('a', 'Points clés'), P('b', 'Court')] }));
+    vi.mocked(createAiSummaryProfile).mockResolvedValue(P('n', 'Neuve'));
+    vi.mocked(deleteAiSummaryProfile).mockResolvedValue(undefined);
+    const { findByRole, getByRole, getByLabelText } = render(<SummaryInstructions active />);
+    const add = () => getByRole('button', { name: 'ai.instructions.add' });
+    // Nouvelle consigne puis Annuler : le bouton d'ajout, démonté pendant l'édition, reprend le focus.
+    fireEvent.click(await findByRole('button', { name: 'ai.instructions.add' }));
+    await waitFor(() => expect(document.activeElement).toBe(getByLabelText('ai.instructions.name')));
+    fireEvent.click(getByRole('button', { name: 'ai.instructions.cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(add()));
+    // Nouvelle consigne puis Enregistrer : pareil.
+    fireEvent.click(add());
+    fireEvent.change(getByLabelText('ai.instructions.name'), { target: { value: 'Neuve' } });
+    fireEvent.click(getByRole('button', { name: 'ai.admin.save' }));
+    await waitFor(() => expect(document.activeElement).toBe(add()));
+    // Modifier puis Annuler : le bouton « Modifier » de la ligne est toujours là.
+    const edit = getByRole('button', { name: 'ai.admin.edit — Court' });
+    fireEvent.click(edit);
+    fireEvent.click(getByRole('button', { name: 'ai.instructions.cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+    // Supprimer : la ligne disparaît avec son bouton, le focus va au bouton d'ajout.
+    const del = getByRole('button', { name: 'ai.admin.delete — Court' });
+    del.focus();
+    fireEvent.click(del);
+    const confirm = within(getByRole('dialog')).getByRole('button', { name: 'ai.admin.delete' });
+    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
+    await act(async () => { fireEvent.click(confirm); });
+    await waitFor(() => expect(deleteAiSummaryProfile).toHaveBeenCalledWith('b'));
+    await waitFor(() => expect(document.activeElement).toBe(add()));
+  });
+
   it('marque un compte désactivé', async () => {
     vi.mocked(getAiSummaryProfiles).mockResolvedValue(state({ profiles: [P('a', 'Points clés')] }));
     const { findByLabelText, getAllByText } = render(<SummaryInstructions active />);

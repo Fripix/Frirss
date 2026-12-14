@@ -52,8 +52,16 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   const [toDelete, setToDelete] = useState<AiSummaryProfile | null>(null);
   // Les comptes dont l'attribution est en route : leur liste attend la réponse.
   const [assigning, setAssigning] = useState<ReadonlySet<number>>(new Set());
+  const [assignError, setAssignError] = useState('');
   const nameRef = useRef<HTMLInputElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const addRef = useRef<HTMLButtonElement | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // Où rendre le focus quand ce qui le portait disparaît (éditeur fermé, ligne
+  // supprimée) : sans cela il tombait sur la page, et Échap ne fermait plus
+  // les Préférences. `'add'` : le bouton « Nouvelle consigne », démonté tant
+  // que l'éditeur est ouvert.
+  const focusAfter = useRef<HTMLElement | 'add' | null>(null);
   const reloadConfig = () => { void useAiStore.getState().load(); };
 
   // Dépend de `active` seul : recharger au changement de langue écraserait une saisie.
@@ -69,6 +77,23 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   // L'éditeur qui s'ouvre prend le focus sur son premier champ.
   const editingKey = draft ? draft.id ?? 'new' : null;
   useEffect(() => { if (editingKey) nameRef.current?.focus(); }, [editingKey]);
+
+  // Après chaque rendu : le focus demandé est rendu dès que sa cible existe.
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (!target) return;
+    if (draft) {
+      // Une ligne supprimée pendant qu'un éditeur est ouvert : le focus y retourne.
+      if (target === 'add') { focusAfter.current = null; nameRef.current?.focus(); }
+      return;
+    }
+    focusAfter.current = null;
+    const wanted = target !== 'add' && target.isConnected ? target : addRef.current;
+    const el = wanted && !wanted.hasAttribute('disabled')
+      ? wanted
+      : sectionRef.current?.querySelector<HTMLElement>('button:not(:disabled)');
+    el?.focus();
+  });
 
   const fmt = (n: number) => {
     try { return new Intl.NumberFormat(i18n?.language || undefined).format(n); } catch { return String(n); }
@@ -99,11 +124,11 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
     setDraft(profile ? { id: profile.id, name: profile.name, text: profile.text } : { id: null, name: '', text: data?.defaultText ?? '' });
   }
   function close() {
+    // Le focus revient d'où l'éditeur a été ouvert ; pour une nouvelle
+    // consigne, au bouton d'ajout, qui se remonte à la fermeture.
+    focusAfter.current = openerRef.current ?? 'add';
     setDraft(null);
     setEditorError('');
-    // Le focus revient d'où l'éditeur a été ouvert, si ce bouton existe encore.
-    const opener = openerRef.current;
-    requestAnimationFrame(() => { if (opener?.isConnected) opener.focus(); });
   }
 
   const name = draft?.name.trim() ?? '';
@@ -154,6 +179,8 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
         assignments: Object.fromEntries(Object.entries(d.assignments).filter(([, id]) => id !== profile.id)),
       });
       if (draft?.id === profile.id) setDraft(null);
+      // La confirmation a rendu le focus au bouton « Supprimer » de la ligne, qui disparaît.
+      focusAfter.current = 'add';
       reloadConfig();
     } catch {
       setBlockError(t('ai.instructions.errors.generic'));
@@ -161,15 +188,24 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   }
 
   async function assign(user: User, profileId: string | null) {
-    setBlockError('');
+    setAssignError('');
     setAssigning((s) => new Set(s).add(user.id));
     try {
-      const next = await assignAiSummaryProfile(user.id, profileId);
-      setData((d) => d && { ...d, assignments: next });
+      await assignAiSummaryProfile(user.id, profileId);
+      // Seule la ligne de CE compte change : la réponse porte toute la table
+      // telle que le serveur la voyait alors, et deux réponses revenues dans
+      // le désordre remettaient l'ancienne valeur d'un autre compte.
+      setData((d) => {
+        if (!d) return d;
+        const next = { ...d.assignments };
+        if (profileId === null) delete next[String(user.id)];
+        else next[String(user.id)] = profileId;
+        return { ...d, assignments: next };
+      });
       reloadConfig();
     } catch {
       // La liste n'a pas bougé : elle montre toujours ce que le serveur a gardé.
-      setBlockError(t('ai.instructions.errors.generic'));
+      setAssignError(t('ai.instructions.errors.generic'));
     } finally {
       setAssigning((s) => { const n = new Set(s); n.delete(user.id); return n; });
     }
@@ -180,7 +216,7 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   const deleteCount = toDelete ? usedBy(toDelete.id) : 0;
 
   return (
-    <section className="space-y-3">
+    <section ref={sectionRef} className="space-y-3">
       <BlockTitle>{t('ai.instructions.title')}</BlockTitle>
       <PrefIntro>{t('ai.instructions.intro')}</PrefIntro>
 
@@ -262,7 +298,7 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
       ) : data && (
         <div>
           <button
-            type="button" onClick={(e) => open(null, e.currentTarget)} disabled={atLimit}
+            ref={addRef} type="button" onClick={(e) => open(null, e.currentTarget)} disabled={atLimit}
             aria-describedby={atLimit ? `${uid}-limit` : undefined}
             className="prefs-tap-btn inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 min-h-[32px] text-[13px] font-semibold rounded-md cursor-pointer hover-tint disabled:opacity-40 disabled:cursor-default"
             style={{ border: '1px solid var(--panel-border)', color: 'var(--list-title)' }}
@@ -280,6 +316,9 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
       {profiles.length > 0 && users.length > 0 && (
         <div>
           <PrefGroupTitle>{t('ai.instructions.whoTitle')}</PrefGroupTitle>
+          {/* Ici, pas en tête du bloc : avec beaucoup de consignes et de comptes,
+              l'erreur d'une attribution restait hors de l'écran. */}
+          {assignError && <p role="alert" className="text-[13px] mb-2" style={{ color: 'var(--danger)' }}>{assignError}</p>}
           <ul className="rounded-lg" style={{ border: '1px solid var(--panel-border)' }}>
             {users.map((u, i) => {
               const inactive = u.active === 0 || u.active === false;

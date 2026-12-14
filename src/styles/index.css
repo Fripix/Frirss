@@ -2587,6 +2587,8 @@ summary:focus-visible,
   font-weight: 700;
   line-height: 1.35;
   color: var(--list-title);
+  /* Le titre porte souvent un nom saisi : sans espace, il débordait de la boîte. */
+  overflow-wrap: anywhere;
 }
 .confirm-dialog__message {
   margin: 6px 0 0;

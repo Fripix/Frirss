@@ -58,7 +58,7 @@ export async function summarize(req: SummaryRequest, deps: { call?: typeof callP
       userId: req.userId, resolution: req.resolution, available: req.available, fallback: req.fallback, deadline, now, skipCacheRead: req.regenerate,
       cacheKeyFor: (cand) => aiCacheKey({ articleId: req.articleId, op: 'summary', providerId: cand.provider.id, model: cand.provider.model, ratio, style: style?.hash, contentHash }),
       call: async (cand, timeoutMs) => {
-        const result = await call(cand.provider, cand.key, { system, user: summaryUserMessage(req.title, text), timeoutMs });
+        const result = await call(cand.provider, cand.key, { system, user: summaryUserMessage(req.title, text, !!style), timeoutMs });
         return { ...splitLangLine(result.text), model: result.model };
       },
       onSuccess: async (_cand, r) => ({ text: r.text, lang: r.lang }),

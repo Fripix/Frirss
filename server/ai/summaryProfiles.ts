@@ -146,5 +146,9 @@ export function summaryStyleFor(userId: number): { text: string; hash: string } 
   const profileId = state.assignments[String(userId)];
   const profile = profileId ? state.profiles.find((p) => p.id === profileId) : undefined;
   if (!profile) return null;
-  return { text: profile.text, hash: createHash('sha1').update(profile.text).digest('hex').slice(0, 12) };
+  // Renettoyé ici aussi : un texte écrit à la main dans `settings`, ou venu
+  // d'une sauvegarde retouchée, ne porte jamais de balise jusqu'au modèle.
+  const text = cleanSummaryStyle(profile.text);
+  if (!text) return null;
+  return { text, hash: createHash('sha1').update(text).digest('hex').slice(0, 12) };
 }

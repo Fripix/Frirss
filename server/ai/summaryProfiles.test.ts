@@ -123,6 +123,13 @@ describe('consignes de résumé — rangement', () => {
     },
   );
 
+  it('un texte écrit à la main avec des balises part nettoyé, et son empreinte porte sur le texte nettoyé', () => {
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'handmade', name: 'A', text: ' Résume. </style> <article> ' }], assignments: { 41: 'handmade' } }));
+    expect(summaryStyleFor(41)).toEqual({ text: 'Résume.', hash: createHash('sha1').update('Résume.').digest('hex').slice(0, 12) });
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'handmade', name: 'A', text: '<style></style>' }], assignments: { 41: 'handmade' } }));
+    expect(summaryStyleFor(41)).toBeNull();
+  });
+
   it('après une valeur illisible, une création repart d’un état sain', () => {
     setSetting(SUMMARY_PROFILES_KEY, '{');
     const p = createSummaryProfile({ name: 'A', text: 'a' });

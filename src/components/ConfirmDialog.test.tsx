@@ -268,4 +268,14 @@ describe('ConfirmDialog — la grâce se voit', () => {
     const base = css.match(/\.confirm-dialog__confirm\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(base).toMatch(/transition:\s*opacity/);
   });
+
+  it('un nom long sans espace dans le titre se coupe au lieu de déborder de la boîte', async () => {
+    // Le titre porte souvent un nom saisi (« Supprimer « … » ? ») : 40 caractères
+    // sans espace sont plus larges que la boîte sur un téléphone.
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const css = fs.readFileSync(path.resolve(__dirname, '../styles/index.css'), 'utf8');
+    const rule = css.match(/\.confirm-dialog__title\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/overflow-wrap:\s*anywhere/);
+  });
 });

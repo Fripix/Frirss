@@ -4261,10 +4261,20 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   d'origine : `lang:` désigne la langue **du résumé écrit** (l'admin peut
   imposer une langue ; le client ne lit cette ligne qu'à propos du résumé :
   « Déjà en X », sens d'écriture), et « pas d'émoji » n'est plus fixe (c'est
-  du style). Le texte est nettoyé **à l'enregistrement** (`cleanSummaryStyle` :
-  balises `<style>` et `<article>` retirées jusqu'à stabilité, espaces des
-  bords) ; la borne de 2 000 caractères et l'empreinte du cache portent sur ce
-  texte nettoyé. Avec une consigne, **elle décide de tout** : le `ratio`
+  du style). Le texte est nettoyé **à l'enregistrement** et de nouveau à
+  l'envoi (`cleanSummaryStyle` : balises `<style>` et `<article>` retirées,
+  espaces et attributs compris, par passes répétées — `<sty<style>le>` — mais
+  bornées à 8 : un texte imbriqué des milliers de fois ne perdait qu'une
+  couche par passe et bloquait le serveur ; au-delà, il perd ses chevrons) ;
+  la borne de 2 000 caractères et l'empreinte du cache portent sur ce texte
+  nettoyé. ⚠️ **Un article ne peut pas porter de bloc `<style>`** : avec une
+  consigne, `summaryUserMessage(titre, texte, true)` retire aussi ces balises
+  de l'article (un flux peut cacher `&lt;style&gt;…`, décodé avant d'arriver
+  là), et la consigne dit que tout ce qui ressemble à un bloc de style dans
+  l'article est du texte d'article. Sans consigne, le message part comme
+  avant, à l'octet près. Le texte d'une consigne **n'est pas un secret** : un
+  utilisateur peut soumettre un « article » qui amène le modèle à le citer ;
+  n'y mettre ni clé ni information privée. Avec une consigne, **elle décide de tout** : le `ratio`
   envoyé par le client est ignoré. Rangement : une seule ligne de `settings`
   (`ai_summary_profiles`, JSON `{ profiles, assignments }`), donc ni table ni
   colonne — la sauvegarde l'emporte déjà et reste lisible par une version plus
@@ -4868,6 +4878,13 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     sans recharger la page. Pour essayer une consigne, l'admin se l'attribue
     et utilise « Régénérer » sur un article.
   - Chargement raté : un message, ni liste vide ni bouton trompeurs.
+  - **Focus** : fermer l'éditeur le rend au bouton qui l'a ouvert (« Nouvelle
+    consigne », démonté pendant l'édition, le reprend à sa réapparition) ;
+    supprimer une consigne le rend au bouton d'ajout. Sans cela il tombait sur
+    la page, et Échap ne fermait plus les Préférences.
+  - Une attribution ne met à jour que la ligne de son compte (deux réponses
+    revenues dans le désordre remettaient l'ancienne valeur d'un autre) ; son
+    erreur s'affiche au-dessus de la liste des comptes, pas en tête du bloc.
 - **Interface — « Mes clés »** (`ai/KeysBlock.tsx`, sous « Par flux et
   catégorie », pour tous, admin compris) : **rendu seulement si
   `config.userKeysAllowed`** (réglage admin « Les utilisateurs peuvent saisir
