@@ -1,0 +1,139 @@
+import { createHash } from 'node:crypto';
+import { describe, it, expect, beforeEach } from 'vitest';
+import db, { setSetting } from '../db.js';
+import {
+  SUMMARY_PROFILES_KEY, SUMMARY_PROFILE_LIMITS, SummaryProfileError,
+  readSummaryProfiles, createSummaryProfile, updateSummaryProfile, deleteSummaryProfile,
+  assignSummaryProfile, forgetSummaryProfileOf, summaryStyleFor,
+} from './summaryProfiles.js';
+
+beforeEach(() => {
+  db.prepare('DELETE FROM settings WHERE key = ?').run(SUMMARY_PROFILES_KEY);
+  db.prepare("INSERT OR IGNORE INTO users (id, username, role) VALUES (41, 'profile-user', 'user')").run();
+  db.prepare("INSERT OR IGNORE INTO users (id, username, role) VALUES (42, 'profile-other', 'user')").run();
+  db.prepare('DELETE FROM users WHERE id = 999').run();
+});
+
+/** Le code de l'erreur levée, ou `null` : `toThrow` ne compare pas `code`. */
+function codeOf(fn: () => unknown): string | null {
+  try { fn(); return null; } catch (e) { return e instanceof SummaryProfileError ? e.code : `other:${String(e)}`; }
+}
+
+describe('consignes de résumé — rangement', () => {
+  it('crée puis relit, avec un identifiant court et un texte nettoyé', () => {
+    const p = createSummaryProfile({ name: '  Points clés  ', text: ' a </style> ' });
+    expect(p.id).toMatch(/^[0-9a-f]{8}$/);
+    expect(p).toMatchObject({ name: 'Points clés', text: 'a' });
+    expect(readSummaryProfiles()).toEqual({ profiles: [p], assignments: {} });
+  });
+
+  it('refuse un nom vide, trop long ou qui n’est pas une chaîne', () => {
+    for (const name of ['', '   ', 'x'.repeat(41), 42, null, undefined]) {
+      expect(codeOf(() => createSummaryProfile({ name, text: 'ok' }))).toBe('invalid_name');
+    }
+    expect(codeOf(() => createSummaryProfile({ name: 'x'.repeat(40), text: 'ok' }))).toBeNull();
+    expect(readSummaryProfiles().profiles).toHaveLength(1);
+  });
+
+  it('refuse un texte vide, vide une fois nettoyé, trop long ou qui n’est pas une chaîne', () => {
+    for (const text of ['', '   ', '<style></style>', 'x'.repeat(2001), null, 7]) {
+      expect(codeOf(() => createSummaryProfile({ name: 'N', text }))).toBe('invalid_text');
+    }
+    expect(readSummaryProfiles().profiles).toHaveLength(0);
+    expect(codeOf(() => createSummaryProfile({ name: 'N', text: 'x'.repeat(2000) }))).toBeNull();
+  });
+
+  it('refuse deux consignes du même nom à la casse près, mais laisse une consigne garder le sien', () => {
+    const p = createSummaryProfile({ name: 'Points', text: 'a' });
+    expect(codeOf(() => createSummaryProfile({ name: 'points ', text: 'b' }))).toBe('duplicate_name');
+    expect(codeOf(() => updateSummaryProfile(p.id, { name: 'POINTS', text: 'c' }))).toBeNull();
+    const other = createSummaryProfile({ name: 'Autre', text: 'a' });
+    expect(codeOf(() => updateSummaryProfile(other.id, { name: 'points' }))).toBe('duplicate_name');
+    expect(readSummaryProfiles().profiles.map((x) => x.name)).toEqual(['POINTS', 'Autre']);
+  });
+
+  it(`s’arrête à ${SUMMARY_PROFILE_LIMITS.maxProfiles} consignes, sans rien écrire au refus`, () => {
+    for (let i = 0; i < 20; i++) createSummaryProfile({ name: `C${i}`, text: 'a' });
+    expect(codeOf(() => createSummaryProfile({ name: 'de trop', text: 'a' }))).toBe('too_many_profiles');
+    expect(readSummaryProfiles().profiles).toHaveLength(20);
+  });
+
+  it('met à jour le nom seul ou le texte seul, sans changer l’identifiant', () => {
+    const p = createSummaryProfile({ name: 'A', text: 'un' });
+    expect(updateSummaryProfile(p.id, { name: 'B' })).toEqual({ id: p.id, name: 'B', text: 'un' });
+    expect(updateSummaryProfile(p.id, { text: ' deux <article>' })).toEqual({ id: p.id, name: 'B', text: 'deux' });
+    expect(codeOf(() => updateSummaryProfile('inconnu', { name: 'C' }))).toBe('not_found');
+    expect(codeOf(() => updateSummaryProfile(p.id, { text: '' }))).toBe('invalid_text');
+    expect(readSummaryProfiles().profiles).toEqual([{ id: p.id, name: 'B', text: 'deux' }]);
+  });
+
+  it('attribue une consigne à un compte et rend son texte avec son empreinte', () => {
+    const p = createSummaryProfile({ name: 'A', text: 'Résume en français.' });
+    expect(summaryStyleFor(41)).toBeNull();
+    assignSummaryProfile(41, p.id);
+    expect(summaryStyleFor(41)).toEqual({
+      text: 'Résume en français.',
+      hash: createHash('sha1').update('Résume en français.').digest('hex').slice(0, 12),
+    });
+    expect(summaryStyleFor(42)).toBeNull();
+    expect(readSummaryProfiles().assignments).toEqual({ 41: p.id });
+    assignSummaryProfile(41, null);
+    expect(summaryStyleFor(41)).toBeNull();
+    expect(readSummaryProfiles().assignments).toEqual({});
+  });
+
+  it('refuse un compte ou une consigne inconnus', () => {
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    expect(codeOf(() => assignSummaryProfile(999, p.id))).toBe('unknown_user');
+    expect(codeOf(() => assignSummaryProfile('41', p.id))).toBe('unknown_user');
+    expect(codeOf(() => assignSummaryProfile(41.5, p.id))).toBe('unknown_user');
+    expect(codeOf(() => assignSummaryProfile(41, 'zzzzzzzz'))).toBe('unknown_profile');
+    expect(codeOf(() => assignSummaryProfile(41, 7))).toBe('unknown_profile');
+    expect(codeOf(() => assignSummaryProfile(41, undefined))).toBe('unknown_profile');
+    expect(readSummaryProfiles().assignments).toEqual({});
+  });
+
+  it('supprimer une consigne retire ses attributions', () => {
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    const q = createSummaryProfile({ name: 'B', text: 'b' });
+    assignSummaryProfile(41, p.id);
+    assignSummaryProfile(42, q.id);
+    deleteSummaryProfile(p.id);
+    expect(summaryStyleFor(41)).toBeNull();
+    expect(readSummaryProfiles()).toEqual({ profiles: [q], assignments: { 42: q.id } });
+    expect(codeOf(() => deleteSummaryProfile(p.id))).toBe('not_found');
+  });
+
+  it('oublie l’attribution d’un compte, pas celle des autres', () => {
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    assignSummaryProfile(41, p.id);
+    assignSummaryProfile(42, p.id);
+    forgetSummaryProfileOf(41);
+    expect(readSummaryProfiles().assignments).toEqual({ 42: p.id });
+    forgetSummaryProfileOf(41); // déjà oublié : sans effet, sans erreur
+    expect(readSummaryProfiles().assignments).toEqual({ 42: p.id });
+  });
+
+  it.each(['{', 'null', '[]', '42', '"x"', '{"profiles":"x"}', '{"profiles":[{"id":1}],"assignments":[]}', '{"profiles":[null,{"id":"a","name":"","text":"t"}]}'])(
+    'une valeur illisible (%s) vaut « aucune consigne » et ne lève jamais',
+    (raw) => {
+      setSetting(SUMMARY_PROFILES_KEY, raw);
+      expect(readSummaryProfiles()).toEqual({ profiles: [], assignments: {} });
+      expect(summaryStyleFor(41)).toBeNull();
+    },
+  );
+
+  it('après une valeur illisible, une création repart d’un état sain', () => {
+    setSetting(SUMMARY_PROFILES_KEY, '{');
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    expect(readSummaryProfiles()).toEqual({ profiles: [p], assignments: {} });
+  });
+
+  it('écarte une attribution orpheline écrite à la main', () => {
+    const p = createSummaryProfile({ name: 'A', text: 'a' });
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [p], assignments: { 999: p.id, 41: 'zzzzzzzz', 42: p.id, abc: p.id } }));
+    expect(readSummaryProfiles().assignments).toEqual({ 42: p.id });
+    // `summaryStyleFor` n'est appelé que pour un compte connecté : seule la consigne inconnue compte ici.
+    expect(summaryStyleFor(41)).toBeNull();
+  });
+});

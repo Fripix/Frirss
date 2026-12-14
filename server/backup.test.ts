@@ -4,6 +4,7 @@ import { collectBackup, summarizeBackup, BACKUP_ENV_KEYS, applyBackup } from './
 import { encrypt, decrypt, resetKeyCache } from './crypto.js';
 import { BackupError } from './backupCrypto.js';
 import { randomBytes } from 'crypto';
+import { SUMMARY_PROFILES_KEY, createSummaryProfile, assignSummaryProfile, readSummaryProfiles, summaryStyleFor } from './ai/summaryProfiles.js';
 
 function wipe() {
   db.prepare('DELETE FROM sessions').run();
@@ -156,6 +157,22 @@ describe('applyBackup', () => {
     const after = collectBackup();
     expect(after.ai_providers).toEqual(before.ai_providers);
     expect(after.ai_user_keys).toEqual(before.ai_user_keys);
+  });
+
+  it('emporte et restaure les consignes de résumé et leurs attributions', () => {
+    db.prepare('DELETE FROM settings WHERE key = ?').run(SUMMARY_PROFILES_KEY);
+    const p = createSummaryProfile({ name: 'Points clés', text: 'Résume en français.' });
+    assignSummaryProfile(1, p.id);
+    const before = collectBackup();
+
+    wipe();
+    db.prepare('DELETE FROM settings WHERE key = ?').run(SUMMARY_PROFILES_KEY);
+    expect(readSummaryProfiles().profiles).toHaveLength(0);
+    applyBackup(before);
+
+    expect(readSummaryProfiles()).toEqual({ profiles: [p], assignments: { 1: p.id } });
+    expect(summaryStyleFor(1)?.text).toBe('Résume en français.');
+    db.prepare('DELETE FROM settings WHERE key = ?').run(SUMMARY_PROFILES_KEY);
   });
 
   it('emporte et restaure le jeton Instapaper, chiffré tel quel', () => {
