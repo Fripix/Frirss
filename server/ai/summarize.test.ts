@@ -354,12 +354,12 @@ describe('summarize — consigne attribuée par l’admin (issue #41)', () => {
   const style = { text: 'Résume en français.', hash: 'aaaaaaaaaaaa' };
   const contentHash = (title: string, body: string) => createHash('sha1').update(`${title}\0${body}`).digest('hex').slice(0, 16);
 
-  it('envoie la consigne composée, sans toucher au message utilisateur', async () => {
+  it('envoie la consigne composée et rappelle le style en fin de message', async () => {
     const call = reply();
     await summarize({ ...base, articleId: 's-1', style, available: [A(1, 'A')] }, { call });
     expect(call.mock.calls[0][2].system).toBe(summarySystemWithStyle('Résume en français.'));
     expect(call.mock.calls[0][2].user.startsWith('<article>\nTitle: T\n\nmot mot')).toBe(true);
-    expect(call.mock.calls[0][2].user.endsWith('Summarise the article above.')).toBe(true);
+    expect(call.mock.calls[0][2].user.endsWith('Summarise the article above, in the language and form the style asks for. Begin with the lang line.')).toBe(true);
   });
   it('ignore la longueur demandée : deux longueurs, un seul résumé', async () => {
     const call = reply();

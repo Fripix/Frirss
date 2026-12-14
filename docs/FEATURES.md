@@ -4261,7 +4261,12 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   d'origine : `lang:` désigne la langue **du résumé écrit** (l'admin peut
   imposer une langue ; le client ne lit cette ligne qu'à propos du résumé :
   « Déjà en X », sens d'écriture), et « pas d'émoji » n'est plus fixe (c'est
-  du style). Le texte est nettoyé **à l'enregistrement** et de nouveau à
+  du style). Trois rappels sont là pour les petits modèles locaux (essais du
+  2026-12-14 sur qwen2.5:7b, qui sans eux gardait la langue de l'article et
+  oubliait la ligne `lang:`) : « quand le style nomme une langue, tout le
+  résumé est dans cette langue », la ligne `lang:` répétée après le style, et
+  la fin du message utilisateur (« …in the language and form the style asks
+  for. Begin with the lang line. »). Le texte est nettoyé **à l'enregistrement** et de nouveau à
   l'envoi (`cleanSummaryStyle` : balises `<style>` et `<article>` retirées,
   espaces et attributs compris, par passes répétées — `<sty<style>le>` — mais
   bornées à 8 : un texte imbriqué des milliers de fois ne perdait qu'une
