@@ -339,6 +339,33 @@ export async function updateAiProvider(id: number, input: Partial<AiProviderInpu
 export async function deleteAiProvider(id: number): Promise<void> {
   await backend.delete(`/admin/ai/providers/${id}`);
 }
+// ── Consignes de résumé (admin) ──────────────────────────────────────
+export interface AiSummaryProfile { id: string; name: string; text: string }
+/** `assignments` : identifiant de compte → identifiant de consigne ; un compte absent a la consigne de FriRSS. */
+export interface AiSummaryProfilesAdmin {
+  profiles: AiSummaryProfile[]; assignments: Record<string, string>; defaultText: string;
+  limits: { maxProfiles: number; maxNameChars: number; maxTextChars: number };
+}
+export async function getAiSummaryProfiles(): Promise<AiSummaryProfilesAdmin> {
+  const { data } = await backend.get<AiSummaryProfilesAdmin>('/admin/ai/summary-profiles');
+  return data;
+}
+export async function createAiSummaryProfile(input: { name: string; text: string }): Promise<AiSummaryProfile> {
+  const { data } = await backend.post<{ profile: AiSummaryProfile }>('/admin/ai/summary-profiles', input);
+  return data.profile;
+}
+export async function updateAiSummaryProfile(id: string, input: { name?: string; text?: string }): Promise<AiSummaryProfile> {
+  const { data } = await backend.put<{ profile: AiSummaryProfile }>(`/admin/ai/summary-profiles/${encodeURIComponent(id)}`, input);
+  return data.profile;
+}
+export async function deleteAiSummaryProfile(id: string): Promise<void> {
+  await backend.delete(`/admin/ai/summary-profiles/${encodeURIComponent(id)}`);
+}
+/** `profileId` `null` rend la consigne de FriRSS au compte ; rend les attributions à jour. */
+export async function assignAiSummaryProfile(userId: number, profileId: string | null): Promise<Record<string, string>> {
+  const { data } = await backend.put<{ ok: true; assignments: Record<string, string> }>('/admin/ai/summary-profiles/assignments', { userId, profileId });
+  return data.assignments;
+}
 export async function reorderAiProviders(ids: number[]): Promise<void> {
   await backend.put('/admin/ai/providers/order', { ids });
 }

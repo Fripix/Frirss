@@ -25,6 +25,9 @@ vi.mock('../../hooks/useBreakpoint', () => ({ useBreakpoint: () => 'desktop' }))
 vi.mock('../../api/backend', () => ({
   getAiProviders: vi.fn(), createAiProvider: vi.fn(), updateAiProvider: vi.fn(), deleteAiProvider: vi.fn(),
   reorderAiProviders: vi.fn(), testAiProvider: vi.fn(), updateAiSettings: vi.fn(), getAiConfig: vi.fn(), listAiModels: vi.fn(), setAiUserKey: vi.fn(),
+  // Le bloc « Consignes de résumé » de l'admin : jamais résolu ici, il n'est pas sous test.
+  getAiSummaryProfiles: vi.fn(() => new Promise(() => {})), getAdminUsers: vi.fn(() => new Promise(() => {})),
+  createAiSummaryProfile: vi.fn(), updateAiSummaryProfile: vi.fn(), deleteAiSummaryProfile: vi.fn(), assignAiSummaryProfile: vi.fn(),
 }));
 // Les autres sections ne sont pas sous test.
 vi.mock('./FeedsTab', () => ({ default: () => null }));

@@ -6,11 +6,13 @@ import TranslationBlock from './ai/TranslationBlock';
 import RoutingBlock from './ai/RoutingBlock';
 import KeysBlock from './ai/KeysBlock';
 import AdminProviders from './ai/AdminProviders';
+import SummaryInstructions from './ai/SummaryInstructions';
 
 /**
  * Section « IA » (spec §10, §17.2). Pour l'admin seul, le bloc « Fournisseurs »
  * ouvre la section : sans fournisseur configuré, rien d'autre ne fonctionne, et
- * c'est ce qu'il vient chercher ici. Suivent, pour tous, « Résumés » et
+ * c'est ce qu'il vient chercher ici ; puis « Consignes de résumé », qu'il écrit
+ * et attribue par compte. Suivent, pour tous, « Résumés » et
  * « Traduction » (réglages de chacun), « Par flux et catégorie » et « Mes clés ».
  * Les routes admin ne sont jamais appelées pour un non-admin : elles lui sont fermées.
  */
@@ -25,6 +27,7 @@ export default function AiTab({ active = true }: { active?: boolean }) {
   return (
     <div>
       {isAdmin && <AdminProviders active={active} />}
+      {isAdmin && <SummaryInstructions active={active} />}
       <SummariesBlock showIntro={!isAdmin} />
       <TranslationBlock />
       <RoutingBlock />

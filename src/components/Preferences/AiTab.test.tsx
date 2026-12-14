@@ -12,8 +12,10 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: tMock, i18n: { lan
 vi.mock('../../api/backend', () => ({
   getAiProviders: vi.fn(), createAiProvider: vi.fn(), updateAiProvider: vi.fn(), deleteAiProvider: vi.fn(),
   reorderAiProviders: vi.fn(), testAiProvider: vi.fn(), updateAiSettings: vi.fn(), getAiConfig: vi.fn(), listAiModels: vi.fn(), setAiUserKey: vi.fn(),
+  getAiSummaryProfiles: vi.fn(), createAiSummaryProfile: vi.fn(), updateAiSummaryProfile: vi.fn(), deleteAiSummaryProfile: vi.fn(),
+  assignAiSummaryProfile: vi.fn(), getAdminUsers: vi.fn(),
 }));
-import { getAiProviders, createAiProvider, updateAiProvider, deleteAiProvider, updateAiSettings, testAiProvider, reorderAiProviders, listAiModels, setAiUserKey, getAiConfig } from '../../api/backend';
+import { getAiProviders, createAiProvider, updateAiProvider, deleteAiProvider, updateAiSettings, testAiProvider, reorderAiProviders, listAiModels, setAiUserKey, getAiConfig, getAiSummaryProfiles, getAdminUsers } from '../../api/backend';
 import { useAuthStore } from '../../stores/authStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useAiStore } from '../../stores/aiStore';
@@ -31,6 +33,9 @@ beforeEach(() => {
   // La section recharge la configuration IA à chaque affichage ; en attente par
   // défaut, pour que la configuration posée par chaque test reste celle qu'il voit.
   vi.mocked(getAiConfig).mockReturnValue(new Promise(() => {}));
+  // Le bloc « Consignes de résumé » de l'admin : vide par défaut.
+  vi.mocked(getAiSummaryProfiles).mockResolvedValue({ profiles: [], assignments: {}, defaultText: 'Default.', limits: { maxProfiles: 20, maxNameChars: 40, maxTextChars: 2000 } });
+  vi.mocked(getAdminUsers).mockResolvedValue([]);
 });
 afterEach(cleanup);
 
@@ -65,6 +70,10 @@ describe('AiTab', () => {
     expect(getByText('ai.user.title')).toBeTruthy();
     expect(queryByText('ai.admin.title')).toBeNull();
     expect(getAiProviders).not.toHaveBeenCalled();
+    // Ni le bloc des consignes de résumé ni ses routes, fermées à un non-admin.
+    expect(queryByText('ai.instructions.title')).toBeNull();
+    expect(getAiSummaryProfiles).not.toHaveBeenCalled();
+    expect(getAdminUsers).not.toHaveBeenCalled();
   });
   it('the length slider goes from 5 to 50 by 5, shows the value and writes the store', () => {
     useAuthStore.setState({ backendUser: user });
@@ -113,7 +122,8 @@ describe('AiTab', () => {
     const { findByText, getAllByRole, queryByText } = render(<AiTab active />);
     await findByText('ai.admin.title');
     const titles = getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(titles).toEqual(['ai.admin.title', 'ai.user.title', 'ai.translation.title', 'ai.routing.title', 'ai.keys.title']);
+    expect(titles).toEqual(['ai.admin.title', 'ai.instructions.title', 'ai.user.title', 'ai.translation.title', 'ai.routing.title', 'ai.keys.title']);
+    expect(getAiSummaryProfiles).toHaveBeenCalledTimes(1);
     expect(queryByText('ai.userIntro')).toBeNull();
     useAiStore.setState({ config: null });
   });

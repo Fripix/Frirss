@@ -35,3 +35,13 @@ la release publiée.
 - **L'heure exacte au survol** : sur la souris, survoler l'heure d'une ligne de
   la liste (ou d'une carte) montre la date et l'heure de publication, puis
   celles de réception. Dix langues.
+- **Consignes de résumé** (issue #41) : dans Préférences → IA,
+  l'administrateur peut écrire comment les résumés doivent être rédigés
+  (langue, longueur, forme, ton) et attribuer une consigne à chaque compte.
+  Exemple : « Résume en français : un TL;DR, puis 3 à 5 points clés. » Un
+  compte sans consigne garde les résumés d'avant, et rien n'est refait par la
+  mise à jour. Avec une consigne, le réglage « Longueur du résumé » du compte
+  se grise : la consigne décide. FriRSS garde ses propres règles autour du
+  texte de l'administrateur (une page web peut cacher des phrases adressées à
+  l'IA), et l'écran l'explique. La consigne de traduction ne change pas. Dix
+  langues.

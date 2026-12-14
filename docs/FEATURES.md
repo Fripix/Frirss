@@ -4647,6 +4647,11 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   « 20 % » en français, « 20% » en anglais — via `Intl.NumberFormat`, sans clé
   de traduction) et son aide « Jamais moins de trois phrases » ; pour un
   non-admin, la ligne d'introduction (`ai.userIntro`) y sert de texte d'aide.
+  Quand l'admin a attribué une **consigne de résumé** au compte
+  (`summaryStyleFixed` de `/api/ai/config`), la consigne décide de la
+  longueur : le curseur est désactivé, le pourcentage disparaît et l'aide
+  devient « Fixée par la consigne de l'admin. » (`ai.ratioFixedHint`). La
+  valeur réglée est gardée et reprend si la consigne est retirée.
   Sous le curseur, dans cet ordre : **« Fournisseur préféré »** (`<select>`
   natif ; l'option vide est « Par défaut (X) », X étant ce que la résolution
   prendra vraiment sans préféré : le défaut de l'admin s'il est **disponible
@@ -4831,6 +4836,38 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     « Plafond quotidien par utilisateur ». Interrupteur éteint, la route des
     clés répond `403 user_keys_disabled` et le bloc « Mes clés » disparaît
     chez les utilisateurs.
+- **Interface — « Consignes de résumé »** (`ai/SummaryInstructions.tsx`,
+  admin seul, sous « Fournisseurs » ; issue #41). L'admin y écrit comment les
+  résumés doivent être rédigés, puis choisit qui utilise quelle consigne.
+  - **Liste bordée, une ligne par consigne** : le nom (coupé, entier au
+    survol), « Utilisée par N comptes » ou « Utilisée par aucun compte »,
+    « Modifier » et « Supprimer ». Supprimer se confirme, et la confirmation
+    dit combien de comptes reviennent à la consigne de FriRSS.
+  - **« Nouvelle consigne »** ouvre l'éditeur prérempli avec le texte
+    d'origine (`defaultText`, rendu par le serveur). À 20 consignes, le
+    bouton est désactivé et une ligne dit pourquoi.
+  - **Éditeur** : nom (40 caractères), zone de texte avec compteur
+    (« 1 240 / 2 000 », formaté par la langue ; pas de `maxLength`, un texte
+    collé trop long serait coupé sans rien dire : le compteur passe en rouge
+    et « Enregistrer » attend), « Reprendre le texte d'origine » (ne fait que
+    remplir la zone de texte). Trois aides : ce que l'admin décide (langue,
+    longueur, forme, ton, dans la langue qu'il veut) ; **« Ce que vous ne
+    pouvez pas changer »** — FriRSS garde ses règles autour du texte, parce
+    qu'une page web peut cacher des phrases adressées à l'IA ; et, pour une
+    consigne déjà utilisée, que modifier le texte fait refaire les résumés.
+    Un nom déjà pris est dit en clair ; la saisie reste. Un second clic sur
+    « Enregistrer » ne crée pas une seconde consigne.
+  - **« Qui utilise quelle consigne »** : une ligne par compte (tous, dans
+    l'ordre de l'onglet Administration ; un compte désactivé est marqué), avec
+    une liste déroulante « Consigne de FriRSS » + les consignes. Le choix
+    s'enregistre aussitôt ; s'il échoue, la liste revient à l'ancienne valeur
+    et l'erreur s'affiche. Cette partie n'apparaît qu'avec au moins une
+    consigne.
+  - Après chaque écriture, la configuration IA est rechargée : si l'admin
+    s'est attribué une consigne, son curseur « Longueur du résumé » se grise
+    sans recharger la page. Pour essayer une consigne, l'admin se l'attribue
+    et utilise « Régénérer » sur un article.
+  - Chargement raté : un message, ni liste vide ni bouton trompeurs.
 - **Interface — « Mes clés »** (`ai/KeysBlock.tsx`, sous « Par flux et
   catégorie », pour tous, admin compris) : **rendu seulement si
   `config.userKeysAllowed`** (réglage admin « Les utilisateurs peuvent saisir
