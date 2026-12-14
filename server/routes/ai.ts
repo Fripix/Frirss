@@ -11,6 +11,7 @@ import { translate } from '../ai/translate.js';
 import { isAiLanguage } from '../ai/languages.js';
 import { AiError } from '../ai/errors.js';
 import { DEFAULT_SUMMARY_RATIO } from '../ai/prompts.js';
+import { summaryStyleFor } from '../ai/summaryProfiles.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -41,7 +42,7 @@ function availability(user: { id: number; role: string }) {
 
 router.get('/config', (req, res) => {
   if (!isAiEnabled()) {
-    return res.json({ enabled: false, providers: [], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: null });
+    return res.json({ enabled: false, providers: [], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: null, summaryStyleFixed: false });
   }
   const avail = new Set(availability(req.user).map((a) => a.provider.id));
   const providers = listProviders().map((p) => ({
@@ -52,6 +53,9 @@ router.get('/config', (req, res) => {
   res.json({
     enabled: true, providers, userKeysAllowed: userKeysAllowed(), dailyCap: dailyCap(), usageToday: usageToday(req.user.id),
     defaultProvider: def && providers.some((p) => p.id === def) ? def : null,
+    // L'admin a attribué une consigne de résumé à ce compte : sa « Longueur du
+    // résumé » ne joue plus. Un booléen seulement — ni le nom ni le texte.
+    summaryStyleFixed: summaryStyleFor(req.user.id) !== null,
   });
 });
 
@@ -89,6 +93,8 @@ router.post('/summary', async (req, res) => {
       available: availability(req.user),
       fallback: fallback !== false,
       ratio: asRatio(ratio),
+      // D'après la session, jamais d'après le corps : l'utilisateur n'écrit pas de consigne.
+      style: summaryStyleFor(req.user.id),
       regenerate: regenerate === true,
     });
     res.json(out);

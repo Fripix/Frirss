@@ -3,7 +3,7 @@ import { callProvider } from './providers.js';
 import { AiError } from './errors.js';
 import type { Availability } from './resolve.js';
 import { aiCacheKey, type AiCacheValue } from './store.js';
-import { summarySystem, summaryUserMessage, DEFAULT_SUMMARY_RATIO } from './prompts.js';
+import { summarySystem, summarySystemWithStyle, summaryUserMessage, DEFAULT_SUMMARY_RATIO } from './prompts.js';
 import { splitLangLine } from './lang.js';
 import { htmlToText, countWords } from './text.js';
 import { runWithFallback, SUMMARY_DEADLINE_MS } from './attempt.js';
@@ -22,6 +22,12 @@ export interface SummaryRequest {
   regenerate?: boolean;
   /** Longueur visée en pour cent de l'article ; validée par la route. */
   ratio?: number;
+  /**
+   * La consigne que l'admin a attribuée au compte (`summaryStyleFor`), choisie
+   * par la route d'après la session — jamais par le corps de la demande. Elle
+   * décide de tout : `ratio` ne joue plus.
+   */
+  style?: { text: string; hash: string } | null;
 }
 export interface SummaryResponse {
   text: string; lang: string | null; providerId: number; providerName: string; model: string; fromCache: boolean; fellBackFrom?: string;
@@ -43,14 +49,16 @@ export async function summarize(req: SummaryRequest, deps: { call?: typeof callP
 
   // Le titre fait partie du prompt : deux titres pour un même corps sont deux résumés.
   const ratio = req.ratio ?? DEFAULT_SUMMARY_RATIO;
+  const style = req.style ?? null;
+  const system = style ? summarySystemWithStyle(style.text) : summarySystem(ratio);
   const contentHash = createHash('sha1').update(`${req.title}\0${text}`).digest('hex').slice(0, 16);
 
   const generate = async (): Promise<SummaryResponse> => {
     const out = await runWithFallback({
       userId: req.userId, resolution: req.resolution, available: req.available, fallback: req.fallback, deadline, now, skipCacheRead: req.regenerate,
-      cacheKeyFor: (cand) => aiCacheKey({ articleId: req.articleId, op: 'summary', providerId: cand.provider.id, model: cand.provider.model, ratio, contentHash }),
+      cacheKeyFor: (cand) => aiCacheKey({ articleId: req.articleId, op: 'summary', providerId: cand.provider.id, model: cand.provider.model, ratio, style: style?.hash, contentHash }),
       call: async (cand, timeoutMs) => {
-        const result = await call(cand.provider, cand.key, { system: summarySystem(ratio), user: summaryUserMessage(req.title, text), timeoutMs });
+        const result = await call(cand.provider, cand.key, { system, user: summaryUserMessage(req.title, text), timeoutMs });
         return { ...splitLangLine(result.text), model: result.model };
       },
       onSuccess: async (_cand, r) => ({ text: r.text, lang: r.lang }),
@@ -70,10 +78,11 @@ export async function summarize(req: SummaryRequest, deps: { call?: typeof callP
   };
 
   // Une demande identique à une génération en cours s'y rattache (`inflight.ts`) :
-  // même compte, même contenu, même longueur visée, même routage. Une
-  // régénération n'y passe pas : elle demande un NOUVEL appel.
+  // même compte, même contenu, même longueur visée (ou même consigne de
+  // l'admin), même routage. Une régénération n'y passe pas : elle demande un
+  // NOUVEL appel. Sans consigne, `style` est absent du JSON : clé inchangée.
   if (req.regenerate) return generate();
-  const key = inflightKey(req.userId, 'summary', { articleId: req.articleId, contentHash, ratio, resolution: req.resolution, fallback: req.fallback });
+  const key = inflightKey(req.userId, 'summary', { articleId: req.articleId, contentHash, ratio: style ? undefined : ratio, style: style?.hash, resolution: req.resolution, fallback: req.fallback });
   const { value, shared } = await shareInflight(key, generate);
   return shared ? { ...value, fromCache: true } : value;
 }

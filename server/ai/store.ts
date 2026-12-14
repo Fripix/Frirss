@@ -128,9 +128,13 @@ const AI_CACHE_TTL = 30 * 24 * 3600;
 /**
  * Le modèle fait partie de la clé : changer de modèle ne doit pas resservir le résumé de l'ancien.
  * La longueur visée (`ratio`) aussi : deux réglages sont deux résumés.
+ * Avec une consigne écrite par l'admin (`style`, l'empreinte de son texte —
+ * `summaryProfiles.ts`), c'est elle qui tient cette case : la longueur ne joue
+ * plus, et un texte modifié donne d'autres clés. Sans consigne, la clé est
+ * celle d'avant, à l'octet près : rien de ce qui est en cache n'est refait.
  */
-export function aiCacheKey(p: { articleId: string; op: 'summary' | 'translate'; providerId: number; model: string; lang?: string; ratio?: number; contentHash?: string }): string {
-  const ratio = p.ratio === undefined ? '-' : `r${p.ratio}`;
+export function aiCacheKey(p: { articleId: string; op: 'summary' | 'translate'; providerId: number; model: string; lang?: string; ratio?: number; style?: string; contentHash?: string }): string {
+  const ratio = p.style ? `p${p.style}` : p.ratio === undefined ? '-' : `r${p.ratio}`;
   return `frirss:ai:v${PROMPT_VERSION}:${p.op}:${p.providerId}:${encodeURIComponent(p.model)}:${p.lang ?? '-'}:${ratio}:${p.articleId}:${p.contentHash ?? '-'}`;
 }
 export async function aiCacheGet(key: string): Promise<AiCacheValue | null> {

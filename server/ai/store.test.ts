@@ -112,6 +112,14 @@ describe('cache', () => {
     expect(k1).toContain(':v4:');
     expect(aiCacheKey({ articleId: 'a', op: 'translate', providerId: 1, model: 'm', lang: 'fr', contentHash: 'h' })).toMatch(/^frirss:ai:v4:translate:/);
   });
+  it('la clé sans consigne ne change pas', () => {
+    expect(aiCacheKey({ articleId: 'a', op: 'summary', providerId: 1, model: 'm', ratio: 20, contentHash: 'h' }))
+      .toBe('frirss:ai:v4:summary:1:m:-:r20:a:h');
+  });
+  it('la clé avec consigne porte son empreinte, pas la longueur', () => {
+    expect(aiCacheKey({ articleId: 'a', op: 'summary', providerId: 1, model: 'm', ratio: 35, style: 'abc123abc123', contentHash: 'h' }))
+      .toBe('frirss:ai:v4:summary:1:m:-:pabc123abc123:a:h');
+  });
   it('binds the key to the model', () => {
     const a = aiCacheKey({ articleId: 'a', op: 'summary', providerId: 1, model: 'llama3' });
     const b = aiCacheKey({ articleId: 'a', op: 'summary', providerId: 1, model: 'llama3.1' });

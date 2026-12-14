@@ -1,8 +1,11 @@
 // server/ai/summarize.test.ts
+import { createHash } from 'node:crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import db, { setSetting } from '../db.js';
 import { usageToday, bumpUsage } from './store.js';
 import { summarize, SUMMARY_DEADLINE_MS } from './summarize.js';
+import { aiCacheKey, aiCacheSet } from './store.js';
+import { summarySystem, summarySystemWithStyle } from './prompts.js';
 import { inflightSize } from './inflight.js';
 import { AiError } from './errors.js';
 import type { Availability } from './resolve.js';
@@ -343,5 +346,71 @@ describe('summarize', () => {
       expect(call).toHaveBeenCalledTimes(2);
       expect(r.fromCache).toBe(false);
     });
+  });
+});
+
+describe('summarize — consigne attribuée par l’admin (issue #41)', () => {
+  const reply = (text = 'lang: fr\n\nR.') => vi.fn().mockResolvedValue({ text, model: 'm', inputTokens: 1, outputTokens: 1, durationMs: 1 });
+  const style = { text: 'Résume en français.', hash: 'aaaaaaaaaaaa' };
+  const contentHash = (title: string, body: string) => createHash('sha1').update(`${title}\0${body}`).digest('hex').slice(0, 16);
+
+  it('envoie la consigne composée, sans toucher au message utilisateur', async () => {
+    const call = reply();
+    await summarize({ ...base, articleId: 's-1', style, available: [A(1, 'A')] }, { call });
+    expect(call.mock.calls[0][2].system).toBe(summarySystemWithStyle('Résume en français.'));
+    expect(call.mock.calls[0][2].user.startsWith('<article>\nTitle: T\n\nmot mot')).toBe(true);
+    expect(call.mock.calls[0][2].user.endsWith('Summarise the article above.')).toBe(true);
+  });
+  it('ignore la longueur demandée : deux longueurs, un seul résumé', async () => {
+    const call = reply();
+    await summarize({ ...base, articleId: 's-2', style, ratio: 5, available: [A(1, 'A')] }, { call });
+    const again = await summarize({ ...base, articleId: 's-2', style, ratio: 50, available: [A(1, 'A')] }, { call });
+    expect(again.fromCache).toBe(true);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls[0][2].system).not.toContain('about 5%');
+  });
+  it('deux comptes sur la même consigne partagent le résumé ; deux textes différents, non', async () => {
+    db.prepare("INSERT OR IGNORE INTO users (id, username, role) VALUES (42, 'sum-other', 'user')").run();
+    const call = reply();
+    await summarize({ ...base, articleId: 's-3', style, available: [A(1, 'A')] }, { call });
+    const other = await summarize({ ...base, userId: 42, articleId: 's-3', style, available: [A(1, 'A')] }, { call });
+    expect(other.fromCache).toBe(true);
+    expect(call).toHaveBeenCalledTimes(1);
+    const changed = await summarize({ ...base, articleId: 's-3', style: { text: 'Autre.', hash: 'bbbbbbbbbbbb' }, available: [A(1, 'A')] }, { call });
+    expect(changed.fromCache).toBe(false);
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+  it('sans consigne : la consigne d’origine, et un résumé mis en cache avant la mise à jour est servi', async () => {
+    const text = 'mot '.repeat(60).trim();
+    await aiCacheSet(aiCacheKey({ articleId: 's-4', op: 'summary', providerId: 1, model: 'm', ratio: 20, contentHash: contentHash('T', text) }), { text: 'Ancien résumé.', lang: 'fr' });
+    const call = reply();
+    for (const s of [undefined, null]) {
+      const r = await summarize({ ...base, articleId: 's-4', style: s, available: [A(1, 'A')] }, { call });
+      expect(r).toMatchObject({ text: 'Ancien résumé.', fromCache: true });
+    }
+    expect(call).not.toHaveBeenCalled();
+    await summarize({ ...base, articleId: 's-4b', style: null, available: [A(1, 'A')] }, { call });
+    expect(call.mock.calls[0][2].system).toBe(summarySystem(20));
+  });
+  it('un résumé fait avec une consigne n’est pas servi sans elle, et inversement', async () => {
+    const call = reply();
+    await summarize({ ...base, articleId: 's-5', style, available: [A(1, 'A')] }, { call });
+    const plain = await summarize({ ...base, articleId: 's-5', available: [A(1, 'A')] }, { call });
+    expect(plain.fromCache).toBe(false);
+    const styled = await summarize({ ...base, articleId: 's-5', style, available: [A(1, 'A')] }, { call });
+    expect(styled.fromCache).toBe(true);
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+  it('une demande sans consigne ne se rattache pas à une génération en cours avec consigne', async () => {
+    const pending: ((v: unknown) => void)[] = [];
+    const call = vi.fn().mockImplementation(() => new Promise((r) => { pending.push(r); }));
+    const first = summarize({ ...base, articleId: 's-6', style, available: [A(1, 'A')] }, { call });
+    const second = summarize({ ...base, articleId: 's-6', available: [A(1, 'A')] }, { call });
+    const same = summarize({ ...base, articleId: 's-6', style, available: [A(1, 'A')] }, { call });
+    await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    for (const r of pending) r({ text: 'lang: fr\n\nR.', model: 'm', inputTokens: 1, outputTokens: 1, durationMs: 1 });
+    await Promise.all([first, second, same]);
+    // Trois demandes, deux appels : celle de même consigne s'est rattachée à la première.
+    expect(call).toHaveBeenCalledTimes(2);
   });
 });
