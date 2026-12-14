@@ -108,7 +108,8 @@ describe('releasePage', () => {
       expect(held).toEqual([]);
       expect(out).toEqual([...all].sort(comparePublished));
     }
-  });
+  // 500 jeux : 2 s en local, plus de 5 s sur une machine de CI chargée (échec du 2026-12-14). Le délai par défaut ne suffit pas.
+  }, 30_000);
 });
 
 describe('suite opaque', () => {
