@@ -304,6 +304,8 @@ describe('SummaryInstructions — bloc admin des consignes de résumé', () => {
       const el = (text === long ? await findByText(text, { selector: 'span' }) : getByText(text, { selector: 'span' }));
       expect(el.getAttribute('dir')).toBe('auto');
       expect(el.className).toContain('truncate');
+      // Aligné à gauche même en arabe : sinon le nom part à droite, loin de sa ligne « Utilisée par ».
+      expect(el.className).toContain('text-left');
       expect(el.getAttribute('title')).toBe(text);
     }
     const name = getByText(who);

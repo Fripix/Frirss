@@ -230,7 +230,7 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
               <li key={p.id} className="px-3 py-2.5" style={i === 0 ? undefined : { borderTop: '1px solid var(--panel-border)' }}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <div className="min-w-0 flex-1 basis-40">
-                    <span dir="auto" title={p.name} className="block text-sm font-semibold truncate" style={{ color: 'var(--list-title)' }}>{p.name}</span>
+                    <span dir="auto" title={p.name} className="block text-sm font-semibold truncate text-left" style={{ color: 'var(--list-title)' }}>{p.name}</span>
                     <span className="block text-xs" style={{ color: muted }}>
                       {n === 0 ? t('ai.instructions.usedByNone') : t('ai.instructions.usedBy', { count: n })}
                     </span>
