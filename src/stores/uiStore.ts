@@ -111,6 +111,10 @@ const defaultShortcuts: Shortcuts = {
   summarize: 's',
   translate: 't',
   nextUnreadFeed: 'n',
+  // Discussion #40 : Maj+A (la casse d'une lettre suit la touche Maj, voir
+  // `shortcutKey`). Fait ce que fait le bouton « Tout lu » de la liste,
+  // confirmation comprise ; n'agit que là où ce bouton existe.
+  markAllRead: 'A',
   // Discussion #36. N'agit que si le compte a branché Instapaper (garde dans
   // useKeyboardNav) ; sinon la touche reste au navigateur.
   instapaper: 'i',
@@ -1494,7 +1498,7 @@ export const UI_SYNC_KEYS = [
 // Keys into preferences.shortcuts.* in the locale files
 export const shortcutActions = [
   'nextArticle', 'prevArticle', 'openArticle',
-  'markRead', 'markUnread', 'toggleStar',
+  'markRead', 'markUnread', 'markAllRead', 'toggleStar',
   'openOriginal', 'toggleSidebar', 'search', 'readLater', 'summarize', 'translate',
   'nextUnreadFeed', 'instapaper',
 ];

@@ -19,6 +19,22 @@ const RESERVED_KEYS = new Set([
 
 const FUNCTION_KEY = /^F([1-9]|1[0-2])$/;
 
+/**
+ * La touche d'un événement clavier, telle qu'un raccourci la compare et que
+ * l'éditeur l'enregistre. Pour une lettre, la casse suit la touche Maj et non
+ * le verrouillage des majuscules : verrou allumé, le navigateur envoie « A »
+ * pour un simple `a` — il aurait valu Maj+A (« Tout marquer comme lu »,
+ * discussion #40) et fait taire tous les raccourcis en minuscule.
+ */
+export function shortcutKey(e: { key: string; shiftKey: boolean }): string {
+  const key = e.key;
+  const lower = key.toLowerCase();
+  const upper = key.toUpperCase();
+  // Une seule lettre qui a deux casses d'une lettre chacune (`ß` → « SS » n'en est pas).
+  if (key.length !== 1 || lower === upper || lower.length !== 1 || upper.length !== 1) return key;
+  return e.shiftKey ? upper : lower;
+}
+
 export type ShortcutRefusal = { reason: 'reserved' } | { reason: 'taken'; action: string };
 
 /** Pourquoi `key` ne peut pas devenir le raccourci de `action`, ou `null` s'il le peut. */

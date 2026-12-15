@@ -7,10 +7,13 @@ import { effectiveLayout } from '../lib/effectiveLayout';
 import { useAuthStore } from '../stores/authStore';
 import { openExternal } from '../lib/openExternal';
 import { safeHref } from '../lib/safeHref';
+import { shortcutKey } from '../lib/shortcutKeys';
+import { probeToolbarCommands, runToolbarCommand } from '../lib/toolbarCommands';
 
 // Actions qui ne sont pas idempotentes : les rejouer défait ou multiplie.
 // `nextUnreadFeed` aussi : une touche tenue sauterait de flux en flux.
-const TOGGLE_ACTIONS = ['toggleStar', 'readLater', 'toggleSidebar', 'openOriginal', 'nextUnreadFeed', 'instapaper'];
+// `markAllRead` aussi : une touche tenue rouvrirait la confirmation, ou marquerait flux après flux.
+const TOGGLE_ACTIONS = ['toggleStar', 'readLater', 'toggleSidebar', 'openOriginal', 'nextUnreadFeed', 'instapaper', 'markAllRead'];
 
 export function useKeyboardNav(): void {
   const shortcuts = useUiStore((s) => s.shortcuts);
@@ -92,7 +95,8 @@ export function useKeyboardNav(): void {
       // passer sans `preventDefault`. Seul ⌘K, plus haut, fait exception.
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      const key = e.key;
+      // La casse d'une lettre suit Maj, pas le verrouillage des majuscules.
+      const key = shortcutKey(e);
 
       // Aide-mémoire des raccourcis. Placé avant les raccourcis configurables :
       // `?` n'est pas réassignable, et le laisser en dernier permettrait de le
@@ -154,6 +158,14 @@ export function useKeyboardNav(): void {
         // Issue #35 : le flux suivant qui a des non-lus, sans rien marquer.
         e.preventDefault();
         store.selectNextUnreadFeed();
+      } else if (key === shortcuts.markAllRead
+          && probeToolbarCommands().some((o) => o.command === 'markAllRead')) {
+        // Discussion #40. La liste exécute sa propre commande, celle de son
+        // bouton « Tout lu » : même confirmation, même annulation, même
+        // passage au suivant (issue #35). Là où elle ne l'offre pas (Favoris,
+        // À lire plus tard, pas de liste), la touche reste au navigateur.
+        e.preventDefault();
+        runToolbarCommand('markAllRead');
       } else if (key === shortcuts.search) {
         e.preventDefault();
         // Ask the list to open its search. Focusing the input directly could

@@ -475,6 +475,7 @@
       "summarize": "Artikel samenvatten (AI)",
       "translate": "Artikel vertalen (AI)",
       "nextUnreadFeed": "Volgende feed met ongelezen artikelen",
+      "markAllRead": "Alles als gelezen markeren",
       "instapaper": "Opslaan in Instapaper",
       "unassigned": "Geen toets"
     },

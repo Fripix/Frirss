@@ -485,6 +485,7 @@
       "summarize": "Podsumuj artykuł (AI)",
       "translate": "Przetłumacz artykuł (AI)",
       "nextUnreadFeed": "Następny kanał z nieprzeczytanymi",
+      "markAllRead": "Oznacz wszystko jako przeczytane",
       "instapaper": "Zapisz w Instapaper",
       "unassigned": "Brak klawisza"
     },

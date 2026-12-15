@@ -35,6 +35,13 @@ la release publiée.
 - **L'heure exacte au survol** : sur la souris, survoler l'heure d'une ligne de
   la liste (ou d'une carte) montre la date et l'heure de publication, puis
   celles de réception. Dix langues.
+- **Raccourci « Tout marquer comme lu »** (discussion #40) : Maj+A, réglable
+  dans Préférences → Clavier. Il fait ce que fait le bouton « Tout lu » de la
+  liste : même confirmation si elle est activée, même « Annuler », et passage
+  au flux suivant si l'option « Après Tout marquer comme lu, passer au
+  suivant » est allumée (Lecture → Marquer comme lu). Une touche qui demande
+  Maj s'affiche désormais avec un ⇧, et les raccourcis continuent de marcher
+  avec le verrouillage des majuscules. Dix langues.
 - **Consignes de résumé** (issue #41) : dans Préférences → IA,
   l'administrateur peut écrire comment les résumés doivent être rédigés
   (langue, longueur, forme, ton) et attribuer une consigne à chaque compte.

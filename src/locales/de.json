@@ -475,6 +475,7 @@
       "summarize": "Artikel zusammenfassen (KI)",
       "translate": "Artikel übersetzen (KI)",
       "nextUnreadFeed": "Nächster Feed mit ungelesenen Artikeln",
+      "markAllRead": "Alle als gelesen markieren",
       "instapaper": "Bei Instapaper speichern",
       "unassigned": "Keine Taste"
     },

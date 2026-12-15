@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, act } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 
 const store = vi.hoisted(() => ({
@@ -87,6 +87,63 @@ describe('useKeyboardNav — the browser keeps its keys', () => {
     expect(openExternal).not.toHaveBeenCalled();
     expect(listener).not.toHaveBeenCalled();
     expect(useUiStore.getState().sidebarVisible).toBe(sidebarBefore);
+  });
+
+  describe('Maj+A — tout marquer comme lu (discussion #40)', () => {
+    // La liste offre la commande quand son bouton « Tout lu » a un sens, et
+    // l'exécute avec le gestionnaire de ce bouton (confirmation comprise).
+    let offered = true;
+    const ran = vi.fn();
+    const onProbe = (e: Event) => {
+      if (offered) (e as CustomEvent<{ offers: unknown[] }>).detail.offers.push({ command: 'markAllRead', item: 'markAllRead', label: 'Tout lu' });
+    };
+    const onCommand = (e: Event) => ran((e as CustomEvent<{ command: string }>).detail.command);
+    beforeEach(() => {
+      offered = true;
+      ran.mockClear();
+      window.addEventListener('frirss:toolbar-probe', onProbe);
+      window.addEventListener('frirss:toolbar-command', onCommand);
+    });
+    afterEach(() => {
+      window.removeEventListener('frirss:toolbar-probe', onProbe);
+      window.removeEventListener('frirss:toolbar-command', onCommand);
+    });
+
+    it('lance la commande de la liste, une fois par appui', () => {
+      const e = press({ key: 'A', shiftKey: true });
+      expect(ran.mock.calls).toEqual([['markAllRead']]);
+      expect(e.defaultPrevented).toBe(true);
+      press({ key: 'A', shiftKey: true, repeat: true });
+      expect(ran).toHaveBeenCalledTimes(1);
+    });
+    it('`a` seul ne marque rien, même avec le verrouillage des majuscules', () => {
+      expect(press({ key: 'a' }).defaultPrevented).toBe(false);
+      // Verrou allumé : le navigateur envoie « A » sans Maj.
+      expect(press({ key: 'A' }).defaultPrevented).toBe(false);
+      expect(ran).not.toHaveBeenCalled();
+    });
+    it('là où la liste n’offre pas « Tout lu » (Favoris, À lire plus tard), la touche reste au navigateur', () => {
+      offered = false;
+      const e = press({ key: 'A', shiftKey: true });
+      expect(ran).not.toHaveBeenCalled();
+      expect(e.defaultPrevented).toBe(false);
+    });
+    it('avec ⌘, Ctrl ou Alt, rien ne part', () => {
+      for (const mod of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) press({ key: 'A', shiftKey: true, ...mod });
+      expect(ran).not.toHaveBeenCalled();
+    });
+    it('une touche réglée par l’utilisateur remplace Maj+A', () => {
+      // Dans `act` : le gestionnaire se réabonne avec les nouvelles touches au rendu suivant.
+      act(() => { useUiStore.getState().setShortcut('markAllRead', 'm'); });
+      press({ key: 'A', shiftKey: true });
+      expect(ran).not.toHaveBeenCalled();
+      press({ key: 'm' });
+      expect(ran).toHaveBeenCalledTimes(1);
+    });
+    it('les raccourcis en minuscule marchent encore avec le verrouillage des majuscules', () => {
+      press({ key: 'R' });
+      expect(store.toggleRead).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('n opens the next feed with unread articles, once per press (issue #35)', () => {

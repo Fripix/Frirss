@@ -475,6 +475,7 @@
       "summarize": "Resumir o artigo (IA)",
       "translate": "Traduzir o artigo (IA)",
       "nextUnreadFeed": "Feed seguinte com artigos por ler",
+      "markAllRead": "Marcar tudo como lido",
       "instapaper": "Guardar no Instapaper",
       "unassigned": "Sem tecla"
     },

@@ -1396,6 +1396,24 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   avait déjà mis `t` sur une autre action, cette action-là gagne (sa branche
   passe avant dans `useKeyboardNav.ts`) et l'aide-mémoire liste les deux
   actions sur `t` : en réassigner une.
+- **Tout marquer comme lu** : `markAllRead`, **Maj+A** par défaut (discussion
+  #40 ; la touche de Feedly et d'Inoreader, qu'on ne presse pas par accident).
+  Le raccourci ne recopie rien : il demande à la liste si elle offre « Tout
+  lu » (`probeToolbarCommands`) et lui fait exécuter sa propre commande
+  (`runToolbarCommand('markAllRead')`), celle de son bouton — même
+  confirmation si elle est activée, même bandeau « Annuler », même passage au
+  flux suivant si l'option de l'issue #35 est allumée. Là où la liste ne
+  l'offre pas (Favoris, À lire plus tard, pas de liste montée), la touche
+  reste au navigateur. Sans répétition quand on la tient. Pas dans la barre
+  du bas (pleine) ; listé dans Préférences → Clavier et dans l'aide-mémoire.
+  Un compte qui avait déjà donné Maj+A à une autre action garde son réglage :
+  le nouveau raccourci arrive sans touche (`withDefaultShortcuts`).
+- **Casse d'une lettre** (`shortcutKey`, `src/lib/shortcutKeys.ts`) : au
+  déclenchement comme dans l'éditeur, la casse suit la touche **Maj**, pas le
+  verrouillage des majuscules. Verrou allumé, le navigateur envoie « A » pour
+  un simple `a` : il aurait valu Maj+A, et tous les raccourcis en minuscule
+  se taisaient. Une lettre qui demande Maj s'affiche avec un ⇧ (`keyLabel` :
+  « ⇧A ») ; sans lui, `a` et Maj+A s'affichaient tous deux « A ».
 - **Enregistrer sur Instapaper** : `instapaper`, touche `i` par défaut (discussion #36,
   1.11.1). Même garde que l'IA (ni ⌘I / Ctrl+I, ni Alt, ni touche maintenue),
   et elle n'agit que si le compte a branché son jeton et qu'un article est

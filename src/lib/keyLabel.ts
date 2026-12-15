@@ -31,5 +31,8 @@ const NAMED: Record<string, string> = {
 export function keyLabel(key: string, t: (k: string) => string): string {
   if (SYMBOLS[key]) return SYMBOLS[key];
   if (NAMED[key]) return t(NAMED[key]);
-  return key.toUpperCase();
+  // Une lettre enregistrée en majuscule demande Maj (`shortcutKey`) : sans le
+  // ⇧, `a` et Maj+A s'affichaient tous deux « A » (discussion #40).
+  const needsShift = key.length === 1 && key !== key.toLowerCase();
+  return needsShift ? `⇧${key}` : key.toUpperCase();
 }

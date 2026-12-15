@@ -761,6 +761,20 @@ describe('uiStore — new default shortcuts never steal a key the user already g
     expect(sc.translate).toBe('t');
     expect(sc.markRead).toBe('r');
   });
+
+  it('« Tout marquer comme lu » arrive sur Maj+A, sauf si le compte a déjà donné cette touche (discussion #40)', () => {
+    useUiStore.getState().resetShortcuts();
+    expect((useUiStore.getState().shortcuts as Record<string, string>).markAllRead).toBe('A');
+    // Un compte d'avant, sans conflit : la touche par défaut ; `a` minuscule n'est pas Maj+A.
+    useUiStore.getState().applyServerPrefs({ shortcuts: { markRead: 'a' } });
+    expect((useUiStore.getState().shortcuts as Record<string, string>).markAllRead).toBe('A');
+    // Maj+A déjà pris par une autre action : la nouvelle arrive sans touche.
+    useUiStore.getState().applyServerPrefs({ shortcuts: { toggleStar: 'A' } });
+    const sc = useUiStore.getState().shortcuts as Record<string, string>;
+    expect(sc.toggleStar).toBe('A');
+    expect(sc.markAllRead).toBe('');
+    useUiStore.getState().resetShortcuts();
+  });
 });
 
 describe('uiStore — cartes de la grille (#26)', () => {

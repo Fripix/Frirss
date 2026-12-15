@@ -93,7 +93,7 @@ A note in the interest of honesty: this is a personal project and I'm not a deve
 - **Optional AI summaries and translations** with the provider you choose, a local Ollama or a cloud one. Nothing is sent anywhere by default.
 - **Save to Instapaper** in one click or with <kbd>i</kbd>, with your own token. Off until you connect one.
 - **Three columns, two or a grid**, oldest first or at random, chosen feed by feed.
-- **Keyboard first** — a command palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) and fourteen reassignable shortcuts.
+- **Keyboard first** — a command palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) and fifteen reassignable shortcuts.
 - **Make it yours** — six themes, your own colors, font and thumbnail sizes, a narrower reading column if you want one, your app name and logo.
 - **Tags and sub-tags**, one by one or all your tagged articles in a single list, and categories and feeds organised from the preferences.
 - **Several users, single sign-on (OIDC) and several FreshRSS servers.**

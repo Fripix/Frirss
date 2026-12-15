@@ -4,7 +4,7 @@ import { keyLabel } from '../../lib/keyLabel';
 import { builtInGestures } from '../../lib/builtInGestures';
 import { useUiStore, shortcutActions } from '../../stores/uiStore';
 import ConfirmDialog from '../ConfirmDialog';
-import { shortcutRefusal, type ShortcutRefusal } from '../../lib/shortcutKeys';
+import { shortcutRefusal, type ShortcutRefusal, shortcutKey } from '../../lib/shortcutKeys';
 import { PrefCard, PrefHeading, PrefIntro } from './prefsUi';
 
 /**
@@ -32,7 +32,8 @@ export default function KeyboardTab() {
       e.preventDefault();
       e.stopPropagation();
 
-      const key = e.key;
+      // Comme au déclenchement : la casse d'une lettre suit Maj, pas le verrou des majuscules.
+      const key = shortcutKey(e);
       if (key === 'Escape') {
         setEditing(null);
         setRefusal(null);

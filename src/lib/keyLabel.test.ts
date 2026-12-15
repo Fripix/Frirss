@@ -29,4 +29,14 @@ describe('keyLabel', () => {
   it('met une lettre en capitale', () => {
     expect(keyLabel('b', t)).toBe('B');
   });
+
+  // Discussion #40 : « Tout marquer comme lu » est sur Maj+A. Sans marque, `a`
+  // et Maj+A s'affichaient tous deux « A ».
+  it('marque d’un ⇧ une lettre qui demande Maj, et elle seule', () => {
+    expect(keyLabel('A', t)).toBe('⇧A');
+    expect(keyLabel('É', t)).toBe('⇧É');
+    expect(keyLabel('a', t)).toBe('A');
+    expect(['1', '!', '+', '?'].map((k) => keyLabel(k, t))).toEqual(['1', '!', '+', '?']);
+    expect(keyLabel('', t)).toBe('');
+  });
 });
