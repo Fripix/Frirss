@@ -52,3 +52,12 @@ la release publiée.
   texte de l'administrateur (une page web peut cacher des phrases adressées à
   l'IA), et l'écran l'explique. La consigne de traduction ne change pas. Dix
   langues.
+
+## Corrigé
+
+- **« N nouveaux articles » dans le bon sens** (issue #44) : avec « Anciens
+  d'abord », le bandeau pointait vers le haut et son clic ramenait au début de
+  la liste, alors que les nouveautés sont à la fin. La flèche pointe maintenant
+  vers le bas. Si la liste est chargée jusqu'au bout, le clic les ajoute et y
+  descend ; sinon le bandeau dit qu'elles sont en fin de liste, et le clic le
+  ferme. « Récents d'abord » ne change pas. Dix langues.

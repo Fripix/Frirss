@@ -901,6 +901,8 @@
   "refresh": {
     "newArticles_one": "{{count}} neuer Artikel",
     "newArticles_other": "{{count}} neue Artikel",
+    "newArticlesAtEnd_one": "{{count}} neuer Artikel am Ende der Liste",
+    "newArticlesAtEnd_other": "{{count}} neue Artikel am Ende der Liste",
     "dismissNewArticles": "Verwerfen",
     "upToDate": "Aktuell",
     "inProgress": "Feeds werden abgerufen…",

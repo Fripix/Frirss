@@ -42,6 +42,22 @@ describe('NewArticlesBanner', () => {
     expect(first.textContent).toContain('refresh.newArticles:5');
   });
 
+  // Issue #44 : du plus ancien au plus récent, les nouveautés sont en bas.
+  it('points up by default, down when the new articles are at the end', () => {
+    const { container, rerender } = render(<NewArticlesBanner enabled count={3} onClick={() => {}} onDismiss={() => {}} />);
+    expect(container.textContent).toContain('↑');
+    rerender(<NewArticlesBanner enabled count={3} placement="below" onClick={() => {}} onDismiss={() => {}} />);
+    expect(container.textContent).toContain('↓');
+    expect(container.textContent).not.toContain('↑');
+    expect(container.textContent).toContain('refresh.newArticles:3');
+  });
+
+  it('says they are at the end of the list while that end is not loaded', () => {
+    const { container } = render(<NewArticlesBanner enabled count={3} placement="end" onClick={() => {}} onDismiss={() => {}} />);
+    expect(container.textContent).toContain('↓');
+    expect(container.textContent).toContain('refresh.newArticlesAtEnd:3');
+  });
+
   // M6 (revue finale, hérité de la pastille) : le réglage éteint doit faire
   // disparaître le bandeau ENTIÈREMENT, y compris sa région `aria-live` —
   // sinon un lecteur d'écran continuerait d'entendre un décompte que le

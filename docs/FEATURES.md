@@ -937,10 +937,9 @@ par un lecteur qui lit dans l'ordre de parution.
   `entryDirection()` (`effectiveOrder.ts`, testé) fait la traduction dans
   `ArticleList.tsx`, aux deux appels (menu et boîte de confirmation). Sans
   elle, l'action marquerait l'autre moitié.
-- **Bandeau « N nouveaux articles »** : inchangé. En ordre inverse, les
-  nouveautés arrivent en fin de liste, derrière la pagination ; le clic
-  recharge une première page qui n'a pas bougé. Compteur juste, geste
-  inoffensif, pas de cas particulier.
+- **Bandeau « N nouveaux articles »** : il suit le sens de la liste (issue
+  #44). En ordre inverse, les nouveautés sont en bas : voir « Bandeau
+  « nouveaux articles » », « Du plus ancien au plus récent ».
 - **Non suivis par l'ordre, à dessein** : la recherche (`searchCorpus`, date
   décroissante), la préparation hors-ligne et le worker de cache (Modèle B),
   qui ne connaissent que l'ordre par défaut — un lecteur en ordre inverse ne
@@ -2880,6 +2879,26 @@ mieux qu'avant mais encore trop discrète).
 - **Spec** : `docs/superpowers/specs/2026-09-17-new-articles-pill-design.md`
   (nom d'origine, gardé — le document reste la spec de la fonctionnalité même
   si l'objet visuel a changé depuis)
+- **Du plus ancien au plus récent** (issue #44 ; `newArticlesPlacement`,
+  `src/lib/newArticles.ts`, selon l'ordre de la vue, surcharge du flux
+  comprise). Les nouveautés sont à la FIN : la flèche pointe vers le bas
+  (« ↓ ») et le clic ne recharge ni ne remonte plus la liste — il ramenait le
+  lecteur en haut, où rien n'est nouveau. Deux cas :
+  - **Liste chargée jusqu'au bout** (`below`) : « ↓ N nouveaux articles ». Le
+    clic les ajoute dessous (`feedStore.appendNewArticles`) et la liste
+    descend au premier d'entre eux. Ils sont lus par identifiants
+    (`getStreamIdsSince` au-delà du dernier article affiché, puis
+    `getItemsByIds`) : une liste finie n'a plus de suite, et FreshRSS jette le
+    premier article qui suit une suite refabriquée. 200 au plus par clic, les
+    plus anciens d'abord ; le reste garde son bandeau et son compte. En échec,
+    la liste et le compte restent, et l'erreur se dit.
+  - **Liste pas encore chargée jusqu'au bout** (`end`) : « ↓ N nouveaux
+    articles en fin de liste ». Le clic ferme le bandeau ; les articles
+    viennent en défilant. Tout charger d'un coup ferait une requête par
+    cinquantaine de non-lus, jusqu'à la centaine.
+  - ⚠️ La descente est **d'un bond, jamais animée**, et oublie les lignes
+    « vues » (`seenRef`) : sinon « Marquer lu au défilement » marquerait des
+    articles que personne n'a lus.
 - **Le signal** : à chaque relevé des compteurs, `computeRefreshDelta()`
   compare les compteurs du serveur à ceux du store ; seules les hausses des
   flux de la vue comptent. Au premier relevé, sans compteur connu, rien n'est

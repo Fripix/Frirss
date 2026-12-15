@@ -904,6 +904,8 @@
   "refresh": {
     "newArticles_one": "{{count}} 篇新文章",
     "newArticles_other": "{{count}} 篇新文章",
+    "newArticlesAtEnd_one": "列表末尾有 {{count}} 篇新文章",
+    "newArticlesAtEnd_other": "列表末尾有 {{count}} 篇新文章",
     "dismissNewArticles": "忽略",
     "upToDate": "已是最新",
     "inProgress": "正在刷新订阅源…",

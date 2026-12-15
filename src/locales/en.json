@@ -904,6 +904,8 @@
   "refresh": {
     "newArticles_one": "{{count}} new article",
     "newArticles_other": "{{count}} new articles",
+    "newArticlesAtEnd_one": "{{count}} new article at the end of the list",
+    "newArticlesAtEnd_other": "{{count}} new articles at the end of the list",
     "dismissNewArticles": "Dismiss",
     "upToDate": "Up to date",
     "inProgress": "Refreshing feeds…",

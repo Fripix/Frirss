@@ -904,6 +904,8 @@
   "refresh": {
     "newArticles_one": "{{count}} nouvel article",
     "newArticles_other": "{{count}} nouveaux articles",
+    "newArticlesAtEnd_one": "{{count}} nouvel article en fin de liste",
+    "newArticlesAtEnd_other": "{{count}} nouveaux articles en fin de liste",
     "dismissNewArticles": "Ignorer",
     "upToDate": "À jour",
     "inProgress": "Relève en cours…",

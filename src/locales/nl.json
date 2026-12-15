@@ -901,6 +901,8 @@
   "refresh": {
     "newArticles_one": "{{count}} nieuw artikel",
     "newArticles_other": "{{count}} nieuwe artikelen",
+    "newArticlesAtEnd_one": "{{count}} nieuw artikel onderaan de lijst",
+    "newArticlesAtEnd_other": "{{count}} nieuwe artikelen onderaan de lijst",
     "dismissNewArticles": "Negeren",
     "upToDate": "Bijgewerkt",
     "inProgress": "Feeds worden opgehaald…",

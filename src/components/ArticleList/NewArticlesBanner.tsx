@@ -1,10 +1,13 @@
 import { useTranslation } from 'react-i18next';
+import type { NewArticlesPlacement } from '../../lib/newArticles';
 
 interface NewArticlesBannerProps {
   /** Réglage « Signaler les nouveaux articles » (Préférences → Général). */
   enabled: boolean;
   /** Articles arrivés dans la vue depuis son chargement (`feedStore.newInView`). */
   count: number;
+  /** Où sont les nouveautés (`newArticlesPlacement`) ; en haut par défaut. */
+  placement?: NewArticlesPlacement;
   onClick: () => void;
   /** Ignore le bandeau (`feedStore.dismissNewArticles`) : remet le compte à
    *  zéro sans rien charger. Il réapparaîtra à la prochaine arrivée. */
@@ -12,7 +15,8 @@ interface NewArticlesBannerProps {
 }
 
 /**
- * Bandeau « ↑ N nouveaux articles » (discussion #14).
+ * Bandeau « ↑ N nouveaux articles » (discussion #14), « ↓ » quand les
+ * nouveautés sont en bas (issue #44, voir `newArticlesPlacement`).
  * Spec : docs/superpowers/specs/2026-09-17-new-articles-pill-design.md
  *
  * L'emplacement est `sticky` et de hauteur nulle : il colle en haut de la liste
@@ -38,7 +42,7 @@ interface NewArticlesBannerProps {
  * `newInView` à zéro sans recharger ; le bandeau reviendra à la prochaine
  * arrivée).
  */
-export default function NewArticlesBanner({ enabled, count, onClick, onDismiss }: NewArticlesBannerProps) {
+export default function NewArticlesBanner({ enabled, count, placement = 'above', onClick, onDismiss }: NewArticlesBannerProps) {
   const { t } = useTranslation();
   if (!enabled) return null;
   return (
@@ -46,8 +50,8 @@ export default function NewArticlesBanner({ enabled, count, onClick, onDismiss }
       {count > 0 && (
         <div className="new-articles-banner">
           <button type="button" className="new-articles-banner__load" onClick={onClick}>
-            <span aria-hidden="true">↑</span>
-            <span>{t('refresh.newArticles', { count })}</span>
+            <span aria-hidden="true">{placement === 'above' ? '↑' : '↓'}</span>
+            <span>{placement === 'end' ? t('refresh.newArticlesAtEnd', { count }) : t('refresh.newArticles', { count })}</span>
           </button>
           <button
             type="button"

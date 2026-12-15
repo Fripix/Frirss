@@ -594,6 +594,8 @@ function persistCurrentView(get: () => FeedState): void {
 // qui n'existe plus. Ni le flux ni le filtre n'ont changé, `viewIdentity` ne le
 // voit pas.
 let listGeneration = 0;
+/** Articles ajoutés au plus par clic sur le bandeau, en fin de liste (`appendNewArticles`). */
+const APPEND_NEW_MAX = 200;
 /** Numéro de la dernière demande de page de suite (`loadMore`, R3T3-2). */
 let loadMoreTicket = 0;
 /**
@@ -1121,6 +1123,12 @@ export interface FeedState {
   silentRefresh: () => Promise<void>;
   /** Remet `newInView` à zéro et recharge la liste. */
   loadNewArticles: () => Promise<void>;
+  /**
+   * « Plus anciens d'abord », liste chargée jusqu'au bout : ajoute dessous ce
+   * qui est arrivé depuis (issue #44) et rend l'id du premier ajouté, `null`
+   * si rien n'a été ajouté.
+   */
+  appendNewArticles: () => Promise<string | null>;
   reloadForSort: () => void;
   /** Ignore le bandeau : remet `newInView` à zéro sans rien charger. Il
    *  réapparaîtra à la prochaine arrivée. */
@@ -4141,6 +4149,52 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   loadNewArticles: async () => {
     set({ newInView: 0 });
     await get().loadArticles();
+  },
+
+  appendNewArticles: async () => {
+    const { articles, continuation, selectedFeed, filter, newInView } = get();
+    if (get().searchQuery || get().randomView || continuation !== null || viewOrder(selectedFeed) !== 'oldest') return null;
+    // Le dernier article affiché borne la lecture, par l'ordre de FreshRSS
+    // (l'id d'entrée). Sans lui (liste vide, id illisible), la vue se relit.
+    const usecs = articles.map((a) => entryIdUsec(a.id));
+    if (!usecs.length || usecs.includes(null)) { await get().loadNewArticles(); return null; }
+    const tail = usecs.reduce((max, u) => (BigInt(u!) > max ? BigInt(u!) : max), 0n);
+    const view = viewIdentity(get());
+    const generation = listGeneration;
+    const stale = () => viewIdentity(get()) !== view || generation !== listGeneration || get().randomView || get().continuation !== null;
+    const since = localWrites.mark();
+    set({ newInView: 0 });
+    try {
+      // Par identifiants, et non par une suite : une liste finie n'en a plus, et
+      // FreshRSS jette le premier article qui suit une suite refabriquée.
+      const ids = await getStreamIdsSince(resolveSearchStreamId(selectedFeed, filter, get().subscriptions), {
+        excludeRead: filter === 'unread', cutoffUsec: tail + 1n, max: Infinity,
+      });
+      if (stale()) return null;
+      if (!ids.length) return null;
+      // Du plus ancien au plus récent ; au-delà d'un lot, le reste garde son
+      // bandeau, qui l'ajoutera au clic suivant.
+      const wanted = [...ids].reverse().slice(0, APPEND_NEW_MAX);
+      const items = await getItemsByIds(wanted);
+      if (stale()) return null;
+      const rank = new Map(wanted.map((id, i) => [entryIdUsec(id), i]));
+      const at = (a: Article) => rank.get(entryIdUsec(a.id)) ?? wanted.length;
+      const page = reconcile(items.map(normalizeArticle), filter, since).sort((a, b) => at(a) - at(b));
+      const before = new Set(get().articles.map((a) => a.id));
+      const next = appendPage(get().articles, page);
+      const key = viewKey(selectedFeed, filter);
+      memSet(key, keptList(next, null, false));
+      listPut(key, next, null, undefined, false).catch(() => {});
+      set((s) => ({ articles: next, newInView: s.newInView + ids.length - wanted.length }));
+      warmExtracts(next, viewIdentity(get()));
+      return next.find((a) => !before.has(a.id))?.id ?? null;
+    } catch {
+      if (stale()) return null;
+      // Rien n'est entré : le compte revient, le bandeau reste à portée.
+      set((s) => ({ newInView: s.newInView + newInView }));
+      await pushI18nToast('sidebar.loadError', { tone: 'error' });
+      return null;
+    }
   },
 
   reloadForSort: () => {

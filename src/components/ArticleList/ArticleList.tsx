@@ -41,7 +41,7 @@ import FeedFavicon from '../FeedFavicon';
 import BottomSheet from '../BottomSheet';
 import ArticleContextMenu from './ArticleContextMenu';
 import NewArticlesBanner from './NewArticlesBanner';
-import { newArticlesOffsetStyle } from '../../lib/newArticles';
+import { newArticlesOffsetStyle, newArticlesPlacement } from '../../lib/newArticles';
 import SearchScanBar from './SearchScanBar';
 import SearchBar from './SearchBar';
 import ConfirmDialog from '../ConfirmDialog';
@@ -158,6 +158,7 @@ export default function ArticleList() {
   const serverRefused = useFeedStore((s) => s.serverRefused);
   const loadNewArticles = useFeedStore((s) => s.loadNewArticles);
   const dismissNewArticles = useFeedStore((s) => s.dismissNewArticles);
+  const appendNewArticles = useFeedStore((s) => s.appendNewArticles);
   // Une recherche est en cours : le bandeau de la vue qu'elle recouvre ne doit
   // pas rester visible au-dessus des résultats (Fix 1, revue finale) —
   // `search()` a déjà remis `newInView` à zéro, mais rien ne la remet tant
@@ -608,6 +609,35 @@ export default function ArticleList() {
     if (next !== null) el.scrollTop = next;
   }, [selectedId]);
 
+  // « Plus anciens d'abord », liste finie (issue #44) : les nouveautés viennent
+  // d'être ajoutées dessous, la liste descend à la première. D'un bond, et les
+  // lignes « vues » oubliées : un défilement animé ferait sortir par le haut
+  // des articles que personne n'a lus, et « Marquer lu au défilement » les
+  // marquerait. Avant la peinture, donc avant l'observateur (effet suivant).
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!jumpTo || !el) return;
+    const row = el.querySelector<HTMLElement>(rowSelector(jumpTo));
+    if (!row) return;
+    setJumpTo(null);
+    seenRef.current.clear();
+    el.scrollTop = anchoredScrollTop({
+      scrollTop: el.scrollTop,
+      viewTop: el.getBoundingClientRect().top,
+      rowTop: row.getBoundingClientRect().top,
+      // Une bande de date colle en haut et recouvrirait la ligne.
+      offset: el.querySelector<HTMLElement>('.date-separator')?.offsetHeight ?? 0,
+    });
+  }, [jumpTo, mounted]);
+  const showArrivalsBelow = async () => {
+    const first = await appendNewArticles();
+    if (!first) return;
+    // La ligne doit être montée pour qu'on y descende.
+    raiseRowLimit(useFeedStore.getState().articles.length);
+    setJumpTo(first);
+  };
+
   // Changer de disposition (liste ↔ grille, 2 ↔ 3 colonnes) change toutes les
   // hauteurs : garder le décalage en pixels faisait passer de l'article 47 au
   // 80. L'article du haut est relevé AVANT le rendu de la nouvelle disposition
@@ -1049,6 +1079,7 @@ export default function ArticleList() {
   // `canLoadMore` : cliquer dans cette fenêtre perdrait la course contre
   // `loadArticles` et jetterait le travail du clic).
   const loadMoreBusy = !canLoadMore({ hasContinuation, loadingMore, revalidating });
+  const newPlacement = newArticlesPlacement({ order, randomView, empty: articles.length === 0, hasContinuation });
   const endOfListMarkAll = showEndOfListMarkAll({
     hasContinuation: hasContinuation || hiddenRows > 0,
     loading,
@@ -1473,7 +1504,14 @@ export default function ArticleList() {
         <NewArticlesBanner
           enabled={showNewArticlesPill}
           count={newArticlesBannerCount}
+          placement={newPlacement}
           onClick={() => {
+            if (newPlacement !== 'above') {
+              if (newPlacement === 'below') void showArrivalsBelow();
+              else dismissNewArticles();
+              listRef.current?.focus({ preventScroll: true });
+              return;
+            }
             void loadNewArticles();
             // Le bouton disparaît avec le clic : sans ce focus, le clavier
             // retombe sur `<body>` (M1, revue finale). `preventScroll` — le

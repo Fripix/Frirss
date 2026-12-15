@@ -1,6 +1,7 @@
 import type { Filter } from '../types';
 import { inMainStream } from './mainStream';
 import type { FeedPriority } from '../types';
+import type { ArticleOrder } from './effectiveOrder';
 
 /**
  * Pastille « N nouveaux articles » (discussion #14) : quels flux comptent pour
@@ -60,4 +61,20 @@ export function countNewInView(newByFeed: Record<string, number>, feedIds: reado
  */
 export function newArticlesOffsetStyle(bannerShown: boolean): Record<string, string> {
   return { '--new-articles-offset': bannerShown ? 'var(--new-articles-banner-height)' : '0px' };
+}
+
+/**
+ * Où sont les nouveautés par rapport à la liste affichée (issue #44) :
+ * - `above` : en haut (plus récents d'abord) ; le clic recharge et remonte ;
+ * - `below` : juste sous la liste, chargée jusqu'au bout (plus anciens
+ *   d'abord) ; le clic les ajoute et y descend ;
+ * - `end` : à la fin d'une liste pas encore chargée jusque-là ; défiler y
+ *   mène, le clic ferme le bandeau.
+ * Une liste vide n'a ni haut ni bas : la recharger suffit.
+ */
+export type NewArticlesPlacement = 'above' | 'below' | 'end';
+
+export function newArticlesPlacement(o: { order: ArticleOrder; randomView: boolean; empty: boolean; hasContinuation: boolean }): NewArticlesPlacement {
+  if (o.order !== 'oldest' || o.randomView || o.empty) return 'above';
+  return o.hasContinuation ? 'end' : 'below';
 }
