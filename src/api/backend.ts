@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore';
 import type { AiLanguage } from '../lib/aiLanguages';
 import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS, TIMEOUT_AI_MS, TIMEOUT_BACKUP_MS } from '../lib/requestTimeouts';
+import { stashArticleLink } from '../lib/articleLink';
 import type {
   User,
   ServerConnection,
@@ -115,6 +116,8 @@ export async function getOidcConfig(): Promise<OidcConfig> {
 
 // Full-page redirect to start the SSO flow (not an XHR)
 export function startOidcLogin(): void {
+  // La redirection perd l'adresse : un lien d'article est gardé pour le retour.
+  stashArticleLink(window.location.search);
   window.location.href = '/api/auth/oidc/login';
 }
 

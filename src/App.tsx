@@ -35,7 +35,7 @@ import { statusBarColor } from './lib/statusBarColor';
 import MobileDrawer from './components/MobileDrawer';
 import MobileStack from './components/MobileStack';
 import { useArticleFocusReturn } from './hooks/useArticleFocusReturn';
-import { useArticleLink } from './hooks/useArticleLink';
+import { useArticleLink, markStartupViewReady } from './hooks/useArticleLink';
 import AppMain from './components/AppMain';
 import { writeLocal } from './lib/localStore';
 
@@ -290,6 +290,8 @@ export default function App() {
       } else {
         fs.openHome();
       }
+      // Un lien d'article reçu à l'ouverture peut maintenant s'ouvrir.
+      markStartupViewReady();
     });
     const timers: ReturnType<typeof setTimeout>[] = [];
     // Warm the offline cache (favorites + read-later) in the background,
