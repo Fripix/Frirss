@@ -1050,6 +1050,10 @@ export interface FeedState {
    */
   openFirstUnreadInFocus: () => void;
   selectArticle: (article: Article | null) => void;
+  /** Ouvre l'article de ce numéro FreshRSS (décimal), dans la liste s'il y est,
+   *  sinon demandé au serveur sans toucher à la liste. `abandoned` : le lecteur
+   *  a changé de vue ou d'article pendant l'attente, on ne lui impose rien. */
+  openArticleById: (decimalId: string) => Promise<'opened' | 'notFound' | 'failed' | 'abandoned'>;
   /** Recharge abonnements et compteurs, et compte les arrivées comme
    *  `syncCounts`. `countArrivals: false` : ne rien ajouter à `newInView`
    *  (le rafraîchissement manuel, qui a son propre bandeau). */
@@ -1718,6 +1722,25 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     };
     if (settle()) return;
     const stop = useFeedStore.subscribe(() => { if (settle()) stop(); });
+  },
+
+  openArticleById: async (decimalId) => {
+    const found = get().articles.find((a) => entryIdUsec(a.id) === decimalId);
+    if (found) { get().selectArticle(found); return 'opened'; }
+    const snap = () => { const s = get(); return [s.selectedFeed?.id, s.filter, s.selectedArticle?.id]; };
+    const before = snap();
+    let items: GReaderItem[];
+    try {
+      items = await getItemsByIds([decimalId]);
+    } catch (err) {
+      // Un refus du serveur (hors réseau et 5xx) veut dire : cet article n'existe pas pour nous.
+      if (snap().some((v, i) => v !== before[i])) return 'abandoned';
+      return isNetworkFailure(err) ? 'failed' : 'notFound';
+    }
+    if (snap().some((v, i) => v !== before[i])) return 'abandoned';
+    if (!items.length) return 'notFound';
+    get().selectArticle(normalizeArticle(items[0]));
+    return 'opened';
   },
 
   selectArticle: (article) => {
