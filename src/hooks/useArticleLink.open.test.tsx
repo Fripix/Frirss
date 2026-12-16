@@ -20,6 +20,7 @@ import type { Article, ServerConnection } from '../types';
 
 const LONG = '1765872000123456';
 const art = (id: string) => ({ id, read: true }) as unknown as Article;
+const feed = (id: string) => ({ type: 'feed', id }) as unknown as ReturnType<typeof useFeedStore.getState>['selectedFeed'];
 const srv = (id: number, name?: string) => ({ id, name, url: `https://rss${id}.example` }) as ServerConnection;
 
 type Result = 'opened' | 'notFound' | 'failed' | 'abandoned';
@@ -65,10 +66,12 @@ describe("ouvrir FriRSS avec un lien d'article", () => {
       order.push(`open:${id}@${useAuthStore.getState().activeServerId}`);
       return 'opened' as Result;
     });
+    // Comme le vrai : la vue du serveur quitté est vidée.
     resetAndReload = vi.fn(() => {
       order.push('reset');
+      useFeedStore.setState({ selectedFeed: null, selectedArticle: null, searchQuery: '' });
     });
-    useFeedStore.setState({ selectedArticle: null, openArticleById, resetAndReload });
+    useFeedStore.setState({ selectedArticle: null, selectedFeed: null, searchQuery: '', openArticleById, resetAndReload });
     useAuthStore.setState({
       isAuthenticated: true, activeServerId: '1', servers: [srv(1), srv(2)], switchServer: realSwitchServer,
     });
@@ -137,6 +140,8 @@ describe("ouvrir FriRSS avec un lien d'article", () => {
     setUrl('?server=2&article=' + LONG);
     vi.mocked(getServers).mockResolvedValue([srv(1), srv(2, 'Travail')]);
     const switchServer = vi.spyOn(useAuthStore.getState(), 'switchServer');
+    // La vue de départ avait ouvert un flux : le rechargement le vide, ce n'est pas un geste.
+    useFeedStore.setState({ selectedFeed: feed('feed/1') });
     markStartupViewReady();
     mount();
     await waitFor(() => expect(openArticleById).toHaveBeenCalled());
@@ -146,17 +151,96 @@ describe("ouvrir FriRSS avec un lien d'article", () => {
     expect(order).toEqual(['reset', `open:${LONG}@2`]);
   });
 
-  it("après une bascule, attend encore la vue de départ si elle n'est pas posée", async () => {
+  it('ne bascule de serveur qu’une fois la vue de départ posée', async () => {
     setUrl('?server=2&article=' + LONG);
     vi.mocked(getServers).mockResolvedValue([srv(1), srv(2)]);
+    const switchServer = vi.spyOn(useAuthStore.getState(), 'switchServer');
     mount();
-    await waitFor(() => expect(resetAndReload).toHaveBeenCalled());
     await act(async () => {});
-    expect(openArticleById).not.toHaveBeenCalled();
-    // Sans nom, le message cite l'adresse du serveur.
-    expect(toasts()).toEqual([['toast.serverOpened:https://rss2.example', null]]);
+    expect(getServers).not.toHaveBeenCalled();
+    expect(switchServer).not.toHaveBeenCalled();
     act(() => markStartupViewReady());
     await waitFor(() => expect(order).toEqual(['reset', `open:${LONG}@2`]));
+    // Sans nom, le message cite l'adresse du serveur.
+    expect(toasts()).toEqual([['toast.serverOpened:https://rss2.example', null]]);
+  });
+
+  it.each([
+    ['ouvre un article', () => useFeedStore.setState({ selectedArticle: art('1765872000999999') })],
+    ['ouvre un flux', () => useFeedStore.setState({ selectedFeed: feed('feed/9') })],
+    ['tape une recherche', () => useFeedStore.setState({ searchQuery: 'climat' })],
+  ])('cède la place au lecteur qui %s avant les préférences', async (_, gesture) => {
+    resetArticleLinkForTests();
+    setUrl('?article=' + LONG);
+    markStartupViewReady();
+    mount();
+    await act(async () => {});
+    act(gesture);
+    await waitFor(() => expect(isArticleLinkPending()).toBe(false));
+    act(() => markPrefsApplied());
+    await act(async () => {});
+    expect(openArticleById).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+  });
+
+  it('cède la place au lecteur pendant la liste des serveurs, sans basculer', async () => {
+    setUrl('?server=2&article=' + LONG);
+    let answer!: (s: ServerConnection[]) => void;
+    vi.mocked(getServers).mockImplementation(() => new Promise((r) => { answer = r; }));
+    const switchServer = vi.spyOn(useAuthStore.getState(), 'switchServer');
+    markStartupViewReady();
+    mount();
+    await waitFor(() => expect(getServers).toHaveBeenCalled());
+    act(() => useFeedStore.setState({ selectedArticle: art('1765872000999999') }));
+    await act(async () => answer([srv(1), srv(2)]));
+    expect(switchServer).not.toHaveBeenCalled();
+    expect(openArticleById).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+    expect(isArticleLinkPending()).toBe(false);
+  });
+
+  it('le recalage des préférences (accueil, aléatoire) ne compte pas comme un geste', async () => {
+    resetArticleLinkForTests();
+    setUrl('?article=' + LONG);
+    useFeedStore.setState({ selectedFeed: feed('feed/1') });
+    markStartupViewReady();
+    mount();
+    await act(async () => {});
+    // Ce que font `selectView(null, 'unread')` et `syncRandomView` sur ces champs.
+    act(() => useFeedStore.setState({ selectedFeed: null, selectedArticle: null, filter: 'unread' }));
+    act(() => useFeedStore.setState({ randomView: true }));
+    act(() => markPrefsApplied());
+    await waitFor(() => expect(openArticleById).toHaveBeenCalledWith(LONG));
+  });
+
+  it("à la déconnexion, l'adresse oublie l'article", async () => {
+    mount();
+    act(() => useFeedStore.setState({ selectedArticle: art(LONG) }));
+    expect(location.search).toBe('?server=1&article=' + LONG);
+    act(() => useAuthStore.setState({ isAuthenticated: false }));
+    expect(location.pathname + location.search).toBe('/');
+  });
+
+  it('un lien en attente à la déconnexion est abandonné sans un mot', async () => {
+    setUrl('?article=' + LONG);
+    mount();
+    expect(isArticleLinkPending()).toBe(true);
+    act(() => useAuthStore.setState({ isAuthenticated: false }));
+    expect(location.pathname + location.search).toBe('/');
+    act(() => markStartupViewReady());
+    await act(async () => {});
+    expect(openArticleById).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+    expect(isArticleLinkPending()).toBe(false);
+  });
+
+  it("une erreur imprévue dit « impossible » et règle le lien", async () => {
+    setUrl('?article=' + LONG);
+    openArticleById.mockRejectedValue(new Error('imprévu'));
+    markStartupViewReady();
+    mount();
+    await waitFor(() => expect(toasts()).toEqual([['toast.articleOpenFailed', 'error']]));
+    expect(isArticleLinkPending()).toBe(false);
   });
 
   it('dit « introuvable » pour un serveur inconnu, sans basculer', async () => {
