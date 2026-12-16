@@ -10,8 +10,29 @@ import type { ServerConnection } from '../types';
 // Un lien reçu à l'ouverture ne se lit qu'une fois par chargement de page.
 let linkRead = false;
 let pending = false;
-let startupReady = false;
-let startupWaiters: (() => void)[] = [];
+
+/** Un signal d'App attendu une fois : la suite part dès qu'il est donné. */
+function signal() {
+  let given = false;
+  let waiters: (() => void)[] = [];
+  return {
+    give(): void {
+      given = true;
+      const w = waiters;
+      waiters = [];
+      w.forEach((resolve) => resolve());
+    },
+    wait(): Promise<void> {
+      return given ? Promise.resolve() : new Promise((resolve) => waiters.push(resolve));
+    },
+    reset(): void {
+      given = false;
+      waiters = [];
+    },
+  };
+}
+const startupView = signal();
+const prefsApplied = signal();
 // Bascule de serveur en cours : l'ouverture attend le rendu qui l'applique.
 let serverWaiter: { target: string; resolve: () => void } | null = null;
 
@@ -25,23 +46,25 @@ export function isArticleLinkPending(): boolean {
  * `selectView` refermerait l'article ouvert par le lien.
  */
 export function markStartupViewReady(): void {
-  startupReady = true;
-  const waiters = startupWaiters;
-  startupWaiters = [];
-  waiters.forEach((resolve) => resolve());
+  startupView.give();
+}
+
+/**
+ * Appelé par `App.tsx` une fois les préférences du compte appliquées (ou leur
+ * lecture échouée). Avant, leur `selectView` ou le mode aléatoire feraient
+ * abandonner le lien sans un mot — cas d'un navigateur neuf.
+ */
+export function markPrefsApplied(): void {
+  prefsApplied.give();
 }
 
 /** Tests seulement : remet à zéro la lecture du lien. */
 export function resetArticleLinkForTests(): void {
   linkRead = false;
   pending = false;
-  startupReady = false;
-  startupWaiters = [];
+  startupView.reset();
+  prefsApplied.reset();
   serverWaiter = null;
-}
-
-function startupView(): Promise<void> {
-  return startupReady ? Promise.resolve() : new Promise((resolve) => startupWaiters.push(resolve));
 }
 
 function notFound(): void {
@@ -73,7 +96,7 @@ async function followLink(link: ArticleLink | 'invalid'): Promise<void> {
     useUiStore.getState().pushToast(i18n.t('toast.serverOpened', { name: target.name || target.url }));
     await reloaded;
   }
-  await startupView();
+  await Promise.all([startupView.wait(), prefsApplied.wait()]);
   const result = await useFeedStore.getState().openArticleById(link.article);
   if (result === 'notFound') notFound();
   else if (result === 'failed') openFailed();

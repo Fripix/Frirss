@@ -9,7 +9,9 @@ vi.mock('../i18n', () => ({
 }));
 
 import { getServers } from '../api/backend';
-import { useArticleLink, markStartupViewReady, isArticleLinkPending, resetArticleLinkForTests } from './useArticleLink';
+import {
+  useArticleLink, markStartupViewReady, markPrefsApplied, isArticleLinkPending, resetArticleLinkForTests,
+} from './useArticleLink';
 import { stashArticleLink } from '../lib/articleLink';
 import { useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
@@ -54,6 +56,8 @@ function mount() {
 describe("ouvrir FriRSS avec un lien d'article", () => {
   beforeEach(() => {
     resetArticleLinkForTests();
+    // Les préférences du compte sont déjà là, sauf dans le test qui les attend.
+    markPrefsApplied();
     sessionStorage.clear();
     setUrl('');
     order = [];
@@ -84,6 +88,17 @@ describe("ouvrir FriRSS avec un lien d'article", () => {
     act(() => markStartupViewReady());
     await waitFor(() => expect(openArticleById).toHaveBeenCalledWith(LONG));
     expect(toasts()).toEqual([]);
+  });
+
+  it('attend aussi les préférences du compte, qui peuvent changer la vue', async () => {
+    resetArticleLinkForTests();
+    setUrl('?article=' + LONG);
+    markStartupViewReady();
+    mount();
+    await act(async () => {});
+    expect(openArticleById).not.toHaveBeenCalled();
+    act(() => markPrefsApplied());
+    await waitFor(() => expect(openArticleById).toHaveBeenCalledWith(LONG));
   });
 
   it("garde le lien dans l'adresse tant qu'il est en attente", async () => {

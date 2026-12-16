@@ -35,7 +35,7 @@ import { statusBarColor } from './lib/statusBarColor';
 import MobileDrawer from './components/MobileDrawer';
 import MobileStack from './components/MobileStack';
 import { useArticleFocusReturn } from './hooks/useArticleFocusReturn';
-import { useArticleLink, markStartupViewReady } from './hooks/useArticleLink';
+import { useArticleLink, markStartupViewReady, markPrefsApplied } from './hooks/useArticleLink';
 import AppMain from './components/AppMain';
 import { writeLocal } from './lib/localStore';
 
@@ -338,7 +338,10 @@ export default function App() {
           // d'accueil reste rangée sous l'entrée « Tous les flux » (`homeEntry`).
           fs.selectView(null, useUiStore.getState().unreadOnlyScope === 'all' ? undefined : desired);
         }
-      });
+      })
+        // Toujours, sortie anticipée ou lecture échouée comprises : un lien
+        // d'article attend que la vue ne bouge plus.
+        .finally(markPrefsApplied);
     } else {
       stopSync();
     }
