@@ -21,6 +21,7 @@ vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
 import { useFeedStore } from './feedStore';
 import * as api from '../api/feeds';
+import { useAuthStore } from './authStore';
 
 const DEC = '1765872000123456';
 const LONG = 'tag:google.com,2005:reader/item/0006460d1d494240';
@@ -91,5 +92,27 @@ describe('openArticleById', () => {
     answer([item]);
     expect(await pending).toBe('abandoned');
     expect(useFeedStore.getState().selectedArticle).toBeNull();
+  });
+
+  it('says notFound when the server answers a different article', async () => {
+    vi.mocked(api.getItemsByIds).mockResolvedValue([{ ...item, id: other.id }]);
+    expect(await open()).toBe('notFound');
+    expect(useFeedStore.getState().selectedArticle).toBeNull();
+  });
+
+  describe.each([
+    ['the server changed', () => useAuthStore.setState({ activeServerId: 'autre' } as never)],
+    ['a search was typed', () => useFeedStore.setState({ searchQuery: 'chat' })],
+    ['random mode was toggled', () => useFeedStore.setState({ randomView: true })],
+  ])('abandons when %s meanwhile', (_n, change) => {
+    it('selects nothing', async () => {
+      let answer: (v: GReaderItem[]) => void = () => {};
+      vi.mocked(api.getItemsByIds).mockReturnValue(new Promise((r) => { answer = r; }));
+      const pending = open();
+      change();
+      answer([item]);
+      expect(await pending).toBe('abandoned');
+      expect(useFeedStore.getState().selectedArticle).toBeNull();
+    });
   });
 });

@@ -1727,7 +1727,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   openArticleById: async (decimalId) => {
     const found = get().articles.find((a) => entryIdUsec(a.id) === decimalId);
     if (found) { get().selectArticle(found); return 'opened'; }
-    const snap = () => { const s = get(); return [s.selectedFeed?.id, s.filter, s.selectedArticle?.id]; };
+    const snap = () => { const s = get(); return [useAuthStore.getState().activeServerId, s.selectedFeed?.id, s.filter, s.searchQuery, s.randomView, s.selectedArticle?.id]; };
     const before = snap();
     let items: GReaderItem[];
     try {
@@ -1738,8 +1738,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       return isNetworkFailure(err) ? 'failed' : 'notFound';
     }
     if (snap().some((v, i) => v !== before[i])) return 'abandoned';
-    if (!items.length) return 'notFound';
-    get().selectArticle(normalizeArticle(items[0]));
+    // Seul l'article demandé s'ouvre : une autre réponse du serveur ne compte pas.
+    const wanted = items.find((it) => entryIdUsec(it.id) === decimalId);
+    if (!wanted) return 'notFound';
+    get().selectArticle(normalizeArticle(wanted));
     return 'opened';
   },
 
