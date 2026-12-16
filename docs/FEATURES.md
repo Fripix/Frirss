@@ -889,6 +889,58 @@ filtre Non lus à chaque ouverture.
 - Favoris et À lire plus tard ne sont pas proposés : non demandés, faciles à
   ajouter.
 
+### Adresse d'un article (lien direct)
+L'adresse du navigateur suit l'article ouvert, et une adresse d'article rouvre
+cet article : on peut la copier, la mettre en favori, ou l'ouvrir depuis une
+autre application. Issue #45.
+
+- **Formes écrites** : `/?server=<id>&article=<décimal>` quand le compte a
+  plusieurs serveurs, `/?article=<décimal>` avec un seul, `/` sans article
+  ouvert (ou si son identifiant est illisible).
+- **Formes lues** : l'article en décimal, ou en forme longue Google Reader
+  (contient un `/`, convertie). L'hexadécimal nu est refusé (on ne devine pas
+  sa base), comme un `server` non numérique : message « Article introuvable ».
+- **Bascule de serveur** : si le lien nomme un autre serveur que l'actif,
+  FriRSS liste les serveurs du compte, bascule (`switchServer`) et affiche
+  « Serveur {{name}} ouvert » (`toast.serverOpened`). Serveur inconnu :
+  « Article introuvable ».
+- **Trois messages** : `toast.articleNotFound` (« Article introuvable » : lien
+  invalide, serveur inconnu, article absent ou refusé par FreshRSS),
+  `toast.articleOpenFailed` (« Impossible d'ouvrir l'article » : réseau ou
+  liste des serveurs en échec), `toast.serverOpened`.
+- **Attentes** : le lien ne bouge rien avant la vue de départ
+  (`markStartupViewReady`) ni avant l'application des préférences du compte
+  (`markPrefsApplied`) : sinon leur `selectView` ou le mode aléatoire
+  refermeraient l'article sans un mot (navigateur neuf). Après une bascule, il
+  attend aussi le rendu du nouveau serveur.
+- **Les gestes du lecteur gagnent** : si, pendant l'attente, le lecteur ouvre
+  un article, un flux ou une recherche, le lien cède la place sans message. La
+  remise à zéro d'une bascule et le recalage des préférences n'en sont pas.
+  Un changement de serveur ou de vue pendant la requête rend `'abandoned'`.
+- **Déconnexion** : un lien en attente est abandonné et l'adresse revient à `/`,
+  pour que l'écran de connexion ne garde pas l'article et que le compte suivant
+  ne le rouvre pas.
+- **Connexion OIDC** : la reconnexion quitte la page ; le lien est gardé dans
+  `sessionStorage` (`frirss_pendingArticleLink`, une seule lecture, effacé aussitôt)
+  puis suivi au retour. Rien n'est gardé si le lien est absent ou invalide.
+- **`replaceState` seulement** : l'adresse est réécrite sans jamais ajouter
+  d'entrée d'historique, et `history.state` est conservé (le retour d'Android y
+  lit `frirssDepth`). Les boutons Précédent / Suivant du navigateur ne
+  parcourent donc pas les articles : choix délibéré.
+- **Ce qu'est le nombre** : l'identifiant d'entrée FreshRSS, soit l'instant de
+  réception en microsecondes, propre à chaque serveur. Il disparaît avec
+  l'article quand FreshRSS le purge (le lien donne alors « Article
+  introuvable »).
+- **Ouverture** : un article déjà dans la liste s'ouvre tel quel ; sinon il est
+  demandé au serveur (`getItemsByIds`), et seul l'article demandé s'ouvre.
+- **Limites** : sur iPhone, un lien externe s'ouvre dans Safari, pas dans
+  l'application installée ; pas de bouton « copier le lien » (l'adresse du
+  navigateur suffit) ; hors ligne, seul un article déjà dans la liste en mémoire
+  s'ouvre.
+- **Où** : `src/lib/articleLink.ts` (`parseArticleLink`, `formatArticleLink`,
+  garde OIDC), `src/hooks/useArticleLink.ts`, `openArticleById` dans
+  `src/stores/feedStore.ts`, signaux posés par `App.tsx`.
+
 ### Ordre des articles
 Plus récents d'abord (défaut) ou **plus anciens d'abord**. Réglage global dans
 Préférences → Lecture (synchronisé), surchargeable **par flux** depuis le menu
@@ -10873,6 +10925,10 @@ Trois au maximum ; au-delà, les plus anciens sortent.
   `toast.markQueued` sont, depuis le retrait optimiste de la ligne, le SEUL
   signal qu'une écriture n'est pas passée : les retirer rendrait l'échec
   invisible jusqu'au rechargement (voir « Liste d'articles »).
+- **Trois messages d'un lien d'article** : `toast.articleNotFound`,
+  `toast.articleOpenFailed` et `toast.serverOpened` (voir « Adresse d'un
+  article »). Les deux premiers sont des erreurs ; le troisième informe de la
+  bascule de serveur.
 
 ### Comment « tout marquer comme lu » s'annule
 

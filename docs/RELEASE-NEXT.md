@@ -53,6 +53,13 @@ la release publiée.
   l'IA), et l'écran l'explique. La consigne de traduction ne change pas. Dix
   langues.
 
+- **Une adresse par article** (issue #45) : l'adresse du navigateur suit
+  l'article ouvert. Copiez-la, mettez-la en favori ou envoyez-la : elle rouvre
+  cet article, par exemple `/?article=1766000000000000`. Avec plusieurs serveurs,
+  l'adresse nomme le serveur et FriRSS bascule dessus (« Serveur … ouvert »).
+  Un article introuvable le dit (« Article introuvable »). Les boutons
+  Précédent / Suivant du navigateur ne changent pas. Dix langues.
+
 ## Corrigé
 
 - **Article complet des pages lourdes en scripts** (issue #43) : une page de
