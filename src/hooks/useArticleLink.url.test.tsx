@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { useArticleLink } from './useArticleLink';
+import { renderHook, render, act, cleanup } from '@testing-library/react';
+import { useArticleLink, resetArticleLinkForTests } from './useArticleLink';
+import { useAndroidBack, resetBackLayers } from './useAndroidBack';
 import { useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
 import type { Article } from '../types';
@@ -53,6 +54,48 @@ describe("l'adresse suit l'article ouvert", () => {
     useAuthStore.setState({ isAuthenticated: false });
     useFeedStore.setState({ selectedArticle: art(LONG) });
     renderHook(() => useArticleLink());
+    expect(location.search).toBe('');
+  });
+});
+
+// Android : l'article ouvert a sa propre entrée d'historique (geste « retour »).
+// Fermé dans l'app (bouton, glissé, Échap), `history.go(-1)` ramène sur
+// l'entrée de la liste, que l'adresse avait réécrite à l'ouverture.
+describe("l'adresse après une fermeture dans l'app, sur Android", () => {
+  beforeEach(() => {
+    resetArticleLinkForTests();
+    resetBackLayers();
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14) Chrome');
+    history.replaceState({ frirssDepth: 2 }, '', '/');
+    useFeedStore.setState({ selectedArticle: null });
+    useAuthStore.setState({ isAuthenticated: true, activeServerId: 1, servers: [srv(1)] });
+  });
+  afterEach(() => {
+    cleanup();
+    resetBackLayers();
+    vi.restoreAllMocks();
+  });
+
+  // Comme App : `useAndroidBack` avant `useArticleLink`.
+  function Phone() {
+    const open = useFeedStore((s) => s.selectedArticle !== null);
+    useAndroidBack(
+      { article: open, drawer: false, prefs: false },
+      { article: () => useFeedStore.setState({ selectedArticle: null }), drawer: () => {}, prefs: () => {} },
+    );
+    useArticleLink();
+    return null;
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+
+  it("revient à / et garde la profondeur de l'entrée", async () => {
+    render(<Phone />);
+    await act(async () => { useFeedStore.setState({ selectedArticle: art(LONG) }); await settle(); });
+    expect(location.search).toBe('?article=' + LONG);
+    expect(history.state).toEqual({ frirssDepth: 3 });
+    // Fermé dans l'app : la couche reprend son entrée (`history.go(-1)`).
+    await act(async () => { useFeedStore.setState({ selectedArticle: null }); await settle(); await settle(); });
+    expect(history.state).toEqual({ frirssDepth: 2 });
     expect(location.search).toBe('');
   });
 });

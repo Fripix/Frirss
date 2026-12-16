@@ -7,9 +7,17 @@ import { useUiStore } from '../stores/uiStore';
 import { formatArticleLink, parseArticleLink, takeStashedArticleLink, type ArticleLink } from '../lib/articleLink';
 import type { ServerConnection } from '../types';
 
-// Un lien reçu à l'ouverture ne se lit qu'une fois par chargement de page.
+// Un lien reçu à l'ouverture ne se lit qu'une fois par chargement de page
+// (ou de nouveau après une session expirée, voir la déconnexion).
 let linkRead = false;
 let pending = false;
+// L'adresse du lien en attente (`?server=…&article=…`), et son tour : un lien
+// relu après une session expirée ne doit pas être réglé par le précédent.
+let linkSearch = '';
+let linkRun = 0;
+// Après une session expirée, la lecture refusée des préférences se termine
+// encore (`finally`) : ce signal-là ne vaut pas pour la session suivante.
+let prefsFromNextSession = false;
 
 /** Un signal d'App attendu une fois : la suite part dès qu'il est donné. */
 function signal() {
@@ -60,6 +68,8 @@ export function markStartupViewReady(): void {
  * abandonner le lien sans un mot — cas d'un navigateur neuf.
  */
 export function markPrefsApplied(): void {
+  if (prefsFromNextSession && !useAuthStore.getState().backendToken) return;
+  prefsFromNextSession = false;
   prefsApplied.give();
 }
 
@@ -67,6 +77,8 @@ export function markPrefsApplied(): void {
 export function resetArticleLinkForTests(): void {
   linkRead = false;
   pending = false;
+  linkSearch = '';
+  prefsFromNextSession = false;
   startupView.reset();
   prefsApplied.reset();
   serverWaiter = null;
@@ -124,6 +136,8 @@ async function followLink(link: ArticleLink | 'invalid', until: <T>(p: Promise<T
       const reloaded = new Promise<void>((resolve) => { serverWaiter = { target: link.server!, resolve }; });
       useAuthStore.getState().switchServer({ id: target.id, url: target.url });
       useUiStore.getState().pushToast(i18n.t('toast.serverOpened', { name: target.name || target.url }));
+      // À garder même si le test d'ordre ne voit pas son retrait (ordre des
+      // microtâches de React 19) : sans lui, rien ne garantit cet ordre.
       await until(reloaded);
     }
     await until(prefsApplied.wait());
@@ -134,6 +148,20 @@ async function followLink(link: ArticleLink | 'invalid', until: <T>(p: Promise<T
   const result = await until(useFeedStore.getState().openArticleById(link.article));
   if (result === 'notFound') notFound();
   else if (result === 'failed') openFailed();
+}
+
+/**
+ * Recopie l'article ouvert dans l'adresse, d'après l'état des stores. Rien
+ * tant qu'un lien attend (l'adresse le garde), rien si l'adresse est déjà la
+ * bonne. Remplace l'entrée courante et garde son `history.state`.
+ */
+function syncAddress(): void {
+  const { isAuthenticated, activeServerId, servers } = useAuthStore.getState();
+  if (!isAuthenticated || pending) return;
+  const articleId = useFeedStore.getState().selectedArticle?.id ?? null;
+  const target = formatArticleLink(articleId, activeServerId, servers.length);
+  if (target === location.pathname + location.search) return;
+  history.replaceState(history.state, '', target);
 }
 
 /**
@@ -161,12 +189,15 @@ export function useArticleLink(): void {
     const link = parseArticleLink(location.search) ?? (stashed === null ? null : parseArticleLink(stashed));
     if (link === null) return;
     pending = true;
+    linkSearch = parseArticleLink(location.search) === null ? (stashed ?? '') : location.search;
+    const run = ++linkRun;
     const gaveWay = new Promise<never>((_, reject) => { giveWay = () => reject(new GaveWay()); });
     gaveWay.catch(() => {}); // seulement lu par `until`
     const until = <T,>(p: Promise<T>) => Promise.race([p, gaveWay]);
     void followLink(link, until)
       .catch((err) => { if (!(err instanceof GaveWay)) openFailed(); })
       .finally(() => {
+        if (run !== linkRun) return;
         pending = false;
         giveWay = null;
         serverWaiter = null;
@@ -174,13 +205,29 @@ export function useArticleLink(): void {
       });
   }, [isAuthenticated]);
 
-  // Déconnexion : l'adresse oublie l'article, et un lien en attente aussi.
-  // Sinon l'écran de connexion le garderait, et le compte suivant le rouvrirait.
+  // Déconnexion voulue : l'adresse oublie l'article, et un lien en attente
+  // aussi. Sinon l'écran de connexion le garderait, et le compte suivant le
+  // rouvrirait. Session expirée (premier 401) : le lecteur n'a rien demandé,
+  // l'adresse garde le lien, relu une fois reconnecté.
   const wasAuthenticated = useRef(isAuthenticated);
   useEffect(() => {
     if (wasAuthenticated.current && !isAuthenticated) {
+      const wasPending = pending;
       giveWay?.();
-      if (location.pathname + location.search !== '/') history.replaceState(history.state, '', '/');
+      if (useAuthStore.getState().sessionEnded) {
+        // Un lien gardé (connexion externe) n'était pas dans l'adresse.
+        if (wasPending && location.search !== linkSearch) {
+          history.replaceState(history.state, '', '/' + linkSearch);
+        }
+        linkRead = false;
+        // La nouvelle session attend de nouveau sa vue de départ et ses préférences.
+        startupView.reset();
+        prefsApplied.reset();
+        prefsFromNextSession = true;
+        serverWaiter = null;
+      } else if (location.pathname + location.search !== '/') {
+        history.replaceState(history.state, '', '/');
+      }
     }
     wasAuthenticated.current = isAuthenticated;
   }, [isAuthenticated]);
@@ -193,10 +240,20 @@ export function useArticleLink(): void {
     }
   }, [activeServerId]);
 
+  // Pendant une bascule de serveur demandée par un lien, l'adresse peut
+  // montrer un instant `/?server=<nouveau>&article=<ancien>` : `resetAndReload`
+  // ferme aussitôt l'article et l'adresse suit. Sans conséquence.
+  useEffect(syncAddress, [articleId, activeServerId, serverCount, isAuthenticated, linkSettled]);
+
+  // Android : un article fermé dans l'app (bouton, glissé, Échap) rend son
+  // entrée par `history.go(-1)`, qui ramène sur l'entrée de la liste. Or
+  // l'adresse l'avait réécrite à l'ouverture, et l'article est déjà fermé :
+  // l'effet ci-dessus ne repasse pas. On recale donc l'adresse à chaque
+  // `popstate`, après celui des couches (une microtâche plus tard).
   useEffect(() => {
-    if (!isAuthenticated || isArticleLinkPending()) return;
-    const target = formatArticleLink(articleId, activeServerId, serverCount);
-    if (target === location.pathname + location.search) return;
-    history.replaceState(history.state, '', target);
-  }, [articleId, activeServerId, serverCount, isAuthenticated, linkSettled]);
+    if (!isAuthenticated) return;
+    const onPop = () => queueMicrotask(syncAddress);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [isAuthenticated]);
 }

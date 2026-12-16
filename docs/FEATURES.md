@@ -917,9 +917,14 @@ autre application. Issue #45.
   un article, un flux ou une recherche, le lien cède la place sans message. La
   remise à zéro d'une bascule et le recalage des préférences n'en sont pas.
   Un changement de serveur ou de vue pendant la requête rend `'abandoned'`.
-- **Déconnexion** : un lien en attente est abandonné et l'adresse revient à `/`,
+- **Déconnexion voulue** : un lien en attente est abandonné et l'adresse revient à `/`,
   pour que l'écran de connexion ne garde pas l'article et que le compte suivant
   ne le rouvre pas.
+- **Session expirée** (premier 401, `sessionEnded`) : le lecteur n'a rien
+  demandé, donc l'adresse garde le lien (un lien gardé pour OIDC y est
+  réécrit), et il est relu une fois reconnecté. La nouvelle session attend de
+  nouveau sa vue de départ et ses préférences ; la fin de la lecture refusée
+  des préférences de l'ancienne session ne compte pas.
 - **Connexion OIDC** : la reconnexion quitte la page ; le lien est gardé dans
   `sessionStorage` (`frirss_pendingArticleLink`, une seule lecture, effacé aussitôt)
   puis suivi au retour. Rien n'est gardé si le lien est absent ou invalide.
@@ -927,6 +932,11 @@ autre application. Issue #45.
   d'entrée d'historique, et `history.state` est conservé (le retour d'Android y
   lit `frirssDepth`). Les boutons Précédent / Suivant du navigateur ne
   parcourent donc pas les articles : choix délibéré.
+- **Recalage au `popstate`** : sur Android, l'article ouvert a sa propre entrée
+  d'historique, qui hérite de l'adresse de l'article. Fermé dans l'app (bouton,
+  glissé, Échap), `history.go(-1)` ramène sur l'entrée de la liste, réécrite à
+  l'ouverture : à chaque `popstate`, l'adresse est recalée sur l'état des
+  stores (une microtâche après le `popstate` des couches).
 - **Ce qu'est le nombre** : l'identifiant d'entrée FreshRSS, soit l'instant de
   réception en microsecondes, propre à chaque serveur. Il disparaît avec
   l'article quand FreshRSS le purge (le lien donne alors « Article

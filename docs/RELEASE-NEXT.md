@@ -54,8 +54,10 @@ la release publiée.
   langues.
 
 - **Une adresse par article** (issue #45) : l'adresse du navigateur suit
-  l'article ouvert. Copiez-la, mettez-la en favori ou envoyez-la : elle rouvre
-  cet article, par exemple `/?article=1766000000000000`. Avec plusieurs serveurs,
+  l'article ouvert. Mettez-la en favori ou ouvrez-la depuis une autre
+  application : elle rouvre cet article, par exemple
+  `/?article=1766000000000000`. Ce n'est pas un partage : le lien n'ouvre
+  l'article que pour vous, connecté à votre FriRSS. Avec plusieurs serveurs,
   l'adresse nomme le serveur et FriRSS bascule dessus (« Serveur … ouvert »).
   Un article introuvable le dit (« Article introuvable »). Les boutons
   Précédent / Suivant du navigateur ne changent pas. Dix langues.

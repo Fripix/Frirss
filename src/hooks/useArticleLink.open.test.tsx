@@ -74,6 +74,7 @@ describe("ouvrir FriRSS avec un lien d'article", () => {
     useFeedStore.setState({ selectedArticle: null, selectedFeed: null, searchQuery: '', openArticleById, resetAndReload });
     useAuthStore.setState({
       isAuthenticated: true, activeServerId: '1', servers: [srv(1), srv(2)], switchServer: realSwitchServer,
+      sessionEnded: false, backendToken: 'jeton',
     });
     useUiStore.setState({ toasts: [] });
     vi.mocked(getServers).mockReset();
@@ -232,6 +233,39 @@ describe("ouvrir FriRSS avec un lien d'article", () => {
     expect(openArticleById).not.toHaveBeenCalled();
     expect(toasts()).toEqual([]);
     expect(isArticleLinkPending()).toBe(false);
+  });
+
+  it("session expirée : le lien reste dans l'adresse et s'ouvre après la reconnexion", async () => {
+    setUrl('?article=' + LONG);
+    mount();
+    expect(isArticleLinkPending()).toBe(true);
+    // Premier 401 : `logoutBackend('session_ended')`.
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: true, backendToken: null }));
+    expect(location.search).toBe('?article=' + LONG);
+    // La lecture des préférences, refusée, se termine quand même (`finally`).
+    act(() => markPrefsApplied());
+    await act(async () => {});
+    expect(isArticleLinkPending()).toBe(false);
+    expect(toasts()).toEqual([]);
+    // Reconnecté : le lien attend de nouveau la vue de départ et les préférences.
+    act(() => useAuthStore.setState({ isAuthenticated: true, sessionEnded: false, backendToken: 'neuf' }));
+    expect(isArticleLinkPending()).toBe(true);
+    act(() => markStartupViewReady());
+    await act(async () => {});
+    expect(openArticleById).not.toHaveBeenCalled();
+    act(() => markPrefsApplied());
+    await waitFor(() => expect(openArticleById).toHaveBeenCalledWith(LONG));
+    expect(openArticleById).toHaveBeenCalledTimes(1);
+    expect(toasts()).toEqual([]);
+  });
+
+  it("session expirée : un lien gardé (connexion externe) revient dans l'adresse", async () => {
+    stashArticleLink('?article=' + LONG);
+    mount();
+    expect(isArticleLinkPending()).toBe(true);
+    expect(location.search).toBe('');
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: true, backendToken: null }));
+    expect(location.search).toBe('?article=' + LONG);
   });
 
   it("une erreur imprévue dit « impossible » et règle le lien", async () => {
