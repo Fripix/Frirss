@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { assertTargetSafe, fetchUpstream, finishError, proxyRateLimiter, UnresolvedTargetError } from './proxy.js';
 import { cacheEnabled, cacheGet, cacheSet, extractKey } from '../cache.js';
 import { decodeBody } from '../charset.js';
+import { ScriptStripper } from '../stripScripts.js';
 import { extractInWorker, ExtractorBusyError, ExtractTimeoutError, ExtractWorkerCrashedError, PageTooComplexError, withExtractSlot } from '../extract.js';
 
 const router = Router();
@@ -39,8 +40,21 @@ function loggableTarget(url: string): string {
  * qui coûte, pas sa taille (23 Ko de `<div>` imbriqués coûtaient 17,8 s, M-01).
  * La durée est bornée par le refus rapide et le délai du worker
  * (`server/extract.ts`), et l'analyse ne tourne plus sur la boucle principale.
+ *
+ * Depuis la 1.11.5 (#43), le plafond porte sur la page SANS ses scripts quand
+ * elle le dépasse : des articles ordinaires pèsent 2,1 Mo dont ~96 % de
+ * scripts. Une page sous le plafond passe telle quelle. Voir
+ * `server/stripScripts.ts` et `MAX_DOWNLOAD_BYTES`.
  */
 const MAX_HTML_BYTES = 2_000_000;
+
+/**
+ * Téléchargement maximal d'une page dont on retire les scripts. Seul ce qui
+ * reste (2 Mo au plus) est gardé en mémoire ; ce plafond borne le temps passé
+ * à lire et à trier. Une page Next.js gonflée de 8,8 Mo se lisait en 15 ms
+ * d'analyse une fois les scripts retirés (mesuré sur le Mac, 12.2026).
+ */
+const MAX_DOWNLOAD_BYTES = 10_000_000;
 
 /**
  * Temps maximal passé à lire le corps, en-têtes déjà reçus.
@@ -94,7 +108,9 @@ function abortError(): Error {
  * Exportée pour être testable avec des bornes minuscules — les vraies valeurs
  * rendraient le test du délai insupportablement lent.
  */
-export async function readBoundedText(resp: Response, maxBytes: number, timeoutMs: number): Promise<string> {
+export async function readBoundedText(
+  resp: Response, maxBytes: number, timeoutMs: number, maxDownloadBytes = maxBytes,
+): Promise<string> {
   const contentType = resp.headers?.get('content-type') ?? undefined;
   // Réponse sans flux (204, ou un double de test minimal) : rien à borner.
   if (!resp.body) return decodeBody(new Uint8Array(await resp.arrayBuffer()), contentType);
@@ -108,17 +124,28 @@ export async function readBoundedText(resp: Response, maxBytes: number, timeoutM
 
   try {
     let total = 0;
-    const chunks: Uint8Array[] = [];
+    let chunks: Uint8Array[] = [];
+    // Passé `maxBytes`, la suite est triée au fil de l'eau : seuls les octets
+    // hors script sont gardés, et c'est sur eux que porte le plafond.
+    let stripper: ScriptStripper | null = null;
+    const tooLarge = async () => {
+      await reader.cancel().catch(() => {});
+      return new BodyTooLargeError();
+    };
     try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel().catch(() => {});
-          throw new BodyTooLargeError();
+        if (total > maxDownloadBytes) throw await tooLarge();
+        if (!stripper && total > maxBytes) {
+          stripper = new ScriptStripper();
+          for (const chunk of chunks) stripper.push(chunk);
+          chunks = [];
         }
-        chunks.push(value);
+        if (!stripper) { chunks.push(value); continue; }
+        stripper.push(value);
+        if (stripper.overflowed || stripper.keptBytes > maxBytes) throw await tooLarge();
       }
     } catch (err) {
       // L'annulation par le minuteur termine la lecture en cours — selon
@@ -132,7 +159,10 @@ export async function readBoundedText(resp: Response, maxBytes: number, timeoutM
     // Décodage APRÈS la lecture bornée : le plafond porte sur des octets, et le
     // jeu de caractères (en-tête, sinon <meta> du début du corps) n'est connu
     // qu'une fois ceux-ci en main. Voir `server/charset.ts`.
-    return decodeBody(Buffer.concat(chunks), contentType);
+    if (!stripper) return decodeBody(Buffer.concat(chunks), contentType);
+    const kept = stripper.finish();
+    if (stripper.keptBytes > maxBytes) throw new BodyTooLargeError();
+    return decodeBody(kept, contentType);
   } finally {
     clearTimeout(timer);
   }
@@ -251,7 +281,7 @@ async function produce(url: string, key: string | null): Promise<Outcome> {
       upstream.body?.cancel().catch(() => {});
       return json(415, { error: 'Unsupported content type' });
     }
-    html = await readBoundedText(upstream, MAX_HTML_BYTES, BODY_TIMEOUT_MS);
+    html = await readBoundedText(upstream, MAX_HTML_BYTES, BODY_TIMEOUT_MS, MAX_DOWNLOAD_BYTES);
     // Sans type, seul ce qui ressemble à du HTML est une page : un binaire
     // (zip, gz…) donnait un « article » de bruit, mis en cache pour toute
     // l'instance, et un texte brut faisait lever l'analyseur.

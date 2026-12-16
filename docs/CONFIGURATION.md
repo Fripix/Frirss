@@ -57,8 +57,11 @@ Rarely needed: the defaults suit a home instance.
 > reach the site. When the server did get the page and turned it down (nothing
 > readable, a page too complex to parse, an analysis past its time limit, a
 > full queue, a refusal from the site), the browser does not parse it again:
-> it would pay the same cost on the phone. Neither side goes past 2 MB of HTML,
-> and an address that is not a page (a video, a PDF) is never extracted. With
+> it would pay the same cost on the phone. Neither side parses more than 2 MB
+> of HTML. When a page is larger, the server drops its scripts as it downloads
+> it (up to 10 MB) and keeps the page if what is left fits in 2 MB: many news
+> sites send pages that are mostly scripts around a short article. An address
+> that is not a page (a video, a PDF) is never extracted. With
 > `REDIS_URL` set the result is cached by URL rather than by account, so a page
 > is extracted once for the whole instance instead of once per device: a
 > second device, or another user reading the same feed, gets it instantly.
@@ -70,8 +73,8 @@ Rarely needed: the defaults suit a home instance.
 > most 10 seconds and 256 MB, a page nested too deeply is refused before it is
 > parsed, and at most five extractions run or wait at once — beyond that the
 > server answers *busy* and the reader can retry. Budget for it on a small
-> host: the largest pages (2 MB, the cap) take up to about a second of CPU
-> each.
+> host: the largest pages (2 MB once scripts are dropped, the cap) take up
+> to about a second of CPU each.
 
 </details>
 

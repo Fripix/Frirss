@@ -55,6 +55,13 @@ la release publiée.
 
 ## Corrigé
 
+- **Article complet des pages lourdes en scripts** (issue #43) : une page de
+  plus de 2 Mo était refusée, même quand presque tout y est script (articles
+  d'iamexpat.ch, 2,1 Mo dont 80 Ko d'article). Au-delà de 2 Mo, le serveur
+  retire maintenant les scripts en téléchargeant la page (jusqu'à 10 Mo), et
+  la garde si le reste tient en 2 Mo. Une page de plus de 2 Mo de vrai texte
+  reste refusée. Rien à régler.
+
 - **« N nouveaux articles » dans le bon sens** (issue #44) : avec « Anciens
   d'abord », le bandeau pointait vers le haut et son clic ramenait au début de
   la liste, alors que les nouveautés sont à la fin. La flèche pointe maintenant

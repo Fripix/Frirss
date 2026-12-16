@@ -1391,6 +1391,18 @@ describe('extract', () => {
     expect(res.body).toEqual({ error: 'Upstream response too large' });
   });
 
+  // #43 : des pages d'actualité ordinaires (iamexpat.ch) dépassent 2 Mo, mais
+  // presque tout y est script. Au-delà du plafond, les scripts sont retirés au
+  // fil du téléchargement, et le plafond porte sur ce qui reste.
+  it('reads a page past 2 MB when most of it is scripts', async () => {
+    const blob = '<script>' + 'x'.repeat(999_983) + '</script>';
+    const page = ARTICLE.replace('<body>', `<body>${blob}${blob}${blob}`);
+    stubUpstream(htmlStream(page));
+    const res = await get('https://news.example.com/lourde');
+    expect(res.status).toBe(200);
+    expect(res.body.content).toContain('premier paragraphe');
+  });
+
   // Bornes testées directement : les vraies valeurs (2 Mo / 20 s) rendraient
   // le test du délai insupportablement lent.
   describe('readBoundedText', () => {
@@ -1405,6 +1417,37 @@ describe('extract', () => {
     it('rejects past the byte cap', async () => {
       const chunks = [new Uint8Array(50), new Uint8Array(50)];
       await expect(readBoundedText(respOf(streamOf(chunks)), 60, 1000)).rejects.toThrow();
+    });
+
+    const enc = (s: string) => new TextEncoder().encode(s);
+
+    // Sous le plafond, la page passe telle quelle, scripts compris.
+    it('keeps the scripts of a page within the cap', async () => {
+      const html = '<p>a</p><script>x()</script>';
+      expect(await readBoundedText(respOf(htmlStream(html)), 1000, 1000, 10_000)).toBe(html);
+    });
+
+    it('drops the scripts of a page past the cap, keeping JSON-LD', async () => {
+      const ld = '<script type="application/ld+json">{"a":1}</script>';
+      const chunks = [enc('<p>a</p><script>'), enc('y'.repeat(500)), enc(`</script>${ld}<p>b</p>`)];
+      expect(await readBoundedText(respOf(streamOf(chunks)), 100, 1000, 10_000))
+        .toBe(`<p>a</p>${ld}<p>b</p>`);
+    });
+
+    it('rejects when what is left past the cap is still too large', async () => {
+      const chunks = [enc('<p>' + 'a'.repeat(80)), enc('b'.repeat(80) + '</p>')];
+      await expect(readBoundedText(respOf(streamOf(chunks)), 100, 1000, 10_000)).rejects.toThrow();
+    });
+
+    it('rejects past the download cap, even with scripts only', async () => {
+      const chunks = [enc('<script>'), ...Array.from({ length: 30 }, () => enc('z'.repeat(500)))];
+      await expect(readBoundedText(respOf(streamOf(chunks)), 100, 1000, 10_000)).rejects.toThrow();
+    });
+
+    // Ni balise ASCII, ni retrait : une page UTF-16 reste refusée.
+    it('rejects a UTF-16 page past the cap', async () => {
+      const u16 = Buffer.from('<p>a</p><script>' + 'z'.repeat(200) + '</script>', 'utf16le');
+      await expect(readBoundedText(respOf(streamOf([u16])), 100, 1000, 10_000)).rejects.toThrow();
     });
 
     // Le minuteur de `fetchUpstream` est désarmé à l'arrivée des en-têtes : un

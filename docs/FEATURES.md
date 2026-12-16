@@ -6002,8 +6002,9 @@ serveur de développement en 1.4.4.)*
   - **504 portant `timedOut`** (relecture 1.9.0 : l'analyse du serveur a
     dépassé son délai — `ExtractTimeoutError`) : pas retenu, « Réessayer »
     reste utile ;
-  - **415 ou 413** (la cible n'est pas une page, ou dépasse 2 Mo, le plafond
-    du repli aussi — `NotAPageError`) ;
+  - **415 ou 413** (la cible n'est pas une page, ou dépasse 2 Mo même sans
+    ses scripts — le repli, plafonné à 2 Mo sans rien retirer, échouerait
+    aussi — `NotAPageError`) ;
   - **502 portant `upstreamStatus`** (1.9.0 : le site a répondu, et refusé la
     page au serveur ; le repli irait se faire refuser par le même site —
     `UpstreamRefusedError`) ;
@@ -9816,6 +9817,25 @@ qu'elle rend (voir *Extraction du contenu complet*).
   le droit de faire ré-extraire une page à volonté. Seule exception : une
   montée d'`EXTRACT_VERSION` (1.9.0) fait réextraire tout ce qui avait été
   gardé par l'algorithme précédent, des deux côtés.
+- **Page de plus de 2 Mo : les scripts sont retirés, le plafond porte sur le
+  reste** (issue #43, 1.11.5 ; `server/stripScripts.ts`, appelé par
+  `readBoundedText`). Des articles ordinaires (iamexpat.ch) pesaient 2,1 à
+  2,3 Mo dont ~96 % de scripts : tous en 413. Une page sous 2 Mo
+  (`MAX_HTML_BYTES`) passe telle quelle. Au-delà, la suite est triée au fil du
+  téléchargement : seuls les octets hors `<script>` sont gardés, et la page est
+  acceptée si ce reste tient en 2 Mo. Le JSON-LD
+  (`<script type="application/ld+json">`) est gardé : le texte de repli en
+  vient. Le téléchargement s'arrête à 10 Mo (`MAX_DOWNLOAD_BYTES`, 413
+  au-delà) ; la mémoire, elle, ne garde que le reste. Le tri se fait sur les
+  octets, avant le décodage : une page UTF-16 n'y montre aucune balise et reste
+  refusée comme avant. Un `<script` dans un commentaire n'ouvre rien ; une
+  balise ouvrante sans `>` après 64 Ko (`STRIP_MAX_PENDING`) fait refuser la
+  page, plutôt que de relire l'attente à chaque morceau. Mesuré (Mac,
+  12.2026) : article iamexpat de 2,13 Mo → 82 Ko gardés, 1 ms de tri, 19 ms
+  d'analyse, article identique à celui de la page entière. Pas de réglage par
+  instance : la protection reste la même, seul ce qu'elle compte change. Une
+  page de plus de 2 Mo de vrai texte reste refusée. Le repli du navigateur ne
+  trie pas, et garde 2 Mo.
 - **Jeu de caractères : la page est décodée selon sa déclaration, jamais en
   UTF-8 d'office** (`server/charset.ts`, appelé en fin de `readBoundedText`).
   Ordre des navigateurs : BOM UTF-8, puis `charset=` de l'en-tête
