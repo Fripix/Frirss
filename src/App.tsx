@@ -35,6 +35,7 @@ import { statusBarColor } from './lib/statusBarColor';
 import MobileDrawer from './components/MobileDrawer';
 import MobileStack from './components/MobileStack';
 import { useArticleFocusReturn } from './hooks/useArticleFocusReturn';
+import { useArticleLink } from './hooks/useArticleLink';
 import AppMain from './components/AppMain';
 import { writeLocal } from './lib/localStore';
 
@@ -366,6 +367,9 @@ export default function App() {
       resetAndReload();
     }
   }, [activeServerId, isAuthenticated, resetAndReload]);
+
+  // ── L'adresse suit l'article ouvert (après le changement de serveur) ──
+  useArticleLink();
 
   // ── Can the active server do a REAL feed refresh? ────────────────
   // Resolved here rather than in ServerSwitcher: that component renders only
