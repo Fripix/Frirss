@@ -180,3 +180,59 @@ describe("l'adresse quand les articles défilent vite (Safari)", () => {
     expect(location.search).toBe('?article=' + id(50));
   });
 });
+
+// Instance en SSO seul : `?local=1` est l'accès de secours au formulaire local.
+// L'adresse le garde, pour que l'écran de connexion le repropose à l'expiration.
+describe("l'accès de secours ?local=1 reste dans l'adresse", () => {
+  beforeEach(() => {
+    resetArticleLinkForTests();
+    history.replaceState({ frirssDepth: 2 }, '', '/?local=1');
+    useFeedStore.setState({ selectedArticle: null });
+    useAuthStore.setState({ isAuthenticated: true, activeServerId: 1, servers: [srv(1)], sessionEnded: false });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('reste après la connexion, sans article ouvert', () => {
+    renderHook(() => useArticleLink());
+    expect(location.search).toBe('?local=1');
+  });
+
+  it("accompagne l'article ouvert, puis reste quand il se ferme", () => {
+    renderHook(() => useArticleLink());
+    act(() => useFeedStore.setState({ selectedArticle: art(LONG) }));
+    expect(location.search).toBe('?article=' + LONG + '&local=1');
+    act(() => useFeedStore.setState({ selectedArticle: null }));
+    expect(location.search).toBe('?local=1');
+  });
+
+  it('avec deux serveurs aussi', () => {
+    useAuthStore.setState({ activeServerId: 2, servers: [srv(1), srv(2)] });
+    renderHook(() => useArticleLink());
+    act(() => useFeedStore.setState({ selectedArticle: art(LONG) }));
+    expect(location.search).toBe('?server=2&article=' + LONG + '&local=1');
+  });
+
+  it("reste à la déconnexion voulue, qui oublie l'article", () => {
+    renderHook(() => useArticleLink());
+    act(() => useFeedStore.setState({ selectedArticle: art(LONG) }));
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: false }));
+    expect(location.pathname + location.search).toBe('/?local=1');
+  });
+
+  it("reste à l'expiration de la session, avec l'article", () => {
+    renderHook(() => useArticleLink());
+    act(() => useFeedStore.setState({ selectedArticle: art(LONG) }));
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: true }));
+    expect(new URLSearchParams(location.search).has('local')).toBe(true);
+  });
+
+  it("sans accès de secours, rien d'autre n'est gardé", () => {
+    history.replaceState({ frirssDepth: 2 }, '', '/?utm_source=x');
+    renderHook(() => useArticleLink());
+    act(() => useFeedStore.setState({ selectedArticle: art(LONG) }));
+    expect(location.search).toBe('?article=' + LONG);
+  });
+});

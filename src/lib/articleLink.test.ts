@@ -46,6 +46,14 @@ describe('formatArticleLink', () => {
     expect(formatArticleLink(null, 2, 2)).toBe('/');
     expect(formatArticleLink('weird', 2, 2)).toBe('/');
   });
+
+  it('garde l’accès de secours ?local=1 de l’adresse actuelle, et lui seul', () => {
+    expect(formatArticleLink(LONG, 2, 2, '?local=1')).toBe('/?server=2&article=1765872000123456&local=1');
+    expect(formatArticleLink(null, 2, 2, '?local=1&article=5')).toBe('/?local=1');
+    expect(formatArticleLink(LONG, 1, 1, '?local')).toBe('/?article=1765872000123456&local=');
+    expect(formatArticleLink(LONG, 1, 1, '?utm_source=x&server=9')).toBe('/?article=1765872000123456');
+    expect(formatArticleLink(null, 1, 1, '')).toBe('/');
+  });
 });
 
 describe('lien mis de côté', () => {

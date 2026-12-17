@@ -162,7 +162,7 @@ function writeAddress(): boolean {
   const { isAuthenticated, activeServerId, servers } = useAuthStore.getState();
   if (!isAuthenticated || pending) return false;
   const articleId = useFeedStore.getState().selectedArticle?.id ?? null;
-  const target = formatArticleLink(articleId, activeServerId, servers.length);
+  const target = formatArticleLink(articleId, activeServerId, servers.length, location.search);
   if (target === location.pathname + location.search) return false;
   history.replaceState(history.state, '', target);
   return true;
@@ -246,8 +246,10 @@ export function useArticleLink(): void {
         prefsApplied.reset();
         prefsFromNextSession = true;
         serverWaiter = null;
-      } else if (location.pathname + location.search !== '/') {
-        replaceAddress('/');
+      } else {
+        // L'accès de secours `?local=1` reste : l'écran de connexion le lit.
+        const home = formatArticleLink(null, null, 0, location.search);
+        if (location.pathname + location.search !== home) replaceAddress(home);
       }
     }
     wasAuthenticated.current = isAuthenticated;

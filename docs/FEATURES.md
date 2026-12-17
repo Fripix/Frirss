@@ -896,7 +896,10 @@ autre application. Issue #45.
 
 - **Formes écrites** : `/?server=<id>&article=<décimal>` quand le compte a
   plusieurs serveurs, `/?article=<décimal>` avec un seul, `/` sans article
-  ouvert (ou si son identifiant est illisible).
+  ouvert (ou si son identifiant est illisible). Seul autre paramètre gardé :
+  l'accès de secours `local` (`/?article=<décimal>&local=1`, `/?local=1`), y
+  compris à la déconnexion voulue ; sans lui, une instance en SSO seul ne
+  reproposait plus que le SSO à l'expiration de la session (1.11.5).
 - **Formes lues** : l'article en décimal, ou en forme longue Google Reader
   (contient un `/`, convertie). L'hexadécimal nu est refusé (on ne devine pas
   sa base), comme un `server` non numérique : message « Article introuvable ».

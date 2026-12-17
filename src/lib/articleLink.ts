@@ -43,19 +43,28 @@ export function parseArticleLink(search: string): ArticleLink | 'invalid' | null
 /**
  * L'adresse relative vers un article. `serverId` n'apparaît que si le compte
  * a plusieurs serveurs. Un article illisible donne l'accueil : `/`.
+ *
+ * `currentSearch` (l'adresse actuelle) : seul son `local` est gardé, l'accès
+ * de secours au formulaire local d'une instance en SSO seul. Sans lui, la
+ * session expirée ne reproposerait plus que le SSO.
  */
 export function formatArticleLink(
   articleId: string | null,
   serverId: string | number | null,
   serverCount: number,
+  currentSearch = '',
 ): string {
   const article = articleId === null ? null : entryIdUsec(articleId);
-  if (article === null) return '/';
+  const local = new URLSearchParams(currentSearch).get('local');
 
   const params = new URLSearchParams();
-  if (serverId !== null && serverCount > 1) params.set('server', String(serverId));
-  params.set('article', article);
-  return `/?${params.toString()}`;
+  if (article !== null) {
+    if (serverId !== null && serverCount > 1) params.set('server', String(serverId));
+    params.set('article', article);
+  }
+  if (local !== null) params.set('local', local);
+  const query = params.toString();
+  return query ? `/?${query}` : '/';
 }
 
 /**
