@@ -767,6 +767,14 @@ let readWritesInFlight = 0;
 // priver la pastille « nouveaux articles » d'un relevé.
 let specialEpoch = 0;
 let specialWritesInFlight = 0;
+// Tant qu'aucun relevé n'a abouti (démarrage, serveur changé), le store n'a
+// qu'un 0 d'attente : un geste pendant ce premier relevé n'a rien à protéger.
+// Le relevé écarté est alors refait une fois l'écriture réglée, sinon le 0
+// restait jusqu'au relevé suivant (60 s et plus) — systématique depuis qu'un
+// lien `/?article=` ouvre, et marque lu, un article au démarrage.
+let specialUnreadKnown = false;
+const SPECIAL_RETRY_MS = 1000;
+const SPECIAL_RETRIES = 5;
 
 // Identifiants de la DERNIÈRE réponse `unread-count`, pour savoir si le serveur
 // liste les étiquettes (FreshRSS ≥ 1.26) sans se fier à `unreadCounts`, où un
@@ -774,7 +782,7 @@ let specialWritesInFlight = 0;
 let serverCountIds: ReadonlySet<string> = new Set();
 
 /** Le relevé des non-lus des deux listes, gardé comme décrit ci-dessus. */
-async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => void): Promise<void> {
+async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => void, retry = 0): Promise<void> {
   if (!useUiStore.getState().showSpecialUnread) return;
   const scope = offlineScope();
   const reading = beginCountsReading();
@@ -785,8 +793,14 @@ async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => v
       getStreamItemCount(READ_LATER_LABEL, COUNT_CAP, { excludeRead: true }),
     ]);
     if (offlineScope() !== scope) return;
-    if (reading.epoch !== countsEpoch || reading.writeWasInFlight) return;
-    if (special.epoch !== specialEpoch || special.inFlight) return;
+    if (reading.epoch !== countsEpoch || reading.writeWasInFlight
+      || special.epoch !== specialEpoch || special.inFlight) {
+      if (!specialUnreadKnown && retry < SPECIAL_RETRIES) {
+        setTimeout(() => { if (!specialUnreadKnown) void loadSpecialUnread(set, retry + 1); }, SPECIAL_RETRY_MS);
+      }
+      return;
+    }
+    specialUnreadKnown = true;
     set({ specialUnread: { starred, readLater } });
   } catch { /* garde la dernière valeur */ }
 }
@@ -4555,6 +4569,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // où aucun relevé n'était en vol au moment du changement.
     zeroFloorJustExpired.clear();
     skipNextArrivals = false;
+    specialUnreadKnown = false; // remis au 0 d'attente plus bas
     // Le corpus balayé décrit un autre monde une fois le serveur changé —
     // même garde que ci-dessus, pour la recherche.
     dropSearchCorpus();

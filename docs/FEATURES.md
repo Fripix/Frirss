@@ -7732,8 +7732,13 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   pour l'étoile et « plus tard », séparés pour ne pas priver la pastille
   « nouveaux articles » d'un relevé). Un échec réseau **garde la dernière
   valeur** : hors ligne, un 0 mentirait.
+- **Premier relevé écarté** (démarrage, serveur changé) : le store n'a encore
+  qu'un 0 d'attente, rien à protéger. Le relevé est refait 1 s plus tard (5 fois
+  au plus) jusqu'à ce qu'un relevé aboutisse (`specialUnreadKnown`). Sans cela,
+  un lien `/?article=` vers un article non lu (ouvert et marqué lu au démarrage)
+  laissait « À lire plus tard » à 0 jusqu'au relevé suivant (1.11.5).
 - **Tests** : `src/lib/specialUnread.test.ts`, `src/lib/turnOnDetector.test.ts`,
-  `src/stores/feedStore.specialUnread.test.ts`,
+  `src/stores/feedStore.specialUnread.test.ts`, `src/stores/feedStore.specialUnreadFirst.test.ts`,
   `src/components/Sidebar/FilterItem.badges.test.tsx`,
   `src/components/Preferences/LabelsTab.specialCounts.test.tsx`, `uiStore.test.ts`.
 
