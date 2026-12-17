@@ -6212,7 +6212,11 @@ serveur de développement en 1.4.4.)*
   minuscules, première valeur d'un attribut répété, SVG et MathML intacts,
   comme le navigateur. Le `srcset` d'un bloc remis par la garde de non-perte
   se lit, des deux côtés, jusqu'à l'espace et non jusqu'à la virgule (une
-  image `data:`, une adresse Cloudinary `w_400,h_300` en portent).
+  image `data:`, une adresse Cloudinary `w_400,h_300` en portent). Les deux
+  lectures ne sont pas la même : le navigateur suit la spécification caractère
+  par caractère (`resolveSrcset`), le serveur reprend la règle de Readability.
+  Elles ne divergent que sur des descripteurs hors norme (`2X`, `480w 300h`),
+  que le navigateur écarte de toute façon : aucun effet visible.
   ⚠️ **Il ne couvre PAS l'absence de Redis** — la doc l'a affirmé jusqu'au
   2026-09-04, et c'était faux dans les trois endroits où elle le disait
   (README, notes de version, ici). `server/index.ts` monte la route

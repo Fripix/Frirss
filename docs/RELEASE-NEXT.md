@@ -78,8 +78,9 @@ la release publiée.
   Chaque ordre garde maintenant sa propre position.
 
 - **Article complet** : la BD de xkcd revient (elle était remplacée par
-  l'habillage du site), le blog de Docker ne perd plus une phrase, et les
-  vidéos `<lite-youtube>` (blog de Simon Willison) s'affichent.
+  l'habillage du site), le blog de Docker ne perd plus une phrase, les
+  vidéos `<lite-youtube>` (blog de Simon Willison) s'affichent, et la photo
+  d'en-tête d'IamExpat n'est plus un cadre vide.
 
 - **Traductions par l'IA** : le texte traduit ne peut plus changer
   l'apparence de l'application (barre latérale cachée) ni y ajouter des champs
