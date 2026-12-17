@@ -655,7 +655,8 @@ function extractWith(url: string, html: string, options: PassOptions): Pass | nu
 // Docker). Un bloc fait à plus de moitié de liens (vitrine « Voici le X à
 // Y € », liste « liés », fil d'Ariane) n'est remis que sur PREUVE — sauf une
 // liste du corps dont chaque entrée porte du texte hors lien (les offres
-// d'un bon plan : « … au lieu de 149 € »).
+// d'un bon plan : « … au lieu de 149 € »). Un lien qui écrit sa propre
+// adresse est du texte (`spellsItsAddress`, #6).
 //
 // Jamais remis, preuve ou pas : un bloc hors du conteneur (lien d'évitement,
 // colonne voisine) ; ce que le nettoyage retire (lettre, « Related », pied) ;
@@ -1503,7 +1504,28 @@ function zoomedImage(el: Element, link: Element): boolean {
   return /lightbox|pswp|fancybox|zoom/i.test(hints);
 }
 
-/** Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? */
+/** Une adresse écrite : hôte (sans `www.`), puis chemin facultatif — `https://www.docker.com/partners/register/`, `example.org/guide`. */
+const SPELLED_ADDRESS = /^(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/?#]\S*)?$/i;
+
+/**
+ * Le lien écrit-il sa propre adresse en toutes lettres (même hôte) ? Elle se
+ * lit, c'est du texte : « Not yet a partner? Start at https://www.docker.com/
+ * partners/register/. », paragraphe du billet de Docker que la garde tenait
+ * pour un bloc « de liens » (#6). Un fil d'Ariane, une vitrine, une liste de
+ * billets liés portent des titres ; une adresse écrite qui mène à un autre
+ * hôte (lien raccourci) reste un lien.
+ */
+function spellsItsAddress(link: Element): boolean {
+  const written = (link.textContent || '').trim().match(SPELLED_ADDRESS);
+  if (!written) return false;
+  try {
+    return new URL(link.getAttribute('href') || '').hostname.toLowerCase().replace(/^www\./, '') === written[1].toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/** Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? Une adresse écrite n'en est pas un (`spellsItsAddress`). */
 function mostlyLinks(el: Element): boolean {
   const link = el.closest('a');
   if (link) return !zoomedImage(el, link);
@@ -1519,7 +1541,7 @@ function mostlyLinks(el: Element): boolean {
       continue;
     }
     if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase())) continue;
-    const link = inLink || (node as Element).tagName.toLowerCase() === 'a';
+    const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element));
     for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link]);
   }
   return all > 0 && linked > LINK_SHARE_MAX * all;

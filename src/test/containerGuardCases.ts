@@ -594,5 +594,42 @@ export function defineContainerGuardCases(api: GuardApi): void {
       expect(text).toContain(s('Chapeau'));
       expect(text).not.toContain('Abonnez-vous');
     });
+
+    // 1.11.5 (#6) : chez Docker, « Not yet a partner? Start at <adresse>. »
+    // est un paragraphe du corps, entre deux blocs lus ; son lien écrit son
+    // adresse en toutes lettres, qui faisait de lui un bloc « de liens ». Une
+    // adresse écrite se lit : c'est du texte, pas un titre de page voisine.
+    it('#6 : un paragraphe dont le lien écrit sa propre adresse revient dans un trou du corps (structure Docker)', () => {
+      const own = '<p>Not yet a partner? Start at <a href="https://www.example.com/partners/register/">https://www.example.com/partners/register/</a>.</p>';
+      const text = guarded(`<div>${p('Corps un')}${p('Corps deux')}${own}${p('Corps trois')}${p('Corps quatre')}</div>`, `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}${p('Corps quatre')}`);
+      expect(text).toContain('Not yet a partner? Start at https://www.example.com/partners/register/');
+      expect(text.indexOf('Not yet a partner')).toBeLessThan(text.indexOf(s('Corps trois')));
+    });
+
+    it('#6 : une adresse écrite sans protocole, ou avec d’autres paramètres que le lien, se lit aussi', () => {
+      const own = '<p>Voir <a href="https://example.org/guide-complet?utm_source=feed">example.org/guide-complet</a></p>';
+      const text = guarded(`<div>${p('Corps un')}${p('Corps deux')}${own}${p('Corps trois')}</div>`, `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`);
+      expect(text).toContain('Voir example.org/guide-complet');
+    });
+
+    it('#6 : une adresse écrite qui mène ailleurs (lien raccourci, redirection) reste un lien', () => {
+      const other = '<p>Voir : <a href="https://t.co/abcdef">https://www.example.org/une-page-inventee</a></p>';
+      const text = guarded(`<div>${p('Corps un')}${p('Corps deux')}${other}${p('Corps trois')}</div>`, `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`);
+      expect(text).not.toContain('une-page-inventee');
+    });
+
+    it('#6 : des liens titrés (« liés », vitrine, fil d’Ariane) dans un trou du corps restent hors du résultat', () => {
+      const related = `<ul>${Array.from({ length: 3 }, (_, i) => `<li><a href="https://example.com/r${i}">Un autre billet inventé numéro ${i}, au titre assez long</a></li>`).join('')}</ul>`;
+      const crumbs = '<p><a href="https://example.com/">Accueil</a> › <a href="https://example.com/blog/">Blog</a> › <a href="https://example.com/blog/tech/">Technologie et numérique</a></p>';
+      const text = guarded(`<div>${p('Corps un')}${related}${p('Corps deux')}${crumbs}${p('Corps trois')}</div>`, `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`);
+      expect(text).not.toContain('Un autre billet inventé');
+      expect(text).not.toContain('Technologie et numérique');
+    });
+
+    it('#6 : une adresse écrite après le corps, hors de son gabarit, ne revient pas', () => {
+      const after = '<div class="share"><p><a href="https://example.com/page">https://example.com/page</a></p></div>';
+      const text = guarded(`<div class="corps">${body}</div>${after}`, body);
+      expect(text).not.toContain('https://example.com/page');
+    });
   });
 }

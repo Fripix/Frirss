@@ -6855,7 +6855,12 @@ serveur de développement en 1.4.4.)*
   d'Ariane, appel à l'action) n'est remis que **sur preuve** — sauf une liste
   du corps dont chaque entrée porte au moins 5 caractères hors lien, ou qui
   suit un intertitre remis : les vingt offres d'un bon plan de Clubic
-  (« Produit à X € » en lien, puis « au lieu de Y € », REG-236). Une
+  (« Produit à X € » en lien, puis « au lieu de Y € », REG-236). Un lien
+  qui **écrit sa propre adresse** (même hôte : `https://www.docker.com/
+  partners/register/`, `example.org/guide`) compte comme du texte : « Not
+  yet a partner? Start at <adresse>. », paragraphe d'un billet de Docker,
+  restait hors de l'article (1.11.5, #6). Une adresse écrite qui mène à un
+  autre hôte (lien raccourci) reste un lien. Une
   **image seule dans un lien d'agrandissement** — le lien mène au fichier de
   l'image, ou se dit visionneuse (`lightbox`, `pswp`, `fancybox`, `zoom`) —
   n'est pas un bloc de liens (`zoomedImage`, REG-244) : l'image d'en-tête

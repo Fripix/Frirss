@@ -2093,7 +2093,24 @@ function zoomedImage(el: Element, link: Element): boolean {
   return /lightbox|pswp|fancybox|zoom/i.test(hints);
 }
 
-/** Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? */
+/** Une adresse écrite : hôte (sans `www.`), puis chemin facultatif — `https://www.docker.com/partners/register/`, `example.org/guide`. */
+const SPELLED_ADDRESS = /^(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/?#]\S*)?$/i;
+
+/**
+ * Le lien écrit-il sa propre adresse en toutes lettres (même hôte) ? Elle se
+ * lit, c'est du texte (#6, comme `server/extract.ts`).
+ */
+function spellsItsAddress(link: Element): boolean {
+  const written = (link.textContent || '').trim().match(SPELLED_ADDRESS);
+  if (!written) return false;
+  try {
+    return new URL(link.getAttribute('href') || '').hostname.toLowerCase().replace(/^www\./, '') === written[1].toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/** Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? Une adresse écrite n'en est pas un (`spellsItsAddress`). */
 function mostlyLinks(el: Element): boolean {
   const link = el.closest('a');
   if (link) return !zoomedImage(el, link);
@@ -2109,7 +2126,7 @@ function mostlyLinks(el: Element): boolean {
       continue;
     }
     if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase())) continue;
-    const link = inLink || (node as Element).tagName.toLowerCase() === 'a';
+    const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element));
     for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link]);
   }
   return all > 0 && linked > LINK_SHARE_MAX * all;
