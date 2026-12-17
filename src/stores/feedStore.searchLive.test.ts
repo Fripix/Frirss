@@ -20,6 +20,10 @@ vi.mock('../api/feeds', async () => {
     markAsRead: vi.fn().mockResolvedValue(undefined),
     markAllAsRead: vi.fn().mockResolvedValue(undefined),
     setArticleLabel: vi.fn().mockResolvedValue(undefined),
+    // La relecture de la structure (abonnements, étiquettes) n'est pas le sujet :
+    // elle échoue comme hors ligne, sans requête réelle (jsdom l'envoyait,
+    // connexion refusée), et la barre latérale garde ce qu'elle montre.
+    getSubscriptionList: vi.fn().mockRejectedValue(new Error('offline')),
   };
 });
 vi.mock('../lib/offlineStore', () => ({

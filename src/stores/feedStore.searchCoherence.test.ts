@@ -9,6 +9,11 @@ vi.mock('../api/feeds', async () => {
     markAsRead: vi.fn().mockResolvedValue(undefined),
     markAsUnread: vi.fn().mockResolvedValue(undefined),
     markAllAsRead: vi.fn().mockResolvedValue(undefined),
+    // Relevé des non-lus avant « tout marquer comme lu » : simulé, aucune
+    // requête réelle (jsdom l'envoyait, connexion refusée).
+    getUnreadItemIds: vi.fn().mockResolvedValue({ ids: [], complete: true }),
+    // Et la vue relue après lui.
+    getStreamContents: vi.fn().mockResolvedValue({ items: [], continuation: null }),
   };
 });
 

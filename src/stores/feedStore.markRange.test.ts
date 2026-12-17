@@ -12,6 +12,9 @@ vi.mock('../api/feeds', async () => {
     getUnreadCounts: vi.fn().mockResolvedValue([]),
     getUnreadItemIds: vi.fn().mockResolvedValue({ ids: [], complete: true }),
     fetchStreamPage: vi.fn(),
+    // Aucune requête réelle (jsdom l'envoyait, connexion refusée) : le total des
+    // favoris et de « À lire plus tard » garde sa valeur, comme après un échec.
+    getStreamItemCount: vi.fn(),
   };
 });
 
