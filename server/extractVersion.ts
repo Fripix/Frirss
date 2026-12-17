@@ -94,5 +94,10 @@
  *     `<title>`, `<textarea>`, `<style>` : #43) ; un paragraphe dont le lien
  *     écrit sa propre adresse revient dans le corps (Docker, #6) ; la vidéo
  *     d'un `<lite-youtube>` est montrée (#17) : les extraits v15 sont refaits.
+ * 17 : 1.11.5 — les noms d'attributs de la page sont lus en minuscules, comme
+ *     le navigateur : le `srcSet` relatif d'un site Next.js devient absolu
+ *     (photo d'en-tête cassée d'IamExpat), et le `srcset` d'une image remise
+ *     par la garde n'est plus coupé à ses virgules (REG-343) : les extraits
+ *     v16 sont refaits.
  */
-export const EXTRACT_VERSION = 16;
+export const EXTRACT_VERSION = 17;

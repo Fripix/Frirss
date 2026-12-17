@@ -5,6 +5,7 @@ import { repeatLedePageHtml, repeatLightboxPageHtml } from '../../src/test/repea
 import { headerPageHtml, heroPageHtml, ledePageHtml, shortLandingPageHtml, TOC_ONLY_HEADING, tocPageHtml } from '../../src/test/guardPageFixtures.js';
 import { defineContainerGuardCases } from '../../src/test/containerGuardCases.js';
 import { defineMediaCases } from '../../src/test/mediaGuardCases.js';
+import { defineImageAddressCases } from '../../src/test/imageAddressCases.js';
 
 // ── Garde de non-perte (REG-220 à REG-222, cycle 1.9.0) ──────────────
 // Le nettoyage et la réunion du corps réparti changeaient le bloc que choisit
@@ -137,6 +138,15 @@ defineMediaCases({
   extractArticle,
   guardForTests,
   resolveLazyImages,
+  parse: (html) => parseHTML(html).document as unknown as Document,
+});
+
+// Les adresses des images, quelle que soit la casse de leurs attributs
+// (REG-343) : cas partagés avec le repli du navigateur.
+defineImageAddressCases({
+  prefix: '',
+  extractArticle,
+  guardForTests,
   parse: (html) => parseHTML(html).document as unknown as Document,
 });
 

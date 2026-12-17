@@ -1,7 +1,7 @@
 import { Readability } from '@mozilla/readability';
 import { useAuthStore } from '../stores/authStore';
 import { dropNonVideoIframes } from '../lib/youtube';
-import { absolutizeUrls } from './absolutizeUrls';
+import { absolutizeUrls, resolveSrcset } from './absolutizeUrls';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { markupTooComplex } from '../lib/markupBounds';
 import { imageIdentity } from '../lib/imageIdentity';
@@ -2257,13 +2257,10 @@ function remittable(el: Element, base: string): Element {
       const resolved = value && !/^\s*#/.test(value) ? absolute(value, base) : null;
       if (resolved) node.setAttribute(name, resolved);
     }
+    // Lu comme `absolutizeUrls` lit les autres : une image `data:` ou une
+    // adresse Cloudinary (`w_400,h_300`) porte des virgules (REG-343).
     const srcset = node.getAttribute('srcset');
-    if (srcset) {
-      node.setAttribute('srcset', srcset.split(',').map((candidate) => {
-        const [address, ...size] = candidate.trim().split(/\s+/);
-        return [absolute(address, base) ?? address, ...size].join(' ');
-      }).join(', '));
-    }
+    if (srcset) node.setAttribute('srcset', resolveSrcset(srcset, base));
     if (node.tagName.toLowerCase() === 'img' && placeholderImage(node.getAttribute('src'))) {
       for (const attr of Array.from(node.attributes)) {
         if (!attr.name.startsWith('data-')) continue;

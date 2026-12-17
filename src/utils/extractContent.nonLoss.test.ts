@@ -5,6 +5,7 @@ import { repeatLedePageHtml, repeatLightboxPageHtml } from '../test/repeatPageFi
 import { headerPageHtml, heroPageHtml, ledePageHtml, shortLandingPageHtml, TOC_ONLY_HEADING, tocPageHtml } from '../test/guardPageFixtures';
 import { defineContainerGuardCases } from '../test/containerGuardCases';
 import { defineMediaCases } from '../test/mediaGuardCases';
+import { defineImageAddressCases } from '../test/imageAddressCases';
 
 // Copie, pour le repli du navigateur, de `server/test/extractNonLoss.test.ts` :
 // mêmes pages, mêmes formes, mêmes attentes (la garde est copiée à l'identique).
@@ -155,6 +156,13 @@ defineMediaCases({
   extractArticle,
   guardForTests,
   resolveLazyImages,
+  parse: (html) => new DOMParser().parseFromString(html, 'text/html'),
+});
+
+defineImageAddressCases({
+  prefix: 'repli local — ',
+  extractArticle,
+  guardForTests,
   parse: (html) => new DOMParser().parseFromString(html, 'text/html'),
 });
 

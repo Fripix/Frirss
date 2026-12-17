@@ -51,7 +51,7 @@ function resolve(value: string, base: string): string {
  * elle-même, quand elle s'achève dessus). C'est cette lecture qui est suivie
  * ici, caractère par caractère.
  */
-function resolveSrcset(value: string, base: string): string {
+export function resolveSrcset(value: string, base: string): string {
   const candidats: string[] = [];
   let i = 0;
   while (i < value.length) {

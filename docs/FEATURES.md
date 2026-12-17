@@ -6203,7 +6203,16 @@ serveur de développement en 1.4.4.)*
   donc les tests restaient verts — celui qui couvre ce cas
   (`extractContent.test.ts`) pose donc explicitement `baseURI` sur une autre
   origine. Côté serveur, sans CSP, `server/extract.ts` garde son `<base>` :
-  c'est le chemin normal, et il n'a jamais eu ce défaut.
+  c'est le chemin normal. ⚠️ Son analyseur, linkedom, **garde la casse des
+  noms d'attributs** que le navigateur met en minuscules : le `srcSet` que
+  React écrit (Next.js, IamExpat) échappait à Readability, qui lit `srcset`,
+  et restait relatif — le lecteur le résolvait contre FriRSS (photo
+  d'en-tête cassée, REG-343). Chaque page lue par le serveur passe donc par
+  `lowercaseAttributeNames` (`server/attributeNames.ts`) : noms en
+  minuscules, première valeur d'un attribut répété, SVG et MathML intacts,
+  comme le navigateur. Le `srcset` d'un bloc remis par la garde de non-perte
+  se lit, des deux côtés, jusqu'à l'espace et non jusqu'à la virgule (une
+  image `data:`, une adresse Cloudinary `w_400,h_300` en portent).
   ⚠️ **Il ne couvre PAS l'absence de Redis** — la doc l'a affirmé jusqu'au
   2026-09-04, et c'était faux dans les trois endroits où elle le disait
   (README, notes de version, ici). `server/index.ts` monte la route

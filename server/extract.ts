@@ -4,6 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
 import { markupTooComplex } from './markupBounds.js';
+import { lowercaseAttributeNames } from './attributeNames.js';
 
 export interface ExtractedArticle {
   title: string;
@@ -169,6 +170,17 @@ export class ExtractWorkerCrashedError extends Error {
 }
 
 type ParsedDocument = ReturnType<typeof parseHTML>['document'];
+
+/**
+ * `parseHTML`, puis les noms d'attributs en minuscules, comme les lit le
+ * navigateur : linkedom garde le `srcSet` de React, que Readability et nos
+ * règles, qui lisent `srcset`, manquaient (REG-343, `attributeNames.ts`).
+ */
+function parsePage(html: string): ReturnType<typeof parseHTML> {
+  const parsed = parseHTML(html);
+  if (parsed.document.documentElement) lowercaseAttributeNames(parsed.document.documentElement as unknown as Element);
+  return parsed;
+}
 
 /** Lève `PageTooComplexError` au premier seuil dépassé. Itératif : une pile
  *  d'appels récursive casserait (`RangeError`) bien avant les seuils. */
@@ -494,7 +506,7 @@ export function extractWithoutGuard(url: string, html: string): ExtractedArticle
  */
 export function guardForTests(input: { page: string; result: string; title?: string; base?: string }): { content: string } {
   const base = input.base ?? 'https://example.com/a';
-  const { document } = parseHTML(input.page);
+  const { document } = parsePage(input.page);
   const page = document.documentElement as unknown as Element;
   resolveLazyImages(page);
   keepCodeControlsAsText(page);
@@ -517,7 +529,7 @@ export function withoutRepeatsForTests(html: string, base = 'https://example.com
 
 /** Le corps d'un document neuf qui porte `html` — pour relire un résultat. */
 function parseFragment(html: string): Element {
-  const { document } = parseHTML(`<!doctype html><html><head></head><body>${html}</body></html>`);
+  const { document } = parsePage(`<!doctype html><html><head></head><body>${html}</body></html>`);
   return document.body as unknown as Element;
 }
 
@@ -536,7 +548,7 @@ interface PassOptions {
 
 function extractWith(url: string, html: string, options: PassOptions): Pass | null {
   const load = () => {
-    const { document } = parseHTML(html);
+    const { document } = parsePage(html);
     // Rien à lire sans élément ; et Readability veut un document entier (C-03).
     if (!wholeDocument(document)) return null;
     // Une URL relative dans la page ne veut rien dire pour le navigateur, qui
@@ -1623,6 +1635,17 @@ const NOT_REMITTED_TAGS = new Set(['script', 'style', 'noscript', 'template', 'b
 /** Attributs de présentation que Readability retire (`_cleanStyles`), et la classe (`_cleanClasses`). */
 const PRESENTATION = ['class', 'style', 'align', 'background', 'bgcolor', 'border', 'cellpadding', 'cellspacing', 'frame', 'hspace', 'rules', 'valign', 'vspace'];
 
+/**
+ * Un `srcset` aux adresses absolues, lu comme Readability lit le sien
+ * (`REGEXPS.srcsetUrl`) : une adresse va jusqu'à l'espace, pas jusqu'à la
+ * virgule — une image `data:` ou une adresse Cloudinary (`w_400,h_300`) en
+ * portent, et un découpage aux virgules les coupait (REG-343).
+ */
+function absoluteSrcset(srcset: string, base: string): string {
+  return srcset.replace(/(\S+)(\s+[\d.]+[xw])?(\s*(?:,|$))/g, (_, address: string, size: string | undefined, end: string) =>
+    (absolute(address, base) ?? address) + (size || '') + end);
+}
+
 /** Un `src` d'image qui ne montre rien : absent, cadre `data:` non base64, ou petit `data:` base64. */
 function placeholderImage(src: string | null): boolean {
   return isPlaceholderSource(src) || (/^\s*data:/i.test(src!) && src!.length < 200);
@@ -1659,12 +1682,7 @@ function remittable(el: Element, base: string): Element {
       if (resolved) node.setAttribute(name, resolved);
     }
     const srcset = node.getAttribute('srcset');
-    if (srcset) {
-      node.setAttribute('srcset', srcset.split(',').map((candidate) => {
-        const [address, ...size] = candidate.trim().split(/\s+/);
-        return [absolute(address, base) ?? address, ...size].join(' ');
-      }).join(', '));
-    }
+    if (srcset) node.setAttribute('srcset', absoluteSrcset(srcset, base));
     if (node.tagName.toLowerCase() === 'img' && placeholderImage(node.getAttribute('src'))) {
       for (const attr of Array.from(node.attributes)) {
         if (!attr.name.startsWith('data-')) continue;
@@ -2491,7 +2509,7 @@ interface OnlyList { html: string; text: string; first: string; items: number }
 const squeezed = (text: string | null) => (text || '').replace(/\s+/g, '');
 
 function onlyAList(content: string): OnlyList | null {
-  const { document } = parseHTML(`<!doctype html><html><head></head><body>${content}</body></html>`);
+  const { document } = parsePage(`<!doctype html><html><head></head><body>${content}</body></html>`);
   const total = normalizedLength(document.body.textContent || '');
   let best: Element | null = null;
   let bestLength = 0;
@@ -3037,7 +3055,7 @@ function markVeil(el: Element): void {
 /** Le résultat de Readability sans les voiles marqués ; tel quel s'il n'en porte aucun. */
 function withoutVeils<T extends { content: string; length: number; textContent?: string }>(result: T): T {
   if (!result.content.includes(VEIL_ATTR)) return result;
-  const { document } = parseHTML(`<!doctype html><html><head></head><body>${result.content}</body></html>`);
+  const { document } = parsePage(`<!doctype html><html><head></head><body>${result.content}</body></html>`);
   for (const veil of Array.from(document.body.querySelectorAll(`[${VEIL_ATTR}]`))) veil.remove();
   const textContent = document.body.textContent || '';
   return { ...result, content: document.body.innerHTML, length: textContent.length, textContent };
