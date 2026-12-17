@@ -2631,6 +2631,18 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           continue;
         }
 
+        // « Plus anciens d'abord », liste finie, et des arrivées comptées pendant
+        // la lecture : le relevé des compteurs traîne derrière le serveur, et
+        // l'article peut déjà être dans la page reçue. FreshRSS dit si quelque
+        // chose suit la queue ; sinon, le bandeau annonçait un article déjà à
+        // l'écran (relecture 1.11.5). Une seule requête, dans ce cas seulement.
+        if (order === 'oldest' && next === null && get().newInView > 0) {
+          const counted = get().newInView;
+          const beyond = await viewHasBeyond(filter, selectedFeed, get().articles);
+          if (stale()) return;
+          if (!beyond) set((state) => ({ newInView: Math.max(0, state.newInView - counted) }));
+        }
+
         // Le clic a-t-il changé quoi que ce soit à l'écran ? Les favoris d'un
         // flux sont filtrés CÔTÉ CLIENT (voir `fetchArticleStream` ci-dessus) :
         // une page peut légitimement ne rendre AUCUNE ligne. Sans un mot pour

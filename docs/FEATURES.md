@@ -2978,7 +2978,10 @@ mieux qu'avant mais encore trop discrète).
     cinquantaine de non-lus, jusqu'à la centaine. La page qui finit la liste
     les apporte : le bandeau s'éteint alors de lui-même
     (`arrivalsLeftAfterPage`, `loadMore`), sauf pour ce qui est arrivé pendant
-    sa lecture. Avant la 1.11.5, il restait au-dessus d'articles déjà à
+    sa lecture. Le relevé des compteurs traînant derrière le serveur, un article
+    compté pendant la lecture peut déjà être dans la page : dans ce cas
+    seulement, FreshRSS est interrogé sur ce qui suit la queue
+    (`viewHasBeyond`), et rien ne suit, le bandeau s'éteint aussi. Avant la 1.11.5, il restait au-dessus d'articles déjà à
     l'écran, et son clic ne faisait que le fermer.
   - ⚠️ La descente est **d'un bond, jamais animée**, et oublie les lignes
     « vues » (`seenRef`) : sinon « Marquer lu au défilement » marquerait des

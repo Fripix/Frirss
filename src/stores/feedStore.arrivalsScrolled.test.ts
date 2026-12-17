@@ -46,6 +46,10 @@ beforeEach(() => {
   } as never);
 });
 const loadMore = () => useFeedStore.getState().loadMore();
+const countedDuringRead = () => vi.mocked(api.getStreamContents).mockImplementation(async () => {
+  useFeedStore.setState((s) => ({ newInView: s.newInView + 1 }));
+  return { items: [item(4), item(5), item(6)], continuation: null };
+});
 
 describe('loadMore — « Plus anciens d’abord » : les nouveautés chargées en défilant éteignent le bandeau', () => {
   it('la dernière page (sans suite) les apporte : le bandeau s’en va', async () => {
@@ -62,6 +66,7 @@ describe('loadMore — « Plus anciens d’abord » : les nouveautés chargées 
   });
 
   it('un article arrivé pendant la lecture de la dernière page garde son bandeau', async () => {
+    vi.mocked(api.newestItemId).mockResolvedValue(String(BASE + 7)); // il suit la page reçue
     vi.mocked(api.getStreamContents).mockImplementation(async () => {
       useFeedStore.setState((s) => ({ newInView: s.newInView + 1 }));
       return { items: [item(4), item(5), item(6)], continuation: null };
@@ -83,5 +88,27 @@ describe('loadMore — « Plus anciens d’abord » : les nouveautés chargées 
     await loadMore();
     expect(useFeedStore.getState().continuation).toBeNull();
     expect(newInView()).toBe(0);
+  });
+
+  it('compté pendant la lecture, mais déjà dans la page reçue : le bandeau s’en va aussi (relecture, m-1)', async () => {
+    // Le relevé des compteurs traîne derrière le serveur : l'article était arrivé
+    // avant la demande, il est dans la page, et il n'est compté qu'après.
+    vi.mocked(api.newestItemId).mockResolvedValue(String(BASE + 6));
+    countedDuringRead();
+    await loadMore();
+    expect(newInView()).toBe(0);
+  });
+
+  it('la vérification échoue : le compte reste, le clic ira voir', async () => {
+    vi.mocked(api.newestItemId).mockRejectedValue(new Error('réseau'));
+    countedDuringRead();
+    await loadMore();
+    expect(newInView()).toBe(1);
+  });
+
+  it('rien compté pendant la lecture : aucune vérification de plus', async () => {
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [item(4), item(5), item(6)], continuation: null });
+    await loadMore();
+    expect(api.newestItemId).not.toHaveBeenCalled();
   });
 });
