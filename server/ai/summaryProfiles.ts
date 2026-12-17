@@ -45,7 +45,10 @@ function parse(raw: string | null): SummaryProfilesState {
   for (const p of o.profiles as unknown[]) {
     if (!p || typeof p !== 'object') continue;
     const { id, name, text } = p as Record<string, unknown>;
-    if (isText(id) && isText(name) && isText(text) && !profiles.some((x) => x.id === id)) profiles.push({ id, name, text });
+    // Un texte enregistré passe toujours par `validText` : plus long que la borne,
+    // il vient d'une sauvegarde retouchée, et le nettoyer à chaque lecture de la
+    // config IA coûterait d'autant.
+    if (isText(id) && isText(name) && isText(text) && text.length <= SUMMARY_PROFILE_LIMITS.maxTextChars && !profiles.some((x) => x.id === id)) profiles.push({ id, name, text });
   }
   const assignments: Record<string, string> = {};
   if (o.assignments && typeof o.assignments === 'object' && !Array.isArray(o.assignments)) {
@@ -75,9 +78,14 @@ function validName(raw: unknown, state: SummaryProfilesState, selfId: string | n
   if (state.profiles.some((p) => p.id !== selfId && p.name.normalize('NFC').toLowerCase() === key)) throw new SummaryProfileError('duplicate_name');
   return name;
 }
-/** Le texte tel qu'il part au modèle : la borne et l'empreinte du cache portent sur lui. */
+/**
+ * Le texte tel qu'il part au modèle : la borne et l'empreinte du cache portent
+ * sur lui. Le texte reçu est borné aussi, avant tout nettoyage, comme le
+ * compteur de l'éditeur qui compte ce qui est tapé ; le nettoyage ne rallonge
+ * jamais un texte.
+ */
 function validText(raw: unknown): string {
-  const text = typeof raw === 'string' ? cleanSummaryStyle(raw) : '';
+  const text = typeof raw === 'string' && raw.length <= SUMMARY_PROFILE_LIMITS.maxTextChars ? cleanSummaryStyle(raw) : '';
   if (!text || text.length > SUMMARY_PROFILE_LIMITS.maxTextChars) throw new SummaryProfileError('invalid_text');
   return text;
 }

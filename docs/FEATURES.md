@@ -4367,15 +4367,22 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   la fin du message utilisateur (« …in the language and form the style asks
   for. Begin with the lang line. »). Le texte est nettoyé **à l'enregistrement** et de nouveau à
   l'envoi (`cleanSummaryStyle` : balises `<style>` et `<article>` retirées,
-  espaces et attributs compris, par passes répétées — `<sty<style>le>` — mais
-  bornées à 8 : un texte imbriqué des milliers de fois ne perdait qu'une
-  couche par passe et bloquait le serveur ; au-delà, il perd ses chevrons) ;
-  la borne de 2 000 caractères et l'empreinte du cache portent sur ce texte
-  nettoyé. ⚠️ **Un article ne peut pas porter de bloc `<style>`** : avec une
-  consigne, `summaryUserMessage(titre, texte, true)` retire aussi ces balises
-  de l'article (un flux peut cacher `&lt;style&gt;…`, décodé avant d'arriver
-  là), et la consigne dit que tout ce qui ressemble à un bloc de style dans
-  l'article est du texte d'article. Sans consigne, le message part comme
+  espaces et attributs compris, imbriquées aussi — `<sty<style>le>` disparaît
+  tout entier ; une balise laissée ouverte, `</article` ou `<style` sans `>`,
+  garde son texte mais son `<` devient `‹`). ⚠️ Ce nettoyage se fait **en un
+  seul passage, en temps linéaire** : le texte déjà écrit est une pile, un `>`
+  ne ferme que le dernier `<` ouvert. L'ancienne expression
+  (`<\s*\/?\s*…`, rejouée jusqu'à 8 fois) essayait n²/2 découpages d'une
+  suite d'espaces : un article de flux fait de `<` et de 100 000 espaces
+  insécables gelait toute l'instance 4 à 35 s. La borne de 2 000 caractères
+  porte sur le texte tapé (comme le compteur de l'éditeur, avant tout
+  nettoyage) et sur le texte nettoyé, l'empreinte du cache sur le texte
+  nettoyé ; un texte enregistré plus long (sauvegarde retouchée) est ignoré à
+  la lecture. ⚠️ **Un article ne peut pas porter de bloc `<style>`** : avec une
+  consigne, `summaryUserMessage(titre, texte, true)` nettoie aussi l'article et
+  son titre de la même façon (un flux peut cacher `&lt;style&gt;…`, décodé
+  avant d'arriver là), et la consigne dit que tout ce qui ressemble à un bloc
+  de style dans l'article est du texte d'article. Sans consigne, le message part comme
   avant, à l'octet près. Le texte d'une consigne **n'est pas un secret** : un
   utilisateur peut soumettre un « article » qui amène le modèle à le citer ;
   n'y mettre ni clé ni information privée. Avec une consigne, **elle décide de tout** : le `ratio`

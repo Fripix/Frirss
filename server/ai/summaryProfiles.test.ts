@@ -130,6 +130,36 @@ describe('consignes de résumé — rangement', () => {
     expect(summaryStyleFor(41)).toBeNull();
   });
 
+  it('borne le texte reçu avant de le nettoyer, comme le compteur de l’éditeur (issue #41)', () => {
+    // Le compteur de l'éditeur compte le texte tapé : au-delà de 2 000, Enregistrer est grisé.
+    expect(codeOf(() => createSummaryProfile({ name: 'N', text: '<style>' + 'x'.repeat(1995) }))).toBe('invalid_text');
+    // Une consigne géante ne coûte rien : refusée avant tout nettoyage (avant : 3,7 s de serveur gelé pour 100 000 espaces).
+    const t0 = performance.now();
+    expect(codeOf(() => createSummaryProfile({ name: 'N', text: '<' + ' '.repeat(100_000) + 'x' }))).toBe('invalid_text');
+    expect(performance.now() - t0).toBeLessThan(200);
+    expect(readSummaryProfiles().profiles).toHaveLength(0);
+    // Exactement 2 000 caractères tapés, balises, `<` de prose, emoji et RTL compris : accepté, nettoyé.
+    const typed = ('a < b <3 👍 مرحبا <style>' + 'x'.repeat(2000)).slice(0, 2000);
+    expect(typed).toHaveLength(2000);
+    expect(codeOf(() => createSummaryProfile({ name: 'N', text: typed }))).toBeNull();
+    expect(readSummaryProfiles().profiles[0].text).toBe(typed.replace('<style>', ''));
+  });
+
+  it('un texte enregistré trop long (sauvegarde retouchée) vaut « aucune consigne », sans geler la lecture', () => {
+    const huge = '<' + ' '.repeat(100_000) + 'x';
+    for (const text of [huge, 'x'.repeat(2001)]) {
+      setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'big', name: 'A', text }, { id: 'ok', name: 'B', text: 'Résume.' }], assignments: { 41: 'big', 42: 'ok' } }));
+      const t0 = performance.now();
+      expect(summaryStyleFor(41)).toBeNull();
+      expect(readSummaryProfiles()).toEqual({ profiles: [{ id: 'ok', name: 'B', text: 'Résume.' }], assignments: { 42: 'ok' } });
+      expect(performance.now() - t0).toBeLessThan(200);
+      expect(summaryStyleFor(42)?.text).toBe('Résume.');
+    }
+    // 2 000 caractères tout juste : lu comme avant.
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'max', name: 'A', text: 'y'.repeat(2000) }], assignments: { 41: 'max' } }));
+    expect(summaryStyleFor(41)?.text).toBe('y'.repeat(2000));
+  });
+
   it('après une valeur illisible, une création repart d’un état sain', () => {
     setSetting(SUMMARY_PROFILES_KEY, '{');
     const p = createSummaryProfile({ name: 'A', text: 'a' });

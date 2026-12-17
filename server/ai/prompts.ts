@@ -38,24 +38,64 @@ export const DEFAULT_SUMMARY_STYLE = [
   'No emoji. Do not open with phrases like "This article is about"; do not add a title or opinions.',
 ].join('\n');
 
-/** Une balise de clôture, espaces et attributs compris : `< /style>`, `</style x>`, `<article id=1>`. */
-const FENCE_TAG = /<\s*\/?\s*(?:style|article)\b[^<>]*>/gi;
-const MAX_FENCE_PASSES = 8;
+const SPACE = /\s/;
+const FENCE_NAME = /^(?:style|article)\b/i;
+/** Ce que devient le `<` d'une balise de clôture laissée ouverte : lisible, mais plus une balise. */
+const DEFUSED_LT = '\u2039';
+
 /**
- * Retire les balises `<style>` et `<article>` d'un texte. Répété, parce que
- * `<sty<style>le>` laisserait sinon une balise ; borné, parce qu'un texte
- * imbriqué des milliers de fois ne perdait qu'une couche par passe et
- * bloquait le serveur. Au-delà de la borne, le texte est hostile : il perd
- * ses chevrons.
+ * `<`, espaces, une barre facultative, espaces, puis `style` ou `article` en
+ * mot entier : le début d'une balise de clôture (`< /style`, `<article id=1`).
+ * Lu à la main, et non par `<\s*\/?\s*…` : les deux `\s*` se disputaient une
+ * suite d'espaces, n²/2 découpages par `<` — un article fait de `<` et de
+ * 100 000 espaces insécables gelait le serveur plusieurs secondes.
+ */
+function fenceHeadAt(chars: string[], at: number): boolean {
+  let i = at + 1;
+  while (i < chars.length && SPACE.test(chars[i])) i++;
+  if (chars[i] === '/') {
+    i++;
+    while (i < chars.length && SPACE.test(chars[i])) i++;
+  }
+  return FENCE_NAME.test(chars.slice(i, i + 8).join(''));
+}
+
+/**
+ * Retire les balises `<style>` et `<article>` d'un texte, espaces et
+ * attributs compris, en un seul passage et en temps linéaire, quel que soit le
+ * texte.
+ *
+ * - Une balise fermée (`<style x>`, `</ article >`) disparaît. Le texte déjà
+ *   écrit est une pile : un `>` ne peut fermer que le dernier `<` resté ouvert
+ *   (une balise ne contient ni `<` ni `>`), et quand une balise disparaît, le
+ *   `<` d'avant redevient le dernier — `<sty<style>le>` disparaît donc tout
+ *   entier, comme avec des passes répétées, sans en refaire aucune.
+ * - Une balise laissée ouverte (`</article` sans `>`, en fin de texte ou avant
+ *   un autre `<`) garde son texte, mais son `<` devient `‹` : un modèle
+ *   indulgent pourrait sinon y lire une clôture. Un remplacement, pas un
+ *   retrait : retirer le `<` collerait le texte d'avant au nom (`<  <style` →
+ *   `<  style`) et ferait naître une autre balise.
+ *
+ * Aucun début de balise de clôture ne reste : un `>` gardé n'a fermé aucune
+ * balise de clôture, et le texte qui le précède ne change plus.
  */
 function stripFenceTags(raw: string): string {
-  let out = raw;
-  for (let pass = 0; pass < MAX_FENCE_PASSES; pass++) {
-    const next = out.replace(FENCE_TAG, '');
-    if (next === out) return out;
-    out = next;
+  const out: string[] = [];
+  const open: number[] = []; // les `<` encore ouverts depuis le dernier `>` gardé
+  for (let k = 0; k < raw.length; k++) {
+    const c = raw[k];
+    if (c === '<') {
+      open.push(out.length);
+      out.push(c);
+    } else if (c === '>' && open.length > 0 && fenceHeadAt(out, open[open.length - 1])) {
+      out.length = open.pop()!;
+    } else {
+      out.push(c);
+      if (c === '>') open.length = 0;
+    }
   }
-  return out.search(FENCE_TAG) === -1 ? out : out.replace(/[<>]/g, '');
+  for (let i = 0; i < out.length; i++) if (out[i] === '<' && fenceHeadAt(out, i)) out[i] = DEFUSED_LT;
+  return out.join('');
 }
 
 /**
