@@ -612,6 +612,21 @@ export function defineContainerGuardCases(api: GuardApi): void {
       expect(text).toContain('Voir example.org/guide-complet');
     });
 
+    // Relecture (M4) : un lien interne écrit son adresse avec un `href`
+    // relatif ou sans protocole ; il est lu contre l'adresse de la page, de
+    // la même façon par le serveur et par le repli du navigateur.
+    it('#6 : un lien relatif ou sans protocole qui écrit l’adresse de la page même se lit aussi', () => {
+      const relative = '<p>Not yet a partner? Start at <a href="/partners/register/">https://example.com/partners/register/</a>.</p>';
+      const schemeless = '<p>Voir <a href="//example.com/guide-complet">example.com/guide-complet</a></p>';
+      const inner = (own: string) => `<div>${p('Corps un')}${p('Corps deux')}${own}${p('Corps trois')}</div>`;
+      const kept = `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`;
+      const read = (own: string) => textOf(guardForTests({ page: page(inner(own)), result: result(kept), base: 'https://example.com/blog/billet' }).content);
+      expect(read(relative)).toContain('Not yet a partner? Start at https://example.com/partners/register/');
+      expect(read(schemeless)).toContain('Voir example.com/guide-complet');
+      // Relatif, mais vers un autre hôte que celui qu'il écrit : un lien.
+      expect(read('<p>Voir <a href="/r/123">https://www.example.org/une-page-inventee</a></p>')).not.toContain('une-page-inventee');
+    });
+
     it('#6 : une adresse écrite qui mène ailleurs (lien raccourci, redirection) reste un lien', () => {
       const other = '<p>Voir : <a href="https://t.co/abcdef">https://www.example.org/une-page-inventee</a></p>';
       const text = guarded(`<div>${p('Corps un')}${p('Corps deux')}${other}${p('Corps trois')}</div>`, `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`);

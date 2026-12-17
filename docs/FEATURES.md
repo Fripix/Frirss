@@ -6873,8 +6873,10 @@ serveur de développement en 1.4.4.)*
   qui **écrit sa propre adresse** (même hôte : `https://www.docker.com/
   partners/register/`, `example.org/guide`) compte comme du texte : « Not
   yet a partner? Start at <adresse>. », paragraphe d'un billet de Docker,
-  restait hors de l'article (1.11.5, #6). Une adresse écrite qui mène à un
-  autre hôte (lien raccourci) reste un lien. Une
+  restait hors de l'article (1.11.5, #6). Le `href` se lit contre
+  l'adresse de la page (relatif, sans protocole), sur le serveur comme dans
+  le repli. Une adresse écrite qui mène à un autre hôte (lien raccourci)
+  reste un lien. Une
   **image seule dans un lien d'agrandissement** — le lien mène au fichier de
   l'image, ou se dit visionneuse (`lightbox`, `pswp`, `fancybox`, `zoom`) —
   n'est pas un bloc de liens (`zoomedImage`, REG-244) : l'image d'en-tête

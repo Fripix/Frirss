@@ -1515,18 +1515,20 @@ const SPELLED_ADDRESS = /^(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})
  * billets liés portent des titres ; une adresse écrite qui mène à un autre
  * hôte (lien raccourci) reste un lien.
  */
-function spellsItsAddress(link: Element): boolean {
+function spellsItsAddress(link: Element, base: string): boolean {
   const written = (link.textContent || '').trim().match(SPELLED_ADDRESS);
   if (!written) return false;
   try {
-    return new URL(link.getAttribute('href') || '').hostname.toLowerCase().replace(/^www\./, '') === written[1].toLowerCase();
+    // Lu contre l'adresse de la page : un lien interne est souvent relatif
+    // (`/partners/register/`, `//www.docker.com/…`) — relecture, M4.
+    return new URL(link.getAttribute('href') || '', base).hostname.toLowerCase().replace(/^www\./, '') === written[1].toLowerCase();
   } catch {
     return false;
   }
 }
 
 /** Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? Une adresse écrite n'en est pas un (`spellsItsAddress`). */
-function mostlyLinks(el: Element): boolean {
+function mostlyLinks(el: Element, base: string): boolean {
   const link = el.closest('a');
   if (link) return !zoomedImage(el, link);
   let all = 0;
@@ -1541,7 +1543,7 @@ function mostlyLinks(el: Element): boolean {
       continue;
     }
     if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase())) continue;
-    const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element));
+    const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element, base));
     for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link]);
   }
   return all > 0 && linked > LINK_SHARE_MAX * all;
@@ -1987,7 +1989,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   // liens), et c'est ce qui les précède qui est l'article.
   // Ni un `<h1>` (le titre de la page, qu'une carte reprend : Docker), ni le texte du titre.
   const headline = (i: number) => units[i].el.tagName.toLowerCase() === 'h1' || titleLike(units[i].norm.trim(), title);
-  const body = (i: number) => located.has(i) && units[i].norm.trim().length >= TRACKED_MIN && !mostlyLinks(units[i].el) && !headline(i);
+  const body = (i: number) => located.has(i) && units[i].norm.trim().length >= TRACKED_MIN && !mostlyLinks(units[i].el, base) && !headline(i);
   const cards = new Map<number, boolean>();
   const cardHolders = new Map<Element, boolean>();
   const card = (i: number) => {
@@ -2025,7 +2027,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     const parent = units[i].el.parentElement;
     return i > last && (short || parents.has(parent) || shapes.has(shape(parent) ?? '')) && !card(i);
   };
-  const enclosed = enclosedMedia(units, first, last, (i) => inSuite(i) && !mostlyLinks(units[i].el), card);
+  const enclosed = enclosedMedia(units, first, last, (i) => inSuite(i) && !mostlyLinks(units[i].el, base), card);
 
   // Les blocs que la page certifie (PREUVE).
   const proven = new Set<number>();
@@ -2065,7 +2067,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
       if (first < 0) continue;
       const suite = inSuite(i) || enclosed.has(i);
       const placed = (i < first ? inHeader(i) : i <= last) || suite;
-      if (!placed || (mostlyLinks(unit.el) && !bodyList(i))) continue;
+      if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i))) continue;
     }
     // La légende d'une photo remise revient avec elle, entière, même un
     // crédit que le résultat lit déjà ailleurs ou qu'une légende remise
