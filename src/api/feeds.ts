@@ -127,7 +127,25 @@ export async function getStreamContents(
 }
 
 const READ_STATE = 'user/-/state/com.google/read';
+const STARRED_STATE = 'user/-/state/com.google/starred';
 const isReadItem = (item: GReaderItem) => (item.categories ?? []).some((c) => c.endsWith('/state/com.google/read'));
+
+/**
+ * Un retenu relu a-t-il toujours sa place dans la vue ? Relu par son
+ * identifiant, il revient même s'il a quitté le flux entre deux pages : sous
+ * « Non lus », lu ailleurs ; dans Favoris, son étoile retirée ; dans « À lire
+ * plus tard », l'étiquette ôtée. Sans cela, il ressortait en défilant, encore
+ * étoilé à l'écran (campagne 1.11.5, anomalie 9). Les autres flux (un flux,
+ * une catégorie) ne perdent pas leurs articles de cette façon : rien n'est
+ * écarté, à l'appartenance près dont l'article ne dirait rien de sûr.
+ */
+function heldStillInView(item: GReaderItem, streamId: string, excludeTag: string | null): boolean {
+  const categories = item.categories ?? [];
+  if (excludeTag === READ_STATE && isReadItem(item)) return false;
+  if (streamId === STARRED_STATE) return categories.some((c) => c.endsWith('/state/com.google/starred'));
+  if (streamId === READ_LATER_LABEL) return categories.includes(READ_LATER_LABEL);
+  return true;
+}
 
 /** La taille de lecture suivante quand une lecture n'a rien rendu : elle ne fait que grandir. */
 function nextReadSize(size: number): number {
@@ -193,13 +211,13 @@ async function publishedPage(
   // Les retenus se relisent en même temps que la première page : un aller-
   // retour de moins à chaque reprise. Une erreur de l'un ou de l'autre est
   // levée telle quelle (`Promise.all`), rien de partiel n'est rendu.
-  // Les absents ont été supprimés entre-temps. En vue « non-lus », un retenu
-  // lu depuis n'a plus sa place.
+  // Les absents ont été supprimés entre-temps. Un retenu sorti de la vue depuis
+  // (lu sous « Non lus », étoile ou étiquette retirée) n'y a plus sa place.
   const [heldItems, firstPage] = await Promise.all([
     cursor?.held.length ? getItemsByIds(cursor.held) : Promise.resolve([] as GReaderItem[]),
     read(from, size),
   ]);
-  let held = excludeTag === READ_STATE ? heldItems.filter((item) => !isReadItem(item)) : heldItems;
+  let held = heldItems.filter((item) => heldStillInView(item, streamId, excludeTag));
   let pending: GReaderStream | null | undefined = firstPage;
   for (;;) {
     const asked = from;

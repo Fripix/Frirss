@@ -1075,8 +1075,10 @@ date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
   identifiants (décimaux) des retenus, encodés dans une continuation opaque.
   Une liste gardée garde donc sa réserve sans rien de plus dans le store. À
   chaque reprise, les retenus sont relus (`getItemsByIds`, en parallèle de la
-  page suivante) avec leur état à jour ; sous « Non lus », un retenu lu
-  entre-temps est écarté. Une suite `pub1:` n'est jamais envoyée à FreshRSS :
+  page suivante) avec leur état à jour ; un retenu sorti de la vue entre-temps
+  est écarté : lu sous « Non lus », étoile retirée dans Favoris, étiquette ôtée
+  dans « À lire plus tard » (relu par son identifiant, il revenait en
+  défilant, encore étoilé à l'écran, jusqu'à la 1.11.5). Une suite `pub1:` n'est jamais envoyée à FreshRSS :
   arrivée dans une lecture ordinaire (critère ou ordre changé entre deux
   pages), elle vaut « pas de suite ».
 - **L'heure affichée suit la clé** : dans une liste triée, `published` d'une
