@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countNewInView, viewFeedIds, type ViewDescriptor } from './newArticles';
+import { countNewInView, viewFeedIds, arrivalsLeftAfterPage, type ViewDescriptor } from './newArticles';
 
 const subs = [
   { id: 'feed/A', categories: [{ id: 'user/-/label/Tech' }] },
@@ -77,5 +77,28 @@ describe('viewFeedIds — visibilité FreshRSS', () => {
       { id: 'feed/B', priority: 'category' as const, categories: [{ id: 'user/-/label/X' }] },
     ];
     expect(viewFeedIds({ feedId: 'user/-/label/X', filter: 'all', searching: false }, subs)).toEqual(['feed/A', 'feed/B']);
+  });
+});
+
+describe('arrivalsLeftAfterPage — « Plus anciens d’abord », la dernière page apporte les nouveautés (#44)', () => {
+  it('la page qui finit la liste contient tout ce qui était arrivé à la demande : le bandeau s’éteint', () => {
+    expect(arrivalsLeftAfterPage({ order: 'oldest', listEnded: true, now: 3, countedBefore: 3 })).toBe(0);
+  });
+
+  it('ce qui est arrivé pendant la lecture garde son bandeau', () => {
+    expect(arrivalsLeftAfterPage({ order: 'oldest', listEnded: true, now: 4, countedBefore: 3 })).toBe(1);
+  });
+
+  it('une page qui ne finit pas la liste ne change rien : les nouveautés sont plus loin', () => {
+    expect(arrivalsLeftAfterPage({ order: 'oldest', listEnded: false, now: 3, countedBefore: 3 })).toBe(3);
+  });
+
+  it('plus récents d’abord, ou triée par publication : les nouveautés sont en haut, le défilement n’y mène pas', () => {
+    expect(arrivalsLeftAfterPage({ order: 'newest', listEnded: true, now: 3, countedBefore: 3 })).toBe(3);
+    expect(arrivalsLeftAfterPage({ order: 'published', listEnded: true, now: 3, countedBefore: 3 })).toBe(3);
+  });
+
+  it('un bandeau fermé pendant la lecture ne repasse jamais sous zéro', () => {
+    expect(arrivalsLeftAfterPage({ order: 'oldest', listEnded: true, now: 0, countedBefore: 3 })).toBe(0);
   });
 });

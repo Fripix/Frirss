@@ -1,7 +1,7 @@
 import type { Filter } from '../types';
 import { inMainStream } from './mainStream';
 import type { FeedPriority } from '../types';
-import type { ArticleOrder } from './effectiveOrder';
+import type { ArticleOrder, ListOrder } from './effectiveOrder';
 
 /**
  * Pastille « N nouveaux articles » (discussion #14) : quels flux comptent pour
@@ -77,4 +77,18 @@ export type NewArticlesPlacement = 'above' | 'below' | 'end';
 export function newArticlesPlacement(o: { order: ArticleOrder; randomView: boolean; empty: boolean; hasContinuation: boolean }): NewArticlesPlacement {
   if (o.order !== 'oldest' || o.randomView || o.empty) return 'above';
   return o.hasContinuation ? 'end' : 'below';
+}
+
+/**
+ * Le compte du bandeau après une page reçue en défilant (#44, campagne 1.11.5).
+ * « Plus anciens d'abord », les nouveautés sont à la fin : la page qui finit la
+ * liste a lu le flux jusqu'au bout, elle contient donc tout ce qui était
+ * arrivé quand elle a été demandée (`countedBefore`). Le bandeau restait sinon
+ * au-dessus d'articles déjà à l'écran, et son clic ne faisait que le fermer.
+ * Ce qui est arrivé pendant la lecture garde son compte. Dans l'autre sens,
+ * les nouveautés sont en haut : défiler vers le bas n'y mène pas.
+ */
+export function arrivalsLeftAfterPage(o: { order: ListOrder; listEnded: boolean; now: number; countedBefore: number }): number {
+  if (o.order !== 'oldest' || !o.listEnded) return o.now;
+  return Math.max(0, o.now - o.countedBefore);
 }

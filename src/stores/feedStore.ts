@@ -51,7 +51,7 @@ import type { HomeEntry } from '../lib/unreadScope';
 import { peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
 import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
 import { computeRefreshDelta } from '../lib/refreshDelta';
-import { countNewInView, viewFeedIds } from '../lib/newArticles';
+import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
 import { isValidCategoryName } from '../lib/feedCategories';
 import { nameOwners, takenBy, userLabels } from '../lib/labelNames';
 import { newCategoryChoice } from '../lib/addFeedCheck';
@@ -2547,15 +2547,24 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // L'état de réception de la liste : une page qui renonce au tri le rend
     // vrai pour toute la liste, dont le haut seul est trié.
     let reception = order === 'published' && get().listReceptionOrder;
-    const finish = () => set((state) => {
+    // Le compte du bandeau quand la page en vol a été demandée (`arrivalsLeftAfterPage`).
+    let countedBefore = get().newInView;
+    // `nothingBeyond` : FreshRSS vient de dire que rien ne suit la queue. Les
+    // autres fins (plafond de pages en doublon) ne le savent pas : le bandeau
+    // garde alors son compte, et son clic ira chercher ce qui suit.
+    const finish = (nothingBeyond = false) => set((state) => {
       memSet(key, keptList(state.articles, null, reception));
       listPut(key, state.articles, null, undefined, reception).catch(() => {});
-      return { continuation: null, loadingMore: false };
+      return {
+        continuation: null, loadingMore: false,
+        newInView: arrivalsLeftAfterPage({ order, listEnded: nothingBeyond, now: state.newInView, countedBefore }),
+      };
     });
 
     try {
       for (;;) {
         const since = localWrites.mark();
+        countedBefore = get().newInView;
         const result = await fetchArticleStream(filter, selectedFeed, PAGE_SIZE, asked);
         // La vue a changé pendant l'aller-retour : cette page n'appartient plus
         // à rien de ce qui est affiché. On la jette entièrement — pas d'ajout,
@@ -2587,7 +2596,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         reception = order === 'published' && (reception || !!result.receptionOrder);
         memSet(key, keptList(articles, next, reception));
         listPut(key, articles, next, undefined, reception).catch(() => {}); // persist extended list
-        set({ articles, continuation: next, loadingMore: duplicate, ...(reception ? { listReceptionOrder: true } : {}) });
+        set((state) => ({
+          articles, continuation: next, loadingMore: duplicate, ...(reception ? { listReceptionOrder: true } : {}),
+          newInView: arrivalsLeftAfterPage({ order, listEnded: next === null, now: state.newInView, countedBefore }),
+        }));
         asked = next;
         // Même vue qu'à l'ouverture : ces articles s'ajoutent au travail en
         // cours au lieu de l'annuler (voir `src/lib/warmSchedule.ts`).
@@ -2604,7 +2616,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             probed = true;
             const beyond = await viewHasBeyond(filter, selectedFeed, get().articles);
             if (stale()) { release(); return; }
-            if (!beyond) { finish(); return; }
+            if (!beyond) { finish(true); return; }
           }
           // Le rattrapage d'un ✓ s'arrête à sa page (`listTopUp.ts`) : la suite
           // reste, le prochain défilement la reprendra.

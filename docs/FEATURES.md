@@ -2973,7 +2973,11 @@ mieux qu'avant mais encore trop discrète).
   - **Liste pas encore chargée jusqu'au bout** (`end`) : « ↓ N nouveaux
     articles en fin de liste ». Le clic ferme le bandeau ; les articles
     viennent en défilant. Tout charger d'un coup ferait une requête par
-    cinquantaine de non-lus, jusqu'à la centaine.
+    cinquantaine de non-lus, jusqu'à la centaine. La page qui finit la liste
+    les apporte : le bandeau s'éteint alors de lui-même
+    (`arrivalsLeftAfterPage`, `loadMore`), sauf pour ce qui est arrivé pendant
+    sa lecture. Avant la 1.11.5, il restait au-dessus d'articles déjà à
+    l'écran, et son clic ne faisait que le fermer.
   - ⚠️ La descente est **d'un bond, jamais animée**, et oublie les lignes
     « vues » (`seenRef`) : sinon « Marquer lu au défilement » marquerait des
     articles que personne n'a lus.
