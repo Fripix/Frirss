@@ -5,6 +5,7 @@ import { useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
 import { formatArticleLink, parseArticleLink, takeStashedArticleLink, type ArticleLink } from '../lib/articleLink';
+import { createAddressWriter } from '../lib/addressWrites';
 import type { ServerConnection } from '../types';
 
 // Un lien reçu à l'ouverture ne se lit qu'une fois par chargement de page
@@ -83,6 +84,7 @@ export function resetArticleLinkForTests(): void {
   prefsApplied.reset();
   serverWaiter = null;
   giveWay = null;
+  addressWriter.reset();
 }
 
 function notFound(): void {
@@ -153,15 +155,34 @@ async function followLink(link: ArticleLink | 'invalid', until: <T>(p: Promise<T
 /**
  * Recopie l'article ouvert dans l'adresse, d'après l'état des stores. Rien
  * tant qu'un lien attend (l'adresse le garde), rien si l'adresse est déjà la
- * bonne. Remplace l'entrée courante et garde son `history.state`.
+ * bonne. Remplace l'entrée courante et garde son `history.state`. Rend vrai
+ * si l'adresse a été écrite.
  */
-function syncAddress(): void {
+function writeAddress(): boolean {
   const { isAuthenticated, activeServerId, servers } = useAuthStore.getState();
-  if (!isAuthenticated || pending) return;
+  if (!isAuthenticated || pending) return false;
   const articleId = useFeedStore.getState().selectedArticle?.id ?? null;
   const target = formatArticleLink(articleId, activeServerId, servers.length);
-  if (target === location.pathname + location.search) return;
+  if (target === location.pathname + location.search) return false;
   history.replaceState(history.state, '', target);
+  return true;
+}
+
+// Safari refuse plus de 100 réécritures en 10 s : tenir ↓ les regroupe, et un
+// refus ne remonte jamais (voir `lib/addressWrites.ts`).
+const addressWriter = createAddressWriter({ write: writeAddress });
+
+function syncAddress(): void {
+  addressWriter.request();
+}
+
+/** Une réécriture ponctuelle (déconnexion) : un refus du navigateur ne fait pas tomber l'app. */
+function replaceAddress(url: string): void {
+  try {
+    history.replaceState(history.state, '', url);
+  } catch {
+    // Quota de Safari dépassé : l'adresse reste telle quelle, sans gravité.
+  }
 }
 
 /**
@@ -217,7 +238,7 @@ export function useArticleLink(): void {
       if (useAuthStore.getState().sessionEnded) {
         // Un lien gardé (connexion externe) n'était pas dans l'adresse.
         if (wasPending && location.search !== linkSearch) {
-          history.replaceState(history.state, '', '/' + linkSearch);
+          replaceAddress('/' + linkSearch);
         }
         linkRead = false;
         // La nouvelle session attend de nouveau sa vue de départ et ses préférences.
@@ -226,7 +247,7 @@ export function useArticleLink(): void {
         prefsFromNextSession = true;
         serverWaiter = null;
       } else if (location.pathname + location.search !== '/') {
-        history.replaceState(history.state, '', '/');
+        replaceAddress('/');
       }
     }
     wasAuthenticated.current = isAuthenticated;
@@ -250,10 +271,17 @@ export function useArticleLink(): void {
   // l'adresse l'avait réécrite à l'ouverture, et l'article est déjà fermé :
   // l'effet ci-dessus ne repasse pas. On recale donc l'adresse à chaque
   // `popstate`, après celui des couches (une microtâche plus tard).
+  // Une réécriture regroupée encore en attente part quand la page se ferme :
+  // le rechargement rouvre l'article où l'on était.
   useEffect(() => {
     if (!isAuthenticated) return;
     const onPop = () => queueMicrotask(syncAddress);
+    const onHide = () => addressWriter.flush();
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pagehide', onHide);
+    };
   }, [isAuthenticated]);
 }

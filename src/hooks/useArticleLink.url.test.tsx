@@ -99,3 +99,84 @@ describe("l'adresse après une fermeture dans l'app, sur Android", () => {
     expect(location.search).toBe('');
   });
 });
+
+// Safari refuse plus de 100 `history.replaceState` en 10 s (`SecurityError`) :
+// tenir ↓ dans des articles lus faisait tomber l'app sur l'écran d'erreur.
+describe("l'adresse quand les articles défilent vite (Safari)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetArticleLinkForTests();
+    history.replaceState({ frirssDepth: 2 }, '', '/');
+    useFeedStore.setState({ selectedArticle: null });
+    useAuthStore.setState({ isAuthenticated: true, activeServerId: 1, servers: [srv(1)], sessionEnded: false });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const id = (i: number) => String(1765872000000000 + i);
+  const hold = (from: number, to: number) => {
+    for (let i = from; i <= to; i++) {
+      act(() => { useFeedStore.setState({ selectedArticle: art(id(i)) }); });
+      act(() => { vi.advanceTimersByTime(30); });
+    }
+  };
+
+  it("300 articles d'affilée : une poignée d'écritures, et l'adresse finit sur le dernier", () => {
+    const spy = vi.spyOn(history, 'replaceState');
+    renderHook(() => useArticleLink());
+    hold(1, 300);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(10);
+    expect(location.search).toBe('?article=' + id(300));
+    expect(history.state).toEqual({ frirssDepth: 2 });
+  });
+
+  it("une écriture refusée par Safari ne fait pas tomber l'app, et l'adresse se rattrape", () => {
+    const real = history.replaceState.bind(history);
+    let refuse = true;
+    vi.spyOn(history, 'replaceState').mockImplementation((...args: Parameters<History['replaceState']>) => {
+      if (refuse) throw new DOMException('Attempt to use history.replaceState() more than 100 times per 10 seconds', 'SecurityError');
+      return real(...args);
+    });
+    renderHook(() => useArticleLink());
+    expect(() => act(() => { useFeedStore.setState({ selectedArticle: art(id(1)) }); })).not.toThrow();
+    expect(() => hold(2, 40)).not.toThrow();
+    refuse = false;
+    act(() => { vi.advanceTimersByTime(15_000); });
+    expect(location.search).toBe('?article=' + id(40));
+  });
+
+  it("refermer l'article au bout d'une rafale ramène l'adresse à /", () => {
+    renderHook(() => useArticleLink());
+    hold(1, 50);
+    act(() => { useFeedStore.setState({ selectedArticle: null }); });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(location.pathname + location.search).toBe('/');
+  });
+
+  it('avec deux serveurs, le serveur reste dans l’adresse après la rafale', () => {
+    useAuthStore.setState({ activeServerId: 2, servers: [srv(1), srv(2)] });
+    renderHook(() => useArticleLink());
+    hold(1, 50);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(location.search).toBe('?server=2&article=' + id(50));
+  });
+
+  it("une déconnexion pendant la rafale : l'article n'est pas réécrit ensuite", () => {
+    renderHook(() => useArticleLink());
+    hold(1, 50);
+    act(() => { useAuthStore.setState({ isAuthenticated: false }); });
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(location.pathname + location.search).toBe('/');
+  });
+
+  it("la page quittée pendant l'attente garde le dernier article (rechargement)", () => {
+    renderHook(() => useArticleLink());
+    hold(1, 50);
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(location.search).toBe('?article=' + id(50));
+  });
+});

@@ -932,6 +932,15 @@ autre application. Issue #45.
   d'entrée d'historique, et `history.state` est conservé (le retour d'Android y
   lit `frirssDepth`). Les boutons Précédent / Suivant du navigateur ne
   parcourent donc pas les articles : choix délibéré.
+- **Réécritures regroupées** (`lib/addressWrites.ts`) : Safari refuse plus de
+  100 `replaceState` en 10 s et lève une `SecurityError` ; tenir ↓ dans des
+  articles lus faisait tomber l'app sur son écran d'erreur (1.11.5). Hors
+  rafale, l'adresse change tout de suite (réserve de 8, une écriture rendue par
+  400 ms) ; en rafale, une seule écriture 300 ms après le dernier changement,
+  avec l'article ouvert à ce moment-là. Au pire 33 écritures en 10 s. Un refus
+  du navigateur ne remonte jamais : l'écriture est retentée chaque seconde
+  (15 fois au plus). Une écriture en attente part au `pagehide`, pour qu'un
+  rechargement rouvre l'article où l'on était.
 - **Recalage au `popstate`** : sur Android, l'article ouvert a sa propre entrée
   d'historique, qui hérite de l'adresse de l'article. Fermé dans l'app (bouton,
   glissé, Échap), `history.go(-1)` ramène sur l'entrée de la liste, réécrite à
