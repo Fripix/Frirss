@@ -78,7 +78,8 @@ export function displayedHtml(
   const imgMatch = rssHtml?.match(/<img[^>]+src=["']([^"']+)["']/i);
   if (imgMatch && !extractedHtml.includes(imgMatch[1]) && !holdsImage(extractedHtml, imgMatch[1])) {
     const tag = rssHtml!.slice(imgMatch.index).match(/^<img\b[^>]*>/i)?.[0] ?? imgMatch[0];
-    if (!opensOnImage(extractedHtml) || pictureFeed(rssHtml!, tag, imgMatch[1])) {
+    const opening = openingPhoto(extractedHtml);
+    if (!opening || (siteChrome(opening) && pictureFeed(rssHtml!, imgMatch.index!, tag, imgMatch[1]))) {
       const title = /\stitle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
       const said = title ? ` title="${escapeAttr(unescapeAttr(title[1] ?? title[2] ?? ''))}"` : '';
       html = `<img src="${imgMatch[1].replace(/"/g, '&quot;')}" alt=""${said} />` + extractedHtml;
@@ -98,15 +99,36 @@ const roughText = (html: string) => html.replace(/<[^<>]*>/g, ' ').replace(/&[a-
 // `<article>` ni `<main>`, et Readability y lit l'habillage — le bandeau
 // « Selected Comics », une image « Earth temperature timeline », le pied. Cet
 // habillage OUVRE sur une image : la règle REG-245 (l'extrait a sa propre
-// image d'en-tête) gardait la BD dehors, l'article complet la perdait. Un flux
-// sans aucun texte visible (le 💾 d'une pièce jointe mis à part) dont l'image n'est
-// ni un pixel ni une icône est une image qui EST l'article : elle revient en
-// tête, avec sa bulle (`title`). Un flux qui porte du texte garde REG-245.
-// L'habillage reste après elle (un parasite, pas une perte).
+// image d'en-tête) gardait la BD dehors, l'article complet la perdait.
+// L'image du flux revient donc en tête, avec sa bulle (`title`), quand les
+// deux conditions se rencontrent :
+// - l'extrait ouvre sur l'HABILLAGE du site (`siteChrome`), pas sur une
+//   photo d'article : un bandeau (largeur au moins trois fois la hauteur :
+//   « Selected Comics » fait 520×100) ou une image liée vers une autre page ;
+// - le flux n'est qu'une image (`pictureFeed`) : aucun texte visible, ni
+//   pixel, ni icône, ni image de pièce jointe de FreshRSS (`.enclosure`).
+// « Flux sans texte » seul ne fait pas une BD (relecture, I1) : un flux réduit
+// au titre avec la vignette de sa pièce jointe, un photoblog, une galerie, un
+// pixel sans taille mettaient leur image devant la photo de la page, en
+// double — REG-245 revenait. Un flux qui porte du texte garde REG-245.
+// L'habillage reste après la BD (un parasite, pas une perte).
 
-/** Le flux n'est-il qu'une image, ni pixel de suivi, ni icône ? */
-function pictureFeed(rssHtml: string, tag: string, src: string): boolean {
+/** Un bandeau : au moins trois fois plus large que haut. */
+const BANNER_RATIO = 3;
+
+/** L'image sur laquelle l'extrait ouvre est-elle l'habillage du site (bandeau, image liée vers une autre page) ? */
+function siteChrome(opening: { tag: string; linked: boolean }): boolean {
+  if (opening.linked) return true;
+  const size = (name: string) => parseInt(new RegExp(`\\s${name}\\s*=\\s*["']?(\\d+)`, 'i').exec(opening.tag)?.[1] ?? '', 10);
+  const width = size('width');
+  const height = size('height');
+  return width > 0 && height > 0 && width >= BANNER_RATIO * height;
+}
+
+/** Le flux n'est-il qu'une image, ni pixel de suivi, ni icône, ni pièce jointe ? `at` : la position de son `<img>`. */
+function pictureFeed(rssHtml: string, at: number, tag: string, src: string): boolean {
   if (roughText(rssHtml).replace(/💾/gu, '').trim()) return false;
+  if (/\sclass\s*=\s*["'][^"']*\benclosure/i.test(tag) || inEnclosure(rssHtml.slice(0, at))) return false;
   const address = unescapeAttr(src);
   if (/\.svg(?:[?#]|$)/i.test(address) || /^data:/i.test(address) || LEAD_ICON_NAME.test(address.split('?')[0])) return false;
   const size = knownSize(tag, address);
@@ -215,8 +237,17 @@ function photoTag(tag: string): boolean {
 
 /** L'extrait montre-t-il une photo avant son `LEAD_TEXT_BLOCKS`-ième bloc de texte ? */
 export function opensOnImage(html: string): boolean {
+  return openingPhoto(html) !== null;
+}
+
+/**
+ * La photo sur laquelle l'extrait ouvre (`opensOnImage`), et si elle est dans
+ * un lien vers une autre page (ni une ancre, ni le fichier d'une image).
+ */
+function openingPhoto(html: string): { tag: string; linked: boolean } | null {
   let blocks = 0;
   let text = 0;
+  let linked = false;
   for (const m of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*>|[^<]+/gi)) {
     const token = m[0];
     if (!m[2]) {
@@ -224,17 +255,30 @@ export function opensOnImage(html: string): boolean {
       continue;
     }
     const tag = m[2].toLowerCase();
+    if (tag === 'a') {
+      const href = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(token);
+      const target = (href?.[1] ?? href?.[2] ?? href?.[3] ?? '').trim();
+      linked = !m[1] && !!target && !target.startsWith('#') && !/\.(?:jpe?g|png|gif|webp|avif)(?:[?#]|$)/i.test(target);
+      continue;
+    }
     if (tag === 'img' && !m[1]) {
-      if (photoTag(token)) return true;
+      if (photoTag(token)) return { tag: token, linked };
       continue;
     }
     // Un bloc s'ouvre ou se ferme : le texte lu depuis le précédent était un bloc.
     if (LEAD_BLOCK_TAG.test(tag) || tag === 'br') {
-      if (text >= LEAD_TEXT_MIN && ++blocks >= LEAD_TEXT_BLOCKS) return false;
+      if (text >= LEAD_TEXT_MIN && ++blocks >= LEAD_TEXT_BLOCKS) return null;
       text = 0;
     }
   }
-  return false;
+  return null;
+}
+
+/** Ce qui précède une image du flux laisse-t-il ouverte une pièce jointe de FreshRSS (`figure.enclosure`, `div.enclosure`) ? */
+function inEnclosure(before: string): boolean {
+  let open = -1;
+  for (const m of before.matchAll(/<(?:figure|div)\b[^>]*\sclass\s*=\s*["'][^"']*\benclosure\b/gi)) open = m.index!;
+  return open >= 0 && !/<\/(?:figure|div)\s*>/i.test(before.slice(open));
 }
 
 /** Un numéro de 8 chiffres qui est une date (`20261107`) ne désigne pas une image. */

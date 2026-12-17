@@ -485,6 +485,44 @@ describe('flux fait d’une image seule (#5)', () => {
     expect(out).toContain('title="Hello, internet friends."');
   });
 
+  // Relecture (I1) : « flux sans texte » ne fait pas une BD. Ces flux-là ne
+  // perdent rien, et l'extrait ouvre sur SA photo : celle du flux n'est pas
+  // remise (REG-245). Seul un extrait qui ouvre sur l'habillage — un bandeau,
+  // une image liée vers une autre page — reçoit l'image du flux.
+  const hero = '<img src="https://example.com/photos/2026/12/hero-photo.jpg" width="1200" height="675" alt="">';
+  const prose = `<p>${'Le texte de la page, assez long pour compter comme un bloc. '.repeat(4)}</p>`;
+  const images = (html: string) => html.match(/<img\b/g)?.length ?? 0;
+
+  it('relecture I1 : la vignette d’une pièce jointe d’un flux réduit au titre ne s’ajoute pas devant la photo de la page', () => {
+    const rss = '<figure class="enclosure"><p class="enclosure-content"><img class="enclosure-thumbnail" src="https://example.com/thumbs/abc123_square.jpg" alt="" /></p></figure>';
+    expect(images(displayedHtml(rss, hero + prose))).toBe(1);
+    const banner = '<img src="https://example.com/s/bandeau.jpg" width="800" height="200" alt="">';
+    expect(images(displayedHtml(rss, banner + prose))).toBe(1);
+  });
+
+  it('relecture I1 : la photo d’un photoblog, à une autre taille dans la page, n’apparaît qu’une fois', () => {
+    const out = displayedHtml('<a href="https://photos.example.com/p/abc"><img src="https://photos.example.com/abc/500.jpg"></a>', '<img src="https://photos.example.com/abc/2048.jpg" width="2048" height="1365" alt="">' + prose);
+    expect(images(out)).toBe(1);
+  });
+
+  it('relecture I1 : une galerie (images en 640 dans le flux, en 1080 dans la page) n’est pas doublée', () => {
+    const out = displayedHtml(
+      '<img src="https://cdn.example.com/g/a_640.jpg"><img src="https://cdn.example.com/g/b_640.jpg">',
+      '<img src="https://cdn.example.com/g/a_1080.jpg" width="1080" height="1080"><img src="https://cdn.example.com/g/b_1080.jpg" width="1080" height="1080">' + prose,
+    );
+    expect(images(out)).toBe(2);
+    expect(out).not.toContain('_640');
+  });
+
+  it('relecture I1 : un pixel de suivi sans taille ni nom révélateur ne s’ajoute pas devant la photo de la page', () => {
+    expect(images(displayedHtml('<img src="https://stats.example.com/i.gif?p=1">', hero + prose))).toBe(1);
+  });
+
+  it('relecture I1 : la BD revient aussi quand l’habillage ouvre sur une image liée vers une autre page', () => {
+    const linked = '<p><a href="https://shop.example.com/livre"><img src="https://imgs.example.com/s/livre.jpg" width="400" height="400" alt="Le livre"></a></p>' + prose;
+    expect(displayedHtml(comic, linked)).toContain('comics/internet_friends.png');
+  });
+
   it('un flux qui porte du texte garde la règle REG-245 : l’extrait qui ouvre sur sa photo ne reçoit pas celle du flux', () => {
     const out = displayedHtml(
       '<img src="https://example.com/up/une.jpg"><p>Le chapeau du flux, une phrase assez longue pour compter.</p>',
