@@ -467,3 +467,55 @@ describe('article de flux YouTube : vignette du flux', () => {
     expect(out.html).toContain('ytimg.com/vi/abcdefghijk/');
   });
 });
+
+// 1.11.5 (#5) : un flux fait d'une image seule (xkcd) — la BD EST l'article.
+// La page n'a ni `<article>` ni `<main>` : Readability y prend l'habillage
+// (bandeau « Selected Comics », pied), qui ouvre sur une image, et la règle
+// REG-245 (« l'extrait ouvre sur sa propre image d'en-tête ») gardait la BD
+// dehors. Quand le flux n'a pas de texte, son image revient en tête.
+describe('flux fait d’une image seule (#5)', () => {
+  const comic = '<img src="https://imgs.example.com/comics/internet_friends.png" title="Hello, internet friends." alt="Hello, internet friends." />';
+  const chrome = '<div><img src="https://imgs.example.com/s/a899e84.jpg" width="520" height="100" alt="Selected Comics"><br><a href="/1732/"><img src="https://imgs.example.com/s/temperature.png" width="520" height="100" alt="Earth temperature timeline"></a><p>Comics I enjoy: Three Word Phrase, SMBC, Dinosaur Comics.</p><p>This work is licensed under a Creative Commons license.</p></div>';
+
+  it('remet la BD du flux en tête quand l’extrait ouvre sur une autre image (xkcd)', () => {
+    const out = displayedHtml(comic, chrome);
+    expect(out.indexOf('comics/internet_friends.png')).toBeGreaterThanOrEqual(0);
+    expect(out.indexOf('comics/internet_friends.png')).toBeLessThan(out.indexOf('a899e84.jpg'));
+    // Sa bulle (le `title`) l'accompagne, comme dans le flux.
+    expect(out).toContain('title="Hello, internet friends."');
+  });
+
+  it('un flux qui porte du texte garde la règle REG-245 : l’extrait qui ouvre sur sa photo ne reçoit pas celle du flux', () => {
+    const out = displayedHtml(
+      '<img src="https://example.com/up/une.jpg"><p>Le chapeau du flux, une phrase assez longue pour compter.</p>',
+      `<picture><img src="https://example.com/up/en-tete.jpg" width="1200" height="675"></picture><p>${'Le corps. '.repeat(30)}</p>`,
+    );
+    expect(out).not.toContain('une.jpg');
+  });
+
+  it('la même image à une autre taille dans l’extrait n’est pas remise (pas de doublon)', () => {
+    const out = displayedHtml(
+      '<img src="https://example.com/up/planche-1024x768.png">',
+      '<p><img src="https://example.com/up/planche.png" width="1600" height="1200"></p><p>Texte de la page.</p>',
+    );
+    expect(out.match(/planche/g)).toHaveLength(1);
+  });
+
+  it('un pixel de suivi seul dans le flux n’est pas remis devant la photo de l’extrait', () => {
+    const out = displayedHtml(
+      '<img src="https://feeds.example.com/~r/blog/~4/abc" width="1" height="1">',
+      `<img src="https://example.com/up/en-tete.jpg" width="1200" height="675"><p>${'Le corps. '.repeat(30)}</p>`,
+    );
+    expect(out).not.toContain('feeds.example.com');
+  });
+
+  it('la vignette d’un flux YouTube sans description n’apparaît pas deux fois avec la façade', () => {
+    const ID = 'dQw4w9WgXcQ';
+    const rss = `<figure class="enclosure"><p class="enclosure-content"><img class="enclosure-thumbnail" src="https://i3.ytimg.com/vi/${ID}/hqdefault.jpg" alt=""></p></figure>`;
+    const out = buildArticleBody({
+      rssHtml: rss, extractedHtml: `<img src="https://example.com/banner.jpg" width="800" height="200"><p>${'Texte de la page vidéo. '.repeat(20)}</p>`,
+      inlineVideos: true, videoLabels: labels, videoUrl: `https://www.youtube.com/watch?v=${ID}`,
+    });
+    expect(out.html.match(/ytimg\.com\/vi\/dQw4w9WgXcQ\/hqdefault/g) ?? []).toHaveLength(0);
+  });
+});

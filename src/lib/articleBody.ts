@@ -62,7 +62,7 @@ export interface ArticleBody {
  * arrivait alors amputé de sa seule image. « Perdue » se juge à la taille
  * près (`imageIdentity`, REG-227) : Frandroid donne au flux la photo en
  * `?resize=1200,675` et à la page en `?resize=1200`, et le volet la montrait
- * deux fois.
+ * deux fois. Un flux fait d'une image seule (une BD) la remet toujours (#5).
  */
 export function displayedHtml(
   rssHtml?: string | null,
@@ -74,11 +74,43 @@ export function displayedHtml(
   // page, pas l'article complet (L-04) : même règle que `readingBodyKind`,
   // `extractShown`. Sauf si le lecteur l'a demandé (`forced`).
   if (hasRenderableContent(extractedHtml) && !extractShown(rssHtml, extractedHtml, opts.forced)) return rssHtml || '';
+  let html = extractedHtml;
   const imgMatch = rssHtml?.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (imgMatch && !extractedHtml.includes(imgMatch[1]) && !holdsImage(extractedHtml, imgMatch[1]) && !opensOnImage(extractedHtml)) {
-    return `<img src="${imgMatch[1].replace(/"/g, '&quot;')}" alt="" />` + extractedHtml;
+  if (imgMatch && !extractedHtml.includes(imgMatch[1]) && !holdsImage(extractedHtml, imgMatch[1])) {
+    const tag = rssHtml!.slice(imgMatch.index).match(/^<img\b[^>]*>/i)?.[0] ?? imgMatch[0];
+    if (!opensOnImage(extractedHtml) || pictureFeed(rssHtml!, tag, imgMatch[1])) {
+      const title = /\stitle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+      const said = title ? ` title="${escapeAttr(unescapeAttr(title[1] ?? title[2] ?? ''))}"` : '';
+      html = `<img src="${imgMatch[1].replace(/"/g, '&quot;')}" alt=""${said} />` + extractedHtml;
+    }
   }
-  return extractedHtml;
+  return html;
+}
+
+/** Une valeur d'attribut recopiée : rien n'en sort. */
+const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Le texte visible d'un HTML, en un tenant : balises retirées, entités comptées pour un caractère, blancs réduits. */
+const roughText = (html: string) => html.replace(/<[^<>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, '_').replace(/\s+/g, ' ').trim();
+
+// ── Un flux fait d'une image seule (#5) ──────────────────────────────
+// xkcd : le flux ne donne que la BD (`<img title=…>`), la page n'a ni
+// `<article>` ni `<main>`, et Readability y lit l'habillage — le bandeau
+// « Selected Comics », une image « Earth temperature timeline », le pied. Cet
+// habillage OUVRE sur une image : la règle REG-245 (l'extrait a sa propre
+// image d'en-tête) gardait la BD dehors, l'article complet la perdait. Un flux
+// sans aucun texte visible (le 💾 d'une pièce jointe mis à part) dont l'image n'est
+// ni un pixel ni une icône est une image qui EST l'article : elle revient en
+// tête, avec sa bulle (`title`). Un flux qui porte du texte garde REG-245.
+// L'habillage reste après elle (un parasite, pas une perte).
+
+/** Le flux n'est-il qu'une image, ni pixel de suivi, ni icône ? */
+function pictureFeed(rssHtml: string, tag: string, src: string): boolean {
+  if (roughText(rssHtml).replace(/💾/gu, '').trim()) return false;
+  const address = unescapeAttr(src);
+  if (/\.svg(?:[?#]|$)/i.test(address) || /^data:/i.test(address) || LEAD_ICON_NAME.test(address.split('?')[0])) return false;
+  const size = knownSize(tag, address);
+  return size === null || size >= LEAD_ICON_MAX;
 }
 
 /** `&amp;` et ses voisines, dans une valeur d'attribut lue telle quelle. */

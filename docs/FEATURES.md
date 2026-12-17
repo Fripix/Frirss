@@ -3813,6 +3813,14 @@ démentait) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
   article : le prendre pour celui de la photo faisait perdre la photo du
   flux (relecture, RM-01). Dans le doute, elle est remise. Épinglé par
   `src/lib/articleBody.test.ts` et `ReadingPane.body.test.tsx`.
+  **Un flux fait d'une image seule** (aucun texte visible, le 💾 d'une pièce
+  jointe mis à part ; une image qui n'est ni un pixel de suivi, ni une icône
+  par son nom, ni déclarée sous 100 px) est une image qui EST l'article —
+  la BD de xkcd : elle revient en tête même quand l'extrait ouvre sur une
+  image, avec sa bulle (`title`). La page de xkcd n'a ni `<article>` ni
+  `<main>`, Readability y lisait l'habillage (bandeau « Selected Comics »,
+  pied), qui ouvre sur une image, et l'article complet perdait la BD (1.11.5,
+  #5). ⚠️ L'habillage reste après elle : un parasite, pas une perte.
 - **Pastille « x min »** : affichée dès qu'il y a un corps, sur le contenu
   **montré** ; sa valeur grandit donc quand l'extraction arrive. Elle n'était
   auparavant cachée que parce qu'il n'y avait rien à mesurer sous le squelette.
