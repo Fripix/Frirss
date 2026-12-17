@@ -8,7 +8,7 @@ import { aiErrorMessage, isAiDeadline, isAiMalformed, isUpstreamCut } from '../.
 import type { AiRouting } from '../../lib/aiRouting';
 import type { AiLanguage } from '../../lib/aiLanguages';
 import { rememberShown, forgetShown, recallShown } from '../../lib/aiShownTranslations';
-import { sanitizeHtml } from '../../utils/sanitizeHtml';
+import { sanitizeHtml, sanitizeTranslation } from '../../utils/sanitizeHtml';
 import { releaseDocument } from '../../lib/parsedDocument';
 import { sharedTranslationRequest, articleBatchKey } from './aiPending';
 
@@ -524,7 +524,7 @@ export function useArticleTranslation(input: ArticleTranslationInput): ArticleTr
           if (r.fellBackFrom) fellBackFrom = r.fellBackFrom;
           if (b + 1 < total) setSnap((s) => (s.key === k ? { ...s, progress: { done: b + 1, total } } : s));
         }
-        const html = prep.segmented.apply(out, sanitizeHtml);
+        const html = prep.segmented.apply(out, sanitizeTranslation);
         const translatedTitle = out[0] ? plainText(out[0]) : '';
         setSnap({
           ...idle(k), state: 'done', html, title: translatedTitle || null, lang, providerId, providerName, fellBackFrom,

@@ -87,6 +87,33 @@ export function sanitizeHtml(html: string | null | undefined): string {
   return purifyToString(html, CONFIG);
 }
 
+/**
+ * La même configuration, resserrée pour le HTML qu'un modèle rend en
+ * traduction (T2S-03, campagne 1.11.5 #14). Le corps est injecté sans
+ * enveloppe isolée : un `<style>` s'appliquait à toute l'app (barre latérale
+ * masquée), un `style` ou une `class` (les utilitaires Tailwind de l'app,
+ * `fixed inset-0`) posait un voile, un formulaire un faux champ de mot de
+ * passe. Le corps affiché sans traduction n'en porte jamais : FreshRSS retire
+ * `<style>`, `style`, `class` et les formulaires des flux, Readability de
+ * l'article complet (`_cleanStyles`, `_cleanClasses`, `_clean`). Une
+ * traduction fidèle n'a donc rien à perdre ici. Le contenu texte d'une balise
+ * retirée reste (`KEEP_CONTENT`), sauf celui d'un `<style>`.
+ *
+ * Les façades vidéo (`<button>` de lecture) sont posées APRÈS, par
+ * `buildArticleBody`, avec la configuration ordinaire.
+ */
+const TRANSLATION_CONFIG = {
+  ...CONFIG,
+  FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea'],
+  FORBID_ATTR: [...CONFIG.FORBID_ATTR, 'style', 'class'],
+};
+
+/** `sanitizeHtml` pour un segment traduit par l'IA (voir `TRANSLATION_CONFIG`). */
+export function sanitizeTranslation(html: string | null | undefined): string {
+  if (!html) return '';
+  return purifyToString(html, TRANSLATION_CONFIG);
+}
+
 /** Un nœud qui ne montre rien : blancs (`&nbsp;` compris) ou `<br>`. */
 const isBlank = (n: Node): boolean =>
   n.nodeType === Node.TEXT_NODE ? /^\s*$/.test(n.nodeValue ?? '') : n.nodeName === 'BR';
