@@ -89,5 +89,8 @@
  *     revient avec elle, même un crédit répété (REG-246) ; le logo du bouton
  *     « source préférée » de Google ne passe plus dans l'article (REG-247) :
  *     les extraits v14 sont refaits.
+ * 16 : 1.11.5 — une page de plus de 2 Mo ne perd plus de texte quand
+ *     « <script » est écrit hors d'un vrai script (valeur d'attribut,
+ *     `<title>`, `<textarea>`, `<style>` : #43) : les extraits v15 sont refaits.
  */
-export const EXTRACT_VERSION = 15;
+export const EXTRACT_VERSION = 16;

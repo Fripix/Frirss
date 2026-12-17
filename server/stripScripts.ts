@@ -13,33 +13,103 @@
  * UTF-16 ne montre aucune balise ici : rien n'est retiré, elle reste au
  * plafond comme avant.
  *
- * Ce qui reste hors de portée, faute de suivre tout l'analyseur HTML : un
- * `<script` écrit en clair dans une valeur d'attribut ou dans `<textarea>`
- * ouvre un script. C'est le prix d'un passage linéaire et sans mémoire.
+ * Le découpage suit celui de l'analyseur de l'extraction (le tokenizer de
+ * htmlparser2, sous linkedom), état par état : un script n'est retiré que là
+ * où cet analyseur en voit un. La première version cherchait `<script` partout
+ * hors commentaire : écrit dans une valeur d'attribut, dans `<title>`,
+ * `<textarea>` ou `<style>`, il ouvrait un script et le texte qui suivait
+ * disparaissait jusqu'au prochain `</script>` (#43, revue A1). Sont donc
+ * suivis : les balises et leurs attributs (entre guillemets ou non), les
+ * éléments de texte brut (`script`, `style`, `title`, `textarea`, `xmp`, fermés
+ * par `</nom` suivi d'un blanc ou de `>`), les commentaires (`<!-->` compris),
+ * les sections CDATA, les déclarations et instructions (`<!…>`, `<?…>`,
+ * `</ …>`). Un `<script … />` est fermé aussitôt par l'analyseur : il reste,
+ * avec ce qui le suit.
  */
 
 /**
- * Attente maximale d'une fin de balise (`>`). Au-delà, `overflowed` : une
- * balise de 64 Ko n'existe pas sur une vraie page, et l'attente relue à chaque
- * morceau rendrait le retrait quadratique sur une page piégée.
+ * Attente maximale d'une fin de balise `<script …>`. Au-delà, `overflowed` :
+ * une balise de script de 64 Ko n'existe pas sur une vraie page. Les autres
+ * balises passent au fil de l'eau, quelle que soit leur longueur.
  */
 export const STRIP_MAX_PENDING = 64 * 1024;
 
-const OPEN = /<(?:!--|script[\s/>])/gi;
-const CLOSE = /<\/script[\s/>]/gi;
 const JSON_LD = /ld\+json/i;
 
-/** Longueurs de `<script` + 1 et de `</script` + 1 : ce qu'une fin de morceau peut couper. */
-const OPEN_HOLD = 8;
-const CLOSE_HOLD = 9;
+/** Éléments dont le contenu est du texte brut pour l'analyseur. */
+const RAW_TEXT = new Set(['script', 'style', 'title', 'textarea', 'xmp']);
+/** Le plus long de leurs noms : au-delà, un nom de balise n'en est pas un. */
+const RAW_NAME_MAX = 8;
 
-type Mode = 'text' | 'comment' | 'script';
+const enum S {
+  Text,
+  /** Après `<`. */
+  TagOpen,
+  TagName,
+  BeforeAttr,
+  AttrName,
+  AfterAttrName,
+  BeforeValue,
+  ValueDq,
+  ValueSq,
+  ValueNq,
+  SelfClosing,
+  /** Après `</`. */
+  CloseOpen,
+  /** Jusqu'au prochain `>` : fin de balise fermante, déclaration, instruction. */
+  UntilGt,
+  /** Après `<!`. */
+  DeclOpen,
+  /** Après `<!-`. */
+  BeforeComment,
+  /** `<![` : `CDATA[` attendu. */
+  Cdata,
+  /** Commentaire ou section CDATA, jusqu'à `-->` ou `]]>`. */
+  CommentLike,
+  /** Contenu d'un élément de texte brut, jusqu'à `</nom`. */
+  Raw,
+}
+
+const LT = 0x3c;
+const GT = 0x3e;
+const SLASH = 0x2f;
+const BANG = 0x21;
+const QUESTION = 0x3f;
+const DASH = 0x2d;
+const EQ = 0x3d;
+const DQ = 0x22;
+const SQ = 0x27;
+const LSQB = 0x5b;
+const CDATA = 'CDATA[';
+const COMMENT_END = '-->';
+const CDATA_END = ']]>';
+
+const isSpace = (c: number) => c === 0x20 || c === 0x0a || c === 0x09 || c === 0x0c || c === 0x0d;
+const isAlpha = (c: number) => (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a);
+const endsTagSection = (c: number) => c === SLASH || c === GT || isSpace(c);
 
 export class ScriptStripper {
-  private mode: Mode = 'text';
-  private keepScript = false;
-  /** Premier tour d'un commentaire : `<!-->` le ferme aussitôt. */
-  private commentFrom = 0;
+  private state: S = S.Text;
+  /** Nom (en minuscules) de la balise ouvrante en cours, tant qu'il peut être celui d'un élément de texte brut. */
+  private name = '';
+  /** L'élément de texte brut ouvert par la balise en cours (`''` : aucun). */
+  private special = '';
+  /** Fin attendue d'un élément de texte brut, d'un commentaire ou d'une section CDATA, et ce qui en est lu. */
+  private sequence = '';
+  private matched = 0;
+  /** Une balise `<script …>` est en attente : elle commence à `pending[0]`. */
+  private holding = false;
+  /**
+   * `pending` commence par une balise ouvrante : en attente (`holding`), ou
+   * dont le nom, coupé par la fin du morceau, peut encore être `script`.
+   */
+  private carried = false;
+  /** Où reprendre la lecture de `pending` quand il commence par une balise. */
+  private resumeAt = 0;
+  /** Le script en cours est retiré, jusqu'au `>` de sa balise fermante. */
+  private dropping = false;
+  /** Le script en cours est retiré : fin du contenu atteinte, reste sa balise fermante. */
+  private closingDropped = false;
   private pending = '';
   private readonly out: Buffer[] = [];
   keptBytes = 0;
@@ -48,12 +118,15 @@ export class ScriptStripper {
   push(chunk: Uint8Array): void {
     if (this.overflowed) return;
     this.pending += Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength).toString('latin1');
-    this.run(false);
-    if (this.pending.length > STRIP_MAX_PENDING) this.overflowed = true;
+    this.run();
+    if (this.holding && this.pending.length > STRIP_MAX_PENDING) this.overflowed = true;
   }
 
   finish(): Buffer {
-    if (!this.overflowed) this.run(true);
+    // Une balise de script jamais fermée n'ouvre rien : l'analyseur l'ignore,
+    // et ce qui la suit n'est que du script.
+    if (!this.overflowed && !this.holding && !this.dropping) this.emit(this.pending);
+    this.pending = '';
     return Buffer.concat(this.out);
   }
 
@@ -63,74 +136,221 @@ export class ScriptStripper {
     this.keptBytes += s.length;
   }
 
-  private run(final: boolean): void {
+  /** Lit `pending` en entier ; garde la balise de script en attente, s'il y en a une. */
+  private run(): void {
     const s = this.pending;
-    let i = 0;
-    for (;;) {
-      if (this.mode === 'text') {
-        OPEN.lastIndex = i;
-        const m = OPEN.exec(s);
-        if (!m) {
-          const lt = s.lastIndexOf('<');
-          const end = !final && lt >= i && s.length - lt < OPEN_HOLD ? lt : s.length;
-          this.emit(s.slice(i, end));
-          i = end;
-          break;
-        }
-        if (m[0] === '<!--') {
-          this.emit(s.slice(i, m.index));
-          i = m.index;
-          this.commentFrom = m.index + 2;
-          this.mode = 'comment';
+    const n = s.length;
+    // Début de ce qui reste à rendre (ou à jeter, quand `dropping`).
+    let from = 0;
+    // Début de la balise ouvrante en cours.
+    let tagStart = this.carried ? 0 : -1;
+    let i = this.carried ? this.resumeAt : 0;
+    while (i < n) {
+      const c = s.charCodeAt(i);
+      switch (this.state) {
+        case S.Text: {
+          const lt = s.indexOf('<', i);
+          if (lt < 0) { i = n; continue; }
+          tagStart = lt;
+          i = lt + 1;
+          this.state = S.TagOpen;
           continue;
         }
-        const gt = s.indexOf('>', m.index);
-        if (gt < 0) {
-          // Balise ouvrante coupée : la suite décidera. À la fin, elle ne
-          // ferme rien, et ce qui la suit n'est que du script.
-          this.emit(s.slice(i, m.index));
-          i = final ? s.length : m.index;
-          break;
-        }
-        this.emit(s.slice(i, m.index));
-        this.keepScript = JSON_LD.test(s.slice(m.index, gt));
-        if (this.keepScript) this.emit(s.slice(m.index, gt + 1));
-        i = gt + 1;
-        this.mode = 'script';
-      } else if (this.mode === 'comment') {
-        const end = s.indexOf('-->', Math.max(i, this.commentFrom));
-        if (end < 0) {
-          const keep = final ? s.length : Math.max(i, s.length - 2);
-          this.emit(s.slice(i, keep));
-          i = keep;
-          this.commentFrom = 0;
-          break;
-        }
-        this.emit(s.slice(i, end + 3));
-        i = end + 3;
-        this.mode = 'text';
-      } else {
-        CLOSE.lastIndex = i;
-        const m = CLOSE.exec(s);
-        const gt = m ? s.indexOf('>', m.index) : -1;
-        if (!m || gt < 0) {
-          let end = s.length;
-          if (!final) {
-            if (m) end = m.index;
-            else {
-              const lt = s.lastIndexOf('<');
-              if (lt >= i && s.length - lt < CLOSE_HOLD) end = lt;
-            }
+        case S.TagOpen:
+          if (c === BANG) this.state = S.DeclOpen;
+          else if (c === QUESTION) this.state = S.UntilGt;
+          else if (c === SLASH) this.state = S.CloseOpen;
+          else if (isAlpha(c)) {
+            this.state = S.TagName;
+            this.name = String.fromCharCode(c | 0x20);
+          } else {
+            this.state = S.Text;
+            continue; // relu : `<<script>` ouvre une balise au second `<`
           }
-          if (this.keepScript) this.emit(s.slice(i, end));
+          break;
+        case S.TagName:
+          if (endsTagSection(c)) {
+            this.special = RAW_TEXT.has(this.name) ? this.name : '';
+            if (this.special === 'script') {
+              // La balise attend sa fin : JSON-LD gardé, `<script/>` laissé, sinon retirée.
+              this.emit(s.slice(from, tagStart));
+              from = tagStart;
+              this.holding = true;
+            }
+            this.state = S.BeforeAttr;
+            continue;
+          }
+          if (this.name.length <= RAW_NAME_MAX) this.name += String.fromCharCode(c | 0x20);
+          break;
+        case S.BeforeAttr:
+          if (c === GT) {
+            from = this.openTagEnd(s, from, tagStart, i);
+            tagStart = -1;
+          } else if (c === SLASH) this.state = S.SelfClosing;
+          else if (!isSpace(c)) this.state = S.AttrName;
+          break;
+        case S.AttrName:
+          if (c === EQ || endsTagSection(c)) {
+            this.state = S.AfterAttrName;
+            continue;
+          }
+          break;
+        case S.AfterAttrName:
+          if (c === EQ) this.state = S.BeforeValue;
+          else if (c === SLASH || c === GT) {
+            this.state = S.BeforeAttr;
+            continue;
+          } else if (!isSpace(c)) this.state = S.AttrName;
+          break;
+        case S.BeforeValue:
+          if (c === DQ) this.state = S.ValueDq;
+          else if (c === SQ) this.state = S.ValueSq;
+          else if (!isSpace(c)) {
+            this.state = S.ValueNq;
+            continue;
+          }
+          break;
+        case S.ValueDq:
+        case S.ValueSq: {
+          const end = s.indexOf(this.state === S.ValueDq ? '"' : "'", i);
+          if (end < 0) { i = n; continue; }
           i = end;
+          this.state = S.BeforeAttr;
           break;
         }
-        if (this.keepScript) this.emit(s.slice(i, gt + 1));
-        i = gt + 1;
-        this.mode = 'text';
+        case S.ValueNq:
+          if (isSpace(c) || c === GT) {
+            this.state = S.BeforeAttr;
+            continue;
+          }
+          break;
+        case S.SelfClosing:
+          if (c === GT) {
+            // Fermée aussitôt : ni texte brut, ni script à retirer.
+            this.special = '';
+            this.holding = false;
+            tagStart = -1;
+            this.state = S.Text;
+          } else if (!isSpace(c)) {
+            this.state = S.BeforeAttr;
+            continue;
+          }
+          break;
+        case S.CloseOpen:
+          if (c === GT) this.state = S.Text;
+          else if (!isSpace(c)) this.state = S.UntilGt;
+          break;
+        case S.UntilGt: {
+          const gt = s.indexOf('>', i);
+          if (gt < 0) { i = n; continue; }
+          i = gt;
+          this.state = S.Text;
+          if (this.closingDropped) {
+            // Fin de la balise fermante du script retiré.
+            this.closingDropped = false;
+            this.dropping = false;
+            from = gt + 1;
+          }
+          break;
+        }
+        case S.DeclOpen:
+          if (c === LSQB) {
+            this.state = S.Cdata;
+            this.matched = 0;
+          } else this.state = c === DASH ? S.BeforeComment : S.UntilGt;
+          break;
+        case S.BeforeComment:
+          if (c === DASH) {
+            this.state = S.CommentLike;
+            this.sequence = COMMENT_END;
+            // `<!-->` est un commentaire entier.
+            this.matched = 2;
+          } else this.state = S.UntilGt;
+          break;
+        case S.Cdata:
+          if (c === CDATA.charCodeAt(this.matched)) {
+            if (++this.matched === CDATA.length) {
+              this.state = S.CommentLike;
+              this.sequence = CDATA_END;
+              this.matched = 0;
+            }
+          } else {
+            this.state = S.UntilGt;
+            continue;
+          }
+          break;
+        case S.CommentLike: {
+          const seq = this.sequence;
+          if (c === seq.charCodeAt(this.matched)) {
+            if (++this.matched === seq.length) {
+              this.matched = 0;
+              this.state = S.Text;
+            }
+          } else if (this.matched === 0) {
+            const next = s.indexOf(seq[0], i + 1);
+            if (next < 0) { i = n; continue; }
+            i = next;
+            continue;
+          } else if (c !== seq.charCodeAt(this.matched - 1)) this.matched = 0;
+          break;
+        }
+        case S.Raw: {
+          const seq = this.sequence;
+          if (this.matched === seq.length) {
+            if (c === GT || isSpace(c)) {
+              // `</nom` trouvé : la balise fermante va jusqu'au prochain `>`.
+              this.matched = 0;
+              this.special = '';
+              this.state = S.UntilGt;
+              if (this.dropping) this.closingDropped = true;
+              continue;
+            }
+            this.matched = 0;
+          }
+          if ((c | 0x20) === seq.charCodeAt(this.matched)) this.matched++;
+          else if (this.matched === 0) {
+            const next = s.indexOf('<', i + 1);
+            if (next < 0) { i = n; continue; }
+            i = next;
+            continue;
+          } else this.matched = Number(c === LT);
+          break;
+        }
       }
+      i++;
     }
-    this.pending = s.slice(i);
+    // Une balise de script attend la suite, ou un nom coupé peut encore en
+    // être un : elle reste dans `pending`, ce qui la précède est rendu.
+    const partial = this.state === S.TagOpen || (this.state === S.TagName && this.name.length <= RAW_NAME_MAX);
+    this.carried = this.holding || (partial && tagStart >= 0);
+    if (this.carried) {
+      if (!this.holding) this.emit(s.slice(from, tagStart));
+      const start = this.holding ? from : tagStart;
+      this.pending = s.slice(start);
+      this.resumeAt = n - start;
+      return;
+    }
+    if (!this.dropping) this.emit(s.slice(from));
+    this.pending = '';
+  }
+
+  /**
+   * Fin d'une balise ouvrante (`>` en `at`). Un élément de texte brut s'ouvre ;
+   * une balise de script en attente est gardée (JSON-LD) ou retirée.
+   * Rend le nouveau début de ce qui reste à rendre.
+   */
+  private openTagEnd(s: string, from: number, tagStart: number, at: number): number {
+    if (!this.special) {
+      this.state = S.Text;
+      return from;
+    }
+    this.state = S.Raw;
+    this.sequence = `</${this.special}`;
+    this.matched = 0;
+    if (!this.holding) return from;
+    this.holding = false;
+    if (JSON_LD.test(s.slice(tagStart, at))) return from;
+    this.dropping = true;
+    return at + 1;
   }
 }
