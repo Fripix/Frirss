@@ -769,12 +769,22 @@ let specialEpoch = 0;
 let specialWritesInFlight = 0;
 // Tant qu'aucun relevé n'a abouti (démarrage, serveur changé), le store n'a
 // qu'un 0 d'attente : un geste pendant ce premier relevé n'a rien à protéger.
-// Le relevé écarté est alors refait une fois l'écriture réglée, sinon le 0
-// restait jusqu'au relevé suivant (60 s et plus) — systématique depuis qu'un
-// lien `/?article=` ouvre, et marque lu, un article au démarrage.
+// Le relevé écarté est alors refait dès que plus aucune écriture n'est en vol
+// (`specialRedo`, lancé au règlement de chaque écriture), sinon le 0 restait
+// jusqu'au relevé suivant (60 s et plus) — systématique depuis qu'un lien
+// `/?article=` ouvre, et marque lu, un article au démarrage. La relance reste
+// liée à la session et au serveur du relevé écarté.
 let specialUnreadKnown = false;
-const SPECIAL_RETRY_MS = 1000;
-const SPECIAL_RETRIES = 5;
+let specialRedo: (() => void) | null = null;
+const SPECIAL_REDOS = 10; // garde-fou : des gestes en continu écarteraient chaque relance
+
+/** Lance le relevé écarté qui attend, si plus aucune écriture n'est en vol. */
+function redoSpecialWhenSettled(): void {
+  if (!specialRedo || readWritesInFlight > 0 || specialWritesInFlight > 0) return;
+  const redo = specialRedo;
+  specialRedo = null;
+  redo();
+}
 
 // Identifiants de la DERNIÈRE réponse `unread-count`, pour savoir si le serveur
 // liste les étiquettes (FreshRSS ≥ 1.26) sans se fier à `unreadCounts`, où un
@@ -782,7 +792,7 @@ const SPECIAL_RETRIES = 5;
 let serverCountIds: ReadonlySet<string> = new Set();
 
 /** Le relevé des non-lus des deux listes, gardé comme décrit ci-dessus. */
-async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => void, retry = 0): Promise<void> {
+async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => void, redos = 0): Promise<void> {
   if (!useUiStore.getState().showSpecialUnread) return;
   const scope = offlineScope();
   const reading = beginCountsReading();
@@ -795,8 +805,11 @@ async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => v
     if (offlineScope() !== scope) return;
     if (reading.epoch !== countsEpoch || reading.writeWasInFlight
       || special.epoch !== specialEpoch || special.inFlight) {
-      if (!specialUnreadKnown && retry < SPECIAL_RETRIES) {
-        setTimeout(() => { if (!specialUnreadKnown) void loadSpecialUnread(set, retry + 1); }, SPECIAL_RETRY_MS);
+      if (!specialUnreadKnown && redos < SPECIAL_REDOS) {
+        specialRedo = () => {
+          if (!specialUnreadKnown && offlineScope() === scope) void loadSpecialUnread(set, redos + 1);
+        };
+        redoSpecialWhenSettled();
       }
       return;
     }
@@ -1811,6 +1824,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     }).finally(() => {
       readWritesInFlight--;
       bumpCountsEpoch(); // règlement (succès ou échec) — voir Important 1 en tête de fichier
+      redoSpecialWhenSettled(); // premier relevé écarté par cette écriture
     });
   },
 
@@ -2692,6 +2706,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       } finally {
         readWritesInFlight--;
         bumpCountsEpoch(); // règlement (succès ou échec)
+        redoSpecialWhenSettled(); // premier relevé écarté par cette écriture
       }
       await settleAction(set, g, article, 'read', newRead).catch(() => {});
       // La purge du cache MÉMOIRE des autres vues attend la confirmation : un
@@ -2826,6 +2841,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       } finally {
         specialWritesInFlight--;
         specialEpoch++; // règlement (succès ou échec)
+        redoSpecialWhenSettled(); // premier relevé écarté par cette écriture
       }
       await settleAction(set, g, article, 'star', newStarred).catch(() => {});
     } catch (err) {
@@ -3477,6 +3493,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         } finally {
           readWritesInFlight--;
           bumpCountsEpoch(); // règlement (succès ou échec) — voir la garde en tête de fichier
+          redoSpecialWhenSettled(); // premier relevé écarté par cette écriture
         }
         // Le vol est terminé : comme `settleAction` pour une ligne seule, une
         // lecture partie pendant lui a pu passer au serveur avant les lots.
@@ -3616,6 +3633,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       } finally {
         specialWritesInFlight--;
         specialEpoch++; // règlement (succès ou échec)
+        redoSpecialWhenSettled(); // premier relevé écarté par cette écriture
       }
       await settleAction(set, g, article, 'readLater', !hasLabel).catch(() => {});
       // Le retrait vient APRÈS la confirmation, jamais avant : le rollback
@@ -4570,6 +4588,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     zeroFloorJustExpired.clear();
     skipNextArrivals = false;
     specialUnreadKnown = false; // remis au 0 d'attente plus bas
+    specialRedo = null;
     // Le corpus balayé décrit un autre monde une fois le serveur changé —
     // même garde que ci-dessus, pour la recherche.
     dropSearchCorpus();

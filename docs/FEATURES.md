@@ -7745,8 +7745,11 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   « nouveaux articles » d'un relevé). Un échec réseau **garde la dernière
   valeur** : hors ligne, un 0 mentirait.
 - **Premier relevé écarté** (démarrage, serveur changé) : le store n'a encore
-  qu'un 0 d'attente, rien à protéger. Le relevé est refait 1 s plus tard (5 fois
-  au plus) jusqu'à ce qu'un relevé aboutisse (`specialUnreadKnown`). Sans cela,
+  qu'un 0 d'attente, rien à protéger. Le relevé est refait dès que plus aucune
+  écriture n'est en vol (`redoSpecialWhenSettled`, appelé au règlement de chaque
+  ✓, étoile ou « plus tard »), 10 fois au plus, jusqu'à ce qu'un relevé
+  aboutisse (`specialUnreadKnown`) ; une relance ne part que pour la session et
+  le serveur du relevé écarté. Sans cela,
   un lien `/?article=` vers un article non lu (ouvert et marqué lu au démarrage)
   laissait « À lire plus tard » à 0 jusqu'au relevé suivant (1.11.5).
 - **Tests** : `src/lib/specialUnread.test.ts`, `src/lib/turnOnDetector.test.ts`,
