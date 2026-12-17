@@ -1701,8 +1701,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     Le conteneur survit au changement de vue : restaurée une seule fois par
     montage, la position du flux précédent restait, et un flux s'ouvrait au
     milieu d'un autre, ou bloqué en bas de sa première page. Elle se restaure
-    désormais **à chaque vue** (flux, filtre, recherche, tirage), dès qu'elle a
-    du contenu ; une vue jamais visitée s'ouvre en haut. Tant que la vue
+    désormais **à chaque vue** (flux, filtre, recherche, tirage, ordre et tri :
+    `listViewKey`, `src/lib/listScroll.ts`), dès qu'elle a du contenu ; une vue
+    jamais visitée s'ouvre en haut. L'ordre et le tri en font partie depuis la
+    1.11.5 : passer à « Plus anciens d'abord » ou à la date de publication
+    ouvrait la nouvelle liste à la position de l'ancienne, ses premiers
+    articles cachés au-dessus. Tant que la vue
     affichée n'est pas restaurée, le défilement n'écrit rien dans
     `listScrollMem` (la position héritée se serait rangée sous la nouvelle).
     Une vue sans rien à restaurer (vide, en chargement, en échec, recherche
@@ -3102,7 +3106,20 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   TOUTES les lignes observées. Sans garde, ouvrir une vue dont la position de
   défilement est restaurée marquerait lu tout ce qui se trouve au-dessus. D'où
   `seen` : seule une ligne **ayant été visible** peut être marquée. L'ensemble
-  est vidé à chaque changement de vue.
+  est vidé, et l'observateur rebranché sur les lignes affichées, à chaque
+  changement de vue, d'ordre, de tri, de disposition (liste, côte à côte,
+  grille), de densité ou de bandes de dates (`markReadScope`) : les lignes
+  changent alors de place sans que personne ait défilé, et rien ne doit être
+  marqué. Les lignes montées ensuite (page suivante, tranche agrandie) sont
+  observées à leur arrivée, les lignes retirées cessent de l'être
+  (`MutationObserver`). ⚠️ Corrigé en 1.11.5 (campagne, anomalies 3 et 4) :
+  l'observateur n'était relancé que si le **nombre** de lignes changeait. Une
+  vue de même taille (50 → 50, 7 → 7) ou un changement d'ordre le laissait
+  branché sur les lignes démontées, et plus rien n'était marqué ; passer en
+  grille marquait lu tout l'écran, car une ligne démontée est rapportée avec
+  un rectangle nul, pris pour « sortie par le haut ». `leftThroughTop()` ne
+  tient pour dépassée qu'une ligne encore dans la liste, avec une taille (une
+  liste cachée n'a rien de dépassé).
 - **Sortie par le bas ≠ sortie par le haut** : remonter la liste fait sortir des
   lignes par le bas ; celles-là ne sont jamais marquées, on ne les a pas
   dépassées. `scrolledPastTop()` porte cette distinction.

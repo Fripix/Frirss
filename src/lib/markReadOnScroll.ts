@@ -31,6 +31,37 @@ export function scrolledPastTop(rect: Rect, rootRect: RootRect | null | undefine
 }
 
 /**
+ * La ligne a-t-elle été DÉPASSÉE, au sens du réglage ?
+ *
+ * Sortie par le haut, et encore dans la liste, avec une taille. Une ligne
+ * démontée (passage en grille, autre vue) est rapportée par le navigateur avec
+ * un rectangle nul : 0 ≤ haut de la liste, elle passait pour dépassée, et
+ * passer en grille marquait lu tout l'écran (campagne 1.11.5, C1). Une liste
+ * cachée (`display: none`) donne aussi des rectangles nuls : rien n'y est dépassé.
+ */
+export function leftThroughTop(o: {
+  rect: { top: number; bottom: number };
+  rootRect: { top: number; bottom: number } | null | undefined;
+  attached: boolean;
+}): boolean {
+  if (!o.attached || !o.rootRect) return false;
+  if (o.rect.bottom - o.rect.top <= 0 || o.rootRect.bottom - o.rootRect.top <= 0) return false;
+  return scrolledPastTop(o.rect, o.rootRect);
+}
+
+/**
+ * Ce que « vu » veut dire n'a de sens que dans une même liste, disposée de la
+ * même façon. Une autre vue, un autre ordre ou un autre tri (la clé de vue les
+ * porte), une autre disposition, densité ou bande de dates : les lignes
+ * changent de place sans que personne ait défilé. Le marquage repart alors de
+ * zéro — les lignes vues sont oubliées et l'observateur rebranché sur les
+ * lignes affichées. Rien d'autre ne doit marquer un article que le défilement.
+ */
+export function markReadScope(o: { view: string; layout: string; density: string; dateBands: boolean }): string {
+  return `${o.view}|${o.layout}|${o.density}|${o.dateBands ? 'dates' : ''}`;
+}
+
+/**
  * `seen` = les lignes qui ont été visibles au moins une fois.
  *
  * Indispensable : l'IntersectionObserver rapporte l'état de TOUTES les lignes

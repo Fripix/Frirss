@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { revealScrollTop, listAnchor, anchoredScrollTop } from './listScroll';
+import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey } from './listScroll';
 
 describe('revealScrollTop — la ligne choisie au clavier devient visible (L-15)', () => {
   const view = { scrollTop: 1000, viewTop: 0, viewBottom: 800 };
@@ -50,5 +50,35 @@ describe('listAnchor / anchoredScrollTop — la liste garde l’article, pas le 
     // L'article « c » est désormais 3 250 px plus bas que le haut de la fenêtre.
     expect(anchoredScrollTop({ scrollTop: 4750, viewTop: 0, rowTop: 3200, offset: -50 })).toBe(8000);
     expect(anchoredScrollTop({ scrollTop: 4750, viewTop: 0, rowTop: -3200, offset: -50 })).toBe(1600);
+  });
+});
+
+describe('listViewKey — la position de défilement appartient à la liste affichée (C6)', () => {
+  const base = { feedId: 'feed/1', filter: 'unread', searchQuery: '', randomDraw: null, order: 'newest' } as const;
+
+  it('l’autre sens de lecture est une autre liste : une autre position', () => {
+    expect(listViewKey({ ...base, order: 'oldest' })).not.toBe(listViewKey(base));
+  });
+
+  it('le tri par publication est une autre liste que la réception', () => {
+    expect(listViewKey({ ...base, order: 'published' })).not.toBe(listViewKey(base));
+    expect(listViewKey({ ...base, order: 'published' })).not.toBe(listViewKey({ ...base, order: 'oldest' }));
+  });
+
+  it('flux, filtre, recherche et tirage restent chacun une autre vue', () => {
+    const keys = new Set([
+      listViewKey(base),
+      listViewKey({ ...base, feedId: 'feed/2' }),
+      listViewKey({ ...base, feedId: '' }),
+      listViewKey({ ...base, filter: 'all' }),
+      listViewKey({ ...base, searchQuery: 'rust' }),
+      listViewKey({ ...base, randomDraw: 1 }),
+      listViewKey({ ...base, randomDraw: 2 }),
+    ]);
+    expect(keys.size).toBe(7);
+  });
+
+  it('la même liste revient sous la même clé', () => {
+    expect(listViewKey({ ...base })).toBe(listViewKey(base));
   });
 });

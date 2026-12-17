@@ -18,12 +18,12 @@ import { separatorsBefore } from '../../lib/toolbarItems';
 import { useToolbarCommands, type ToolbarOffer } from '../../lib/toolbarCommands';
 import { feedOverride } from '../../lib/feedOverride';
 import { effectiveLayout } from '../../lib/effectiveLayout';
-import { effectiveOrder, entryDirection } from '../../lib/effectiveOrder';
+import { effectiveOrder, effectiveListOrder, entryDirection } from '../../lib/effectiveOrder';
 import { viewUnreadCount } from '../../lib/mainStream';
 import { shouldLoadMore, listBodyState, canLoadMore, searchAwareHasContinuation } from '../../lib/listPagination';
 import { listOverflows, publishListCanScroll, resetListCanScroll } from '../../lib/listOverflow';
 import { ROW_SLICE, mountedRows, nextRowLimit } from '../../lib/listWindow';
-import { revealScrollTop, listAnchor, anchoredScrollTop, type ListAnchor } from '../../lib/listScroll';
+import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey, type ListAnchor } from '../../lib/listScroll';
 import { extractImageFromContent } from '../../lib/articleThumbnail';
 import { listThumbStyle } from '../../lib/listThumbnail';
 import { openArticleAtSource } from '../../lib/openArticleAtSource';
@@ -54,7 +54,7 @@ import { RowPressContext, createRowPressRegistry } from '../../hooks/rowPress';
 import { copyLink } from '../../lib/copyLink';
 import { useAuthStore } from '../../stores/authStore';
 import { loadSearchHistory, rememberSearch, forgetSearch, focusAfterForget } from '../../lib/searchHistory';
-import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS } from '../../lib/markReadOnScroll';
+import { leftThroughTop, shouldMark, markReadScope, MARK_READ_DELAY_MS } from '../../lib/markReadOnScroll';
 import { canMorph, withMorph } from '../../lib/viewTransition';
 import { noFocusOnPointer } from '../../lib/pointerFocus';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
@@ -354,8 +354,15 @@ export default function ArticleList() {
   const PULL_TRIGGER = 56;
 
   // Scroll memory — key the saved position by the current view
-  // Un tirage est une autre liste : sa position ne vaut pour aucune autre.
-  const scrollKey = `${selectedFeed?.id || ''}:${filter}:${searchQuery || ''}${randomView ? `:random${randomDraw}` : ''}`;
+  // Un tirage est une autre liste : sa position ne vaut pour aucune autre. Le
+  // même flux dans l'autre ordre, ou trié par publication, aussi (C6).
+  const scrollKey = listViewKey({
+    feedId: selectedFeed?.id || '',
+    filter,
+    searchQuery: searchQuery || '',
+    randomDraw: randomView ? randomDraw : null,
+    order: effectiveListOrder(order, articleSort),
+  });
   const scrollKeyRef = useRef(scrollKey);
   scrollKeyRef.current = scrollKey;
   // `scrollKey` ne remonte rien : le navigateur gardait la position, et le tirage
@@ -774,11 +781,21 @@ export default function ArticleList() {
   const observerRef = useRef<IntersectionObserver | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // La liste où « vu » et « dépassé » ont un sens : la vue (ordre et tri
+  // compris), la disposition, la densité, les bandes de dates. L'observateur
+  // n'était relancé que si le NOMBRE de lignes changeait : une vue de même
+  // taille (50 → 50) gardait l'observateur sur les lignes démontées, et plus
+  // rien n'était marqué (campagne 1.11.5, B1/C2) ; une ligne vue dans un ordre
+  // était marquée en réapparaissant au-dessus dans l'autre (V7).
+  const markScope = markReadScope({ view: scrollKey, layout, density: viewMode, dateBands: dateSepActive });
 
   useEffect(() => {
     const root = listRef.current;
     const timers = timersRef.current;
     const seen = seenRef.current;
+    // Une autre liste, ou la même autrement disposée : rien de ce qui a été vu
+    // avant ne compte, l'observateur repart des lignes affichées.
+    seen.clear();
     const active = markReadOnScroll && !searchQuery;
     if (!active || !root || typeof IntersectionObserver === 'undefined') {
       observerRef.current?.disconnect();
@@ -788,8 +805,11 @@ export default function ArticleList() {
       return;
     }
 
+    let live = true;
     const observer = new IntersectionObserver(
       (entries) => {
+        // Un rapport mis en file avant la relance appartient à l'ancienne liste.
+        if (!live) return;
         for (const entry of entries) {
           const id = (entry.target as HTMLElement).dataset.articleId;
           if (!id) continue;
@@ -802,7 +822,11 @@ export default function ArticleList() {
             continue;
           }
 
-          const pastTop = scrolledPastTop(entry.boundingClientRect, entry.rootBounds);
+          const pastTop = leftThroughTop({
+            rect: entry.boundingClientRect,
+            rootRect: entry.rootBounds,
+            attached: root.contains(entry.target),
+          });
           const article = useFeedStore.getState().articles.find((a) => a.id === id);
           if (!article || !shouldMark(article, pastTop, seen)) continue;
           if (timers.has(id)) continue;
@@ -824,20 +848,31 @@ export default function ArticleList() {
     observerRef.current = observer;
 
     root.querySelectorAll('[data-article-id]').forEach((node) => observer.observe(node));
+    // Les lignes montées ensuite (page suivante, tranche agrandie, autres
+    // articles au même nombre) sont observées dès leur arrivée ; les lignes
+    // retirées cessent de l'être avant que le navigateur ne les rapporte.
+    const rowsIn = (node: Node): Element[] => {
+      if (!(node instanceof Element)) return [];
+      const inner = Array.from(node.querySelectorAll('[data-article-id]'));
+      return node.hasAttribute('data-article-id') ? [node, ...inner] : inner;
+    };
+    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
+      for (const record of records) {
+        record.removedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (!root.contains(row)) observer.unobserve(row); }));
+        record.addedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (root.contains(row)) observer.observe(row); }));
+      }
+    });
+    mutations?.observe(root, { childList: true, subtree: true });
 
     return () => {
+      live = false;
+      mutations?.disconnect();
       observer.disconnect();
       observerRef.current = null;
       timers.forEach(clearTimeout);
       timers.clear();
     };
-  }, [markReadOnScroll, searchQuery, articles.length, mounted]);
-
-  // Changer de vue repart d'une page blanche : les lignes de la vue
-  // précédente ne doivent pas compter comme « déjà vues ».
-  useEffect(() => {
-    seenRef.current.clear();
-  }, [scrollKey]);
+  }, [markReadOnScroll, searchQuery, markScope]);
 
   // Focus search input when opened
   useEffect(() => {

@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import type { Article } from '../../types';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+vi.mock('../../i18n', () => ({ default: { t: (k: string) => k } }));
+vi.mock('../../lib/offlineStore', () => ({
+  listsPatch: vi.fn(async () => {}),
+  listGet: vi.fn(async () => undefined), listPut: vi.fn(async () => {}), listEvictOlderThan: vi.fn(async () => {}),
+  listsWithoutSource: vi.fn(async () => {}), subsGet: vi.fn(async () => undefined), subsPut: vi.fn(async () => {}),
+  clearOfflineViews: vi.fn(async () => {}), queueGet: vi.fn(async () => []), queuePut: vi.fn(async () => {}),
+}));
+vi.mock('../../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
+
+import ArticleList from './ArticleList';
+import { useFeedStore } from '../../stores/feedStore';
+import { useUiStore } from '../../stores/uiStore';
+import { MARK_READ_DELAY_MS } from '../../lib/markReadOnScroll';
+
+/*
+ * « Marquer lu au défilement » (campagne 1.11.5, anomalies 3 et 4) : un article
+ * n'est marqué que s'il a été vu à l'écran puis dépassé en défilant, dans la
+ * liste et la disposition affichées. Changer de vue, d'ordre, de tri ou de
+ * disposition ne marque jamais rien, et le marquage marche aussitôt après.
+ */
+const rows = (prefix: string, n: number, from = 0): Article[] => Array.from({ length: n }, (_, i) => ({
+  id: `${prefix}${from + i}`, title: `Article ${prefix}${from + i}`, summary: 'S', source: 'Src', sourceId: 'feed/1', content: '', author: '',
+  url: `https://example.com/${prefix}${from + i}`, published: 1_700_000_000_000 - (from + i) * 1000, read: false, starred: false, labels: [], tags: [],
+}));
+const VIEW = 800;
+/** Le haut de la liste, sous la barre d'outils : jamais 0 dans l'application. */
+const TOP = 100;
+const rowHeight = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
+const scroller = () => document.querySelector<HTMLElement>('[data-article-scroll]')!;
+const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 0, width: bottom > top ? 300 : 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+const realRect = Element.prototype.getBoundingClientRect;
+const { toggleRead, loadMore } = useFeedStore.getState();
+let view = 0;
+
+/**
+ * Observateur simulé, au plus près d'un navigateur : il suit ce qu'on lui fait
+ * observer (`observe`, `unobserve`, `disconnect`) et, à la demande, rapporte
+ * l'état de chacune de ces lignes. Une ligne retirée du DOM est rapportée comme
+ * le fait Chromium : rectangle nul, non visible.
+ */
+class FakeObserver {
+  static all: FakeObserver[] = [];
+  targets = new Set<Element>();
+  live = true;
+  constructor(public cb: IntersectionObserverCallback) { FakeObserver.all.push(this); }
+  observe(n: Element) { this.targets.add(n); }
+  unobserve(n: Element) { this.targets.delete(n); }
+  disconnect() { this.live = false; this.targets.clear(); }
+  takeRecords() { return []; }
+}
+const report = () => {
+  for (const o of FakeObserver.all.filter((x) => x.live && x.targets.size)) {
+    o.cb([...o.targets].map((target) => {
+      const r = target.getBoundingClientRect();
+      const isIntersecting = target.isConnected && r.bottom > TOP && r.top < TOP + VIEW;
+      return { target, isIntersecting, boundingClientRect: r, rootBounds: box(TOP, TOP + VIEW) } as unknown as IntersectionObserverEntry;
+    }), o as unknown as IntersectionObserver);
+  }
+};
+const observed = () => new Set(FakeObserver.all.filter((o) => o.live).flatMap((o) => [...o.targets].map((t) => (t as HTMLElement).dataset.articleId)));
+
+let marked: ReturnType<typeof vi.fn>;
+const markedIds = () => marked.mock.calls.map(([a]) => (a as Article).id).sort();
+/** L'observateur rapporte, puis la seconde de grâce s'écoule. */
+const settle = async () => {
+  await act(async () => { await Promise.resolve(); });
+  act(() => report());
+  act(() => { vi.advanceTimersByTime(MARK_READ_DELAY_MS + 50); });
+};
+const scrollTo = async (top: number) => {
+  await act(async () => {
+    scroller().scrollTop = top;
+    fireEvent.scroll(scroller());
+  });
+  await settle();
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  FakeObserver.all = [];
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => document.querySelectorAll('[data-article-id]').length * rowHeight() });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => VIEW });
+  Element.prototype.scrollTo = vi.fn() as never;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (this.hasAttribute('data-article-scroll')) return box(TOP, TOP + VIEW);
+    if (this.hasAttribute('data-article-id')) {
+      if (!this.isConnected) return box(0, 0);
+      const top = TOP + [...document.querySelectorAll('[data-article-id]')].indexOf(this) * rowHeight() - (scroller()?.scrollTop ?? 0);
+      return box(top, top + rowHeight());
+    }
+    return box(0, 0);
+  };
+  localStorage.clear();
+  // Comme `toggleRead` : l'article passe lu, et n'est plus jamais reprogrammé.
+  marked = vi.fn(async (a: Article) => {
+    useFeedStore.setState((s) => ({ articles: s.articles.map((x) => (x.id === a.id ? { ...x, read: true } : x)) }));
+  });
+  useUiStore.setState({
+    panelLayout: '3', viewMode: 'preview', layoutMode: 'desktop', showDateSeparators: false, gridDateSeparators: false,
+    articleOrder: 'newest', articleSort: 'received', feedSettings: {}, showNewArticlesPill: false, markReadOnScroll: true,
+  } as never);
+  useFeedStore.setState({
+    articles: rows('a', 30), selectedArticle: null, selectedFeed: { id: `feed/m${++view}`, title: 'A' } as never, filter: 'unread',
+    continuation: null, loading: false, loadingMore: false, revalidating: false, searchQuery: '', searchResults: [], listFailed: false,
+    randomView: false, newInView: 0, loadMore: vi.fn(async () => {}), toggleRead: marked,
+  } as never);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  Element.prototype.getBoundingClientRect = realRect;
+  useFeedStore.setState({ toggleRead, loadMore });
+});
+
+describe('Marquer lu au défilement — après un changement de vue (anomalie 3)', () => {
+  it('une autre vue du même nombre d’articles : les lignes dépassées sont marquées', async () => {
+    render(<ArticleList />);
+    await settle();
+    // Une autre vue, d'autres articles, le même nombre de lignes (50 → 50, 7 → 7).
+    await act(async () => {
+      useFeedStore.setState({ selectedFeed: { id: `feed/m${++view}`, title: 'B' } as never, articles: rows('b', 30) });
+    });
+    await settle();
+    await scrollTo(300);
+    expect(markedIds()).toEqual(['b0', 'b1', 'b2']);
+  });
+
+  it('même articles en tête (Non lus → Tous du même flux) : le marquage reprend', async () => {
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ filter: 'all' }); });
+    await settle();
+    await scrollTo(300);
+    expect(markedIds()).toEqual(['a0', 'a1', 'a2']);
+  });
+
+  it('la page suivante (défilement infini) : ses lignes sont observées et marquées', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(2200);
+    marked.mockClear();
+    await act(async () => { useFeedStore.setState({ articles: [...useFeedStore.getState().articles, ...rows('a', 20, 30)] }); });
+    await settle();
+    expect(observed().has('a45')).toBe(true);
+    await scrollTo(2600); // a30…a33, nouvelles, passent à l'écran
+    await scrollTo(3400);
+    expect(markedIds()).toEqual(['a22', 'a23', 'a24', 'a25', 'a26', 'a27', 'a28', 'a29', 'a30', 'a31', 'a32', 'a33'].sort());
+  });
+
+  it('les lignes montées plus tard (tranche agrandie) sont observées aussi', async () => {
+    useFeedStore.setState({ articles: rows('a', 120) });
+    render(<ArticleList />);
+    await settle();
+    expect(observed().has('a60')).toBe(false); // au-delà de la tranche, pas encore montée
+    await scrollTo(4300); // en bas de la tranche : elle s'agrandit
+    expect(observed().has('a60')).toBe(true);
+  });
+
+  it('remonter la liste ne marque rien', async () => {
+    render(<ArticleList />);
+    await act(async () => { scroller().scrollTop = 1000; fireEvent.scroll(scroller()); });
+    await settle();
+    marked.mockClear();
+    await scrollTo(0);
+    expect(marked).not.toHaveBeenCalled();
+  });
+});
+
+describe('Marquer lu au défilement — rien ne se marque sans défilement (anomalie 4)', () => {
+  it('passer en grille ne marque pas les lignes qui étaient à l’écran', async () => {
+    render(<ArticleList />);
+    await settle(); // les huit premières lignes ont été vues
+    await act(async () => { useUiStore.setState({ panelLayout: 'grid' }); });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+    expect(document.querySelector('.article-card')).not.toBeNull();
+  });
+
+  it('…et dans la grille, les cartes dépassées en défilant sont marquées', async () => {
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useUiStore.setState({ panelLayout: 'grid' }); });
+    await settle();
+    await scrollTo(300);
+    expect(markedIds()).toEqual(['a0', 'a1', 'a2']);
+  });
+
+  it('revenir de la grille à la liste ne marque rien non plus', async () => {
+    useUiStore.setState({ panelLayout: 'grid' } as never);
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useUiStore.setState({ panelLayout: '3' }); });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('changer l’ordre ne marque pas les lignes vues dans l’autre ordre (V7)', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(2200); // a22…a29 à l'écran, vues
+    marked.mockClear();
+    // « Plus anciens d'abord » : les mêmes articles, dans l'autre sens.
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'oldest' });
+      useFeedStore.setState({ articles: rows('a', 30).reverse() });
+    });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('passer en densité compacte ne marque pas les lignes remontées au-dessus', async () => {
+    render(<ArticleList />);
+    await act(async () => { scroller().scrollTop = 500; fireEvent.scroll(scroller()); });
+    await settle(); // a5…a12 vues
+    marked.mockClear();
+    await act(async () => { useUiStore.setState({ viewMode: 'compact' }); });
+    await settle(); // à 50 px la ligne, a5…a9 passent au-dessus sans défilement
+    expect(marked).not.toHaveBeenCalled();
+  });
+});
+
+describe('Position de défilement : chaque ordre a la sienne (anomalie 12, C6)', () => {
+  it('changer l’ordre ouvre la nouvelle liste en haut, et revenir retrouve l’ancienne position', async () => {
+    render(<ArticleList />);
+    await act(async () => { scroller().scrollTop = 700; fireEvent.scroll(scroller()); });
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'oldest' });
+      useFeedStore.setState({ articles: rows('a', 30).reverse() });
+    });
+    expect(scroller().scrollTop).toBe(0);
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'newest' });
+      useFeedStore.setState({ articles: rows('a', 30) });
+    });
+    expect(scroller().scrollTop).toBe(700);
+  });
+
+  it('changer le tri (publication) ouvre aussi la liste en haut', async () => {
+    render(<ArticleList />);
+    await act(async () => { scroller().scrollTop = 700; fireEvent.scroll(scroller()); });
+    await act(async () => {
+      useUiStore.setState({ articleSort: 'published' });
+      useFeedStore.setState({ articles: rows('p', 30) });
+    });
+    expect(scroller().scrollTop).toBe(0);
+  });
+});

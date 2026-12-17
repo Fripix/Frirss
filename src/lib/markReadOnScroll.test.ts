@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS } from './markReadOnScroll';
+import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS, leftThroughTop, markReadScope } from './markReadOnScroll';
 import type { Article } from '../types';
 
 const article = (over: Partial<Article> = {}): Article => ({
@@ -63,5 +63,61 @@ describe('shouldMark', () => {
 describe('MARK_READ_DELAY_MS', () => {
   it('leaves time to scroll back', () => {
     expect(MARK_READ_DELAY_MS).toBeGreaterThanOrEqual(600);
+  });
+});
+
+describe('leftThroughTop — seule une ligne encore dans la liste peut être dépassée', () => {
+  const root = { top: 100, bottom: 900 };
+  const above = { top: -60, bottom: 40 };
+
+  it('une ligne à l’écran sortie par le haut : oui', () => {
+    expect(leftThroughTop({ rect: above, rootRect: root, attached: true })).toBe(true);
+  });
+
+  it('une ligne démontée (passage en grille) : son rectangle nul ne veut pas dire « dépassée »', () => {
+    // Le navigateur rapporte une ligne retirée du DOM avec un rectangle nul :
+    // 0 ≤ 100, elle passait pour sortie par le haut.
+    expect(leftThroughTop({ rect: { top: 0, bottom: 0 }, rootRect: root, attached: false })).toBe(false);
+  });
+
+  it('une ligne retirée, même rapportée avec son dernier rectangle : non', () => {
+    expect(leftThroughTop({ rect: above, rootRect: root, attached: false })).toBe(false);
+  });
+
+  it('une liste cachée (display: none, derrière le volet de lecture) : rien n’est dépassé', () => {
+    expect(leftThroughTop({ rect: { top: 0, bottom: 0 }, rootRect: { top: 0, bottom: 0 }, attached: true })).toBe(false);
+    expect(leftThroughTop({ rect: { top: 0, bottom: 0 }, rootRect: root, attached: true })).toBe(false);
+  });
+
+  it('sortie par le bas (on remonte) ou à moitié visible : non', () => {
+    expect(leftThroughTop({ rect: { top: 950, bottom: 1050 }, rootRect: root, attached: true })).toBe(false);
+    expect(leftThroughTop({ rect: { top: 60, bottom: 160 }, rootRect: root, attached: true })).toBe(false);
+  });
+
+  it('sans rectangle de la liste : non, plutôt que deviner', () => {
+    expect(leftThroughTop({ rect: above, rootRect: null, attached: true })).toBe(false);
+  });
+});
+
+describe('markReadScope — ce qui remet à zéro les lignes « vues »', () => {
+  const base = { view: 'feed/1:unread::newest', layout: '3', density: 'preview', dateBands: false };
+
+  it('une autre vue, un autre ordre ou un autre tri (portés par la clé de vue)', () => {
+    expect(markReadScope({ ...base, view: 'feed/2:unread::newest' })).not.toBe(markReadScope(base));
+    expect(markReadScope({ ...base, view: 'feed/1:unread::oldest' })).not.toBe(markReadScope(base));
+  });
+
+  it('une autre disposition : les lignes changent de place sans qu’on ait défilé', () => {
+    expect(markReadScope({ ...base, layout: 'grid' })).not.toBe(markReadScope(base));
+    expect(markReadScope({ ...base, layout: '2' })).not.toBe(markReadScope(base));
+  });
+
+  it('une autre densité ou les séparateurs de date basculés : idem', () => {
+    expect(markReadScope({ ...base, density: 'compact' })).not.toBe(markReadScope(base));
+    expect(markReadScope({ ...base, dateBands: true })).not.toBe(markReadScope(base));
+  });
+
+  it('rien de tout cela : même portée, les lignes vues le restent', () => {
+    expect(markReadScope({ ...base })).toBe(markReadScope(base));
   });
 });

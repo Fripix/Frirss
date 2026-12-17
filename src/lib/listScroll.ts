@@ -6,6 +6,8 @@
 // `scrollTop` à poser sur CE conteneur, et sur lui seul : `scrollIntoView`
 // ferait aussi défiler ses ancêtres (la pile mobile, la page).
 
+import type { ListOrder } from './effectiveOrder';
+
 /**
  * Où défiler pour que la ligne choisie soit visible, ou `null` si elle l'est
  * déjà. Le moins possible (comme `block: 'nearest'`) : ↓ fait avancer la liste
@@ -53,4 +55,22 @@ export function listAnchor(rows: readonly { id: string; top: number; bottom: num
  */
 export function anchoredScrollTop(o: { scrollTop: number; viewTop: number; rowTop: number; offset: number }): number {
   return o.scrollTop + (o.rowTop - o.viewTop) - o.offset;
+}
+
+/**
+ * La clé de la position de défilement (et de la tranche montée) : la liste
+ * affichée. L'ordre en fait partie, critère de tri compris : la même vue lue
+ * dans l'autre sens, ou triée par publication, est une autre liste. Sans lui,
+ * passer à « Plus anciens d'abord » ouvrait la nouvelle liste à la position de
+ * l'ancienne, ses premiers articles cachés au-dessus (C6, campagne 1.11.5).
+ * `randomDraw` : le numéro du tirage affiché, `null` hors tirage.
+ */
+export function listViewKey(v: {
+  feedId: string;
+  filter: string;
+  searchQuery: string;
+  randomDraw: number | null;
+  order: ListOrder;
+}): string {
+  return `${v.feedId}:${v.filter}:${v.searchQuery}${v.randomDraw !== null ? `:random${v.randomDraw}` : ''}:${v.order}`;
 }
