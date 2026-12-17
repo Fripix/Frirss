@@ -324,6 +324,45 @@ export function defineMediaCases(api: MediaApi): void {
     });
   });
 
+  // 1.11.5 (#17) : Simon Willison intègre ses vidéos par `<lite-youtube
+  // videoid="…">`, un élément personnalisé sans `<iframe>` ni lien : la vidéo
+  // disparaissait de l'article complet. Elle devient l'`<iframe>` YouTube que
+  // le volet sait montrer (façade).
+  describe(`${prefix}vidéo \`<lite-youtube>\` (#17)`, () => {
+    const lite = (id: string, inner = ' ') => `<p><lite-youtube videoid="${id}" js-api="js-api" title="Une démonstration inventée" playlabel="Play: Une démonstration inventée">${inner}</lite-youtube></p>`;
+    const page = (player: string) => doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}${player}${paragraphs(4, 3)}</article>`);
+    const frames = (html: string) => all(extractArticle(URL_, html)!.content, 'iframe').map((f) => f.getAttribute('src'));
+
+    it('la vidéo d’un `<lite-youtube>` devient son `<iframe>` YouTube, à sa place (Simon Willison)', () => {
+      const out = extractArticle(URL_, page(lite('qYDOK5alwy8')))!.content;
+      expect(all(out, 'iframe').map((f) => f.getAttribute('src'))).toEqual(['https://www.youtube.com/embed/qYDOK5alwy8']);
+      const text = textOf(out);
+      expect(out.indexOf('qYDOK5alwy8')).toBeGreaterThan(out.indexOf(sentence(3, 'Paragraphe')));
+      expect(out.indexOf('qYDOK5alwy8')).toBeLessThan(out.indexOf(sentence(4, 'Paragraphe')));
+      expect(text).toContain(sentence(6, 'Paragraphe'));
+    });
+
+    it('un `<lite-youtube>` déjà lancé (son `<iframe>` dedans) ne fait pas une seconde vidéo', () => {
+      expect(frames(page(lite('qYDOK5alwy8', '<iframe src="https://www.youtube-nocookie.com/embed/qYDOK5alwy8?autoplay=1"></iframe>'))))
+        .toEqual(['https://www.youtube-nocookie.com/embed/qYDOK5alwy8?autoplay=1']);
+    });
+
+    it('un identifiant absent ou malformé ne fabrique rien', () => {
+      const body = resolved(`${lite('')}${lite('abc')}${lite('qYDOK5alwy8&x=1')}${lite('"><img src=x onerror=alert(1)>')}`);
+      expect(body.querySelectorAll('iframe')).toHaveLength(0);
+    });
+
+    it('un autre élément au même attribut (`<lite-vimeo videoid>`) n’est pas pris pour YouTube', () => {
+      const body = resolved('<lite-vimeo videoid="123456789"></lite-vimeo><x-player videoid="qYDOK5alwy8"></x-player>');
+      expect(body.querySelectorAll('iframe')).toHaveLength(0);
+    });
+
+    it('le lien de repli qu’il porte reste, la vidéo n’apparaît qu’une fois', () => {
+      const out = extractArticle(URL_, page(lite('qYDOK5alwy8', '<a class="lty-playbtn" href="https://www.youtube.com/watch?v=qYDOK5alwy8"><span class="lyt-visually-hidden">Lire</span></a>')))!.content;
+      expect(all(out, 'iframe')).toHaveLength(1);
+    });
+  });
+
   describe(`${prefix}logo du bouton « source préférée » de Google — formes qui pourraient casser (REG-247)`, () => {
     it('le logo d’une marque dont parle l’article, en `.svg` sans taille, reste', () => {
       const html = doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}<figure><img src="https://cdn.example.com/2026/11/nouveau-logo-google.svg" alt="Le nouveau logo de Google"><figcaption>Le nouveau logo de Google, dévoilé ce matin.</figcaption></figure>${paragraphs(4, 3)}</article>`);

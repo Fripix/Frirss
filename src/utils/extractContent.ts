@@ -524,6 +524,8 @@ const VIDEO_FILE = /\.(?:mp4|webm|m4v|mov|ogv)(?:[?#]|$)/i;
 const POSTER_FILE = /\.(?:jpe?g|png|gif|webp|avif)(?:[?#]|$)/i;
 /** Au moins ce texte pour qu'un attribut `quote` soit une citation. */
 const QUOTE_ATTR_MIN = 25;
+/** Un identifiant de vidéo YouTube : onze caractères. */
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /** Le candidat d'un `srcset` à largeurs (`450w`) retenu pour `src`, ou `null`. */
 function largestUpTo(srcset: string): string | null {
@@ -631,6 +633,18 @@ export function resolveLazyMedia(root: Element): void {
   for (const el of Array.from(root.querySelectorAll('*')) as Element[]) {
     const tag = el.tagName.toLowerCase();
     if (!tag.includes('-') || el.closest('video, audio')) continue;
+    // `<lite-youtube videoid="…">` (Simon Willison) : ni `<iframe>`, ni lien —
+    // la vidéo devient l'`<iframe>` YouTube que le volet montre (#17).
+    if (tag === 'lite-youtube') {
+      const id = (el.getAttribute('videoid') || '').trim();
+      if (YOUTUBE_ID.test(id) && !el.querySelector('iframe')) {
+        const frame = doc.createElement('iframe');
+        frame.setAttribute('src', `https://www.youtube.com/embed/${id}`);
+        frame.setAttribute('allowfullscreen', '');
+        el.insertBefore(frame, el.firstChild);
+      }
+      continue;
+    }
     let video: string | null = null;
     let poster: string | null = null;
     for (const attr of Array.from(el.attributes)) {

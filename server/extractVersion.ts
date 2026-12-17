@@ -92,7 +92,7 @@
  * 16 : 1.11.5 — une page de plus de 2 Mo ne perd plus de texte quand
  *     « <script » est écrit hors d'un vrai script (valeur d'attribut,
  *     `<title>`, `<textarea>`, `<style>` : #43) ; un paragraphe dont le lien
- *     écrit sa propre adresse revient dans le corps (Docker, #6) : les
- *     extraits v15 sont refaits.
+ *     écrit sa propre adresse revient dans le corps (Docker, #6) ; la vidéo
+ *     d'un `<lite-youtube>` est montrée (#17) : les extraits v15 sont refaits.
  */
 export const EXTRACT_VERSION = 16;

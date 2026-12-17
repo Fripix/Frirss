@@ -7046,7 +7046,10 @@ serveur de développement en 1.4.4.)*
     en HTML** (REG-242) ; ni sur un élément dont un ancêtre à tiret porte la
     même valeur (éléments imbriqués qui se la passent), ni une citation que
     l'élément montre déjà dans son texte (relecture, RM-04). Les neuf vidéos et huit citations de clients d'un
-    billet de Gemini Omni étaient perdues. ⚠️ L'en-tête d'un panneau de
+    billet de Gemini Omni étaient perdues. Un `<lite-youtube videoid="…">`
+    (Simon Willison) reçoit l'`<iframe>` YouTube de sa vidéo (onze
+    caractères, sinon rien), que le volet montre en façade ; un lecteur déjà
+    lancé (son `<iframe>` dedans) n'en reçoit pas un second (1.11.5, #17). ⚠️ L'en-tête d'un panneau de
     carrousel (`accordion-header`, la légende d'une vidéo du carrousel) reste
     dans son attribut : non rendu. ⚠️ Limites connues (relecture, RM-08 et
     RM-09, laissées en idées) : une question de FAQ dont la réponse n'est
