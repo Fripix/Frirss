@@ -64,6 +64,28 @@ la release publiée.
 
 ## Corrigé
 
+- **« Marquer lu au défilement » fiable** : l'option ne marquait plus rien
+  après être passé à une vue du même nombre d'articles ou après un changement
+  d'ordre. À l'inverse, passer en Grille marquait lus, sans rien dire, tous les
+  articles à l'écran, et une liste qui bougeait seule (vue Non lus relue, liste
+  élargie en refermant l'article sur tablette) pouvait marquer des articles
+  jamais lus. Un article n'est plus marqué que si vous avez vraiment fait
+  défiler la liste au-delà de lui.
+
+- **Changer l'ordre ouvre la liste en haut** : passer de « Récents d'abord » à
+  « Anciens d'abord » (ou changer « Trier par ») gardait la position de
+  défilement de l'autre ordre, et les premiers articles restaient cachés.
+  Chaque ordre garde maintenant sa propre position.
+
+- **Article complet** : la BD de xkcd revient (elle était remplacée par
+  l'habillage du site), le blog de Docker ne perd plus une phrase, et les
+  vidéos `<lite-youtube>` (blog de Simon Willison) s'affichent.
+
+- **Traductions par l'IA** : le texte traduit ne peut plus changer
+  l'apparence de l'application (barre latérale cachée) ni y ajouter des champs
+  de formulaire ; il garde sa mise en forme (paragraphes, titres, listes,
+  liens, images, code, tableaux).
+
 - **Article complet des pages lourdes en scripts** (issue #43) : une page de
   plus de 2 Mo était refusée, même quand presque tout y est script (articles
   d'iamexpat.ch, 2,1 Mo dont 80 Ko d'article). Au-delà de 2 Mo, le serveur
