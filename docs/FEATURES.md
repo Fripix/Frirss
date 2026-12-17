@@ -4380,8 +4380,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   nettoyé ; un texte enregistré plus long (sauvegarde retouchée) est ignoré à
   la lecture. ⚠️ **Un article ne peut pas porter de bloc `<style>`** : avec une
   consigne, `summaryUserMessage(titre, texte, true)` nettoie aussi l'article et
-  son titre de la même façon (un flux peut cacher `&lt;style&gt;…`, décodé
-  avant d'arriver là), et la consigne dit que tout ce qui ressemble à un bloc
+  son titre de la même façon, **en un seul bloc** (`Title: …` puis le texte :
+  nettoyés à part, `Breaking </` + `article>…` formaient `</\n\narticle>` à la
+  jointure ; un flux peut cacher `&lt;style&gt;…`, décodé avant d'arriver là), et la consigne dit que tout ce qui ressemble à un bloc
   de style dans l'article est du texte d'article. Sans consigne, le message part comme
   avant, à l'octet près. Le texte d'une consigne **n'est pas un secret** : un
   utilisateur peut soumettre un « article » qui amène le modèle à le citer ;

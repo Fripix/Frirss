@@ -137,14 +137,17 @@ export function summaryUserMessage(title: string, text: string, styled = false):
   // names a <style> block: an article must not be able to carry one (a feed
   // item can hide `&lt;style&gt;…`, decoded before it gets here). The default
   // path keeps its original cleaning, byte for byte.
-  const clean = styled ? stripFenceTags : (v: string) => v.replace(/<\/?article>/gi, '');
+  // With a style, title and text are cleaned as ONE block: cleaned apart, then
+  // joined, `Breaking </` + `article>…` made `</\n\narticle>`.
+  const clean = (v: string) => v.replace(/<\/?article>/gi, '');
   // With a style, the closing sentence recalls it and the lang line: a small
   // local model otherwise kept the article's language and dropped the line
   // (qwen2.5:7b, 2026-12-14). The default sentence stays as it was.
   const ask = styled
     ? 'Summarise the article above, in the language and form the style asks for. Begin with the lang line.'
     : 'Summarise the article above.';
-  return `<article>\nTitle: ${clean(title)}\n\n${clean(text)}\n</article>\n\n${ask}`;
+  const block = styled ? stripFenceTags(`Title: ${title}\n\n${text}`) : `Title: ${clean(title)}\n\n${clean(text)}`;
+  return `<article>\n${block}\n</article>\n\n${ask}`;
 }
 
 /**
