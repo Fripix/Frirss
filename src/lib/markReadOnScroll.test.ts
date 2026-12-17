@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS, leftThroughTop, markReadScope } from './markReadOnScroll';
+import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS, leftThroughTop, markReadScope, seenAt, scrolledPast } from './markReadOnScroll';
 import type { Article } from '../types';
 
 const article = (over: Partial<Article> = {}): Article => ({
@@ -119,5 +119,41 @@ describe('markReadScope — ce qui remet à zéro les lignes « vues »', () => 
 
   it('rien de tout cela : même portée, les lignes vues le restent', () => {
     expect(markReadScope({ ...base })).toBe(markReadScope(base));
+  });
+});
+
+describe('seenAt / scrolledPast — seul le défilement fait dépasser une ligne', () => {
+  // Vue à 400 px du haut de la liste (bas de la ligne), liste défilée de 1 000 px.
+  const seen = seenAt({ bottom: 500 }, { top: 100 }, 1000);
+
+  it('retient le défilement et la distance du bas de la ligne au haut de la liste', () => {
+    expect(seen).toEqual({ scrollTop: 1000, bottom: 400 });
+  });
+
+  it('défilée d’au moins cette distance : la ligne a été dépassée', () => {
+    expect(scrolledPast(seen, 1400)).toBe(true);
+    expect(scrolledPast(seen, 2600)).toBe(true); // défilement rapide, rapport tardif
+  });
+
+  it('aucun défilement (liste remplacée, réordonnée, élargie) : non', () => {
+    expect(scrolledPast(seen, 1000)).toBe(false);
+  });
+
+  it('un rien de défilement ne suffit pas à expliquer un grand saut', () => {
+    expect(scrolledPast(seen, 1010)).toBe(false);
+  });
+
+  it('la liste remontée (ancrage du défilement, contenu retiré au-dessus) : non', () => {
+    expect(scrolledPast(seen, 400)).toBe(false);
+  });
+
+  it('une ligne jamais vue : non', () => {
+    expect(scrolledPast(undefined, 5000)).toBe(false);
+  });
+
+  it('une ligne vue tout en haut, à peine visible : il faut quand même avoir défilé', () => {
+    const edge = seenAt({ bottom: 101 }, { top: 100 }, 300);
+    expect(scrolledPast(edge, 300)).toBe(false);
+    expect(scrolledPast(edge, 301)).toBe(true);
   });
 });

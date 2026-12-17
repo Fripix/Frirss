@@ -34,7 +34,12 @@ const rows = (prefix: string, n: number, from = 0): Article[] => Array.from({ le
 const VIEW = 800;
 /** Le haut de la liste, sous la barre d'outils : jamais 0 dans l'application. */
 const TOP = 100;
-const rowHeight = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
+/** Hauteur forcée des lignes, sans rien changer aux réglages (liste élargie sur tablette). */
+let forcedHeight: number | null = null;
+const rowHeight = () => forcedHeight ?? (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
+/** Les `ResizeObserver` créés : la taille de la liste change quand on les appelle. */
+let resizeCallbacks: ResizeObserverCallback[] = [];
+const resizeList = () => { for (const cb of resizeCallbacks) cb([], {} as ResizeObserver); };
 const scroller = () => document.querySelector<HTMLElement>('[data-article-scroll]')!;
 const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 0, width: bottom > top ? 300 : 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
 const realRect = Element.prototype.getBoundingClientRect;
@@ -87,7 +92,15 @@ const scrollTo = async (top: number) => {
 beforeEach(() => {
   vi.useFakeTimers();
   FakeObserver.all = [];
+  forcedHeight = null;
+  resizeCallbacks = [];
   vi.stubGlobal('IntersectionObserver', FakeObserver);
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb: ResizeObserverCallback) { resizeCallbacks.push(cb); }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
   Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => document.querySelectorAll('[data-article-id]').length * rowHeight() });
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => VIEW });
   Element.prototype.scrollTo = vi.fn() as never;
@@ -254,5 +267,107 @@ describe('Position de défilement : chaque ordre a la sienne (anomalie 12, C6)',
       useFeedStore.setState({ articles: rows('p', 30) });
     });
     expect(scroller().scrollTop).toBe(0);
+  });
+});
+
+/*
+ * Relecture du lot (campagne 1.11.5) : une ligne n'est marquée que si la liste
+ * a DÉFILÉ assez, depuis qu'elle a été vue, pour la faire sortir par le haut.
+ * Une liste remplacée, réordonnée ou élargie fait remonter des lignes sans
+ * aucun défilement : rien ne doit être marqué.
+ */
+describe('Marquer lu au défilement — des lignes qui remontent sans défilement', () => {
+  it('changer l’ordre, puis recevoir la liste au rendu suivant, ne marque rien (V7 en deux temps)', async () => {
+    render(<ArticleList />);
+    await settle();
+    // L'autre ordre a déjà été visité et défilé : sa position est gardée.
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'oldest' });
+      useFeedStore.setState({ articles: rows('a', 30).reverse() });
+    });
+    await settle();
+    await scrollTo(1500);
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'newest' });
+      useFeedStore.setState({ articles: rows('a', 30) });
+    });
+    await settle();
+    marked.mockClear();
+    // Préférences, menu du flux, synchro : l'ordre change d'abord (la liste en
+    // cache de l'ancien ordre reste à l'écran, à la position du nouveau)…
+    await act(async () => { useUiStore.setState({ articleOrder: 'oldest' }); });
+    await settle();
+    // …puis la liste du nouvel ordre arrive, au même `scrollTop`.
+    await act(async () => { useFeedStore.setState({ articles: rows('a', 30).reverse() }); });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('Non lus relue : les lignes lues disparaissent en haut, tout remonte, rien n’est marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(1000); // a10…a17 à l'écran
+    marked.mockClear();
+    // La relecture rend la vue sans les dix premières, lues entre-temps.
+    await act(async () => { useFeedStore.setState((st) => ({ articles: [...st.articles.slice(10), ...rows('a', 10, 30)] })); });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('…et après ce saut, les lignes dépassées en défilant sont bien marquées', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(1000);
+    marked.mockClear();
+    // Cinq lignes partent en haut : a15…a17 remontent de 500 px et restent à l'écran.
+    await act(async () => { useFeedStore.setState((st) => ({ articles: [...st.articles.slice(5), ...rows('a', 5, 30)] })); });
+    await settle();
+    expect(markedIds()).toEqual([]);
+    await scrollTo(1250);
+    expect(markedIds()).toEqual(['a15', 'a16']);
+  });
+
+  it('la liste s’élargit (tablette, lecteur refermé) : les lignes raccourcissent et remontent, rien n’est marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(300); // a3…a10 à l'écran
+    marked.mockClear();
+    forcedHeight = 50;
+    act(() => resizeList());
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('…et ensuite, défiler marque ce qui est dépassé', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(300);
+    marked.mockClear();
+    forcedHeight = 50;
+    act(() => resizeList());
+    await settle(); // a6…a21 à l'écran, à 50 px
+    await scrollTo(450);
+    expect(markedIds()).toEqual(['a6', 'a7', 'a8']);
+  });
+
+  it('défiler d’un rien puis voir la liste sauter ne marque pas ce que le saut a fait passer', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(1000);
+    await scrollTo(1010);
+    marked.mockClear();
+    await act(async () => { useFeedStore.setState((st) => ({ articles: [...st.articles.slice(10), ...rows('a', 10, 30)] })); });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('↓ au clavier fait défiler la liste : les lignes dépassées sont marquées', async () => {
+    render(<ArticleList />);
+    await settle();
+    // La sélection au clavier pose `scrollTop` sur la liste, sans événement de l'utilisateur.
+    await act(async () => { useFeedStore.setState({ selectedArticle: useFeedStore.getState().articles[10] }); });
+    await settle();
+    expect(scroller().scrollTop).toBeGreaterThan(0);
+    expect(markedIds()).toEqual(['a0', 'a1', 'a2']);
   });
 });

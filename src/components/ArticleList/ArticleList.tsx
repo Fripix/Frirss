@@ -54,7 +54,7 @@ import { RowPressContext, createRowPressRegistry } from '../../hooks/rowPress';
 import { copyLink } from '../../lib/copyLink';
 import { useAuthStore } from '../../stores/authStore';
 import { loadSearchHistory, rememberSearch, forgetSearch, focusAfterForget } from '../../lib/searchHistory';
-import { leftThroughTop, shouldMark, markReadScope, MARK_READ_DELAY_MS } from '../../lib/markReadOnScroll';
+import { leftThroughTop, shouldMark, markReadScope, seenAt, scrolledPast, MARK_READ_DELAY_MS, type SeenAt } from '../../lib/markReadOnScroll';
 import { canMorph, withMorph } from '../../lib/viewTransition';
 import { noFocusOnPointer } from '../../lib/pointerFocus';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
@@ -779,7 +779,7 @@ export default function ArticleList() {
   // existants : ce n'est pas un sixième, et le repli en cas d'échec ainsi que
   // `persistCurrentView()` s'appliquent donc déjà.
   const observerRef = useRef<IntersectionObserver | null>(null);
-  const seenRef = useRef<Set<string>>(new Set());
+  const seenRef = useRef<Map<string, SeenAt>>(new Map());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // La liste où « vu » et « dépassé » ont un sens : la vue (ordre et tri
   // compris), la disposition, la densité, les bandes de dates. L'observateur
@@ -806,6 +806,29 @@ export default function ArticleList() {
     }
 
     let live = true;
+    // Les lignes à l'écran, d'après l'observateur.
+    const visible = new Set<Element>();
+    const placeOf = (row: Element) => seenAt(row.getBoundingClientRect(), root.getBoundingClientRect(), root.scrollTop);
+    // Les lignes ont bougé sans défilement (lignes ajoutées ou retirées au-dessus,
+    // liste réordonnée, liste plus large) : celles encore à l'écran sont « vues »
+    // à leur nouvelle place ; celles que le mouvement a fait passer au-dessus
+    // sont oubliées, personne ne les a dépassées. Une ligne que le défilement
+    // explique reste : son rapport arrive.
+    const rebase = () => {
+      if (!live || !visible.size) return;
+      const box = root.getBoundingClientRect();
+      const scrollTop = root.scrollTop;
+      for (const row of visible) {
+        const id = (row as HTMLElement).dataset.articleId;
+        if (!id || !root.contains(row)) { visible.delete(row); continue; }
+        const rect = row.getBoundingClientRect();
+        if (rect.bottom > box.top && rect.top < box.bottom && rect.bottom > rect.top) {
+          seen.set(id, seenAt(rect, box, scrollTop));
+        } else if (!(leftThroughTop({ rect, rootRect: box, attached: true }) && scrolledPast(seen.get(id), scrollTop))) {
+          seen.delete(id);
+        }
+      }
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         // Un rapport mis en file avant la relance appartient à l'ancienne liste.
@@ -815,13 +838,17 @@ export default function ArticleList() {
           if (!id) continue;
 
           if (entry.isIntersecting) {
-            seen.add(id);
+            visible.add(entry.target);
+            // La place relue maintenant, avec le défilement de maintenant : le
+            // rapport arrive après coup, pendant que la liste défile encore.
+            seen.set(id, placeOf(entry.target));
             // Revenue à l'écran : on annule, l'utilisateur est remonté.
             const pending = timers.get(id);
             if (pending) { clearTimeout(pending); timers.delete(id); }
             continue;
           }
 
+          visible.delete(entry.target);
           const pastTop = leftThroughTop({
             rect: entry.boundingClientRect,
             rootRect: entry.rootBounds,
@@ -829,6 +856,8 @@ export default function ArticleList() {
           });
           const article = useFeedStore.getState().articles.find((a) => a.id === id);
           if (!article || !shouldMark(article, pastTop, seen)) continue;
+          // Sortie par le haut, mais le défilement l'explique-t-il ?
+          if (!scrolledPast(seen.get(id), root.scrollTop)) continue;
           if (timers.has(id)) continue;
 
           timers.set(id, setTimeout(() => {
@@ -861,12 +890,18 @@ export default function ArticleList() {
         record.removedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (!root.contains(row)) observer.unobserve(row); }));
         record.addedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (root.contains(row)) observer.observe(row); }));
       }
+      rebase();
     });
     mutations?.observe(root, { childList: true, subtree: true });
+    // La liste change de taille (lecteur refermé sur tablette, barre latérale,
+    // rotation) : les lignes changent de hauteur, sans défilement.
+    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(rebase);
+    resizes?.observe(root);
 
     return () => {
       live = false;
       mutations?.disconnect();
+      resizes?.disconnect();
       observer.disconnect();
       observerRef.current = null;
       timers.forEach(clearTimeout);

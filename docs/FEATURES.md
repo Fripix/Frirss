@@ -3126,6 +3126,18 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   un rectangle nul, pris pour « sortie par le haut ». `leftThroughTop()` ne
   tient pour dépassée qu'une ligne encore dans la liste, avec une taille (une
   liste cachée n'a rien de dépassé).
+- **Seul le défilement fait dépasser une ligne** (relecture 1.11.5) : `seen`
+  garde, pour chaque ligne, le défilement de la liste et la distance de son
+  bas au haut de la liste au moment où elle était à l'écran (`seenAt`). Une
+  ligne sortie par le haut n'est marquée que si la liste a défilé vers le bas
+  d'au moins cette distance depuis (`scrolledPast`). Des lignes qui remontent
+  sans défilement ne sont donc jamais marquées : vue Non lus relue sans ses
+  lignes du haut, liste de l'autre ordre arrivée au rendu suivant (Préférences,
+  menu du flux, synchronisation), liste élargie quand le lecteur se referme
+  sur tablette. Ces mouvements sans défilement (lignes ajoutées ou retirées,
+  liste redimensionnée) remettent les lignes encore à l'écran à leur nouvelle
+  place, et oublient celles qu'ils ont fait passer au-dessus. ↓ au clavier et
+  l'élan du défilement font défiler la liste : ils marquent comme le doigt.
 - **Sortie par le bas ≠ sortie par le haut** : remonter la liste fait sortir des
   lignes par le bas ; celles-là ne sont jamais marquées, on ne les a pas
   dépassées. `scrolledPastTop()` porte cette distinction.

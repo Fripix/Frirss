@@ -69,8 +69,38 @@ export function markReadScope(o: { view: string; layout: string; density: string
  * la position de défilement est restaurée marquerait lu tout ce qui se trouve
  * au-dessus.
  */
-export function shouldMark(article: Article, pastTop: boolean, seen: Set<string>): boolean {
+export function shouldMark(article: Article, pastTop: boolean, seen: { has(id: string): boolean }): boolean {
   if (article.read) return false;
   if (!pastTop) return false;
   return seen.has(article.id);
+}
+
+/**
+ * Où en était la liste quand la ligne a été vue : son défilement, et la
+ * distance du bas de la ligne au haut de la liste.
+ */
+export interface SeenAt {
+  scrollTop: number;
+  bottom: number;
+}
+
+export function seenAt(rect: { bottom: number }, rootRect: { top: number }, scrollTop: number): SeenAt {
+  return { scrollTop, bottom: rect.bottom - rootRect.top };
+}
+
+/** Arrondis du navigateur (sous-pixels) : pas de quoi expliquer un saut. */
+const SCROLL_SLACK_PX = 2;
+
+/**
+ * La liste a-t-elle défilé vers le bas d'assez, depuis que la ligne a été vue,
+ * pour la faire sortir par le haut ? Une ligne qui remonte sans défilement
+ * n'a été dépassée par personne : liste relue sans les lignes du haut (Non
+ * lus), autre ordre reçu au rendu suivant, liste élargie quand le lecteur se
+ * referme sur tablette. Elles étaient marquées lues (relecture 1.11.5). Le
+ * clavier (↓) et l'élan du défilement font défiler la liste : ils comptent.
+ */
+export function scrolledPast(seen: SeenAt | undefined, scrollTop: number): boolean {
+  if (!seen) return false;
+  const scrolled = scrollTop - seen.scrollTop;
+  return scrolled > 0 && scrolled >= seen.bottom - SCROLL_SLACK_PX;
 }
