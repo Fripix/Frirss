@@ -5523,8 +5523,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     rien ne part et `canTranslate` repasse à faux pour ce corps. Le HTML traduit est rebâti par `apply` (sortie du
     modèle passée à `sanitizeTranslation`, `sanitizeHtml.ts` : la configuration
     ordinaire, plus **ni `<style>`, ni `style`, ni `class`, ni formulaire**
-    — `form`, `input`, `button`, `select`, `textarea` ; leur texte reste, sauf
-    celui d'un `<style>`. T2S-03, campagne 1.11.5 #14 : le corps est injecté
+    — `form`, `input`, `button`, `select`, `textarea` —, ni `<dialog>` (un
+    `<dialog open>` posait une boîte opaque sur l'article) ; leur texte reste,
+    sauf celui d'un `<style>`. T2S-03, campagne 1.11.5 #14 : le corps est injecté
     sans enveloppe isolée, et une feuille de style rendue par le modèle
     masquait la barre latérale de l'app, une `class` Tailwind (`fixed inset-0`)
     ou un `style` posait un voile, un formulaire un faux champ de mot de passe.

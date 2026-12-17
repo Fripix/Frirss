@@ -98,13 +98,14 @@ export function sanitizeHtml(html: string | null | undefined): string {
  * l'article complet (`_cleanStyles`, `_cleanClasses`, `_clean`). Une
  * traduction fidèle n'a donc rien à perdre ici. Le contenu texte d'une balise
  * retirée reste (`KEEP_CONTENT`), sauf celui d'un `<style>`.
+ * `<dialog open>` part aussi : il posait une boîte opaque par-dessus l'article.
  *
  * Les façades vidéo (`<button>` de lecture) sont posées APRÈS, par
  * `buildArticleBody`, avec la configuration ordinaire.
  */
 const TRANSLATION_CONFIG = {
   ...CONFIG,
-  FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea'],
+  FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'dialog'],
   FORBID_ATTR: [...CONFIG.FORBID_ATTR, 'style', 'class'],
 };
 

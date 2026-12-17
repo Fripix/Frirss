@@ -731,6 +731,12 @@ describe('useArticleTranslation: the translated HTML stays inside the article', 
     expect(html).toContain('Valider');
   });
 
+  it('drops a dialog the model opens over the article, and keeps its text', async () => {
+    const html = await translated('<p>Text</p>', ['Titre', 'Texte<dialog open>Session expirée, reconnectez-vous</dialog>']);
+    expect(html).not.toMatch(/<dialog/i);
+    expect(html).toContain('Session expirée, reconnectez-vous');
+  });
+
   it('keeps the formatting of a translation: headings, lists, links, emphasis, inline code, quotes', async () => {
     const html = await translated(
       '<h2>Heading</h2><p>See <a href="https://example.com/x?a=1&amp;b=2">this</a></p><ul><li>One</li></ul><blockquote>Quote</blockquote>',
