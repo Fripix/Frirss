@@ -568,7 +568,22 @@ export default function ArticleList() {
   // vue s'ouvre en haut. Une vue sans rien à restaurer (vide, en chargement,
   // en échec) oublie aussitôt la précédente : gardée, elle faisait sauter la
   // restauration au retour sur elle, et le défilement suivant y écrivait 0.
+  //
+  // Le serveur de la liste affichée, relevé quand la liste change. Le
+  // changement de serveur rend la vue du nouveau serveur sur la liste de
+  // l'ancien jusqu'à `resetAndReload` ; si une image passe entre les deux
+  // (lien d'article d'un autre serveur, suppression du serveur actif), un
+  // `scroll` rangeait sous le nouveau serveur la position de l'ancienne liste,
+  // bornée à sa hauteur. Cette liste-là ne se restaure pas.
+  const listServerRef = useRef(activeServerId);
   useLayoutEffect(() => {
+    listServerRef.current = useAuthStore.getState().activeServerId;
+  }, [articles]);
+  useLayoutEffect(() => {
+    if (String(listServerRef.current ?? '') !== String(useAuthStore.getState().activeServerId ?? '')) {
+      restoredKeyRef.current = null;
+      return;
+    }
     // La même vue qui repart vide en chargement se restaure encore à l'arrivée
     // de sa liste. Changer de serveur rend d'abord la vue du nouveau serveur
     // sur la liste de l'ancien, puis la vide : tenue pour restaurée, elle

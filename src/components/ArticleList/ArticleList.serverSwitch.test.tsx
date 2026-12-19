@@ -76,7 +76,7 @@ const items = (prefix: string, n = 100): GReaderItem[] => Array.from({ length: n
   id: `${prefix}${i}`, title: `Article ${prefix}${i}`, published: 1_700_000_000 - i, categories: [],
   origin: { streamId: 'feed/1', title: 'Src' }, summary: { content: 'S' },
 }) as unknown as GReaderItem);
-const SERVERS: Record<string, { prefix: string; unread?: boolean }> = { 1: { prefix: 'a' }, 2: { prefix: 'b' } };
+const SERVERS: Record<string, { prefix: string; count?: number }> = {};
 
 const server = (id: number) => ({ id, url: `https://s${id}.example`, name: `S${id}` }) as never;
 /**
@@ -86,7 +86,12 @@ const server = (id: number) => ({ id, url: `https://s${id}.example`, name: `S${i
  * bascule faite après une attente, comme celle d'un lien d'article, #45).
  */
 const switchTo = async (id: number, opts: { frameBetween?: boolean } = {}) => {
-  act(() => { switchToServer(server(id)); });
+  act(() => {
+    // La bascule après une attente (lien d'article, suppression du serveur
+    // actif) passe par le store, comme `useArticleLink` et `ServerList`.
+    if (opts.frameBetween) useAuthStore.getState().switchServer({ id, url: `https://s${id}.example` });
+    else switchToServer(server(id));
+  });
   if (opts.frameBetween) frame();
   act(() => { useFeedStore.getState().resetAndReload(); });
   frame();
@@ -121,7 +126,8 @@ beforeEach(async () => {
   };
   vi.mocked(feedsApi.getStreamContents).mockImplementation(async (_stream, count = 50, continuation, _excludeTag, opts) => {
     if ((opts as { cacheOnly?: boolean } | undefined)?.cacheOnly) return null as never;
-    const all = items(SERVERS[String(useAuthStore.getState().activeServerId)].prefix);
+    const s = SERVERS[String(useAuthStore.getState().activeServerId)];
+    const all = items(s.prefix, s.count);
     const start = continuation ? Number(continuation) : 0;
     const page = all.slice(start, start + count);
     return { items: page, continuation: start + count < all.length ? String(start + count) : null } as never;
@@ -196,6 +202,33 @@ describe('changer de serveur FreshRSS garde la position de chaque serveur', () =
     expect(scroller().scrollTop).toBe(0);
     scrollTo(1500);
     await switchTo(one(), { frameBetween: true });
+    expect(scroller().scrollTop).toBe(3600);
+  });
+
+  it('une image entre les deux rendus, ancien serveur plus court que la position visée : la position reste juste', async () => {
+    // « Tous les flux » du premier serveur : 20 articles, bornée à 1 200 px.
+    SERVERS[one()].count = 20;
+    await openServer1();
+    await switchTo(two(), { frameBetween: true });
+    scrollTo(3600);
+    // Lien d'article du premier serveur, puis du second.
+    await switchTo(one(), { frameBetween: true });
+    await switchTo(two(), { frameBetween: true });
+    expect(scroller().scrollTop).toBe(3600);
+    // La mémoire n'est pas faussée : une bascule ordinaire ensuite non plus.
+    await switchTo(one());
+    await switchTo(two());
+    expect(scroller().scrollTop).toBe(3600);
+  });
+
+  it('suppression du serveur actif (bascule après une attente) : le serveur restant rouvre à sa position', async () => {
+    SERVERS[one()].count = 20;
+    await openServer1();
+    await switchTo(two());
+    scrollTo(3600);
+    await switchTo(one());
+    // Le serveur actif est supprimé : Préférences bascule vers l'autre après `reload()`.
+    await switchTo(two(), { frameBetween: true });
     expect(scroller().scrollTop).toBe(3600);
   });
 

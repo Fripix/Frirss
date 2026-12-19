@@ -1724,7 +1724,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     qui repart vide en chargement se restaure encore à l'arrivée de sa liste
     (le changement de serveur la rendait d'abord sur la liste de l'ancien
     serveur, puis la vidait, et elle rouvrait en haut ; corrigé en 1.11.5,
-    `ArticleList.serverSwitch.test.tsx`). Chaque vue retient aussi l'article qui était en haut et son
+    `ArticleList.serverSwitch.test.tsx`). La liste de l'ancien serveur, encore
+    affichée sous la vue du nouveau, n'est ni restaurée ni relevée : une image
+    entre la bascule et le rechargement (lien d'article d'un autre serveur,
+    suppression du serveur actif) y rangeait la position de l'ancienne liste,
+    bornée à sa hauteur. Chaque vue retient aussi l'article qui était en haut et son
     décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
     il reprend sa place dès la restauration s'il est dans la liste affichée
     (cache mémoire vide, liste remontée après la relecture en 2 colonnes), et
