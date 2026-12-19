@@ -49,4 +49,77 @@ describe('lowercaseAttributeNames (REG-343)', () => {
     const div = lowered('<div @Click="go" :isOpen="true">t</div>').querySelector('div')!;
     expect(names(div)).toEqual(['@click=go', ':isopen=true']);
   });
+
+  // Campagne 1.11.5-r2 (#6) : retirer puis reposer chaque attribut relisait
+  // la liste entière à chaque fois (linkedom) — 40 000 attributs coûtaient
+  // de 3 à 7 s, et l'extraction de la page tout le délai du worker. La mise
+  // en minuscules est linéaire, et rend exactement ce qu'elle rendait.
+  it('40 000 attributs en casse mixte sur un élément : mis en minuscules en temps linéaire', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `A${i}="${i}"`).join(' ');
+    const time = (n: number) => {
+      const { document } = parseHTML(`<!doctype html><html><head></head><body><p ${many(n)}>x</p></body></html>`);
+      const started = performance.now();
+      lowercaseAttributeNames(document.documentElement as unknown as Element);
+      const ms = performance.now() - started;
+      const p = document.querySelector('p')!;
+      expect(p.attributes.length).toBe(n);
+      expect(p.getAttribute(`a${n - 1}`)).toBe(String(n - 1));
+      expect(p.attributes[0].name).toBe('a0');
+      return ms;
+    };
+    // Un seuil large (la machine peut être chargée) : le quadratique y passait 20 fois.
+    expect(time(40_000)).toBeLessThan(1_000);
+  });
+
+  it('des milliers d’attributs répétés en casse différente : linéaire aussi, la première valeur gardée', () => {
+    const n = 20_000;
+    const attrs = [...Array.from({ length: n }, (_, i) => `a${i}="first-${i}"`), ...Array.from({ length: n }, (_, i) => `A${i}="second-${i}"`)].join(' ');
+    const { document } = parseHTML(`<!doctype html><html><head></head><body><p ${attrs}>x</p></body></html>`);
+    const started = performance.now();
+    lowercaseAttributeNames(document.documentElement as unknown as Element);
+    expect(performance.now() - started).toBeLessThan(1_000);
+    const p = document.querySelector('p')!;
+    expect(p.attributes.length).toBe(n);
+    expect(p.getAttribute('a0')).toBe('first-0');
+    expect(p.getAttribute(`a${n - 1}`)).toBe(`first-${n - 1}`);
+    expect(p.attributes[n - 1].name).toBe(`a${n - 1}`);
+  });
+
+  it('`class` et `style` en casse mixte : la classe et le style se relisent comme écrits', () => {
+    const body = lowered('<div CLASS="a  b" id="i"></div><p Style="color: red" class="x"></p><span class="un" Class="deux"></span><em Class="trois" class="quatre"></em>');
+    const div = body.querySelector('div')!;
+    expect(names(div)).toEqual(['class=a b', 'id=i']);
+    expect(div.classList.contains('b')).toBe(true);
+    expect(body.querySelector('.a')).toBe(div);
+    const p = body.querySelector('p') as unknown as HTMLElement;
+    expect(names(p)).toEqual(['style=color: red', 'class=x']);
+    expect(p.style.color).toBe('red');
+    expect(names(body.querySelector('span')!)).toEqual(['class=un']);
+    const em = body.querySelector('em')!;
+    expect(names(em)).toEqual(['class=trois']);
+    expect(em.className).toBe('trois');
+    expect(body.querySelector('.quatre')).toBeNull();
+  });
+
+  it('les valeurs restent celles de la page (guillemets, `&`, vide) et l’élément se relit à l’identique', () => {
+    const body = lowered('<img Alt="Tom &amp; &quot;Jerry&quot;" SRC="/a.jpg?x=1&amp;y=2" Hidden data-X="">');
+    const img = body.querySelector('img')!;
+    expect(img.getAttribute('alt')).toBe('Tom & "Jerry"');
+    expect(img.getAttribute('src')).toBe('/a.jpg?x=1&y=2');
+    expect(img.hasAttribute('hidden')).toBe(true);
+    expect(img.getAttribute('data-x')).toBe('');
+    // Comme si la page avait écrit ces noms en minuscules.
+    const { document } = parseHTML('<!doctype html><html><head></head><body><img alt="Tom &amp; &quot;Jerry&quot;" src="/a.jpg?x=1&amp;y=2" hidden data-x=""></body></html>');
+    expect(body.innerHTML).toBe(document.body.innerHTML);
+  });
+
+  // Le renommage en place suppose un nom réécrivable (linkedom) : sinon, le
+  // chemin d'avant (retirer, reposer) rend la même chose.
+  it('un nœud d’attribut au nom figé : même résultat par l’ancien chemin', () => {
+    const { document } = parseHTML('<!doctype html><html><head></head><body><p Data-A="1" b="2" DATA-a="3">x</p></body></html>');
+    const p = document.querySelector('p')!;
+    Object.defineProperty(p.attributes[0], 'name', { value: 'Data-A', writable: false });
+    lowercaseAttributeNames(document.documentElement as unknown as Element);
+    expect(names(p as unknown as Element)).toEqual(['data-a=1', 'b=2']);
+  });
 });

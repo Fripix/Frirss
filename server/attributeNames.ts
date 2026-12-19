@@ -15,6 +15,13 @@
  *   de `viewBox`, `preserveAspectRatio`… (il la rétablit après la mise en
  *   minuscules), et le lecteur relit de toute façon le HTML rendu.
  * Un élément dont aucun attribut ne porte de majuscule n'est pas touché.
+ *
+ * En temps linéaire (campagne 1.11.5-r2) : linkedom relit la liste des
+ * attributs à chaque `setAttribute` ou `removeAttribute` d'un nom, et
+ * retirer puis reposer chacun coûtait N² — 40 000 attributs, de 3 à 7 s,
+ * l'extraction entière au-delà du délai du worker. Les nœuds d'attributs sont
+ * donc renommés en place (`relabel`) ; seuls partent les doublons, retirés
+ * en tête de liste, là où linkedom les trouve sans parcourir les autres.
  */
 
 /** Sous-arbres dont le navigateur ne met pas les attributs en minuscules. */
@@ -25,23 +32,46 @@ export function lowercaseAttributeNames(root: Element): void {
   while (stack.length) {
     const el = stack.pop()!;
     if (FOREIGN.has(el.tagName.toLowerCase())) continue;
-    const attrs = el.attributes;
-    let mixed = false;
-    for (let i = 0; i < attrs.length && !mixed; i++) mixed = attrs[i].name !== attrs[i].name.toLowerCase();
-    if (mixed) {
-      const kept = new Map<string, string>();
-      const names: string[] = [];
-      for (let i = 0; i < attrs.length; i++) {
-        const { name, value } = attrs[i];
-        names.push(name);
-        const lower = name.toLowerCase();
-        if (!kept.has(lower)) kept.set(lower, value);
-      }
-      for (const name of names) el.removeAttribute(name);
-      // linkedom place chaque nouvel attribut en tête : posés à rebours, ils
-      // gardent l'ordre de la page.
-      for (const [name, value] of Array.from(kept).reverse()) el.setAttribute(name, value);
-    }
+    const attrs = Array.from(el.attributes);
+    if (attrs.some((attr) => attr.name !== attr.name.toLowerCase())) relabel(el, attrs);
     for (let child = el.firstElementChild; child; child = child.nextElementSibling) stack.push(child);
   }
+}
+
+/** Le nom d'un nœud d'attribut se réécrit-il ? Chez linkedom, oui : une propriété simple. */
+const renamable = (attr: Attr) => Object.getOwnPropertyDescriptor(attr, 'name')?.writable === true;
+
+/** Les attributs de `el` (`attrs`, dans l'ordre) en minuscules, chacun une fois avec sa première valeur. */
+function relabel(el: Element, attrs: Attr[]): void {
+  const kept: Array<[string, string]> = [];
+  const seen = new Set<string>();
+  for (const { name, value } of attrs) {
+    const lower = name.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      kept.push([lower, value]);
+    }
+  }
+  if (!attrs.every(renamable)) {
+    // Un autre analyseur : retirer et reposer (quadratique chez linkedom).
+    for (const { name } of attrs) el.removeAttribute(name);
+    // linkedom place chaque nouvel attribut en tête : posés à rebours, ils
+    // gardent l'ordre de la page.
+    for (const [name, value] of kept.slice().reverse()) el.setAttribute(name, value);
+    return;
+  }
+  // Les derniers nœuds prennent, dans l'ordre, les noms et valeurs gardés ;
+  // les premiers, en trop quand la page répète un nom, partent : le premier
+  // de la liste se retire sans la parcourir.
+  const surplus = attrs.length - kept.length;
+  kept.forEach(([name, value], i) => {
+    const attr = attrs[surplus + i];
+    (attr as { name: string }).name = name;
+    if (attr.value !== value) attr.value = value;
+  });
+  for (let i = 0; i < surplus; i++) el.removeAttributeNode(attrs[i]);
+  // La classe se relit par `classList`, que linkedom tient à part du nœud :
+  // reposée comme `setAttribute` l'aurait fait.
+  const className = kept.find(([name]) => name === 'class');
+  if (className) el.setAttribute('class', className[1]);
 }

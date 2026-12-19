@@ -6219,7 +6219,9 @@ serveur de développement en 1.4.4.)*
   d'en-tête cassée, REG-343). Chaque page lue par le serveur passe donc par
   `lowercaseAttributeNames` (`server/attributeNames.ts`) : noms en
   minuscules, première valeur d'un attribut répété, SVG et MathML intacts,
-  comme le navigateur. Le `srcset` d'un bloc remis par la garde de non-perte
+  comme le navigateur, en temps linéaire (les nœuds d'attributs sont
+  renommés en place : retirer puis reposer chacun coûtait de 3 à 7 s pour
+  40 000 attributs, campagne 1.11.5-r2). Le `srcset` d'un bloc remis par la garde de non-perte
   se lit, des deux côtés, jusqu'à l'espace et non jusqu'à la virgule (une
   image `data:`, une adresse Cloudinary `w_400,h_300` en portent). Les deux
   lectures ne sont pas la même : le navigateur suit la spécification caractère
