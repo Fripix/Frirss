@@ -388,7 +388,7 @@ export default function ArticleList() {
   // Position rendue en attente de sa liste : l'article qui était en haut, la
   // liste affichée au moment de la rendre, et le `scrollTop` posé (un autre
   // veut dire que le lecteur a défilé depuis).
-  const pendingAnchorRef = useRef<{ key: string; anchor: ListAnchor; list: Article[]; top: number } | null>(null);
+  const pendingAnchorRef = useRef<{ key: string; anchor: ListAnchor; list: Article[]; top: number; pixels: number } | null>(null);
   // Un bouton qui disparaît avec son clic laisserait le focus sur `<body>`.
   const focusList = useCallback(() => listRef.current?.focus({ preventScroll: true }), []);
 
@@ -577,14 +577,25 @@ export default function ArticleList() {
       noteListAtTop(true);
       return;
     }
-    el.scrollTop = listScrollMem.get(scrollKey) ?? 0;
+    const pixels = listScrollMem.get(scrollKey) ?? 0;
+    el.scrollTop = pixels;
+    // L'article du haut, s'il est dans la liste affichée : c'est souvent déjà
+    // la liste relue (cache mémoire vide, liste remontée après la relecture en
+    // 2 colonnes), et les pixels y cachaient les non-lus du haut (relecture
+    // m-3). Sur une liste inchangée, article et pixels donnent la même place.
+    const anchor = listAnchorMem.get(scrollKey);
+    const anchorRow = anchor ? el.querySelector<HTMLElement>(rowSelector(anchor.id)) : null;
+    const view = el.getBoundingClientRect();
+    const rowBox = anchorRow?.getBoundingClientRect();
+    if (anchor && rowBox && rowBox.height > 0 && view.height > 0) {
+      el.scrollTop = anchoredScrollTop({ scrollTop: el.scrollTop, viewTop: view.top, rowTop: rowBox.top, offset: anchor.offset });
+    }
     noteListAtTop(el.scrollTop <= 0);
     restoredKeyRef.current = scrollKey;
     // La liste affichée n'est peut-être pas encore celle de cette vue (l'ordre
     // change avant que sa liste n'arrive) : l'article du haut sera remis à sa
     // place quand la relecture la rendra (plus bas).
-    const anchor = listAnchorMem.get(scrollKey);
-    pendingAnchorRef.current = anchor ? { key: scrollKey, anchor, list: useFeedStore.getState().articles, top: el.scrollTop } : null;
+    pendingAnchorRef.current = anchor ? { key: scrollKey, anchor, list: useFeedStore.getState().articles, top: el.scrollTop, pixels } : null;
   }, [loading, articles.length, scrollKey]);
 
   // La relecture d'une vue vient de finir : si la liste est en bas, la suite se
@@ -984,13 +995,15 @@ export default function ArticleList() {
       const view = el.getBoundingClientRect();
       const rect = row?.getBoundingClientRect();
       // Une liste cachée (téléphone, derrière le lecteur) n'a pas de place à rendre.
-      if (row && rect && rect.height > 0 && view.height > 0) {
-        const top = anchoredScrollTop({
+      if (view.height > 0 && (!row || (rect && rect.height > 0))) {
+        // L'article absent de la liste relue : les pixels gardés, même si la
+        // liste d'avant (l'autre ordre) avait été placée sur l'article.
+        const top = row && rect ? anchoredScrollTop({
           scrollTop: el.scrollTop,
           viewTop: view.top,
           rowTop: rect.top,
           offset: pending.anchor.offset,
-        });
+        }) : pending.pixels;
         const before = el.scrollTop;
         if (Math.abs(top - before) > 1) {
           el.scrollTop = top;

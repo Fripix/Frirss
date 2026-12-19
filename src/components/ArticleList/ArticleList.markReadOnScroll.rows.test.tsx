@@ -535,6 +535,41 @@ describe('Revenir à l’autre ordre ou tri : la liste rouvre sur l’article qu
     expect(markedIds().length).toBe(before);
   });
 
+  it('cache mémoire vide : la liste relue est la première peinte, l’article du haut y reprend sa place (relecture m-3)', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    const before = markedIds().length;
+    const viaServer = async (o: 'newest' | 'oldest', list: Article[]) => {
+      await act(async () => {
+        useUiStore.setState({ articleOrder: o });
+        useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+      });
+      await settle();
+      await act(async () => { useFeedStore.setState({ articles: list, loading: false, revalidating: false }); });
+      await settle();
+    };
+    await viaServer('oldest', oldest());
+    await viaServer('newest', newest());
+    expect(topRow()).toBe('a6');
+    expect(markedIds().length).toBe(before);
+  });
+
+  it('en 2 colonnes, l’ordre changé pendant la lecture d’un article (liste démontée) : pareil au retour', async () => {
+    const view = render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    await order('oldest', oldest);
+    view.unmount();
+    // La liste démontée derrière l'article : l'ordre revient et la relecture finit avant le remontage.
+    await act(async () => { useUiStore.setState({ articleOrder: 'newest' }); useFeedStore.setState({ articles: newest() }); });
+    render(<ArticleList />);
+    await settle();
+    expect(topRow()).toBe('a6');
+  });
+
   it('défiler pendant la relecture : la liste reste où on l’a mise', async () => {
     render(<ArticleList />);
     await settle();

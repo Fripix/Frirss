@@ -1722,9 +1722,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     ouvrait la liste à la position de l'autre (corrigé en 1.11.5, campagne r2,
     anomalie 9). Chaque vue retient aussi l'article qui était en haut et son
     décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
-    quand la liste relue arrive après la position rendue (retour à l'autre
-    ordre ou tri, retour sur une vue), cet article reprend sa place, tant que
-    le lecteur n'a pas défilé entre-temps. En Non lus, la liste relue n'a plus
+    il reprend sa place dès la restauration s'il est dans la liste affichée
+    (cache mémoire vide, liste remontée après la relecture en 2 colonnes), et
+    encore quand la liste relue arrive après la position rendue (retour à
+    l'autre ordre ou tri, retour sur une vue), tant que le lecteur n'a pas
+    défilé entre-temps. En Non lus, la liste relue n'a plus
     les lignes lues du haut, et la position en pixels cachait au-dessus les
     non-lus qu'on avait sous les yeux (corrigé en 1.11.5, campagne r2,
     anomalie 8). Absent de la liste relue, l'article cède la place aux pixels.
