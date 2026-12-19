@@ -3171,7 +3171,10 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   sortant. Chaque ligne est donc aussi observée par un `ResizeObserver`
   (titre reformaté, image chargée, vignette en erreur). Un changement à
   l'intérieur d'une ligne (pastille de non-lu retirée) n'est pas un
-  changement de la liste. ↓ au clavier et l'élan du défilement font défiler
+  changement de la liste, et une ligne placée avant tout ce que la liste a
+  ajouté ou retiré (page suivante, indicateur de chargement en bas) n'a pas
+  été déplacée par elle : sans cela, une ligne qui raccourcissait dans la même
+  image faisait encore oublier la ligne du bord. ↓ au clavier et l'élan du défilement font défiler
   la liste : ils marquent comme le doigt.
 - **Sortie par le bas ≠ sortie par le haut** : remonter la liste fait sortir des
   lignes par le bas ; celles-là ne sont jamais marquées, on ne les a pas

@@ -293,6 +293,58 @@ describe('Marquer lu au défilement — une ligne lue raccourcit (campagne 1.11.
   });
 });
 
+/*
+ * Relecture du lot : la ligne qui raccourcit et un changement de la liste plus
+ * bas (page suivante, indicateur de chargement) tombent dans la même image. Le
+ * MutationObserver passe avant le ResizeObserver et voyait déjà la ligne du bord
+ * poussée au-dessus : il l'oubliait comme si la liste l'avait déplacée.
+ */
+describe('Marquer lu au défilement — raccourcissement et changement de la liste dans la même image', () => {
+  /** a0 sortie, a1 presque dépassée (10 px à l'écran) ; la seconde de grâce de a0 n'est pas écoulée. */
+  const atEdge = async () => {
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { scroller().scrollTop = 190; fireEvent.scroll(scroller()); });
+    await frame();
+    expect(isRead('a0')).toBe(false);
+  };
+
+  it('la page suivante arrive quand a0 raccourcit : a1, poussée au-dessus, est marquée', async () => {
+    await atEdge();
+    await act(async () => {
+      vi.advanceTimersByTime(MARK_READ_DELAY_MS + 50); // a0 lue : elle perd 20 px, a1 passe au-dessus
+      useFeedStore.setState((st) => ({ articles: [...st.articles, ...rows('a', 5, 40)] }));
+    });
+    await settle();
+    expect(above()).toContain('a1');
+    expect(missed()).toEqual([]);
+  });
+
+  it('l’indicateur de chargement apparaît sous la liste dans la même image : pareil', async () => {
+    await atEdge();
+    await act(async () => {
+      vi.advanceTimersByTime(MARK_READ_DELAY_MS + 50);
+      useFeedStore.setState({ loadingMore: true });
+    });
+    await settle();
+    expect(above()).toContain('a1');
+    expect(missed()).toEqual([]);
+  });
+
+  it('…mais des lignes retirées au-dessus dans la même image : rien de ce qu’elles font remonter n’est marqué', async () => {
+    await atEdge();
+    marked.mockClear();
+    await act(async () => {
+      vi.advanceTimersByTime(MARK_READ_DELAY_MS + 50);
+      // La relecture de Non lus retire a0 (lue) au-dessus : tout remonte de 80 px.
+      useFeedStore.setState((st) => ({ articles: st.articles.filter((a) => a.id !== 'a0') }));
+    });
+    await settle();
+    expect(markedIds().filter((id) => id !== 'a0')).toEqual([]);
+  });
+});
+
 describe('Marquer lu au défilement — une ligne change de hauteur sans défilement : rien n’est marqué', () => {
   it('une image se charge au-dessus (la ligne grandit) : rien n’est marqué, et défiler marque ce qui est dépassé', async () => {
     render(<ArticleList />);

@@ -839,14 +839,17 @@ export default function ArticleList() {
     // dépassées, sauf celle qu'on finissait de dépasser quand une ligne a
     // raccourci (`seenAfterMove`). Une ligne que le défilement explique reste :
     // son rapport arrive.
-    const rebase = (rowsMoved: boolean) => {
+    // `movedByList` : la liste a-t-elle pu déplacer cette ligne ? Faux pour un
+    // changement de taille d'une ligne, et pour une ligne placée AVANT tout ce
+    // que la liste a ajouté ou retiré : rien de ce qui la précède n'a changé.
+    const rebase = (movedByList: (row: Element) => boolean) => {
       if (!live || !visible.size) return;
       const box = root.getBoundingClientRect();
       const scrollTop = root.scrollTop;
       for (const row of visible) {
         const id = (row as HTMLElement).dataset.articleId;
         if (!id || !root.contains(row)) { visible.delete(row); continue; }
-        const next = seenAfterMove({ prev: seen.get(id), rect: row.getBoundingClientRect(), rootRect: box, scrollTop, rowsMoved });
+        const next = seenAfterMove({ prev: seen.get(id), rect: row.getBoundingClientRect(), rootRect: box, scrollTop, rowsMoved: !movedByList(row) });
         if (next) seen.set(id, next);
         else seen.delete(id);
       }
@@ -902,14 +905,14 @@ export default function ArticleList() {
     // rotation) : les lignes changent de hauteur, sans défilement. Créé avant
     // celui des lignes : le navigateur les appelle dans cet ordre, et une liste
     // élargie oublie d'abord ce qu'elle a fait passer au-dessus.
-    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(false));
+    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(() => true));
     resizes?.observe(root);
     // Une ligne change de hauteur : marquée lue, son titre passe en graisse
     // normale et peut perdre une ligne ; une image se charge, une vignette
     // échoue. Tout ce qui est dessous bouge sans défilement : sans relecture,
     // les lignes alors à l'écran gardaient leur ancienne place et n'étaient
     // plus marquées en sortant (campagne 1.11.5-r2, anomalie 1).
-    const rowResizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(true));
+    const rowResizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(() => false));
     const watch = (row: Element) => { observer.observe(row); rowResizes?.observe(row); };
     const unwatch = (row: Element) => { observer.unobserve(row); rowResizes?.unobserve(row); };
 
@@ -927,14 +930,26 @@ export default function ArticleList() {
     // l'observateur des lignes le voit. Le traiter comme une liste changée
     // oubliait la ligne qu'on finissait de dépasser.
     const insideRow = (node: Node) => node instanceof Element && !!node.closest('[data-article-id]');
+    // Une ligne qui précède le point d'un changement de la liste n'a pas été
+    // déplacée par lui : la page suivante ou l'indicateur de chargement ajoutés
+    // en bas ne font rien remonter. Le MutationObserver passe avant le
+    // ResizeObserver : quand une ligne marquée raccourcissait dans la même
+    // image, la ligne du bord, poussée au-dessus par elle, était oubliée comme
+    // si la liste l'avait déplacée (relecture du lot 1.11.5-r2, m-1).
+    const before = (row: Element, node: Node) => !!(row.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const precedes = (row: Element, record: MutationRecord) => {
+      const prev = record.previousSibling;
+      if (prev && prev.isConnected) return row === prev || prev.contains(row) || before(row, prev);
+      return !record.target.contains(row) && before(row, record.target);
+    };
     const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
-      let listChanged = false;
+      const changes: MutationRecord[] = [];
       for (const record of records) {
         record.removedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (!root.contains(row)) unwatch(row); }));
         record.addedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (root.contains(row)) watch(row); }));
-        if (!insideRow(record.target)) listChanged = true;
+        if (!insideRow(record.target)) changes.push(record);
       }
-      if (listChanged) rebase(false);
+      if (changes.length) rebase((row) => !changes.every((record) => precedes(row, record)));
     });
     mutations?.observe(root, { childList: true, subtree: true });
 
