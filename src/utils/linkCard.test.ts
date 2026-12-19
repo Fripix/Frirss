@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { sanitizeArticleBody } from './sanitizeHtml';
+
+/*
+ * Carte de lien Ghost de selfh.st dans l'article complet (campagne 1.11.5-r2,
+ * N1) : Readability retire les classes `kg-bookmark-*`, l'icône du site gardait
+ * sa taille d'origine (jusqu'à 300 px) et la carte montait à 700 px. La figure
+ * reçoit `link-card` d'après sa structure, et `index.css` borne l'icône et la
+ * vignette sous cette classe.
+ */
+const body = (html: string) => {
+  const box = document.createElement('div');
+  box.innerHTML = sanitizeArticleBody(html, Infinity);
+  return box;
+};
+const cards = (html: string) => body(html).querySelectorAll('figure.link-card');
+
+const CARD = (
+  meta = '<img src="i.png" alt=""><span>Site</span><span>Auteur</span>',
+  thumb = '<div><img src="t.jpg" alt=""></div>',
+  desc = '<div>Desc</div>',
+) =>
+  `<figure><a href="https://x.test/a"><div><div>Titre</div>${desc}<div>${meta}</div></div>${thumb}</a></figure>`;
+
+describe('carte de lien sans classes : marquée pour le CSS', () => {
+  it('la figure de la carte reçoit link-card (anomalie N1)', () => {
+    const el = cards(CARD());
+    expect(el).toHaveLength(1);
+    expect(el[0].querySelector('a > div:first-child img')?.getAttribute('src')).toBe('i.png');
+  });
+  it('carte sans vignette', () => expect(cards(CARD(undefined, ''))).toHaveLength(1));
+  it('carte sans icône ni source', () => expect(cards(CARD('<span>Site</span>'))).toHaveLength(1));
+  it('carte sans description', () => expect(cards(CARD(undefined, undefined, ''))).toHaveLength(1));
+  it('plusieurs cartes d’affilée', () => expect(cards(CARD() + CARD() + CARD())).toHaveLength(3));
+  it('l’arbre n’est pas modifié (même image, même lien)', () => {
+    const out = body(CARD());
+    expect(out.querySelectorAll('img')).toHaveLength(2);
+    expect(out.querySelector('figure > a[href="https://x.test/a"]')).not.toBeNull();
+  });
+});
+
+describe('ce qui n’est pas une carte n’est pas marqué', () => {
+  it('image ordinaire dans une figure légendée', () =>
+    expect(cards('<figure><img src="a.jpg"><figcaption>Légende</figcaption></figure>')).toHaveLength(0));
+  it('image liée : figure > a > img', () =>
+    expect(cards('<figure><a href="/x"><img src="a.jpg"></a></figure>')).toHaveLength(0));
+  it('figure légendée dont le lien contient des div', () =>
+    expect(cards('<figure><a href="/x"><div><div>A</div><div>B</div></div></a><figcaption>c</figcaption></figure>')).toHaveLength(0));
+  it('émoji et icône dans un paragraphe', () =>
+    expect(cards('<p>Salut <img src="e.png"> <a href="/x"><img src="i.png"></a></p>')).toHaveLength(0));
+  it('galerie de figures', () =>
+    expect(cards('<div><figure><img src="1.jpg"></figure><figure><img src="2.jpg"></figure></div>')).toHaveLength(0));
+  it('bloc de liens hors figure (carte d’un autre site)', () =>
+    expect(cards('<div><a href="/x"><div><div>T</div><div>D</div></div><div><img src="t.jpg"></div></a></div>')).toHaveLength(0));
+  it('lien qui porte aussi une image ou du texte directs', () => {
+    expect(cards('<figure><a href="/x"><div><div>T</div><div>D</div></div><img src="t.jpg"></a></figure>')).toHaveLength(0);
+    expect(cards('<figure><a href="/x"><div><div>T</div><div>D</div></div>texte</a></figure>')).toHaveLength(0);
+  });
+  it('figure avec le lien et autre chose', () =>
+    expect(cards('<figure><a href="/x"><div><div>T</div><div>D</div></div></a><p>texte</p></figure>')).toHaveLength(0));
+  it('vidéo ou iframe dans une figure', () =>
+    expect(cards('<figure><iframe src="https://example.org/v"></iframe></figure>')).toHaveLength(0));
+});
+
+describe('index.css : la carte est bornée', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../styles/index.css'), 'utf8');
+  const block = (sel: string) =>
+    css.match(new RegExp(`\\n${sel.replace(/[.>~+]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  it('icône du site plafonnée à 20 px', () => {
+    const r = block('.article-content .link-card > a > div:first-child img');
+    expect(r).toMatch(/max-width:\s*20px/);
+    expect(r).toMatch(/max-height:\s*20px/);
+  });
+  it('vignette plafonnée en hauteur', () => {
+    expect(block('.article-content .link-card > a > div:first-child ~ div img')).toMatch(/max-height:\s*10rem/);
+  });
+});

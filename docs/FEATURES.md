@@ -6934,7 +6934,11 @@ serveur de développement en 1.4.4.)*
   rubriques « Newswire » et « Security Bulletin » de selfh.st arrivaient
   vides (campagne 1.11.5-r2). Seule cette classe compte : les billets liés
   d'un thème Ghost (`post-card`), un fil d'Ariane, des étiquettes, une barre
-  de partage, un menu, une vitrine restent des blocs de liens. Une
+  de partage, un menu, une vitrine restent des blocs de liens. Dans le
+  lecteur, cette carte (ses classes ont disparu) est reconnue à sa structure
+  (`markLinkCards`, `sanitizeHtml.ts`) et s'affiche en carte compacte :
+  icône du site de 20 px, vignette bornée (`.link-card`, `index.css`).
+  Une
   **image seule dans un lien d'agrandissement** — le lien mène au fichier de
   l'image, ou se dit visionneuse (`lightbox`, `pswp`, `fancybox`, `zoom`) —
   n'est pas un bloc de liens (`zoomedImage`, REG-244) : l'image d'en-tête

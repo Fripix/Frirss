@@ -163,6 +163,31 @@ function wrapTables(body: Element): void {
 }
 
 /**
+ * Carte de lien de Ghost (`figure.kg-bookmark-card`, selfh.st) : Readability
+ * retire les classes, il reste `figure > a > (div > div, div, div > img +
+ * span) + div > img`. Sans marque, rien dans le CSS ne borne l'icône du site
+ * (jusqu'à 300 px) ni la vignette : des cartes de 700 px au lieu de 150
+ * (campagne 1.11.5-r2, N1). Seule la structure la désigne : une figure sans
+ * légende dont le seul enfant est un lien qui ne contient que des `div`, le
+ * premier en portant au moins deux (titre, description ou source). Une image
+ * liée (`figure > a > img`), une figure légendée ou un lien qui porte aussi
+ * du texte ou une image directe n'en sont pas. La figure reçoit `link-card`
+ * (`index.css`), sans toucher à l'arbre.
+ */
+export function markLinkCards(body: Element): void {
+  for (const figure of Array.from(body.querySelectorAll('figure'))) {
+    const kids = Array.from(figure.children);
+    if (kids.length !== 1 || kids[0].tagName !== 'A') continue;
+    const link = kids[0];
+    const blocks = Array.from(link.children);
+    if (blocks.length === 0 || blocks.length > 2 || blocks.some((b) => b.tagName !== 'DIV')) continue;
+    if (Array.from(link.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.nodeValue ?? ''))) continue;
+    if (Array.from(blocks[0].children).filter((c) => c.tagName === 'DIV').length < 2) continue;
+    figure.classList.add('link-card');
+  }
+}
+
+/**
  * `sanitizeHtml` pour le corps d'un article, avec les retouches faites sur
  * l'arbre que DOMPurify vient d'assainir, avant son unique sérialisation :
  *
@@ -174,7 +199,8 @@ function wrapTables(body: Element): void {
  *   (`reserveImgAspect`, `imageAspect.ts`) ;
  * - paragraphes vides et blancs de tête retirés ;
  * - chaque tableau extérieur enveloppé d'un bloc qui défile de côté
- *   (`wrapTables`, M-11).
+ *   (`wrapTables`, M-11) ;
+ * - chaque carte de lien sans classes marquée `link-card` (`markLinkCards`).
  *
  * ⚠️ Pas de motif sur le HTML sérialisé. Ceux d'avant n'avaient pas de borne
  * après le nom (`<pre>` → `<p dir="auto"re>`, `<picture>` → `<p dir="auto"icture>`)
@@ -195,6 +221,7 @@ export function sanitizeArticleBody(
     try {
       dropBlankLead(body);
       wrapTables(body);
+      markLinkCards(body);
       return body.innerHTML;
     } finally {
       releaseDocument(body.ownerDocument); // voir `parsedDocument.ts`

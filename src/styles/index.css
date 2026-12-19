@@ -462,6 +462,79 @@ html {
   margin: 1em 0;
 }
 
+/* Carte de lien (Ghost, selfh.st) : `sanitizeArticleBody` marque la figure
+   `link-card` d'après sa structure (`markLinkCards`), les classes d'origine
+   ayant disparu à l'extraction. Avant : l'icône du site gardait sa taille
+   naturelle (jusqu'à 300 px) et la carte montait à 700 px. Les sélecteurs
+   descendants pèsent plus que `.article-content img` et reprennent la main. */
+.article-content .link-card {
+  margin: 1em 0;
+}
+.article-content .link-card > a {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  color: var(--reading-text);
+  text-decoration: none;
+}
+.article-content .link-card > a > div:first-child {
+  flex: 2 1 14rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+}
+.article-content .link-card > a > div:first-child > div:first-child {
+  color: var(--reading-title);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.article-content .link-card > a > div:first-child > div:nth-child(2):not(:has(> img)) {
+  margin-top: 0.25em;
+  color: var(--reading-meta);
+  font-size: 0.9em;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.article-content .link-card > a > div:first-child > div:nth-child(n + 2):has(> img),
+.article-content .link-card > a > div:first-child > div:nth-child(3) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5em;
+  margin-top: 0.5em;
+  color: var(--reading-meta);
+  font-size: 0.85em;
+}
+.article-content .link-card > a > div:first-child img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  margin: 0;
+  border-radius: 4px;
+  object-fit: contain;
+}
+.article-content .link-card > a > div:first-child ~ div {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.article-content .link-card > a > div:first-child ~ div img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 6rem;
+  max-height: 10rem;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+
 /* Légende d'image : sans règle, « Illustration : … » se lisait comme le
    paragraphe suivant, collée à lui (vu sur téléphone). Plus petite, couleur des
    métadonnées, et un espace avant le texte qui reprend. */
