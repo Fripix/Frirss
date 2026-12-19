@@ -240,7 +240,7 @@ export function forgetExtractFailuresForTests(): void {
 }
 
 /** Récupère la page et l'extrait. Une seule exécution sert tous les appelants. */
-async function produce(url: string, key: string | null): Promise<Outcome> {
+async function produce(url: string, key: string | null, account: string): Promise<Outcome> {
   const json = (status: number, body: unknown): Outcome => ({ status, body: JSON.stringify(body) });
 
   let html: string;
@@ -304,7 +304,9 @@ async function produce(url: string, key: string | null): Promise<Outcome> {
   // (N-2, vérification 1.9.0).
   let article;
   try {
-    article = await withExtractSlot(() => extractInWorker(url, html));
+    // Pour le compte qui a lancé l'extraction : sa part de la file. Ceux qui
+    // attendent la même URL (coalescence) n'en prennent pas.
+    article = await withExtractSlot(() => extractInWorker(url, html), account);
   } catch (err) {
     if (err instanceof ExtractorBusyError) return json(503, { error: 'Extractor busy', busy: true });
     // Délai du worker dépassé : PAS une page piégée (relecture 1.9.0) — un
@@ -473,7 +475,7 @@ router.get('/', async (req, res) => {
     if (shared) {
       outcome = await shared;
     } else {
-      const run = produce(url, key);
+      const run = produce(url, key, String(req.user.id));
       // La table est BORNÉE : au-delà, on extrait sans s'inscrire plutôt que
       // de laisser une rafale d'URL distinctes la faire enfler.
       if (inFlight.size < IN_FLIGHT_MAX) {

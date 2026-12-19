@@ -48,13 +48,26 @@ export interface ExtractedArticle {
  * ne se replie PAS sur son propre extracteur : il referait dans l'onglet
  * l'analyse refusée ici, sans borne de durée — 14 s de gel sur une page lente
  * (N-2, vérification 1.9.0).
+ *
+ * Une part par compte (campagne 1.11.5-r2) : un compte tient au plus
+ * `EXTRACT_MAX_PENDING_PER_ACCOUNT` places, une de moins que la file. Cinq
+ * requêtes d'un même compte, relancées dès leur retour, tenaient sinon toute
+ * la file : les autres comptes recevaient `busy` à chaque essai (0 article
+ * sur 45 en 45 s). Il reste donc toujours une place pour le reste de
+ * l'instance ; un compte seul n'y perd rien d'utile (ses boucles de
+ * préparation lancent une analyse à la fois).
  */
 export const EXTRACT_MAX_PENDING = 5;
+
+/** Places de la file qu'un même compte peut tenir à la fois. */
+export const EXTRACT_MAX_PENDING_PER_ACCOUNT = EXTRACT_MAX_PENDING - 1;
 
 /** La file d'extraction est pleine — échec passager, sans repli du client. */
 export class ExtractorBusyError extends Error {}
 
 let pending = 0;
+/** Places tenues par compte (absent : aucune). */
+const pendingByAccount = new Map<string, number>();
 /** Fin de file : chaque analyse s'accroche à la précédente. */
 let tail: Promise<unknown> = Promise.resolve();
 
@@ -65,7 +78,7 @@ export function extractPending(): number {
 
 /**
  * Exécute `run` (l'analyse, synchrone ou confiée à un worker) à son tour de
- * file.
+ * file, pour `account` (sa part de la file) quand il est nommé.
  *
  * La file n'entoure QUE l'analyse : la tenir pendant la récupération réseau de
  * la page rendrait le débit de l'instance égal à celui du site le plus lent.
@@ -79,9 +92,12 @@ export function extractPending(): number {
  * simple `return` exécuterait le `finally` AVANT la fin du travail, et
  * `pending` ne compterait plus les workers vivants.
  */
-export async function withExtractSlot<T>(run: () => T | Promise<T>): Promise<T> {
+export async function withExtractSlot<T>(run: () => T | Promise<T>, account?: string): Promise<T> {
   if (pending >= EXTRACT_MAX_PENDING) throw new ExtractorBusyError();
+  const held = account === undefined ? 0 : pendingByAccount.get(account) ?? 0;
+  if (held >= EXTRACT_MAX_PENDING_PER_ACCOUNT) throw new ExtractorBusyError();
   pending++;
+  if (account !== undefined) pendingByAccount.set(account, held + 1);
   const turn = tail.then(() => new Promise<void>((resolve) => setImmediate(resolve)));
   // La file avance même si un tour échoue : sans ce `catch`, une seule analyse
   // en erreur laisserait une promesse rejetée en fin de file et bloquerait
@@ -92,6 +108,11 @@ export async function withExtractSlot<T>(run: () => T | Promise<T>): Promise<T> 
     return await run();
   } finally {
     pending--;
+    if (account !== undefined) {
+      const left = (pendingByAccount.get(account) ?? 1) - 1;
+      if (left > 0) pendingByAccount.set(account, left);
+      else pendingByAccount.delete(account);
+    }
   }
 }
 

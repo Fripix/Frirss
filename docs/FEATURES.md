@@ -8216,7 +8216,8 @@ images consultés restent lisibles sans réseau.
   sont redemandés dans le même passage** (limites restantes du second round,
   `src/lib/prepBusyRetry.ts`, `feedStore.prepareOffline.extract.test.ts`).
   Un 503 `busy` (`ExtractorBusyError` : la file du serveur, cinq analyses de
-  10 s au plus, était pleine — d'autres comptes, ou d'autres appareils)
+  10 s au plus, quatre par compte, était pleine — d'autres comptes, ou
+  d'autres appareils)
   laissait l'article sans article complet jusqu'à la préparation suivante.
   Les refusés sont mis de côté et redemandés **en fin de passage**, après
   une attente courte et croissante (`PREP_BUSY_RETRY_DELAYS_MS`, 5 s puis
@@ -10187,9 +10188,19 @@ qu'elle rend (voir *Extraction du contenu complet*).
   pas** sur son propre extracteur (N-2, vérification 1.9.0 — l'onglet gelait
   14 s sur une page lente en refaisant l'analyse refusée). Un `setImmediate`
   sépare deux départs.
+  **Une part par compte** (`EXTRACT_MAX_PENDING_PER_ACCOUNT`, campagne
+  1.11.5-r2) : un compte tient au plus **quatre** places, une de moins que la
+  file, et reçoit le même `busy` au-delà. Cinq requêtes d'un même compte,
+  relancées dès leur retour, tenaient toute la file : un autre compte
+  recevait `busy` à chaque essai (0 article sur 45 en 45 s). Il reste
+  toujours une place pour le reste de l'instance ; un compte seul ne perd
+  rien d'utile (ses boucles de préparation lancent une analyse à la fois).
+  La place est celle du compte qui a lancé l'extraction : ceux qui attendent
+  la même URL (demandes coalescées) n'en prennent pas.
   ⚠️ **Ce que ces bornes ne font PAS : borner le CPU.** Un compte peut tenir
-  cinq analyses en cours indéfiniment, donc occuper jusqu'à cinq cœurs. Le
-  serveur reste disponible, pas immunisé contre la charge.
+  quatre analyses en cours indéfiniment, donc occuper jusqu'à quatre cœurs ;
+  plusieurs comptes, cinq. Le serveur reste disponible, pas immunisé contre
+  la charge.
   ⚠️ **Le worker doit tourner sous trois chargeurs** : le `.js` compilé à côté
   de `server-dist/extract.js` en production ; sinon le source `.ts`, lancé
   avec `--import tsx` (développement sous `tsx`, et vitest). Le choix se fait

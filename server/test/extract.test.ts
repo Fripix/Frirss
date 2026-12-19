@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseHTML } from 'linkedom';
 import {
-  aroundTheList, extractArticle, EXTRACT_MAX_PENDING, ExtractorBusyError, extractPending, joinSplitBody, resolveLazyImages, stripBoilerplate, withExtractSlot,
+  aroundTheList, extractArticle, EXTRACT_MAX_PENDING, EXTRACT_MAX_PENDING_PER_ACCOUNT, ExtractorBusyError, extractPending, joinSplitBody, resolveLazyImages, stripBoilerplate, withExtractSlot,
 } from '../extract.js';
 import { advisoryPageHtml, ADVISORY_BODY_MARKER } from '../../src/test/advisoryPageFixture.js';
 import { CODE_SAMPLES, codeArticleHtml, codeBlockPageHtml, COPY_LABEL } from '../../src/test/codeBlockPageFixture.js';
@@ -1150,5 +1150,72 @@ describe('withExtractSlot', () => {
     await expect(boom).rejects.toThrow('analyse ratée');
     await expect(next).resolves.toBe('suivant');
     expect(extractPending()).toBe(0);
+  });
+});
+
+// ── Une part de la file par compte (campagne 1.11.5-r2, #7) ──────────
+// Cinq requêtes d'un même compte, relancées dès qu'elles reviennent, tenaient
+// les cinq places : un autre compte recevait `busy` à chaque essai (0 article
+// sur 45 en 45 s). Un compte tient au plus une place de moins que la file :
+// il en reste toujours une pour les autres. Seul, il garde quatre analyses à
+// la fois — ses boucles de préparation en lancent une à la fois.
+describe('withExtractSlot — une part par compte', () => {
+  /** Une analyse qui ne finit que sur `release()`. */
+  const held = () => {
+    let release!: () => void;
+    const done = new Promise<void>((resolve) => { release = resolve; });
+    return { run: () => done, release };
+  };
+
+  it('un compte qui sature la file laisse une place à un autre compte', async () => {
+    const gates = Array.from({ length: EXTRACT_MAX_PENDING }, held);
+    const attacker = gates.map((gate) => withExtractSlot(gate.run, 'compte-a').catch((err: unknown) => err));
+    const victim = withExtractSlot(() => 'article de b', 'compte-b').catch((err: unknown) => err);
+    for (const gate of gates) gate.release();
+    const outcomes = await Promise.all(attacker);
+    expect(await victim).toBe('article de b');
+    expect(outcomes.filter((o) => o instanceof ExtractorBusyError)).toHaveLength(EXTRACT_MAX_PENDING - EXTRACT_MAX_PENDING_PER_ACCOUNT);
+    expect(extractPending()).toBe(0);
+  });
+
+  it('un compte seul garde toutes ses places sauf une, et les retrouve après ses analyses', async () => {
+    expect(EXTRACT_MAX_PENDING_PER_ACCOUNT).toBe(EXTRACT_MAX_PENDING - 1);
+    for (let round = 0; round < 2; round++) {
+      const gates = Array.from({ length: EXTRACT_MAX_PENDING_PER_ACCOUNT }, held);
+      const accepted = gates.map((gate) => withExtractSlot(gate.run, 'compte-seul'));
+      expect(extractPending()).toBe(EXTRACT_MAX_PENDING_PER_ACCOUNT);
+      await expect(withExtractSlot(() => 'de trop', 'compte-seul')).rejects.toBeInstanceOf(ExtractorBusyError);
+      for (const gate of gates) gate.release();
+      await Promise.all(accepted);
+      expect(extractPending()).toBe(0);
+    }
+  });
+
+  it('une analyse en erreur rend sa place au compte', async () => {
+    for (let i = 0; i < EXTRACT_MAX_PENDING_PER_ACCOUNT + 2; i++) {
+      await expect(withExtractSlot(() => { throw new Error('ratée'); }, 'compte-erreur')).rejects.toThrow('ratée');
+    }
+    const gates = Array.from({ length: EXTRACT_MAX_PENDING_PER_ACCOUNT }, held);
+    const accepted = gates.map((gate) => withExtractSlot(gate.run, 'compte-erreur'));
+    expect(extractPending()).toBe(EXTRACT_MAX_PENDING_PER_ACCOUNT);
+    for (const gate of gates) gate.release();
+    await Promise.all(accepted);
+  });
+
+  it('la file reste de cinq places pour l’instance, quel que soit le nombre de comptes', async () => {
+    const gates = Array.from({ length: EXTRACT_MAX_PENDING }, held);
+    const accepted = gates.map((gate, i) => withExtractSlot(gate.run, `compte-${i % 3}`));
+    await expect(withExtractSlot(() => 'de trop', 'compte-neuf')).rejects.toBeInstanceOf(ExtractorBusyError);
+    for (const gate of gates) gate.release();
+    await Promise.all(accepted);
+    expect(extractPending()).toBe(0);
+  });
+
+  it('sans compte nommé, la file compte comme avant', async () => {
+    const gates = Array.from({ length: EXTRACT_MAX_PENDING }, held);
+    const accepted = gates.map((gate) => withExtractSlot(gate.run));
+    expect(extractPending()).toBe(EXTRACT_MAX_PENDING);
+    for (const gate of gates) gate.release();
+    await Promise.all(accepted);
   });
 });
