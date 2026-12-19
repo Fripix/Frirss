@@ -4,6 +4,7 @@ import { assertTargetSafe, fetchUpstream, finishError, proxyRateLimiter, Unresol
 import { cacheEnabled, cacheGet, cacheSet, extractKey } from '../cache.js';
 import { decodeBody } from '../charset.js';
 import { ScriptStripper } from '../stripScripts.js';
+import { EXTRACT_USER_AGENT } from '../userAgent.js';
 import { extractInWorker, ExtractorBusyError, ExtractTimeoutError, ExtractWorkerCrashedError, PageTooComplexError, withExtractSlot } from '../extract.js';
 
 const router = Router();
@@ -26,21 +27,9 @@ function loggableTarget(url: string): string {
   try { return new URL(url).origin; } catch { return '<url invalide>'; }
 }
 
-/**
- * L'agent que l'extraction annonce au site (campagne 1.11.5-r2, #18).
- *
- * Sans `User-Agent`, le `fetch` de Node envoie « node », que TechCrunch
- * refuse (403) : « Article complet indisponible » sur tout le site. FriRSS se
- * nomme, sans se faire passer pour un navigateur : « FriRSS », sans version
- * (stable d'une release à l'autre) ni adresse. Mesuré le 2026-12-19 sur les
- * pages d'accueil d'une centaine de sites d'actualité et de blogs : aucun ne
- * refuse « FriRSS » quand il acceptait « node », TechCrunch l'accepte. Les formes plus longues se
- * faisaient refuser ailleurs : avec une adresse (`+https://…`), Les Échos
- * (403) et le Washington Post (flux HTTP/2 coupé) ; `Mozilla/5.0
- * (compatible; FriRSS…)`, le Guardian (403). Un site qui refuse tout client
- * hors navigateur (Korben, Phoronix, The Hacker News) reste refusé.
- */
-export const EXTRACT_USER_AGENT = 'FriRSS';
+// L'agent annoncé au site : voir `../userAgent.ts` (le repli du navigateur,
+// par `/api/proxy`, l'envoie aussi).
+export { EXTRACT_USER_AGENT };
 
 /**
  * Taille maximale du corps téléchargé avant analyse.

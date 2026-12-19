@@ -10387,8 +10387,11 @@ qu'elle rend (voir *Extraction du contenu complet*).
   quand il acceptait « node », alors qu'une adresse dans l'agent se faisait
   refuser par Les Échos et `Mozilla/5.0 (compatible; FriRSS…)` par le
   Guardian. Les sites qui refusent tout client hors navigateur (Korben,
-  Phoronix) restent refusés. Le préchargement d'images garde son propre
-  agent (`/api/proxy`, `x-proxy-image`).
+  Phoronix) restent refusés. Le repli du navigateur, qui redemande la page
+  par `/api/proxy` (`X-Proxy-Accept: text/html`) quand le serveur n'a pas pu
+  la lire, part avec le même agent (`server/userAgent.ts`) ; les autres
+  usages du proxy (flux, API FreshRSS) gardent celui de Node, et le
+  préchargement d'images le sien (`x-proxy-image`).
   La route appelle la garde complète
   (`assertTargetSafe`, exportée par le proxy, **avant la lecture du cache**)
   mais ne recopie ni le corps du 403 ni sa ligne de journal : elle laisse

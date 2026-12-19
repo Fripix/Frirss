@@ -9,6 +9,7 @@ import { decrypt } from '../crypto.js';
 import { requireAuth } from '../middleware/auth.js';
 import { cacheEnabled, cacheGet, cacheSet, cacheDel, cacheKey, serverCacheIdentity, cacheableEntry, claimCacheRead, MAX_CACHED_ENTRY_BYTES } from '../cache.js';
 import { stripTrailingSlashes } from '../validate.js';
+import { EXTRACT_USER_AGENT } from '../userAgent.js';
 import {
   WRITE_TOKEN_PLACEHOLDER, MAX_WRITE_TOKEN_BYTES, WriteTokenRefusedError,
   isWriteTokenPath, hasDotSegment, isGreaderWrite, isSignableContentType, writeTokenUrl, signFormBody,
@@ -818,6 +819,11 @@ router.all('/', async (req, res) => {
   }
   const accept = req.header('x-proxy-accept');
   if (accept) headers.Accept = accept;
+  // La page d'un article que le repli du navigateur demande quand le serveur
+  // n'a pas pu la lire : même agent que l'extraction (`../userAgent.ts`),
+  // sans quoi Node envoie « node », que TechCrunch refuse (#18). Les autres
+  // usages du proxy (flux, API, images) gardent le leur.
+  if (accept && /^\s*text\/html\b/i.test(accept)) headers['User-Agent'] = EXTRACT_USER_AGENT;
   // Offline image prefetch: many CDNs refuse a bare server-side request
   // (hotlink protection answers 403 unless the Referer looks like the image's
   // own site). The Referer is derived from the target itself, never taken from
