@@ -347,15 +347,19 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
               <div className="flex items-center gap-2 px-3 py-2">
                 {/* Name + provider badge */}
                 <div className="flex-1 min-w-0">
-                  <span className="font-medium truncate" style={{ color: 'var(--list-title)' }}>
-                    {user.display_name || user.username}
-                  </span>
-                  {isSelf && (
-                    <span className="ml-1 text-[11px]" style={{ color: 'var(--accent)' }}>{t('admin.you')}</span>
-                  )}
-                  <div className="text-[11px] flex gap-2 mt-0.5 flex-wrap" style={{ color: 'var(--list-summary)' }}>
-                    <span>@{user.username}</span>
-                    {user.email && <span>{user.email}</span>}
+                  {/* Un `truncate` sur un <span> en ligne ne coupe rien : le nom
+                      passe dans un flex dont il est l'enfant rétractable. */}
+                  <div className="flex items-baseline gap-1 min-w-0">
+                    <span className="font-medium truncate min-w-0" title={user.display_name || user.username} style={{ color: 'var(--list-title)' }}>
+                      {user.display_name || user.username}
+                    </span>
+                    {isSelf && (
+                      <span className="shrink-0 text-[11px]" style={{ color: 'var(--accent)' }}>{t('admin.you')}</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] flex gap-2 mt-0.5 flex-wrap min-w-0" style={{ color: 'var(--list-summary)' }}>
+                    <span className="min-w-0 break-all">@{user.username}</span>
+                    {user.email && <span className="min-w-0 break-all">{user.email}</span>}
                     {/* Un compte local lié s'ouvre aussi par le SSO : c'est ici que
                         l'admin le voit (rattachement d'office d'avant 1.8.0,
                         ou session volée). */}
