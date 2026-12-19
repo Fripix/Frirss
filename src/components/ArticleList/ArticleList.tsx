@@ -945,6 +945,18 @@ export default function ArticleList() {
     // les lignes alors à l'écran gardaient leur ancienne place et n'étaient
     // plus marquées en sortant (campagne 1.11.5-r2, anomalie 1).
     const rowResizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(() => false));
+    // Une ligne finit son animation d'entrée (`rowSettle`) : elle remonte des
+    // 4 px de son `translateY`, sans que la mise en page ni le défilement ne
+    // bougent, donc sans rapport d'aucun observateur. Vues pendant l'animation,
+    // les lignes gardaient une place 4 px trop basse : celle dont la sortie était
+    // rapportée moins de 2 px après son vrai passage n'était pas marquée (WebKit,
+    // à l'ouverture d'une vue et après un aller-retour d'ordre ; cycle 4 de
+    // 1.11.5-r2, N3 et N5).
+    const settledRow = (event: Event) => {
+      if (event.target instanceof Element && event.target.hasAttribute('data-article-id')) rebase(() => false);
+    };
+    root.addEventListener('animationend', settledRow);
+    root.addEventListener('animationcancel', settledRow);
     const watch = (row: Element) => { observer.observe(row); rowResizes?.observe(row); };
     const unwatch = (row: Element) => { observer.unobserve(row); rowResizes?.unobserve(row); };
 
@@ -987,6 +999,8 @@ export default function ArticleList() {
 
     return () => {
       live = false;
+      root.removeEventListener('animationend', settledRow);
+      root.removeEventListener('animationcancel', settledRow);
       mutations?.disconnect();
       resizes?.disconnect();
       rowResizes?.disconnect();

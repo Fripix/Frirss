@@ -59,6 +59,14 @@ let anchoring = false;
  * comme visible (« edge-adjacent »). Faux : le simulateur strict d'avant.
  */
 let edges = false;
+/**
+ * L'animation d'entrée des premières lignes (`rowSettle`) : `translateY(4px)`
+ * jusqu'à sa fin, sans changer la mise en page. 0 : non simulée (avant).
+ */
+let settle4 = 0;
+/** Les lignes dont l'animation d'entrée est finie. */
+let settled = new WeakSet<Element>();
+const settling = (el: Element) => (settle4 && el.hasAttribute('data-stagger') && !settled.has(el) ? settle4 : 0);
 const base = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
 /**
  * Les articles lus, relevés une fois par liste du store (une liste n'est jamais
@@ -206,6 +214,8 @@ beforeEach(() => {
   wide = 0;
   anchoring = false;
   edges = false;
+  settle4 = 0;
+  settled = new WeakSet();
   anchor = null;
   vi.stubGlobal('IntersectionObserver', FaithfulIO);
   vi.stubGlobal('ResizeObserver', FaithfulRO);
@@ -218,10 +228,10 @@ beforeEach(() => {
       if (!this.isConnected) return box(0, 0);
       const placed = layout?.get(this);
       if (placed) {
-        const top = TOP + placed.offset - (scroller()?.scrollTop ?? 0);
+        const top = TOP + placed.offset - (scroller()?.scrollTop ?? 0) + settling(this);
         return box(top, top + placed.height, listWidth);
       }
-      let top = TOP - (scroller()?.scrollTop ?? 0);
+      let top = TOP - (scroller()?.scrollTop ?? 0) + settling(this);
       for (const el of document.querySelectorAll('[data-article-id]')) { if (el === this) break; top += heightOf(el); }
       return box(top, top + heightOf(this), listWidth);
     }
@@ -765,3 +775,115 @@ describe('Marquer lu au défilement — une ligne posée pile sur un bord (obser
   });
 });
 
+/*
+ * Cycle 4 de 1.11.5-r2, N3 et N5 (WebKit) : les premières lignes d'une vue
+ * entrent avec une animation (`rowSettle`) qui les tient 4 px plus bas jusqu'à
+ * sa fin. L'observateur les rapporte pendant ce temps : leur place « vue » est
+ * 4 px trop basse, et rien ne la relit quand l'animation finit (ni la mise en
+ * page ni le défilement ne bougent). Une ligne rapportée sortie moins de 2 px
+ * après son vrai passage n'était alors pas jugée dépassée : oubliée. Après un
+ * aller-retour d'ordre (N3), à l'ouverture d'une vue aux vignettes (N5).
+ */
+describe('Marquer lu au défilement — l’animation d’entrée des lignes (N3, N5)', () => {
+  /** Fin de l'animation d'entrée de toutes les lignes qui l'ont. */
+  const endEntrance = async () => {
+    const rowsIn = [...document.querySelectorAll<HTMLElement>('[data-article-id][data-stagger]')];
+    for (const el of rowsIn) settled.add(el);
+    await act(async () => { for (const el of rowsIn) fireEvent.animationEnd(el); });
+    await frame();
+    return rowsIn.length;
+  };
+
+  it('ouvrir une vue (lignes rapportées pendant leur entrée), puis défiler : toutes les lignes dépassées sont marquées', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle(); // l'observateur rapporte les lignes pendant leur animation
+    expect(await endEntrance()).toBeGreaterThan(5);
+    expect(marked).not.toHaveBeenCalled();
+    await scrollDown(1500);
+    expect(above().length).toBeGreaterThan(10);
+    expect(missed()).toEqual([]);
+  });
+
+  it('aller-retour d’ordre (Récents → Anciens → Récents), les lignes rejouent leur entrée : défiler ensuite marque tout', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    expect(missed()).toEqual([]);
+    const before = markedIds().length;
+    settle4 = 4; // l'entrée n'est simulée qu'à partir d'ici
+    for (const o of ['oldest', 'newest'] as const) {
+      settled = new WeakSet(); // une nouvelle vue : les lignes rejouent leur entrée
+      await act(async () => {
+        useUiStore.setState({ articleOrder: o });
+        // La même liste, lues comprises, dans l'autre ordre.
+        useFeedStore.setState((st) => ({ articles: [...st.articles].reverse() }));
+      });
+      await settle();
+      await endEntrance();
+    }
+    expect(markedIds().length).toBe(before); // rien de marqué par l'aller-retour
+    // Chaque cran s'arrête 1 px après le vrai passage d'une ligne (le rapport arrive tôt).
+    for (let y = 701; y <= 1401; y += 100) await scrollTo(y);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('la fin de l’animation, liste immobile, ne marque rien (ni à l’ouverture, ni sur une position rendue)', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    await endEntrance();
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('défiler pendant l’entrée (la ligne du haut presque dépassée), l’animation finit, on continue : rien d’oublié, rien de trop', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    // a0 : il en reste 3 px à l'écran, sa fin d'animation la fait passer au-dessus.
+    await act(async () => { scroller().scrollTop = 101; fireEvent.scroll(scroller()); });
+    await frame();
+    await endEntrance();
+    await scrollDown(1300);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('une autre animation dans une ligne (pastille, surbrillance) finit pendant le défilement : rien d’oublié, rien de trop', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    await endEntrance();
+    await scrollTo(250);
+    const inner = document.querySelector('[data-article-id="a5"] h3, [data-article-id="a5"] span')!;
+    await act(async () => { fireEvent.animationEnd(inner); });
+    await frame();
+    await scrollDown(1250);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('remonter après la fin de l’animation ne marque rien', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    await endEntrance();
+    await scrollDown(900);
+    marked.mockClear();
+    for (let y = 800; y >= 0; y -= 100) await scrollTo(y);
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('lignes qui raccourcissent une fois lues (WebKit) en plus de l’entrée : tout ce qui est dépassé est marqué', async () => {
+    settle4 = 4;
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await endEntrance();
+    await scrollDown(1500, 53);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  }, 30_000);
+});

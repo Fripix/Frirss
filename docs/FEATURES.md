@@ -3188,7 +3188,13 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   Une ligne posée pile sur le bord du bas reste à l'écran pour cette relecture,
   comme pour l'`IntersectionObserver`, qui compte ce bord : l'oublier, c'était
   ne plus jamais la marquer, faute d'un nouveau rapport (WebKit, cycle 4 de
-  1.11.5-r2, N2). ↓ au clavier et l'élan du défilement font défiler
+  1.11.5-r2, N2).
+  La fin de l'animation d'entrée d'une ligne (`rowSettle`, 4 px de
+  `translateY`) est relue de même : ni la mise en page ni le défilement ne
+  bougent, et une ligne vue pendant l'animation gardait une place 4 px trop
+  basse ; rapportée sortie moins de 2 px après son vrai passage, elle n'était
+  pas marquée (WebKit, à l'ouverture d'une vue et après un aller-retour
+  d'ordre, N3 et N5). ↓ au clavier et l'élan du défilement font défiler
   la liste : ils marquent comme le doigt.
 - **Sortie par le bas ≠ sortie par le haut** : remonter la liste fait sortir des
   lignes par le bas ; celles-là ne sont jamais marquées, on ne les a pas
