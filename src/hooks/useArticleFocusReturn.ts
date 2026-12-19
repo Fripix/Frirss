@@ -42,7 +42,8 @@ function reveal(card: HTMLElement): void {
  * la page) : un focus posé ailleurs entre-temps n'est pas à nous. La carte
  * est amenée à l'écran avant d'être focalisée (`reveal`, M-05). La carte
  * peut n'apparaître qu'au rendu suivant (liste remontée) : quelques images
- * d'attente, bornées, puis on renonce.
+ * d'attente, bornées, puis le focus va à la liste (article hors de la liste
+ * chargée, ouvert par son adresse).
  */
 export function useArticleFocusReturn(selectedId: string | null, enabled = true): void {
   const last = useRef<string | null>(selectedId);
@@ -64,7 +65,14 @@ export function useArticleFocusReturn(selectedId: string | null, enabled = true)
         card.focus({ preventScroll: true });
         return;
       }
-      if (++frame < MAX_FRAMES) raf = requestAnimationFrame(attempt);
+      if (++frame < MAX_FRAMES) {
+        raf = requestAnimationFrame(attempt);
+        return;
+      }
+      // Article ouvert par son adresse : il n'est pas dans la liste chargée,
+      // aucune carte ne répondra. Le focus va à la liste, comme au clic sur la
+      // pastille « nouveaux articles », plutôt que de rester sur `<body>`.
+      document.querySelector<HTMLElement>('[data-article-scroll]')?.focus({ preventScroll: true });
     };
     attempt();
     return () => cancelAnimationFrame(raf);

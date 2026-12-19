@@ -117,6 +117,64 @@ describe('useArticleFocusReturn', () => {
     }
   });
 
+  // Anomalie 4 (1.11.5-r2) : un article ouvert par son adresse (`/?article=…`)
+  // n'est pas dans la liste chargée ; à la fermeture aucune carte ne répond, et
+  // le focus restait sur <body>.
+  describe('article absent de la liste chargée', () => {
+    function NoCard({ selected, withList = true }: { selected: string | null; withList?: boolean }) {
+      useArticleFocusReturn(selected);
+      if (selected) return <button>Retour</button>;
+      return withList
+        ? <div data-article-scroll tabIndex={-1} data-testid="list"><div data-article-id="autre" tabIndex={-1}>Autre</div></div>
+        : <p>Vide</p>;
+    }
+
+    it('le focus passe à la liste plutôt que de rester sur <body>', async () => {
+      const { rerender } = render(<NoCard selected="hors-liste" />);
+      screen.getByText('Retour').focus();
+      rerender(<NoCard selected={null} />);
+      await nextFrames(12);
+      expect(document.activeElement).toBe(screen.getByTestId('list'));
+    });
+
+    it('la liste n’est pas prise tant que la carte peut encore arriver', async () => {
+      const { rerender } = render(<Harness selected="a1" rowsLate />);
+      screen.getByText('Retour').focus();
+      rerender(<Harness selected={null} rowsLate />);
+      await nextFrames(12);
+      expect(document.activeElement).toBe(screen.getByText('Carte 1'));
+    });
+
+    it('un focus posé ailleurs pendant l’attente n’est pas volé', async () => {
+      const { rerender } = render(<NoCard selected="hors-liste" />);
+      screen.getByText('Retour').focus();
+      rerender(<NoCard selected={null} />);
+      await nextFrames(2);
+      const other = document.createElement('input');
+      document.body.appendChild(other);
+      other.focus();
+      await nextFrames(12);
+      expect(document.activeElement).toBe(other);
+      other.remove();
+    });
+
+    it('sans liste du tout : rien ne plante, le focus reste où il est', async () => {
+      const { rerender } = render(<NoCard selected="hors-liste" withList={false} />);
+      screen.getByText('Retour').focus();
+      rerender(<NoCard selected={null} withList={false} />);
+      await nextFrames(12);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('une autre carte de la liste n’est pas focalisée à la place', async () => {
+      const { rerender } = render(<NoCard selected="hors-liste" />);
+      screen.getByText('Retour').focus();
+      rerender(<NoCard selected={null} />);
+      await nextFrames(12);
+      expect(document.activeElement).not.toBe(screen.getByText('Autre'));
+    });
+  });
+
   it('désactivé (téléphone, où `MobileStack` s’en charge) : ne fait rien', async () => {
     const { rerender } = render(<Harness selected="a2" enabled={false} />);
     screen.getByText('Retour').focus();
