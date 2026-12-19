@@ -3147,9 +3147,21 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   lignes du haut, liste de l'autre ordre arrivée au rendu suivant (Préférences,
   menu du flux, synchronisation), liste élargie quand le lecteur se referme
   sur tablette. Ces mouvements sans défilement (lignes ajoutées ou retirées,
-  liste redimensionnée) remettent les lignes encore à l'écran à leur nouvelle
-  place, et oublient celles qu'ils ont fait passer au-dessus. ↓ au clavier et
-  l'élan du défilement font défiler la liste : ils marquent comme le doigt.
+  liste redimensionnée, **une ligne qui change de hauteur**) remettent les
+  lignes encore à l'écran à leur nouvelle place, et oublient celles qu'ils ont
+  fait passer au-dessus (`seenAfterMove`). Une seule exception : quand c'est
+  une ligne qui a changé de hauteur, celle qu'on finissait de dépasser (on a
+  défilé depuis qu'elle est vue, il en restait au plus la moitié à l'écran)
+  compte comme dépassée. ⚠️ Corrigé en 1.11.5 (campagne r2, anomalie 1) : en
+  densité Aperçu, une ligne marquée passe de gras à normal et un titre long
+  perd une ligne ; tout ce qui est dessous remontait sans que les repères
+  suivent (seuls l'ajout ou le retrait de lignes et la taille de la liste
+  étaient relus), et les lignes alors à l'écran n'étaient plus marquées en
+  sortant. Chaque ligne est donc aussi observée par un `ResizeObserver`
+  (titre reformaté, image chargée, vignette en erreur). Un changement à
+  l'intérieur d'une ligne (pastille de non-lu retirée) n'est pas un
+  changement de la liste. ↓ au clavier et l'élan du défilement font défiler
+  la liste : ils marquent comme le doigt.
 - **Sortie par le bas ≠ sortie par le haut** : remonter la liste fait sortir des
   lignes par le bas ; celles-là ne sont jamais marquées, on ne les a pas
   dépassées. `scrolledPastTop()` porte cette distinction.

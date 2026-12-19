@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS, leftThroughTop, markReadScope, seenAt, scrolledPast } from './markReadOnScroll';
+import { scrolledPastTop, shouldMark, MARK_READ_DELAY_MS, leftThroughTop, markReadScope, seenAt, scrolledPast, seenAfterMove } from './markReadOnScroll';
 import type { Article } from '../types';
 
 const article = (over: Partial<Article> = {}): Article => ({
@@ -155,5 +155,53 @@ describe('seenAt / scrolledPast — seul le défilement fait dépasser une ligne
     const edge = seenAt({ bottom: 101 }, { top: 100 }, 300);
     expect(scrolledPast(edge, 300)).toBe(false);
     expect(scrolledPast(edge, 301)).toBe(true);
+  });
+});
+
+describe('seenAfterMove — les lignes ont bougé sans défilement (campagne 1.11.5-r2, anomalie 1)', () => {
+  const root = { top: 100, bottom: 900 };
+  // Vue à 700 px du haut de la liste, liste défilée de 1 000 px.
+  const prev = { scrollTop: 1000, bottom: 700 };
+
+  it('encore à l’écran : vue à sa nouvelle place, avec le défilement de maintenant', () => {
+    for (const rowsMoved of [false, true]) {
+      expect(seenAfterMove({ prev, rect: { top: 250, bottom: 350 }, rootRect: root, scrollTop: 1500, rowsMoved })).toEqual({ scrollTop: 1500, bottom: 250 });
+    }
+  });
+
+  it('sortie en défilant, rapport en route : gardée telle quelle', () => {
+    for (const rowsMoved of [false, true]) {
+      expect(seenAfterMove({ prev, rect: { top: -50, bottom: 50 }, rootRect: root, scrollTop: 1750, rowsMoved })).toEqual(prev);
+    }
+  });
+
+  it('poussée au-dessus par une ligne qui raccourcit, alors qu’on l’avait presque dépassée : dépassée', () => {
+    // À 1 690 px, il en restait 10 px à l'écran ; une ligne lue au-dessus perd 20 px.
+    const next = seenAfterMove({ prev, rect: { top: -10, bottom: 90 }, rootRect: root, scrollTop: 1690, rowsMoved: true });
+    expect(scrolledPast(next, 1690)).toBe(true);
+    expect(scrolledPast(next, 1800)).toBe(true);
+  });
+
+  it('…mais pas si les lignes ont bougé parce que la liste a changé (lignes retirées, liste élargie)', () => {
+    expect(seenAfterMove({ prev, rect: { top: -10, bottom: 90 }, rootRect: root, scrollTop: 1690, rowsMoved: false })).toBeUndefined();
+  });
+
+  it('poussée au-dessus alors qu’elle était encore à moitié visible ou plus : oubliée', () => {
+    // Liste immobile à 1 000 px, la ligne entière à l'écran ; une vignette échoue au-dessus.
+    const full = { scrollTop: 400, bottom: 700 };
+    expect(seenAfterMove({ prev: full, rect: { top: -80, bottom: 20 }, rootRect: root, scrollTop: 1000, rowsMoved: true })).toBeUndefined();
+    // Encore 60 px sur 100 à l'écran.
+    expect(seenAfterMove({ prev, rect: { top: -40, bottom: 60 }, rootRect: root, scrollTop: 1640, rowsMoved: true })).toBeUndefined();
+  });
+
+  it('poussée au-dessus sans aucun défilement depuis qu’elle a été vue : oubliée', () => {
+    const halfOut = { scrollTop: 1000, bottom: 10 };
+    expect(seenAfterMove({ prev: halfOut, rect: { top: -10, bottom: 90 }, rootRect: root, scrollTop: 1000, rowsMoved: true })).toBeUndefined();
+  });
+
+  it('jamais vue, sortie par le bas, liste cachée : rien à retenir', () => {
+    expect(seenAfterMove({ prev: undefined, rect: { top: -10, bottom: 90 }, rootRect: root, scrollTop: 1690, rowsMoved: true })).toBeUndefined();
+    expect(seenAfterMove({ prev, rect: { top: 950, bottom: 1050 }, rootRect: root, scrollTop: 1000, rowsMoved: true })).toBeUndefined();
+    expect(seenAfterMove({ prev, rect: { top: 0, bottom: 0 }, rootRect: { top: 0, bottom: 0 }, scrollTop: 1000, rowsMoved: true })).toBeUndefined();
   });
 });

@@ -104,3 +104,41 @@ export function scrolledPast(seen: SeenAt | undefined, scrollTop: number): boole
   const scrolled = scrollTop - seen.scrollTop;
   return scrolled > 0 && scrolled >= seen.bottom - SCROLL_SLACK_PX;
 }
+
+/**
+ * Les lignes ont bougé sans défilement : que retenir d'une ligne qui était à
+ * l'écran ?
+ *
+ * - Encore à l'écran : vue à sa nouvelle place. Le défilement à venir la fera
+ *   sortir depuis là.
+ * - Sortie par le haut, et le défilement l'explique : gardée, son rapport arrive.
+ * - Poussée au-dessus par une LIGNE qui a changé de hauteur (`rowsMoved`) : une
+ *   ligne marquée au-dessus passe en graisse normale et perd une ligne de titre,
+ *   une seconde après qu'on l'a dépassée, donc pendant qu'on défile. Sans
+ *   ancrage du défilement (Safari), ce qui était tout en haut passe au-dessus.
+ *   Dépassée si l'on avait défilé depuis qu'elle a été vue et qu'il n'en restait
+ *   plus que la moitié à l'écran ; une ligne encore bien visible poussée par une
+ *   vignette en erreur, liste immobile, n'a été dépassée par personne.
+ * - Sinon (lignes retirées, liste réordonnée ou élargie, sortie par le bas,
+ *   liste cachée) : oubliée, personne ne l'a dépassée.
+ */
+export function seenAfterMove(o: {
+  prev: SeenAt | undefined;
+  rect: { top: number; bottom: number };
+  rootRect: { top: number; bottom: number };
+  scrollTop: number;
+  rowsMoved: boolean;
+}): SeenAt | undefined {
+  const { prev, rect, rootRect, scrollTop } = o;
+  const height = rect.bottom - rect.top;
+  if (height > 0 && rect.bottom > rootRect.top && rect.top < rootRect.bottom) return seenAt(rect, rootRect, scrollTop);
+  if (!prev || !leftThroughTop({ rect, rootRect, attached: true })) return undefined;
+  if (scrolledPast(prev, scrollTop)) return prev;
+  if (!o.rowsMoved) return undefined;
+  const scrolled = scrollTop - prev.scrollTop;
+  // Ce qu'il en restait à l'écran juste avant le mouvement.
+  const leftOnScreen = prev.bottom - scrolled;
+  if (scrolled <= 0 || leftOnScreen > height / 2) return undefined;
+  // Sa place a bougé, le défilement fait depuis qu'elle a été vue compte encore.
+  return { scrollTop: prev.scrollTop, bottom: rect.bottom - rootRect.top + scrolled };
+}

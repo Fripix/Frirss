@@ -1,0 +1,370 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import type { Article } from '../../types';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+vi.mock('../../i18n', () => ({ default: { t: (k: string) => k } }));
+vi.mock('../../lib/offlineStore', () => ({
+  listsPatch: vi.fn(async () => {}),
+  listGet: vi.fn(async () => undefined), listPut: vi.fn(async () => {}), listEvictOlderThan: vi.fn(async () => {}),
+  listsWithoutSource: vi.fn(async () => {}), subsGet: vi.fn(async () => undefined), subsPut: vi.fn(async () => {}),
+  clearOfflineViews: vi.fn(async () => {}), queueGet: vi.fn(async () => []), queuePut: vi.fn(async () => {}),
+}));
+vi.mock('../../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
+
+import ArticleList from './ArticleList';
+import { useFeedStore } from '../../stores/feedStore';
+import { useUiStore } from '../../stores/uiStore';
+import { MARK_READ_DELAY_MS } from '../../lib/markReadOnScroll';
+
+/*
+ * « Marquer lu au défilement » quand une LIGNE change de hauteur (campagne
+ * 1.11.5-r2, anomalie 1). En densité Aperçu, une ligne marquée passe de gras à
+ * normal : un titre long peut perdre une ligne, et tout ce qui est dessous
+ * remonte dans la liste sans qu'on ait défilé. Les lignes alors à l'écran
+ * n'étaient plus jamais marquées en sortant.
+ *
+ * Ici, tout est simulé comme un navigateur : l'IntersectionObserver ne rapporte
+ * qu'au franchissement, le ResizeObserver seulement ce qui a changé de taille,
+ * dans l'ordre du navigateur (mutations, ancrage, tailles, intersections).
+ */
+const rows = (prefix: string, n: number, from = 0): Article[] => Array.from({ length: n }, (_, i) => ({
+  id: `${prefix}${from + i}`, title: `Article ${prefix}${from + i}`, summary: 'S', source: 'Src', sourceId: 'feed/1', content: '', author: '',
+  url: `https://example.com/${prefix}${from + i}`, published: 1_700_000_000_000 - (from + i) * 1000, read: false, starred: false, labels: [], tags: [],
+}));
+const VIEW = 800;
+const TOP = 100;
+/** Ce qu'une ligne lue perd (titre en graisse normale, une ligne de moins). */
+let shrink = 0;
+/** Hauteur ajoutée à une ligne précise (image chargée, vignette en erreur). */
+let extra = new Map<string, number>();
+/** Largeur de la liste : la changer, c'est la liste qui se redimensionne. */
+let listWidth = 300;
+/** Lignes plus basses pour toute la liste (liste élargie : les titres prennent moins de lignes). */
+let wide = 0;
+/** Chromium et Firefox ancrent le défilement ; WebKit non : les lignes remontent à l'écran. */
+let anchoring = false;
+const base = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
+const isRead = (id: string) => !!useFeedStore.getState().articles.find((a) => a.id === id)?.read;
+const heightOf = (el: Element) => {
+  const id = (el as HTMLElement).dataset.articleId!;
+  return base() - wide - (isRead(id) ? shrink : 0) + (extra.get(id) ?? 0);
+};
+const scroller = () => document.querySelector<HTMLElement>('[data-article-scroll]')!;
+const box = (top: number, bottom: number, width = 300) => ({ top, bottom, left: 0, right: width, width: bottom > top ? width : 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+const realRect = Element.prototype.getBoundingClientRect;
+const { toggleRead, loadMore } = useFeedStore.getState();
+let view = 0;
+
+/** IntersectionObserver fidèle : un rapport au franchissement, et un à l'observation. */
+class FaithfulIO {
+  static all: FaithfulIO[] = [];
+  last = new Map<Element, boolean | undefined>();
+  live = true;
+  constructor(public cb: IntersectionObserverCallback) { FaithfulIO.all.push(this); }
+  observe(n: Element) { if (!this.last.has(n)) this.last.set(n, undefined); }
+  unobserve(n: Element) { this.last.delete(n); }
+  disconnect() { this.live = false; this.last.clear(); }
+  takeRecords() { return []; }
+}
+const reportIntersections = () => {
+  for (const o of FaithfulIO.all.filter((x) => x.live)) {
+    const entries: IntersectionObserverEntry[] = [];
+    for (const [target, prev] of o.last) {
+      const r = target.getBoundingClientRect();
+      const now = target.isConnected && r.bottom > TOP && r.top < TOP + VIEW;
+      if (prev === now) continue;
+      o.last.set(target, now);
+      entries.push({ target, isIntersecting: now, boundingClientRect: r, rootBounds: box(TOP, TOP + VIEW) } as unknown as IntersectionObserverEntry);
+    }
+    if (entries.length) o.cb(entries, o as unknown as IntersectionObserver);
+  }
+};
+
+/** ResizeObserver fidèle : un rapport à l'observation, puis à chaque changement de taille. */
+class FaithfulRO {
+  static all: FaithfulRO[] = [];
+  last = new Map<Element, string | undefined>();
+  live = true;
+  constructor(public cb: ResizeObserverCallback) { FaithfulRO.all.push(this); }
+  observe(n: Element) { if (!this.last.has(n)) this.last.set(n, undefined); }
+  unobserve(n: Element) { this.last.delete(n); }
+  disconnect() { this.live = false; this.last.clear(); }
+}
+const reportResizes = () => {
+  // Dans l'ordre de création, comme le navigateur.
+  for (const o of FaithfulRO.all.filter((x) => x.live)) {
+    const entries: ResizeObserverEntry[] = [];
+    for (const [target, prev] of o.last) {
+      if (!target.isConnected) continue;
+      const r = target.getBoundingClientRect();
+      const now = `${r.width}x${r.height}`;
+      if (prev === now) continue;
+      o.last.set(target, now);
+      entries.push({ target, contentRect: r } as unknown as ResizeObserverEntry);
+    }
+    if (entries.length) o.cb(entries, o as unknown as ResizeObserver);
+  }
+};
+
+/** L'ancrage : la première ligne visible reste à sa place à l'écran. */
+let anchor: { el: Element; top: number } | null = null;
+const recordAnchor = () => {
+  anchor = null;
+  if (!anchoring) return;
+  const el = [...document.querySelectorAll('[data-article-id]')].find((r) => r.getBoundingClientRect().bottom > TOP);
+  if (el) anchor = { el, top: el.getBoundingClientRect().top };
+};
+const applyAnchor = () => {
+  if (!anchoring || !anchor || !anchor.el.isConnected) return;
+  const moved = anchor.el.getBoundingClientRect().top - anchor.top;
+  if (moved) scroller().scrollTop = Math.max(0, scroller().scrollTop + moved);
+};
+
+/** Une image du navigateur : mutations (micro-tâches), mise en page et ancrage, tailles, intersections. */
+const frame = async () => {
+  await act(async () => { await Promise.resolve(); });
+  act(() => { applyAnchor(); reportResizes(); reportIntersections(); });
+  recordAnchor();
+};
+
+let marked: ReturnType<typeof vi.fn>;
+const markedIds = () => marked.mock.calls.map(([a]) => (a as Article).id);
+/** Une image, puis la seconde de grâce, puis l'image où les lignes marquées ont changé de hauteur. */
+const settle = async () => {
+  await frame();
+  act(() => { vi.advanceTimersByTime(MARK_READ_DELAY_MS + 50); });
+  await frame();
+};
+const scrollTo = async (top: number) => {
+  await act(async () => { scroller().scrollTop = top; fireEvent.scroll(scroller()); });
+  recordAnchor();
+  await settle();
+};
+const scrollDown = async (to: number, step = 100) => {
+  for (let y = scroller().scrollTop + step; y <= to; y += step) await scrollTo(y);
+};
+/** Les lignes entièrement au-dessus de la liste. */
+const above = () => [...document.querySelectorAll<HTMLElement>('[data-article-id]')]
+  .filter((el) => el.getBoundingClientRect().bottom <= TOP).map((el) => el.dataset.articleId!);
+/** Les lignes dépassées restées non lues (le relevé du banc). */
+const missed = () => above().filter((id) => !isRead(id));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  FaithfulIO.all = [];
+  FaithfulRO.all = [];
+  shrink = 0;
+  extra = new Map();
+  listWidth = 300;
+  wide = 0;
+  anchoring = false;
+  anchor = null;
+  vi.stubGlobal('IntersectionObserver', FaithfulIO);
+  vi.stubGlobal('ResizeObserver', FaithfulRO);
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => [...document.querySelectorAll('[data-article-id]')].reduce((s, el) => s + heightOf(el), 0) });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => VIEW });
+  Element.prototype.scrollTo = vi.fn() as never;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (this.hasAttribute('data-article-scroll')) return box(TOP, TOP + VIEW, listWidth);
+    if (this.hasAttribute('data-article-id')) {
+      if (!this.isConnected) return box(0, 0);
+      let top = TOP - (scroller()?.scrollTop ?? 0);
+      for (const el of document.querySelectorAll('[data-article-id]')) { if (el === this) break; top += heightOf(el); }
+      return box(top, top + heightOf(this), listWidth);
+    }
+    return box(0, 0);
+  };
+  localStorage.clear();
+  marked = vi.fn(async (a: Article) => {
+    useFeedStore.setState((s) => ({ articles: s.articles.map((x) => (x.id === a.id ? { ...x, read: true } : x)) }));
+  });
+  useUiStore.setState({
+    panelLayout: '3', viewMode: 'preview', layoutMode: 'desktop', showDateSeparators: false, gridDateSeparators: false,
+    articleOrder: 'newest', articleSort: 'received', feedSettings: {}, showNewArticlesPill: false, markReadOnScroll: true,
+  } as never);
+  useFeedStore.setState({
+    articles: rows('a', 40), selectedArticle: null, selectedFeed: { id: `feed/r${++view}`, title: 'A' } as never, filter: 'unread',
+    continuation: null, loading: false, loadingMore: false, revalidating: false, searchQuery: '', searchResults: [], listFailed: false,
+    randomView: false, newInView: 0, loadMore: vi.fn(async () => {}), toggleRead: marked,
+  } as never);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  Element.prototype.getBoundingClientRect = realRect;
+  useFeedStore.setState({ toggleRead, loadMore });
+});
+
+describe('Marquer lu au défilement — une ligne lue raccourcit (campagne 1.11.5-r2, anomalie 1)', () => {
+  it('témoin : les lignes gardent leur hauteur, tout ce qui est dépassé est marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(2000);
+    expect(above().length).toBeGreaterThan(15);
+    expect(missed()).toEqual([]);
+  });
+
+  it('une ligne lue perd une ligne de titre (WebKit, sans ancrage) : toutes les lignes dépassées sont marquées', async () => {
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(2000);
+    expect(above().length).toBeGreaterThan(15);
+    expect(missed()).toEqual([]);
+  });
+
+  it('…et avec l’ancrage du défilement (Chromium, Firefox)', async () => {
+    shrink = 20;
+    anchoring = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(2000);
+    expect(above().length).toBeGreaterThan(15);
+    expect(missed()).toEqual([]);
+  });
+
+  it('défilement fin (molette, élan) et titres qui perdent beaucoup : rien d’oublié, rien de trop', async () => {
+    shrink = 45;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1500, 53);
+    expect(missed()).toEqual([]);
+    // Rien de ce qui est encore à l'écran, ou dessous, n'est marqué.
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  }, 30_000);
+
+  it('densité compacte (le titre tient sur une ligne) : tout ce qui est dépassé est marqué', async () => {
+    useUiStore.setState({ viewMode: 'compact' } as never);
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1500, 50);
+    expect(above().length).toBeGreaterThan(20);
+    expect(missed()).toEqual([]);
+  });
+
+  it('téléphone (une colonne, WebKit) : une ligne lue qui raccourcit n’empêche rien', async () => {
+    useUiStore.setState({ layoutMode: 'mobile' } as never);
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1500);
+    expect(above().length).toBeGreaterThan(10);
+    expect(missed()).toEqual([]);
+  });
+
+  it('grille : les cartes dépassées sont marquées', async () => {
+    useUiStore.setState({ panelLayout: 'grid' } as never);
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    expect(document.querySelector('.article-card')).not.toBeNull();
+    await scrollDown(1500);
+    expect(missed()).toEqual([]);
+  });
+
+  it('une ligne ouverte au clic raccourcit : les lignes dessous remontent, et défiler les marque', async () => {
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    // Ouvrir a1 la marque lue : son titre perd une ligne, a2…a8 remontent de 20 px.
+    await act(async () => {
+      useFeedStore.setState((s) => ({ articles: s.articles.map((x) => (x.id === 'a1' ? { ...x, read: true } : x)) }));
+    });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+    await scrollDown(1500);
+    expect(missed()).toEqual([]);
+  });
+
+  it('remonter après qu’une ligne a raccourci ne marque rien', async () => {
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1000);
+    marked.mockClear();
+    for (let y = 900; y >= 0; y -= 100) await scrollTo(y);
+    expect(marked).not.toHaveBeenCalled();
+  });
+});
+
+describe('Marquer lu au défilement — une ligne change de hauteur sans défilement : rien n’est marqué', () => {
+  it('une image se charge au-dessus (la ligne grandit) : rien n’est marqué, et défiler marque ce qui est dépassé', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1000); // a10…a17 à l'écran
+    marked.mockClear();
+    extra.set('a5', 150);
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+    await scrollDown(1800);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('une vignette en erreur au-dessus, liste immobile : les lignes poussées au-dessus ne sont pas marquées', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1000);
+    await settle(); // la liste est immobile
+    marked.mockClear();
+    // La ligne a5 perd sa vignette : a10, en haut de l'écran, passe au-dessus.
+    extra.set('a5', -180);
+    await settle();
+    expect(above()).toContain('a10');
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('la liste s’élargit et ses lignes raccourcissent dans la même image : rien n’est marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(300);
+    await scrollTo(690); // a6 presque dépassée (10 px à l'écran), a7…a14 dessous
+    marked.mockClear();
+    listWidth = 500;
+    wide = 50;
+    await settle();
+    expect(above()).toContain('a11');
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('Non lus relue (lignes du haut retirées), lignes qui changent de taille ensuite : rien n’est marqué', async () => {
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(1000);
+    marked.mockClear();
+    await act(async () => { useFeedStore.setState((st) => ({ articles: [...st.articles.slice(10), ...rows('a', 10, 40)] })); });
+    extra.set('a12', 40);
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('changer l’ordre, la liste arrivant au rendu suivant : rien n’est marqué', async () => {
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'oldest' });
+      useFeedStore.setState({ articles: rows('a', 40).reverse() });
+    });
+    await settle();
+    await scrollDown(1500);
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'newest' });
+      useFeedStore.setState({ articles: rows('a', 40) });
+    });
+    await settle();
+    marked.mockClear();
+    await act(async () => { useUiStore.setState({ articleOrder: 'oldest' }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: rows('a', 40).reverse().map((a) => ({ ...a, read: false })) }); });
+    await settle();
+    expect(marked).not.toHaveBeenCalled();
+  });
+});

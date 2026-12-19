@@ -54,7 +54,7 @@ import { RowPressContext, createRowPressRegistry } from '../../hooks/rowPress';
 import { copyLink } from '../../lib/copyLink';
 import { useAuthStore } from '../../stores/authStore';
 import { loadSearchHistory, rememberSearch, forgetSearch, focusAfterForget } from '../../lib/searchHistory';
-import { leftThroughTop, shouldMark, markReadScope, seenAt, scrolledPast, MARK_READ_DELAY_MS, type SeenAt } from '../../lib/markReadOnScroll';
+import { leftThroughTop, shouldMark, markReadScope, seenAt, scrolledPast, seenAfterMove, MARK_READ_DELAY_MS, type SeenAt } from '../../lib/markReadOnScroll';
 import { canMorph, withMorph } from '../../lib/viewTransition';
 import { noFocusOnPointer } from '../../lib/pointerFocus';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
@@ -810,23 +810,22 @@ export default function ArticleList() {
     const visible = new Set<Element>();
     const placeOf = (row: Element) => seenAt(row.getBoundingClientRect(), root.getBoundingClientRect(), root.scrollTop);
     // Les lignes ont bougé sans défilement (lignes ajoutées ou retirées au-dessus,
-    // liste réordonnée, liste plus large) : celles encore à l'écran sont « vues »
-    // à leur nouvelle place ; celles que le mouvement a fait passer au-dessus
-    // sont oubliées, personne ne les a dépassées. Une ligne que le défilement
-    // explique reste : son rapport arrive.
-    const rebase = () => {
+    // liste réordonnée, liste plus large, une ligne plus haute ou plus basse) :
+    // celles encore à l'écran sont « vues » à leur nouvelle place ; celles que
+    // le mouvement a fait passer au-dessus sont oubliées, personne ne les a
+    // dépassées, sauf celle qu'on finissait de dépasser quand une ligne a
+    // raccourci (`seenAfterMove`). Une ligne que le défilement explique reste :
+    // son rapport arrive.
+    const rebase = (rowsMoved: boolean) => {
       if (!live || !visible.size) return;
       const box = root.getBoundingClientRect();
       const scrollTop = root.scrollTop;
       for (const row of visible) {
         const id = (row as HTMLElement).dataset.articleId;
         if (!id || !root.contains(row)) { visible.delete(row); continue; }
-        const rect = row.getBoundingClientRect();
-        if (rect.bottom > box.top && rect.top < box.bottom && rect.bottom > rect.top) {
-          seen.set(id, seenAt(rect, box, scrollTop));
-        } else if (!(leftThroughTop({ rect, rootRect: box, attached: true }) && scrolledPast(seen.get(id), scrollTop))) {
-          seen.delete(id);
-        }
+        const next = seenAfterMove({ prev: seen.get(id), rect: row.getBoundingClientRect(), rootRect: box, scrollTop, rowsMoved });
+        if (next) seen.set(id, next);
+        else seen.delete(id);
       }
     };
     const observer = new IntersectionObserver(
@@ -876,7 +875,22 @@ export default function ArticleList() {
     );
     observerRef.current = observer;
 
-    root.querySelectorAll('[data-article-id]').forEach((node) => observer.observe(node));
+    // La liste change de taille (lecteur refermé sur tablette, barre latérale,
+    // rotation) : les lignes changent de hauteur, sans défilement. Créé avant
+    // celui des lignes : le navigateur les appelle dans cet ordre, et une liste
+    // élargie oublie d'abord ce qu'elle a fait passer au-dessus.
+    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(false));
+    resizes?.observe(root);
+    // Une ligne change de hauteur : marquée lue, son titre passe en graisse
+    // normale et peut perdre une ligne ; une image se charge, une vignette
+    // échoue. Tout ce qui est dessous bouge sans défilement : sans relecture,
+    // les lignes alors à l'écran gardaient leur ancienne place et n'étaient
+    // plus marquées en sortant (campagne 1.11.5-r2, anomalie 1).
+    const rowResizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(true));
+    const watch = (row: Element) => { observer.observe(row); rowResizes?.observe(row); };
+    const unwatch = (row: Element) => { observer.unobserve(row); rowResizes?.unobserve(row); };
+
+    root.querySelectorAll('[data-article-id]').forEach(watch);
     // Les lignes montées ensuite (page suivante, tranche agrandie, autres
     // articles au même nombre) sont observées dès leur arrivée ; les lignes
     // retirées cessent de l'être avant que le navigateur ne les rapporte.
@@ -885,23 +899,27 @@ export default function ArticleList() {
       const inner = Array.from(node.querySelectorAll('[data-article-id]'));
       return node.hasAttribute('data-article-id') ? [node, ...inner] : inner;
     };
+    // Un changement DANS une ligne (pastille de non-lu retirée, icône d'action
+    // remplacée) n'est pas un changement de la liste : s'il change sa hauteur,
+    // l'observateur des lignes le voit. Le traiter comme une liste changée
+    // oubliait la ligne qu'on finissait de dépasser.
+    const insideRow = (node: Node) => node instanceof Element && !!node.closest('[data-article-id]');
     const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
+      let listChanged = false;
       for (const record of records) {
-        record.removedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (!root.contains(row)) observer.unobserve(row); }));
-        record.addedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (root.contains(row)) observer.observe(row); }));
+        record.removedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (!root.contains(row)) unwatch(row); }));
+        record.addedNodes.forEach((node) => rowsIn(node).forEach((row) => { if (root.contains(row)) watch(row); }));
+        if (!insideRow(record.target)) listChanged = true;
       }
-      rebase();
+      if (listChanged) rebase(false);
     });
     mutations?.observe(root, { childList: true, subtree: true });
-    // La liste change de taille (lecteur refermé sur tablette, barre latérale,
-    // rotation) : les lignes changent de hauteur, sans défilement.
-    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(rebase);
-    resizes?.observe(root);
 
     return () => {
       live = false;
       mutations?.disconnect();
       resizes?.disconnect();
+      rowResizes?.disconnect();
       observer.disconnect();
       observerRef.current = null;
       timers.forEach(clearTimeout);
