@@ -1717,7 +1717,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     jamais visitée s'ouvre en haut. L'ordre et le tri en font partie depuis la
     1.11.5 : passer à « Plus anciens d'abord » ou à la date de publication
     ouvrait la nouvelle liste à la position de l'ancienne, ses premiers
-    articles cachés au-dessus. Tant que la vue
+    articles cachés au-dessus. Le serveur FreshRSS aussi : « Tous les flux »
+    porte le même identifiant sur chaque serveur, et changer de serveur
+    ouvrait la liste à la position de l'autre (corrigé en 1.11.5, campagne r2,
+    anomalie 9). Tant que la vue
     affichée n'est pas restaurée, le défilement n'écrit rien dans
     `listScrollMem` (la position héritée se serait rangée sous la nouvelle).
     Une vue sans rien à restaurer (vide, en chargement, en échec, recherche

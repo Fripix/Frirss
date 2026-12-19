@@ -357,6 +357,7 @@ export default function ArticleList() {
   // Un tirage est une autre liste : sa position ne vaut pour aucune autre. Le
   // même flux dans l'autre ordre, ou trié par publication, aussi (C6).
   const scrollKey = listViewKey({
+    serverId: activeServerId,
     feedId: selectedFeed?.id || '',
     filter,
     searchQuery: searchQuery || '',

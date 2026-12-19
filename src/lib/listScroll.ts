@@ -63,14 +63,18 @@ export function anchoredScrollTop(o: { scrollTop: number; viewTop: number; rowTo
  * dans l'autre sens, ou triée par publication, est une autre liste. Sans lui,
  * passer à « Plus anciens d'abord » ouvrait la nouvelle liste à la position de
  * l'ancienne, ses premiers articles cachés au-dessus (C6, campagne 1.11.5).
+ * Le serveur aussi : « Tous les flux » porte le même identifiant sur chaque
+ * serveur, et `feed/12` nomme un autre flux ailleurs ; changer de serveur
+ * ouvrait la liste à la position de l'autre (campagne 1.11.5-r2, anomalie 9).
  * `randomDraw` : le numéro du tirage affiché, `null` hors tirage.
  */
 export function listViewKey(v: {
+  serverId: number | string | null;
   feedId: string;
   filter: string;
   searchQuery: string;
   randomDraw: number | null;
   order: ListOrder;
 }): string {
-  return `${v.feedId}:${v.filter}:${v.searchQuery}${v.randomDraw !== null ? `:random${v.randomDraw}` : ''}:${v.order}`;
+  return `${v.serverId ?? ''}|${v.feedId}:${v.filter}:${v.searchQuery}${v.randomDraw !== null ? `:random${v.randomDraw}` : ''}:${v.order}`;
 }

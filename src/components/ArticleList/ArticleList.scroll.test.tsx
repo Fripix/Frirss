@@ -33,6 +33,7 @@ vi.mock('../../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatu
 import ArticleList from './ArticleList';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useAuthStore } from '../../stores/authStore';
 import * as feedsApi from '../../api/feeds';
 
 // D'autres cas remplacent `loadMore` par un espion : le vrai est gardé ici.
@@ -177,6 +178,63 @@ describe('la position de défilement appartient à la vue (L-09)', () => {
     act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
     act(() => useFeedStore.setState({ selectedFeed: feedA, articles: rows(100) }));
     expect(scroller().scrollTop).toBe(3100);
+  });
+
+  // Campagne 1.11.5-r2, anomalie 9 : la clé de position n'avait pas le serveur.
+  describe('un autre serveur FreshRSS', () => {
+    const ALL = { id: 'user/-/state/com.google/reading-list', title: 'Tous' } as never;
+    /** Le changement de serveur : la vue repart vide, puis la liste du serveur arrive. */
+    const switchTo = (serverId: number, list: Article[]) => {
+      act(() => {
+        useAuthStore.setState({ activeServerId: serverId } as never);
+        useFeedStore.setState({ articles: [], loading: true });
+      });
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+    };
+    beforeEach(() => { useAuthStore.setState({ activeServerId: 1 } as never); });
+    afterEach(() => { useAuthStore.setState({ activeServerId: null } as never); });
+
+    it('« Tous les flux » s’ouvre en haut, pas à la position de l’autre serveur', () => {
+      useFeedStore.setState({ selectedFeed: ALL, articles: rows(100) });
+      render(<ArticleList />);
+      scroller().scrollTop = 3000;
+      fireEvent.scroll(scroller());
+      switchTo(2, rows(100, 'b'));
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('revenir au premier serveur retrouve sa position', () => {
+      useFeedStore.setState({ selectedFeed: ALL, articles: rows(100) });
+      render(<ArticleList />);
+      scroller().scrollTop = 3000;
+      fireEvent.scroll(scroller());
+      switchTo(2, rows(100, 'b'));
+      switchTo(1, rows(100));
+      expect(scroller().scrollTop).toBe(3000);
+    });
+
+    it('la tranche montée sur l’autre serveur ne suit pas', () => {
+      useFeedStore.setState({ selectedFeed: ALL, articles: rows(300) });
+      render(<ArticleList />);
+      for (let i = 0; i < 3; i++) {
+        scroller().scrollTop = contentHeight() - metrics.clientHeight;
+        fireEvent.scroll(scroller());
+      }
+      expect(document.querySelectorAll('[data-article-id]').length).toBeGreaterThan(100);
+      switchTo(2, rows(300, 'b'));
+      expect(document.querySelectorAll('[data-article-id]').length).toBe(50);
+    });
+
+    it('le même flux sur le même serveur garde sa position (rien ne change sans changer de serveur)', () => {
+      const feedA = useFeedStore.getState().selectedFeed;
+      useFeedStore.setState({ articles: rows(100) });
+      render(<ArticleList />);
+      scroller().scrollTop = 2500;
+      fireEvent.scroll(scroller());
+      act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+      act(() => useFeedStore.setState({ selectedFeed: feedA, articles: rows(100) }));
+      expect(scroller().scrollTop).toBe(2500);
+    });
   });
 
   it('la relecture finie en bas de la liste charge la suite, une seule fois', () => {

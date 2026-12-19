@@ -54,7 +54,16 @@ describe('listAnchor / anchoredScrollTop — la liste garde l’article, pas le 
 });
 
 describe('listViewKey — la position de défilement appartient à la liste affichée (C6)', () => {
-  const base = { feedId: 'feed/1', filter: 'unread', searchQuery: '', randomDraw: null, order: 'newest' } as const;
+  const base = { serverId: 1, feedId: 'feed/1', filter: 'unread', searchQuery: '', randomDraw: null, order: 'newest' } as const;
+
+  it('un autre serveur est une autre liste, même « Tous les flux » (campagne 1.11.5-r2, anomalie 9)', () => {
+    const all = { ...base, feedId: 'user/-/state/com.google/reading-list' };
+    expect(listViewKey({ ...all, serverId: 2 })).not.toBe(listViewKey(all));
+    // `feed/12` nomme un autre flux sur l'autre serveur.
+    expect(listViewKey({ ...base, serverId: 2 })).not.toBe(listViewKey(base));
+    // Aucun serveur choisi (démarrage) : une clé à part, pas celle d'un serveur.
+    expect(listViewKey({ ...base, serverId: null })).not.toBe(listViewKey(base));
+  });
 
   it('l’autre sens de lecture est une autre liste : une autre position', () => {
     expect(listViewKey({ ...base, order: 'oldest' })).not.toBe(listViewKey(base));
