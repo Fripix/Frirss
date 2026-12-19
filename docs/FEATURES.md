@@ -10375,6 +10375,16 @@ qu'elle rend (voir *Extraction du contenu complet*).
   pas redemandée sans fin »). Le 502 d'un amont injoignable (`finishError`)
   n'en porte pas, et garde le repli. Le statut d'un site public ne dit rien du
   réseau interne : une cible interne est refusée avant (garde anti-SSRF).
+  **La requête se nomme** (`User-Agent: FriRSS`, `EXTRACT_USER_AGENT`,
+  campagne 1.11.5-r2) : sans en-tête, le `fetch` de Node envoyait « node »,
+  que TechCrunch refuse (403 → « Article complet indisponible » sur tout le
+  site). Ni version ni adresse, et pas de déguisement en navigateur : sur
+  les pages d'accueil d'une centaine de sites, aucun ne refuse « FriRSS »
+  quand il acceptait « node », alors qu'une adresse dans l'agent se faisait
+  refuser par Les Échos et `Mozilla/5.0 (compatible; FriRSS…)` par le
+  Guardian. Les sites qui refusent tout client hors navigateur (Korben,
+  Phoronix) restent refusés. Le préchargement d'images garde son propre
+  agent (`/api/proxy`, `x-proxy-image`).
   La route appelle la garde complète
   (`assertTargetSafe`, exportée par le proxy, **avant la lecture du cache**)
   mais ne recopie ni le corps du 403 ni sa ligne de journal : elle laisse
