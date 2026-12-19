@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { staggerIndexes, rememberStagger, STAGGER_ROWS } from './rowStagger';
+import { staggerIndexes, rememberStagger, STAGGER_ROWS, translateYOf, entranceShift } from './rowStagger';
 
 const ids = (n: number, prefix = 'a') =>
   Array.from({ length: n }, (_, i) => `${prefix}${i}`);
@@ -91,5 +91,25 @@ describe('rememberStagger', () => {
     render(memo, ids(12));
     render(memo, ids(12).filter((id) => id !== 'a0'));
     expect(memo.get('a9')).toBe(9);
+  });
+});
+
+describe('entranceShift — la translation d’entrée d’une ligne (relecture du lot F, m-1 et m-2)', () => {
+  it('lit le déplacement vertical d’une matrice 2D ou 3D', () => {
+    expect(translateYOf('matrix(1, 0, 0, 1, 0, 4)')).toBe(4);
+    expect(translateYOf('matrix(1, 0, 0, 1, 0, 1.25)')).toBe(1.25);
+    expect(translateYOf('matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1)')).toBe(3);
+  });
+
+  it('aucune transformation, ou illisible : 0', () => {
+    for (const t of ['none', '', 'translateY(4px)', 'matrix(1, 0, 0)']) expect(translateYOf(t)).toBe(0);
+  });
+
+  it('seule une ligne qui a son animation d’entrée compte', () => {
+    const row = { hasAttribute: (n: string) => n === 'data-stagger' };
+    const plain = { hasAttribute: () => false };
+    const style = () => ({ transform: 'matrix(1, 0, 0, 1, 0, 4)' });
+    expect(entranceShift(row, style)).toBe(4);
+    expect(entranceShift(plain, style)).toBe(0);
   });
 });

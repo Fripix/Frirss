@@ -58,7 +58,7 @@ import { leftThroughTop, shouldMark, markReadScope, seenAt, scrolledPast, seenAf
 import { canMorph, withMorph } from '../../lib/viewTransition';
 import { noFocusOnPointer } from '../../lib/pointerFocus';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
-import { staggerIndexes, rememberStagger } from '../../lib/rowStagger';
+import { staggerIndexes, rememberStagger, entranceShift } from '../../lib/rowStagger';
 import type { Article, Filter } from '../../types';
 import { gridCardStyle, gridClassName } from '../../lib/gridCards';
 
@@ -76,6 +76,12 @@ const listAnchorMem = new Map<string, ListAnchor>();
 /** Sélecteur d'une ligne (ou carte) de la liste par l'id de son article. */
 const rowSelector = (id: string) =>
   `[data-article-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`;
+/** La place d'une ligne une fois posée : sans sa translation d'entrée (`entranceShift`). */
+const settledBox = (row: Element) => {
+  const box = row.getBoundingClientRect();
+  const shift = entranceShift(row);
+  return shift ? { top: box.top - shift, bottom: box.bottom - shift, height: box.height } : box;
+};
 
 interface PullState {
   startY?: number;
@@ -518,7 +524,7 @@ export default function ArticleList() {
       const viewTop = el.getBoundingClientRect().top;
       const i = firstVisibleIndex(rowEls.length, (n) => rowEls[n].getBoundingClientRect().bottom, viewTop);
       if (i >= 0) {
-        listAnchorMem.set(scrollKeyRef.current, { id: rowEls[i].dataset.articleId ?? '', offset: rowEls[i].getBoundingClientRect().top - viewTop });
+        listAnchorMem.set(scrollKeyRef.current, { id: rowEls[i].dataset.articleId ?? '', offset: settledBox(rowEls[i]).top - viewTop });
       } else listAnchorMem.delete(scrollKeyRef.current);
     }
     // Une liste triée par publication ne se remplace au retour d'onglet que tout en haut.
@@ -607,7 +613,7 @@ export default function ArticleList() {
     const anchor = listAnchorMem.get(scrollKey);
     const anchorRow = anchor ? el.querySelector<HTMLElement>(rowSelector(anchor.id)) : null;
     const view = el.getBoundingClientRect();
-    const rowBox = anchorRow?.getBoundingClientRect();
+    const rowBox = anchorRow ? settledBox(anchorRow) : undefined;
     if (anchor && rowBox && rowBox.height > 0 && view.height > 0) {
       el.scrollTop = anchoredScrollTop({ scrollTop: el.scrollTop, viewTop: view.top, rowTop: rowBox.top, offset: anchor.offset });
     }
@@ -863,7 +869,10 @@ export default function ArticleList() {
     let live = true;
     // Les lignes à l'écran, d'après l'observateur.
     const visible = new Set<Element>();
-    const placeOf = (row: Element) => seenAt(row.getBoundingClientRect(), root.getBoundingClientRect(), root.scrollTop);
+    // Sans la translation d'entrée : une ligne vue pendant son animation
+    // gardait une place 4 px trop basse, et une sortie rapportée à moins de
+    // 2 px de son vrai passage n'était pas comptée (`entranceShift`).
+    const placeOf = (row: Element) => seenAt(settledBox(row), root.getBoundingClientRect(), root.scrollTop);
     // Les lignes ont bougé sans défilement (lignes ajoutées ou retirées au-dessus,
     // liste réordonnée, liste plus large, une ligne plus haute ou plus basse) :
     // celles encore à l'écran sont « vues » à leur nouvelle place ; celles que
@@ -881,7 +890,7 @@ export default function ArticleList() {
       for (const row of visible) {
         const id = (row as HTMLElement).dataset.articleId;
         if (!id || !root.contains(row)) { visible.delete(row); continue; }
-        const next = seenAfterMove({ prev: seen.get(id), rect: row.getBoundingClientRect(), rootRect: box, scrollTop, rowsMoved: !movedByList(row) });
+        const next = seenAfterMove({ prev: seen.get(id), rect: settledBox(row), rootRect: box, scrollTop, rowsMoved: !movedByList(row) });
         if (next) seen.set(id, next);
         else seen.delete(id);
       }
@@ -945,18 +954,6 @@ export default function ArticleList() {
     // les lignes alors à l'écran gardaient leur ancienne place et n'étaient
     // plus marquées en sortant (campagne 1.11.5-r2, anomalie 1).
     const rowResizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => rebase(() => false));
-    // Une ligne finit son animation d'entrée (`rowSettle`) : elle remonte des
-    // 4 px de son `translateY`, sans que la mise en page ni le défilement ne
-    // bougent, donc sans rapport d'aucun observateur. Vues pendant l'animation,
-    // les lignes gardaient une place 4 px trop basse : celle dont la sortie était
-    // rapportée moins de 2 px après son vrai passage n'était pas marquée (WebKit,
-    // à l'ouverture d'une vue et après un aller-retour d'ordre ; cycle 4 de
-    // 1.11.5-r2, N3 et N5).
-    const settledRow = (event: Event) => {
-      if (event.target instanceof Element && event.target.hasAttribute('data-article-id')) rebase(() => false);
-    };
-    root.addEventListener('animationend', settledRow);
-    root.addEventListener('animationcancel', settledRow);
     const watch = (row: Element) => { observer.observe(row); rowResizes?.observe(row); };
     const unwatch = (row: Element) => { observer.unobserve(row); rowResizes?.unobserve(row); };
 
@@ -999,8 +996,6 @@ export default function ArticleList() {
 
     return () => {
       live = false;
-      root.removeEventListener('animationend', settledRow);
-      root.removeEventListener('animationcancel', settledRow);
       mutations?.disconnect();
       resizes?.disconnect();
       rowResizes?.disconnect();
@@ -1028,7 +1023,7 @@ export default function ArticleList() {
     if (articles !== pending.list) {
       const row = el.querySelector<HTMLElement>(rowSelector(pending.anchor.id));
       const view = el.getBoundingClientRect();
-      const rect = row?.getBoundingClientRect();
+      const rect = row ? settledBox(row) : undefined;
       // Une liste cachée (téléphone, derrière le lecteur) n'a pas de place à rendre.
       if (view.height > 0 && (!row || (rect && rect.height > 0))) {
         // L'article absent de la liste relue : les pixels gardés, même si la

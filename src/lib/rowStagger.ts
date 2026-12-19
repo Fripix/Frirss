@@ -71,3 +71,33 @@ export function rememberStagger(
     if (!memo.has(id)) memo.set(id, assigned.get(id) ?? null);
   }
 }
+
+/**
+ * Le déplacement vertical d'un `transform` calculé (`matrix(…)` ou
+ * `matrix3d(…)`, la forme que rend `getComputedStyle`). 0 sinon.
+ */
+export function translateYOf(transform: string): number {
+  const m = /^matrix(3d)?\(([^)]*)\)$/.exec(transform.trim());
+  if (!m) return 0;
+  const values = m[2].split(',').map(Number);
+  const y = m[1] ? values.length === 16 ? values[13] : NaN : values.length === 6 ? values[5] : NaN;
+  return Number.isFinite(y) ? y : 0;
+}
+
+/**
+ * Ce que l'animation d'entrée (`rowSettle`, `translateY(4px)` → 0) décale
+ * encore une ligne vers le bas. Le rectangle d'une ligne en pleine entrée
+ * (`getBoundingClientRect`) compte cette translation, que rien ne signale
+ * quand elle s'achève : une place retenue pendant l'animation était fausse de
+ * 4 px. « Marquer lu au défilement » (repères des lignes vues) et la remise
+ * sur l'article du haut lisent donc la place de la ligne SANS elle, celle
+ * qu'elle aura une fois posée (cycle 4 de 1.11.5-r2, N3 et N5, relecture m-1
+ * et m-2).
+ */
+export function entranceShift(
+  row: { hasAttribute(name: string): boolean },
+  styleOf: (row: never) => { transform: string } = (r) => getComputedStyle(r as unknown as Element),
+): number {
+  if (!row.hasAttribute('data-stagger')) return 0;
+  return translateYOf(styleOf(row as never).transform);
+}

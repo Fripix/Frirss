@@ -67,6 +67,22 @@ let settle4 = 0;
 /** Les lignes dont l'animation d'entrée est finie. */
 let settled = new WeakSet<Element>();
 const settling = (el: Element) => (settle4 && el.hasAttribute('data-stagger') && !settled.has(el) ? settle4 : 0);
+/** Le style calculé d'une ligne en pleine entrée porte sa translation, comme dans le navigateur. */
+const realStyle = window.getComputedStyle;
+const stubEntranceStyle = () => {
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+    const style = realStyle.call(window, el, pseudo);
+    const shift = settling(el);
+    if (!shift) return style;
+    return new Proxy(style, {
+      get: (target, key) => {
+        if (key === 'transform') return `matrix(1, 0, 0, 1, 0, ${shift})`;
+        const value = (target as unknown as Record<string | symbol, unknown>)[key];
+        return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+  });
+};
 const base = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
 /**
  * Les articles lus, relevés une fois par liste du store (une liste n'est jamais
@@ -785,6 +801,9 @@ describe('Marquer lu au défilement — une ligne posée pile sur un bord (obser
  * aller-retour d'ordre (N3), à l'ouverture d'une vue aux vignettes (N5).
  */
 describe('Marquer lu au défilement — l’animation d’entrée des lignes (N3, N5)', () => {
+  beforeEach(stubEntranceStyle);
+  afterEach(() => { vi.restoreAllMocks(); });
+
   /** Fin de l'animation d'entrée de toutes les lignes qui l'ont. */
   const endEntrance = async () => {
     const rowsIn = [...document.querySelectorAll<HTMLElement>('[data-article-id][data-stagger]')];
@@ -886,4 +905,82 @@ describe('Marquer lu au défilement — l’animation d’entrée des lignes (N3
     expect(missed()).toEqual([]);
     expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
   }, 30_000);
+});
+
+/*
+ * Relecture du lot F (cycle 4) : ce que l'animation d'entrée fausse encore.
+ * m-1 : une ligne qui sort par le haut AVANT la fin de son entrée. m-2 : la
+ * remise sur l'article du haut lit sa place pendant l'entrée (720 → 724 au banc).
+ */
+describe('Marquer lu au défilement — mesurer les lignes sans leur translation d’entrée (relecture m-1, m-2)', () => {
+  beforeEach(stubEntranceStyle);
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('m-1 : la ligne du haut sort pendant son entrée (1 px de translation restant), 1 px après son vrai passage : marquée', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle(); // vue avec 4 px de translation
+    settle4 = 1; // l'animation avance
+    await scrollTo(101); // a0 : vrai bas à 100 (haut de la liste) - 1, bas visible à 100 : sortie
+    expect(above()).toContain('a0');
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('m-1 : défiler pendant toute l’entrée, crans fins : rien d’oublié, rien de trop', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    settle4 = 2;
+    for (const y of [51, 101, 151, 201, 251, 301]) await scrollTo(y);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('m-1 : remonter pendant l’entrée ne marque rien', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(450);
+    marked.mockClear();
+    for (const y of [350, 250, 150, 50, 0]) await scrollTo(y);
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('m-2 : aller-retour d’ordre, les lignes rejouent leur entrée : la liste rouvre au pixel près, rien de marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    const before = markedIds().length;
+    settle4 = 4;
+    for (const o of ['oldest', 'newest'] as const) {
+      settled = new WeakSet();
+      await act(async () => {
+        useUiStore.setState({ articleOrder: o });
+        useFeedStore.setState((st) => ({ articles: [...st.articles].reverse() }));
+      });
+      await settle();
+    }
+    expect(scroller().scrollTop).toBe(600);
+    expect(markedIds().length).toBe(before);
+  });
+
+  it('m-2 : position relevée pendant l’entrée (défilement immédiat), retour sur la vue une fois posée : au pixel près', async () => {
+    settle4 = 4;
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(250); // relevé de l'article du haut pendant l'entrée
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'oldest' });
+      useFeedStore.setState((st) => ({ articles: [...st.articles].reverse() }));
+    });
+    await settle();
+    settle4 = 0; // la vue d'origine revient posée
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'newest' });
+      useFeedStore.setState((st) => ({ articles: [...st.articles].reverse() }));
+    });
+    await settle();
+    expect(scroller().scrollTop).toBe(250);
+  });
 });
