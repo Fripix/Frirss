@@ -1720,7 +1720,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     articles cachés au-dessus. Le serveur FreshRSS aussi : « Tous les flux »
     porte le même identifiant sur chaque serveur, et changer de serveur
     ouvrait la liste à la position de l'autre (corrigé en 1.11.5, campagne r2,
-    anomalie 9). Chaque vue retient aussi l'article qui était en haut et son
+    anomalie 9). Revenir sur un serveur rouvre sa vue à sa position : la vue
+    qui repart vide en chargement se restaure encore à l'arrivée de sa liste
+    (le changement de serveur la rendait d'abord sur la liste de l'ancien
+    serveur, puis la vidait, et elle rouvrait en haut ; corrigé en 1.11.5,
+    `ArticleList.serverSwitch.test.tsx`). Chaque vue retient aussi l'article qui était en haut et son
     décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
     il reprend sa place dès la restauration s'il est dans la liste affichée
     (cache mémoire vide, liste remontée après la relecture en 2 colonnes), et

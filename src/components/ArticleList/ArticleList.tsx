@@ -569,6 +569,12 @@ export default function ArticleList() {
   // en échec) oublie aussitôt la précédente : gardée, elle faisait sauter la
   // restauration au retour sur elle, et le défilement suivant y écrivait 0.
   useLayoutEffect(() => {
+    // La même vue qui repart vide en chargement se restaure encore à l'arrivée
+    // de sa liste. Changer de serveur rend d'abord la vue du nouveau serveur
+    // sur la liste de l'ancien, puis la vide : tenue pour restaurée, elle
+    // recevait le 0 de la liste vidée, et le retour sur un serveur rouvrait en
+    // haut (campagne 1.11.5-r2, vérification, N4).
+    if (restoredKeyRef.current === scrollKey && loading && articles.length === 0) restoredKeyRef.current = null;
     if (restoredKeyRef.current === scrollKey) return;
     const el = listRef.current;
     if (!el || loading || articles.length === 0) {
