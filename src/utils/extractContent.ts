@@ -2148,6 +2148,18 @@ function mostlyLinks(el: Element, base: string): boolean {
   return all > 0 && linked > LINK_SHARE_MAX * all;
 }
 
+/**
+ * Une carte de lien de Ghost (`figure.kg-bookmark-card`) : l'auteur la pose
+ * dans son billet, et tout son texte — titre, description, source — est dans
+ * le lien. Ce texte est du contenu : les rubriques « Newswire » et « Security
+ * Bulletin » de selfh.st arrivaient vides (campagne 1.11.5-r2). Seule sa
+ * classe la désigne : un fil d'Ariane, des billets liés (`post-card` des
+ * thèmes Ghost), des étiquettes ou une vitrine restent des blocs de liens.
+ */
+function bookmarkCard(el: Element): boolean {
+  return !!el.closest('.kg-bookmark-card');
+}
+
 /** La SUITE du corps a le gabarit de l'un de ses derniers blocs lus. */
 const SUITE_BOUNDS = 3;
 
@@ -2663,7 +2675,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
       if (first < 0) continue;
       const suite = inSuite(i) || enclosed.has(i);
       const placed = (i < first ? inHeader(i) : i <= last) || suite;
-      if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i))) continue;
+      if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i) && !bookmarkCard(unit.el))) continue;
     }
     // La légende d'une photo remise revient avec elle, entière, même un
     // crédit que le résultat lit déjà ailleurs ou qu'une légende remise

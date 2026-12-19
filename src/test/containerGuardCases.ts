@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { Readability } from '@mozilla/readability';
 import {
   asideInFlowPageHtml, cardsBelowPageHtml, commentsAfterPageHtml, commentsInsidePageHtml, DESCRIBED_TITLE,
-  descriptionIsTitlePageHtml, dossierPageHtml, listPageHtml, newsLedePageHtml, relatedCardsPageHtml,
+  bookmarkCardsPageHtml, descriptionIsTitlePageHtml, dossierPageHtml, listPageHtml, newsLedePageHtml, relatedCardsPageHtml,
 } from './containerPageFixtures';
 import { headerPageHtml, ledePageHtml } from './guardPageFixtures';
 import { advisoryPageHtml } from './advisoryPageFixture';
@@ -645,6 +645,98 @@ export function defineContainerGuardCases(api: GuardApi): void {
       const after = '<div class="share"><p><a href="https://example.com/page">https://example.com/page</a></p></div>';
       const text = guarded(`<div class="corps">${body}</div>${after}`, body);
       expect(text).not.toContain('https://example.com/page');
+    });
+  });
+
+  // ── Cartes de lien de Ghost (campagne 1.11.5-r2) ──────────────────────
+  // Une carte de lien (`kg-bookmark-card`) est posée par l'auteur dans son
+  // billet : tout son texte (titre, description, source) est dans le lien,
+  // et c'est du contenu. La règle « fait de liens » ne la retient plus ;
+  // elle retient tout le reste, qui n'en porte pas la classe.
+  describe(`${prefix}garde de non-perte — cartes de lien de Ghost (campagne 1.11.5-r2)`, () => {
+    const s = (word: string) => `${word} : une phrase inventée assez longue pour être suivie par la garde de non-perte.`;
+    const page = (inner: string, outside = '') => `<!doctype html><html><head><title>Le titre inventé de la lettre</title></head><body><main><article class="gh-content">${inner}</article>${outside}</main></body></html>`;
+    const result = (inner: string) => `<div id="readability-page-1" class="page">${inner}</div>`;
+    const p = (word: string) => `<p>${s(word)}</p>`;
+    const guard = (inner: string, kept: string, outside = '') => guardForTests({ page: page(inner, outside), result: result(kept), base: 'https://example.com/weekly/numero/' }).content;
+    const card = (n: number) => `<figure class="kg-card kg-bookmark-card"><a class="kg-bookmark-container" href="https://example.org/actu-${n}?ref=example.com"><div class="kg-bookmark-content"><div class="kg-bookmark-title">Titre inventé de la carte numéro ${n}</div><div class="kg-bookmark-description">${s(`Description de la carte ${n}`)}</div><div class="kg-bookmark-metadata"><img class="kg-bookmark-icon" src="/icon-${n}.png" alt=""><span class="kg-bookmark-author">Source ${n}</span></div></div><div class="kg-bookmark-thumbnail"><img src="/vignette-${n}.jpg" alt=""></div></a></figure>`;
+
+    it('remet les cartes de lien de Ghost que Readability retire, à leur place, une fois, avec leur lien (selfh.st, campagne 1.11.5-r2)', () => {
+      const html = bookmarkCardsPageHtml();
+      const cards = all(html, 'figure.kg-bookmark-card');
+      expect(cards.length).toBe(11);
+      const texts = cards.flatMap((c) => ['.kg-bookmark-title', '.kg-bookmark-description'].map((sel) => norm(c.querySelector(sel)?.textContent))).filter((t) => t.length > 0);
+      // Le défaut : sans la garde, les cartes sont perdues.
+      const strict = textOf(extractWithoutGuard(url, html)!.content);
+      expect(texts.filter((t) => !strict.includes(t)).length).toBeGreaterThan(15);
+      const out = extractArticle(url, html)!.content;
+      const text = textOf(out);
+      const source = norm(parse(html).querySelector('article')!.textContent);
+      for (const t of texts) {
+        expect(text, t).toContain(t);
+        expect(occurrences(text, t), t).toBe(occurrences(source, t));
+      }
+      // Sous leur intertitre, avant le suivant.
+      for (const c of cards) {
+        let heading = c.previousElementSibling;
+        while (heading && heading.tagName.toLowerCase() !== 'h2') heading = heading.previousElementSibling;
+        let next = c.nextElementSibling;
+        while (next && next.tagName.toLowerCase() !== 'h2') next = next.nextElementSibling;
+        const title = norm(c.querySelector('.kg-bookmark-title')?.textContent);
+        expect(text.indexOf(title), title).toBeGreaterThan(text.indexOf(norm(heading!.textContent)));
+        if (next) expect(text.indexOf(title), title).toBeLessThan(text.indexOf(norm(next.textContent)));
+      }
+      // Chacune reste un lien vers sa page.
+      const links = all(out, 'a').map((a) => a.getAttribute('href'));
+      for (const c of cards) expect(links).toContain(new URL(c.querySelector('a')!.getAttribute('href')!, url).href);
+    });
+
+    it('une carte de lien dans un trou du corps revient, avec son lien et sa vignette', () => {
+      const inner = `${p('Corps un')}<h2>Les actualités</h2>${card(1)}${card(2)}${p('Corps deux')}${p('Corps trois')}`;
+      const out = guard(inner, `${p('Corps un')}<h2>Les actualités</h2>${p('Corps deux')}${p('Corps trois')}`);
+      const text = textOf(out);
+      for (const n of [1, 2]) {
+        expect(text).toContain(`Titre inventé de la carte numéro ${n}`);
+        expect(text).toContain(s(`Description de la carte ${n}`));
+        expect(all(out, 'a').map((a) => a.getAttribute('href'))).toContain(`https://example.org/actu-${n}?ref=example.com`);
+        expect(out).toContain(`https://example.com/vignette-${n}.jpg`);
+      }
+      expect(text.indexOf('carte numéro 1')).toBeGreaterThan(text.indexOf('Les actualités'));
+      expect(text.indexOf('carte numéro 2')).toBeLessThan(text.indexOf(s('Corps deux')));
+    });
+
+    it('le reste de ce qui est fait de liens reste dehors, même à côté d’une carte : fil d’Ariane, billets liés, étiquettes, partage, menu, vitrine', () => {
+      const linked = (n: string) => `<a href="https://example.com/${n.replace(/\W+/g, '-')}">${s(n)}</a>`;
+      const forms: Record<string, string> = {
+        'fil d’Ariane': `<nav class="breadcrumb"><ol><li>${linked('Ariane accueil')}</li><li>${linked('Ariane rubrique')}</li></ol></nav>`,
+        'billets liés (Ghost)': `<article class="post-card"><a class="post-card-content-link" href="https://example.com/autre"><header><h3 class="post-card-title">Billet lié inventé, au titre assez long</h3></header><div class="post-card-excerpt">${s('Extrait du billet lié')}</div></a></article>`,
+        'étiquettes': `<div class="post-tags">${linked('Étiquette auto-hébergement')} ${linked('Étiquette réseau')}</div>`,
+        'partage': `<div class="share"><a href="https://mastodon.example/share?text=x">${s('Partager sur Mastodon')}</a> <a href="https://bsky.example/intent?text=x">${s('Partager sur Bluesky')}</a></div>`,
+        'menu': `<nav><ul><li>${linked('Menu accueil')}</li><li>${linked('Menu archives')}</li></ul></nav>`,
+        'vitrine': `<ul class="products"><li><a href="https://shop.example/p1"><img src="/p1.jpg" alt=""><h3>${s('Produit inventé un')}</h3><span class="price">19,90 €</span></a></li><li><a href="https://shop.example/p2"><img src="/p2.jpg" alt=""><h3>${s('Produit inventé deux')}</h3><span class="price">24,90 €</span></a></li></ul>`,
+      };
+      for (const [name, form] of Object.entries(forms)) {
+        const inner = `${p('Corps un')}${card(1)}${p('Corps deux')}${form}${p('Corps trois')}`;
+        const text = textOf(guard(inner, `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`));
+        expect(text, name).toContain('Titre inventé de la carte numéro 1');
+        for (const leaked of ['Ariane', 'Billet lié', 'Extrait du billet lié', 'Étiquette', 'Partager sur', 'Menu', 'Produit inventé']) expect(text, `${name} : ${leaked}`).not.toContain(leaked);
+      }
+    });
+
+    it('une carte que Readability a gardée ne revient pas en double', () => {
+      const inner = `${p('Corps un')}${card(1)}${p('Corps deux')}${p('Corps trois')}`;
+      const text = textOf(guard(inner, inner));
+      expect(occurrences(text, 'Titre inventé de la carte numéro 1')).toBe(1);
+      expect(occurrences(text, s('Description de la carte 1'))).toBe(1);
+    });
+
+    // Un billet assez long pour que sa fin se lise (un billet court reprend tout ce qui le suit).
+    it('une carte hors du fil du billet (une colonne après lui) ne revient pas', () => {
+      const inner = ['un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept'].map((n) => p(`Corps ${n}`)).join('');
+      const text = textOf(guard(`<div class="corps">${inner}</div><aside class="colonne">${card(7)}${p('Colonne')}</aside>`, inner));
+      expect(text).toContain(s('Corps sept'));
+      expect(text).not.toContain('carte numéro 7');
+      expect(text).not.toContain(s('Colonne'));
     });
   });
 }

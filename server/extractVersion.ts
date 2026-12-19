@@ -99,5 +99,9 @@
  *     (photo d'en-tête cassée d'IamExpat), et le `srcset` d'une image remise
  *     par la garde n'est plus coupé à ses virgules (REG-343) : les extraits
  *     v16 sont refaits.
+ * 18 : 1.11.5 (campagne r2) — les cartes de lien de Ghost (`kg-bookmark-card`)
+ *     que Readability retire reviennent (selfh.st) ; un script retiré d'une
+ *     page de plus de 2 Mo ne recolle plus le texte qui l'entoure
+ *     (« 3<<script>…</script>Bob said… ») : les extraits v17 sont refaits.
  */
-export const EXTRACT_VERSION = 17;
+export const EXTRACT_VERSION = 18;

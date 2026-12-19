@@ -6900,7 +6900,13 @@ serveur de développement en 1.4.4.)*
   restait hors de l'article (1.11.5, #6). Le `href` se lit contre
   l'adresse de la page (relatif, sans protocole), sur le serveur comme dans
   le repli. Une adresse écrite qui mène à un autre hôte (lien raccourci)
-  reste un lien. Une
+  reste un lien. Une **carte de lien de Ghost** (`figure.kg-bookmark-card`,
+  posée par l'auteur : titre, description et source, tout dans le lien)
+  revient elle aussi, avec son lien et sa vignette (`bookmarkCard`) : les
+  rubriques « Newswire » et « Security Bulletin » de selfh.st arrivaient
+  vides (campagne 1.11.5-r2). Seule cette classe compte : les billets liés
+  d'un thème Ghost (`post-card`), un fil d'Ariane, des étiquettes, une barre
+  de partage, un menu, une vitrine restent des blocs de liens. Une
   **image seule dans un lien d'agrandissement** — le lien mène au fichier de
   l'image, ou se dit visionneuse (`lightbox`, `pswp`, `fancybox`, `zoom`) —
   n'est pas un bloc de liens (`zoomedImage`, REG-244) : l'image d'en-tête

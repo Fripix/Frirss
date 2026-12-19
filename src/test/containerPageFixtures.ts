@@ -14,6 +14,11 @@
  * aucun mot d'origine ne reste. Chacune a été vérifiée : la version d'avant
  * (`10031dd`) y perd le texte visé, la garde le remet.
  *
+ * `containerBookmarkStructureFixture.html` (campagne 1.11.5-r2) est fait de
+ * la même façon, d'un numéro de la lettre hebdomadaire de selfh.st (Ghost),
+ * raccourci (mêmes rubriques, moins de fiches « Software Updates ») : la
+ * version d'avant (`818d1496`) y perd ses cartes de lien, la garde les remet.
+ *
  * Les autres pages sont écrites à la main, d'après les formes réelles citées.
  *
  * Partagées par les tests de la route serveur et ceux du repli navigateur.
@@ -23,6 +28,7 @@
 import relatedCardsStructureHtml from './containerRelatedCardsStructureFixture.html?raw';
 import dossierStructureHtml from './containerDossierStructureFixture.html?raw';
 import ledeStructureHtml from './containerLedeStructureFixture.html?raw';
+import bookmarkStructureHtml from './containerBookmarkStructureFixture.html?raw';
 
 /**
  * Le `<main>` d'un billet du blog de Docker : l'`<article>` (date, rubrique,
@@ -52,6 +58,17 @@ export function dossierPageHtml(): string {
  */
 export function newsLedePageHtml(): string {
   return ledeStructureHtml;
+}
+
+/**
+ * Un numéro de la lettre de selfh.st (Ghost) : des rubriques (« Newswire »,
+ * « Security Bulletin ») faites de cartes de lien que pose l'éditeur
+ * (`figure.kg-bookmark-card` : un lien qui porte titre, description, source
+ * et vignette). Readability les retirait toutes : les rubriques arrivaient
+ * vides (11 et 10 cartes sur deux numéros, campagne 1.11.5-r2).
+ */
+export function bookmarkCardsPageHtml(): string {
+  return bookmarkStructureHtml;
 }
 
 /** Une phrase inventée assez longue pour être suivie (25 caractères au moins). */
