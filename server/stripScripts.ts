@@ -25,6 +25,14 @@
  * les sections CDATA, les déclarations et instructions (`<!…>`, `<?…>`,
  * `</ …>`). Un `<script … />` est fermé aussitôt par l'analyseur : il reste,
  * avec ce qui le suit.
+ *
+ * Un script retiré ne recolle pas ce qui l'entoure (campagne 1.11.5-r2) : la
+ * balise sépare deux morceaux de texte que l'analyseur lit chacun pour soi.
+ * Quand le texte d'avant finit par `<` ou par une entité ouverte (`&am`,
+ * `&#3`), il pourrait s'unir à ce qui suit le script — « 3<<script>…
+ * </script>Bob said… » devenait la balise `<Bob said…>`, et la phrase
+ * disparaissait. Là, et seulement là, un commentaire vide (`SEPARATOR`)
+ * tient la place du script : le texte lu est celui de la page.
  */
 
 /**
@@ -35,6 +43,16 @@
 export const STRIP_MAX_PENDING = 64 * 1024;
 
 const JSON_LD = /ld\+json/i;
+
+/** Ce qui tient la place d'un script retiré quand le texte d'avant pourrait s'unir à la suite. */
+const SEPARATOR = '<!---->';
+/**
+ * Un texte rendu dont la fin s'unirait à la suite : un `<` (début de balise),
+ * ou une entité ouverte (`&` puis lettres, chiffres, `#`). La plus longue
+ * entité nommée fait 32 caractères : `TAIL_MAX` suffit à la voir entière.
+ */
+const JOINS_NEXT = /<$|&[#0-9a-z]*$/i;
+const TAIL_MAX = 40;
 
 /** Éléments dont le contenu est du texte brut pour l'analyseur. */
 const RAW_TEXT = new Set(['script', 'style', 'title', 'textarea', 'xmp']);
@@ -110,7 +128,11 @@ export class ScriptStripper {
   private dropping = false;
   /** Le script en cours est retiré : fin du contenu atteinte, reste sa balise fermante. */
   private closingDropped = false;
+  /** Le script retiré laissera `SEPARATOR` à sa place (le texte d'avant s'unirait à la suite). */
+  private separate = false;
   private pending = '';
+  /** La fin de ce qui est déjà rendu (`TAIL_MAX` caractères au plus). */
+  private tail = '';
   private readonly out: Buffer[] = [];
   keptBytes = 0;
   overflowed = false;
@@ -134,6 +156,7 @@ export class ScriptStripper {
     if (!s) return;
     this.out.push(Buffer.from(s, 'latin1'));
     this.keptBytes += s.length;
+    this.tail = (this.tail + s.slice(-TAIL_MAX)).slice(-TAIL_MAX);
   }
 
   /** Lit `pending` en entier ; garde la balise de script en attente, s'il y en a une. */
@@ -249,6 +272,8 @@ export class ScriptStripper {
             // Fin de la balise fermante du script retiré.
             this.closingDropped = false;
             this.dropping = false;
+            if (this.separate) this.emit(SEPARATOR);
+            this.separate = false;
             from = gt + 1;
           }
           break;
@@ -351,6 +376,8 @@ export class ScriptStripper {
     this.holding = false;
     if (JSON_LD.test(s.slice(tagStart, at))) return from;
     this.dropping = true;
+    // Ce qui précède la balise est déjà rendu (`holding`) : `tail` en est la fin.
+    this.separate = JOINS_NEXT.test(this.tail);
     return at + 1;
   }
 }

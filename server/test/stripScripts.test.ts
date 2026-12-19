@@ -136,6 +136,47 @@ describe('ScriptStripper', () => {
     }
   });
 
+  // Campagne 1.11.5-r2 (#2) : le script retiré ne doit pas coller ce qui
+  // l'entoure. « 3<<script>…</script>Bob said… » : le navigateur lit « 3< »
+  // en texte, puis le script, puis la phrase ; recollés, « <Bob said… »
+  // devenait une balise et la phrase disparaissait. Même chose pour une
+  // entité coupée par un script (`&am<script>…</script>p;`), une fin de
+  // balise (`</b>`) ou un commentaire (`<!--`). Le texte lu, morceau par
+  // morceau ou d'un bloc, est celui de la page.
+  it('keeps the text around a script when the text before it ends with "<" or an open entity', () => {
+    const textOf = (html: string) => {
+      const { document } = parseHTML(`<!doctype html><html><head></head><body>${html}</body></html>`);
+      for (const s of Array.from(document.querySelectorAll('script'))) s.remove();
+      return document.documentElement.textContent;
+    };
+    const pages = [
+      '<p>Ratio was 3<<script>track()</script>Bob said the result surprised everyone in the room.</p>',
+      '<p>a<<SCRIPT >s</script>Z and more words after it.</p>',
+      '<p>x<<script>a</script>!--y-->z PHRASE-A</p>',
+      '<p>3<<script>a</script>/b> PHRASE-A</p>',
+      '<p>Tom &am<script>x</script>p; Jerry PHRASE-A</p>',
+      '<p>Code &#3<script>x</script>8; PHRASE-A</p>',
+      '<p>3<<script>a</script><script>b</script>Bob said PHRASE-A</p>',
+      '<p>3<<script type="application/ld+json">{"a":1}</script>Bob said PHRASE-A</p>',
+    ];
+    for (const page of pages) {
+      expect(textOf(strip(page)), page).toBe(textOf(page));
+      for (let cut = 1; cut < page.length; cut++) {
+        expect(run([enc(page.slice(0, cut)), enc(page.slice(cut))]).finish().toString('latin1'), `${page} @${cut}`).toBe(strip(page));
+      }
+      expect(run([...page].map(enc)).finish().toString('latin1'), page).toBe(strip(page));
+    }
+    expect(textOf(strip(pages[0]))).toContain('Bob said the result surprised everyone in the room.');
+  });
+
+  // Ce qui n'a rien à recoller sort comme avant : rien n'est ajouté.
+  it('adds nothing where the text before a script cannot join what follows it', () => {
+    expect(strip('<p>a</p><script>x</script><p>b</p>')).toBe('<p>a</p><p>b</p>');
+    expect(strip('<p>a < b</p><script>x</script><p>c</p>')).toBe('<p>a < b</p><p>c</p>');
+    expect(strip('<p>Tom &amp; Jerry</p><script>x</script><p>c</p>')).toBe('<p>Tom &amp; Jerry</p><p>c</p>');
+    expect(strip('<p>3<<script>never closed')).toBe('<p>3<');
+  });
+
   // Une balise ouvrante sans fin ferait grossir l'attente, et relire tout
   // ce qui attend à chaque morceau : au-delà d'un seuil, la page est refusée.
   it('gives up on a script tag that never closes', () => {

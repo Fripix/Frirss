@@ -10017,7 +10017,11 @@ qu'elle rend (voir *Extraction du contenu complet*).
   vient. Le téléchargement s'arrête à 10 Mo (`MAX_DOWNLOAD_BYTES`, 413
   au-delà) ; la mémoire, elle, ne garde que le reste. Le tri se fait sur les
   octets, avant le décodage : une page UTF-16 n'y montre aucune balise et reste
-  refusée comme avant. Un `<script` dans un commentaire n'ouvre rien ; une
+  refusée comme avant. Un `<script` dans un commentaire n'ouvre rien ; un
+  script retiré ne recolle pas le texte qui l'entoure : quand celui d'avant
+  finit par `<` ou par une entité ouverte (`&am`), un commentaire vide tient
+  sa place — « 3<<script>…</script>Bob said… » perdait sa phrase, devenue
+  une balise (campagne 1.11.5-r2) ; une
   balise ouvrante sans `>` après 64 Ko (`STRIP_MAX_PENDING`) fait refuser la
   page, plutôt que de relire l'attente à chaque morceau. Mesuré (Mac,
   12.2026) : article iamexpat de 2,13 Mo → 82 Ko gardés, 1 ms de tri, 19 ms
