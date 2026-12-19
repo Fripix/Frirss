@@ -21,6 +21,12 @@ import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { MARK_READ_DELAY_MS } from '../../lib/markReadOnScroll';
 
+// Des parcours entiers (vingt crans de défilement, chacun avec sa seconde de
+// grâce) : 1 à 2 s sur une machine libre, jusqu'à 11 s sous forte charge, au-delà
+// des 5 s par défaut (CI). Un test qui dépasse son délai n'est pas arrêté : il
+// continuait de défiler sous le test suivant et le faisait échouer.
+vi.setConfig({ testTimeout: 60_000 });
+
 /*
  * « Marquer lu au défilement » quand une LIGNE change de hauteur (campagne
  * 1.11.5-r2, anomalie 1). En densité Aperçu, une ligne marquée passe de gras à
@@ -49,7 +55,18 @@ let wide = 0;
 /** Chromium et Firefox ancrent le défilement ; WebKit non : les lignes remontent à l'écran. */
 let anchoring = false;
 const base = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
-const isRead = (id: string) => !!useFeedStore.getState().articles.find((a) => a.id === id)?.read;
+/**
+ * Les articles lus, relevés une fois par liste du store (une liste n'est jamais
+ * modifiée en place). Chercher l'article à chaque ligne de chaque rectangle
+ * rendait chaque image cubique : sur un exécuteur lent, les tests dépassaient
+ * leur délai, et un test abandonné continuait de tourner sous le suivant.
+ */
+let readOf: { list: readonly Article[]; ids: Set<string> } | null = null;
+const isRead = (id: string) => {
+  const list = useFeedStore.getState().articles;
+  if (readOf?.list !== list) readOf = { list, ids: new Set(list.filter((a) => a.read).map((a) => a.id)) };
+  return readOf.ids.has(id);
+};
 const heightOf = (el: Element) => {
   const id = (el as HTMLElement).dataset.articleId!;
   return base() - wide - (isRead(id) ? shrink : 0) + (extra.get(id) ?? 0);
@@ -125,10 +142,30 @@ const applyAnchor = () => {
   if (moved) scroller().scrollTop = Math.max(0, scroller().scrollTop + moved);
 };
 
+/**
+ * La mise en page relevée une fois pour toute une passe des observateurs. Ils
+ * ne touchent ni au DOM ni au store pendant la passe ; recalculer chaque
+ * rectangle depuis `querySelectorAll` rendait chaque image quadratique, et sur
+ * un exécuteur lent (CI) les tests dépassaient leur délai : un test abandonné
+ * continuait alors de tourner sous le suivant et le faisait échouer.
+ * Le défilement est relu à chaque rectangle (l'ancrage le change en passe).
+ */
+let layout: Map<Element, { offset: number; height: number }> | null = null;
+const laidOut = (pass: () => void) => {
+  layout = new Map();
+  let offset = 0;
+  for (const el of document.querySelectorAll('[data-article-id]')) {
+    const height = heightOf(el);
+    layout.set(el, { offset, height });
+    offset += height;
+  }
+  try { pass(); } finally { layout = null; }
+};
+
 /** Une image du navigateur : mutations (micro-tâches), mise en page et ancrage, tailles, intersections. */
 const frame = async () => {
   await act(async () => { await Promise.resolve(); });
-  act(() => { applyAnchor(); reportResizes(); reportIntersections(); });
+  act(() => laidOut(() => { applyAnchor(); reportResizes(); reportIntersections(); }));
   recordAnchor();
 };
 
@@ -173,6 +210,11 @@ beforeEach(() => {
     if (this.hasAttribute('data-article-scroll')) return box(TOP, TOP + VIEW, listWidth);
     if (this.hasAttribute('data-article-id')) {
       if (!this.isConnected) return box(0, 0);
+      const placed = layout?.get(this);
+      if (placed) {
+        const top = TOP + placed.offset - (scroller()?.scrollTop ?? 0);
+        return box(top, top + placed.height, listWidth);
+      }
       let top = TOP - (scroller()?.scrollTop ?? 0);
       for (const el of document.querySelectorAll('[data-article-id]')) { if (el === this) break; top += heightOf(el); }
       return box(top, top + heightOf(this), listWidth);
