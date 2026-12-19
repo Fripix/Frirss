@@ -7636,6 +7636,14 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   (`IDBKeyRange.bound(prefix, prefix + '\uffff')`) : il parcourait toute la
   table, toutes portées confondues, dans une transaction en écriture qui
   retenait les lectures hors ligne (`offlineStore.range.test.ts`).
+  **La suite de la liste affichée est recalée** (`continuationAfterRemoval`,
+  `src/lib/removedFeedContinuation.ts`) : elle désigne le dernier article
+  envoyé, et FreshRSS jette toujours le premier article de la page suivante.
+  Si cet article était au flux retiré, « Charger la suite » sautait le premier
+  non-lu jamais montré (corrigé en 1.11.5, campagne r2, anomalie 16). La
+  borne passe au dernier article resté encore dans la vue (non lu sous Non
+  lus) ; sans lui, la vue se relit depuis le début. Les suites composées (tri
+  par publication, vue des étiquettes) ne sont pas réécrites.
 - **Pas de fermeture au clic sur le fond**, ni pour « Ajouter un flux » ni
   pour « Ajouter un serveur » (`AddServerDialog`, qui la permettait jusqu'en
   1.8.0 et perdait l'adresse, l'identifiant et le mot de passe saisis) :

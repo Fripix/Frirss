@@ -27,6 +27,7 @@ import {
 import { isAllLabelsStream, provideAllLabelsSources } from '../lib/allLabelsStream';
 import { isSavedCategory } from '../lib/savedCategories';
 import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry } from '../lib/entryId';
+import { continuationAfterRemoval } from '../lib/removedFeedContinuation';
 import { articleHaystack, parseQuery, matchesTerms } from '../lib/searchMatch';
 import { previewText } from '../lib/articlePreview';
 import { createWriteSerial } from '../lib/writeSerial';
@@ -3985,6 +3986,19 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         return true;
       }
       const wasOpen = get().selectedFeed?.id === feedId;
+      // La suite pointait peut-être sur un article du flux retiré : FreshRSS
+      // jetterait alors un article jamais montré (`continuationAfterRemoval`).
+      const before = get();
+      const next = wasOpen ? { continuation: before.continuation } : continuationAfterRemoval({
+        continuation: before.continuation,
+        kept: before.articles.filter((a) => a.sourceId !== feedId),
+        removed: before.articles.filter((a) => a.sourceId === feedId),
+        ascending: viewOrder(before.selectedFeed) === 'oldest',
+        inStream: (a) => (before.filter === 'unread' ? !a.read
+          : before.filter === 'readlater' ? !!a.labels?.includes(READ_LATER_LABEL)
+          : before.filter === 'starred' && !before.selectedFeed ? a.starred
+          : true),
+      });
       useUiStore.getState().setViewRandom(useAuthStore.getState().activeServerId, feedId, false);
       // Le flux part de partout, pas seulement de la barre latérale : ses
       // articles restaient affichés sous « Tous les flux », avec son compteur,
@@ -3998,6 +4012,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           randomView: wasOpen ? !state.searchQuery && canRandomView(state.filter) && opensRandom(null) : state.randomView,
           selectedArticle: state.selectedArticle?.sourceId === feedId ? null : state.selectedArticle,
           articles: state.articles.filter((a) => a.sourceId !== feedId),
+          ...('continuation' in next && !state.searchQuery && !state.randomView ? { continuation: next.continuation } : {}),
           unreadCounts,
         };
       });
@@ -4006,7 +4021,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Les listes gardées pour le hors ligne aussi : sans quoi l'accueil,
       // rechargé hors ligne, réaffichait les articles du flux retiré.
       listsWithoutSource(`${scope}|`, feedId).catch(() => {});
-      if (wasOpen) void get().loadArticles();
+      if (wasOpen || ('reload' in next && !get().searchQuery && !get().randomView)) void get().loadArticles();
       return true;
     } catch {
       return false;
