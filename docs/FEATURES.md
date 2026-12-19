@@ -7647,8 +7647,13 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   Si cet article était au flux retiré, « Charger la suite » sautait le premier
   non-lu jamais montré (corrigé en 1.11.5, campagne r2, anomalie 16). La
   borne passe au dernier article resté encore dans la vue (non lu sous Non
-  lus) ; sans lui, la vue se relit depuis le début. Les suites composées (tri
-  par publication, vue des étiquettes) ne sont pas réécrites.
+  lus) ; sans lui, la vue se relit depuis le début. ⚠️ **Limite connue** : les
+  suites composées (tri par publication, vue des étiquettes) ne sont pas
+  réécrites. Leur borne est un article gardé en réserve, jamais affiché (tri
+  par publication), ou la suite propre à chaque étiquette : si elle
+  appartenait au flux retiré, « Charger la suite » peut encore sauter un
+  non-lu après un désabonnement fait depuis une vue qui contenait le flux.
+  L'article revient au rechargement de la vue.
 - **Pas de fermeture au clic sur le fond**, ni pour « Ajouter un flux » ni
   pour « Ajouter un serveur » (`AddServerDialog`, qui la permettait jusqu'en
   1.8.0 et perdait l'adresse, l'identifiant et le mot de passe saisis) :
