@@ -54,6 +54,11 @@ let listWidth = 300;
 let wide = 0;
 /** Chromium et Firefox ancrent le défilement ; WebKit non : les lignes remontent à l'écran. */
 let anchoring = false;
+/**
+ * L'IntersectionObserver du navigateur compte une ligne posée pile sur un bord
+ * comme visible (« edge-adjacent »). Faux : le simulateur strict d'avant.
+ */
+let edges = false;
 const base = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
 /**
  * Les articles lus, relevés une fois par liste du store (une liste n'est jamais
@@ -93,7 +98,7 @@ const reportIntersections = () => {
     const entries: IntersectionObserverEntry[] = [];
     for (const [target, prev] of o.last) {
       const r = target.getBoundingClientRect();
-      const now = target.isConnected && r.bottom > TOP && r.top < TOP + VIEW;
+      const now = target.isConnected && (edges ? r.bottom >= TOP && r.top <= TOP + VIEW : r.bottom > TOP && r.top < TOP + VIEW);
       if (prev === now) continue;
       o.last.set(target, now);
       entries.push({ target, isIntersecting: now, boundingClientRect: r, rootBounds: box(TOP, TOP + VIEW) } as unknown as IntersectionObserverEntry);
@@ -200,6 +205,7 @@ beforeEach(() => {
   listWidth = 300;
   wide = 0;
   anchoring = false;
+  edges = false;
   anchor = null;
   vi.stubGlobal('IntersectionObserver', FaithfulIO);
   vi.stubGlobal('ResizeObserver', FaithfulRO);
@@ -652,3 +658,110 @@ describe('Revenir à l’autre ordre ou tri : la liste rouvre sur l’article qu
     expect(scroller().scrollTop).toBe(600);
   });
 });
+
+/*
+ * Cycle 4 de 1.11.5-r2, N2 (WebKit 1440×900) : une ligne qui entrait d'un
+ * demi-pixel par le bas se retrouvait pile sur le bord quand une ligne au-dessus
+ * changeait de hauteur. L'observateur la tient encore pour visible (bord inclus)
+ * et ne la rapporte plus ; la relecture des repères la jugeait sous l'écran et
+ * l'oubliait : elle n'était plus jamais marquée.
+ */
+describe('Marquer lu au défilement — une ligne posée pile sur un bord (observateur bord inclus, N2)', () => {
+  /** La dernière ligne de l'écran. */
+  const bottomRow = () => [...document.querySelectorAll<HTMLElement>('[data-article-id]')]
+    .find((el) => { const r = el.getBoundingClientRect(); return r.top < TOP + VIEW && r.bottom > TOP + VIEW; })!;
+
+  it('la ligne du bas, à 1 px dans la liste, passe pile sur le bord quand une ligne au-dessus grandit : défiler la marque', async () => {
+    edges = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(301); // a11 : 1 px dans la liste (haut 899, bas de la liste 900)
+    const edge = bottomRow().dataset.articleId!;
+    expect(edge).toBe('a11');
+    // Une image se charge dans a6, à l'écran : +1 px, a11 tombe pile sur le bord.
+    extra.set('a6', 1);
+    await settle();
+    expect(document.querySelector(`[data-article-id="${edge}"]`)!.getBoundingClientRect().top).toBe(TOP + VIEW);
+    await scrollDown(1601);
+    // Les crans de 100 px posent chaque fois une ligne pile sur le bord du haut : sans
+    // mouvement, l'observateur ne la rapporte pas encore. Un dernier demi-cran.
+    await scrollTo(1650);
+    expect(above()).toContain(edge);
+    expect(missed()).toEqual([]);
+  });
+
+  it('…une ligne lue qui raccourcit (WebKit, sans ancrage), défilement entier : rien d’oublié, rien de trop', async () => {
+    edges = true;
+    shrink = 20;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(2000, 53);
+    expect(above().length).toBeGreaterThan(15);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  }, 30_000);
+
+  it('…avec l’ancrage du défilement (Chromium, Firefox) : pareil', async () => {
+    edges = true;
+    shrink = 20;
+    anchoring = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(2000);
+    expect(missed()).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+
+  it('remonter jusqu’à poser une ligne pile sur le bord du bas, puis plus haut : rien n’est marqué', async () => {
+    edges = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1000);
+    marked.mockClear();
+    for (const y of [900, 800, 700, 601, 600, 500, 300, 0]) await scrollTo(y);
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('une ligne poussée pile sur le bord du haut par une ligne qui raccourcit, liste immobile : pas marquée', async () => {
+    edges = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(1000);
+    await settle(); // la liste est immobile, a10 tout en haut
+    marked.mockClear();
+    // a5 (au-dessus) perd sa vignette : tout remonte de 100 px, le bas de a10 tombe pile sur le haut de la liste.
+    extra.set('a5', -100);
+    await settle();
+    expect(document.querySelector('[data-article-id="a10"]')!.getBoundingClientRect().bottom).toBe(TOP);
+    // a9, posée sur le bord par le dernier cran, a bien été dépassée : elle peut l'être.
+    expect(markedIds().filter((id) => id !== 'a9')).toEqual([]);
+  });
+
+  it('une ligne poussée sous le bord du bas (2 px) puis ramenée par le défilement : marquée une fois dépassée', async () => {
+    edges = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(301); // a11 : 1 px dans la liste
+    extra.set('a6', 2); // a11 passe 1 px sous le bord : l'observateur la rapporte sortie
+    await settle();
+    await scrollDown(1700);
+    expect(above()).toContain('a11');
+    expect(missed()).toEqual([]);
+  });
+
+  it('changer d’ordre, la liste arrivant au rendu suivant, une ligne sur le bord : rien n’est marqué', async () => {
+    edges = true;
+    render(<ArticleList />);
+    await settle();
+    await scrollTo(300); // a11 pile sur le bord du bas, a2 pile sur le bord du haut
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'oldest' });
+      useFeedStore.setState({ articles: rows('a', 40).reverse() });
+    });
+    await settle();
+    await act(async () => { useUiStore.setState({ articleOrder: 'newest' }); useFeedStore.setState({ articles: rows('a', 40) }); });
+    await settle();
+    expect(markedIds().filter((id) => !['a0', 'a1'].includes(id))).toEqual([]);
+  });
+});
+

@@ -109,8 +109,8 @@ export function scrolledPast(seen: SeenAt | undefined, scrollTop: number): boole
  * Les lignes ont bougé sans défilement : que retenir d'une ligne qui était à
  * l'écran ?
  *
- * - Encore à l'écran : vue à sa nouvelle place. Le défilement à venir la fera
- *   sortir depuis là.
+ * - Encore à l'écran (ou posée pile sur son bord du bas) : vue à sa nouvelle
+ *   place. Le défilement à venir la fera sortir depuis là.
  * - Sortie par le haut, et le défilement l'explique : gardée, son rapport arrive.
  * - Poussée au-dessus par une LIGNE qui a changé de hauteur (`rowsMoved`) : une
  *   ligne marquée au-dessus passe en graisse normale et perd une ligne de titre,
@@ -131,7 +131,11 @@ export function seenAfterMove(o: {
 }): SeenAt | undefined {
   const { prev, rect, rootRect, scrollTop } = o;
   const height = rect.bottom - rect.top;
-  if (height > 0 && rect.bottom > rootRect.top && rect.top < rootRect.bottom) return seenAt(rect, rootRect, scrollTop);
+  // Le bord du bas compte, comme pour l'IntersectionObserver : une ligne posée
+  // pile dessus reste « visible » pour lui, qui ne la rapportera plus avant
+  // qu'elle sorte par le haut. L'oublier ici, c'était ne jamais la marquer
+  // (WebKit, cycle 4 de 1.11.5-r2, N2).
+  if (height > 0 && rect.bottom > rootRect.top && rect.top <= rootRect.bottom) return seenAt(rect, rootRect, scrollTop);
   if (!prev || !leftThroughTop({ rect, rootRect, attached: true })) return undefined;
   if (scrolledPast(prev, scrollTop)) return prev;
   if (!o.rowsMoved) return undefined;

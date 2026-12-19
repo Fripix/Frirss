@@ -205,3 +205,35 @@ describe('seenAfterMove — les lignes ont bougé sans défilement (campagne 1.1
     expect(seenAfterMove({ prev, rect: { top: 0, bottom: 0 }, rootRect: { top: 0, bottom: 0 }, scrollTop: 1000, rowsMoved: true })).toBeUndefined();
   });
 });
+
+describe('seenAfterMove — une ligne posée pile sur un bord (cycle 4 de 1.11.5-r2, N2)', () => {
+  const root = { top: 100, bottom: 900 };
+  const prev = { scrollTop: 1000, bottom: 799.5 }; // entrée d'un demi-pixel par le bas
+
+  it('pile sur le bord du bas (l’observateur la tient pour visible) : vue à sa nouvelle place', () => {
+    for (const rowsMoved of [false, true]) {
+      expect(seenAfterMove({ prev, rect: { top: 900, bottom: 1043.5 }, rootRect: root, scrollTop: 983, rowsMoved })).toEqual({ scrollTop: 983, bottom: 943.5 });
+    }
+  });
+
+  it('…et il faudra la défiler entière, plus toute la liste, pour la dépasser', () => {
+    const next = seenAfterMove({ prev, rect: { top: 900, bottom: 1043.5 }, rootRect: root, scrollTop: 983, rowsMoved: true });
+    expect(scrolledPast(next, 983 + 900)).toBe(false);
+    expect(scrolledPast(next, 983 + 943.5)).toBe(true);
+  });
+
+  it('un demi-pixel sous le bord du bas : oubliée, comme avant (l’observateur la rapportera sortie)', () => {
+    expect(seenAfterMove({ prev, rect: { top: 900.5, bottom: 1044 }, rootRect: root, scrollTop: 983, rowsMoved: true })).toBeUndefined();
+  });
+
+  it('pile sur le bord du haut : pas « à l’écran » — sortie par le haut, le défilement doit l’expliquer', () => {
+    const top = { scrollTop: 1000, bottom: 100 };
+    expect(seenAfterMove({ prev: top, rect: { top: 0, bottom: 100 }, rootRect: root, scrollTop: 1000, rowsMoved: true })).toBeUndefined();
+    expect(seenAfterMove({ prev: top, rect: { top: 0, bottom: 100 }, rootRect: root, scrollTop: 1100, rowsMoved: true })).toEqual(top);
+  });
+
+  it('sans hauteur sur le bord du bas (ligne démontée, liste cachée) : rien à retenir', () => {
+    expect(seenAfterMove({ prev, rect: { top: 900, bottom: 900 }, rootRect: root, scrollTop: 983, rowsMoved: true })).toBeUndefined();
+    expect(seenAfterMove({ prev, rect: { top: 0, bottom: 0 }, rootRect: { top: 0, bottom: 0 }, scrollTop: 983, rowsMoved: true })).toBeUndefined();
+  });
+});
