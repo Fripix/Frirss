@@ -726,6 +726,7 @@
     "backToLogin": "Aanmelden",
     "registrationDisabled": "Registraties zijn uitgeschakeld.",
     "errorLogin": "Onjuiste inloggegevens.",
+    "errorDisabled": "Dit account is uitgeschakeld. Neem contact op met de beheerder.",
     "errorRegister": "Fout bij het aanmaken van het account.",
     "errorUsernameShort": "De gebruikersnaam moet minstens 3 tekens lang zijn.",
     "errorRegistrationClosed": "Registreren is gesloten op deze instantie.",

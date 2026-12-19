@@ -193,6 +193,10 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
     linkRequired: oidcError === 'link_required',
   });
 
+  const errorLine = error
+    ? <p className="login-error text-xs text-center rounded-lg py-2 px-3">{error}</p>
+    : null;
+
   return (
     <LoginShell>
       <div className="w-full max-w-sm">
@@ -390,9 +394,7 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
             />
           )}
 
-          {error && (
-            <p className="login-error text-xs text-center rounded-lg py-2 px-3">{error}</p>
-          )}
+          {errorLine}
 
           <button
             type="submit"
@@ -406,6 +408,10 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
           </button>
           </>
           )}
+
+          {/* Sans formulaire local, le message d'échec (retour SSO refusé, session
+              fermée) n'a plus de place dans le formulaire : il se met ici. */}
+          {hideLocal && errorLine}
 
           {/* SSO / OIDC */}
           {oidc?.enabled && (

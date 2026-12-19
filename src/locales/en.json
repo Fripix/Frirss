@@ -726,6 +726,7 @@
     "backToLogin": "Log in",
     "registrationDisabled": "Registration is disabled.",
     "errorLogin": "Invalid credentials.",
+    "errorDisabled": "This account is disabled. Contact the administrator.",
     "errorRegister": "Error creating account.",
     "errorUsernameShort": "The username must be at least 3 characters long.",
     "errorRegistrationClosed": "Registration is closed on this instance.",

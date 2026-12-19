@@ -726,6 +726,7 @@
     "backToLogin": "Accedi",
     "registrationDisabled": "Le registrazioni sono disattivate.",
     "errorLogin": "Credenziali errate.",
+    "errorDisabled": "Questo account è disattivato. Contatta l’amministratore.",
     "errorRegister": "Errore durante la creazione dell'account.",
     "errorUsernameShort": "Il nome utente deve contenere almeno 3 caratteri.",
     "errorRegistrationClosed": "Le registrazioni sono chiuse su questa istanza.",

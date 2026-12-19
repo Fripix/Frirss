@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { loginErrorKey, registerErrorKey, REGISTER_ERROR_MESSAGES, serverConnectErrorKey, isBackendAuthFailure, BLOCKED_TARGET_MARKER, UNRESOLVED_TARGET_MARKER, BACKEND_AUTH_MARKERS } from './loginErrors';
+import { LOGIN_DISABLED_MESSAGE, loginErrorKey, registerErrorKey, REGISTER_ERROR_MESSAGES, serverConnectErrorKey, isBackendAuthFailure, BLOCKED_TARGET_MARKER, UNRESOLVED_TARGET_MARKER, BACKEND_AUTH_MARKERS } from './loginErrors';
 
 const httpError = (status: number) => ({ response: { status } });
 
@@ -12,6 +12,31 @@ describe('loginErrorKey', () => {
 
   it('traite un compte désactivé (403) comme un refus d’identifiants', () => {
     expect(loginErrorKey(httpError(403))).toBe('login.errorLogin');
+  });
+
+  // Le serveur ne dit « compte désactivé » qu'après le BON mot de passe
+  // (`server/routes/auth.ts`) : le dire ici n'apprend rien à qui devine.
+  it('un compte désactivé (403 « Account disabled ») le dit, au lieu d’accuser le mot de passe', () => {
+    const err = { response: { status: 403, data: { error: LOGIN_DISABLED_MESSAGE } } };
+    expect(loginErrorKey(err)).toBe('login.errorDisabled');
+  });
+
+  it('le serveur envoie toujours ce texte pour un compte désactivé', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'server/routes/auth.ts'), 'utf8');
+    expect(src).toContain(`res.status(403).json({ error: '${LOGIN_DISABLED_MESSAGE}' })`);
+  });
+
+  it('un 403 sans ce texte reste un refus d’identifiants', () => {
+    expect(loginErrorKey({ response: { status: 403, data: '<html>Forbidden</html>' } })).toBe('login.errorLogin');
+    expect(loginErrorKey({ response: { status: 403, data: { error: 'Registration is disabled' } } })).toBe('login.errorLogin');
+  });
+
+  it('un 401 garde « identifiants incorrects », même avec un corps étranger', () => {
+    expect(loginErrorKey({ response: { status: 401, data: { error: LOGIN_DISABLED_MESSAGE } } })).toBe('login.errorLogin');
+  });
+
+  it('reconnaît le texte quand le corps est resté une chaîne', () => {
+    expect(loginErrorKey({ response: { status: 403, data: '{"error":"Account disabled"}' } })).toBe('login.errorDisabled');
   });
 
   it('distingue la limitation de cadence', () => {
@@ -31,7 +56,7 @@ describe('loginErrorKey', () => {
   it('rend des clés qui existent réellement dans les traductions', () => {
     const fr = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/locales/fr.json'), 'utf8'));
     const resolves = (key: string) => key.split('.').reduce<unknown>((d, p) => (d as Record<string, unknown>)?.[p], fr);
-    for (const k of ['login.errorLogin', 'login.errorTooMany', 'login.errorUnavailable']) {
+    for (const k of ['login.errorLogin', 'login.errorDisabled', 'login.errorTooMany', 'login.errorUnavailable']) {
       expect(typeof resolves(k), k).toBe('string');
     }
   });

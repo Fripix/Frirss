@@ -726,6 +726,7 @@
     "backToLogin": "Iniciar sessão",
     "registrationDisabled": "Os registos estão desativados.",
     "errorLogin": "Credenciais incorretas.",
+    "errorDisabled": "Esta conta está desativada. Contacte o administrador.",
     "errorRegister": "Erro ao criar a conta.",
     "errorUsernameShort": "O nome de utilizador deve ter pelo menos 3 caracteres.",
     "errorRegistrationClosed": "O registo está fechado nesta instância.",

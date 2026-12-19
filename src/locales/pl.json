@@ -756,6 +756,7 @@
     "backToLogin": "Zaloguj się",
     "registrationDisabled": "Rejestracje są wyłączone.",
     "errorLogin": "Nieprawidłowe dane logowania.",
+    "errorDisabled": "To konto jest wyłączone. Skontaktuj się z administratorem.",
     "errorRegister": "Błąd podczas tworzenia konta.",
     "errorUsernameShort": "Nazwa użytkownika musi mieć co najmniej 3 znaki.",
     "errorRegistrationClosed": "Rejestracja na tej instancji jest zamknięta.",

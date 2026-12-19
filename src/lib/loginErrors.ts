@@ -1,3 +1,6 @@
+/** Texte du 403 de `POST /api/auth/login` pour un compte désactivé. */
+export const LOGIN_DISABLED_MESSAGE = 'Account disabled';
+
 /**
  * Clé i18n décrivant un échec de connexion.
  *
@@ -9,7 +12,11 @@
  * Seul un 401 dit réellement « ces identifiants ne conviennent pas ».
  */
 export function loginErrorKey(err: unknown): string {
-  const status = (err as { response?: { status?: number } })?.response?.status;
+  const res = (err as { response?: { status?: number; data?: unknown } })?.response;
+  const status = res?.status;
+  // Le serveur ne l'émet qu'après le bon mot de passe : accuser « identifiants
+  // incorrects » renvoyait retaper un mot de passe juste.
+  if (status === 403 && bodyText(res?.data).includes(LOGIN_DISABLED_MESSAGE)) return 'login.errorDisabled';
   if (status === 401 || status === 403) return 'login.errorLogin';
   if (status === 429) return 'login.errorTooMany';
   return 'login.errorUnavailable';

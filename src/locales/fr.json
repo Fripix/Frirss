@@ -726,6 +726,7 @@
     "backToLogin": "Se connecter",
     "registrationDisabled": "Les inscriptions sont désactivées.",
     "errorLogin": "Identifiants incorrects.",
+    "errorDisabled": "Ce compte est désactivé. Contactez l’administrateur.",
     "errorRegister": "Erreur lors de la création du compte.",
     "errorUsernameShort": "Le nom d’utilisateur doit contenir au moins 3 caractères.",
     "errorRegistrationClosed": "Les inscriptions sont fermées sur cette instance.",

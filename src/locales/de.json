@@ -726,6 +726,7 @@
     "backToLogin": "Anmelden",
     "registrationDisabled": "Registrierungen sind deaktiviert.",
     "errorLogin": "Ungültige Anmeldedaten.",
+    "errorDisabled": "Dieses Konto ist deaktiviert. Wende dich an den Administrator.",
     "errorRegister": "Fehler beim Erstellen des Kontos.",
     "errorUsernameShort": "Der Benutzername muss mindestens 3 Zeichen lang sein.",
     "errorRegistrationClosed": "Die Registrierung ist auf dieser Instanz geschlossen.",

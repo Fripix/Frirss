@@ -726,6 +726,7 @@
     "backToLogin": "登录",
     "registrationDisabled": "注册已关闭。",
     "errorLogin": "用户名或密码错误。",
+    "errorDisabled": "此账户已被停用，请联系管理员。",
     "errorRegister": "创建账户失败。",
     "errorUsernameShort": "用户名至少需要 3 个字符。",
     "errorRegistrationClosed": "此实例已关闭注册。",
