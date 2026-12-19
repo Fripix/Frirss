@@ -75,12 +75,40 @@ la release publiée.
 - **Changer l'ordre ouvre la liste en haut** : passer de « Récents d'abord » à
   « Anciens d'abord » (ou changer « Trier par ») gardait la position de
   défilement de l'autre ordre, et les premiers articles restaient cachés.
-  Chaque ordre garde maintenant sa propre position.
+  Chaque ordre garde maintenant sa propre position, et revenir à l'ordre
+  précédent reprend sur l'article qui était en haut de l'écran.
 
 - **Article complet** : la BD de xkcd revient (elle était remplacée par
   l'habillage du site), le blog de Docker ne perd plus une phrase, les
   vidéos `<lite-youtube>` (blog de Simon Willison) s'affichent, et la photo
-  d'en-tête d'IamExpat n'est plus un cadre vide.
+  d'en-tête d'IamExpat n'est plus un cadre vide. Les cartes de lien des
+  lettres Ghost reviennent (rubriques « Newswire » et « Security Bulletin » de
+  selfh.st), et TechCrunch, qui refusait la demande, s'ouvre de nouveau : FriRSS
+  se présente maintenant sous son nom quand il lit une page.
+
+- **L'article complet reste disponible pour chacun** : un seul compte qui
+  ouvrait beaucoup d'articles complets à la fois pouvait occuper toute la file
+  d'analyse du serveur, et les autres comptes recevaient « occupé ». Un compte
+  garde maintenant au plus quatre des cinq places.
+
+- **Plusieurs serveurs FreshRSS** : après un changement de serveur, « Tous les
+  flux » s'ouvrait à la position de défilement de l'autre serveur. Chaque
+  serveur garde la sienne.
+
+- **« Charger la suite » après un désabonnement** : se désabonner d'un flux
+  depuis « Tous les flux » faisait sauter le premier article non lu de la page
+  suivante.
+
+- **Connexion** : en mode « SSO seul », l'écran ne disait rien quand le SSO
+  échouait ou que la session avait été fermée. Un compte désactivé lisait
+  « Identifiants incorrects » ; il lit maintenant que son compte est désactivé
+  (seulement après le bon mot de passe). Dix langues.
+
+- **Administration › Utilisateurs** : un nom très long sans espace sortait de
+  sa carte et de l'écran.
+
+- **Clavier** : annuler la suppression d'une catégorie rend le focus au bouton
+  « Supprimer ».
 
 - **Traductions par l'IA** : le texte traduit ne peut plus changer
   l'apparence de l'application (barre latérale cachée) ni y ajouter des champs
