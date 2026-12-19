@@ -42,4 +42,30 @@ describe('Préférences › Flux › Catégories — supprimer', () => {
     expect(useUiStore.getState().toasts.map((x) => x.message)).toContain('preferences.categories.failed');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  // Les boutons de la ligne étaient masqués pendant la confirmation : le
+  // déclencheur n'existait plus quand la boîte rendait le focus (T2O-3).
+  it.each([['Annuler', 'cancel'], ['Échap', 'escape']])('%s : le focus revient sur le bouton qui a ouvert la boîte', async (_n, how) => {
+    render(<CategoryList />);
+    const trigger = screen.getByRole('button', { name: 'preferences.categories.delete : Tech' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await act(async () => {
+      if (how === 'cancel') fireEvent.click(within(dialog).getByRole('button', { name: 'dialog.cancel' }));
+      else fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'preferences.categories.delete : Tech' }));
+  });
+
+  it('la ligne garde ses boutons Renommer et Supprimer pendant la boîte, et le renommage les masque encore', () => {
+    render(<CategoryList />);
+    fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.delete : Tech' }));
+    expect(screen.queryByRole('button', { name: 'preferences.categories.rename : Tech' })).not.toBeNull();
+    cleanup();
+    render(<CategoryList />);
+    fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.rename : Tech' }));
+    expect(screen.queryByRole('button', { name: 'preferences.categories.delete : Tech' })).toBeNull();
+  });
 });

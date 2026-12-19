@@ -192,7 +192,9 @@ function CategoryRow({
           </span>
         </button>
 
-        {!readOnly && !renaming && !confirming && (
+        {/* Les boutons restent pendant la confirmation : la boîte rend le focus
+            à celui qui l'a ouverte, qui doit donc exister encore. */}
+        {!readOnly && !renaming && (
           <>
             <button
               onClick={onStartRename}

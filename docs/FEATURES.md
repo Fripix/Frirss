@@ -7546,6 +7546,9 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   la vue sous son nouveau nom et la recharge (filtre et article ouvert
   gardés) ; la supprimer ramène à l'accueil, au même filtre. La vue restait
   sur l'ancien identifiant : une liste vide. Même règle pour les étiquettes.
+- **Le focus revient au bouton « Supprimer »** : les boutons de la ligne
+  restent pendant la boîte de confirmation, donc Échap ou Annuler rend le
+  focus à celui qui l'a ouverte (il tombait sur `<body>`).
 - **Supprimer une catégorie ne supprime aucun flux** : ils se retrouvent sans
   catégorie. La confirmation le dit **avant**, avec le nombre de flux
   concernés — c'est la question que pose toute suppression de catégorie, et y
