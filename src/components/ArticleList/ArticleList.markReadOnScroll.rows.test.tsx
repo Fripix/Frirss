@@ -368,3 +368,158 @@ describe('Marquer lu au défilement — une ligne change de hauteur sans défile
     expect(marked).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * Campagne 1.11.5-r2, anomalie 8 : revenir à l'autre ordre ou tri rendait la
+ * position en pixels sur la liste relue, qui n'a plus les lignes lues du haut
+ * (Non lus) : les non-lus qu'on avait sous les yeux passaient au-dessus.
+ */
+describe('Revenir à l’autre ordre ou tri : la liste rouvre sur l’article qu’on avait en haut (anomalie 8)', () => {
+  /** Les articles lus en défilant, relevés avant de changer d'ordre. */
+  let readIds = new Set<string>();
+  const noteRead = () => { readIds = new Set(useFeedStore.getState().articles.filter((a) => a.read).map((a) => a.id)); };
+  /** Non lus relue : les lignes lues ne reviennent pas. */
+  const unread = (list: Article[]) => list.filter((a) => !readIds.has(a.id));
+  /** L'article tout en haut de la liste. */
+  const topRow = () => [...document.querySelectorAll<HTMLElement>('[data-article-id]')]
+    .find((el) => el.getBoundingClientRect().bottom > TOP)?.dataset.articleId;
+  /** Préférences → Ordre : l'ordre change, la liste de cet ordre arrive au rendu suivant. */
+  const order = async (o: 'newest' | 'oldest', list: () => Article[]) => {
+    await act(async () => {
+      useUiStore.setState({ articleOrder: o });
+      useFeedStore.setState({ revalidating: true });
+    });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: list(), revalidating: false }); });
+    await settle();
+  };
+  const newest = () => unread(rows('a', 40));
+  const oldest = () => unread(rows('a', 40)).reverse();
+
+  it('ordre : Récents → Anciens → Récents, l’article du haut est celui qu’on avait laissé', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600); // a0…a5 dépassées et lues, a6 en haut
+    noteRead();
+    expect(topRow()).toBe('a6');
+    const before = markedIds().length;
+    await order('oldest', oldest);
+    await order('newest', newest);
+    expect(topRow()).toBe('a6');
+    expect(above().filter((id) => !isRead(id))).toEqual([]);
+    expect(markedIds().length).toBe(before); // rien de marqué par les allers-retours
+  });
+
+  it('tri : Réception → Publication → Réception (liste gardée peinte d’abord, puis relue)', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    const kept = useFeedStore.getState().articles;
+    const before = markedIds().length;
+    await act(async () => {
+      useUiStore.setState({ articleSort: 'published' });
+      useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: rows('p', 40), loading: false, revalidating: false }); });
+    await settle();
+    // Retour : la liste gardée (avec ses lignes lues) se peint, puis la relue arrive.
+    await act(async () => {
+      useUiStore.setState({ articleSort: 'received' });
+      useFeedStore.setState({ articles: kept, loading: false, revalidating: true });
+    });
+    await settle();
+    expect(topRow()).toBe('a6');
+    await act(async () => { useFeedStore.setState({ articles: newest(), revalidating: false }); });
+    await settle();
+    expect(topRow()).toBe('a6');
+    expect(markedIds().length).toBe(before);
+  });
+
+  it('de nouveaux articles arrivés en tête : l’article reste en haut, et rien n’est marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    const before = markedIds().length;
+    await order('oldest', oldest);
+    await order('newest', () => [...rows('n', 5), ...newest()]);
+    expect(topRow()).toBe('a6');
+    expect(markedIds().length).toBe(before);
+    // Et défiler ensuite marque ce qui est dépassé.
+    const at = scroller().scrollTop;
+    await scrollDown(at + 300);
+    expect(markedIds()).toEqual(expect.arrayContaining(['a6', 'a7', 'a8']));
+    expect(markedIds()).not.toContain('n0');
+  });
+
+  it('le saut vers l’article du haut n’est pas un défilement : rien de ce qu’il fait passer au-dessus n’est marqué', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    const kept = useFeedStore.getState().articles;
+    const before = markedIds().length;
+    await act(async () => {
+      useUiStore.setState({ articleSort: 'published' });
+      useFeedStore.setState({ articles: rows('p', 40), revalidating: false });
+    });
+    await settle();
+    await act(async () => {
+      useUiStore.setState({ articleSort: 'received' });
+      useFeedStore.setState({ articles: kept, revalidating: true });
+    });
+    await settle(); // a6…a13 à l'écran, vues
+    // La relue place dix nouveaux et a10…a13 avant a6 : la liste saute de 800 px vers le bas.
+    const fresh = newest();
+    const moved = fresh.filter((a) => ['a10', 'a11', 'a12', 'a13'].includes(a.id));
+    await act(async () => {
+      useFeedStore.setState({ articles: [...rows('n', 10), ...moved, ...fresh.filter((a) => !moved.includes(a))], revalidating: false });
+    });
+    await settle();
+    expect(topRow()).toBe('a6');
+    expect(above()).toContain('a10');
+    expect(markedIds().length).toBe(before);
+  });
+
+  it('défiler pendant la relecture : la liste reste où on l’a mise', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    await order('oldest', oldest);
+    await act(async () => {
+      useUiStore.setState({ articleOrder: 'newest' });
+      useFeedStore.setState({ revalidating: true });
+    });
+    await settle();
+    await scrollTo(900); // le lecteur défile avant l'arrivée
+    await act(async () => { useFeedStore.setState({ articles: newest(), revalidating: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(900);
+  });
+
+  it('l’article du haut n’est plus dans la liste relue : la position en pixels, comme avant', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    await order('oldest', oldest);
+    await order('newest', () => newest().filter((a) => a.id !== 'a6'));
+    expect(scroller().scrollTop).toBe(600);
+  });
+
+  it('sans relecture (même liste) : la position est rendue telle quelle', async () => {
+    render(<ArticleList />);
+    await settle();
+    await scrollDown(600);
+    noteRead();
+    const kept = useFeedStore.getState().articles;
+    await act(async () => { useUiStore.setState({ articleOrder: 'oldest' }); useFeedStore.setState({ articles: [...kept].reverse() }); });
+    await settle();
+    await act(async () => { useUiStore.setState({ articleOrder: 'newest' }); useFeedStore.setState({ articles: kept }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(600);
+  });
+});

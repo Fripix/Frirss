@@ -49,6 +49,23 @@ export function listAnchor(rows: readonly { id: string; top: number; bottom: num
 }
 
 /**
+ * L'index du premier article encore visible en haut (le même que `listAnchor`),
+ * sans lire toutes les lignes : relevé à chaque défilement, il ne lit que
+ * quelques rectangles. Les bas sont dans l'ordre du DOM, donc croissants
+ * (une rangée de grille partage le sien). `-1` si rien n'est visible.
+ */
+export function firstVisibleIndex(count: number, bottomOf: (i: number) => number, viewTop: number): number {
+  let lo = 0;
+  let hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (bottomOf(mid) > viewTop) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo < count ? lo : -1;
+}
+
+/**
  * Le `scrollTop` qui remet l'article d'ancrage à son décalage d'avant. Passer
  * de la liste à la grille gardait le décalage en pixels : une grille est bien
  * plus courte qu'une liste, et l'article 47 devenait le 80 (Idée, 1.9.0).

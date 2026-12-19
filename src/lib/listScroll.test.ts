@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey } from './listScroll';
+import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey, firstVisibleIndex } from './listScroll';
 
 describe('revealScrollTop — la ligne choisie au clavier devient visible (L-15)', () => {
   const view = { scrollTop: 1000, viewTop: 0, viewBottom: 800 };
@@ -89,5 +89,36 @@ describe('listViewKey — la position de défilement appartient à la liste affi
 
   it('la même liste revient sous la même clé', () => {
     expect(listViewKey({ ...base })).toBe(listViewKey(base));
+  });
+});
+
+describe('firstVisibleIndex — l’article du haut, relevé à chaque défilement (campagne 1.11.5-r2, anomalie 8)', () => {
+  const bottoms = [-150, -50, 50, 150, 250];
+  const at = (list: number[]) => (i: number) => list[i];
+
+  it('le premier dont le bas dépasse le haut de la liste, comme `listAnchor`', () => {
+    expect(firstVisibleIndex(bottoms.length, at(bottoms), 0)).toBe(2);
+    expect(firstVisibleIndex(bottoms.length, at(bottoms), -1000)).toBe(0);
+  });
+
+  it('un bas pile sur le haut de la liste : déjà passé', () => {
+    expect(firstVisibleIndex(bottoms.length, at(bottoms), 50)).toBe(3);
+  });
+
+  it('rien de visible, ou liste vide : -1', () => {
+    expect(firstVisibleIndex(bottoms.length, at(bottoms), 250)).toBe(-1);
+    expect(firstVisibleIndex(0, at([]), 0)).toBe(-1);
+  });
+
+  it('grille : les cartes d’une même rangée ont le même bas', () => {
+    const grid = [-100, -100, -100, 80, 80, 80, 260, 260, 260];
+    expect(firstVisibleIndex(grid.length, at(grid), 0)).toBe(3);
+  });
+
+  it('lit peu de lignes : une recherche par moitiés, pas toute la liste', () => {
+    const many = Array.from({ length: 1000 }, (_, i) => i * 100 - 50_000);
+    let reads = 0;
+    expect(firstVisibleIndex(many.length, (i) => { reads++; return many[i]; }, 0)).toBe(501);
+    expect(reads).toBeLessThan(15);
   });
 });

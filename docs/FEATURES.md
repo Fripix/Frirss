@@ -1720,7 +1720,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     articles cachés au-dessus. Le serveur FreshRSS aussi : « Tous les flux »
     porte le même identifiant sur chaque serveur, et changer de serveur
     ouvrait la liste à la position de l'autre (corrigé en 1.11.5, campagne r2,
-    anomalie 9). Tant que la vue
+    anomalie 9). Chaque vue retient aussi l'article qui était en haut et son
+    décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
+    quand la liste relue arrive après la position rendue (retour à l'autre
+    ordre ou tri, retour sur une vue), cet article reprend sa place, tant que
+    le lecteur n'a pas défilé entre-temps. En Non lus, la liste relue n'a plus
+    les lignes lues du haut, et la position en pixels cachait au-dessus les
+    non-lus qu'on avait sous les yeux (corrigé en 1.11.5, campagne r2,
+    anomalie 8). Absent de la liste relue, l'article cède la place aux pixels.
+    Ce saut n'est pas un défilement pour « Marquer lu au défilement ». Tant que la vue
     affichée n'est pas restaurée, le défilement n'écrit rien dans
     `listScrollMem` (la position héritée se serait rangée sous la nouvelle).
     Une vue sans rien à restaurer (vide, en chargement, en échec, recherche

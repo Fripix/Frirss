@@ -23,7 +23,7 @@ import { viewUnreadCount } from '../../lib/mainStream';
 import { shouldLoadMore, listBodyState, canLoadMore, searchAwareHasContinuation } from '../../lib/listPagination';
 import { listOverflows, publishListCanScroll, resetListCanScroll } from '../../lib/listOverflow';
 import { ROW_SLICE, mountedRows, nextRowLimit } from '../../lib/listWindow';
-import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey, type ListAnchor } from '../../lib/listScroll';
+import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey, firstVisibleIndex, type ListAnchor } from '../../lib/listScroll';
 import { extractImageFromContent } from '../../lib/articleThumbnail';
 import { listThumbStyle } from '../../lib/listThumbnail';
 import { openArticleAtSource } from '../../lib/openArticleAtSource';
@@ -68,6 +68,11 @@ const listScrollMem = new Map<string, number>();
 // Lignes montées par vue, pour la même raison : une position de défilement ne se
 // restaure que dans une liste qui a la même hauteur.
 const listLimitMem = new Map<string, number>();
+// L'article en haut de chaque vue, avec son décalage. Revenir à l'autre ordre
+// ou tri relit la liste : en Non lus, la liste relue n'a plus les lignes lues
+// du haut, et la position en pixels cachait au-dessus les non-lus qu'on avait
+// sous les yeux (campagne 1.11.5-r2, anomalie 8).
+const listAnchorMem = new Map<string, ListAnchor>();
 /** Sélecteur d'une ligne (ou carte) de la liste par l'id de son article. */
 const rowSelector = (id: string) =>
   `[data-article-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`;
@@ -380,6 +385,10 @@ export default function ArticleList() {
   // affichée, le défilement n'écrit rien dans `listScrollMem` : la position
   // héritée de la vue précédente se serait rangée sous la nouvelle.
   const restoredKeyRef = useRef<string | null>(null);
+  // Position rendue en attente de sa liste : l'article qui était en haut, la
+  // liste affichée au moment de la rendre, et le `scrollTop` posé (un autre
+  // veut dire que le lecteur a défilé depuis).
+  const pendingAnchorRef = useRef<{ key: string; anchor: ListAnchor; list: Article[]; top: number } | null>(null);
   // Un bouton qui disparaît avec son clic laisserait le focus sur `<body>`.
   const focusList = useCallback(() => listRef.current?.focus({ preventScroll: true }), []);
 
@@ -503,7 +512,15 @@ export default function ArticleList() {
   const handleScroll = useCallback(() => {
     const el = listRef.current;
     if (!el) return;
-    if (restoredKeyRef.current === scrollKeyRef.current) listScrollMem.set(scrollKeyRef.current, el.scrollTop);
+    if (restoredKeyRef.current === scrollKeyRef.current) {
+      listScrollMem.set(scrollKeyRef.current, el.scrollTop);
+      const rowEls = el.querySelectorAll<HTMLElement>('[data-article-id]');
+      const viewTop = el.getBoundingClientRect().top;
+      const i = firstVisibleIndex(rowEls.length, (n) => rowEls[n].getBoundingClientRect().bottom, viewTop);
+      if (i >= 0) {
+        listAnchorMem.set(scrollKeyRef.current, { id: rowEls[i].dataset.articleId ?? '', offset: rowEls[i].getBoundingClientRect().top - viewTop });
+      } else listAnchorMem.delete(scrollKeyRef.current);
+    }
     // Une liste triée par publication ne se remplace au retour d'onglet que tout en haut.
     noteListAtTop(el.scrollTop <= 0);
     // Les images qui finissent de charger changent `scrollHeight` sans aucun
@@ -563,6 +580,11 @@ export default function ArticleList() {
     el.scrollTop = listScrollMem.get(scrollKey) ?? 0;
     noteListAtTop(el.scrollTop <= 0);
     restoredKeyRef.current = scrollKey;
+    // La liste affichée n'est peut-être pas encore celle de cette vue (l'ordre
+    // change avant que sa liste n'arrive) : l'article du haut sera remis à sa
+    // place quand la relecture la rendra (plus bas).
+    const anchor = listAnchorMem.get(scrollKey);
+    pendingAnchorRef.current = anchor ? { key: scrollKey, anchor, list: useFeedStore.getState().articles, top: el.scrollTop } : null;
   }, [loading, articles.length, scrollKey]);
 
   // La relecture d'une vue vient de finir : si la liste est en bas, la suite se
@@ -927,6 +949,47 @@ export default function ArticleList() {
       timers.clear();
     };
   }, [markReadOnScroll, searchQuery, markScope]);
+
+  // La liste relue arrive après la position rendue (autre ordre, autre tri,
+  // retour sur une vue) : l'article qui était en haut y reprend sa place. En
+  // Non lus, la liste relue n'a plus les lignes lues du haut, et la position en
+  // pixels cachait au-dessus les non-lus qu'on avait sous les yeux (campagne
+  // 1.11.5-r2, anomalie 8). Une seule relecture, et seulement tant que le
+  // lecteur n'a pas défilé. L'article absent de la liste relue : les pixels.
+  useLayoutEffect(() => {
+    const pending = pendingAnchorRef.current;
+    const el = listRef.current;
+    if (!pending || !el) return;
+    if (pending.key !== scrollKey || Math.abs(el.scrollTop - pending.top) > 1) {
+      pendingAnchorRef.current = null;
+      return;
+    }
+    if (articles !== pending.list) {
+      const row = el.querySelector<HTMLElement>(rowSelector(pending.anchor.id));
+      const view = el.getBoundingClientRect();
+      const rect = row?.getBoundingClientRect();
+      // Une liste cachée (téléphone, derrière le lecteur) n'a pas de place à rendre.
+      if (row && rect && rect.height > 0 && view.height > 0) {
+        const top = anchoredScrollTop({
+          scrollTop: el.scrollTop,
+          viewTop: view.top,
+          rowTop: rect.top,
+          offset: pending.anchor.offset,
+        });
+        const before = el.scrollTop;
+        if (Math.abs(top - before) > 1) {
+          el.scrollTop = top;
+          // Ce saut n'est pas un défilement : « Marquer lu au défilement » ne
+          // doit compter que ce que le lecteur a défilé lui-même.
+          const jump = el.scrollTop - before;
+          for (const seen of seenRef.current.values()) seen.scrollTop += jump;
+        }
+        pending.top = el.scrollTop;
+      }
+      pending.list = articles;
+    }
+    if (!revalidating && !loading) pendingAnchorRef.current = null;
+  }, [articles, revalidating, loading, scrollKey]);
 
   // Focus search input when opened
   useEffect(() => {
