@@ -54,6 +54,15 @@ qu'un autre onglet avait ouvert depuis.
   la zone d'erreur. Sans deviner la cause (expirée, révoquée, mot de passe
   changé ailleurs). Une déconnexion voulue ne dit rien ; la connexion
   suivante efface le drapeau. Avant, on revenait à l'écran sans un mot.
+  En mode « SSO seul » (formulaire local masqué), cette zone d'erreur
+  s'affiche au-dessus du bouton SSO, pour ce message comme pour l'échec d'un
+  retour SSO (`Login.ssoOnly.test.tsx`) ; avant, elle restait muette.
+- **Compte désactivé : l'écran le dit** (1.11.5, `loginErrors.test.ts`) : le
+  403 « Account disabled » de `POST /api/auth/login`, qui n'arrive qu'après le
+  bon mot de passe (voir ci-dessous), affiche `login.errorDisabled` (« Ce
+  compte est désactivé. Contactez l'administrateur. », dix langues) au lieu de
+  « Identifiants incorrects ». Un 401, ou un 403 sans ce texte, garde
+  « Identifiants incorrects » : le message ne révèle donc rien de plus.
 - **Connexion sans fuite de noms** (1.8.0) : un nom inconnu coûte le même
   bcrypt qu'un nom connu (`DUMMY_HASH`), et « Account disabled » (403) n'est
   répondu qu'après le BON mot de passe. Avant, la réponse et son délai (~250 ms
