@@ -167,8 +167,8 @@ function wrapTables(body: Element): void {
  * retire les classes, il reste `figure > a > (div > div, div, div > img +
  * span) + div > img`. Sans marque, rien dans le CSS ne borne l'icône du site
  * (jusqu'à 300 px) ni la vignette : des cartes de 700 px au lieu de 150
- * (campagne 1.11.5-r2, N1). Seule la structure la désigne : une figure sans
- * légende dont le seul enfant est un lien qui ne contient que des `div`, le
+ * (campagne 1.11.5-r2, N1). Seule la structure la désigne : une figure dont le seul enfant
+ * (hors légende finale) est un lien qui ne contient que des `div`, le
  * premier en portant au moins deux (titre, description ou source). Une image
  * liée (`figure > a > img`), une figure légendée ou un lien qui porte aussi
  * du texte ou une image directe n'en sont pas. La figure reçoit `link-card`
@@ -177,12 +177,16 @@ function wrapTables(body: Element): void {
 export function markLinkCards(body: Element): void {
   for (const figure of Array.from(body.querySelectorAll('figure'))) {
     const kids = Array.from(figure.children);
-    if (kids.length !== 1 || kids[0].tagName !== 'A') continue;
+    // Une légende (Ghost en permet une sur la carte) est admise, en dernier.
+    const caption = kids.length === 2 && kids[1].tagName === 'FIGCAPTION';
+    if ((kids.length !== 1 && !caption) || kids[0].tagName !== 'A') continue;
     const link = kids[0];
     const blocks = Array.from(link.children);
     if (blocks.length === 0 || blocks.length > 2 || blocks.some((b) => b.tagName !== 'DIV')) continue;
     if (Array.from(link.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.nodeValue ?? ''))) continue;
     if (Array.from(blocks[0].children).filter((c) => c.tagName === 'DIV').length < 2) continue;
+    // Le titre n'a pas d'image : sinon c'est une photo avec sa légende en `div`.
+    if (blocks[0].firstElementChild?.querySelector('img, picture')) continue;
     figure.classList.add('link-card');
   }
 }

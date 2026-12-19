@@ -500,7 +500,17 @@ html {
   line-clamp: 3;
   overflow: hidden;
 }
-.article-content .link-card > a > div:first-child > div:nth-child(n + 2):has(> img),
+.article-content .link-card > a > div:first-child > div:nth-child(n + 2):has(> img) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5em;
+  margin-top: 0.5em;
+  color: var(--reading-meta);
+  font-size: 0.85em;
+}
+/* Seule, sans `:has()` : un navigateur qui ne le connaît pas jetterait toute la
+   liste de la règle au-dessus. */
 .article-content .link-card > a > div:first-child > div:nth-child(3) {
   display: flex;
   flex-wrap: wrap;
@@ -510,7 +520,7 @@ html {
   color: var(--reading-meta);
   font-size: 0.85em;
 }
-.article-content .link-card > a > div:first-child img {
+.article-content .link-card > a > div:first-child > div:nth-child(n + 2) img {
   flex: none;
   width: 20px;
   height: 20px;

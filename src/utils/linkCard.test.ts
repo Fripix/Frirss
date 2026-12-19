@@ -35,6 +35,11 @@ describe('carte de lien sans classes : marquée pour le CSS', () => {
   it('carte sans icône ni source', () => expect(cards(CARD('<span>Site</span>'))).toHaveLength(1));
   it('carte sans description', () => expect(cards(CARD(undefined, undefined, ''))).toHaveLength(1));
   it('plusieurs cartes d’affilée', () => expect(cards(CARD() + CARD() + CARD())).toHaveLength(3));
+  it('carte Ghost avec légende (figcaption en dernier) : marquée aussi', () => {
+    const el = cards(CARD().replace('</figure>', '<figcaption>Ma légende</figcaption></figure>'));
+    expect(el).toHaveLength(1);
+    expect(el[0].querySelector('figcaption')?.textContent).toBe('Ma légende');
+  });
   it('l’arbre n’est pas modifié (même image, même lien)', () => {
     const out = body(CARD());
     expect(out.querySelectorAll('img')).toHaveLength(2);
@@ -47,8 +52,13 @@ describe('ce qui n’est pas une carte n’est pas marqué', () => {
     expect(cards('<figure><img src="a.jpg"><figcaption>Légende</figcaption></figure>')).toHaveLength(0));
   it('image liée : figure > a > img', () =>
     expect(cards('<figure><a href="/x"><img src="a.jpg"></a></figure>')).toHaveLength(0));
-  it('figure légendée dont le lien contient des div', () =>
-    expect(cards('<figure><a href="/x"><div><div>A</div><div>B</div></div></a><figcaption>c</figcaption></figure>')).toHaveLength(0));
+  it('image liée avec légende', () =>
+    expect(cards('<figure><a href="/x"><img src="a.jpg"></a><figcaption>c</figcaption></figure>')).toHaveLength(0));
+  it('photo liée dont la légende est un div : pas une carte, la photo n’est pas réduite à une icône', () => {
+    expect(
+      cards('<figure><a href="/x"><div><div><img src="photo.jpg"></div><div>Légende</div></div></a></figure>'),
+    ).toHaveLength(0);
+  });
   it('émoji et icône dans un paragraphe', () =>
     expect(cards('<p>Salut <img src="e.png"> <a href="/x"><img src="i.png"></a></p>')).toHaveLength(0));
   it('galerie de figures', () =>
@@ -68,9 +78,15 @@ describe('ce qui n’est pas une carte n’est pas marqué', () => {
 describe('index.css : la carte est bornée', () => {
   const css = fs.readFileSync(path.resolve(__dirname, '../styles/index.css'), 'utf8');
   const block = (sel: string) =>
-    css.match(new RegExp(`\\n${sel.replace(/[.>~+]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    css.match(new RegExp(`\\n${sel.replace(/[.>~+()]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  it('la ligne de source a une règle sans :has() (navigateur sans :has)', () => {
+    expect(block('.article-content .link-card > a > div:first-child > div:nth-child(3)')).toMatch(/display:\s*flex/);
+  });
+  it('seule la ligne de source borne l’icône : le premier bloc (titre) n’est pas touché', () => {
+    expect(css).not.toMatch(/\.link-card > a > div:first-child img\s*\{/);
+  });
   it('icône du site plafonnée à 20 px', () => {
-    const r = block('.article-content .link-card > a > div:first-child img');
+    const r = block('.article-content .link-card > a > div:first-child > div:nth-child(n + 2) img');
     expect(r).toMatch(/max-width:\s*20px/);
     expect(r).toMatch(/max-height:\s*20px/);
   });
