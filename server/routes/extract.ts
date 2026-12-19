@@ -184,8 +184,11 @@ export async function readBoundedText(
   }
 }
 
-/** Réponse d'une extraction, telle qu'elle sera rendue à chaque appelant coalescé. */
-interface Outcome { status: number; body: string }
+/**
+ * Réponse d'une extraction, telle qu'elle sera rendue à chaque appelant
+ * coalescé. `busy` : refusée pour la part de file du compte qui l'a lancée.
+ */
+interface Outcome { status: number; body: string; busy?: true }
 
 /**
  * Extractions en cours, par URL. Bornée : voir `IN_FLIGHT_MAX`.
@@ -193,7 +196,7 @@ interface Outcome { status: number; body: string }
  * Ce n'est pas un cache — une entrée ne survit pas à la fin de son extraction,
  * succès comme échec.
  */
-const inFlight = new Map<string, Promise<Outcome>>();
+const inFlight = new Map<string, { run: Promise<Outcome>; account: string }>();
 
 /**
  * Nombre d'URL distinctes pouvant être coalescées à un instant donné.
@@ -324,7 +327,7 @@ async function produce(url: string, key: string | null, account: string): Promis
     // attendent la même URL (coalescence) n'en prennent pas.
     article = await withExtractSlot(() => extractInWorker(url, html), account);
   } catch (err) {
-    if (err instanceof ExtractorBusyError) return json(503, { error: 'Extractor busy', busy: true });
+    if (err instanceof ExtractorBusyError) return { ...json(503, { error: 'Extractor busy', busy: true }), busy: true };
     // Délai du worker dépassé : PAS une page piégée (relecture 1.9.0) — un
     // serveur chargé peut le dépasser sur une page ordinaire. Ni gardé ici,
     // ni retenu par le client, qui peut réessayer ; `timedOut` lui dit
@@ -486,16 +489,22 @@ router.get('/', async (req, res) => {
   // La clé est l'URL, comme celle du cache : le résultat ne dépend d'aucun
   // compte, donc le partager entre appelants ne partage rien de privé.
   const shared = inFlight.get(url);
+  const account = String(req.user.id);
   let outcome: Outcome;
   try {
     if (shared) {
-      outcome = await shared;
+      outcome = await shared.run;
+      // Refusée pour la part du compte qui l'a lancée (#7), pas pour la
+      // sienne : un lecteur d'un autre compte retente une fois, sous son
+      // compte, sans s'inscrire — sinon il héritait d'un « occupé » alors que
+      // la file avait de la place pour lui (relecture du lot, M1).
+      if (outcome.busy && shared.account !== account) outcome = await produce(url, key, account);
     } else {
-      const run = produce(url, key, String(req.user.id));
+      const run = produce(url, key, account);
       // La table est BORNÉE : au-delà, on extrait sans s'inscrire plutôt que
       // de laisser une rafale d'URL distinctes la faire enfler.
       if (inFlight.size < IN_FLIGHT_MAX) {
-        inFlight.set(url, run);
+        inFlight.set(url, { run, account });
         // Retrait dans les DEUX issues. Un échec qui resterait mémorisé ICI
         // condamnerait l'URL à rendre la même erreur à tout le monde, pour
         // toujours. Les seuls échecs gardés le sont à part, quelques minutes,

@@ -10196,7 +10196,11 @@ qu'elle rend (voir *Extraction du contenu complet*).
   toujours une place pour le reste de l'instance ; un compte seul ne perd
   rien d'utile (ses boucles de préparation lancent une analyse à la fois).
   La place est celle du compte qui a lancé l'extraction : ceux qui attendent
-  la même URL (demandes coalescées) n'en prennent pas.
+  la même URL (demandes coalescées) n'en prennent pas. Si ce compte est
+  refusé pour sa part, un lecteur d'un **autre** compte qui attendait la même
+  URL retente une fois sous le sien (une requête de plus au site) au lieu
+  d'hériter de son « occupé » ; deux appareils du même compte partagent le
+  refus.
   ⚠️ **Ce que ces bornes ne font PAS : borner le CPU.** Un compte peut tenir
   quatre analyses en cours indéfiniment, donc occuper jusqu'à quatre cœurs ;
   plusieurs comptes, cinq. Le serveur reste disponible, pas immunisé contre
