@@ -118,6 +118,161 @@ describe('↓/↑ font défiler la liste jusqu’à la ligne choisie (L-15)', ()
   });
 });
 
+// Campagne 1.11.5-r2, cinquième tour, N7 : un lien d'article ouvert au
+// démarrage. L'article seul arrive souvent avant la liste (une requête d'un
+// article contre une page de 50) : la sélection tombait sur une liste vide,
+// puis la liste arrivait, se restaurait en haut, et rien ne ramenait la ligne.
+describe('un article ouvert avant l’arrivée de sa liste est montré quand elle arrive (N7)', () => {
+  /** La vue démarre : liste vide en chargement, l'article ouvert par le lien arrive d'abord. */
+  const openBeforeList = (article: Article) => {
+    useFeedStore.setState({ articles: [], loading: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: article }));
+  };
+
+  it('la liste arrive après l’article : sa ligne est amenée en bas de la liste', () => {
+    const list = rows(100);
+    openBeforeList(list[20]);
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(1300);
+  });
+
+  it('une ligne déjà visible à l’arrivée ne fait rien bouger', () => {
+    const list = rows(100);
+    openBeforeList(list[3]);
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('un clic sur une ligne visible ne fait pas défiler la liste', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: list });
+    render(<ArticleList />);
+    scroller().scrollTop = 500;
+    fireEvent.scroll(scroller());
+    fireEvent.click(document.querySelector('[data-article-id="a8"] [role="button"], [data-article-id="a8"]')!);
+    expect(useFeedStore.getState().selectedArticle?.id).toBe('a8');
+    expect(scroller().scrollTop).toBe(500);
+  });
+
+  it('↓ ensuite suit la ligne suivante comme avant', () => {
+    const list = rows(100);
+    openBeforeList(list[20]);
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    act(() => useFeedStore.setState({ selectedArticle: list[21] }));
+    expect(scroller().scrollTop).toBe(1400);
+    act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+    expect(scroller().scrollTop).toBe(1400);
+  });
+
+  it('un autre article choisi avant l’arrivée : c’est lui qui est montré', () => {
+    const list = rows(100);
+    openBeforeList(list[20]);
+    act(() => useFeedStore.setState({ selectedArticle: list[40] }));
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(3300);
+  });
+
+  it('l’article refermé avant l’arrivée : la liste s’ouvre à sa position', () => {
+    const list = rows(100);
+    openBeforeList(list[20]);
+    act(() => useFeedStore.setState({ selectedArticle: null }));
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('un article absent de la première page (plus loin, ou lu sous « Non lus ») : la liste reste à sa position, même quand la suite le monte', () => {
+    const list = rows(100);
+    openBeforeList({ ...rows(1, 'z')[0], read: true });
+    act(() => useFeedStore.setState({ articles: list.slice(0, 50), loading: false }));
+    expect(scroller().scrollTop).toBe(0);
+    // Le lecteur défile, la page suivante arrive avec l'article : rien ne saute.
+    scroller().scrollTop = 1200;
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ articles: [...list.slice(0, 50), { ...rows(1, 'z')[0], read: true }, ...list.slice(50)] }));
+    expect(scroller().scrollTop).toBe(1200);
+  });
+
+  it('une vue retrouvée à sa position : la ligne déjà visible là n’y change rien', () => {
+    const feedA = useFeedStore.getState().selectedFeed;
+    const list = rows(100);
+    useFeedStore.setState({ articles: list });
+    render(<ArticleList />);
+    scroller().scrollTop = 3000;
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+    // Retour sur A : la liste repart vide, l'article (visible à 3 000) arrive d'abord.
+    act(() => useFeedStore.setState({ selectedFeed: feedA, articles: [], loading: true }));
+    act(() => useFeedStore.setState({ selectedArticle: list[33] }));
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(3000);
+  });
+
+  it('une vue retrouvée à sa position : la ligne hors de vue y est amenée', () => {
+    const feedA = useFeedStore.getState().selectedFeed;
+    const list = rows(100);
+    useFeedStore.setState({ articles: list });
+    render(<ArticleList />);
+    scroller().scrollTop = 3000;
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+    act(() => useFeedStore.setState({ selectedFeed: feedA, articles: [], loading: true }));
+    act(() => useFeedStore.setState({ selectedArticle: list[60] }));
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(5300);
+  });
+
+  it('la vue change avant l’arrivée : la nouvelle vue garde sa position', () => {
+    const list = rows(100);
+    openBeforeList(list[20]);
+    // Une autre vue où l'article figure aussi, ouverte avant l'arrivée de la première.
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never }));
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  describe('lien vers un autre serveur', () => {
+    const ALL = { id: 'user/-/state/com.google/reading-list', title: 'Tous' } as never;
+    beforeEach(() => { useAuthStore.setState({ activeServerId: 1 } as never); });
+    afterEach(() => { useAuthStore.setState({ activeServerId: null } as never); });
+
+    it('la liste du nouveau serveur arrive après l’article : la ligne est montrée', () => {
+      useFeedStore.setState({ selectedFeed: ALL, articles: rows(100) });
+      render(<ArticleList />);
+      scroller().scrollTop = 3000;
+      fireEvent.scroll(scroller());
+      const list = rows(100, 'b');
+      act(() => {
+        useAuthStore.setState({ activeServerId: 2 } as never);
+        useFeedStore.setState({ articles: [], loading: true });
+      });
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+      expect(scroller().scrollTop).toBe(1300);
+    });
+
+    it('revenir ensuite au premier serveur retrouve sa position', () => {
+      useFeedStore.setState({ selectedFeed: ALL, articles: rows(100) });
+      render(<ArticleList />);
+      scroller().scrollTop = 3000;
+      fireEvent.scroll(scroller());
+      const list = rows(100, 'b');
+      act(() => {
+        useAuthStore.setState({ activeServerId: 2 } as never);
+        useFeedStore.setState({ articles: [], loading: true });
+      });
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+      act(() => {
+        useAuthStore.setState({ activeServerId: 1 } as never);
+        useFeedStore.setState({ articles: [], loading: true, selectedArticle: null });
+      });
+      act(() => useFeedStore.setState({ articles: rows(100), loading: false }));
+      expect(scroller().scrollTop).toBe(3000);
+    });
+  });
+});
+
 describe('l’article ouvert est signalé (aria-current)', () => {
   it('en liste', () => {
     const list = rows(10);

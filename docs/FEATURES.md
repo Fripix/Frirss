@@ -1780,7 +1780,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     bande de date qui colle en haut. Le défilement est posé sur la liste seule,
     jamais par `scrollIntoView`, qui ferait défiler aussi la pile mobile ou la
     page. L'article ouvert étant toujours monté, cela vaut au-delà de la
-    tranche.
+    tranche. Un article ouvert avant l'arrivée de sa liste (lien d'article au
+    démarrage : l'article seul arrive souvent avant la page) est montré une
+    fois, juste après la position rendue de sa vue, et seulement dans cette
+    vue. Absent de la liste reçue (plus loin, ou lu sous « Non lus »), il n'est
+    pas cherché plus tard : la page suivante qui le monte ne fait rien sauter
+    (1.11.5).
   - **Changer de disposition garde l'article du haut** (1.9.0) : liste ↔
     grille, 2 ↔ 3 colonnes. Le décalage en pixels restait, et l'article 47
     devenait le 80. L'article du haut est relevé dans un abonnement au store

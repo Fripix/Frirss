@@ -371,3 +371,32 @@ describe('Marquer lu au défilement — des lignes qui remontent sans défilemen
     expect(markedIds()).toEqual(['a0', 'a1', 'a2']);
   });
 });
+
+// Campagne 1.11.5-r2, cinquième tour, N7 : la ligne d'un article ouvert avant
+// l'arrivée de sa liste (lien d'article) est amenée quand la liste arrive. Ce
+// saut n'est pas un défilement du lecteur : rien au-dessus n'avait été vu.
+describe('Marquer lu au défilement — un article ouvert avant l’arrivée de sa liste (N7)', () => {
+  it('la ligne amenée à l’arrivée ne marque rien de ce qui est au-dessus', async () => {
+    const list = useFeedStore.getState().articles;
+    useFeedStore.setState({ articles: [], loading: true });
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ selectedArticle: list[20] }); });
+    await act(async () => { useFeedStore.setState({ articles: list, loading: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(1300);
+    expect(marked).not.toHaveBeenCalled();
+  });
+
+  it('…et ensuite, défiler marque ce qui est dépassé, rien de plus', async () => {
+    const list = useFeedStore.getState().articles;
+    useFeedStore.setState({ articles: [], loading: true });
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ selectedArticle: list[20] }); });
+    await act(async () => { useFeedStore.setState({ articles: list, loading: false }); });
+    await settle();
+    await scrollTo(1800);
+    expect(markedIds()).toEqual(['a13', 'a14', 'a15', 'a16', 'a17']);
+  });
+});
