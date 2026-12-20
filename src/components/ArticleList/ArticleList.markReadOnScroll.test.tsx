@@ -400,3 +400,25 @@ describe('Marquer lu au défilement — un article ouvert avant l’arrivée de 
     expect(markedIds()).toEqual(['a13', 'a14', 'a15', 'a16', 'a17']);
   });
 });
+
+// Relecture N7 m1 : la liste à jour remplace la copie du serveur avec des
+// nouveautés en haut ; la ligne montrée est gardée à sa place par un saut, qui
+// n'est pas un défilement du lecteur.
+describe('Marquer lu au défilement — la ligne montrée gardée à sa place par la liste à jour (N7, relecture m1)', () => {
+  it('trois nouveautés en haut après la ligne montrée : rien n’est marqué, puis défiler marque ce qui est dépassé', async () => {
+    const list = useFeedStore.getState().articles;
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ selectedArticle: list[20] }); });
+    await act(async () => { useFeedStore.setState({ articles: list, loading: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(1300);
+    await act(async () => { useFeedStore.setState({ articles: [...rows('n', 3), ...list], revalidating: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(1600);
+    expect(marked).not.toHaveBeenCalled();
+    await scrollTo(2100);
+    expect(markedIds()).toEqual(['a13', 'a14', 'a15', 'a16', 'a17']);
+  });
+});

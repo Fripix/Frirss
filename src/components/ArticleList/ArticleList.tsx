@@ -86,13 +86,15 @@ const settledBox = (row: Element) => {
 /**
  * Amène la ligne de l'article dans la liste, au plus juste (rien si elle est
  * déjà visible). Le défilement est posé sur la liste seule : `scrollIntoView`
- * ferait défiler aussi la pile mobile ou la page (L-15). Faux sans la ligne.
+ * ferait défiler aussi la pile mobile ou la page (L-15). La ligne est mesurée
+ * posée, sans sa translation d'entrée (`settledBox`, relecture N7 m2). Rend la
+ * ligne et si la liste a bougé ; `null` sans la ligne.
  */
-const revealRow = (el: HTMLElement, id: string): boolean => {
+const revealRow = (el: HTMLElement, id: string): { row: HTMLElement; moved: boolean } | null => {
   const row = el.querySelector<HTMLElement>(rowSelector(id));
-  if (!row) return false;
+  if (!row) return null;
   const view = el.getBoundingClientRect();
-  const box = row.getBoundingClientRect();
+  const box = settledBox(row);
   const next = revealScrollTop({
     scrollTop: el.scrollTop,
     viewTop: view.top,
@@ -102,8 +104,9 @@ const revealRow = (el: HTMLElement, id: string): boolean => {
     // Une bande de date colle en haut et recouvrirait la ligne.
     topInset: el.querySelector<HTMLElement>('.date-separator')?.offsetHeight ?? 0,
   });
-  if (next !== null) el.scrollTop = next;
-  return true;
+  if (next === null) return { row, moved: false };
+  el.scrollTop = next;
+  return { row, moved: true };
 };
 
 interface PullState {
@@ -422,6 +425,22 @@ export default function ArticleList() {
   // l'article seul arrive souvent avant la page) n'avait pas de ligne à
   // montrer. Il l'est une fois, quand sa vue se restaure (N7).
   const revealOnArrivalRef = useRef<{ id: string; key: string } | null>(null);
+  // Une ligne amenée pendant une relecture : la liste à jour qui remplace la
+  // copie du serveur, avec des nouveautés en haut, la garde à sa place. Seul
+  // Chromium et Firefox le faisaient (ancrage du défilement) ; WebKit la
+  // laissait descendre hors de vue (relecture N7 m1). Prend la place de
+  // l'article du haut, déjà abandonné puisque la liste a bougé.
+  const holdRevealedRow = useCallback((el: HTMLElement, row: HTMLElement) => {
+    if (!useFeedStore.getState().revalidating) return;
+    const top = el.scrollTop;
+    pendingAnchorRef.current = {
+      key: scrollKeyRef.current,
+      anchor: { id: row.dataset.articleId ?? '', offset: settledBox(row).top - el.getBoundingClientRect().top },
+      list: useFeedStore.getState().articles,
+      top,
+      pixels: top,
+    };
+  }, []);
   // Un bouton qui disparaît avec son clic laisserait le focus sur `<body>`.
   const focusList = useCallback(() => listRef.current?.focus({ preventScroll: true }), []);
 
@@ -653,12 +672,15 @@ export default function ArticleList() {
     // Après la position rendue, et seulement dans la vue où l'article a été
     // ouvert. Une ligne absente (article plus loin, ou lu sous « Non lus ») ne
     // sera pas cherchée plus tard : la suite qui la monte ne fait rien sauter.
-    // Une ligne amenée ainsi a changé `scrollTop` : l'article du haut n'est
-    // plus remis à sa place par la relecture (`pendingAnchorRef`).
+    // Une ligne amenée ainsi a changé `scrollTop` : c'est elle, et non plus
+    // l'article du haut, que la relecture garde à sa place (`holdRevealedRow`).
     const waiting = revealOnArrivalRef.current;
     revealOnArrivalRef.current = null;
-    if (waiting && waiting.key === scrollKey && waiting.id === useFeedStore.getState().selectedArticle?.id) revealRow(el, waiting.id);
-  }, [loading, articles.length, scrollKey]);
+    if (waiting && waiting.key === scrollKey && waiting.id === useFeedStore.getState().selectedArticle?.id) {
+      const shown = revealRow(el, waiting.id);
+      if (shown?.moved) holdRevealedRow(el, shown.row);
+    }
+  }, [loading, articles.length, scrollKey, holdRevealedRow]);
 
   // La relecture d'une vue vient de finir : si la liste est en bas, la suite se
   // charge. Seul un `scroll` le décidait, et `loadMore` le refuse en silence
@@ -699,10 +721,13 @@ export default function ArticleList() {
     revealOnArrivalRef.current = null;
     const el = listRef.current;
     if (!el || !selectedId) return;
-    if (!revealRow(el, selectedId) && restoredKeyRef.current !== scrollKeyRef.current) {
+    const shown = revealRow(el, selectedId);
+    if (!shown && restoredKeyRef.current !== scrollKeyRef.current) {
       revealOnArrivalRef.current = { id: selectedId, key: scrollKeyRef.current };
+    } else if (shown?.moved && restoredKeyRef.current === scrollKeyRef.current) {
+      holdRevealedRow(el, shown.row);
     }
-  }, [selectedId]);
+  }, [selectedId, holdRevealedRow]);
 
   // « Plus anciens d'abord », liste finie (issue #44) : les nouveautés viennent
   // d'être ajoutées dessous, la liste descend à la première. D'un bond, et les

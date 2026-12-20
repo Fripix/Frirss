@@ -1785,7 +1785,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     fois, juste après la position rendue de sa vue, et seulement dans cette
     vue. Absent de la liste reçue (plus loin, ou lu sous « Non lus »), il n'est
     pas cherché plus tard : la page suivante qui le monte ne fait rien sauter
-    (1.11.5).
+    (1.11.5). La ligne se mesure posée, sans les 4 px de son animation
+    d'entrée (`settledBox`). Amenée pendant une relecture, elle est gardée à sa
+    place quand la liste à jour remplace la copie du serveur avec des
+    nouveautés en haut (`pendingAnchorRef`, à la place de l'article du haut) :
+    WebKit, sans ancrage du défilement, la laissait descendre hors de vue. Si
+    le lecteur a défilé entre-temps, sa position gagne.
   - **Changer de disposition garde l'article du haut** (1.9.0) : liste ↔
     grille, 2 ↔ 3 colonnes. Le décalage en pixels restait, et l'article 47
     devenait le 80. L'article du haut est relevé dans un abonnement au store

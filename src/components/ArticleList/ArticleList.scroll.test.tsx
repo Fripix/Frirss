@@ -273,6 +273,137 @@ describe('un article ouvert avant l’arrivée de sa liste est montré quand ell
   });
 });
 
+// Suite de la relecture du lot N7. m2 : la ligne se mesure posée, sans les
+// 4 px de son animation d'entrée. m1 : la liste à jour qui remplace la copie
+// du serveur avec des nouveautés en haut ne fait pas ressortir la ligne
+// montrée (moteur sans ancrage du défilement : WebKit, ici jsdom).
+describe('la ligne montrée reste montrée (N7, relecture m1 et m2)', () => {
+  const fresh = (list: Article[], k: number) => [...rows(k, 'n'), ...list];
+
+  describe('m2 : lignes en pleine entrée (translateY 4 px)', () => {
+    const realStyle = window.getComputedStyle;
+    beforeEach(() => {
+      const rect = Element.prototype.getBoundingClientRect;
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const b = rect.call(this);
+        return this.hasAttribute('data-stagger') ? box(b.top + 4, b.bottom + 4) : b;
+      };
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+        const style = realStyle.call(window, el, pseudo);
+        if (!el.hasAttribute('data-stagger')) return style;
+        return new Proxy(style, {
+          get: (target, key) => {
+            if (key === 'transform') return 'matrix(1, 0, 0, 1, 0, 4)';
+            const value = (target as unknown as Record<string | symbol, unknown>)[key];
+            return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+          },
+        });
+      });
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('à l’arrivée, une ligne posée juste au-dessus du bord du bas ne fait rien bouger', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[7] }));
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+      expect(document.querySelector('[data-article-id="a7"]')!.hasAttribute('data-stagger')).toBe(true);
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('une ligne en entrée sous le bord est amenée à sa place posée, pas 4 px plus bas', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[8] }));
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+      expect(scroller().scrollTop).toBe(100);
+    });
+
+    it('une ligne sans entrée se mesure comme avant', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+      expect(scroller().scrollTop).toBe(1300);
+    });
+  });
+
+  describe('m1 : la liste à jour remplace la copie du serveur', () => {
+    /** La copie gardée par le serveur s'affiche, la relecture est encore en vol. */
+    const copyArrives = (list: Article[]) => act(() => useFeedStore.setState({ articles: list, loading: false, revalidating: true }));
+    const freshArrives = (list: Article[]) => act(() => useFeedStore.setState({ articles: list, revalidating: false }));
+
+    it('article ouvert avant la copie, trois nouveautés en haut de la liste à jour : la ligne reste à sa place', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      copyArrives(list);
+      expect(scroller().scrollTop).toBe(1300);
+      freshArrives(fresh(list, 3));
+      expect(scroller().scrollTop).toBe(1600);
+    });
+
+    it('article ouvert après la copie (la liste d’abord), trois nouveautés en haut : pareil', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+      render(<ArticleList />);
+      copyArrives(list);
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      expect(scroller().scrollTop).toBe(1300);
+      freshArrives(fresh(list, 3));
+      expect(scroller().scrollTop).toBe(1600);
+    });
+
+    it('sans nouveauté, rien ne bouge', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      copyArrives(list);
+      freshArrives([...list]);
+      expect(scroller().scrollTop).toBe(1300);
+    });
+
+    it('le lecteur a défilé entre les deux : sa position gagne', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      copyArrives(list);
+      scroller().scrollTop = 1500;
+      fireEvent.scroll(scroller());
+      freshArrives(fresh(list, 3));
+      expect(scroller().scrollTop).toBe(1500);
+    });
+
+    it('aucune relecture en vol : un changement de liste ensuite (✓ d’une ligne au-dessus) ne recale rien', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: list });
+      render(<ArticleList />);
+      act(() => useFeedStore.setState({ selectedArticle: list[20] }));
+      expect(scroller().scrollTop).toBe(1300);
+      act(() => useFeedStore.setState({ articles: list.slice(1) }));
+      expect(scroller().scrollTop).toBe(1300);
+    });
+
+    it('un clic sur une ligne visible pendant la relecture ne fait rien bouger, ni à l’arrivée de la liste à jour', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+      render(<ArticleList />);
+      copyArrives(list);
+      fireEvent.click(document.querySelector('[data-article-id="a3"]')!);
+      expect(useFeedStore.getState().selectedArticle?.id).toBe('a3');
+      expect(scroller().scrollTop).toBe(0);
+      freshArrives(fresh(list, 3));
+      expect(scroller().scrollTop).toBe(0);
+    });
+  });
+});
+
 describe('l’article ouvert est signalé (aria-current)', () => {
   it('en liste', () => {
     const list = rows(10);
