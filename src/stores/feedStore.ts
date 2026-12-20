@@ -4638,7 +4638,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       continuation: null,
       selectedFeed: null,
       selectedArticle: null,
-      filter: 'all',
+      // L'accueil du nouveau serveur s'ouvre comme au démarrage : filtré si la
+      // préférence le dit (portée « Tous les flux » comprise), rangé sous
+      // l'entrée « Tous les flux ». Un `'all'` fixe éteignait le filtre à
+      // chaque bascule, et la position retenue sous la vue non lus n'était
+      // plus demandée au retour.
+      filter: isUnreadOnly('') ? 'unread' : 'all',
+      homeEntry: 'all',
       loading: true,
       loadingMore: false,
       revalidating: false,

@@ -308,3 +308,59 @@ describe('un seul serveur : rien ne change', () => {
     expect(scroller().scrollTop).toBe(2700);
   });
 });
+
+describe('« Non lus partout » allumé : changer de serveur garde le filtre et la position (N6)', () => {
+  let n = 500;
+  beforeEach(() => {
+    n += 10;
+    SERVERS[n + 1] = { prefix: `u${n}-` };
+    SERVERS[n + 2] = { prefix: `v${n}-` };
+    useAuthStore.setState({ activeServerId: n + 1 } as never);
+    useUiStore.setState({ unreadOnlyScope: 'all', unreadOnlyAll: true, unreadOnlyByFeed: {} });
+    useFeedStore.setState({ filter: 'unread' } as never);
+  });
+  afterEach(() => {
+    useUiStore.setState({ unreadOnlyScope: 'feed', unreadOnlyAll: false, unreadOnlyByFeed: {} });
+  });
+  const one = () => n + 1;
+  const two = () => n + 2;
+
+  it('revenir au premier serveur rouvre ses non-lus à leur position', async () => {
+    await openServer1();
+    scrollTo(3600);
+    await switchTo(two());
+    expect(useFeedStore.getState().filter).toBe('unread');
+    expect(scroller().scrollTop).toBe(0);
+    scrollTo(1500);
+    await switchTo(one());
+    expect(useFeedStore.getState().filter).toBe('unread');
+    expect(scroller().scrollTop).toBe(3600);
+    expect(rowIds()[0]).toBe(`u${n}-0`);
+    await switchTo(two());
+    expect(scroller().scrollTop).toBe(1500);
+  });
+
+  it('lien d’article d’un autre serveur ou suppression du serveur actif (bascule après une attente) : filtre et position gardés', async () => {
+    await openServer1();
+    scrollTo(3600);
+    await switchTo(two(), { frameBetween: true });
+    expect(useFeedStore.getState().filter).toBe('unread');
+    scrollTo(1500);
+    await switchTo(one(), { frameBetween: true });
+    expect(useFeedStore.getState().filter).toBe('unread');
+    expect(scroller().scrollTop).toBe(3600);
+  });
+
+  it('« Non lus partout » éteint : chaque serveur rouvre « Tous » à sa position', async () => {
+    useUiStore.setState({ unreadOnlyAll: false });
+    useFeedStore.setState({ filter: 'all' } as never);
+    await openServer1();
+    scrollTo(3600);
+    await switchTo(two());
+    expect(useFeedStore.getState().filter).toBe('all');
+    scrollTo(1500);
+    await switchTo(one());
+    expect(useFeedStore.getState().filter).toBe('all');
+    expect(scroller().scrollTop).toBe(3600);
+  });
+});

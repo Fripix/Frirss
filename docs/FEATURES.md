@@ -2953,6 +2953,11 @@ flux**.
 - **Une seule porte de lecture** : `isUnreadOnly(clé)`. Ne jamais relire
   `unreadOnlyByFeed` directement pour décider d'un filtre — c'est ce que
   faisaient les quatre sites d'origine, et un cinquième ignorerait la portée.
+- **Changer de serveur FreshRSS** ouvre l'accueil du nouveau serveur comme au
+  démarrage (`resetAndReload`) : filtré si `isUnreadOnly('')` le dit, rangé
+  sous l'entrée « Tous les flux ». Jusqu'à la 1.11.4, la bascule éteignait le
+  filtre (« Non lus partout » compris), et le retour au premier serveur
+  rouvrait une autre vue, en haut.
 - **Piège — revenir à « Par flux » efface les choix par flux** : chaque flux
   repart de l'état global du moment. Voulu (les anciens choix ne doivent pas
   ressurgir), et irréversible sur l'appareil qui fait le changement.
