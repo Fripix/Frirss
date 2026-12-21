@@ -686,6 +686,131 @@ describe('Revenir à l’autre ordre ou tri : la liste rouvre sur l’article qu
 });
 
 /*
+ * Campagne 1.11.5-r3, anomalie 4 : revenir sur une vue laissée tout en haut,
+ * après l'arrivée de nouveaux articles, rouvrait la liste plusieurs lignes plus
+ * bas, les nouveautés cachées au-dessus et sans bandeau. La fin de chaque
+ * relecture relève la vue (`handleScroll`), qui retenait l'article du haut même
+ * à 0 ; au retour, il était remis à sa place au-dessus des nouveautés.
+ */
+describe('Revenir sur une vue laissée tout en haut : les nouveautés arrivées entre-temps restent visibles (campagne 1.11.5-r3, anomalie 4)', () => {
+  const topRow = () => [...document.querySelectorAll<HTMLElement>('[data-article-id]')]
+    .find((el) => el.getBoundingClientRect().bottom > TOP)?.dataset.articleId;
+  /** Ouvrir la vue comme l'app : la copie gardée, puis la fin de sa relecture. */
+  const visit = async () => {
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ revalidating: true }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ revalidating: false }); });
+    await settle();
+  };
+  /** Une autre vue, puis le retour : la copie gardée se peint, la liste relue suit. */
+  const awayAndBack = async (fresh: (kept: Article[]) => Article[]) => {
+    const home = useFeedStore.getState().selectedFeed;
+    const kept = useFeedStore.getState().articles;
+    await act(async () => { useFeedStore.setState({ selectedFeed: { id: 'feed/other', title: 'B' } as never, articles: rows('b', 40), revalidating: false }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ selectedFeed: home, articles: kept, revalidating: true }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: fresh(kept), revalidating: false }); });
+    await settle();
+  };
+  const withNew = (kept: Article[]) => [...rows('n', 5), ...kept];
+
+  it('jamais défilée : la liste rouvre en haut, les nouveautés en tête, rien de marqué', async () => {
+    await visit();
+    await awayAndBack(withNew);
+    expect(scroller().scrollTop).toBe(0);
+    expect(topRow()).toBe('n0');
+    expect(markedIds()).toEqual([]);
+  });
+
+  it('défilée puis remontée tout en haut : pareil', async () => {
+    await visit();
+    await scrollTo(300);
+    await scrollTo(0);
+    const before = markedIds().length;
+    await awayAndBack(withNew);
+    expect(scroller().scrollTop).toBe(0);
+    expect(topRow()).toBe('n0');
+    expect(markedIds().length).toBe(before);
+  });
+
+  it('laissée plus bas : l’article du haut reprend sa place, les nouveautés au-dessus comme avant, rien de marqué', async () => {
+    await visit();
+    await scrollDown(600); // a0…a5 dépassées et lues, a6 en haut
+    const readIds = new Set(useFeedStore.getState().articles.filter((a) => a.read).map((a) => a.id));
+    const before = markedIds().length;
+    await awayAndBack((kept) => withNew(kept.filter((a) => !readIds.has(a.id))));
+    expect(topRow()).toBe('a6');
+    expect(markedIds().length).toBe(before);
+  });
+
+  it('aller-retour d’ordre depuis le haut, nouveautés en tête de la liste relue : la liste reste en haut', async () => {
+    useUiStore.setState({ markReadOnScroll: false } as never);
+    await visit();
+    await scrollTo(300);
+    await scrollTo(0);
+    const order = async (o: 'newest' | 'oldest', list: Article[]) => {
+      await act(async () => { useUiStore.setState({ articleOrder: o }); useFeedStore.setState({ revalidating: true }); });
+      await settle();
+      await act(async () => { useFeedStore.setState({ articles: list, revalidating: false }); });
+      await settle();
+    };
+    await order('oldest', rows('a', 40).reverse());
+    await order('newest', withNew(rows('a', 40)));
+    expect(scroller().scrollTop).toBe(0);
+    expect(topRow()).toBe('n0');
+  });
+
+  it('retour d’onglet sur la vue affichée tout en haut : la liste relue la remplace, en haut', async () => {
+    await visit();
+    const kept = useFeedStore.getState().articles;
+    await act(async () => { useFeedStore.setState({ revalidating: true }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: withNew(kept), revalidating: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(0);
+    expect(topRow()).toBe('n0');
+    expect(markedIds()).toEqual([]);
+  });
+
+  it('retour d’onglet sur la vue affichée plus bas : la liste ne bouge pas (WebKit, sans ancrage)', async () => {
+    useUiStore.setState({ markReadOnScroll: false } as never);
+    await visit();
+    await scrollDown(600);
+    const kept = useFeedStore.getState().articles;
+    await act(async () => { useFeedStore.setState({ revalidating: true }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: withNew(kept), revalidating: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(600);
+  });
+
+  it('un article ouvert par son adresse en revenant sur la vue laissée en haut : sa ligne est montrée et y reste (N7)', async () => {
+    await visit();
+    const home = useFeedStore.getState().selectedFeed;
+    const kept = useFeedStore.getState().articles;
+    await act(async () => { useFeedStore.setState({ selectedFeed: { id: 'feed/other', title: 'B' } as never, articles: rows('b', 40) }); });
+    await settle();
+    // Le lien : la vue repart vide en chargement, l'article arrive avant sa liste.
+    await act(async () => { useFeedStore.setState({ selectedFeed: home, articles: [], loading: true, revalidating: true }); });
+    await act(async () => { useFeedStore.setState({ selectedArticle: kept[20] }); });
+    await act(async () => { useFeedStore.setState({ articles: kept, loading: false }); });
+    await settle();
+    const shown = () => {
+      const r = document.querySelector('[data-article-id="a20"]')!.getBoundingClientRect();
+      return r.top >= TOP && r.bottom <= TOP + VIEW;
+    };
+    expect(shown()).toBe(true);
+    await act(async () => { useFeedStore.setState({ articles: withNew(kept), revalidating: false }); });
+    await settle();
+    expect(shown()).toBe(true);
+    expect(markedIds()).toEqual([]);
+  });
+});
+
+/*
  * Cycle 4 de 1.11.5-r2, N2 (WebKit 1440×900) : une ligne qui entrait d'un
  * demi-pixel par le bas se retrouvait pile sur le bord quand une ligne au-dessus
  * changeait de hauteur. L'observateur la tient encore pour visible (bord inclus)

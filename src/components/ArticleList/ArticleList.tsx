@@ -569,7 +569,9 @@ export default function ArticleList() {
       const rowEls = el.querySelectorAll<HTMLElement>('[data-article-id]');
       const viewTop = el.getBoundingClientRect().top;
       const i = firstVisibleIndex(rowEls.length, (n) => rowEls[n].getBoundingClientRect().bottom, viewTop);
-      if (i >= 0) {
+      // Tout en haut, rien n'est retenu : la vue rouvre en haut et montre ce
+      // qui est arrivé entre-temps (campagne 1.11.5-r3, anomalie 4).
+      if (i >= 0 && el.scrollTop > 0) {
         listAnchorMem.set(scrollKeyRef.current, { id: rowEls[i].dataset.articleId ?? '', offset: settledBox(rowEls[i]).top - viewTop });
       } else listAnchorMem.delete(scrollKeyRef.current);
     }

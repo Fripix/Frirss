@@ -1738,6 +1738,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     les lignes lues du haut, et la position en pixels cachait au-dessus les
     non-lus qu'on avait sous les yeux (corrigé en 1.11.5, campagne r2,
     anomalie 8). Absent de la liste relue, l'article cède la place aux pixels.
+    Tout en haut, rien n'est retenu : une vue laissée en haut rouvre en haut et
+    montre les articles arrivés entre-temps, comme au retour d'onglet (la fin
+    de chaque relecture relève la vue, et l'ancien premier article était remis
+    à sa place au-dessus des nouveautés, sans bandeau ; corrigé en 1.11.5,
+    campagne r3, anomalie 4).
     Ce saut n'est pas un défilement pour « Marquer lu au défilement ». Tant que la vue
     affichée n'est pas restaurée, le défilement n'écrit rien dans
     `listScrollMem` (la position héritée se serait rangée sous la nouvelle).
