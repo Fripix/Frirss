@@ -90,7 +90,13 @@ describe('extract — un lecteur coalescé n’hérite pas du refus d’un autre
     while (dnsLookup.mock.calls.length < 1) await new Promise((r) => setTimeout(r, 2));
     const b = request(app).get('/api/extract').set('x-test-user', second).query({ url }).then((r) => r);
     while (dnsLookup.mock.calls.length < 2) await new Promise((r) => setTimeout(r, 2));
+    // Après sa résolution DNS, le second lecteur a encore quelques étapes
+    // asynchrones (cache, échecs récents) avant de rejoindre l'extraction en
+    // cours. La première reste suspendue tant qu'on ne la libère pas : attendre
+    // un peu de vrai temps ne change rien au cas testé, et évite qu'une machine
+    // chargée libère la première avant que le second l'ait rejointe.
     for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setTimeout(r, 100));
     release();
     const [ra, rb] = await Promise.all([a, b]);
     vi.unstubAllGlobals();
