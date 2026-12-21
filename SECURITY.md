@@ -160,7 +160,9 @@ FreshRSS credentials, stored and backed up the same way.
 
 The article text leaves the instance for the provider the admin chose, which is
 the point of the feature and also its privacy cost: leave it off, or point it at
-a local model, if articles must not leave the network. Translation follows the
+a local model, if articles must not leave the network. With summary
+instructions, the administrator's instruction text is sent along with the
+article; it is kept as one setting and travels with backups. Translation follows the
 same key, redirect, redaction and fallback rules as summaries, with one
 exception: an unusable translation answer never falls back to the next provider
 (which may be paid), it is retried in two halves on the same one; for a whole

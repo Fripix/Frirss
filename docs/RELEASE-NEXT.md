@@ -59,7 +59,8 @@ la release publiée.
   `/?article=1766000000000000`. Ce n'est pas un partage : le lien n'ouvre
   l'article que pour vous, connecté à votre FriRSS. Avec plusieurs serveurs,
   l'adresse nomme le serveur et FriRSS bascule dessus (« Serveur … ouvert »).
-  Un article introuvable le dit (« Article introuvable »). Les boutons
+  Un article introuvable le dit (« Article introuvable »), un échec réseau
+  aussi (« Impossible d'ouvrir l'article »). Les boutons
   Précédent / Suivant du navigateur ne changent pas. Dix langues.
 
 ## Corrigé
@@ -93,11 +94,14 @@ la release publiée.
 
 - **Plusieurs serveurs FreshRSS** : après un changement de serveur, « Tous les
   flux » s'ouvrait à la position de défilement de l'autre serveur. Chaque
-  serveur garde la sienne.
+  serveur garde la sienne. Avec « Non lus partout », changer de serveur
+  éteignait aussi le bouton « Non lus » (la liste montrait tout) : le nouveau
+  serveur s'ouvre maintenant sur ses non-lus, comme au démarrage.
 
 - **« Charger la suite » après un désabonnement** : se désabonner d'un flux
   depuis « Tous les flux » faisait sauter le premier article non lu de la page
-  suivante.
+  suivante. Dans le tri par publication et la vue des étiquettes, l'article
+  peut encore manquer jusqu'au rechargement de la vue.
 
 - **Connexion** : en mode « SSO seul », l'écran ne disait rien quand le SSO
   échouait ou que la session avait été fermée. Un compte désactivé lisait
