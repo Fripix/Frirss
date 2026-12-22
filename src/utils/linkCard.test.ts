@@ -90,6 +90,24 @@ describe('index.css : la carte est bornée', () => {
     expect(r).toMatch(/max-width:\s*20px/);
     expect(r).toMatch(/max-height:\s*20px/);
   });
+  // Campagne 1.11.5-r3, idée R3C-3 : la description était coupée à 3 lignes
+  // (`line-clamp`) ; à 390 px, la fin de 6 descriptions sur 9 ne se voyait
+  // plus, alors que la carte n'a pas d'autre accès à ce texte.
+  it('la description n’est pas coupée : ni line-clamp, ni overflow caché', () => {
+    const r = block('.article-content .link-card > a > div:first-child > div:nth-child(2):not(:has(> img))');
+    expect(r).toMatch(/color:\s*var\(--reading-meta\)/);
+    expect(r).not.toMatch(/line-clamp/);
+    expect(r).not.toMatch(/overflow:\s*hidden/);
+  });
+  it('la carte reste bornée : vignette plafonnée, icône à 20 px (rien d’autre ne grandit sans la description)', () => {
+    expect(block('.article-content .link-card > a > div:first-child ~ div img')).toMatch(/max-height:\s*10rem/);
+    expect(block('.article-content .link-card > a > div:first-child > div:nth-child(n + 2) img')).toMatch(/max-height:\s*20px/);
+  });
+  it('à côté du texte, la vignette suit la hauteur de la carte (pas de vide sous elle) ; empilée, elle garde son plafond', () => {
+    expect(block('.article-content .link-card')).toMatch(/container:\s*link-card\s*\/\s*inline-size/);
+    const side = css.match(/@container link-card \(min-width: 402px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(side).toMatch(/\.link-card > a > div:first-child ~ div img\s*\{\s*max-height:\s*none;/);
+  });
   it('vignette plafonnée en hauteur', () => {
     expect(block('.article-content .link-card > a > div:first-child ~ div img')).toMatch(/max-height:\s*10rem/);
   });

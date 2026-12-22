@@ -482,6 +482,8 @@ html {
    descendants pèsent plus que `.article-content img` et reprennent la main. */
 .article-content .link-card {
   margin: 1em 0;
+  /* Pour la vignette (voir plus bas) : elle suit la largeur de la carte. */
+  container: link-card / inline-size;
 }
 .article-content .link-card > a {
   display: flex;
@@ -502,16 +504,15 @@ html {
   font-weight: 600;
   line-height: 1.35;
 }
+/* La description entière : coupée à 3 lignes, sa fin ne se voyait nulle part
+   (selfh.st, 6 cartes sur 9 à 390 px ; campagne 1.11.5-r3, idée R3C-3). La
+   carte reste bornée par la vignette et l'icône, et par la description, que
+   l'auteur écrit courte. */
 .article-content .link-card > a > div:first-child > div:nth-child(2):not(:has(> img)) {
   margin-top: 0.25em;
   color: var(--reading-meta);
   font-size: 0.9em;
   line-height: 1.4;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
 }
 .article-content .link-card > a > div:first-child > div:nth-child(n + 2):has(> img) {
   display: flex;
@@ -556,6 +557,15 @@ html {
   margin: 0;
   border-radius: 0;
   object-fit: cover;
+}
+/* À côté du texte (le lien ne passe à la ligne que sous 14rem + 11rem, plus
+   ses deux filets), la vignette suit la hauteur de la carte : la description
+   entière peut dépasser 10rem, et la vignette plafonnée laissait un vide
+   dessous. Empilée (téléphone), elle garde son plafond. */
+@container link-card (min-width: 402px) {
+  .article-content .link-card > a > div:first-child ~ div img {
+    max-height: none;
+  }
 }
 
 /* Légende d'image : sans règle, « Illustration : … » se lisait comme le

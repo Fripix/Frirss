@@ -7058,7 +7058,12 @@ serveur de développement en 1.4.4.)*
   de partage, un menu, une vitrine restent des blocs de liens. Dans le
   lecteur, cette carte (ses classes ont disparu) est reconnue à sa structure
   (`markLinkCards`, `sanitizeHtml.ts`) et s'affiche en carte compacte :
-  icône du site de 20 px, vignette bornée (`.link-card`, `index.css`).
+  icône du site de 20 px, vignette bornée (`.link-card`, `index.css`), et
+  sa description **entière** (coupée à 3 lignes jusqu'à la campagne
+  1.11.5-r3, sa fin ne se voyait nulle part). Empilée sous le texte
+  (téléphone), la vignette garde son plafond de 10rem ; à côté du texte
+  (carte d'au moins 402 px, requête de conteneur `link-card`), elle suit la
+  hauteur de la carte, sans vide dessous.
   Une
   **image seule dans un lien d'agrandissement** — le lien mène au fichier de
   l'image, ou se dit visionneuse (`lightbox`, `pswp`, `fancybox`, `zoom`) —
