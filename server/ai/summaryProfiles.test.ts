@@ -86,6 +86,23 @@ describe('consignes de résumé — rangement', () => {
     expect(codeOf(() => createSummaryProfile({ name: 'Ancien', text: 'c' }))).toBe('duplicate_name');
   });
 
+  // L'éditeur renvoie toujours le nom avec le texte : un nom inchangé ne doit
+  // pas être revalidé, sinon modifier le texte obligerait à renommer.
+  it('l’éditeur qui renvoie un ancien nom inchangé (invisible compris) peut modifier le texte seul', () => {
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'old', name: 'Ancien\u200b', text: 'a' }], assignments: {} }));
+    expect(updateSummaryProfile('old', { name: 'Ancien\u200b', text: 'b' })).toEqual({ id: 'old', name: 'Ancien\u200b', text: 'b' });
+    expect(updateSummaryProfile('old', { name: '  Ancien\u200b ', text: 'c' })).toEqual({ id: 'old', name: 'Ancien\u200b', text: 'c' });
+    expect(codeOf(() => updateSummaryProfile('old', { name: 'Autre\u200b', text: 'd' }))).toBe('invalid_name_chars');
+  });
+
+  it('deux noms devenus doublons par la nouvelle règle restent modifiables, texte seul', () => {
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'a', name: 'SEC consigne', text: 'a' }, { id: 'b', name: 'SEC  consigne', text: 'b' }], assignments: {} }));
+    expect(updateSummaryProfile('a', { name: 'SEC consigne', text: 'a2' })).toEqual({ id: 'a', name: 'SEC consigne', text: 'a2' });
+    expect(updateSummaryProfile('b', { name: 'SEC  consigne', text: 'b2' })).toEqual({ id: 'b', name: 'SEC  consigne', text: 'b2' });
+    // Un vrai changement de nom, lui, est jugé : `sec consigne` double toujours l'autre.
+    expect(codeOf(() => updateSummaryProfile('b', { name: 'sec consigne' }))).toBe('duplicate_name');
+  });
+
   it(`s’arrête à ${SUMMARY_PROFILE_LIMITS.maxProfiles} consignes, sans rien écrire au refus`, () => {
     for (let i = 0; i < 20; i++) createSummaryProfile({ name: `C${i}`, text: 'a' });
     expect(codeOf(() => createSummaryProfile({ name: 'de trop', text: 'a' }))).toBe('too_many_profiles');

@@ -121,14 +121,20 @@ export function createSummaryProfile(input: { name: unknown; text: unknown }): S
   return profile;
 }
 
-/** Un champ absent garde sa valeur ; l'identifiant ne change jamais. */
+/**
+ * Un champ absent garde sa valeur ; l'identifiant ne change jamais. L'éditeur
+ * renvoie toujours le nom : inchangé (une fois rogné), il n'est pas revalidé,
+ * sinon un nom enregistré avant une règle plus stricte forcerait à renommer
+ * pour modifier le texte.
+ */
 export function updateSummaryProfile(id: string, input: { name?: unknown; text?: unknown }): SummaryProfile {
   const state = readSummaryProfiles();
   const current = state.profiles.find((p) => p.id === id);
   if (!current) throw new SummaryProfileError('not_found');
   const profile = {
     id,
-    name: input.name === undefined ? current.name : validName(input.name, state, id),
+    name: input.name === undefined || (typeof input.name === 'string' && input.name.trim() === current.name)
+      ? current.name : validName(input.name, state, id),
     text: input.text === undefined ? current.text : validText(input.text),
   };
   write({ ...state, profiles: state.profiles.map((p) => (p.id === id ? profile : p)) });
