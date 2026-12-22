@@ -5,6 +5,7 @@ import CategoryList from './CategoryList';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import type { Subscription } from '../../types';
+import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string, o?: { name?: string; label?: string; value?: string }) => (k === 'app.labelValue' ? `${o?.label} : ${o?.value}` : o?.name ? `${k}:${o.name}` : k) }),
@@ -104,20 +105,39 @@ describe('Préférences › Flux › Catégories — le focus après Renommer et
     }
   });
 
-  it('Déplacer vers… : le flux part, le focus va au sélecteur du flux suivant', async () => {
+  const toggle = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+
+  it('Déplacer vers… : le flux part, le focus va à l’en-tête de sa catégorie de départ', async () => {
     render(<CategoryList />);
     expand('Tech');
     const select = moveSelect('Deux');
     select.focus();
     await act(async () => { fireEvent.change(select, { target: { value: 'Zoo' } }); });
-    expect(document.activeElement).toBe(moveSelect('Trois'));
+    expect(document.activeElement).toBe(toggle('Tech'));
   });
 
-  it('Déplacer le dernier flux de la liste : le focus va au précédent', async () => {
+  // Relecture D1 : sous Windows et Linux, ↑/↓ sur un sélecteur FERMÉ change la
+  // valeur aussitôt. Le focus posé sur le sélecteur du flux suivant faisait
+  // partir les flux l'un après l'autre, une écriture FreshRSS par touche.
+  it('↓ sur un sélecteur fermé (Windows) : pas de déplacements en cascade', async () => {
+    render(<CategoryList />);
+    expand('Tech');
+    const first = moveSelect('Un');
+    first.focus();
+    await act(async () => { fireEvent.change(first, { target: { value: 'Zoo' } }); });
+    // La touche suivante va à ce qui a le focus.
+    const now = document.activeElement as HTMLElement;
+    expect(now.tagName).not.toBe('SELECT');
+    await act(async () => { fireEvent.change(now, { target: { value: 'Zoo' } }); fireEvent.keyDown(now, { key: 'ArrowDown' }); });
+    expect(useFeedStore.getState().moveFeedToCategory).toHaveBeenCalledTimes(1);
+    expect(subs().filter((x) => x.categories?.[0]?.label === 'Tech').map((x) => x.title)).toEqual(['Deux', 'Trois']);
+  });
+
+  it('Déplacer le dernier flux de la liste : le focus va aussi à l’en-tête de départ', async () => {
     render(<CategoryList />);
     expand('Tech');
     await act(async () => { fireEvent.change(moveSelect('Trois'), { target: { value: 'Zoo' } }); });
-    expect(document.activeElement).toBe(moveSelect('Deux'));
+    expect(document.activeElement).toBe(toggle('Tech'));
   });
 
   it('Déplacer le seul flux d’une catégorie (elle disparaît) : le focus va à la catégorie d’arrivée', async () => {
@@ -128,14 +148,14 @@ describe('Préférences › Flux › Catégories — le focus après Renommer et
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Tech/ }));
   });
 
-  it('Nouvelle catégorie → nom → Déplacer : le focus va au flux suivant', async () => {
+  it('Nouvelle catégorie → nom → Déplacer : le focus va à l’en-tête de départ', async () => {
     render(<CategoryList />);
     expand('Tech');
     fireEvent.change(moveSelect('Un'), { target: { value: '__new__' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'preferences.categories.newName' }), { target: { value: 'Neuve' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.move' })); });
     expect(useFeedStore.getState().moveFeedToCategory).toHaveBeenCalledWith('feed/1', 'Neuve');
-    expect(document.activeElement).toBe(moveSelect('Deux'));
+    expect(document.activeElement).toBe(toggle('Tech'));
   });
 
   it('un déplacement refusé : le flux reste, le focus revient à son sélecteur', async () => {
@@ -146,11 +166,63 @@ describe('Préférences › Flux › Catégories — le focus après Renommer et
     expect(document.activeElement).toBe(moveSelect('Deux'));
   });
 
-  it('un flux sans catégorie déplacé : le focus va à son voisin sans catégorie', async () => {
+  it('un flux sans catégorie déplacé : le focus va à l’en-tête « Sans catégorie »', async () => {
     useFeedStore.setState({ subscriptions: [...subs(), sub('feed/20', 'Libre A'), sub('feed/21', 'Libre B')] });
     render(<CategoryList />);
     expand('preferences.categories.none');
     await act(async () => { fireEvent.change(moveSelect('Libre A'), { target: { value: 'Tech' } }); });
-    expect(document.activeElement).toBe(moveSelect('Libre B'));
+    expect(document.activeElement).toBe(toggle('preferences.categories.none'));
+  });
+});
+
+// Relecture D1 (B3, cas voisin) : la ligne de la catégorie supprimée part avec
+// son bouton, et le focus tombait sur <body>.
+describe('Préférences › Flux › Catégories — le focus après Supprimer la catégorie', () => {
+  const toggle = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+  beforeEach(() => {
+    useUiStore.setState({ toasts: [] });
+    useFeedStore.setState({
+      subscriptions: [sub('feed/1', 'Un', 'Alpha'), sub('feed/2', 'Deux', 'Tech'), sub('feed/3', 'Trois', 'Zoo')],
+      labels: [], categoryIds: [], folderIds: [],
+      deleteCategory: vi.fn(async (id: string) => {
+        dropFocus();
+        useFeedStore.setState({ subscriptions: subs().map((s) => (s.categories?.[0]?.id === id ? { ...s, categories: [] } : s)) });
+        return true;
+      }),
+    } as never);
+  });
+  async function supprimer(name: string) {
+    const trigger = screen.getByRole('button', { name: `preferences.categories.delete : ${name}` });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.confirmDelete' })); });
+  }
+
+  it('le focus va à l’en-tête de la catégorie suivante', async () => {
+    render(<CategoryList />);
+    await supprimer('Tech');
+    expect(screen.queryByRole('button', { name: /^Tech/ })).toBeNull();
+    expect(document.activeElement).toBe(toggle('Zoo'));
+  });
+
+  it('la dernière catégorie : la précédente', async () => {
+    render(<CategoryList />);
+    await supprimer('Zoo');
+    expect(document.activeElement).toBe(toggle('Tech'));
+  });
+
+  it('la seule catégorie : l’en-tête « Sans catégorie », où sont passés ses flux', async () => {
+    useFeedStore.setState({ subscriptions: [sub('feed/1', 'Un', 'Alpha')] });
+    render(<CategoryList />);
+    await supprimer('Alpha');
+    expect(document.activeElement).toBe(toggle('preferences.categories.none'));
+  });
+
+  it('une suppression refusée : la ligne reste, le focus revient à son bouton Supprimer', async () => {
+    useFeedStore.setState({ deleteCategory: vi.fn(async () => { dropFocus(); return false; }) } as never);
+    render(<CategoryList />);
+    await supprimer('Tech');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'preferences.categories.delete : Tech' }));
   });
 });

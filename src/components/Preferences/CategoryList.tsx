@@ -62,20 +62,19 @@ export default function CategoryList() {
     setFocusAfter({ targets: targets.filter((x): x is [string, string] => !!x) });
 
   // Le flux déplacé quitte la catégorie dépliée : son sélecteur, s'il est
-  // encore là (refus), sinon le flux suivant, le précédent, et en dernier la
-  // catégorie d'arrivée (celle de départ a disparu avec son dernier flux).
+  // encore là (refus), sinon l'en-tête de la catégorie de départ, et en
+  // dernier celle d'arrivée (celle de départ a disparu avec son dernier flux).
+  // JAMAIS le sélecteur d'un flux voisin : sous Windows et Linux, ↑/↓ sur un
+  // sélecteur fermé le change aussitôt, et les flux partaient l'un après
+  // l'autre, une écriture FreshRSS par touche (relecture D1).
   async function moveFrom(group: CategoryGroup, feedId: string, name: string) {
-    const at = group.feeds.findIndex((f) => f.id === feedId);
-    const next = group.feeds[at + 1]?.id;
-    const prev = at > 0 ? group.feeds[at - 1]?.id : undefined;
     await run(
       () => useFeedStore.getState().moveFeedToCategory(feedId, name),
       'preferences.categories.moved'
     );
     focusNext(
       ['data-feed-move', feedId],
-      next ? ['data-feed-move', next] : null,
-      prev ? ['data-feed-move', prev] : null,
+      ['data-cat-toggle', group.id],
       ['data-cat-toggle', `user/-/label/${name.trim()}`],
     );
   }
@@ -136,7 +135,18 @@ export default function CategoryList() {
                 );
                 // La boîte se ferme dans les deux cas : un échec est dit par le toast de `run`.
                 setConfirming(null);
-                if (ok) setExpanded(null);
+                if (ok) {
+                  setExpanded(null);
+                  // La ligne part avec son bouton : l'en-tête de la catégorie
+                  // suivante, de la précédente, sinon « Sans catégorie », où
+                  // ses flux sont passés. Refusée, la boîte rend le focus à
+                  // « Supprimer », resté là.
+                  focusNext(
+                    categories[index + 1] ? ['data-cat-toggle', categories[index + 1].id] : null,
+                    index > 0 ? ['data-cat-toggle', categories[index - 1].id] : null,
+                    ['data-cat-toggle', '__none__'],
+                  );
+                }
               }}
               onMove={(feedId, name) => moveFrom(group, feedId, name)}
             />

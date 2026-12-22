@@ -7734,11 +7734,16 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   sous le focus, qui tombait sur `<body>` (Tab repartait de « Thème »).
   Renommée, le focus va au bouton Renommer de la catégorie sous son nouveau
   nom ; refusée, au champ resté ouvert ; Annuler ou Échap, au bouton
-  Renommer. Un flux déplacé laisse le focus au sélecteur du flux suivant, du
-  précédent s'il était le dernier, sinon (catégorie vidée, donc disparue) à
-  la catégorie d'arrivée ; refusé, à son propre sélecteur. Seulement si le
-  focus est perdu (`src/lib/focusWhenLost.ts`). Test :
-  `CategoryList.focus.test.tsx`.
+  Renommer. Un flux déplacé laisse le focus à l'en-tête de sa catégorie de
+  départ, sinon (catégorie vidée, donc disparue) à celui de la catégorie
+  d'arrivée ; refusé, à son propre sélecteur. ⚠️ **Jamais au sélecteur d'un
+  flux voisin** : sous Windows et Linux, ↑/↓ sur un sélecteur fermé change la
+  valeur aussitôt, et les flux partaient l'un après l'autre, une écriture
+  FreshRSS par touche (relecture 1.12.0). Une catégorie supprimée laisse le
+  focus à l'en-tête de la suivante, de la précédente, sinon de « Sans
+  catégorie », où ses flux sont passés ; refusée, la boîte le rend à
+  « Supprimer ». Seulement si le focus est perdu (`src/lib/focusWhenLost.ts`).
+  Test : `CategoryList.focus.test.tsx`.
 - **Supprimer une catégorie ne supprime aucun flux** : ils se retrouvent sans
   catégorie. La confirmation le dit **avant**, avec le nombre de flux
   concernés — c'est la question que pose toute suppression de catégorie, et y
