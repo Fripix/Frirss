@@ -3624,7 +3624,11 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   ⚠️ **Le résumé qui porte le terme est recadré lui aussi** quand celui-ci
   tombe au-delà de `VISIBLE_SUMMARY` (70 caractères) : même défaut, autre
   branche — 6 des 16 lignes sans extrait avaient leur marque hors cadre à la
-  mesure suivante (termes aux positions 105, 120, 179). Le **titre**, lui,
+  mesure suivante (termes aux positions 105, 120, 179). Une ligne à vignette
+  (densité Aperçu) a une colonne de résumé plus étroite (~172 px, ~55
+  caractères sur deux lignes) : elle recadre dès 40 caractères
+  (`NARROW_SUMMARY`) ; avec 70, un terme aux caractères 55 à 66 tombait à la
+  troisième ligne (corrigé en 1.12.0, campagne r3, I3). Le **titre**, lui,
   n'est jamais recadré : il est court et se lit depuis son début ; en mode
   compact, où il est tronqué sur une ligne, un terme tardif reste donc
   invisible — c'est assumé. Mesuré sur le défaut d'origine : « docker » sur

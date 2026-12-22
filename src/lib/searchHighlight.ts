@@ -98,6 +98,15 @@ const SNIPPET_LEAD = 20;
  */
 const VISIBLE_SUMMARY = 70;
 
+/**
+ * Le même seuil pour une colonne étroite : la vignette d'une ligne en densité
+ * Aperçu réduit le résumé à ~172 px, ~55 caractères sur deux lignes. Avec 70,
+ * un terme aux caractères 55 à 66 tombait à la troisième ligne, coupée
+ * (campagne 1.11.5-r3, I3). Le terme doit commencer assez tôt pour finir
+ * avant la coupure.
+ */
+export const NARROW_SUMMARY = 40;
+
 /** Longueur visée, contexte d'après compris : de quoi remplir les deux lignes. */
 const SNIPPET_LENGTH = 200;
 
@@ -123,6 +132,7 @@ export function snippet(text: string, terms: readonly string[], lead = SNIPPET_L
 export function resultSummary(
   article: { summary: string; content: string },
   terms: readonly string[],
+  visible = VISIBLE_SUMMARY,
 ): string {
   if (!terms.length) return article.summary;
   const inSummary = hitRanges(article.summary, terms)[0];
@@ -130,7 +140,7 @@ export function resultSummary(
   // lignes rendues, il est aussi invisible que s'il n'y était pas. Même
   // recadrage que pour le corps.
   if (inSummary) {
-    return inSummary[0] <= VISIBLE_SUMMARY
+    return inSummary[0] <= visible
       ? article.summary
       : snippet(article.summary, terms) ?? article.summary;
   }

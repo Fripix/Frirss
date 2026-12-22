@@ -66,6 +66,32 @@ describe('ArticleRow pendant une recherche', () => {
   });
 });
 
+// Campagne 1.11.5-r3, I3 : la vignette rétrécit la colonne du résumé.
+describe('ArticleRow à vignette pendant une recherche (I3)', () => {
+  const long = `${'Le marché européen de la mobilité '.repeat(2)}electrique progresse encore cette année selon les chiffres publiés`;
+  const withThumb = { summary: long, content: '<p><img src="https://example.com/a.jpg"></p>' };
+
+  it('le terme loin dans le résumé est ramené au début de la ligne', () => {
+    const { container } = renderRow(withThumb, ['electrique']);
+    const summary = container.querySelector('[data-theme="list-summary"]')!.textContent!;
+    expect(summary.startsWith('…')).toBe(true);
+    expect(summary.indexOf('electrique')).toBeLessThanOrEqual(25);
+  });
+
+  it('sans vignette, le même résumé reste entier', () => {
+    const { container } = renderRow({ summary: long }, ['electrique']);
+    expect(container.querySelector('[data-theme="list-summary"]')!.textContent).toBe(long);
+  });
+
+  it('en densité compacte, aucun résumé n’est rendu', () => {
+    const { container } = render(
+      <ArticleRow article={{ ...base, ...withThumb }} viewMode="compact" showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+        searchTerms={['electrique']} onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />
+    );
+    expect(container.querySelector('[data-theme="list-summary"]')).toBeNull();
+  });
+});
+
 describe('ArticleCard pendant une recherche', () => {
   it('surligne le terme et montre l’extrait qui l’a fait sortir', () => {
     const { container } = render(

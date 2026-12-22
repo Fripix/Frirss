@@ -46,7 +46,7 @@ import SearchScanBar from './SearchScanBar';
 import SearchBar from './SearchBar';
 import ConfirmDialog from '../ConfirmDialog';
 import Highlighted from './Highlighted';
-import { resultSummary } from '../../lib/searchHighlight';
+import { resultSummary, NARROW_SUMMARY } from '../../lib/searchHighlight';
 import { articleTitle } from '../../lib/articleTitle';
 import { parseQuery } from '../../lib/searchMatch';
 import { useArticleMenuGestures } from '../../hooks/useArticleMenuGestures';
@@ -2660,7 +2660,8 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
 
         {viewMode !== 'compact' && (
           <p dir="auto" className="text-start line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
-            <Highlighted text={resultSummary(article, searchTerms ?? [])} terms={searchTerms} />
+            {/* La vignette rétrécit la colonne : le terme doit venir plus tôt. */}
+            <Highlighted text={resultSummary(article, searchTerms ?? [], thumbnail ? NARROW_SUMMARY : undefined)} terms={searchTerms} />
           </p>
         )}
       </div>

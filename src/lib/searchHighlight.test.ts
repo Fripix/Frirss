@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { highlight, snippet, resultSummary } from './searchHighlight';
+import { highlight, snippet, resultSummary, NARROW_SUMMARY } from './searchHighlight';
 
 describe('highlight', () => {
   it('rend le texte en un seul segment quand il n’y a pas de terme', () => {
@@ -131,5 +131,51 @@ describe('resultSummary', () => {
   it('rend le résumé tel quel hors recherche', () => {
     const article = { summary: 'Retour d’expérience', content: '<p>docker</p>' };
     expect(resultSummary(article, [])).toBe('Retour d’expérience');
+  });
+});
+
+/**
+ * Campagne 1.11.5-r3, tour 3, I3 : en densité Aperçu, la vignette réduit la
+ * colonne du résumé à ~172 px, soit ~55 caractères sur deux lignes. Le seuil
+ * fixe de 70 laissait « electrique » aux caractères 55 et 66, coupé à la
+ * troisième ligne. Une ligne à vignette passe un budget plus court.
+ */
+describe('resultSummary — colonne étroite (ligne à vignette, I3)', () => {
+  const terms = ['electrique'];
+  const at = (n: number) => ({ summary: `${'x'.repeat(n)} electrique ${'y'.repeat(80)}`, content: '<p>peu importe</p>' });
+
+  it('le terme au 56ᵉ caractère est recadré au début', () => {
+    const rendu = resultSummary(at(55), terms, NARROW_SUMMARY);
+    expect(rendu.startsWith('…')).toBe(true);
+    expect(rendu.indexOf('electrique')).toBeLessThanOrEqual(25);
+  });
+
+  it('la même ligne sans vignette garde son résumé entier, comme avant', () => {
+    expect(resultSummary(at(55), terms)).toBe(at(55).summary);
+  });
+
+  it('le terme déjà sur la première ligne reste où il est', () => {
+    expect(resultSummary(at(20), terms, NARROW_SUMMARY)).toBe(at(20).summary);
+  });
+
+  it('un mot accentué cherché sans accent est recadré lui aussi, texte d’origine rendu', () => {
+    const article = { summary: `${'x'.repeat(60)} électrique ${'y'.repeat(80)}`, content: '' };
+    const rendu = resultSummary(article, terms, NARROW_SUMMARY);
+    expect(rendu.indexOf('électrique')).toBeGreaterThan(0);
+    expect(rendu.indexOf('électrique')).toBeLessThanOrEqual(25);
+  });
+
+  it('le terme absent du résumé : l’extrait du corps, comme pour une ligne large', () => {
+    const article = { summary: 'Rien ici', content: `<p>${'x'.repeat(100)} voiture electrique ${'y'.repeat(100)}</p>` };
+    expect(resultSummary(article, terms, NARROW_SUMMARY)).toBe(resultSummary(article, terms));
+  });
+
+  it('hors recherche, le résumé tel quel', () => {
+    expect(resultSummary(at(55), [], NARROW_SUMMARY)).toBe(at(55).summary);
+  });
+
+  it('un résumé court qui porte le terme n’est pas recadré (rien à couper)', () => {
+    const article = { summary: 'Une voiture electrique', content: '' };
+    expect(resultSummary(article, terms, NARROW_SUMMARY)).toBe('Une voiture electrique');
   });
 });
