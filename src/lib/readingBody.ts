@@ -21,7 +21,10 @@ export interface ReadingBodyInput {
   rssHtml?: string | null;
   /** HTML extrait (« contenu complet »), ou `null` tant qu'il n'existe pas. */
   extractedHtml?: string | null;
-  /** Le flux est-il réglé sur extraction automatique ? */
+  /**
+   * Une extraction automatique peut-elle encore arriver pour cet article ?
+   * (`autoExtractComing` : pas seulement le réglage du flux.)
+   */
   autoExtract: boolean;
   /**
    * Le lecteur a-t-il demandé lui-même l'article complet (bouton, palette,
@@ -355,6 +358,29 @@ function extractCarriesFeed(feedText: string, extractText: string): boolean {
  */
 export function extractShown(rssHtml?: string | null, extractedHtml?: string | null, forced = false): boolean {
   return forced ? hasRenderableContent(extractedHtml) : extractWorthShowing(rssHtml, extractedHtml);
+}
+
+/**
+ * Une extraction automatique peut-elle encore arriver pour l'article affiché ?
+ *
+ * Le réglage ne suffit pas : une fois l'extraction réglée pour CET article
+ * (`settledFor` : arrivée, échouée, ou retirée par « Contenu RSS »), plus rien
+ * ne vient tant qu'aucune autre ne tourne. Avec le réglage seul, « Contenu
+ * RSS » sur un flux sans corps laissait un squelette sans fin (campagne
+ * 1.11.5-r3, anomalie 16). Un état réglé pour un autre article (celui qu'on
+ * vient de quitter, un rendu) ne compte pas : celui-ci attend la sienne.
+ */
+export function autoExtractComing(input: {
+  /** L'extraction automatique s'applique-t-elle (réglage, adresse extractible) ? */
+  applies: boolean;
+  /** Une extraction tourne-t-elle ? */
+  extracting: boolean;
+  /** L'article pour lequel l'extraction est réglée, s'il y en a un. */
+  settledFor: string | null;
+  articleId: string | undefined;
+}): boolean {
+  if (!input.applies || !input.articleId) return false;
+  return input.extracting || input.settledFor !== input.articleId;
 }
 
 /**

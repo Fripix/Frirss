@@ -1,6 +1,6 @@
 // Ce que le volet de lecture montre à la place de l'article, et quand.
 import { describe, it, expect, vi } from 'vitest';
-import { extractWorthShowing, hasRenderableContent, readingBodyKind, showsSkeleton, showsReadingTime } from './readingBody';
+import { autoExtractComing, extractWorthShowing, hasRenderableContent, readingBodyKind, showsSkeleton, showsReadingTime } from './readingBody';
 
 const RSS = '<p>Le début de l’article, tel que le flux le livre.</p>';
 const FULL = '<p>Le texte complet, extrait de la page.</p>';
@@ -218,4 +218,28 @@ describe('showsSkeleton / showsReadingTime', () => {
     expect(showsSkeleton(rssOnly)).toBe(false);
     expect(showsReadingTime(rssOnly)).toBe(true);
   });
+});
+
+// Campagne 1.11.5-r3, anomalie 16 : « Contenu RSS » sur un flux sans corps
+// laissait un squelette sans fin. Le squelette ne tient que tant qu'une
+// extraction automatique peut encore arriver POUR CET ARTICLE.
+describe('autoExtractComing', () => {
+  const at = (o: Partial<Parameters<typeof autoExtractComing>[0]>) =>
+    autoExtractComing({ applies: true, extracting: false, settledFor: null, articleId: 'a', ...o });
+  it('« Contenu RSS » après l’extrait : rien ne viendra plus (anomalie 16)', () => {
+    expect(at({ settledFor: 'a' })).toBe(false);
+    expect(readingBodyKind({ rssHtml: '', extractedHtml: null, autoExtract: at({ settledFor: 'a' }) })).toBe('rss');
+  });
+  it('à l’ouverture, avant le départ de l’extraction : elle arrive', () => expect(at({})).toBe(true));
+  it('pendant l’extraction : elle arrive', () => expect(at({ extracting: true })).toBe(true));
+  it('« Réessayer » après un échec : l’extraction repart, elle arrive', () =>
+    expect(at({ extracting: true, settledFor: 'a' })).toBe(true));
+  it('l’échec réglé pour cet article : plus rien ne vient', () => expect(at({ settledFor: 'a' })).toBe(false));
+  it('autre article ouvert, l’état de l’ancien encore là : celui-ci attend son extraction', () =>
+    expect(at({ settledFor: 'b' })).toBe(true));
+  it('flux sans extraction automatique (ou vidéo) : rien n’est attendu, même pendant une extraction demandée', () => {
+    expect(at({ applies: false })).toBe(false);
+    expect(at({ applies: false, extracting: true })).toBe(false);
+  });
+  it('sans article : rien n’est attendu', () => expect(at({ articleId: undefined, settledFor: null })).toBe(false));
 });

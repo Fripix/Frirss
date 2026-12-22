@@ -3803,7 +3803,10 @@ démentait) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
   réellement rien à montrer : un flux sans contenu (texte ni image ; un
   `<p>&nbsp;</p>` ne compte pas) dont on attend l'extraction. Sans extraction
   automatique, un article vide reste vide : pas de squelette que rien ne
-  viendrait remplacer.
+  viendrait remplacer. Avec elle aussi, une fois l'extraction réglée pour cet
+  article (`autoExtractComing`) : échouée, ou extrait retiré par « Contenu
+  RSS » — un flux sans corps montre alors son contenu vide, sans squelette
+  (campagne 1.11.5-r3, anomalie 16 : il tournait sans fin).
   **Un extrait qui n'a pas la moitié du texte du flux n'est pas montré**
   (1.9.0, `extractWorthShowing`, appliqué par `readingBodyKind` ET
   `displayedHtml`, donc corps, fantôme et traduction) : c'est un morceau de la

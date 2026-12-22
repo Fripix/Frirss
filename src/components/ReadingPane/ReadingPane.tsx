@@ -10,7 +10,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { buildArticleBody, displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
-import { extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
+import { autoExtractComing, extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
 import { displayAuthor } from '../../lib/articleAuthor';
 import { readProgressPercent } from '../../lib/readProgress';
 import type { Article } from '../../types';
@@ -1696,12 +1696,12 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // directement — oubli de la migration 1.6.0. Avec le seul réglage global,
   // l'avis « Article complet » suivait chaque extraction automatique, et un
   // flux sans contenu n'avait pas de squelette. Le squelette ne tient que tant
-  // qu'une extraction peut encore arriver : pas après son échec.
-  const autoFailedHere = !!extractError && extractFor === article?.id;
+  // qu'une extraction peut encore arriver : pas après son échec, ni après
+  // « Contenu RSS », qui retire l'extrait sans rien relancer (r3, anomalie 16).
   const bodyState = {
     rssHtml: article?.content,
     extractedHtml: extractedContent?.content ?? null,
-    autoExtract: autoExtractApplies && !autoFailedHere,
+    autoExtract: autoExtractComing({ applies: autoExtractApplies, extracting, settledFor: extractFor, articleId: article?.id }),
     forced: extractForced,
   };
   const showSkeleton = showsSkeleton(bodyState);

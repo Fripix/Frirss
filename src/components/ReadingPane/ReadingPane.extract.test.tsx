@@ -338,3 +338,41 @@ describe('ReadingPane — « Article complet » demandé, extrait court', () => 
     expect(fullBtn(container).getAttribute('title')).toBe('readingPane.showRss');
   });
 });
+
+// Campagne 1.11.5-r3, anomalie 16 : flux sans corps (Node.js Blog), article
+// complet automatique affiché, puis « Contenu RSS » : un squelette animé que
+// rien ne venait remplacer, et la traduction grisée.
+describe('ReadingPane — « Contenu RSS » sur un flux sans corps', () => {
+  const full = { title: '', content: `<p>${'texte complet '.repeat(20)}</p>`, excerpt: '', byline: '', siteName: '', length: 280 };
+  const fullBtn = (c: HTMLElement) => c.querySelector('button[title="readingPane.fullContent"], button[title="readingPane.showRss"]') as HTMLElement;
+
+  it('montre le flux (vide), sans squelette ; « Article complet » ramène l’extrait', async () => {
+    useUiStore.setState({ autoExtractDefault: true } as never);
+    extractMock.fn.mockResolvedValue(full);
+    const a = { ...base, id: 'e1', url: 'https://example.com/e1', content: '' } as unknown as Article;
+    const { container } = await open(a);
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    expect(container.querySelector(BODY_SELECTOR)?.textContent).toContain('texte complet');
+    expect(fullBtn(container).getAttribute('title')).toBe('readingPane.showRss');
+
+    await act(async () => { fullBtn(container).click(); });
+    expect(container.querySelector('.reading-skeleton')).toBeNull();
+    expect(container.querySelector(BODY_SELECTOR)).not.toBeNull();
+    expect(container.querySelector(BODY_SELECTOR)?.textContent).not.toContain('texte complet');
+    expect(fullBtn(container).getAttribute('title')).toBe('readingPane.fullContent');
+
+    await act(async () => { fullBtn(container).click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(container.querySelector(BODY_SELECTOR)?.textContent).toContain('texte complet');
+  });
+
+  it('pendant l’extraction automatique d’un flux sans corps, le squelette tient toujours', async () => {
+    useUiStore.setState({ autoExtractDefault: true } as never);
+    extractMock.fn.mockReturnValue(new Promise(() => {}));
+    const a = { ...base, id: 'e2', url: 'https://example.com/e2', content: '' } as unknown as Article;
+    const { container } = await open(a);
+    expect(container.querySelector('.reading-skeleton')).not.toBeNull();
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    expect(extractMock.fn).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.reading-skeleton')).not.toBeNull();
+  });
+});
