@@ -102,7 +102,16 @@ export function youtubeWatchUrl(ref: YouTubeRef): string {
 export interface FacadeLabels {
   play: string;
   open: string;
+  /**
+   * Langue des libellés (celle de l'interface), posée sur la façade quand le
+   * corps qui l'entoure dit une autre langue (une traduction) : sans elle, un
+   * lecteur d'écran lisait « Lire la vidéo » avec la voix de la traduction.
+   * Ignorée si ce n'est pas une étiquette de langue.
+   */
+  lang?: string;
 }
+
+const LANG_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 
 const escapeAttr = (s: string): string => s.replace(/"/g, '&quot;');
 
@@ -118,8 +127,9 @@ const escapeAttr = (s: string): string => s.replace(/"/g, '&quot;');
  */
 export function facadeMarkup(ref: YouTubeRef, thumbnail: string, labels: FacadeLabels): string {
   const start = ref.start ? ` data-yt-start="${ref.start}"` : '';
+  const lang = labels.lang && LANG_TAG.test(labels.lang) ? ` lang="${labels.lang}"` : '';
   return (
-    '<div class="yt-facade-wrap">' +
+    `<div class="yt-facade-wrap"${lang}>` +
       `<div class="yt-facade" data-yt-id="${escapeAttr(ref.id)}"${start}>` +
         `<img class="yt-facade__thumb" src="${escapeAttr(thumbnail)}" alt="" loading="lazy">` +
         `<button type="button" class="yt-facade__play" aria-label="${escapeAttr(labels.play)}"></button>` +

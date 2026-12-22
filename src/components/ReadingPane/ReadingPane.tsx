@@ -1378,10 +1378,12 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       rssHtml: articleTranslation.html,
       extractedHtml: null,
       inlineVideos,
-      videoLabels: { play: videoPlayLabel, open: videoOpenLabel },
+      // Le corps traduit porte la langue de la traduction (`lang`) ; les
+      // libellés de la façade, eux, sont dans celle de l'interface.
+      videoLabels: { play: videoPlayLabel, open: videoOpenLabel, lang: i18n.language },
       videoUrl: selectedArticle?.url,
     })),
-    [articleTranslation.html, inlineVideos, videoPlayLabel, videoOpenLabel, selectedArticle?.url],
+    [articleTranslation.html, inlineVideos, videoPlayLabel, videoOpenLabel, selectedArticle?.url, i18n.language],
   );
   const showTranslatedBody = articleTranslation.showing === 'translation' && translatedBody !== null;
   const translationShown = useRef(false);

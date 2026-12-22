@@ -1223,6 +1223,19 @@ describe('ReadingPane — traduction de l\'article', () => {
       expect(body(container).hasAttribute('lang')).toBe(false);
       expect(getByRole('heading', { level: 1 }).hasAttribute('lang')).toBe(false);
     });
+    it('the video facade labels of a translated body keep the interface language (M-4)', async () => {
+      useUiStore.setState({ inlineVideos: true } as never);
+      const a = { ...article('tv'), content: '<p>' + 'mot '.repeat(60) + '</p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>' } as Article;
+      useFeedStore.setState({ selectedArticle: a, articles: [a] });
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Titel tv', 'Wort Wort'], { lang: 'de' }));
+      const { getByRole, findByRole, container } = render(<ReadingPane />);
+      pickLang(getByRole, 'de');
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(body(container).getAttribute('lang')).toBe('de');
+      const facade = body(container).querySelector('.yt-facade-wrap');
+      expect(facade).not.toBeNull();
+      expect(facade?.getAttribute('lang')).toBe('fr');
+    });
     it('the original body says nothing it does not know (no lang)', () => {
       const { container, getByRole } = render(<ReadingPane />);
       expect(body(container).hasAttribute('lang')).toBe(false);

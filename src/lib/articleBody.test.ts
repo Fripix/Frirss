@@ -557,3 +557,40 @@ describe('flux fait d’une image seule (#5)', () => {
     expect(out.html.match(/ytimg\.com\/vi\/dQw4w9WgXcQ\/hqdefault/g) ?? []).toHaveLength(0);
   });
 });
+
+// Relecture du lot D2 (M-4) : dans le corps traduit (`lang="de"`), les libellés
+// de la façade YouTube restent dans la langue de l'interface ; sans leur propre
+// `lang`, un lecteur d'écran les lisait avec la voix allemande.
+describe('buildArticleBody — langue des libellés de la façade vidéo', () => {
+  const VIDEO = '<p>texte</p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>';
+  const wrap = (html: string) => {
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    return box.querySelector('.yt-facade-wrap');
+  };
+  it('la façade porte la langue des libellés quand elle est donnée', () => {
+    const out = buildArticleBody({ rssHtml: VIDEO, inlineVideos: true, videoLabels: { ...labels, lang: 'fr' } });
+    expect(wrap(out.html)?.getAttribute('lang')).toBe('fr');
+    // Le reste du corps n'en reçoit pas.
+    expect(out.html.match(/lang="/g)).toHaveLength(1);
+  });
+  it('sans langue donnée, rien ne change', () => {
+    const out = buildArticleBody({ rssHtml: VIDEO, inlineVideos: true, videoLabels: labels });
+    expect(wrap(out.html)?.hasAttribute('lang')).toBe(false);
+  });
+  it('une étiquette invalide n’est pas posée', () => {
+    for (const bad of ['', 'fr"><script>', 'f', 'fr fr']) {
+      const out = buildArticleBody({ rssHtml: VIDEO, inlineVideos: true, videoLabels: { ...labels, lang: bad } });
+      expect(wrap(out.html)?.hasAttribute('lang')).toBe(false);
+      expect(out.html).not.toContain('<script');
+    }
+  });
+  it('vidéos éteintes : pas de façade, rien à étiqueter', () => {
+    const out = buildArticleBody({ rssHtml: VIDEO, inlineVideos: false, videoLabels: { ...labels, lang: 'fr' } });
+    expect(out.html).not.toContain('lang=');
+  });
+  it('un bloc de la source qui imite la façade ne reçoit pas la langue', () => {
+    const out = buildArticleBody({ rssHtml: '<div class="yt-facade-wrap">imitation</div>', inlineVideos: true, videoLabels: { ...labels, lang: 'fr' } });
+    expect(out.html).not.toContain('lang=');
+  });
+});

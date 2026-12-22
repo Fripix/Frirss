@@ -5913,7 +5913,10 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     traduction partielle (la fin reste dans la langue d'origine) ne le pose
     que sur le titre. L'original n'en porte pas : ni FreshRSS ni l'extraction
     ne donnent sa langue, et rien n'est deviné (il hérite de `<html lang>`,
-    la langue de l'interface). « Texte source » retire l'attribut.
+    la langue de l'interface). « Texte source » retire l'attribut. Dans le
+    corps traduit, la façade YouTube (`facadeMarkup`) porte `lang` = la
+    langue de l'interface, celle de ses libellés « Lire la vidéo » / « Ouvrir
+    sur YouTube ».
   - **Rien à traduire** (aucun texte de corps) : bouton désactivé, infobulle
     « Rien à traduire dans cet article. » ; au doigt, où une infobulle ne se
     voit pas, la même phrase est écrite sous les deux rangées désactivées de
