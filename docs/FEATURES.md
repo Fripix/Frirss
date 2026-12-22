@@ -7181,9 +7181,10 @@ serveur de développement en 1.4.4.)*
   se voit pas. Pas d'espace entre deux remis **voisins dans la page** sans
   marge ni écart entre eux (`spacedApart` : ni blanc ni autre nœud entre
   eux, ni classe de marge `mr-`/`ml-`/`mx-`/`me-`/`ms-`, ni écart `gap-`
-  sur leur parent) : un prix ou un mot écrit en deux `<span>` (« 12 »
-  « ,99 € », une lettrine) reste d'un seul tenant ; Tailscale
-  (`span.mx-3`, `span.ml-3`) reste séparé. Un bloc remis compte aussitôt
+  sur leur parent, ni deux nombres voisins) : un prix ou un mot écrit en
+  deux `<span>` (« 12 » « ,99 € », une lettrine) reste d'un seul tenant ;
+  Tailscale (`span.mx-3`, `span.ml-3`) et le prix, l'ancien prix et la
+  remise de The Verge (« $1600 $1900 16% off ») restent séparés. Un bloc remis compte aussitôt
   comme lu : un chapeau écrit pour deux mises en page ne revient qu'une
   fois. Le résultat n'est **jamais remplacé**.
   ⚠️ **Ce qu'elle ne rattrape pas** : une page sans conteneur (pages de

@@ -1958,17 +1958,23 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
 const MARGIN_RIGHT = /^(?:[\w-]+:)*-?(?:mr|mx|me|pr|px|pe)-/;
 const MARGIN_LEFT = /^(?:[\w-]+:)*-?(?:ml|mx|ms|pl|px|ps)-/;
 const CHILD_GAP = /^(?:[\w-]+:)*(?:gap|gap-x|space-x|column-gap)-/;
+/** Ce qui commence un nombre ou un prix : deux nombres voisins ne font jamais un seul nombre (« $1600 », « $1900 », « 16% off » de The Verge). */
+const NUMBER_START = /^[\d$€£¥]/;
 const classTokens = (el: Element | null) => (el?.getAttribute('class') || '').split(/\s+/).filter(Boolean);
 
 /**
  * Deux éléments de la page que le lecteur voit séparés : pas voisins (un
  * blanc, un texte ou un autre élément entre eux), ou voisins avec une marge
- * ou un écart entre eux (Tailscale : `span.mx-3`, `span.ml-3`).
+ * ou un écart entre eux (Tailscale : `span.mx-3`, `span.ml-3`), ou deux
+ * nombres voisins (le prix, l'ancien prix et la remise de The Verge, en
+ * classes hachées : « $1600 », « $1900 », « 16% off »). « 12 » puis
+ * « ,99 € », une lettrine, restent d'un seul tenant.
  */
 function spacedApart(left: Element, right: Element): boolean {
   if (left.nextSibling !== right) return true;
   return classTokens(left).some((token) => MARGIN_RIGHT.test(token)) || classTokens(right).some((token) => MARGIN_LEFT.test(token))
-    || classTokens(left.parentElement).some((token) => CHILD_GAP.test(token));
+    || classTokens(left.parentElement).some((token) => CHILD_GAP.test(token))
+    || (/\d$/.test((left.textContent || '').trim()) && NUMBER_START.test((right.textContent || '').trim()));
 }
 
 /**

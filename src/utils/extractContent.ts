@@ -2460,13 +2460,16 @@ function locate(root: Element, index: FrameIndex, base: string): Placed[] {
 const MARGIN_RIGHT = /^(?:[\w-]+:)*-?(?:mr|mx|me|pr|px|pe)-/;
 const MARGIN_LEFT = /^(?:[\w-]+:)*-?(?:ml|mx|ms|pl|px|ps)-/;
 const CHILD_GAP = /^(?:[\w-]+:)*(?:gap|gap-x|space-x|column-gap)-/;
+/** Ce qui commence un nombre ou un prix : deux nombres voisins ne font jamais un seul nombre (« $1600 », « $1900 », « 16% off » de The Verge). */
+const NUMBER_START = /^[\d$€£¥]/;
 const classTokens = (el: Element | null) => (el?.getAttribute('class') || '').split(/\s+/).filter(Boolean);
 
 /** Deux éléments de la page que le lecteur voit séparés (voir le serveur). */
 function spacedApart(left: Element, right: Element): boolean {
   if (left.nextSibling !== right) return true;
   return classTokens(left).some((token) => MARGIN_RIGHT.test(token)) || classTokens(right).some((token) => MARGIN_LEFT.test(token))
-    || classTokens(left.parentElement).some((token) => CHILD_GAP.test(token));
+    || classTokens(left.parentElement).some((token) => CHILD_GAP.test(token))
+    || (/\d$/.test((left.textContent || '').trim()) && NUMBER_START.test((right.textContent || '').trim()));
 }
 
 /** Un intertitre d'une section (`h2` à `h6` ; `<h1>`, le titre, n'en ouvre pas). */

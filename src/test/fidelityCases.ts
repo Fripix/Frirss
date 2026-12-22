@@ -423,6 +423,11 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).toContain('Lightning deal ends tonight');
     });
 
+    it('deux nombres dans deux éléments voisins ne font pas un seul nombre (prix, ancien prix et remise de The Verge)', () => {
+      const text = guard('<div class="hero"><h1>Le titre du billet</h1><div class="gc3ws2q"><span class="gc3ws2t">$<!-- -->1600</span><span class="gc3ws2u">$<!-- -->1900</span><span class="gc3ws2v">16<!-- -->% off</span></div></div>');
+      expect(text).toContain('$1600 $1900 16% off');
+    });
+
     it('deux éléments voisins séparés par une marge ou un écart (Tailwind, Bootstrap) restent séparés', () => {
       const text = guard('<div class="hero"><h1>Le titre du billet</h1><div class="meta"><span>Lecture</span><span class="ms-2">5 min</span></div><div class="flex gap-2"><span>Signé</span><span>Camille</span></div></div>');
       expect(text).toContain('Lecture 5 min');
