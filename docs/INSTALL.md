@@ -129,11 +129,15 @@ If the proxy is installed directly on the same machine, publish the port on loop
 > extra cost), then split in two if it is cut again; if that is not enough,
 > the app says the intermediate server cut the response.
 >
-> **Behind a sign-in portal** (Cloudflare Access, Authelia, oauth2-proxy,
-> Authentik…) that protects the whole host, `/api/*` included: nothing to set
-> up. When the portal's session expires, FriRSS opens its sign-in page and
-> comes back after it. Exempting `/api/health` for a monitor is fine; leave the
-> rest of `/api/` behind the portal.
+> **Behind a sign-in portal** that protects the whole host, `/api/*`
+> included: nothing to set up. When the portal's session expires, FriRSS
+> opens its sign-in page and comes back after it. Tested with Cloudflare
+> Access (simulated); portals that answer 401 or redirect to their sign-in
+> page should behave the same (Authelia, oauth2-proxy with
+> `--skip-provider-button`…). Exempting `/api/health` for a monitor is fine;
+> leave the rest of `/api/` behind the portal. If FriRSS 1.11 or older is
+> already stuck on an expired portal session, clear the site data once in that
+> browser so the update can install.
 >
 > **With a local Ollama**, start it with `OLLAMA_CONTEXT_LENGTH=16384`: a
 > translation batch of about 1 200 words needs some 3 300 input tokens, and

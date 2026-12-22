@@ -86,7 +86,7 @@ function harness(opts: {
   probe?: ProbeResult | (() => Promise<ProbeResult>);
   online?: boolean;
   storage?: 'ok' | 'none';
-  search?: string;
+  search?: string | (() => string);
 } = {}) {
   const store = new Map<string, string>();
   let clock = 1_000_000;
@@ -102,7 +102,7 @@ function harness(opts: {
     notify,
     online: () => opts.online ?? true,
     now: () => clock,
-    search: () => opts.search ?? '',
+    search: () => (typeof opts.search === 'function' ? opts.search() : opts.search ?? ''),
     storage: opts.storage === 'none'
       ? null
       : {
@@ -273,6 +273,101 @@ describe('createOuterAuthGuard — la reconnexion au proxy, une fois', () => {
     const h = harness({ probe: () => Promise.reject(new TypeError('Failed to fetch')) });
     await expect(h.guard.noteFailure(foreign401())).resolves.toBeUndefined();
     expect(h.navigate).not.toHaveBeenCalled();
+  });
+});
+
+// Relecture, mineur 1 : un lien d'article dont l'ouverture échoue voit son
+// adresse réécrite en `/` (`useArticleLink`, article nul) pendant que la sonde
+// court, ou avant le geste sur le bouton du bandeau. La requête à garder se
+// fige au premier échec, pas au moment de partir.
+describe('createOuterAuthGuard — le lien d’article survit à la réécriture de l’adresse', () => {
+  const deferred = () => {
+    let resolve!: (r: ProbeResult) => void;
+    const promise = new Promise<ProbeResult>((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+
+  it('chemin automatique : l’adresse passe à `/` avant la réponse de la sonde', async () => {
+    let address = '?server=2&article=abc';
+    const answer = deferred();
+    const h = harness({ search: () => address, probe: () => answer.promise });
+    const pending = h.guard.noteFailure(foreign401());
+    address = '';
+    answer.resolve({ type: 'basic', status: 401 });
+    await pending;
+    expect(h.navigate).toHaveBeenCalledWith(`${REAUTH_PATH}?server=2&article=abc`);
+  });
+
+  it('bouton du bandeau : l’adresse a été réécrite entre l’échec et le geste', async () => {
+    let address = '?server=2&article=abc';
+    const h = harness({ search: () => address, storage: 'none' });
+    await h.guard.noteFailure(foreign401());
+    expect(h.notify).toHaveBeenCalledTimes(1);
+    address = '';
+    (h.notify.mock.calls[0][0] as () => void)();
+    expect(h.navigate).toHaveBeenCalledWith(`${REAUTH_PATH}?server=2&article=abc`);
+  });
+
+  it('au retour (démarrage), la requête du lien est gardée pour le bouton', async () => {
+    let address = '?article=abc';
+    const h = harness({ search: () => address });
+    h.store.set('frirss_outerAuthReauth', '1');
+    await h.guard.resume();
+    expect(h.notify).toHaveBeenCalledTimes(1);
+    address = '';
+    (h.notify.mock.calls[0][0] as () => void)();
+    expect(h.navigate).toHaveBeenCalledWith(`${REAUTH_PATH}?article=abc`);
+  });
+
+  it('une adresse plus récente avec sa propre requête l’emporte', async () => {
+    let address = '?article=abc';
+    const h = harness({ search: () => address, storage: 'none' });
+    await h.guard.noteFailure(foreign401());
+    address = '?article=def';
+    h.tick(PROBE_COOLDOWN_MS + 1);
+    await h.guard.noteFailure(foreign401());
+    (h.notify.mock.calls[0][0] as () => void)();
+    expect(h.navigate).toHaveBeenCalledWith(`${REAUTH_PATH}?article=def`);
+  });
+
+  it('après une sonde réussie, l’ancienne requête n’est plus reprise', async () => {
+    let address = '?article=abc';
+    let status = 200;
+    const h = harness({ search: () => address, probe: async () => ({ type: 'basic', status }) });
+    await h.guard.noteFailure(foreign401());
+    address = '';
+    status = 401;
+    h.tick(PROBE_COOLDOWN_MS + 1);
+    await h.guard.noteFailure(foreign401());
+    expect(h.navigate).toHaveBeenCalledWith(REAUTH_PATH);
+  });
+});
+
+// Relecture, mineur 3 : la marque anti-boucle ne tombe que sur une sonde
+// RÉUSSIE (2xx). Un 403 ou un 5xx du bord du portail, entre deux refus, ne
+// doit pas rouvrir une navigation automatique.
+describe('createOuterAuthGuard — la marque ne tombe que sur une sonde réussie', () => {
+  for (const status of [403, 500, 502, 503]) {
+    it(`sonde ${status} au retour : la marque reste, pas de seconde navigation`, async () => {
+      const h = harness();
+      await h.guard.noteFailure(foreign401());
+      expect(h.navigate).toHaveBeenCalledTimes(1);
+      const back = createOuterAuthGuard({ ...depsOf(h), probe: async () => ({ type: 'basic', status }) });
+      await back.resume();
+      expect(h.store.size).toBe(1);
+      const later = createOuterAuthGuard(depsOf(h));
+      await later.noteFailure(foreign401());
+      expect(h.navigate).toHaveBeenCalledTimes(1);
+      expect(h.notify).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('sonde 204 : la marque tombe', async () => {
+    const h = harness();
+    await h.guard.noteFailure(foreign401());
+    const back = createOuterAuthGuard({ ...depsOf(h), probe: async () => ({ type: 'basic', status: 204 }) });
+    await back.resume();
+    expect(h.store.size).toBe(0);
   });
 });
 

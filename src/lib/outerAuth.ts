@@ -87,6 +87,12 @@ export function createOuterAuthGuard(deps: OuterAuthDeps): OuterAuthGuard {
   let inFlight: Promise<void> | null = null;
   let lastProbeAt = -Infinity;
   let notified = false;
+  // La requête de la page à reprendre au retour (lien d'article, `?local=1`),
+  // figée au départ de chaque sonde : un lien dont l'ouverture échoue voit son
+  // adresse réécrite en `/` pendant que la sonde court ou avant le geste sur le
+  // bouton du bandeau. Une adresse plus récente qui porte sa propre requête la
+  // remplace ; une sonde réussie l'oublie.
+  let kept = '';
 
   // `undefined` : stockage illisible ou absent — aucune garde contre une
   // boucle n'est alors possible, donc aucune navigation automatique.
@@ -104,13 +110,13 @@ export function createOuterAuthGuard(deps: OuterAuthDeps): OuterAuthGuard {
 
   const signIn = () => {
     writeMark();
-    deps.navigate(REAUTH_PATH + deps.search());
+    deps.navigate(REAUTH_PATH + kept);
   };
 
   const onOuter = () => {
     // Pas encore tenté dans cet onglet, et la tentative peut être retenue.
     if (readMark() === null && writeMark()) {
-      deps.navigate(REAUTH_PATH + deps.search());
+      deps.navigate(REAUTH_PATH + kept);
       return;
     }
     if (notified) return;
@@ -120,10 +126,17 @@ export function createOuterAuthGuard(deps: OuterAuthDeps): OuterAuthGuard {
 
   const probeOnce = async (): Promise<ProbeVerdict> => {
     lastProbeAt = deps.now();
+    kept = deps.search() || kept;
     let res: ProbeResult;
     try { res = await deps.probe(); } catch { res = null; }
     const verdict = probeVerdict(res);
-    if (verdict === 'ok') clearMark();
+    // La garde anti-boucle ne tombe que sur une réponse RÉUSSIE de FriRSS :
+    // un 403 ou un 5xx du bord du portail entre deux refus ne rouvre pas une
+    // navigation automatique.
+    if (res && res.status >= 200 && res.status < 300) {
+      clearMark();
+      kept = '';
+    }
     return verdict;
   };
 
