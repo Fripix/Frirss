@@ -2387,6 +2387,67 @@ function locate(root: Element, index: FrameIndex, base: string): Placed[] {
  * Readability a retouché) suit le bloc qui le suit : rien ne s'insère entre
  * eux (la date d'une carte reste sur sa carte, Docker).
  */
+/** Un intertitre d'une section (`h2` à `h6` ; `<h1>`, le titre, n'en ouvre pas). */
+const SECTION_HEADING = /^h[2-6]$/i;
+/** Un lien vers une autre page posé dans un intertitre : une carte, ou une liste de cartes. */
+function leadsElsewhere(el: Element): boolean {
+  return (Array.from(el.querySelectorAll(CARD_HEADING)) as Element[])
+    .some((found) => !((found.closest('a') ?? found.querySelector('a'))?.getAttribute('href') || '').trim().startsWith('#'));
+}
+
+/**
+ * Les sections de l'article qui suivent le corps lu, sous un intertitre du
+ * gabarit de ceux du corps (voir le serveur : « Documentation » et « Gestion
+ * détaillée du document » du CERT-FR, campagne 1.11.5-r3).
+ */
+function sectionsAfter(units: Unit[], first: number, last: number, inHeader: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
+  const out = new Set<number>();
+  if (first < 0) return out;
+  const shapeOf = (el: Element) => {
+    const name = (el.getAttribute('class') || '').trim();
+    return name ? `${el.tagName.toLowerCase()}.${name}` : null;
+  };
+  const shapes = new Set<string>();
+  for (let i = 0; i <= last; i++) {
+    const unit = units[i];
+    if (!SECTION_HEADING.test(unit.el.tagName) || unit.excluded || card(i) || (i < first && !inHeader(i))) continue;
+    const own = shapeOf(unit.el);
+    if (own) shapes.add(own);
+  }
+  if (!shapes.size) return out;
+  let level = 0;
+  let section: number[] = [];
+  let carries = false;
+  const close = () => {
+    if (carries) for (const i of section) out.add(i);
+    section = [];
+    carries = false;
+  };
+  for (let i = last + 1; i < units.length; i++) {
+    const unit = units[i];
+    if (SECTION_HEADING.test(unit.el.tagName)) {
+      const own = shapeOf(unit.el);
+      const depth = Number(unit.el.tagName[1]);
+      if (own && shapes.has(own) && !unit.excluded && !card(i)) {
+        close();
+        level = depth;
+        section.push(i);
+        continue;
+      }
+      if (!level || depth <= level) {
+        close();
+        level = 0;
+        continue;
+      }
+    }
+    if (!level || unit.excluded || card(i) || leadsElsewhere(unit.el)) continue;
+    section.push(i);
+    carries ||= !!unit.norm.trim() && !mostlyLinks(unit.el, base);
+  }
+  close();
+  return out;
+}
+
 function placeInResult(root: Element, picked: Array<{ el: Element; place: number }>, placed: Placed[]): void {
   const page = resultPage(root);
   // Les blocs situés, chacun avec ce qui le précède et le suit d'introuvable :
@@ -2658,6 +2719,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     while (header.parentElement && header.parentElement !== frame.root && !header.parentElement.contains(units[first].el)) header = header.parentElement;
   }
   const inHeader = (i: number) => heading < 0 || i > heading || header!.contains(units[i].el);
+  const sections = sectionsAfter(units, first, last, inHeader, card, base);
   // Une liste du corps (trou ou suite) dont chaque entrée porte du texte hors
   // lien (« au lieu de 149 € »), ou qui suit un intertitre remis, est du corps
   // même faite de liens (RC-03 : les vingt offres d'un bon plan de Clubic).
@@ -2675,7 +2737,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     if (unit.excluded || isTitle(unit, title)) continue;
     if (!proven.has(i)) {
       if (first < 0) continue;
-      const suite = inSuite(i) || enclosed.has(i);
+      const suite = inSuite(i) || enclosed.has(i) || sections.has(i);
       const placed = (i < first ? inHeader(i) : i <= last) || suite;
       if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i) && !bookmarkCard(unit.el))) continue;
     }

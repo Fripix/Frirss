@@ -92,4 +92,109 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(body.querySelectorAll('iframe')).toHaveLength(1);
     });
   });
+
+  // ── MAJ-2 : les sections d'une alerte du CERT-FR après le corps ──────
+  // Readability retient la colonne du bulletin (« Résumé », « Solutions ») ;
+  // la liste « Documentation » et la section « Gestion détaillée du document »
+  // qui la suivent, dans un autre parent, sortaient : la garde ne remettait
+  // après le corps que ce qui a le gabarit de ses derniers blocs.
+  describe(`${prefix}garde de non-perte — les sections qui suivent le corps sous un intertitre du corps (CERT-FR)`, () => {
+    const s = (word: string) => `${word} : une phrase inventée assez longue pour être suivie par la garde de non-perte, et assez fournie pour que le corps lu dépasse le seuil de Readability.`;
+    const p = (word: string) => `<p>${s(word)}</p>`;
+    const base = 'https://example.com/alerte/ALE-000/';
+    const docs = '<h2 class="fr-h2">Documentation</h2><ul class="fr-list documentation-links">'
+      + '<li><p>Bulletin de sécurité inventé de l’éditeur, première version</p><a class="fr-link" href="https://editeur.example/bulletin-1">https://editeur.example/bulletin-1</a></li>'
+      + '<li><p>Référence CVE CVE-0000-0001</p><a class="fr-link" href="https://www.cve.org/CVERecord?id=CVE-0000-0001">https://www.cve.org/CVERecord?id=CVE-0000-0001</a></li>'
+      + '<li><p>Avis inventé du même site, 9 décembre</p><a class="fr-link" href="/avis/AVIS-0001/">/avis/AVIS-0001/</a></li></ul>';
+    const history = '<section class="fr-mt-6w fr-mb-4w"><h2 class="fr-h2">Gestion détaillée du document</h2><div class="fr-table"><div class="fr-table__content"><table><thead><tr><th>Date</th><th>Description</th></tr></thead><tbody>'
+      + `<tr><td>09 décembre 2026</td><td>Version initiale</td></tr><tr><td>10 décembre 2026</td><td>${s('Historique')}</td></tr></tbody></table></div></div></section>`;
+    const top = '<section class="fr-py-2w"><div class="fr-container"><a id="link-11" href="#top" class="fr-link">Haut de page</a></div></section>';
+    const head = '<section class="fr-mb-4w"><div class="fr-grid-row"><div class="fr-col"><h1 class="fr-h1">Bulletin d’alerte inventé</h1></div></div>'
+      + `<p class="fr-text--lg">${s('Objet')}</p><div class="fr-mt-4w"><h2 class="fr-h2">Gestion du document</h2><div class="meta-table"><table><tbody><tr><th>Référence</th><td>ALE-000</td></tr><tr><th>Titre</th><td>${s('Titre')}</td></tr></tbody></table></div></div></section>`;
+    const column = (after: string) => '<section><div class="fr-grid-row"><div class="fr-col-12"><h2 class="fr-h2">Risques</h2><ul class="fr-list"><li>Atteinte inventée à la confidentialité</li><li>Exécution inventée de code</li></ul>'
+      + `<div><h2 class="fr-h2">Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div>`
+      + `<div class="publication-content"><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div>${after}</div></div></section>`;
+    const page = (inner: string) => `<!doctype html><html><head><title>Bulletin d’alerte inventé</title></head><body><header><nav><a href="/">Accueil</a></nav></header><main id="main-content"><div class="content"><article class="article">${inner}</article></div></main><footer><p>Pied</p></footer></body></html>`;
+    const kept = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div>`);
+    const guard = (inner: string, readability = kept) => guardForTests({ page: page(inner), result: readability, title: 'Bulletin d’alerte inventé', base }).content;
+
+    it('la liste « Documentation » et la « Gestion détaillée du document » reviennent après « Solutions », dans l’ordre (alertes du CERT-FR)', () => {
+      const text = textOf(guard(`${head}${column(docs)}${history}${top}`));
+      const expected = ['Documentation', 'Bulletin de sécurité inventé de l’éditeur, première version', 'Référence CVE CVE-0000-0001', 'Avis inventé du même site, 9 décembre',
+        'Gestion détaillée du document', 'Version initiale', s('Historique')];
+      let from = text.indexOf(s('Solutions (cf. section Documentation)'));
+      expect(from).toBeGreaterThan(-1);
+      for (const t of expected) {
+        const at = text.indexOf(t, from);
+        expect(at, t).toBeGreaterThan(from);
+        from = at;
+      }
+      for (const t of expected) expect(occurrences(text, t), t).toBe(1);
+      expect(text).not.toContain('Haut de page');
+    });
+
+    it('une section courte, sans phrase longue (une ligne « Version initiale »), revient aussi', () => {
+      const short = '<section class="fr-mt-6w fr-mb-4w"><h2 class="fr-h2">Gestion détaillée du document</h2><div class="fr-table"><table><thead><tr><th>Date</th><th>Description</th></tr></thead><tbody><tr><td>09 décembre 2026</td><td>Version initiale</td></tr></tbody></table></div></section>';
+      const text = textOf(guard(`${head}${column(docs)}${short}${top}`));
+      expect(text).toContain('Gestion détaillée du document');
+      expect(text).toContain('Version initiale');
+      expect(text.indexOf('Version initiale')).toBeGreaterThan(text.indexOf('Référence CVE CVE-0000-0001'));
+    });
+
+    it('les adresses de la liste restent des liens, rendues absolues', () => {
+      const out = guard(`${head}${column(docs)}${history}${top}`);
+      expect(all(out, 'a').map((a) => a.getAttribute('href'))).toEqual(expect.arrayContaining(['https://editeur.example/bulletin-1', 'https://example.com/avis/AVIS-0001/']));
+    });
+
+    it('une section que Readability a gardée ne revient pas en double', () => {
+      const readability = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div>${history.replace(/ class="[^"]*"/g, '')}`);
+      const text = textOf(guard(`${head}${column('')}${history}${top}`, readability));
+      expect(occurrences(text, s('Historique'))).toBe(1);
+      expect(occurrences(text, 'Gestion détaillée du document')).toBe(1);
+    });
+
+    // Formes qui pourraient casser : ce qui suit le corps et n'en est pas.
+    const blog = (after: string, headingClass = 'post-heading') => `<h1>Le titre du billet</h1><div class="entry-content"><h2 class="${headingClass}">Première partie</h2>${p('Corps un')}${p('Corps deux')}<h2 class="${headingClass}">Seconde partie</h2>${p('Corps trois')}${p('Corps quatre')}</div>${after}`;
+    const blogKept = result(`<div><h2>Première partie</h2>${p('Corps un')}${p('Corps deux')}<h2>Seconde partie</h2>${p('Corps trois')}${p('Corps quatre')}</div>`);
+    const blogGuard = (after: string, headingClass?: string) => textOf(guardForTests({ page: page(blog(after, headingClass)), result: blogKept, title: 'Le titre du billet', base }).content);
+    const cards = (heading: string) => `<div class="more">${heading}<ul class="cards">${[1, 2, 3].map((n) => `<li class="card"><h3><a href="/billet-${n}">Un billet voisin numéro ${n} au titre assez long</a></h3><p>${s(`Extrait de la carte ${n}`)}</p></li>`).join('')}</ul></div>`;
+
+    it('un intertitre d’un autre gabarit, et ce qu’il titre, ne reviennent pas (« Publications qui peuvent vous intéresser »)', () => {
+      const text = blogGuard(`<div class="rltd"><h2 class="rltd-title">Publications qui peuvent vous intéresser</h2>${p('Une autre publication')}</div>`);
+      expect(text).toContain(s('Corps quatre'));
+      expect(text).not.toContain('Publications qui peuvent vous intéresser');
+      expect(text).not.toContain(s('Une autre publication'));
+    });
+
+    it('un intertitre du gabarit du corps qui ne titre que des cartes ou des liens ne revient pas, ni ses cartes (« More posts »)', () => {
+      const text = blogGuard(`${cards('<h2 class="post-heading">Plus de billets</h2>')}<h2 class="post-heading">Liens</h2><ul><li><a href="/a">Un lien voisin au titre assez long numéro un</a></li><li><a href="/b">Un lien voisin au titre assez long numéro deux</a></li></ul>`);
+      expect(text).not.toContain('Plus de billets');
+      expect(text).not.toContain('Un billet voisin numéro 1');
+      expect(text).not.toContain(s('Extrait de la carte 1'));
+      expect(text).not.toContain('Un lien voisin au titre assez long numéro un');
+    });
+
+    it('des intertitres sans classe ne disent rien : ce qui suit le corps sous un `<h2>` nu ne revient pas, comme avant', () => {
+      const text = blogGuard(`<div class="after"><h2>Note de la rédaction</h2>${p('Une note hors du corps')}</div>`, '');
+      expect(text).not.toContain(s('Une note hors du corps'));
+    });
+
+    it('les commentaires, même sous un intertitre du gabarit du corps, ne reviennent pas', () => {
+      const text = blogGuard(`<div id="comments"><h2 class="post-heading">3 commentaires</h2>${p('Un commentaire de lecteur')}</div>`);
+      expect(text).not.toContain(s('Un commentaire de lecteur'));
+    });
+
+    it('après une section du corps, un intertitre d’un autre gabarit referme la suite', () => {
+      const text = blogGuard(`<h2 class="post-heading">Annexe</h2>${p('Annexe du billet')}<div class="newsletter-box"><h2 class="box-title">Recevoir la lettre</h2>${p('Texte de l’encart')}</div>`);
+      expect(text).toContain(s('Annexe du billet'));
+      expect(text.indexOf(s('Annexe du billet'))).toBeGreaterThan(text.indexOf(s('Corps quatre')));
+      expect(text).not.toContain(s('Texte de l’encart'));
+    });
+
+    it('un sous-intertitre plus profond, même sans classe, ne referme pas la section', () => {
+      const text = blogGuard(`<h2 class="post-heading">Annexe</h2>${p('Annexe une')}<h3>Détail</h3>${p('Annexe deux')}`);
+      expect(text).toContain(s('Annexe une'));
+      expect(text).toContain(s('Annexe deux'));
+    });
+  });
 }

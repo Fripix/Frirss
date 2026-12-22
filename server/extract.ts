@@ -1819,6 +1819,78 @@ function locate(root: Element, index: FrameIndex, base: string): Placed[] {
   return placed;
 }
 
+/** Un intertitre d'une section (`h2` à `h6` ; `<h1>`, le titre, n'en ouvre pas). */
+const SECTION_HEADING = /^h[2-6]$/i;
+/** Un lien vers une autre page posé dans un intertitre : une carte, ou une liste de cartes. */
+function leadsElsewhere(el: Element): boolean {
+  return (Array.from(el.querySelectorAll(CARD_HEADING)) as Element[])
+    .some((found) => !((found.closest('a') ?? found.querySelector('a'))?.getAttribute('href') || '').trim().startsWith('#'));
+}
+
+/**
+ * Les SECTIONS de l'article qui suivent le corps lu (campagne 1.11.5-r3) :
+ * un intertitre du GABARIT des intertitres du corps — même balise, même
+ * classe non vide qu'un intertitre lu ou remis jusqu'au dernier bloc lu —, et
+ * ce qu'il titre, jusqu'à un intertitre d'un autre gabarit de même niveau ou
+ * plus haut. Une alerte du CERT-FR range « Documentation » (les références
+ * et les CVE) et « Gestion détaillée du document » (l'historique des mises à
+ * jour) sous des `h2.fr-h2` comme « Résumé » et « Risques », mais hors du
+ * parent de « Solutions », où Readability s'arrête : 5 alertes sur 8 les
+ * perdaient. Seulement une section qui porte du texte : un bloc qui n'est
+ * ni fait de liens, ni une carte, ni une liste de cartes (une seule ligne
+ * « 09 décembre 2026 · Version initiale » suffit) — un
+ * « More posts » du gabarit du corps qui ne titre que des cartes ne revient
+ * pas, son intertitre non plus. Des intertitres sans classe ne disent rien :
+ * ce qui suit le corps sous un `<h2>` nu reste dehors, comme avant.
+ */
+function sectionsAfter(units: Unit[], first: number, last: number, inHeader: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
+  const out = new Set<number>();
+  if (first < 0) return out;
+  const shapeOf = (el: Element) => {
+    const name = (el.getAttribute('class') || '').trim();
+    return name ? `${el.tagName.toLowerCase()}.${name}` : null;
+  };
+  const shapes = new Set<string>();
+  for (let i = 0; i <= last; i++) {
+    const unit = units[i];
+    if (!SECTION_HEADING.test(unit.el.tagName) || unit.excluded || card(i) || (i < first && !inHeader(i))) continue;
+    const own = shapeOf(unit.el);
+    if (own) shapes.add(own);
+  }
+  if (!shapes.size) return out;
+  let level = 0;
+  let section: number[] = [];
+  let carries = false;
+  const close = () => {
+    if (carries) for (const i of section) out.add(i);
+    section = [];
+    carries = false;
+  };
+  for (let i = last + 1; i < units.length; i++) {
+    const unit = units[i];
+    if (SECTION_HEADING.test(unit.el.tagName)) {
+      const own = shapeOf(unit.el);
+      const depth = Number(unit.el.tagName[1]);
+      if (own && shapes.has(own) && !unit.excluded && !card(i)) {
+        close();
+        level = depth;
+        section.push(i);
+        continue;
+      }
+      if (!level || depth <= level) {
+        close();
+        level = 0;
+        continue;
+      }
+    }
+    if (!level || unit.excluded || card(i) || leadsElsewhere(unit.el)) continue;
+    section.push(i);
+    carries ||= !!unit.norm.trim() && !mostlyLinks(unit.el, base);
+  }
+  close();
+  return out;
+}
+
 /**
  * Verse les blocs remis dans le résultat, chacun à sa place dans l'ordre de
  * la page (RG-03) : avant le premier bloc du résultat qui le suit dans le
@@ -2099,6 +2171,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     while (header.parentElement && header.parentElement !== frame.root && !header.parentElement.contains(units[first].el)) header = header.parentElement;
   }
   const inHeader = (i: number) => heading < 0 || i > heading || header!.contains(units[i].el);
+  const sections = sectionsAfter(units, first, last, inHeader, card, base);
   // Une liste du corps (trou ou suite) dont chaque entrée porte du texte hors
   // lien (« au lieu de 149 € »), ou qui suit un intertitre remis, est du corps
   // même faite de liens (RC-03 : les vingt offres d'un bon plan de Clubic).
@@ -2116,7 +2189,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     if (unit.excluded || isTitle(unit, title)) continue;
     if (!proven.has(i)) {
       if (first < 0) continue;
-      const suite = inSuite(i) || enclosed.has(i);
+      const suite = inSuite(i) || enclosed.has(i) || sections.has(i);
       const placed = (i < first ? inHeader(i) : i <= last) || suite;
       if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i) && !bookmarkCard(unit.el))) continue;
     }

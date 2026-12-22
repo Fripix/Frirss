@@ -7033,7 +7033,25 @@ serveur de développement en 1.4.4.)*
      RV-02) : une bannière collée à une photo du dossier dans la même suite
      revient avec elle (pub laissée, acceptée) ; l'image seule d'une carte
      « à lire aussi » éclatée (`<picture>` non liée + `<figcaption>` en
-     lien, sans `<figure>`) aussi — gabarit non vu sur une page réelle ;
+     lien, sans `<figure>`) aussi — gabarit non vu sur une page réelle.
+     **Les sections qui suivent le corps** (campagne 1.11.5-r3,
+     `sectionsAfter`) : un intertitre (`h2` à `h6`) du **gabarit des
+     intertitres du corps** — même balise et même classe non vide qu'un
+     intertitre lu ou remis jusqu'au dernier bloc lu — ouvre une section de
+     l'article, qui court jusqu'à un intertitre d'un autre gabarit de même
+     niveau ou plus haut (un sous-intertitre plus profond ne la referme
+     pas). Elle revient si elle porte du texte : un bloc qui n'est ni fait
+     de liens, ni une carte, ni une liste de cartes (une seule ligne
+     « 09 décembre 2026 · Version initiale » suffit). Une alerte du CERT-FR
+     range « Documentation » (références, CVE) et « Gestion détaillée du
+     document » (l'historique) sous des `h2.fr-h2` comme « Résumé » et
+     « Risques », mais hors du parent de « Solutions », où Readability
+     s'arrête : 5 alertes sur 8 les perdaient ; un bon plan de Frandroid
+     perdait sa FAQ finale (`h2.wp-block-heading`). Ne revient pas : un
+     « More posts » du gabarit du corps qui ne titre que des cartes ou des
+     liens (ni lui, ni ses cartes), un intertitre d'un autre gabarit, les
+     commentaires ; des intertitres sans classe ne disent rien — ce qui suit
+     le corps sous un `<h2>` nu reste dehors, comme avant ;
   5. **résultat court** — sous le seuil de 500 (Readability a rendu « la plus
      longue » faute de mieux, L-04), tout ce qui le suit dans le conteneur
      (REG-221 : les paliers d'une page courte). Revers assumé : sur un tel
@@ -7324,8 +7342,9 @@ serveur de développement en 1.4.4.)*
   `src/lib/extractVersion.ts`, même valeur vérifiée par
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
   l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
-  vidéos d'un lecteur YouTube `video-id`) ; 16 à 18 : voir
-  `server/extractVersion.ts` ; 15 avait accompagné REG-246 : les photos et
+  vidéos d'un lecteur YouTube `video-id`, les sections qui suivent le corps
+  sous un intertitre du corps) ; 16 à 18 : voir `server/extractVersion.ts` ;
+  15 avait accompagné REG-246 : les photos et
   légendes rangées entre deux blocs de la suite du corps, la légende d'une
   photo remise avec elle (REG-246), le logo du bouton « source préférée »
   de Google retiré (REG-247) ; 14 avait accompagné REG-239 : les médias de
