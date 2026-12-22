@@ -9294,7 +9294,12 @@ dans quelques composants partagés.
   l'encombrement à 12 × 12, rien ne bouge dans la ligne. Au doigt, la zone
   déborde de 8 px sur le début du nom et passe au-dessus (`z-index`) : une
   tape sur ces 8 px replie la catégorie au lieu de l'ouvrir. Avant, 12 px de
-  large (`categoryChevron.test.ts`).
+  large (`categoryChevron.test.ts`). **Son nom dit la catégorie** (1.12.0) :
+  « Replier la catégorie Tech EN », par `aria-labelledby` sur lui-même et le
+  bouton du nom, comme les groupes d'étiquettes (aucune chaîne de plus) ; les
+  chevrons de Favoris et d'À lire plus tard disent de même leur ligne. Onze
+  boutons s'annonçaient « Replier la catégorie », le nom ne venant qu'avec le
+  bouton suivant (`Sidebar.collapseNames.test.tsx`).
 - **Tiroir mobile fermé inerte** (1.8.0) : `inert` tant qu'il est fermé. Il
   n'était que poussé hors de l'écran : la tabulation entrait dedans.
 - **Pile du téléphone : une seule vue atteignable** (1.9.0, `MobileStack`) :

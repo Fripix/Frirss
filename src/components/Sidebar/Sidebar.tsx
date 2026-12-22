@@ -47,6 +47,9 @@ const specialTotalsTurnedOn = createTurnOnDetector(useUiStore.getState().showSpe
 
 export default function Sidebar() {
   const { t } = useTranslation();
+  // Les chevrons de catégorie se nomment « Replier » + le nom de leur
+  // catégorie (`aria-labelledby`), comme ceux des groupes d'étiquettes.
+  const catIdBase = useId();
   const {
     subscriptions,
     unreadCounts,
@@ -581,10 +584,12 @@ export default function Sidebar() {
         <div className="h-px mx-3 my-3" style={{ background: 'var(--sidebar-divider)' }} />
 
         {/* Categories & feeds */}
-        {displayCategories.map((cat) => {
+        {displayCategories.map((cat, catIndex) => {
           const catUnread = cat.feeds.reduce(
             (sum, f) => sum + (unreadCounts[f.id] || 0), 0
           );
+          const chevronId = `${catIdBase}-${catIndex}-chevron`;
+          const nameId = `${catIdBase}-${catIndex}-name`;
           return (
             <div
               key={cat.id}
@@ -609,11 +614,15 @@ export default function Sidebar() {
                     <path d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z" />
                   </svg>
                 )}
-                {/* Chevron: dedicated collapse/expand toggle. */}
+                {/* Chevron: dedicated collapse/expand toggle. Nommé « Replier
+                    la catégorie » + son nom : un lecteur d'écran l'annonçait
+                    onze fois sans dire laquelle. */}
                 <button
+                  id={chevronId}
                   onClick={(e) => { e.stopPropagation(); toggleCategory(cat.id); }}
                   className="category-chevron flex-shrink-0 hover:opacity-70 transition-opacity"
                   aria-label={collapsedCategories[cat.id] ? t('sidebar.expandCategory') : t('sidebar.collapseCategory')}
+                  aria-labelledby={`${chevronId} ${nameId}`}
                   aria-expanded={!collapsedCategories[cat.id]}
                 >
                   <svg
@@ -630,6 +639,7 @@ export default function Sidebar() {
                 </button>
                 {/* Name: opens the aggregated "all articles in this category" view. */}
                 <button
+                  id={nameId}
                   data-view-id={cat.id}
                   onClick={organizeMode ? undefined : () => selectCategory({ id: cat.id, label: cat.label })}
                   dir="auto"
@@ -1469,6 +1479,8 @@ interface FilterItemProps {
 export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
   const { t } = useTranslation();
   const [dragOver, setDragOver] = useState(false);
+  const chevronId = useId();
+  const nameId = useId();
 
   function handleDragOver(e: ReactDragEvent) {
     if (!onArticleDrop) return;
@@ -1519,7 +1531,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
         }}
       >
         {icon}
-        <span dir="auto" className="flex-1 text-left font-medium truncate">{label}</span>
+        <span id={nameId} dir="auto" className="flex-1 text-left font-medium truncate">{label}</span>
         {dragOver && (
           <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -1546,7 +1558,9 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
             collapsed ? 'opacity-0 group-hover/row:opacity-70 focus:opacity-100 [@media(hover:none)]:opacity-70' : 'opacity-70'
           }`}
           style={{ color: 'var(--sidebar-text)' }}
+          id={chevronId}
           aria-label={collapsed ? t('sidebar.expandCategory') : t('sidebar.collapseCategory')}
+          aria-labelledby={`${chevronId} ${nameId}`}
           aria-expanded={!collapsed}
         >
           <svg
