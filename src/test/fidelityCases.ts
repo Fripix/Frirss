@@ -416,6 +416,19 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(out).toContain('<figcaption>Une légende inventée, assez longue pour compter.</figcaption>');
     });
 
+    // Relecture (M-2) : deux éléments voisins dans la page, sans marge ni écart entre eux, restent collés.
+    it('un prix ou un mot écrit en deux `<span>` voisins, remis chacun, reste d’un seul tenant', () => {
+      const text = guard('<div class="hero"><h1>Le titre du billet</h1><div class="price"><span class="int">12</span><span class="dec">,99 €</span></div><div class="deal"><span class="dc">L</span><span>ightning deal ends tonight</span></div></div>');
+      expect(text).toContain('12,99 €');
+      expect(text).toContain('Lightning deal ends tonight');
+    });
+
+    it('deux éléments voisins séparés par une marge ou un écart (Tailwind, Bootstrap) restent séparés', () => {
+      const text = guard('<div class="hero"><h1>Le titre du billet</h1><div class="meta"><span>Lecture</span><span class="ms-2">5 min</span></div><div class="flex gap-2"><span>Signé</span><span>Camille</span></div></div>');
+      expect(text).toContain('Lecture 5 min');
+      expect(text).toContain('Signé Camille');
+    });
+
     it('la date d’un seul tenant, dans un seul élément, ne change pas', () => {
       const text = guard('<h1>Le titre du billet</h1><div class="post-meta"><time datetime="2026-11-07">Publié le 07/11/2026 à 09:05</time></div>');
       expect(text).toContain('Publié le 07/11/2026 à 09:05');

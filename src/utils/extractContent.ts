@@ -2456,6 +2456,19 @@ function locate(root: Element, index: FrameIndex, base: string): Placed[] {
  * Readability a retouché) suit le bloc qui le suit : rien ne s'insère entre
  * eux (la date d'une carte reste sur sa carte, Docker).
  */
+/** Marges et écarts entre deux éléments voisins (voir le serveur, relecture M-2). */
+const MARGIN_RIGHT = /^(?:[\w-]+:)*-?(?:mr|mx|me|pr|px|pe)-/;
+const MARGIN_LEFT = /^(?:[\w-]+:)*-?(?:ml|mx|ms|pl|px|ps)-/;
+const CHILD_GAP = /^(?:[\w-]+:)*(?:gap|gap-x|space-x|column-gap)-/;
+const classTokens = (el: Element | null) => (el?.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+
+/** Deux éléments de la page que le lecteur voit séparés (voir le serveur). */
+function spacedApart(left: Element, right: Element): boolean {
+  if (left.nextSibling !== right) return true;
+  return classTokens(left).some((token) => MARGIN_RIGHT.test(token)) || classTokens(right).some((token) => MARGIN_LEFT.test(token))
+    || classTokens(left.parentElement).some((token) => CHILD_GAP.test(token));
+}
+
 /** Un intertitre d'une section (`h2` à `h6` ; `<h1>`, le titre, n'en ouvre pas). */
 const SECTION_HEADING = /^h[2-6]$/i;
 /** Un lien vers une autre page posé dans un intertitre : une carte, ou une liste de cartes. */
@@ -2533,7 +2546,7 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   return out;
 }
 
-function placeInResult(root: Element, picked: Array<{ el: Element; place: number }>, placed: Placed[]): void {
+function placeInResult(root: Element, picked: Array<{ el: Element; place: number; source: Element }>, placed: Placed[]): void {
   const page = resultPage(root);
   // Les blocs situés, chacun avec ce qui le précède et le suit d'introuvable :
   // on insère avant le premier, ou après le dernier.
@@ -2566,9 +2579,13 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
   };
   /** Le dernier bloc versé après un bloc du résultat (ou en tête) : le suivant va après lui. */
   let tail: { after: Element | null; inserted: Element } | null = null;
-  for (const { el, place } of picked) {
-    // Un élément en ligne remis est entouré d'espaces (voir le serveur, campagne 1.11.5-r3).
-    const html = BLOCKS.has(el.tagName.toLowerCase()) ? el.outerHTML : ` ${el.outerHTML} `;
+  // Un élément en ligne remis est entouré d'espaces, sauf entre deux remis
+  // voisins dans la page sans marge ni écart (voir le serveur, campagne 1.11.5-r3).
+  const inline = (n: number) => !BLOCKS.has(picked[n].el.tagName.toLowerCase());
+  const glued = (n: number) => n > 0 && inline(n - 1) && inline(n) && !spacedApart(picked[n - 1].source, picked[n].source);
+  for (let n = 0; n < picked.length; n++) {
+    const { el, place } = picked[n];
+    const html = !inline(n) ? el.outerHTML : `${glued(n) ? '' : ' '}${el.outerHTML}${n + 1 < picked.length && glued(n + 1) ? '' : ' '}`;
     const k = boundary(place);
     if (k < sorted.length) {
       own[firstAfter[k]].lead.insertAdjacentHTML('beforebegin', html);
@@ -2877,7 +2894,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   // Budget épuisé en chemin : la garde s'abstient en entier plutôt qu'à moitié.
   if (!wanted.length || scan.left <= 0) return pass.article;
 
-  const picked: Array<{ el: Element; place: number }> = [];
+  const picked: Array<{ el: Element; place: number; source: Element }> = [];
   const read = fullyRead(kept);
   for (const i of wanted) {
     // Une légende n'est entière que remise juste après sa photo ; sinon,
@@ -2893,7 +2910,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     kept.blocks.add(left.norm.trim());
     for (const addresses of left.images) for (const address of addresses) kept.images.add(sameImage(address));
     kept.text.append(left.norm.trim(), splitText(copy));
-    picked.push({ el: copy, place: i });
+    picked.push({ el: copy, place: i, source: units[i].el });
   }
   if (!picked.length || scan.left <= 0) return pass.article;
   placeInResult(root, picked, placedInResult);

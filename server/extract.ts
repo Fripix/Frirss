@@ -1954,6 +1954,23 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   return out;
 }
 
+/** Une marge à droite (`mr-2`, `mx-3`, `me-2`, `pr-1`), à gauche (`ml-3`, `ms-2`), un écart entre enfants (`gap-2`, `space-x-1`). */
+const MARGIN_RIGHT = /^(?:[\w-]+:)*-?(?:mr|mx|me|pr|px|pe)-/;
+const MARGIN_LEFT = /^(?:[\w-]+:)*-?(?:ml|mx|ms|pl|px|ps)-/;
+const CHILD_GAP = /^(?:[\w-]+:)*(?:gap|gap-x|space-x|column-gap)-/;
+const classTokens = (el: Element | null) => (el?.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+
+/**
+ * Deux éléments de la page que le lecteur voit séparés : pas voisins (un
+ * blanc, un texte ou un autre élément entre eux), ou voisins avec une marge
+ * ou un écart entre eux (Tailscale : `span.mx-3`, `span.ml-3`).
+ */
+function spacedApart(left: Element, right: Element): boolean {
+  if (left.nextSibling !== right) return true;
+  return classTokens(left).some((token) => MARGIN_RIGHT.test(token)) || classTokens(right).some((token) => MARGIN_LEFT.test(token))
+    || classTokens(left.parentElement).some((token) => CHILD_GAP.test(token));
+}
+
 /**
  * Verse les blocs remis dans le résultat, chacun à sa place dans l'ordre de
  * la page (RG-03) : avant le premier bloc du résultat qui le suit dans le
@@ -1963,7 +1980,7 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
  * Readability a retouché) suit le bloc qui le suit : rien ne s'insère entre
  * eux (la date d'une carte reste sur sa carte, Docker).
  */
-function placeInResult(root: Element, picked: Array<{ el: Element; place: number }>, placed: Placed[]): void {
+function placeInResult(root: Element, picked: Array<{ el: Element; place: number; source: Element }>, placed: Placed[]): void {
   const page = resultPage(root);
   // Les blocs situés, chacun avec ce qui le précède et le suit d'introuvable :
   // on insère avant le premier, ou après le dernier.
@@ -1996,13 +2013,18 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
   };
   /** Le dernier bloc versé après un bloc du résultat (ou en tête) : le suivant va après lui. */
   let tail: { after: Element | null; inserted: Element } | null = null;
-  for (const { el, place } of picked) {
-    // Un élément EN LIGNE remis (une date, une durée de lecture, un
-    // `<span>`) est entouré d'espaces : la page le séparait de son voisin par
-    // un bloc ou par une marge, et deux remis côte à côte se collaient
-    // (« November 6, 202623 minute read », campagne 1.11.5-r3). Entre deux
-    // blocs, une espace ne se voit pas.
-    const html = BLOCKS.has(el.tagName.toLowerCase()) ? el.outerHTML : ` ${el.outerHTML} `;
+  // Un élément EN LIGNE remis (une date, une durée de lecture, un `<span>`)
+  // est entouré d'espaces : la page le séparait de son voisin par un bloc ou
+  // par une marge, et deux remis côte à côte se collaient (« November 6,
+  // 202623 minute read », campagne 1.11.5-r3). Entre deux blocs, une espace
+  // ne se voit pas. Pas entre deux remis VOISINS dans la page sans marge ni
+  // écart entre eux : un prix ou un mot écrit en deux `<span>` (« 12 »
+  // « ,99 € », une lettrine) reste d'un seul tenant (relecture M-2).
+  const inline = (n: number) => !BLOCKS.has(picked[n].el.tagName.toLowerCase());
+  const glued = (n: number) => n > 0 && inline(n - 1) && inline(n) && !spacedApart(picked[n - 1].source, picked[n].source);
+  for (let n = 0; n < picked.length; n++) {
+    const { el, place } = picked[n];
+    const html = !inline(n) ? el.outerHTML : `${glued(n) ? '' : ' '}${el.outerHTML}${n + 1 < picked.length && glued(n + 1) ? '' : ' '}`;
     const k = boundary(place);
     if (k < sorted.length) {
       own[firstAfter[k]].lead.insertAdjacentHTML('beforebegin', html);
@@ -2311,7 +2333,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   // Budget épuisé en chemin : la garde s'abstient en entier plutôt qu'à moitié.
   if (!wanted.length || scan.left <= 0) return pass.article;
 
-  const picked: Array<{ el: Element; place: number }> = [];
+  const picked: Array<{ el: Element; place: number; source: Element }> = [];
   const read = fullyRead(kept);
   for (const i of wanted) {
     // Une légende n'est entière que remise juste après sa photo ; sinon,
@@ -2327,7 +2349,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     kept.blocks.add(left.norm.trim());
     for (const addresses of left.images) for (const address of addresses) kept.images.add(sameImage(address));
     kept.text.append(left.norm.trim(), splitText(copy));
-    picked.push({ el: copy, place: i });
+    picked.push({ el: copy, place: i, source: units[i].el });
   }
   if (!picked.length || scan.left <= 0) return pass.article;
   placeInResult(root, picked, placedInResult);
