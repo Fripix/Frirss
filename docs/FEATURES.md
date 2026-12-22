@@ -1831,8 +1831,16 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     `scrollTop` restauré au retour d'un article (la taille mémorisée par
     `contain-intrinsic-size: auto` ne survit pas à un remontage), et sa
     confinement de peinture rogne les anneaux de focus des lignes.
-  - **Reste** : les lignes montées ne sont pas mémoïsées, un re-rendu les
-    parcourt toutes.
+  - **Les lignes et les cartes sont mémoïsées** (1.12.0, `ListArticleRow`,
+    `ListArticleCard`, `ArticleList.rowMemo.test.tsx`) : un marquage, une étoile
+    ou une sélection ne rend que la ligne concernée. Avec mille lignes montées
+    et « Marquer lu au défilement », chaque marquage rendait toute la liste
+    (150 à 440 ms par image dans Safari, campagne 1.11.5-r3). Une ligne se rend
+    quand ce qu'elle montre change : l'article (le store en fait un nouvel
+    objet), la sélection, la densité, la source, les icônes, les boutons, la
+    recherche, et la minute (l'heure relative suit au rendu suivant de la
+    liste). Ses gestes sont les mêmes d'un rendu à l'autre et lisent au moment
+    de l'appel la vue (menu) et la disposition (morphing du titre).
 - **Une réponse qui n'est pas du JSON est une panne** (1.8.0, `expectJson`,
   `src/api/feeds.ts`) : un proxy d'authentification ou une page de maintenance
   répond 200 en HTML, et `data.items || []` en faisait une liste vide, sans

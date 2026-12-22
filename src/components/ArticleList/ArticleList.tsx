@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { useTranslation } from 'react-i18next';
@@ -263,26 +263,15 @@ export default function ArticleList() {
   );
 
   const renderCard = (article: Article) => (
-    <ArticleCard
+    <ListArticleCard
       key={article.id}
       article={article}
       showSource={showSource}
       rowActions={rowActions}
       searchTerms={searchTerms}
       active={selectedArticle?.id === article.id}
-      onSelect={() => openArticle(article)}
-      onToggleStar={(e) => { e.stopPropagation(); toggleStar(article); }}
-      onToggleRead={(e) => { e.stopPropagation(); toggleRead(article); }}
-      onToggleReadLater={(e) => { e.stopPropagation(); toggleReadLater(article); }}
-      onOpenSource={(e) => {
-        e.stopPropagation();
-        // `stopPropagation` puis sélection explicite : la carte arrête déjà la
-        // propagation sur son conteneur d'actions, laisser le clic remonter ne
-        // sélectionnerait donc rien ici et sélectionnerait ailleurs.
-        openArticleAtSource(article, selectArticleAtSource);
-      }}
-      onOpenMenu={(point) => setArticleMenu({ articleId: article.id, view: currentView, ...point })}
-      onOpenedInBackground={() => markReadOnBackgroundOpen(article, toggleRead)}
+      minute={clockMinute}
+      handlers={rowHandlers}
     />
   );
 
@@ -376,6 +365,43 @@ export default function ArticleList() {
   useEffect(() => {
     if (articleMenu && !menuArticle) setArticleMenu(null);
   }, [articleMenu, menuArticle]);
+  // Les gestes des lignes et des cartes (MIN-5, campagne 1.11.5-r3). Les
+  // lignes sont mémoïsées : un marquage ne doit rendre que la sienne, et non
+  // le millier monté. Leurs rappels sont donc les MÊMES d'un rendu à l'autre,
+  // et lisent au moment de l'appel ce qu'ils capturaient au rendu : la vue du
+  // menu, la disposition du morphing. L'article, lui, vient de la ligne, qui
+  // se rend dès qu'il change (`ListArticleRow`).
+  const rowLatest = useRef<RowHandlers | null>(null);
+  useLayoutEffect(() => {
+    rowLatest.current = {
+      open: openArticle,
+      toggleStar: (article) => { void toggleStar(article); },
+      toggleRead: (article) => { void toggleRead(article); },
+      toggleReadLater: (article) => { void toggleReadLater(article); },
+      // Sélection explicite, pas un clic qu'on laisse remonter jusqu'à la
+      // ligne : la carte arrête déjà la propagation sur son conteneur
+      // d'actions, laisser le clic remonter ne sélectionnerait donc rien là et
+      // sélectionnerait ailleurs.
+      openSource: (article) => openArticleAtSource(article, selectArticleAtSource),
+      openMenu: (article, point) => setArticleMenu({ articleId: article.id, view: currentView, ...point }),
+      // Titre ouvert en arrière-plan : marqué lu, PAS sélectionné — le volet
+      // garde l'article en cours (`titleLink.ts`).
+      openedInBackground: (article) => markReadOnBackgroundOpen(article, toggleRead),
+    };
+  });
+  const rowHandlers = useMemo<RowHandlers>(() => ({
+    open: (article) => rowLatest.current?.open(article),
+    toggleStar: (article) => rowLatest.current?.toggleStar(article),
+    toggleRead: (article) => rowLatest.current?.toggleRead(article),
+    toggleReadLater: (article) => rowLatest.current?.toggleReadLater(article),
+    openSource: (article) => rowLatest.current?.openSource(article),
+    openMenu: (article, point) => rowLatest.current?.openMenu(article, point),
+    openedInBackground: (article) => rowLatest.current?.openedInBackground(article),
+  }), []);
+  // L'heure relative des lignes (« il y a 5 min ») se rafraîchissait au
+  // passage, à chaque rendu de la liste. Mémoïsées, les lignes la recalculent
+  // quand la minute a changé depuis leur dernier rendu.
+  const clockMinute = Math.floor(Date.now() / 60_000);
   const copyArticleLink = useCallback(async (url: string) => {
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard ?? null : null;
     if (await copyLink(url, clipboard) === 'copied') pushToast(t('toast.linkCopied'));
@@ -1928,65 +1954,22 @@ export default function ArticleList() {
                   {group.articles.map(renderCard)}
                 </div>
               ) : (
-                group.articles.map((article) => {
-                  const row = (
-                    <ArticleRow
-                      article={article}
-                      viewMode={viewMode}
-                      showSource={showSource}
-                      rowActions={rowActions}
-                      favicon={showListFavicons ? iconByFeedId.get(article.sourceId) ?? null : undefined}
-                      staggerIndex={staggerById.get(article.id)}
-                      active={selectedArticle?.id === article.id}
-                      searchTerms={searchTerms}
-                      onSelect={() => openArticle(article)}
-                      onToggleStar={(e) => {
-                        e.stopPropagation();
-                        toggleStar(article);
-                      }}
-                      onToggleRead={(e) => {
-                        e.stopPropagation();
-                        toggleRead(article);
-                      }}
-                      onToggleReadLater={(e) => {
-                        e.stopPropagation();
-                        toggleReadLater(article);
-                      }}
-                      onOpenSource={(e) => {
-                        e.stopPropagation();
-                        // Sélection explicite, pas un clic qu'on laisse
-                        // remonter jusqu'à la ligne : voir `renderCard`.
-                        openArticleAtSource(article, selectArticleAtSource);
-                      }}
-                      onOpenMenu={(point) => setArticleMenu({ articleId: article.id, view: currentView, ...point })}
-                      // Titre ouvert en arrière-plan : marqué lu, PAS sélectionné
-                      // — le volet garde l'article en cours (`titleLink.ts`).
-                      onOpenedInBackground={() => markReadOnBackgroundOpen(article, toggleRead)}
-                    />
-                  );
-
-                  if (!isDesktop) {
-                    const isReadLater = article.labels?.includes(READ_LATER_LABEL);
-                    return (
-                      <MobileArticleRow
-                        key={article.id}
-                        onSwipeLeft={() => toggleRead(article)}
-                        onSwipeRight={() => toggleReadLater(article)}
-                        swipeLeftLabel={article.read ? t('swipe.unread') : t('swipe.read')}
-                        // Libellé lisible sur sa couleur : blanc sur #10b981 faisait ~2,5:1.
-                        swipeLeftColor={article.read ? '#2563eb' : 'var(--accent)'}
-                        swipeLeftInk={article.read ? '#ffffff' : 'var(--on-accent)'}
-                        swipeRightLabel={isReadLater ? t('swipe.removeReadLater') : t('swipe.readLater')}
-                        swipeRightColor="var(--readlater-color)"
-                        swipeRightInk="var(--on-readlater)"
-                      >
-                        {row}
-                      </MobileArticleRow>
-                    );
-                  }
-
-                  return <div key={article.id}>{row}</div>;
-                })
+                group.articles.map((article) => (
+                  <ListArticleRow
+                    key={article.id}
+                    article={article}
+                    viewMode={viewMode}
+                    showSource={showSource}
+                    rowActions={rowActions}
+                    favicon={showListFavicons ? iconByFeedId.get(article.sourceId) ?? null : undefined}
+                    staggerIndex={staggerById.get(article.id)}
+                    active={selectedArticle?.id === article.id}
+                    searchTerms={searchTerms}
+                    touch={!isDesktop}
+                    minute={clockMinute}
+                    handlers={rowHandlers}
+                  />
+                ))
               )}
             </div>
           ))
@@ -2753,6 +2736,94 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
     </div>
   );
 }
+
+/**
+ * Les gestes d'une ligne ou d'une carte, rendus par la liste. Les mêmes d'un
+ * rendu à l'autre (ils lisent l'état du moment de l'appel), pour que la ligne
+ * mémoïsée ne se rende qu'avec ce qu'elle montre.
+ */
+interface RowHandlers {
+  open: (article: Article) => void;
+  toggleStar: (article: Article) => void;
+  toggleRead: (article: Article) => void;
+  toggleReadLater: (article: Article) => void;
+  openSource: (article: Article) => void;
+  openMenu: (article: Article, point: { x: number; y: number }) => void;
+  openedInBackground: (article: Article) => void;
+}
+
+type ListArticleRowProps = Omit<ArticleRowProps, 'onSelect' | 'onToggleStar' | 'onToggleRead' | 'onToggleReadLater' | 'onOpenSource' | 'onOpenMenu' | 'onOpenedInBackground'> & {
+  /** Téléphone et tablette : la ligne se balaie. */
+  touch: boolean;
+  /** La minute du rendu de la liste : l'heure relative suit quand elle change. */
+  minute: number;
+  handlers: RowHandlers;
+};
+
+/**
+ * Une ligne de la liste, mémoïsée (MIN-5, campagne 1.11.5-r3) : un marquage
+ * rendait les mille lignes montées, 150 à 440 ms par image dans Safari. Elle
+ * se rend quand une de ses props change — l'article (lu, favori, étiquettes,
+ * titre : le store en fait un nouvel objet), la sélection, la densité, la
+ * source, les icônes, les boutons, la recherche, la minute — et ses rappels,
+ * posés ici, partent de l'article de son dernier rendu, qui est l'article
+ * courant.
+ */
+const ListArticleRow = memo(function ListArticleRow({ article, touch, minute: _minute, handlers, ...display }: ListArticleRowProps) {
+  const { t } = useTranslation();
+  const row = (
+    <ArticleRow
+      article={article}
+      {...display}
+      onSelect={() => handlers.open(article)}
+      onToggleStar={(e) => { e.stopPropagation(); handlers.toggleStar(article); }}
+      onToggleRead={(e) => { e.stopPropagation(); handlers.toggleRead(article); }}
+      onToggleReadLater={(e) => { e.stopPropagation(); handlers.toggleReadLater(article); }}
+      onOpenSource={(e) => { e.stopPropagation(); handlers.openSource(article); }}
+      onOpenMenu={(point) => handlers.openMenu(article, point)}
+      onOpenedInBackground={() => handlers.openedInBackground(article)}
+    />
+  );
+  if (!touch) return <div>{row}</div>;
+  const isReadLater = article.labels?.includes(READ_LATER_LABEL);
+  return (
+    <MobileArticleRow
+      onSwipeLeft={() => handlers.toggleRead(article)}
+      onSwipeRight={() => handlers.toggleReadLater(article)}
+      swipeLeftLabel={article.read ? t('swipe.unread') : t('swipe.read')}
+      // Libellé lisible sur sa couleur : blanc sur #10b981 faisait ~2,5:1.
+      swipeLeftColor={article.read ? '#2563eb' : 'var(--accent)'}
+      swipeLeftInk={article.read ? '#ffffff' : 'var(--on-accent)'}
+      swipeRightLabel={isReadLater ? t('swipe.removeReadLater') : t('swipe.readLater')}
+      swipeRightColor="var(--readlater-color)"
+      swipeRightInk="var(--on-readlater)"
+    >
+      {row}
+    </MobileArticleRow>
+  );
+});
+
+type ListArticleCardProps = Omit<ComponentProps<typeof ArticleCard>, 'onSelect' | 'onToggleStar' | 'onToggleRead' | 'onToggleReadLater' | 'onOpenSource' | 'onOpenMenu' | 'onOpenedInBackground'> & {
+  minute: number;
+  handlers: RowHandlers;
+};
+
+/** La carte de la grille, mémoïsée comme la ligne (`ListArticleRow`). */
+const ListArticleCard = memo(function ListArticleCard({ article, minute: _minute, handlers, ...display }: ListArticleCardProps) {
+  return (
+    <ArticleCard
+      article={article}
+      {...display}
+      onSelect={() => handlers.open(article)}
+      onToggleStar={(e) => { e.stopPropagation(); handlers.toggleStar(article); }}
+      onToggleRead={(e) => { e.stopPropagation(); handlers.toggleRead(article); }}
+      onToggleReadLater={(e) => { e.stopPropagation(); handlers.toggleReadLater(article); }}
+      onOpenSource={(e) => { e.stopPropagation(); handlers.openSource(article); }}
+      onOpenMenu={(point) => handlers.openMenu(article, point)}
+      onOpenedInBackground={() => handlers.openedInBackground(article)}
+    />
+  );
+});
 
 interface ToggleProps {
   active: boolean;
