@@ -101,18 +101,34 @@ la release publiée.
   d'en-tête d'IamExpat n'est plus un cadre vide. Les cartes de lien des
   lettres Ghost reviennent (rubriques « Newswire » et « Security Bulletin » de
   selfh.st), et TechCrunch, qui refusait la demande, s'ouvre de nouveau : FriRSS
-  se présente maintenant sous son nom quand il lit une page.
+  se présente maintenant sous son nom quand il lit une page. Les vidéos
+  YouTube du blog de Google s'affichent (13 dans certains billets de Gemini),
+  les sections « Documentation » et « Gestion détaillée du document » des
+  alertes du CERT-FR reviennent, un intertitre écrit dans son propre lien
+  (blog de Node.js, avec son numéro CVE) n'est plus perdu, les bulles d'aide
+  des blocs de code (colinhacks.com) ne s'insèrent plus dans le code, une
+  adresse e-mail protégée par Cloudflare se lit en clair au lieu de
+  « [email protected] », et deux informations d'en-tête (date, durée de
+  lecture) ne sont plus collées sans espace. Pour l'administrateur : la
+  version d'extraction change encore, donc les articles complets déjà gardés
+  en cache sont refaits une fois, à la prochaine ouverture. Rien à régler.
 
 - **L'article complet reste disponible pour chacun** : un seul compte qui
   ouvrait beaucoup d'articles complets à la fois pouvait occuper toute la file
   d'analyse du serveur, et les autres comptes recevaient « occupé ». Un compte
-  garde maintenant au plus quatre des cinq places.
+  garde maintenant au plus trois des cinq places (un utilisateur seul lance
+  donc trois analyses à la fois, au lieu de quatre), et la dernière place
+  libre n'est donnée qu'à un compte qui n'en tient aucune : deux comptes ne
+  peuvent plus, ensemble, bloquer tous les autres.
 
 - **Plusieurs serveurs FreshRSS** : après un changement de serveur, « Tous les
   flux » s'ouvrait à la position de défilement de l'autre serveur. Chaque
   serveur garde la sienne. Avec « Non lus partout », changer de serveur
   éteignait aussi le bouton « Non lus » (la liste montrait tout) : le nouveau
-  serveur s'ouvre maintenant sur ses non-lus, comme au démarrage.
+  serveur s'ouvre maintenant sur ses non-lus, comme au démarrage. Le choix
+  « Non lus » retenu pour un flux ne passe plus à un flux de même numéro sur
+  un autre serveur : chaque serveur garde le sien (les choix déjà faits sont
+  conservés).
 
 - **« Charger la suite » après un désabonnement** : se désabonner d'un flux
   depuis « Tous les flux » faisait sauter le premier article non lu de la page
@@ -128,7 +144,12 @@ la release publiée.
   sa carte et de l'écran.
 
 - **Clavier** : annuler la suppression d'une catégorie rend le focus au bouton
-  « Supprimer ».
+  « Supprimer ». Le focus ne tombe plus sur la page après « Renommer » ou
+  « Déplacer » (catégories, flux, étiquettes dans les Préférences), après
+  « Supprimer la catégorie », après « Se désabonner » (barre latérale), après
+  la suppression d'un compte en Administration, ni après le choix d'une langue
+  dans « Traduire en… » (le bouton « Traduire » garde aussi le focus pendant
+  la demande). Il va à l'élément voisin le plus proche.
 
 - **Traductions par l'IA** : le texte traduit ne peut plus changer
   l'apparence de l'application (barre latérale cachée) ni y ajouter des champs
@@ -148,3 +169,45 @@ la release publiée.
   vers le bas. Si la liste est chargée jusqu'au bout, le clic les ajoute et y
   descend ; sinon le bandeau dit qu'elles sont en fin de liste, et le clic le
   ferme. « Récents d'abord » ne change pas. Dix langues.
+
+- **Compteurs justes après « Tout lu » et un désabonnement** : après un « Tout
+  lu » suivi du passage au flux suivant, les non-lus de Favoris et d'À lire
+  plus tard restaient faux jusqu'à une minute. Après un désabonnement, le total gris
+  d'une étiquette comptait encore les articles du flux retiré jusqu'au
+  rechargement ; il se met maintenant à jour tout de suite.
+
+- **Safari : « ↑ N nouveaux articles »** : sur iPhone, iPad et Mac, cliquer le
+  bandeau chargeait les articles mais pouvait laisser la liste vers 1 000 px,
+  plus bas qu'avant le clic. La liste finit maintenant tout en haut ; un geste
+  de défilement ou un clic dans la liste pendant le chargement garde la main
+  au lecteur.
+
+- **Recherche** : « l'IA » (apostrophe du clavier) et « l’IA » (apostrophe
+  typographique) donnent maintenant les mêmes résultats. En densité Aperçu, le
+  mot cherché n'est plus relégué hors des deux lignes du résumé d'une ligne à
+  vignette ni d'une carte.
+
+- **La palette trouve « Tout marquer comme lu »** : taper « tout marquer » (le
+  nom du raccourci) propose l'action, comme « tout lu » le faisait déjà.
+
+- **Lecteur d'écran** : les boutons « Replier / Déplier la catégorie » de la
+  barre latérale disent maintenant de quelle catégorie il s'agit, et un
+  article traduit est lu avec la voix de sa langue (la langue de l'original
+  reste inconnue, donc non annoncée).
+
+- **« Contenu RSS » sur un flux sans corps** : après l'article complet, le
+  choix « Contenu RSS » d'un flux qui ne livre que des titres laissait un
+  squelette de chargement animé sans fin. Le flux (vide) s'affiche maintenant.
+
+- **Résumés sans consigne** : un article ne peut plus écrire une fausse fin de
+  bloc (`</ARTICLE >`, `</ article>`, ou sous forme d'entités) pour glisser de
+  « nouvelles instructions » au modèle. Un article ordinaire part comme avant
+  et rien n'est refait.
+
+- **Restauration d'une sauvegarde** : un fichier JSON imbriqué sur des
+  milliers de niveaux dit maintenant « Ce fichier n'est pas une sauvegarde
+  FriRSS » au lieu de proposer de réessayer.
+
+- **Déconnexion** : juste après « Se déconnecter », trois requêtes inutiles
+  partaient encore vers le serveur et finissaient en erreur 404 dans la
+  console. Elles sont arrêtées.
