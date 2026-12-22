@@ -7949,11 +7949,16 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   touchés : « tout lu » relance le relevé après l'accord du serveur, les plages
   et l'annulation de « tout lu » passent par `syncCounts`, qui le relance.
 - ⚠️ **Un relevé est écarté** s'il a pu lire l'état d'avant un geste : écriture
-  locale pendant son vol, ou écriture déjà en vol à son départ (`countsEpoch` /
+  locale pendant son vol, ou écriture déjà en vol à son départ (`writeEpoch` /
   `readWritesInFlight` pour les ✓, `specialEpoch` / `specialWritesInFlight`
   pour l'étoile et « plus tard », séparés pour ne pas priver la pastille
   « nouveaux articles » d'un relevé). Un échec réseau **garde la dernière
   valeur** : hors ligne, un 0 mentirait.
+- **Changer de vue n'écarte pas le relevé** (1.12.0) : le chargement d'une vue
+  fait avancer `countsEpoch` (garde des arrivées), pas `writeEpoch`, qui ne
+  compte que les écritures. Avec « passer au suivant », le saut qui suit
+  « tout lu » écartait le relevé lancé juste avant, et Favoris / À lire plus
+  tard restaient faux jusqu'au relevé suivant (~60 s).
 - **Premier relevé écarté** (démarrage, serveur changé) : le store n'a encore
   qu'un 0 d'attente, rien à protéger. Le relevé est refait dès que plus aucune
   écriture n'est en vol (`redoSpecialWhenSettled`, appelé au règlement de chaque

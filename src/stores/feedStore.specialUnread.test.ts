@@ -150,6 +150,89 @@ describe('marquages en masse — le relevé reprend une fois le serveur d’acco
   });
 });
 
+// « Passer au suivant » (issue #35) charge la vue suivante pendant le vol du
+// relevé lancé par « tout lu » : ce chargement ne change aucun non-lu, il ne
+// doit pas écarter le relevé (Favoris / À lire plus tard restaient faux ~60 s).
+describe('relevé des non-lus et changement de vue', () => {
+  const cat = [{ id: 'user/-/label/News', label: 'News' }];
+  const A = { id: 'feed/1', title: 'A', categories: cat } as never;
+  const B = { id: 'feed/2', title: 'B', categories: cat } as never;
+
+  /** Les deux relevés de non-lus tenus en vol ; la fonction rendue leur répond. */
+  function holdUnreadReading() {
+    let release!: (v: { starred: number; readLater: number }) => void;
+    const answer = new Promise<{ starred: number; readLater: number }>((r) => { release = r; });
+    vi.mocked(api.getStreamItemCount).mockImplementation(async (s, _cap, opts) => {
+      if (!opts?.excludeRead) return 0;
+      const v = await answer;
+      return s === STARRED ? v.starred : v.readLater;
+    });
+    return release;
+  }
+
+  beforeEach(() => {
+    useUiStore.setState({ markAllJumpNext: false, categoryOrder: [], feedOrder: {}, collapsedCategories: {}, readingFocus: false });
+    useFeedStore.setState({ selectedFeed: A, subscriptions: [A, B], unreadCounts: { 'feed/1': 2, 'feed/2': 3 }, randomView: false });
+  });
+
+  it('« tout lu » avec « passer au suivant » : le relevé n’est pas écarté par la vue suivante', async () => {
+    useUiStore.setState({ markAllJumpNext: true });
+    const release = holdUnreadReading();
+    await useFeedStore.getState().markAllAsRead();
+    expect(useFeedStore.getState().selectedFeed).toBe(B); // le saut a eu lieu pendant le vol
+    release({ starred: 0, readLater: 1 });
+    await vi.waitFor(() => expect(useFeedStore.getState().specialUnread).toEqual({ starred: 0, readLater: 1 }));
+  });
+
+  it('« tout lu » sans saut : le relevé s’applique, comme avant', async () => {
+    const release = holdUnreadReading();
+    await useFeedStore.getState().markAllAsRead();
+    expect(useFeedStore.getState().selectedFeed).toBe(A);
+    release({ starred: 0, readLater: 1 });
+    await vi.waitFor(() => expect(useFeedStore.getState().specialUnread).toEqual({ starred: 0, readLater: 1 }));
+  });
+
+  it('ouvrir une autre vue pendant un relevé périodique ne l’écarte pas', async () => {
+    const release = holdUnreadReading();
+    const p = useFeedStore.getState().loadSpecialCounts();
+    useFeedStore.getState().selectView(B);
+    release({ starred: 3, readLater: 2 });
+    await p;
+    expect(useFeedStore.getState().specialUnread).toEqual({ starred: 3, readLater: 2 });
+  });
+
+  it('un ✓ pendant le relevé l’écarte toujours, même avec un changement de vue', async () => {
+    const release = holdUnreadReading();
+    const p = useFeedStore.getState().loadSpecialCounts();
+    useFeedStore.getState().selectView(B);
+    // Un favori non lu marqué lu pendant le vol : 5 → 4 en local.
+    await useFeedStore.getState().toggleRead({ id: 'a', read: false, starred: true, labels: [], sourceId: 'feed/2' } as unknown as Article);
+    release({ starred: 9, readLater: 9 });
+    await p;
+    expect(useFeedStore.getState().specialUnread.starred).toBe(4);
+  });
+
+  it('une étoile posée pendant le relevé l’écarte toujours', async () => {
+    const release = holdUnreadReading();
+    const p = useFeedStore.getState().loadSpecialCounts();
+    useFeedStore.getState().selectView(B);
+    await useFeedStore.getState().toggleStar({ id: 'b', read: false, starred: false, labels: [], sourceId: 'feed/2' } as unknown as Article);
+    release({ starred: 9, readLater: 9 });
+    await p;
+    expect(useFeedStore.getState().specialUnread.starred).toBe(6);
+  });
+
+  it('la vue suivante d’un serveur quitté pendant le relevé ne reçoit pas sa réponse', async () => {
+    const release = holdUnreadReading();
+    const p = useFeedStore.getState().loadSpecialCounts();
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(B);
+    release({ starred: 9, readLater: 9 });
+    await p;
+    expect(useFeedStore.getState().specialUnread).toEqual({ starred: 5, readLater: 4 });
+  });
+});
+
 describe('loadSpecialCounts — le total et les non-lus forment une paire cohérente (R-6)', () => {
   const totalCalls = () => vi.mocked(api.getStreamItemCount).mock.calls.filter((c) => !c[2]?.excludeRead);
 

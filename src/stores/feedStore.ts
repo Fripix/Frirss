@@ -729,7 +729,13 @@ function applyZeroFloor(counts: Record<string, number>): Record<string, number> 
 // eux-mêmes sont quand même appliqués : une arrivée manquée se voit au
 // prochain relevé).
 let countsEpoch = 0;
-function bumpCountsEpoch(): void { countsEpoch++; }
+// Les écritures locales seules : `countsEpoch` avance aussi quand une vue se
+// charge (`loadArticles`), qui ne change aucun non-lu. Le relevé des Favoris et
+// d'« À lire plus tard » (`loadSpecialUnread`) lit celui-ci : le saut au flux
+// suivant après « tout lu » (issue #35) écartait sinon le relevé lancé juste
+// avant, et les deux compteurs restaient faux jusqu'au relevé suivant (~60 s).
+let writeEpoch = 0;
+function bumpCountsEpoch(): void { countsEpoch++; writeEpoch++; }
 
 // Posé chaque fois qu'un relevé qui suit pourrait lire une écriture locale
 // non encore reflétée côté serveur, sans que ce soit une hausse : une action
@@ -763,7 +769,7 @@ let readWritesInFlight = 0;
 // pendant son vol (`specialEpoch`, posé à l'écriture optimiste ET à son
 // règlement), ou si une écriture était déjà en vol à son départ : le serveur
 // répondrait alors avec l'état d'avant le geste. Les ✓ passent par
-// `readWritesInFlight` / `countsEpoch` ci-dessus ; étoile et « plus tard »,
+// `readWritesInFlight` / `writeEpoch` ci-dessus ; étoile et « plus tard »,
 // qui ne touchent pas `unreadCounts`, ont leur propre paire pour ne pas
 // priver la pastille « nouveaux articles » d'un relevé.
 let specialEpoch = 0;
@@ -796,7 +802,7 @@ let serverCountIds: ReadonlySet<string> = new Set();
 async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => void, redos = 0): Promise<void> {
   if (!useUiStore.getState().showSpecialUnread) return;
   const scope = offlineScope();
-  const reading = beginCountsReading();
+  const reading = { writes: writeEpoch, writeWasInFlight: readWritesInFlight > 0 };
   const special = { epoch: specialEpoch, inFlight: specialWritesInFlight > 0 };
   try {
     const [starred, readLater] = await Promise.all([
@@ -804,7 +810,7 @@ async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => v
       getStreamItemCount(READ_LATER_LABEL, COUNT_CAP, { excludeRead: true }),
     ]);
     if (offlineScope() !== scope) return;
-    if (reading.epoch !== countsEpoch || reading.writeWasInFlight
+    if (reading.writes !== writeEpoch || reading.writeWasInFlight
       || special.epoch !== specialEpoch || special.inFlight) {
       if (!specialUnreadKnown && redos < SPECIAL_REDOS) {
         specialRedo = () => {
@@ -2358,7 +2364,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       await topUpSearch();
       return;
     }
-    bumpCountsEpoch(); // une vue qui repart de zéro n'est pas une arrivée
+    // Une vue qui repart de zéro n'est pas une arrivée ; elle n'écrit rien
+    // non plus : `writeEpoch` ne bouge pas (voir sa déclaration).
+    countsEpoch++;
     if (get().randomView) {
       await drawRandomList();
       return;
