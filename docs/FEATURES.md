@@ -5854,7 +5854,12 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     Après un choix comme à la fermeture, le focus revient à l'ouvreur : le
     chevron (sur ordinateur, et celui du résumé partout) ; au doigt, l'élément
     qui l'avait à l'ouverture s'il est encore là, sinon le bouton de la barre
-    — jamais le chevron de la barre d'outils, qui n'y est pas rendu. Le
+    — jamais le chevron de la barre d'outils, qui n'y est pas rendu. Pendant
+    la demande qui suit, ce chevron et ce bouton de la barre sont **inertes
+    mais focalisables** (`aria-disabled`, pas `disabled`) : un navigateur
+    retire le focus d'un bouton qui devient `disabled`, et il tombait sur la
+    page, même pour une langue servie par le cache (campagne 1.11.5-r3,
+    anomalie 14). Hors ligne ou sans rien à traduire, ils restent `disabled`. Le
     raccourci `t` et la palette lancent la même action, sans jamais revenir au
     texte source (voir « Raccourcis clavier et palette » plus bas).
   - **Notice et mention** — le bandeau au-dessus du corps (gabarit de l'avis

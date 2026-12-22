@@ -1434,7 +1434,13 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // doigt. Il n'existe que si une traduction peut partir.
   const [translateMenuOpen, setTranslateMenuOpen] = useState(false);
   const translateChevron = useRef<HTMLButtonElement>(null);
-  const translateMenuAllowed = aiUsable && online && articleTranslation.canTranslate && articleTranslation.state !== 'loading';
+  // Pendant une demande, le chevron est inerte mais reste focalisable
+  // (`aria-disabled`, pas `disabled`) : c'est là que le focus revient après un
+  // choix, et un navigateur retire le focus d'un bouton qui devient `disabled`
+  // — il tombait sur la page (campagne 1.11.5-r3, anomalie 14).
+  const translateMenuReachable = aiUsable && online && articleTranslation.canTranslate;
+  const translateMenuAllowed = translateMenuReachable && articleTranslation.state !== 'loading';
+  const translateMenuBusy = translateMenuReachable && !translateMenuAllowed;
   const translateMenuShown = translateMenuOpen && translateMenuAllowed;
   if (translateMenuOpen && !translateMenuShown) setTranslateMenuOpen(false);
   // Le focus revient à ce qui a ouvert le menu, après un choix comme après une
@@ -1937,8 +1943,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             <button
               ref={translateChevron}
               type="button"
-              onClick={() => setTranslateMenuOpen((o) => !o)}
-              disabled={!translateMenuAllowed}
+              onClick={() => { if (translateMenuAllowed) setTranslateMenuOpen((o) => !o); }}
+              disabled={!translateMenuReachable}
+              aria-disabled={translateMenuBusy || undefined}
               aria-label={t('ai.translateArticleMenu')}
               title={t('ai.translateArticleMenu')}
               aria-haspopup="menu"
@@ -2531,7 +2538,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               (aussi dans la feuille « … »). */}
           {aiUsable && (
             <BarBtn buttonRef={translateBarBtn} active={showTranslatedBody} activeColor="var(--accent)" label={translateLabel} title={translateTitle}
-              disabled={translateDisabled} onClick={translateAction} press={translatePress}>
+              disabled={translateDisabled && !trLoading} busy={trLoading} onClick={translateAction} press={translatePress}>
               {trLoading ? <SpinIcon className="w-5 h-5" /> : <TranslateIcon className="w-5 h-5" strokeWidth={1.6} />}
             </BarBtn>
           )}
@@ -2721,6 +2728,9 @@ interface BarBtnProps {
   toggle?: boolean;
   activeColor: string;
   disabled?: boolean;
+  /** Occupé (une demande court) : inerte, mais focalisable (`aria-disabled`) —
+   *  `disabled` ferait tomber sur la page le focus qu'on vient d'y rendre. */
+  busy?: boolean;
   onClick: () => void;
   /** Appui long (`useLongPress`) : ouvre un menu sans voler le tap. */
   press?: ReturnType<typeof useLongPress>;
@@ -2728,7 +2738,7 @@ interface BarBtnProps {
   buttonRef?: Ref<HTMLButtonElement>;
 }
 
-function BarBtn({ children, label, title, active, toggle, activeColor, disabled, onClick, press, buttonRef }: BarBtnProps) {
+function BarBtn({ children, label, title, active, toggle, activeColor, disabled, busy, onClick, press, buttonRef }: BarBtnProps) {
   const pressProps = press
     ? {
         onTouchStart: press.onTouchStart, onTouchMove: press.onTouchMove, onTouchEnd: press.onTouchEnd,
@@ -2743,12 +2753,13 @@ function BarBtn({ children, label, title, active, toggle, activeColor, disabled,
       ref={buttonRef}
       type="button"
       {...pressProps}
-      onClick={onClick}
+      onClick={busy ? undefined : onClick}
       disabled={disabled}
+      aria-disabled={busy || undefined}
       title={title ?? label}
       aria-label={label}
       aria-pressed={toggle ? !!active : undefined}
-      className="flex-1 flex items-center justify-center py-2 transition-colors active-tint disabled:opacity-40"
+      className="flex-1 flex items-center justify-center py-2 transition-colors active-tint disabled:opacity-40 aria-disabled:opacity-40"
       style={{ color: active ? activeColor : 'var(--reading-meta)' }}
     >
       {children}

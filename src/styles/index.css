@@ -729,12 +729,14 @@ html {
 .action-split .action-btn:active {
   transform: none;
 }
-.action-split .action-btn:disabled {
+.action-split .action-btn:disabled,
+.action-split .action-btn[aria-disabled='true'] {
   cursor: default;
   opacity: 0.45;
 }
 @media (hover: hover) {
-  .action-split .action-btn:disabled:hover {
+  .action-split .action-btn:disabled:hover,
+  .action-split .action-btn[aria-disabled='true']:hover {
     background: transparent !important;
     color: var(--reading-meta) !important;
   }

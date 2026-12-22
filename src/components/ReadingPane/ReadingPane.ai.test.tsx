@@ -1290,6 +1290,54 @@ describe('ReadingPane — traduction de l\'article', () => {
     fireEvent.click(item);
     expect(document.activeElement).toBe(chevron);
   });
+  // Campagne 1.11.5-r3, anomalie 14 : un navigateur retire le focus d'un
+  // bouton qui devient `disabled` (jsdom, lui, le garde : le test ci-dessus
+  // passait à tort). Le chevron reste donc focalisable pendant la demande
+  // (`aria-disabled`), et inerte.
+  it('the chevron keeps the focus while the picked language is being translated (focusable, inert)', () => {
+    vi.mocked(requestAiTranslation).mockReturnValue(new Promise(() => {}) as never);
+    const { getByRole, queryByRole } = render(<ReadingPane />);
+    const chevron = getByRole('button', { name: 'ai.translateArticleMenu' }) as HTMLButtonElement;
+    fireEvent.click(chevron);
+    const item = within(getByRole('group', { name: 'ai.translateTo' })).getByRole('menuitemradio', { name: languageName('de', 'fr') });
+    item.focus();
+    fireEvent.click(item);
+    expect(vi.mocked(requestAiTranslation).mock.calls[0][0]).toMatchObject({ targetLang: 'de' });
+    expect(getByRole('button', { name: 'ai.translating' })).toBeTruthy();
+    expect(document.activeElement).toBe(chevron);
+    expect(chevron.disabled).toBe(false);
+    expect(chevron.getAttribute('aria-disabled')).toBe('true');
+    // Inerte tant que la demande court : pas de menu.
+    fireEvent.click(chevron);
+    expect(queryByRole('menu')).toBeNull();
+    expect(chevron.getAttribute('aria-expanded')).toBe('false');
+  });
+  it('a second language picked over a done translation (server cache) keeps the focus on the chevron too', async () => {
+    vi.mocked(requestAiTranslation)
+      .mockResolvedValueOnce(translated(['Titel a1', 'Wort Wort'], { lang: 'de' }))
+      .mockReturnValueOnce(new Promise(() => {}) as never);
+    const { getByRole, findByRole } = render(<ReadingPane />);
+    const chevron = getByRole('button', { name: 'ai.translateArticleMenu' }) as HTMLButtonElement;
+    fireEvent.click(chevron);
+    fireEvent.click(within(getByRole('group', { name: 'ai.translateTo' })).getByRole('menuitemradio', { name: languageName('de', 'fr') }));
+    await findByRole('button', { name: 'ai.showSource' });
+    expect(chevron.disabled).toBe(false);
+    expect(chevron.hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(chevron);
+    const it2 = within(getByRole('group', { name: 'ai.translateTo' })).getByRole('menuitemradio', { name: languageName('es', 'fr') });
+    it2.focus();
+    fireEvent.click(it2);
+    expect(document.activeElement).toBe(chevron);
+    expect(chevron.disabled).toBe(false);
+  });
+  it('offline, or with nothing to translate, the chevron stays truly disabled', () => {
+    const a = { ...article('t9'), content: '<img src="https://example.com/a.png" alt="">' } as Article;
+    useFeedStore.setState({ selectedArticle: a, articles: [a] });
+    const { getByRole } = render(<ReadingPane />);
+    const chevron = getByRole('button', { name: 'ai.translateArticleMenu' }) as HTMLButtonElement;
+    expect(chevron.disabled).toBe(true);
+    expect(chevron.hasAttribute('aria-disabled')).toBe(false);
+  });
   it('shows the error in an alert, with the source still on screen', async () => {
     vi.mocked(requestAiTranslation).mockRejectedValue(httpError(502, { error: 'ai_failed', kind: 'technical' }));
     const { getByRole, findByRole, container } = render(<ReadingPane />);
@@ -1570,6 +1618,23 @@ describe('ReadingPane — traduction de l\'article', () => {
       fireEvent.click(pick);
       expect(vi.mocked(requestAiTranslation).mock.calls[0][0]).toMatchObject({ targetLang: 'de' });
       expect(document.activeElement).toBe(bar);
+    });
+    // Anomalie 14 (r3), au doigt : le bouton de la barre, où le focus revient,
+    // ne doit pas devenir `disabled` sous lui pendant la demande.
+    it('the bar button that gets the focus back stays focusable and inert while the language is translated', () => {
+      vi.mocked(requestAiTranslation).mockReturnValue(new Promise(() => {}) as never);
+      const { getByRole } = render(<ReadingPane />);
+      fireEvent.click(getByRole('button', { name: 'readingPane.more' }));
+      fireEvent.click(within(getByRole('dialog', { name: 'readingPane.more' })).getByRole('button', { name: 'ai.translateTo' }));
+      const pick = within(getByRole('dialog', { name: 'ai.translateArticleMenu' })).getByRole('button', { name: languageName('de', 'fr') });
+      pick.focus();
+      fireEvent.click(pick);
+      const bar = getByRole('button', { name: 'ai.translating' }) as HTMLButtonElement;
+      expect(document.activeElement).toBe(bar);
+      expect(bar.disabled).toBe(false);
+      expect(bar.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(bar);
+      expect(requestAiTranslation).toHaveBeenCalledTimes(1);
     });
     it('« Rien à traduire » is visible under the two sheet rows when there is no text', () => {
       const a = { ...article('t5'), content: '<img src="https://example.com/a.png" alt="">' } as Article;
