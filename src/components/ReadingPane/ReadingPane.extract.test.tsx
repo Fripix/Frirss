@@ -3,7 +3,7 @@
 // Volet de lecture : ce qu'il montre autour de l'extraction de l'article
 // complet et des vidéos YouTube (campagne 1.9.0, L-03, L-06, L-08).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, act, fireEvent } from '@testing-library/react';
+import { render, cleanup, act, fireEvent, waitFor } from '@testing-library/react';
 import type { Article } from '../../types';
 
 const extractMock = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -114,10 +114,13 @@ describe('ReadingPane — échec d’une extraction', () => {
     useUiStore.setState({ autoExtractDefault: true } as never);
     extractMock.fn.mockRejectedValue(new Error('NO_CONTENT'));
     const { container, getByRole } = await open(article('f1'));
-    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
-    expect(extractMock.fn).toHaveBeenCalledWith('https://example.com/f1', { retry: false });
+    // Attendre l'échec affiché, pas un délai fixe : sur une machine chargée,
+    // l'extraction automatique partait après les 150 ms qu'on lui laissait.
+    await waitFor(() => {
+      expect(extractMock.fn).toHaveBeenCalledWith('https://example.com/f1', { retry: false });
+      expect(container.textContent).toContain('readingPane.extractUnavailable');
+    }, { timeout: 3000 });
     expect(container.textContent).not.toContain('readingPane.extractError');
-    expect(container.textContent).toContain('readingPane.extractUnavailable');
     expect(container.querySelector(BODY_SELECTOR)?.textContent).toContain('contenu du flux');
 
     extractMock.fn.mockClear();
