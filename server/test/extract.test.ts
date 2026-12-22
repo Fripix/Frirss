@@ -1156,9 +1156,10 @@ describe('withExtractSlot', () => {
 // ── Une part de la file par compte (campagne 1.11.5-r2, #7) ──────────
 // Cinq requêtes d'un même compte, relancées dès qu'elles reviennent, tenaient
 // les cinq places : un autre compte recevait `busy` à chaque essai (0 article
-// sur 45 en 45 s). Un compte tient au plus une place de moins que la file :
-// il en reste toujours une pour les autres. Seul, il garde quatre analyses à
-// la fois — ses boucles de préparation en lancent une à la fois.
+// sur 45 en 45 s). Un compte tient au plus deux places de moins que la file
+// (une de moins jusqu'à la campagne 1.11.5-r3) : il en reste toujours pour
+// les autres. Seul, il garde trois analyses à la fois — ses boucles de
+// préparation en lancent une à la fois.
 describe('withExtractSlot — une part par compte', () => {
   /** Une analyse qui ne finit que sur `release()`. */
   const held = () => {
@@ -1178,8 +1179,9 @@ describe('withExtractSlot — une part par compte', () => {
     expect(extractPending()).toBe(0);
   });
 
-  it('un compte seul garde toutes ses places sauf une, et les retrouve après ses analyses', async () => {
-    expect(EXTRACT_MAX_PENDING_PER_ACCOUNT).toBe(EXTRACT_MAX_PENDING - 1);
+  // Trois places depuis la campagne 1.11.5-r3 (relecture I-1) : deux de moins que la file.
+  it('un compte seul garde toutes ses places sauf deux, et les retrouve après ses analyses', async () => {
+    expect(EXTRACT_MAX_PENDING_PER_ACCOUNT).toBe(EXTRACT_MAX_PENDING - 2);
     for (let round = 0; round < 2; round++) {
       const gates = Array.from({ length: EXTRACT_MAX_PENDING_PER_ACCOUNT }, held);
       const accepted = gates.map((gate) => withExtractSlot(gate.run, 'compte-seul'));
@@ -1230,25 +1232,39 @@ describe('withExtractSlot — une part par compte', () => {
     expect(extractPending()).toBe(0);
   });
 
-  it('un compte seul qui tenait quatre places : le premier compte qui arrive prend la dernière, la place libérée ensuite va à un compte sans place', async () => {
-    const gates = Array.from({ length: EXTRACT_MAX_PENDING_PER_ACCOUNT }, held);
-    const first = gates.map((gate) => withExtractSlot(gate.run, 'compte-a'));
-    const late = held();
-    const second = withExtractSlot(late.run, 'compte-b');
-    const full = extractPending();
-    // Une place se libère : ni `compte-a` ni `compte-b`, qui en tiennent, ne la reprennent.
-    gates[0].release();
-    await first[0];
-    const outcomes = [];
-    for (const account of ['compte-a', 'compte-b', 'compte-c']) outcomes.push(await withExtractSlot(() => `article de ${account}`, account).catch((err: unknown) => err));
+  // Relecture (I-1) : A prend d'abord toutes ses places, puis B : la place
+  // restante va toujours à un troisième compte.
+  it('un compte qui tente quatre places, puis un second qui en tente quatre : un troisième trouve encore une place', async () => {
+    const gates = Array.from({ length: 8 }, held);
+    const a = gates.slice(0, 4).map((gate) => withExtractSlot(gate.run, 'compte-a').catch((err: unknown) => err));
+    const b = gates.slice(4).map((gate) => withExtractSlot(gate.run, 'compte-b').catch((err: unknown) => err));
+    const holding = extractPending();
+    const victim = await withExtractSlot(() => 'article de c', 'compte-c').catch((err: unknown) => err);
     for (const gate of gates) gate.release();
-    late.release();
-    await Promise.all([...first, second]);
-    expect(full).toBe(EXTRACT_MAX_PENDING);
-    expect(outcomes[0]).toBeInstanceOf(ExtractorBusyError);
-    expect(outcomes[1]).toBeInstanceOf(ExtractorBusyError);
-    expect(outcomes[2]).toBe('article de compte-c');
+    const outcomes = await Promise.all([...a, ...b]);
+    expect(holding).toBe(EXTRACT_MAX_PENDING - 1);
+    expect(victim).toBe('article de c');
+    expect(outcomes.filter((o) => o instanceof ExtractorBusyError)).toHaveLength(8 - (EXTRACT_MAX_PENDING - 1));
     expect(extractPending()).toBe(0);
+  });
+
+  it('quand une place se libère, les deux comptes qui saturent ne reprennent jamais la dernière : un troisième passe toujours', async () => {
+    const gates = Array.from({ length: 8 }, held);
+    const runs = gates.map((gate, i) => withExtractSlot(gate.run, i < 4 ? 'compte-a' : 'compte-b').catch((err: unknown) => err));
+    gates[0].release();
+    await runs[0];
+    // A reprend sa part (3), B est refusé (il tient déjà une place et il n'en resterait aucune), C passe.
+    const later = Array.from({ length: 3 }, held);
+    const again = ['compte-a', 'compte-b', 'compte-a'].map((account, i) => withExtractSlot(later[i].run, account).catch((err: unknown) => err));
+    const holding = extractPending();
+    const victim = await withExtractSlot(() => 'article de c', 'compte-c').catch((err: unknown) => err);
+    for (const gate of [...gates, ...later]) gate.release();
+    await Promise.all([...runs, ...again]);
+    expect(extractPending()).toBe(0);
+    expect(holding).toBe(EXTRACT_MAX_PENDING - 1);
+    expect(victim).toBe('article de c');
+    expect(await again[1]).toBeInstanceOf(ExtractorBusyError);
+    expect(await again[2]).toBeInstanceOf(ExtractorBusyError);
   });
 
   it('sans compte nommé, la file compte comme avant', async () => {

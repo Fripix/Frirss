@@ -49,27 +49,25 @@ export interface ExtractedArticle {
  * l'analyse refusée ici, sans borne de durée — 14 s de gel sur une page lente
  * (N-2, vérification 1.9.0).
  *
- * Une part par compte (campagne 1.11.5-r2) : un compte tient au plus
- * `EXTRACT_MAX_PENDING_PER_ACCOUNT` places, une de moins que la file. Cinq
- * requêtes d'un même compte, relancées dès leur retour, tenaient sinon toute
- * la file : les autres comptes recevaient `busy` à chaque essai (0 article
- * sur 45 en 45 s). Un compte seul n'y perd rien d'utile (ses boucles de
- * préparation lancent une analyse à la fois).
- *
- * La dernière place libre ne va qu'à un compte qui n'en tient aucune
- * (campagne 1.11.5-r3) : deux comptes à quatre places tenaient encore toute
- * la file (4 + 1), et un troisième recevait `busy` à chaque essai (0 article
- * sur 44). Un compte qui tient déjà une place n'en prend une autre que s'il
- * en reste au moins une libre après lui. Un compte seul garde ses quatre
- * places ; des comptes qui en tiennent déjà en tiennent ensemble au plus
- * quatre, et la cinquième attend le premier compte sans place. Cinq comptes
- * qui en tiennent une chacun remplissent la file : c'est la file partagée,
- * pas un abus.
+ * Une part par compte (campagnes 1.11.5-r2 et r3) : un compte tient au plus
+ * `EXTRACT_MAX_PENDING_PER_ACCOUNT` places, TROIS, deux de moins que la file,
+ * et la dernière place libre ne va qu'à un compte qui n'en tient aucune (un
+ * compte qui en tient déjà une n'en prend une autre que s'il en reste au
+ * moins une libre après lui). Cinq requêtes d'un même compte, relancées dès
+ * leur retour, tenaient toute la file (0 article sur 45 pour les autres) ;
+ * puis deux comptes à quatre places la tenaient encore (4 + 1, 0 article sur
+ * 44). Avec trois places par compte, deux comptes en tiennent au plus quatre
+ * dans tout ordre (3 + 1 : le second ne prend pas la dernière), et la
+ * cinquième reste au premier compte sans place. Un compte seul passe de
+ * quatre à trois analyses à la fois : ses boucles de préparation en lancent
+ * une à la fois, seul un lecteur qui ouvre beaucoup d'articles complets en
+ * même temps attend un peu plus. Trois comptes et plus peuvent encore remplir
+ * la file (3 + 1 + 1) : c'est la file partagée.
  */
 export const EXTRACT_MAX_PENDING = 5;
 
 /** Places de la file qu'un même compte peut tenir à la fois. */
-export const EXTRACT_MAX_PENDING_PER_ACCOUNT = EXTRACT_MAX_PENDING - 1;
+export const EXTRACT_MAX_PENDING_PER_ACCOUNT = EXTRACT_MAX_PENDING - 2;
 
 /** La file d'extraction est pleine — échec passager, sans repli du client. */
 export class ExtractorBusyError extends Error {}

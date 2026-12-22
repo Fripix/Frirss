@@ -10565,20 +10565,21 @@ qu'elle rend (voir *Extraction du contenu complet*).
   pas** sur son propre extracteur (N-2, vérification 1.9.0 — l'onglet gelait
   14 s sur une page lente en refaisant l'analyse refusée). Un `setImmediate`
   sépare deux départs.
-  **Une part par compte** (`EXTRACT_MAX_PENDING_PER_ACCOUNT`, campagne
-  1.11.5-r2) : un compte tient au plus **quatre** places, une de moins que la
-  file, et reçoit le même `busy` au-delà. Cinq requêtes d'un même compte,
-  relancées dès leur retour, tenaient toute la file : un autre compte
-  recevait `busy` à chaque essai (0 article sur 45 en 45 s). Un compte seul
-  ne perd rien d'utile (ses boucles de préparation lancent une analyse à la
-  fois). **La dernière place libre ne va qu'à un compte qui n'en tient
-  aucune** (campagne 1.11.5-r3) : deux comptes à quatre places tenaient
-  encore toute la file (4 + 1), un troisième recevait `busy` à chaque essai
-  (0 article sur 44). Un compte qui tient déjà une place n'en prend une autre
-  que s'il en reste au moins une libre après lui : des comptes qui en
-  tiennent déjà en tiennent ensemble au plus quatre, et la cinquième attend
-  le premier compte sans place. Cinq comptes d'une place chacun remplissent
-  la file : c'est la file partagée.
+  **Une part par compte** (`EXTRACT_MAX_PENDING_PER_ACCOUNT`, campagnes
+  1.11.5-r2 et r3) : un compte tient au plus **trois** places, deux de moins
+  que la file, et reçoit le même `busy` au-delà ; **la dernière place libre
+  ne va qu'à un compte qui n'en tient aucune** (un compte qui en tient déjà
+  une n'en prend une autre que s'il en reste au moins une libre après lui).
+  Cinq requêtes d'un même compte, relancées dès leur retour, tenaient toute
+  la file (un autre compte recevait `busy` à chaque essai, 0 article sur 45
+  en 45 s) ; puis deux comptes à quatre places la tenaient encore (4 + 1,
+  0 article sur 44). Avec trois places, deux comptes en tiennent ensemble au
+  plus quatre, dans tout ordre, et la cinquième reste au premier compte sans
+  place. Revers assumé : un compte seul passe de **quatre à trois** analyses
+  à la fois (ses boucles de préparation en lancent une à la fois ; seul un
+  lecteur qui ouvre beaucoup d'articles complets d'un coup attend un peu
+  plus). Trois comptes et plus peuvent encore remplir la file (3 + 1 + 1) :
+  c'est la file partagée.
   La place est celle du compte qui a lancé l'extraction : ceux qui attendent
   la même URL (demandes coalescées) n'en prennent pas. Si ce compte est
   refusé pour sa part, un lecteur d'un **autre** compte qui attendait la même
@@ -10586,7 +10587,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   d'hériter de son « occupé » ; deux appareils du même compte partagent le
   refus.
   ⚠️ **Ce que ces bornes ne font PAS : borner le CPU.** Un compte peut tenir
-  quatre analyses en cours indéfiniment, donc occuper jusqu'à quatre cœurs ;
+  trois analyses en cours indéfiniment, donc occuper jusqu'à trois cœurs ;
   plusieurs comptes, cinq. Le serveur reste disponible, pas immunisé contre
   la charge.
   ⚠️ **Le worker doit tourner sous trois chargeurs** : le `.js` compilé à côté
