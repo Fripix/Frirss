@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../ConfirmDialog';
 import { useFeedStore } from '../../stores/feedStore';
@@ -8,6 +8,7 @@ import type { Subscription } from '../../types';
 import { categoryNameIssue, nameOf, nameOwners, type NameOwners } from '../../lib/labelNames';
 import { PrefHeading, PrefIntro } from './prefsUi';
 import NameRefusal from '../NameRefusal';
+import { byData, focusFirstIfLost } from '../../lib/focusWhenLost';
 
 /**
  * Gestion des catégories de flux.
@@ -46,6 +47,39 @@ export default function CategoryList() {
 
   const allNames = useMemo(() => categories.map((c) => c.label), [categories]);
 
+  // Où rendre le focus une fois la liste redessinée. Renommer change
+  // l'identifiant de la ligne (`user/-/label/<nom>`) et déplacer emporte le
+  // flux dans une catégorie repliée : leurs boutons disparaissaient sous le
+  // focus, qui tombait sur <body> (Tab repartait de « Thème »). Des paires
+  // (attribut, valeur), la première présente l'emporte (`focusWhenLost.ts`).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focusAfter, setFocusAfter] = useState<{ targets: Array<[string, string]> } | null>(null);
+  useEffect(() => {
+    if (!focusAfter) return;
+    focusFirstIfLost(focusAfter.targets.map(([attr, value]) => byData(rootRef.current, attr, value)));
+  }, [focusAfter]);
+  const focusNext = (...targets: Array<[string, string] | null>) =>
+    setFocusAfter({ targets: targets.filter((x): x is [string, string] => !!x) });
+
+  // Le flux déplacé quitte la catégorie dépliée : son sélecteur, s'il est
+  // encore là (refus), sinon le flux suivant, le précédent, et en dernier la
+  // catégorie d'arrivée (celle de départ a disparu avec son dernier flux).
+  async function moveFrom(group: CategoryGroup, feedId: string, name: string) {
+    const at = group.feeds.findIndex((f) => f.id === feedId);
+    const next = group.feeds[at + 1]?.id;
+    const prev = at > 0 ? group.feeds[at - 1]?.id : undefined;
+    await run(
+      () => useFeedStore.getState().moveFeedToCategory(feedId, name),
+      'preferences.categories.moved'
+    );
+    focusNext(
+      ['data-feed-move', feedId],
+      next ? ['data-feed-move', next] : null,
+      prev ? ['data-feed-move', prev] : null,
+      ['data-cat-toggle', `user/-/label/${name.trim()}`],
+    );
+  }
+
   async function run(action: () => Promise<boolean>, okKey: string) {
     setBusy(true);
     const ok = await action();
@@ -54,8 +88,10 @@ export default function CategoryList() {
     return ok;
   }
 
+  const noneGroup: CategoryGroup = { id: '__none__', label: t('preferences.categories.none'), feeds: uncategorised };
+
   return (
-    <div className="space-y-3">
+    <div ref={rootRef} className="space-y-3">
       <div>
         <PrefHeading>{t('preferences.categories.title')}</PrefHeading>
         <PrefIntro>{t('preferences.categories.hint')}</PrefIntro>
@@ -80,13 +116,16 @@ export default function CategoryList() {
               confirming={confirming === group.id}
               onToggle={() => setExpanded((c) => (c === group.id ? null : group.id))}
               onStartRename={() => { setRenaming(group.id); setConfirming(null); }}
-              onCancelRename={() => setRenaming(null)}
+              onCancelRename={() => { setRenaming(null); focusNext(['data-cat-rename', group.id]); }}
               onRename={async (name) => {
                 const ok = await run(
                   () => useFeedStore.getState().renameCategory(group.id, name),
                   'preferences.categories.renamed'
                 );
                 if (ok) setRenaming(null);
+                // Renommée, la ligne revient sous son nouvel identifiant ;
+                // refusée, le champ reste ouvert.
+                focusNext(ok ? ['data-cat-rename', `user/-/label/${name.trim()}`] : ['data-cat-field', group.id]);
               }}
               onAskDelete={() => { setConfirming(group.id); setRenaming(null); }}
               onCancelDelete={() => setConfirming(null)}
@@ -99,19 +138,14 @@ export default function CategoryList() {
                 setConfirming(null);
                 if (ok) setExpanded(null);
               }}
-              onMove={(feedId, name) =>
-                run(
-                  () => useFeedStore.getState().moveFeedToCategory(feedId, name),
-                  'preferences.categories.moved'
-                )
-              }
+              onMove={(feedId, name) => moveFrom(group, feedId, name)}
             />
           ))}
 
           {uncategorised.length > 0 && (
             <CategoryRow
               key="__none__"
-              group={{ id: '__none__', label: t('preferences.categories.none'), feeds: uncategorised }}
+              group={noneGroup}
               first={categories.length === 0}
               names={allNames}
               owners={owners}
@@ -121,12 +155,7 @@ export default function CategoryList() {
               renaming={false}
               confirming={false}
               onToggle={() => setExpanded((c) => (c === '__none__' ? null : '__none__'))}
-              onMove={(feedId, name) =>
-                run(
-                  () => useFeedStore.getState().moveFeedToCategory(feedId, name),
-                  'preferences.categories.moved'
-                )
-              }
+              onMove={(feedId, name) => moveFrom(noneGroup, feedId, name)}
             />
           )}
         </div>
@@ -177,6 +206,7 @@ function CategoryRow({
           onClick={onToggle}
           className="prefs-tap-btn flex items-center gap-2 min-w-0 flex-1 text-left"
           aria-expanded={expanded}
+          data-cat-toggle={group.id}
         >
           <svg
             className={`w-3 h-3 flex-shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
@@ -198,6 +228,7 @@ function CategoryRow({
           <>
             <button
               onClick={onStartRename}
+              data-cat-rename={group.id}
               disabled={busy}
               className="prefs-row-action prefs-tap-btn p-1 rounded opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
               style={{ color: 'var(--list-summary)' }}
@@ -229,6 +260,7 @@ function CategoryRow({
           <div className="flex items-center gap-2">
           <input
             autoFocus
+            data-cat-field={group.id}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             aria-invalid={!!issue || undefined}
@@ -347,6 +379,7 @@ function FeedRow({
       ) : (
         <select
           value={current}
+          data-feed-move={feed.id}
           disabled={busy}
           onChange={(e) => {
             if (e.target.value === NEW_CATEGORY) { setCreating(true); return; }

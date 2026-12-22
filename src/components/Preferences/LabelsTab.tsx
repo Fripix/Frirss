@@ -12,6 +12,7 @@ import { useBackLayer } from '../../hooks/useAndroidBack';
 import { swatchPopoverWidth, isCoarsePointer } from '../../lib/swatchPopover';
 import { nameOwners, takenBy, type NameOwners } from '../../lib/labelNames';
 import NameRefusal from '../NameRefusal';
+import { byData, focusFirstIfLost } from '../../lib/focusWhenLost';
 import { PrefCard, PrefIntro, PrefRow } from './prefsUi';
 
 // Label grouping item (Preferences labels tab)
@@ -105,6 +106,18 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [dropGroupTarget, setDropGroupTarget] = useState<string | null>(null); // group name being hovered ('' = standalone)
 
+  // Renommer ou déplacer change l'identifiant de l'étiquette (`user/-/label/
+  // <nom>`) : sa ligne est redessinée ailleurs, et le focus tombait sur
+  // <body> (Tab repartait de « Thème »). Il va au même bouton de la ligne,
+  // sous son identifiant d'après (`focusWhenLost.ts`).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focusAfter, setFocusAfter] = useState<{ labelId: string; action: 'rename' | 'move' } | null>(null);
+  useEffect(() => {
+    if (!focusAfter) return;
+    focusFirstIfLost([byData(rootRef.current, `data-label-${focusAfter.action}`, focusAfter.labelId)]);
+  }, [focusAfter]);
+  const focusRow = (labelId: string, action: 'rename' | 'move') => setFocusAfter({ labelId, action });
+
   const grouped = groupLabelsForPrefs(labels, labelOrder, labelSortAlpha);
 
   // Build flat list of all label IDs for drag-reorder
@@ -131,14 +144,17 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   }
 
   // Move label to a different parent
-  async function moveLabel(labelId: string, newParentName: string) {
+  // `fromMenu` : choisi dans « Déplacer vers… », dont le sélecteur vient de
+  // disparaître — pas un glisser-déposer, qui ne laisse le focus nulle part.
+  async function moveLabel(labelId: string, newParentName: string, fromMenu = false) {
     const fullName = labelId.split('/label/').pop() ?? '';
     const slashIdx = fullName.indexOf('/');
     const leafName = slashIdx > 0 ? fullName.substring(slashIdx + 1) : fullName;
     const currentParent = slashIdx > 0 ? fullName.substring(0, slashIdx) : null;
 
-    if (newParentName === currentParent) return; // no change
-    if (!newParentName && newParentName !== '') return;
+    const stay = () => { if (fromMenu) focusRow(labelId, 'move'); };
+    if (newParentName === currentParent) { stay(); return; } // no change
+    if (!newParentName && newParentName !== '') { stay(); return; }
     const newName = newParentName === '' ? leafName : `${newParentName}/${leafName}`;
     const newLabelId = `user/-/label/${newName}`;
     // Sortir « Tech/Tuto » de son groupe quand « Tuto » existe : refusé, et
@@ -146,12 +162,14 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
     const clash = takenBy(newName, owners, labelId);
     if (clash) {
       pushToast(t(clash === 'category' ? 'preferences.labels.nameIsCategory' : 'preferences.labels.nameIsLabel', { name: newName }), { tone: 'error' });
+      stay();
       return;
     }
     const ok = await renameLabel(labelId, newName);
     // Migrate label color entry to new ID — seulement si le nom a vraiment changé.
     if (ok) renameLabelColor(labelId, newLabelId);
     else pushToast(t('preferences.labels.renameFailed'), { tone: 'error' });
+    if (fromMenu) focusRow(ok ? newLabelId : labelId, 'move');
   }
 
   // Rename label + migrate color entry
@@ -159,6 +177,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
     const newLabelId = `user/-/label/${newName}`;
     const ok = await renameLabel(oldLabelId, newName);
     if (ok) renameLabelColor(oldLabelId, newLabelId);
+    focusRow(ok ? newLabelId : oldLabelId, 'rename');
     return ok;
   }
 
@@ -241,6 +260,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
 
   return (
     <div
+      ref={rootRef}
       className="space-y-4"
       onDragOver={(e) => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }}
     >
@@ -300,11 +320,12 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
                 onChangeColor={(c) => setLabelColor(tag.id, c)}
                 onRemoveColor={() => removeLabelColor(tag.id)}
                 onRename={renameLabelWithColor}
+                onFocusRow={focusRow}
                 owners={owners}
                 onDelete={deleteLabelWithColor}
                 groupNames={groupNames}
                 currentParent={null}
-                onMoveToParent={(p) => moveLabel(tag.id, p)}
+                onMoveToParent={(p) => moveLabel(tag.id, p, true)}
                 draggable={!labelSortAlpha}
                 {...dragProps}
               />
@@ -344,11 +365,12 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
                   onChangeColor={(c) => setLabelColor(parentId, c)}
                   onRemoveColor={() => removeLabelColor(parentId)}
                   onRename={renameLabelWithColor}
+                  onFocusRow={focusRow}
                   owners={owners}
                   onDelete={deleteLabelWithColor}
                   groupNames={groupNames}
                   currentParent={null}
-                  onMoveToParent={(p) => moveLabel(parentId, p)}
+                  onMoveToParent={(p) => moveLabel(parentId, p, true)}
                   draggable={!labelSortAlpha}
                   {...dragProps}
                 />
@@ -384,11 +406,12 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
                     onChangeColor={(c) => setLabelColor(tag.id, c)}
                     onRemoveColor={() => removeLabelColor(tag.id)}
                     onRename={renameLabelWithColor}
+                    onFocusRow={focusRow}
                     owners={owners}
                     onDelete={deleteLabelWithColor}
                     groupNames={groupNames}
                     currentParent={item.name}
-                    onMoveToParent={(p) => moveLabel(tag.id, p)}
+                    onMoveToParent={(p) => moveLabel(tag.id, p, true)}
                     draggable={!labelSortAlpha}
                     {...dragProps}
                   />
@@ -490,6 +513,8 @@ interface LabelRowProps {
   onChangeColor: (color: string) => void;
   onRemoveColor: () => void;
   onRename: (oldLabelId: string, newName: string) => Promise<boolean>;
+  /** Rendre le focus à un bouton de la ligne quand son champ se referme. */
+  onFocusRow: (labelId: string, action: 'rename' | 'move') => void;
   /** Noms déjà pris, pour refuser un renommage avant l'envoi. */
   owners: NameOwners;
   onDelete: (labelId: string) => Promise<boolean>;
@@ -506,7 +531,7 @@ interface LabelRowProps {
 }
 function LabelRow({
   labelId, name, color, effectiveColor, isParent, inherited,
-  onChangeColor, onRemoveColor, onRename, owners, onDelete,
+  onChangeColor, onRemoveColor, onRename, onFocusRow, owners, onDelete,
   groupNames, currentParent, onMoveToParent,
   draggable, dragId, setDragId, dropTarget, setDropTarget, onDrop, onDragCleanup,
 }: LabelRowProps) {
@@ -537,8 +562,11 @@ function LabelRow({
             // Nom pris : le champ reste ouvert, son motif dessous (L-14).
             if (renameClash) return;
             if (renameValue.trim() && renameValue.trim() !== name) {
+              // `onRename` rend aussi le focus, sous le nouvel identifiant.
               const ok = await onRename(labelId, fullName(renameValue));
               if (!ok) pushToast(t('preferences.labels.renameFailed'), { tone: 'error' });
+            } else {
+              onFocusRow(labelId, 'rename');
             }
             setMode(null);
           }}
@@ -557,7 +585,7 @@ function LabelRow({
               color: 'var(--list-title)',
               background: 'var(--panel-bg)',
             }}
-            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMode(null); } }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMode(null); onFocusRow(labelId, 'rename'); } }}
           />
           <button
             type="submit"
@@ -572,7 +600,7 @@ function LabelRow({
           </button>
           <button
             type="button"
-            onClick={() => setMode(null)}
+            onClick={() => { setMode(null); onFocusRow(labelId, 'rename'); }}
             className="p-0.5 rounded transition-colors hover-tint"
             style={{ color: 'var(--list-summary)' }}
             title={t('preferences.labels.cancel')}
@@ -621,7 +649,7 @@ function LabelRow({
           ))}
         </select>
         <button
-          onClick={() => setMode(null)}
+          onClick={() => { setMode(null); onFocusRow(labelId, 'move'); }}
           aria-label={t('preferences.labels.cancel')}
           title={t('preferences.labels.cancel')}
           className="p-0.5 rounded transition-colors hover-tint"
@@ -741,6 +769,7 @@ function LabelRow({
             renommer une étiquette n'a pas d'autre point d'entrée. */}
         <button
           onClick={() => setMode('move')}
+          data-label-move={labelId}
           className="prefs-row-action prefs-tap-btn p-0.5 rounded transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 hover-tint"
           style={{ color: 'var(--list-summary)' }}
           title={t('preferences.labels.moveTooltip')}
@@ -752,6 +781,7 @@ function LabelRow({
         </button>
         <button
           onClick={() => { setRenameValue(name); setMode('rename'); }}
+          data-label-rename={labelId}
           className="prefs-row-action prefs-tap-btn p-0.5 rounded transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 hover-tint"
           style={{ color: 'var(--list-summary)' }}
           title={t('preferences.labels.rename')}

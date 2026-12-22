@@ -7723,6 +7723,17 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
 - **Le focus revient au bouton « Supprimer »** : les boutons de la ligne
   restent pendant la boîte de confirmation, donc Échap ou Annuler rend le
   focus à celui qui l'a ouverte (il tombait sur `<body>`).
+- **Le focus suit la ligne après « Renommer » et « Déplacer vers… »**
+  (1.12.0) : renommer change l'identifiant de la catégorie, et un flux
+  déplacé part dans une catégorie repliée ; leurs boutons disparaissaient
+  sous le focus, qui tombait sur `<body>` (Tab repartait de « Thème »).
+  Renommée, le focus va au bouton Renommer de la catégorie sous son nouveau
+  nom ; refusée, au champ resté ouvert ; Annuler ou Échap, au bouton
+  Renommer. Un flux déplacé laisse le focus au sélecteur du flux suivant, du
+  précédent s'il était le dernier, sinon (catégorie vidée, donc disparue) à
+  la catégorie d'arrivée ; refusé, à son propre sélecteur. Seulement si le
+  focus est perdu (`src/lib/focusWhenLost.ts`). Test :
+  `CategoryList.focus.test.tsx`.
 - **Supprimer une catégorie ne supprime aucun flux** : ils se retrouvent sans
   catégorie. La confirmation le dit **avant**, avec le nombre de flux
   concernés — c'est la question que pose toute suppression de catégorie, et y
@@ -7897,6 +7908,13 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   `Tech/<saisie>` (`fullName` dans `LabelRow`). Avant, la feuille seule
   partait et l'étiquette sortait de son groupe. Le contrôle des noms porte sur
   ce qui part réellement. Test : `LabelsTab.renameChild.test.tsx`.
+- **Le focus suit l'étiquette renommée ou déplacée** (1.12.0) : sa ligne
+  revient sous un autre identifiant, parfois dans un autre groupe, et le focus
+  tombait sur `<body>`. Il va au bouton Renommer (ou Déplacer) de l'étiquette
+  sous son nouvel identifiant ; un refus, Annuler, Échap ou un nom inchangé le
+  rendent au même bouton de la ligne. Un glisser-déposer ne déplace pas le
+  focus. Seulement si le focus est perdu (`src/lib/focusWhenLost.ts`). Test :
+  `LabelsTab.focus.test.tsx`.
 - **Dans la barre latérale** (`SavedCategoryList`, `FilterItem` de
   `Sidebar.tsx`) : la croix qui supprime une catégorie est révélée au survol
   et **n'existe pas au toucher** (`[@media(hover:none)]:hidden`, 1.8.0) :
