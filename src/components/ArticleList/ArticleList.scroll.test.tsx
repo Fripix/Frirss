@@ -572,6 +572,64 @@ describe('la position de défilement appartient à la vue (L-09)', () => {
   });
 
   // Campagne 1.11.5-r2, anomalie 9 : la clé de position n'avait pas le serveur.
+  // Revue de code r3 (R3C-5) : la garde « même vue vidée en chargement » n'était
+  // tenue par aucun test depuis celle de la liste de l'ancien serveur. Elle sert
+  // encore sur le même serveur : rouvrir la vue affichée sans copie en mémoire
+  // (`selectView` pose `articles: []` et `loading`, par exemple après « Tout
+  // lu » sous Non lus, qui jette la copie, ou une copie évincée du cache).
+  describe('la même vue qui repart vide en chargement (R3C-5)', () => {
+    /** Le navigateur ramène à 0 une liste qui n'a plus de contenu, et le dit par un `scroll`. */
+    const emptyWhileLoading = () => {
+      act(() => useFeedStore.setState({ articles: [], loading: true }));
+      scroller().scrollTop = 0;
+      fireEvent.scroll(scroller());
+    };
+
+    it('sa liste revenue, elle rouvre à sa position, pas en haut', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: list });
+      render(<ArticleList />);
+      scroller().scrollTop = 1500;
+      fireEvent.scroll(scroller());
+      emptyWhileLoading();
+      act(() => useFeedStore.setState({ articles: list, loading: false }));
+      expect(scroller().scrollTop).toBe(1500);
+    });
+
+    it('revenue avec des nouveautés en tête : l’article du haut reprend sa place', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: list });
+      render(<ArticleList />);
+      scroller().scrollTop = 1500;
+      fireEvent.scroll(scroller());
+      emptyWhileLoading();
+      act(() => useFeedStore.setState({ articles: [...rows(2, 'n'), ...list], loading: false }));
+      expect(scroller().scrollTop).toBe(1700);
+    });
+
+    it('laissée en haut, elle rouvre en haut et montre les nouveautés', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: list });
+      render(<ArticleList />);
+      emptyWhileLoading();
+      act(() => useFeedStore.setState({ articles: [...rows(2, 'n'), ...list], loading: false }));
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('revenue vide : rien à restaurer, et le défilement suivant de sa liste écrit sa position', () => {
+      const list = rows(100);
+      useFeedStore.setState({ articles: list });
+      render(<ArticleList />);
+      scroller().scrollTop = 1500;
+      fireEvent.scroll(scroller());
+      emptyWhileLoading();
+      act(() => useFeedStore.setState({ loading: false }));
+      expect(scroller().scrollTop).toBe(0);
+      act(() => useFeedStore.setState({ articles: list }));
+      expect(scroller().scrollTop).toBe(1500);
+    });
+  });
+
   describe('un autre serveur FreshRSS', () => {
     const ALL = { id: 'user/-/state/com.google/reading-list', title: 'Tous' } as never;
     /** Le changement de serveur : la vue repart vide, puis la liste du serveur arrive. */

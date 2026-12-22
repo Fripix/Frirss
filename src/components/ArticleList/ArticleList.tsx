@@ -642,7 +642,10 @@ export default function ArticleList() {
     // de sa liste. Changer de serveur rend d'abord la vue du nouveau serveur
     // sur la liste de l'ancien, puis la vide : tenue pour restaurée, elle
     // recevait le 0 de la liste vidée, et le retour sur un serveur rouvrait en
-    // haut (campagne 1.11.5-r2, vérification, N4).
+    // haut (campagne 1.11.5-r2, vérification, N4). Sur le même serveur aussi :
+    // la vue affichée rouverte sans copie en mémoire (après « Tout lu » sous
+    // Non lus, ou une copie évincée) repart vide, et le 0 de la liste vidée
+    // s'y rangeait (`ArticleList.scroll.test.tsx`, R3C-5).
     if (restoredKeyRef.current === scrollKey && loading && articles.length === 0) restoredKeyRef.current = null;
     if (restoredKeyRef.current === scrollKey) return;
     const el = listRef.current;
