@@ -7069,7 +7069,9 @@ serveur de développement en 1.4.4.)*
      une section de
      l'article, qui court jusqu'à un intertitre d'un autre gabarit de même
      niveau ou plus haut (un sous-intertitre plus profond ne la referme
-     pas). Elle revient si elle porte du texte : un bloc qui n'est ni fait
+     pas), jusqu'à un `<h1>` (un article suivant), et jamais au-delà du bloc
+     qui porte son intertitre (un encart « Become a member » placé après
+     elle reste dehors). Elle revient si elle porte du texte : un bloc qui n'est ni fait
      de liens, ni une carte, ni une liste de cartes (une seule ligne
      « 09 décembre 2026 · Version initiale » suffit). Une alerte du CERT-FR
      range « Documentation » (références, CVE) et « Gestion détaillée du

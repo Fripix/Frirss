@@ -1912,6 +1912,7 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   }
   if (!shapes.size) return out;
   let level = 0;
+  let container: Element | null = null;
   let section: number[] = [];
   let carries = false;
   const close = () => {
@@ -1921,12 +1922,21 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   };
   for (let i = last + 1; i < units.length; i++) {
     const unit = units[i];
+    // Un `<h1>` (un article suivant) referme la section, et la sortie du
+    // bloc de son intertitre aussi (relecture M-1 : un encart « Become a
+    // member » placé après elle revenait).
+    if (unit.el.tagName.toLowerCase() === 'h1' || (level && !container!.contains(unit.el))) {
+      close();
+      level = 0;
+      if (unit.el.tagName.toLowerCase() === 'h1') continue;
+    }
     if (SECTION_HEADING.test(unit.el.tagName)) {
       const own = shapeOf(unit.el);
       const depth = Number(unit.el.tagName[1]);
       if (own && shapes.has(own) && !unit.excluded && !card(i)) {
         close();
         level = depth;
+        container = unit.el.parentElement;
         section.push(i);
         continue;
       }

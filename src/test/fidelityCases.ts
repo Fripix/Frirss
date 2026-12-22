@@ -208,6 +208,21 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).not.toContain(s('Texte de l’encart'));
     });
 
+    // Relecture (M-1) : la section se referme à la sortie du bloc de son intertitre, et sur un `<h1>`.
+    it('une section se referme à la sortie du bloc de son intertitre : l’encart qui suit ne revient pas (« Become a member »)', () => {
+      const text = blogGuard(`<div class="notes"><h2 class="post-heading">Notes</h2>${p('Une note du billet')}</div><div class="promo"><p class="promo-title">Soutenez notre journalisme</p>${p('Devenez membre dès aujourd’hui')}</div>`);
+      expect(text).toContain(s('Une note du billet'));
+      expect(text).not.toContain('Soutenez notre journalisme');
+      expect(text).not.toContain(s('Devenez membre dès aujourd’hui'));
+    });
+
+    it('une section se referme sur un `<h1>` : l’article suivant ne revient pas', () => {
+      const text = blogGuard(`<h2 class="post-heading">Notes</h2>${p('Une note du billet')}<h1>L’article suivant, sur un autre sujet</h1>${p('Article suivant')}`);
+      expect(text).toContain(s('Une note du billet'));
+      expect(text).not.toContain('L’article suivant, sur un autre sujet');
+      expect(text).not.toContain(s('Article suivant'));
+    });
+
     it('un sous-intertitre plus profond, même sans classe, ne referme pas la section', () => {
       const text = blogGuard(`<h2 class="post-heading">Annexe</h2>${p('Annexe une')}<h3>Détail</h3>${p('Annexe deux')}`);
       expect(text).toContain(s('Annexe une'));
