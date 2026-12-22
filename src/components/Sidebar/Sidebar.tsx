@@ -1703,11 +1703,16 @@ function UnreadBadge({ count }: { count: number }) {
   const { t } = useTranslation();
   const [bump, setBump] = useState(false);
   const prev = useRef(count);
+  // Déjà allumé, il ne se rallume pas : seul le minuteur repart. Relancé à
+  // chaque compte, le `setState` laissait une mise à jour en attente après
+  // chaque marquage, et une longue file de marquages lents (mille lignes,
+  // WebKit) menait React à « Maximum update depth exceeded » (#185).
+  const lit = useRef(false);
 
   useEffect(() => {
     if (prev.current !== count && count > 0) {
-      setBump(true);
-      const timer = setTimeout(() => setBump(false), 300);
+      if (!lit.current) { lit.current = true; setBump(true); }
+      const timer = setTimeout(() => { lit.current = false; setBump(false); }, 300);
       prev.current = count;
       return () => clearTimeout(timer);
     }
