@@ -1968,7 +1968,12 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
   /** Le dernier bloc versé après un bloc du résultat (ou en tête) : le suivant va après lui. */
   let tail: { after: Element | null; inserted: Element } | null = null;
   for (const { el, place } of picked) {
-    const html = el.outerHTML;
+    // Un élément EN LIGNE remis (une date, une durée de lecture, un
+    // `<span>`) est entouré d'espaces : la page le séparait de son voisin par
+    // un bloc ou par une marge, et deux remis côte à côte se collaient
+    // (« November 6, 202623 minute read », campagne 1.11.5-r3). Entre deux
+    // blocs, une espace ne se voit pas.
+    const html = BLOCKS.has(el.tagName.toLowerCase()) ? el.outerHTML : ` ${el.outerHTML} `;
     const k = boundary(place);
     if (k < sorted.length) {
       own[firstAfter[k]].lead.insertAdjacentHTML('beforebegin', html);
@@ -3763,7 +3768,28 @@ const SHOWN_AT_SOME_SIZE = /^(?:[a-z0-9-]+:)+(?:block|flex|grid|inline|inline-bl
 function hiddenOnPage(el: Element): boolean {
   if (hiddenForReadability(el)) return true;
   const tokens = (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
-  return tokens.some((token) => HIDING_CLASSES.has(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
+  return (tokens.some((token) => HIDING_CLASSES.has(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token))) || smallScreenTwin(el, tokens);
+}
+
+/**
+ * Bulma : la variante « petit écran » d'un couple (`is-hidden-tablet` à côté
+ * de sa jumelle `is-hidden-mobile`, `is-hidden-desktop` à côté de
+ * `is-hidden-touch`). À chaque taille, la page montre l'une OU l'autre :
+ * Frandroid écrit sa date « 07 novembre 2026 » puis « 07/11/2026 », et
+ * l'article complet montrait « 07 novembre 202607/11/2026 » (campagne
+ * 1.11.5-r3). La variante du bureau reste. Seule, sans sa jumelle à côté,
+ * une variante « petit écran » est un contenu propre : elle reste.
+ */
+const SMALL_SCREEN_TWIN: Record<string, string> = { 'is-hidden-tablet': 'is-hidden-mobile', 'is-hidden-desktop': 'is-hidden-touch' };
+function smallScreenTwin(el: Element, tokens: string[]): boolean {
+  for (const token of tokens) {
+    const twin = Object.hasOwn(SMALL_SCREEN_TWIN, token) ? SMALL_SCREEN_TWIN[token] : null;
+    if (!twin) continue;
+    for (const near of [el.previousElementSibling, el.nextElementSibling]) {
+      if (near && (near.getAttribute('class') || '').split(/\s+/).includes(twin)) return true;
+    }
+  }
+  return false;
 }
 
 /**

@@ -6996,7 +6996,12 @@ serveur de développement en 1.4.4.)*
   `<p>`. Ni une vidéo de fond (lecture automatique en boucle, sans contrôles :
   un décor, REG-242), ni un voile de consentement, ni ce que la page masque
   (`hiddenOnPage` : `hidden`, `aria-hidden`, style en ligne, classe de
-  masquage que rien ne re-montre à une taille d'écran), ni un contrôle ou
+  masquage que rien ne re-montre à une taille d'écran ; la variante « petit
+  écran » d'un couple de jumelles de Bulma, `is-hidden-tablet` à côté de
+  `is-hidden-mobile` ou `is-hidden-desktop` à côté de `is-hidden-touch` :
+  Frandroid écrit sa date « 07 novembre 2026 » puis « 07/11/2026 », et
+  l'article complet montrait « 07 novembre 202607/11/2026 », campagne
+  1.11.5-r3 ; seule, sans sa jumelle, la variante reste), ni un contrôle ou
   son libellé ; et **jamais remis, preuve ou pas** : la signature de
   l'auteur (`BYLINE_SIGNALS`), les commentaires (classe ou id `comment(s)`,
   `commentaire(s)`, `disqus`, `respond`, schema.org `Comment`), ce que la
@@ -7160,7 +7165,13 @@ serveur de développement en 1.4.4.)*
   **à sa place dans l'ordre de la page** : avant le premier bloc du résultat
   qui la suit dans le conteneur, sinon après le dernier qui la précède ; un
   bloc du résultat qu'on ne retrouve pas dans le conteneur (la date d'une
-  carte) reste collé au bloc qui le suit. Un bloc remis compte aussitôt
+  carte) reste collé au bloc qui le suit. Un élément **en ligne** remis (une
+  date, une durée de lecture, un `<span>`) est entouré d'espaces : la page le
+  séparait de son voisin par un bloc ou une marge, et deux remis côte à côte
+  se collaient (« November 6, 202623 minute read » chez Cloudflare,
+  « |insightsNovember 05, 2026 » chez Tailscale, la date et la durée de
+  lecture de Zoomit, campagne 1.11.5-r3) ; entre deux blocs, une espace ne
+  se voit pas. Un bloc remis compte aussitôt
   comme lu : un chapeau écrit pour deux mises en page ne revient qu'une
   fois. Le résultat n'est **jamais remplacé**.
   ⚠️ **Ce qu'elle ne rattrape pas** : une page sans conteneur (pages de
@@ -7372,8 +7383,9 @@ serveur de développement en 1.4.4.)*
   l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
   vidéos d'un lecteur YouTube `video-id`, les sections qui suivent le corps
   sous un intertitre du corps, l'ancre d'un intertitre, les infobulles
-  Twoslash, les adresses protégées par Cloudflare) ; 16 à 18 : voir
-  `server/extractVersion.ts` ; 15 avait accompagné REG-246 : les photos et
+  Twoslash, les adresses protégées par Cloudflare, les éléments d'en-tête
+  remis côte à côte) ; 16 à 18 : voir `server/extractVersion.ts` ; 15 avait
+  accompagné REG-246 : les photos et
   légendes rangées entre deux blocs de la suite du corps, la légende d'une
   photo remise avec elle (REG-246), le logo du bouton « source préférée »
   de Google retiré (REG-247) ; 14 avait accompagné REG-239 : les médias de

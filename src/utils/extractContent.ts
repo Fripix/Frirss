@@ -1189,7 +1189,20 @@ const SHOWN_AT_SOME_SIZE = /^(?:[a-z0-9-]+:)+(?:block|flex|grid|inline|inline-bl
 function hiddenOnPage(el: Element): boolean {
   if (hiddenForReadability(el)) return true;
   const tokens = (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
-  return tokens.some((token) => HIDING_CLASSES.has(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
+  return (tokens.some((token) => HIDING_CLASSES.has(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token))) || smallScreenTwin(el, tokens);
+}
+
+/** Bulma : la variante « petit écran » d'un couple de jumelles (voir le serveur, Frandroid, campagne 1.11.5-r3). */
+const SMALL_SCREEN_TWIN: Record<string, string> = { 'is-hidden-tablet': 'is-hidden-mobile', 'is-hidden-desktop': 'is-hidden-touch' };
+function smallScreenTwin(el: Element, tokens: string[]): boolean {
+  for (const token of tokens) {
+    const twin = Object.hasOwn(SMALL_SCREEN_TWIN, token) ? SMALL_SCREEN_TWIN[token] : null;
+    if (!twin) continue;
+    for (const near of [el.previousElementSibling, el.nextElementSibling]) {
+      if (near && (near.getAttribute('class') || '').split(/\s+/).includes(twin)) return true;
+    }
+  }
+  return false;
 }
 
 /** `el` ou un ancêtre invisible (pour Readability, par défaut, ou selon `hiddenTest`) ; mémorisé dans `memo`. */
@@ -2538,7 +2551,8 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
   /** Le dernier bloc versé après un bloc du résultat (ou en tête) : le suivant va après lui. */
   let tail: { after: Element | null; inserted: Element } | null = null;
   for (const { el, place } of picked) {
-    const html = el.outerHTML;
+    // Un élément en ligne remis est entouré d'espaces (voir le serveur, campagne 1.11.5-r3).
+    const html = BLOCKS.has(el.tagName.toLowerCase()) ? el.outerHTML : ` ${el.outerHTML} `;
     const k = boundary(place);
     if (k < sorted.length) {
       own[firstAfter[k]].lead.insertAdjacentHTML('beforebegin', html);

@@ -337,4 +337,56 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text('<code>[email protected]</code>')).toContain('Écrivez-nous à [email protected].');
     });
   });
+
+  // ── MIN-16 : deux informations d'en-tête collées sans espace ─────────
+  // La garde remettait côte à côte, sans rien entre eux, des éléments en
+  // ligne que la page séparait (deux blocs, ou une marge) : « November 6,
+  // 202623 minute read » (Cloudflare), « |insightsNovember 05, 2026 »
+  // (Tailscale), la date et la durée de lecture de Zoomit. Frandroid écrit sa
+  // date deux fois, l'une masquée selon la taille d'écran (Bulma).
+  describe(`${prefix}garde de non-perte — des éléments d’en-tête remis côte à côte (Cloudflare, Tailscale, Frandroid)`, () => {
+    const s = (word: string) => `${word} : une phrase inventée assez longue pour être suivie par la garde de non-perte, et assez fournie pour que le corps lu dépasse le seuil de Readability.`;
+    const p = (word: string) => `<p>${s(word)}</p>`;
+    const body = `${p('Corps un')}${p('Corps deux')}${p('Corps trois')}`;
+    const page = (header: string) => `<!doctype html><html><head><title>Le titre du billet</title></head><body><main><article>${header}<div class="post">${body}</div></article></main></body></html>`;
+    const guard = (header: string) => textOf(guardForTests({ page: page(header), result: result(body), title: 'Le titre du billet', base: 'https://example.com/blog/billet' }).content);
+
+    it('la date et la durée de lecture, deux blocs de la page, ne se collent pas (Cloudflare)', () => {
+      const text = guard('<div class="header"><time class="date">November 6, 2026</time><h1>Le titre du billet</h1><div class="flex gap-x-3"><div><span><svg aria-hidden="true"></svg></span><span>23 minute read</span></div></div></div>');
+      expect(text).toContain('November 6, 2026 23 minute read');
+    });
+
+    it('des éléments en ligne séparés par une marge ne se collent pas (Tailscale)', () => {
+      const text = guard('<div class="hero"><div class="meta"><a href="/blog"><span>Blog</span></a><span class="mx-3">|</span><span class="capitalize">insights</span><span class="ml-3">November 05, 2026</span></div><h1>Le titre du billet</h1></div>');
+      expect(text).toContain('| insights November 05, 2026');
+    });
+
+    it('la date que Bulma ne montre que sur téléphone (`is-hidden-tablet`, à côté de sa jumelle `is-hidden-mobile`) ne double pas la date (Frandroid)', () => {
+      const text = guard('<h1>Le titre du billet</h1><div class="post-header-meta"><time datetime="2026-11-07T09:05:19+01:00"><span class="is-hidden-mobile">07 novembre 2026</span><span class="is-hidden-tablet">07/11/2026</span> • 09:05</time></div>');
+      expect(text).toContain('07 novembre 2026 • 09:05');
+      expect(text).not.toContain('07/11/2026');
+    });
+
+    // Formes qui pourraient casser.
+    it('un texte que Bulma ne montre que sur téléphone, sans jumelle, reste', () => {
+      const text = guard(`<h1>Le titre du billet</h1><div class="chapo"><p class="is-hidden-tablet">${s('Chapeau du téléphone')}</p></div>`);
+      expect(text).toContain(s('Chapeau du téléphone'));
+    });
+
+    it('un mot écrit en deux `<span>` dans un bloc remis reste d’un seul tenant', () => {
+      const text = guard('<h1>Le titre du billet</h1><p class="chapo"><span class="a">Fri</span><span class="b">RSS</span> lit les flux et les articles de son lecteur, sans rien perdre en route.</p>');
+      expect(text).toContain('FriRSS lit les flux');
+    });
+
+    it('les blocs remis gardent leur texte exact (un chapeau, une légende)', () => {
+      const out = guardForTests({ page: page(`<h1>Le titre du billet</h1><p class="chapo">${s('Chapeau')}</p><figure><img src="/une.jpg" width="1200" height="800" alt=""><figcaption>Une légende inventée, assez longue pour compter.</figcaption></figure>`), result: result(body), title: 'Le titre du billet', base: 'https://example.com/blog/billet' }).content;
+      expect(out).toContain(`<p>${s('Chapeau')}</p>`);
+      expect(out).toContain('<figcaption>Une légende inventée, assez longue pour compter.</figcaption>');
+    });
+
+    it('la date d’un seul tenant, dans un seul élément, ne change pas', () => {
+      const text = guard('<h1>Le titre du billet</h1><div class="post-meta"><time datetime="2026-11-07">Publié le 07/11/2026 à 09:05</time></div>');
+      expect(text).toContain('Publié le 07/11/2026 à 09:05');
+    });
+  });
 }
