@@ -11291,7 +11291,11 @@ l'article (IA) »).
   `{ command, item, label }` (libellé déjà traduit, celui du bouton) ; choisir
   une entrée (`toolbar:<command>`) ferme la palette **puis** diffuse
   `frirss:toolbar-command`, que la barre exécute avec le gestionnaire de son
-  bouton — la confirmation de « Tout lu » comprise. Les offres ne dépendent
+  bouton — la confirmation de « Tout lu » comprise. « Tout lu » se cherche
+  aussi sous le nom de son raccourci, « Tout marquer comme lu » (1.12.0 :
+  `keywords` de `Command`, d'autres noms non affichés que `rankCommands` lit
+  comme le libellé ; table `TOOLBAR_KEYWORDS` de la palette) : « tout
+  marquer » ne trouvait rien. Les offres ne dépendent
   **pas** de la visibilité du bouton. ⚠️ `useToolbarCommands` n'exécute
   qu'une commande que la barre offre **au moment de l'événement** : une
   palette ouverte sur un état périmé ne déclenche rien. Les étiquettes de

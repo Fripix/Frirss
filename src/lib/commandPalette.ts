@@ -20,6 +20,12 @@ export interface Command {
   group: string;
   /** Précision à droite (nom du flux parent, compte de non-lus…). */
   hint?: string;
+  /**
+   * Autres noms sous lesquels on la cherche, non affichés : « Tout lu » (le
+   * bouton) s'appelle « Tout marquer comme lu » dans les raccourcis et en fin
+   * de liste, et ce nom-là ne trouvait rien.
+   */
+  keywords?: string[];
   run: () => void;
 }
 
@@ -42,13 +48,23 @@ export function matchScore(query: string, label: string): number | null {
   return 100 - Math.min(at, 99);
 }
 
+/** Le meilleur score du libellé et des autres noms, `null` si aucun ne correspond. */
+function commandScore(query: string, command: Command): number | null {
+  let best = matchScore(query, command.label);
+  for (const keyword of command.keywords ?? []) {
+    const score = matchScore(query, keyword);
+    if (score !== null && (best === null || score > best)) best = score;
+  }
+  return best;
+}
+
 /**
  * Filtre et classe. Le tri est **stable** : à score égal l'ordre d'origine est
  * conservé, sinon la liste sauterait sous le doigt à chaque frappe.
  */
 export function rankCommands(commands: Command[], query: string, limit = 40): Command[] {
   return commands
-    .map((command, index) => ({ command, index, score: matchScore(query, command.label) }))
+    .map((command, index) => ({ command, index, score: commandScore(query, command) }))
     .filter((entry): entry is { command: Command; index: number; score: number } => entry.score !== null)
     .sort((a, b) => (b.score - a.score) || (a.index - b.index))
     .slice(0, limit)

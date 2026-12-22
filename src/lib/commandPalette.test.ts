@@ -72,6 +72,36 @@ describe('rankCommands', () => {
   it('finds an accented label from an unaccented query', () => {
     expect(rankCommands(list, 'securite').map((c) => c.id)).toEqual(['c']);
   });
+
+  // Campagne r3, I1 : « Tout lu » (le bouton) ne se trouvait pas sous
+  // « Tout marquer comme lu », le nom de son raccourci.
+  describe('keywords — other names a command is known by', () => {
+    const allRead = { ...cmd('all', 'Tout lu', 'actions'), keywords: ['Tout marquer comme lu'] };
+    const read = cmd('read', 'Marquer lu', 'actions');
+
+    it('a command is found by a keyword its label does not contain', () => {
+      expect(rankCommands([cmd('x', 'Tech'), allRead], 'tout marquer').map((c) => c.id)).toEqual(['all']);
+    });
+
+    it('still found by its label', () => {
+      expect(rankCommands([allRead], 'tout lu').map((c) => c.id)).toEqual(['all']);
+    });
+
+    it('takes the better of label and keywords: a label start beats a keyword word start', () => {
+      expect(rankCommands([allRead, read], 'marquer').map((c) => c.id)).toEqual(['read', 'all']);
+    });
+
+    it('keywords are folded like labels (case, accents)', () => {
+      const prefs = { ...cmd('p', 'Réglages'), keywords: ['Préférences'] };
+      expect(rankCommands([prefs], 'PREFERENCES').map((c) => c.id)).toEqual(['p']);
+    });
+
+    it('an empty keyword list, or none, changes nothing', () => {
+      const none = { ...cmd('n', 'Tech'), keywords: [] };
+      expect(rankCommands([none, cmd('m', 'Tech EN')], 'tech').map((c) => c.id)).toEqual(['n', 'm']);
+      expect(rankCommands([none], 'zzz')).toEqual([]);
+    });
+  });
 });
 
 // Un id HTML ne contient aucun blanc : une étiquette « Mon étiquette » ou un

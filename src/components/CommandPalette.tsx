@@ -17,6 +17,15 @@ import { probeToolbarCommands, runToolbarCommand } from '../lib/toolbarCommands'
 import { nameOwners, takenBy } from '../lib/labelNames';
 
 /**
+ * Les offres des barres portent le libellé de leur bouton. Celle dont le
+ * raccourci a un autre nom se cherche aussi sous ce nom : « Tout lu » sous
+ * « Tout marquer comme lu » (campagne r3, I1).
+ */
+const TOOLBAR_KEYWORDS: Record<string, string[]> = {
+  markAllRead: ['preferences.shortcuts.markAllRead'],
+};
+
+/**
  * Entrée unique : aller à un flux, une étiquette, une vue, ou lancer une
  * action. Ouverte par ⌘K / Ctrl+K.
  *
@@ -168,6 +177,7 @@ export default function CommandPalette() {
       out.push({
         id: `toolbar:${offer.command}`,
         label: offer.label,
+        keywords: TOOLBAR_KEYWORDS[offer.command]?.map((key) => t(key)),
         group: 'actions',
         run: () => { close(); runToolbarCommand(offer.command); },
       });

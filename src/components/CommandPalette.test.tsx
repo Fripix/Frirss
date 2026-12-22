@@ -152,6 +152,28 @@ describe('CommandPalette — commandes offertes par les barres', () => {
     expect(run).toHaveBeenCalledWith('demo', undefined);
   });
 
+  // Campagne r3, I1 : l'offre « Tout lu » de la liste porte le libellé du
+  // bouton ; « tout marquer » (le nom du raccourci, et du bouton de fin de
+  // liste) ne trouvait rien.
+  it('« Tout lu » se trouve aussi sous le nom de son raccourci', () => {
+    function List() {
+      useToolbarCommands(() => [{ command: 'markAllRead', item: 'markAllRead', label: 'articleList.markAllRead' }], () => {});
+      return null;
+    }
+    useUiStore.setState({ commandPaletteOpen: false });
+    const { getByRole, queryByText } = render(<><List /><CommandPalette /></>);
+    act(() => { useUiStore.setState({ commandPaletteOpen: true }); });
+    fireEvent.change(getByRole('combobox'), { target: { value: 'preferences.shortcuts.markAllRead' } });
+    expect(queryByText('articleList.markAllRead')?.closest('[role="option"]')?.id).toBe('palette-toolbar:markAllRead');
+    expect(queryByText('palette.empty')).toBeNull();
+  });
+
+  it('une offre sans autre nom ne se trouve pas sous le nom d’un raccourci', () => {
+    const { getByRole, queryByText } = render(<><Bar run={() => {}} /><CommandPalette /></>);
+    fireEvent.change(getByRole('combobox'), { target: { value: 'preferences.shortcuts.markAllRead' } });
+    expect(queryByText('Demo')).toBeNull();
+  });
+
   it('propose d’afficher ou masquer la barre latérale (le ☰ peut être masqué avec la barre de la liste)', () => {
     useUiStore.setState({ sidebarVisible: false });
     const { getByText } = render(<CommandPalette />);
