@@ -65,6 +65,22 @@ la release publiée.
 
 ## Corrigé
 
+- **Images très hautes** (issue #46) : une image au moins deux fois et demie
+  plus haute que large (une longue infographie, par exemple) n'est plus
+  réduite à un filet illisible par la limite de hauteur des images : elle garde
+  sa largeur, sans dépasser la colonne, et se lit en défilant, comme sur le
+  site. Les autres images ne changent pas.
+
+- **Derrière un portail de connexion** (issue #47, Cloudflare Access par
+  exemple) : quand la session du portail expirait, l'application installée
+  restait sur sa copie, sans données à jour ni page de connexion. FriRSS
+  recharge maintenant la page une fois pour que le portail montre sa
+  connexion, puis revient où l'on était (le lien d'un article ouvert est
+  gardé) ; s'il refuse encore, un message propose de se reconnecter. L'adresse
+  de retour du portail n'est plus interceptée par l'application. Un navigateur
+  déjà bloqué avec la 1.11.x doit effacer une fois les données du site pour
+  recevoir la mise à jour.
+
 - **« Marquer lu au défilement » fiable** : l'option ne marquait plus rien
   après être passé à une vue du même nombre d'articles ou après un changement
   d'ordre. À l'inverse, passer en Grille marquait lus, sans rien dire, tous les
