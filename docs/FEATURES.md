@@ -3280,7 +3280,12 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   repliée), et la barre latérale ramène au bord le plus proche toute ligne
   ouverte hors de vue, quel que soit le chemin (`n`, saut, palette ; attribut
   `data-view-id`), le focus clavier suivant s'il était sur une autre ligne de
-  la barre. **En mode Focus** (ni liste ni barre), la vue ouverte montre son
+  la barre — aussi quand une boîte l'avait au moment du saut (1.12.0 : « Tout
+  lu » confirmé depuis une ligne avec Maj+A, la palette ouverte depuis une
+  ligne) : la boîte le rendait ensuite à l'ancienne ligne, parfois hors de vue.
+  Le saut est retenu et honoré au premier focus qui arrive hors de la boîte,
+  s'il tombe sur une autre ligne de la barre ; une frappe ou un clic d'abord,
+  et il est oublié (`Sidebar.focusFollow.test.tsx`). **En mode Focus** (ni liste ni barre), la vue ouverte montre son
   premier article non lu dès que la liste arrive (`openFirstUnreadInFocus`,
   aussi appelé par les vues de la palette) ; vide ou en échec, on sort du
   Focus plutôt que de laisser un écran blanc. Un « Tout lu » sur une

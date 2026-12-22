@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { useState } from 'react';
+import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
+
+vi.hoisted(() => {
+  // Constantes injectées par Vite au build.
+  Object.assign(globalThis, { __APP_DEV_VERSION__: '', __APP_VERSION__: '0.0.0' });
+  Object.defineProperty(window, 'matchMedia', { writable: true, value: (q: string) => ({ matches: false, media: q, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }) });
+});
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }),
+}));
+vi.mock('../../hooks/useBreakpoint', () => ({ useBreakpoint: () => 'desktop' }));
+vi.mock('../../api/feeds', () => ({
+  getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(async () => []), getStreamContents: vi.fn(),
+  getStarredItems: vi.fn(), markAsRead: vi.fn(), markAsUnread: vi.fn(), markAsStarred: vi.fn(),
+  removeStarred: vi.fn(), markAllAsRead: vi.fn(), fetchStreamPage: vi.fn(), subscribeFeed: vi.fn(),
+  editFeed: vi.fn(), unsubscribeFeed: vi.fn(), getTagList: vi.fn(), setArticleLabel: vi.fn(),
+  renameTag: vi.fn(), deleteTag: vi.fn(), clearWriteToken: vi.fn(), getStreamItemCount: vi.fn(async () => 0),
+}));
+vi.mock('../../i18n', () => ({ default: { t: (k: string) => k } }));
+
+import Sidebar from './Sidebar';
+import ConfirmDialog, { CONFIRM_GRACE_MS } from '../ConfirmDialog';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { useFeedStore } from '../../stores/feedStore';
+import { useUiStore } from '../../stores/uiStore';
+
+const cat = (name: string) => [{ id: `user/-/label/${name}`, label: name }];
+const A = { id: 'feed/1', title: 'A', categories: cat('News') } as never;
+const B = { id: 'feed/2', title: 'B', categories: cat('Tech') } as never;
+const row = (id: string) => document.querySelector(`[data-view-id="${id}"]`) as HTMLElement;
+const grace = () => act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+
+let openAsk: () => void = () => {};
+/**
+ * La boîte « Tout lu » de la liste, réduite à ce qui compte ici : le saut
+ * vers le flux suivant arrive PENDANT qu'elle travaille (`markAllAsRead`
+ * attend le serveur), puis elle se ferme et rend le focus à son déclencheur.
+ */
+function MarkAllDialog({ blurWhileBusy = false }: { blurWhileBusy?: boolean }) {
+  const [ask, setAsk] = useState(false);
+  openAsk = () => setAsk(true);
+  return (
+    <ConfirmDialog
+      open={ask}
+      title="Marquer comme lus ?"
+      confirmLabel="Marquer lu"
+      onConfirm={async () => {
+        // Un vrai navigateur retire le focus du bouton désactivé pendant le travail.
+        if (blurWhileBusy) (document.activeElement as HTMLElement | null)?.blur();
+        await Promise.resolve();
+        useFeedStore.setState({ selectedFeed: B } as never);
+        await Promise.resolve();
+        setAsk(false);
+      }}
+      onCancel={() => setAsk(false)}
+    />
+  );
+}
+
+/** Une surface à `useReturnFocus` (la palette) : le saut se fait juste avant sa fermeture. */
+let openPalette: () => void = () => {};
+function PaletteLike() {
+  const [open, setOpen] = useState(false);
+  openPalette = () => setOpen(true);
+  useReturnFocus(open);
+  if (!open) return null;
+  return (
+    <div role="dialog" aria-modal="true">
+      <input autoFocus aria-label="palette" />
+      <button onClick={() => { useFeedStore.setState({ selectedFeed: B } as never); setOpen(false); }}>Aller à B</button>
+    </div>
+  );
+}
+
+function setup(extra?: React.ReactNode) {
+  useUiStore.setState({ collapsedCategories: {}, categoryOrder: [], feedOrder: {}, hideReadFeeds: false } as never);
+  useFeedStore.setState({ subscriptions: [A, B], unreadCounts: { 'feed/1': 1, 'feed/2': 3 }, selectedFeed: A } as never);
+  render(<><Sidebar />{extra}</>);
+}
+
+afterEach(cleanup);
+
+// Campagne r3, B4 : Maj+A depuis une ligne de la barre, « passer au suivant »
+// allumé. Le saut arrive pendant que la boîte a le focus, et la boîte le
+// rendait ensuite à l'ANCIENNE ligne, parfois hors de vue.
+describe('Sidebar — le focus suit le flux ouvert après une boîte', () => {
+  it('« Tout lu » confirmé depuis une ligne : le focus va à la ligne du flux suivant', async () => {
+    setup(<MarkAllDialog />);
+    row('feed/1').focus();
+    act(() => openAsk());
+    await grace();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer lu' })); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(row('feed/2'));
+  });
+
+  it('même chose quand le navigateur a retiré le focus du bouton pendant le travail', async () => {
+    setup(<MarkAllDialog blurWhileBusy />);
+    row('feed/1').focus();
+    act(() => openAsk());
+    await grace();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer lu' })); });
+    expect(document.activeElement).toBe(row('feed/2'));
+  });
+
+  it('ouverte par un bouton hors de la barre (« Tout lu » de la liste) : le focus lui revient', async () => {
+    const outside = document.createElement('button');
+    outside.textContent = 'Tout lu';
+    document.body.appendChild(outside);
+    try {
+      setup(<MarkAllDialog />);
+      outside.focus();
+      act(() => openAsk());
+      await grace();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer lu' })); });
+      expect(document.activeElement).toBe(outside);
+      // Plus tard, l'ancienne ligne atteinte au clavier garde le focus.
+      row('feed/1').focus();
+      expect(document.activeElement).toBe(row('feed/1'));
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('boîte annulée (pas de saut) : le focus revient à la ligne de départ', async () => {
+    setup(<MarkAllDialog />);
+    row('feed/1').focus();
+    act(() => openAsk());
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'dialog.cancel' })); });
+    expect(document.activeElement).toBe(row('feed/1'));
+  });
+
+  it('la palette ouverte depuis une ligne, vers un autre flux : le focus suit aussi', async () => {
+    setup(<PaletteLike />);
+    row('feed/1').focus();
+    act(() => openPalette());
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'palette' }));
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Aller à B' })); });
+    await tick();
+    expect(document.activeElement).toBe(row('feed/2'));
+  });
+
+  it('un saut sans boîte, focus perdu, puis une frappe : Tab vers une autre ligne n’est pas détourné', async () => {
+    setup();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => { useFeedStore.setState({ selectedFeed: B } as never); });
+    fireEvent.keyDown(document, { key: 'Tab' });
+    row('feed/1').focus();
+    expect(document.activeElement).toBe(row('feed/1'));
+  });
+
+  it('un clic après le saut désarme aussi', async () => {
+    setup();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => { useFeedStore.setState({ selectedFeed: B } as never); });
+    fireEvent.pointerDown(row('feed/1'));
+    row('feed/1').focus();
+    expect(document.activeElement).toBe(row('feed/1'));
+  });
+
+  it('le focus qui circule DANS la boîte encore ouverte n’est pas touché', async () => {
+    function Prefs() {
+      return (
+        <div role="dialog" aria-modal="true">
+          <button>Un</button><button>Deux</button>
+        </div>
+      );
+    }
+    setup(<Prefs />);
+    screen.getByRole('button', { name: 'Un' }).focus();
+    act(() => { useFeedStore.setState({ selectedFeed: B } as never); });
+    screen.getByRole('button', { name: 'Deux' }).focus();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Deux' }));
+  });
+});

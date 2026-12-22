@@ -31,6 +31,7 @@ import FeedFavicon from '../FeedFavicon';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { resolveVersionLabel } from '../../lib/version';
 import { useBackLayer } from '../../hooks/useAndroidBack';
+import { byData } from '../../lib/focusWhenLost';
 
 const SIDEBAR_FONT_MIN = 11;
 const SIDEBAR_FONT_MAX = 18;
@@ -156,6 +157,13 @@ export default function Sidebar() {
   // au rendu suivant.
   const navRef = useRef<HTMLElement>(null);
   const revealed = useRef<string | null>(null);
+  // Le saut arrivé pendant qu'une boîte a le focus (« Tout lu » confirmé
+  // depuis une ligne avec Maj+A, la palette) : la boîte rend ensuite le focus
+  // à son déclencheur, l'ANCIENNE ligne, parfois hors de vue. Retenu ici, et
+  // honoré au premier focus qui arrive hors de cette boîte : sur une autre
+  // ligne de la barre, il passe à la ligne ouverte. Une frappe ou un clic
+  // d'abord, et c'est l'utilisateur qui mène : on oublie.
+  const followAfterDialog = useRef<{ dialog: Element | null } | null>(null);
   const selectedId = selectedFeed?.id ?? null;
   useEffect(() => {
     const nav = navRef.current;
@@ -174,10 +182,36 @@ export default function Sidebar() {
       else if (r.bottom > box.bottom) nav.scrollTop += r.bottom - box.bottom + margin;
     }
     const active = document.activeElement;
+    followAfterDialog.current = null;
     if (active instanceof HTMLElement && active !== row && active.hasAttribute('data-view-id') && nav.contains(active)) {
       row.focus({ preventScroll: true });
+    } else if (!active || active === document.body || (!nav.contains(active) && active.closest('[aria-modal="true"]'))) {
+      followAfterDialog.current = { dialog: active?.closest('[aria-modal="true"]') ?? null };
     }
   }, [selectedId, displayCategories, collapsedCategories]);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const pending = followAfterDialog.current;
+      const target = e.target;
+      if (!pending || !(target instanceof HTMLElement)) return;
+      if (pending.dialog?.isConnected && pending.dialog.contains(target)) return;
+      followAfterDialog.current = null;
+      const nav = navRef.current;
+      const openId = useFeedStore.getState().selectedFeed?.id;
+      if (!nav || !openId || !nav.contains(target) || !target.hasAttribute('data-view-id') || target.dataset.viewId === openId) return;
+      byData(nav, 'data-view-id', openId)?.focus({ preventScroll: true });
+    };
+    const forget = () => { followAfterDialog.current = null; };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('keydown', forget, true);
+    document.addEventListener('pointerdown', forget, true);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('keydown', forget, true);
+      document.removeEventListener('pointerdown', forget, true);
+    };
+  }, []);
 
   function toggleCategory(catId: string) {
     toggleCategoryCollapsed(catId);
