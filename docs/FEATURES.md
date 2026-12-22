@@ -2963,8 +2963,8 @@ flux**.
   étiquette se range sous `<serveur>|<vue>` (`unreadChoiceKey`,
   `src/lib/unreadScope.ts`) : FreshRSS numérote les flux par serveur, et
   `feed/1` filtré sur un serveur ouvrait filtré le `feed/1` d'un autre.
-  L'accueil (clé `''`) garde un choix commun à tous les serveurs
-  (décision N6). Les choix rangés sans serveur par les versions précédentes
+  L'accueil (clé `''`) garde un choix commun à tous les serveurs : changer
+  de serveur rouvre l'accueil avec le même filtre (REG-368). Les choix rangés sans serveur par les versions précédentes
   restent lus, sur tous les serveurs, tant que la vue n'a pas de choix propre au
   serveur actif : à un seul serveur, rien ne change. Ils ne sont ni déplacés ni
   effacés (même raison que pour `feedSettings`, voir « Ordre des articles ») ;
