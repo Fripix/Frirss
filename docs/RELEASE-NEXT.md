@@ -182,6 +182,13 @@ la release publiée.
   de défilement ou un clic dans la liste pendant le chargement garde la main
   au lecteur.
 
+- **Longues listes sur Safari** : avec « Marquer lu au défilement » et un
+  millier d'articles chargés, chaque article marqué lu faisait redessiner toute
+  la liste, et le défilement tombait à deux ou trois images par seconde sur
+  iPhone, iPad et Mac. Seule la ligne concernée se redessine maintenant. Une
+  erreur rare (« Maximum update depth exceeded ») qui pouvait apparaître dans
+  ce cas est corrigée aussi.
+
 - **Recherche** : « l'IA » (apostrophe du clavier) et « l’IA » (apostrophe
   typographique) donnent maintenant les mêmes résultats. En densité Aperçu, le
   mot cherché n'est plus relégué hors des deux lignes du résumé d'une ligne à
@@ -192,8 +199,10 @@ la release publiée.
 
 - **Lecteur d'écran** : les boutons « Replier / Déplier la catégorie » de la
   barre latérale disent maintenant de quelle catégorie il s'agit, et un
-  article traduit est lu avec la voix de sa langue (la langue de l'original
-  reste inconnue, donc non annoncée).
+  article traduit est lu avec la voix de sa langue. L'article complet est lu
+  avec la voix de la langue que déclare sa page, sauf si son texte la dément
+  nettement ; les boutons de ses vidéos restent dans la langue de
+  l'interface.
 
 - **« Contenu RSS » sur un flux sans corps** : après l'article complet, le
   choix « Contenu RSS » d'un flux qui ne livre que des titres laissait un
