@@ -9,9 +9,20 @@ import type { Article } from '../types';
  * Spec : docs/superpowers/specs/2026-09-23-client-side-search-design.md
  */
 
-/** Minuscules et diacritiques dépliés : « Élection » et « election » se rejoignent. */
+/**
+ * Les sosies de l'apostrophe que l'on tape ou que les sites publient :
+ * typographique ’ (WordPress), ‘ ‛, lettre modificative ʼ, accent grave `
+ * et aigu ´ isolés, pleine chasse ＇. Un caractère pour un caractère : le
+ * surlignage (`searchHighlight`) suit les positions une à une.
+ */
+const APOSTROPHES = /[\u2018\u2019\u201B\u02BC`\u00B4\uFF07]/g;
+
+/**
+ * Minuscules, diacritiques et apostrophes dépliés : « Élection » et
+ * « election », « l’IA » et « l'IA » se rejoignent.
+ */
 export function normalizeForSearch(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(APOSTROPHES, "'").toLowerCase();
 }
 
 /** Repli sans DOM : les entités de base et les numériques, rien de plus. */
@@ -96,7 +107,7 @@ export function stripHtml(html: string): string {
  * Guillemets doubles, droits, typographiques et français. La recherche n'a
  * pas d'opérateurs (pas de phrase exacte) : collés aux mots, ils empêchaient
  * toute correspondance — `"linux"` ne trouvait rien. L'apostrophe reste : elle
- * appartient au mot (« l'arbre »).
+ * appartient au mot (« l'arbre »), et ses sosies se plient sur elle.
  */
 const QUOTES = /["“”„‟«»]/g;
 

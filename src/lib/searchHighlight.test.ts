@@ -25,6 +25,14 @@ describe('highlight', () => {
     ]);
   });
 
+  it("surligne « l’IA » cherché « l'ia » sans décaler la suite", () => {
+    expect(highlight('Ce que l’IA change', ["l'ia"])).toEqual([
+      { text: 'Ce que ', hit: false },
+      { text: 'l’IA', hit: true },
+      { text: ' change', hit: false },
+    ]);
+  });
+
   it('marque chaque occurrence de chaque terme, sans jamais perdre de texte', () => {
     const texte = 'Docker et Podman, puis docker encore';
     const segments = highlight(texte, ['docker', 'podman']);

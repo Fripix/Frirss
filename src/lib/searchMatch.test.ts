@@ -34,6 +34,24 @@ describe('normalizeForSearch', () => {
     expect(normalizeForSearch('Élection')).toBe('election');
     expect(normalizeForSearch('ÉTÉ')).toBe('ete');
   });
+
+  // Les titres WordPress portent « ’ », la plupart des claviers « ' » : sans
+  // ce pli, « l'IA » et « l’IA » rendaient deux listes disjointes.
+  it('replie les apostrophes sosies sur l’apostrophe droite', () => {
+    for (const mark of ['\u2019', '\u2018', '\u201B', '\u02BC', '`', '\u00B4', '\uFF07']) {
+      expect(normalizeForSearch(`L${mark}IA`)).toBe("l'ia");
+    }
+  });
+
+  it('garde une longueur égale caractère par caractère (le surlignage s’y appuie)', () => {
+    for (const ch of ['’', '‘', 'ʼ', '`', '´', '＇', "'"]) {
+      expect(normalizeForSearch(ch)).toHaveLength(1);
+    }
+  });
+
+  it('ne touche ni aux guillemets doubles ni aux primes', () => {
+    expect(normalizeForSearch('″ ′ " “')).toBe('″ ′ " “');
+  });
 });
 
 describe('stripHtml', () => {
@@ -125,11 +143,33 @@ describe('parseQuery', () => {
   });
 
   it('garde l’apostrophe, qui fait partie du mot', () => {
-    expect(parseQuery("l'arbre aujourd’hui")).toEqual(["l'arbre", 'aujourd’hui']);
+    // Pliée sur l'apostrophe droite (1.12.0), mais jamais retirée ni coupée.
+    expect(parseQuery("l'arbre aujourd’hui")).toEqual(["l'arbre", "aujourd'hui"]);
   });
 });
 
 describe('matchesTerms', () => {
+  it("trouve « l’IA » en tapant « l'IA », et l’inverse", () => {
+    const typo = articleHaystack(article({ title: 'Ce que l’IA change' }));
+    const droite = articleHaystack(article({ title: "Ce que l'IA change" }));
+    expect(matchesTerms(typo, parseQuery("l'IA"))).toBe(true);
+    expect(matchesTerms(droite, parseQuery('l’IA'))).toBe(true);
+    expect(matchesTerms(typo, parseQuery('lʼIA'))).toBe(true);
+    expect(matchesTerms(typo, parseQuery('l`IA'))).toBe(true);
+  });
+
+  it('plie aussi l’apostrophe du corps, entité comprise', () => {
+    const hay = articleHaystack(article({ content: '<p>La voiture l&rsquo;electrique</p>' }));
+    expect(matchesTerms(hay, parseQuery("l'electrique"))).toBe(true);
+  });
+
+  it('l’apostrophe reste un caractère : pas de correspondance sans elle', () => {
+    const hay = articleHaystack(article({ title: 'Ce que l’IA change' }));
+    expect(matchesTerms(hay, parseQuery('lia'))).toBe(false);
+    const dont = articleHaystack(article({ title: 'Le dossier dont on parle' }));
+    expect(matchesTerms(dont, parseQuery("don't"))).toBe(false);
+  });
+
   it('trouve les mots dans le désordre', () => {
     const hay = articleHaystack(article({ title: 'Le moteur de recherche' }));
     expect(matchesTerms(hay, parseQuery('recherche moteur'))).toBe(true);

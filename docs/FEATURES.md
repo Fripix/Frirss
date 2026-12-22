@@ -3563,6 +3563,13 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   `„ “` et `« »`) : pas de phrase exacte, `"machine learning"` cherche les
   deux mots. Avant, ils restaient collés aux mots et une recherche entre
   guillemets ne trouvait rien. L'apostrophe reste, elle appartient au mot.
+  **Ses sosies se plient sur l'apostrophe droite** (`normalizeForSearch`,
+  1.12.0), dans la requête comme dans le texte : typographique `’` (celle des
+  titres WordPress), `‘`, `‛`, `ʼ`, l'accent grave `` ` `` et l'aigu `´`
+  isolés, `＇` pleine chasse. « l'IA » trouve « l’IA » et l'inverse ; avant,
+  les deux requêtes rendaient deux listes disjointes. Un caractère pour un
+  caractère : le surlignage garde ses positions. Les primes `′ ″` et les
+  guillemets doubles ne sont pas pliés. Même pli dans la palette de commandes.
 - **Le filtre Non lus ne restreint pas la recherche** : on cherche parmi tous
   les articles du périmètre, lus compris — retrouver un article déjà lu est le
   premier usage d'une loupe. Chaque ligne porte son état, donc un article lu ne
