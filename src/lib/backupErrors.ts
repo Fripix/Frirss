@@ -17,6 +17,9 @@ export function backupErrorKey(err: unknown): string {
     case 'no_admin': return 'backup.errNoAdmin';
     case 'too_large': return 'backup.errTooLarge';
     case 'not_a_backup': return 'backup.errNotBackup';
+    // Refusé par le serveur avant toute route (`jsonBody.ts`) : un fichier
+    // imbriqué sur des milliers de niveaux n'est pas une sauvegarde.
+    case 'too_deep': return 'backup.errNotBackup';
     case 'unsupported_version': return 'backup.errVersion';
     case 'bad_passphrase': return 'backup.errPassphrase';
     case 'schema_mismatch': return 'backup.errSchema';

@@ -61,6 +61,13 @@ describe('backupErrorKey', () => {
     expect(backupErrorKey(withCode('restore_in_progress'))).toBe('backup.errBusy');
   });
 
+  // Un fichier JSON imbriqué sur des milliers de niveaux est refusé par le
+  // serveur avant toute route (`too_deep`, `jsonBody.ts`) : ce n'est pas une
+  // sauvegarde, et « réessayez » ne servait à rien.
+  it('dit qu’un fichier JSON trop imbriqué n’est pas une sauvegarde', () => {
+    expect(backupErrorKey({ response: { status: 400, data: { error: 'invalid_json', code: 'too_deep' } } })).toBe('backup.errNotBackup');
+  });
+
   it('ne prête pas à FriRSS un 413 venu d’un intermédiaire', () => {
     expect(backupErrorKey({ response: { status: 413 } })).toBe('backup.errBodyRefused');
   });

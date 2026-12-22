@@ -10747,7 +10747,9 @@ divergentes).
   FriRSS n'envoie de corps compressé.
 - **Imbrication bornée à 64 niveaux** (1.10.0, `server/jsonDepth.ts`) : mesurée
   sur le texte, avant toute analyse — `verify` d'`express.json` (corps reçus,
-  restauration comprise → 400 `invalid_json`, `code: too_deep`), réponses
+  restauration comprise → 400 `invalid_json`, `code: too_deep`, que l'écran
+  de restauration dit « Ce fichier n’est pas une sauvegarde FriRSS. » depuis
+  la 1.12.0 au lieu de « réessayez »), réponses
   FreshRSS mises en cache (`cacheableEntry`, `trimStreamJson` : pas de copie),
   contenu déchiffré d'une sauvegarde. Trouvé au passage à Node 26 : V8 y
   sérialise une imbrication de 4 millions de niveaux que Node 24 refusait
