@@ -295,4 +295,46 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(textOf(out)).toContain(sentence(9, 'Encadré'));
     });
   });
+
+  // ── MIN-15 : les adresses e-mail protégées par Cloudflare ────────────
+  // servo.org : `<a href="/cdn-cgi/l/email-protection#…"><span class="__cf_email__"
+  // data-cfemail="…">[email protected]</span></a>` ; le script qui la décode
+  // ne tourne pas dans l'extrait.
+  describe(`${prefix}adresse e-mail protégée par Cloudflare (servo.org)`, () => {
+    const cf = (address: string, text = '[email&#160;protected]', data = cloudflareEncoded(address)) =>
+      `<a href="/cdn-cgi/l/email-protection#${data}"><span class="__cf_email__" data-cfemail="${data}">${text}</span></a>`;
+    const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}<p>${sentence(7, 'Contact')} Écrivez-nous à ${inner}.</p>${paragraphs(4, 3)}</article>`);
+    const text = (inner: string) => textOf(extractArticle(URL_, page(inner))!.content);
+
+    it('l’adresse se lit en clair, à sa place (servo.org)', () => {
+      const out = text(cf('join@servo.org'));
+      expect(out).toContain('Écrivez-nous à join@servo.org.');
+      expect(out).not.toContain('protected');
+    });
+
+    it('une adresse accentuée ou longue se décode aussi', () => {
+      expect(text(cf('rédaction.équipe+lettres@sous-domaine.exemple.org'))).toContain('Écrivez-nous à rédaction.équipe+lettres@sous-domaine.exemple.org.');
+    });
+
+    // Formes qui pourraient casser.
+    it('une adresse ordinaire (`mailto:`) ne change pas', () => {
+      expect(text('<a href="mailto:contact@example.org">contact@example.org</a>')).toContain('Écrivez-nous à contact@example.org.');
+    });
+
+    it('un codage malformé (impair, non hexadécimal, vide) laisse le texte tel quel', () => {
+      for (const data of ['5a3', 'zz10', '']) expect(text(cf('x@example.org', '[email&#160;protected]', data)), data).toContain('[email protected]');
+    });
+
+    it('un décodage qui n’est pas une adresse (balisage, caractère de contrôle) laisse le texte tel quel, jamais du HTML', () => {
+      for (const fake of ['<img src=x onerror=alert(1)>@example.org', 'a\u0007b@example.org', 'pas une adresse']) {
+        const out = extractArticle(URL_, page(cf(fake)))!.content;
+        expect(textOf(out), fake).toContain('[email protected]');
+        expect(out).not.toContain('onerror');
+      }
+    });
+
+    it('le texte « [email protected] » écrit par l’auteur, sans codage, reste', () => {
+      expect(text('<code>[email protected]</code>')).toContain('Écrivez-nous à [email protected].');
+    });
+  });
 }

@@ -531,6 +531,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
   const page = document.documentElement as unknown as Element;
   resolveLazyImages(page);
   keepCodeControlsAsText(page);
+  decodeProtectedEmails(page);
   stripBoilerplate(page);
   joinSplitBody(page);
   const root = parseFragment(input.result);
@@ -581,6 +582,8 @@ function extractWith(url: string, html: string, options: PassOptions): Pass | nu
     resolveLazyImages(document.documentElement as unknown as Element);
     // Les contrôles posés dans du code deviennent texte (REG-219).
     keepCodeControlsAsText(document.documentElement as unknown as Element);
+    // Les adresses e-mail protégées par Cloudflare se lisent en clair.
+    decodeProtectedEmails(document.documentElement as unknown as Element);
     return document;
   };
   // Les blocs étrangers à l'article sortent avant toute passe (M-04).
@@ -3074,6 +3077,49 @@ export function keepCodeControlsAsText(root: Element): void {
     if (!control.isConnected || !insideCode(control)) continue;
     const text = controlText(control);
     if (text) control.replaceWith(control.ownerDocument.createTextNode(text));
+  }
+}
+
+// ── Adresses e-mail protégées par Cloudflare (campagne 1.11.5-r3) ─────
+// Cloudflare remplace chaque adresse d'une page par
+// `<span class="__cf_email__" data-cfemail="…">[email protected]</span>` et un
+// script la rétablit dans le navigateur. Ce script ne tourne pas dans
+// l'extrait : « please contact us at [email protected] » (servo.org). Le
+// codage est public et trivial — le premier octet est la clé, chaque octet
+// suivant l'adresse en UTF-8 XOR la clé, en hexadécimal. L'adresse décodée
+// remplace l'élément en TEXTE, jamais en HTML, et seulement si elle a la
+// forme d'une adresse (ni blanc, ni balise, ni caractère de contrôle) ;
+// sinon rien ne change. Le lien qui l'entoure garde son adresse
+// (`/cdn-cgi/l/email-protection#…`, une page du site qui la décode).
+//
+// Même règle dans le repli du navigateur (`src/utils/extractContent.ts`).
+
+/** Le codage de Cloudflare : la clé et au moins un octet, en hexadécimal. */
+const CF_EMAIL_DATA = /^(?:[0-9a-f]{2}){2,}$/i;
+/** Une adresse : pas de blanc, de chevron, de guillemet ni de caractère de contrôle ; un `@`, un point après. */
+const EMAIL_SHAPE = /^[^\s@<>"'\p{Cc}]+@[^\s@<>"'\p{Cc}]+\.[^\s@<>"'\p{Cc}]+$/u;
+
+/** L'adresse que code `data` (`data-cfemail`), ou `null`. */
+function cloudflareEmail(data: string): string | null {
+  if (!CF_EMAIL_DATA.test(data)) return null;
+  const key = parseInt(data.slice(0, 2), 16);
+  const bytes = new Uint8Array(data.length / 2 - 1);
+  for (let i = 2; i < data.length; i += 2) bytes[i / 2 - 1] = parseInt(data.slice(i, i + 2), 16) ^ key;
+  let address: string;
+  try {
+    address = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  return EMAIL_SHAPE.test(address) ? address : null;
+}
+
+/** Remplace, sous `root`, chaque adresse protégée par Cloudflare par son texte en clair. */
+export function decodeProtectedEmails(root: Element): void {
+  for (const el of Array.from(root.querySelectorAll('[data-cfemail]')) as Element[]) {
+    if (!(el.getAttribute('class') || '').split(/\s+/).includes('__cf_email__')) continue;
+    const address = cloudflareEmail((el.getAttribute('data-cfemail') || '').trim());
+    if (address) el.replaceWith(el.ownerDocument.createTextNode(address));
   }
 }
 

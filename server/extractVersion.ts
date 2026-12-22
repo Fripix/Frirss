@@ -107,6 +107,7 @@
  *     de Google) est montrée ; les sections qui suivent le corps sous un
  *     intertitre du corps reviennent (CERT-FR) ; l'intertitre écrit dans son
  *     ancre revient (Node.js) ; les infobulles Twoslash au survol sortent du
- *     code : les extraits v18 sont refaits.
+ *     code ; les adresses e-mail protégées par Cloudflare se lisent : les
+ *     extraits v18 sont refaits.
  */
 export const EXTRACT_VERSION = 19;

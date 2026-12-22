@@ -755,6 +755,34 @@ export function keepCodeControlsAsText(root: Element): void {
   }
 }
 
+// ── Adresses e-mail protégées par Cloudflare (campagne 1.11.5-r3) ─────
+// Copie de `decodeProtectedEmails` (`server/extract.ts`, qui dit pourquoi :
+// « [email protected] » chez servo.org, le script de Cloudflare ne tourne pas).
+const CF_EMAIL_DATA = /^(?:[0-9a-f]{2}){2,}$/i;
+const EMAIL_SHAPE = /^[^\s@<>"'\p{Cc}]+@[^\s@<>"'\p{Cc}]+\.[^\s@<>"'\p{Cc}]+$/u;
+
+function cloudflareEmail(data: string): string | null {
+  if (!CF_EMAIL_DATA.test(data)) return null;
+  const key = parseInt(data.slice(0, 2), 16);
+  const bytes = new Uint8Array(data.length / 2 - 1);
+  for (let i = 2; i < data.length; i += 2) bytes[i / 2 - 1] = parseInt(data.slice(i, i + 2), 16) ^ key;
+  let address: string;
+  try {
+    address = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  return EMAIL_SHAPE.test(address) ? address : null;
+}
+
+export function decodeProtectedEmails(root: Element): void {
+  for (const el of Array.from(root.querySelectorAll('[data-cfemail]'))) {
+    if (!(el.getAttribute('class') || '').split(/\s+/).includes('__cf_email__')) continue;
+    const address = cloudflareEmail((el.getAttribute('data-cfemail') || '').trim());
+    if (address) el.replaceWith(el.ownerDocument.createTextNode(address));
+  }
+}
+
 // ── Blocs étrangers retirés avant toute passe (M-04) ─────────────────
 // Copie de `stripBoilerplate` (`server/extract.ts`, qui dit pourquoi : mentions
 // légales de The Verge ramassées par la seconde passe, fil d'Ariane et
@@ -3283,6 +3311,8 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     resolveLazyImages(parsed.documentElement);
     // Les contrôles posés dans du code deviennent texte (REG-219).
     keepCodeControlsAsText(parsed.documentElement);
+    // Les adresses e-mail protégées par Cloudflare se lisent en clair.
+    decodeProtectedEmails(parsed.documentElement);
     absolutizeUrls(parsed, url);
     return parsed;
   };
@@ -3395,6 +3425,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
     try {
       resolveLazyImages(page.documentElement);
       keepCodeControlsAsText(page.documentElement);
+      decodeProtectedEmails(page.documentElement);
       stripBoilerplate(page.documentElement);
       joinSplitBody(page.documentElement);
       frame = frameOf(page, base);

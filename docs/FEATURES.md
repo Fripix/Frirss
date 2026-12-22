@@ -6580,6 +6580,19 @@ serveur de développement en 1.4.4.)*
   d'adresses et d'identifiants passe pour « une autre langue », nettement
   plus longue que le flux. Laissée telle quelle : l'extrait complet partage
   désormais son résumé avec le flux.
+- **Adresses e-mail protégées par Cloudflare** (campagne 1.11.5-r3 —
+  `decodeProtectedEmails`, `server/extract.ts`, copiée dans le repli). Avant
+  toute passe, un `<span class="__cf_email__" data-cfemail="…">` (Cloudflare
+  y remplace chaque adresse d'une page par « [email protected] » et un script
+  la rétablit, qui ne tourne pas dans l'extrait : servo.org) devient
+  l'adresse en clair. Le codage est public : premier octet la clé, chaque
+  octet suivant l'adresse en UTF-8 XOR la clé, en hexadécimal. L'adresse
+  remplace l'élément en **texte**, jamais en HTML, et seulement si elle a la
+  forme d'une adresse (ni blanc, ni balise, ni caractère de contrôle) ; un
+  codage malformé laisse le texte tel quel. Le lien qui l'entoure garde son
+  adresse (`/cdn-cgi/l/email-protection#…`, une page du site qui la
+  décode). Une adresse ordinaire, ou « [email protected] » écrit par
+  l'auteur, ne change pas.
 - **Blocs étrangers retirés avant toute passe** (1.9.0, M-04 — `stripBoilerplate`,
   `server/extract.ts`, copiée dans le repli de `extractContent.ts` ; tests :
   `server/test/extract.test.ts` › « blocs étrangers (M-04) » et
@@ -7359,8 +7372,8 @@ serveur de développement en 1.4.4.)*
   l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
   vidéos d'un lecteur YouTube `video-id`, les sections qui suivent le corps
   sous un intertitre du corps, l'ancre d'un intertitre, les infobulles
-  Twoslash) ; 16 à 18 : voir `server/extractVersion.ts` ; 15 avait accompagné
-  REG-246 : les photos et
+  Twoslash, les adresses protégées par Cloudflare) ; 16 à 18 : voir
+  `server/extractVersion.ts` ; 15 avait accompagné REG-246 : les photos et
   légendes rangées entre deux blocs de la suite du corps, la légende d'une
   photo remise avec elle (REG-246), le logo du bouton « source préférée »
   de Google retiré (REG-247) ; 14 avait accompagné REG-239 : les médias de
