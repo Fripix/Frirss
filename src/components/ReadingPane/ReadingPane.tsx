@@ -10,7 +10,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { buildArticleBody, displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
-import { autoExtractComing, extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
+import { autoExtractComing, declaredLanguageContradicted, extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
 import { displayAuthor } from '../../lib/articleAuthor';
 import { readProgressPercent } from '../../lib/readProgress';
 import type { Article } from '../../types';
@@ -304,6 +304,15 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     () => extractedHtml !== undefined && extractShown(rssContent, extractedHtml, extractForced),
     [rssContent, extractedHtml, extractForced],
   );
+  // La langue que la page de l'extrait déclare, revérifiée (elle vient
+  // d'IndexedDB), et écartée quand le texte la dément nettement (un gabarit
+  // figé sur `lang="en"` au-dessus d'un billet français). Mémorisée : la
+  // vérification lit le début du texte.
+  const extractLang = extractedContent?.lang;
+  const pageLang = useMemo(() => {
+    const tag = languageTag(extractLang);
+    return tag && extractedHtml !== undefined && !declaredLanguageContradicted(tag, extractedHtml) ? tag : undefined;
+  }, [extractLang, extractedHtml]);
 
   // Résumé IA — un état par article affiché ; remis à zéro quand il change.
   const aiOn = useAiStore(aiEnabled);
@@ -1294,11 +1303,13 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       rssHtml: selectedArticle?.content,
       extractedHtml: extractedContent?.content ?? null,
       inlineVideos,
-      videoLabels: { play: videoPlayLabel, open: videoOpenLabel },
+      // L'article complet peut porter la langue de sa page (`lang`) ; les
+      // libellés de la façade, eux, sont dans celle de l'interface.
+      videoLabels: { play: videoPlayLabel, open: videoOpenLabel, lang: i18n.language },
       videoUrl: selectedArticle?.url,
       extractForced,
     }),
-    [selectedArticle?.content, extractedContent?.content, inlineVideos, videoPlayLabel, videoOpenLabel, selectedArticle?.url, extractForced],
+    [selectedArticle?.content, extractedContent?.content, inlineVideos, videoPlayLabel, videoOpenLabel, i18n.language, selectedArticle?.url, extractForced],
   );
 
   // Traduction de l'article (spec §17.1, §17.3). Elle porte sur le corps
@@ -1638,12 +1649,13 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // (`AI_LANGUAGES`) ; une traduction partielle garde la fin dans la langue
   // d'origine, son corps n'en porte donc aucune. Original : seulement l'article
   // complet affiché, dans la langue que sa page déclare (`<html lang>`, rendue
-  // par l'extraction), revérifiée ici — elle vient d'IndexedDB. Le contenu RSS
+  // par l'extraction), revérifiée ici — elle vient d'IndexedDB —, sauf si le
+  // texte la dément nettement (`pageLang`). Le contenu RSS
   // et le titre n'en portent pas : FreshRSS ne la donne pas, rien n'est deviné.
   const shownTitleLang = showTranslatedBody && tr.title && isAiLanguage(tr.lang) ? tr.lang : undefined;
   const shownBodyLang = showTranslatedBody
     ? (!tr.partial && isAiLanguage(tr.lang) ? tr.lang : undefined)
-    : (showingExtract ? languageTag(extractedContent?.lang) : undefined);
+    : (showingExtract ? pageLang : undefined);
   // Pendant une demande, même par-dessus une traduction affichée (« Traduire
   // en → allemand » sur du français), le bouton dit « Traduction… » et attend :
   // basculer sur la source le temps que les lots arrivent ne voulait rien dire.

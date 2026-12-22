@@ -1319,6 +1319,23 @@ describe('ReadingPane — traduction de l\'article', () => {
       expect(bodyText(container)).toContain('complete');
       expect(body(container).getAttribute('lang')).toBe('en');
     });
+    it('the video facade labels of a full article keep the interface language', async () => {
+      useUiStore.setState({ inlineVideos: true } as never);
+      const content = '<p>' + 'complete '.repeat(80) + '</p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>';
+      await full('fl7', { content, length: content.length, lang: 'en' });
+      const { container } = render(<ReadingPane />);
+      expect(body(container).getAttribute('lang')).toBe('en');
+      const facade = body(container).querySelector('.yt-facade-wrap');
+      expect(facade).not.toBeNull();
+      expect(facade?.getAttribute('lang')).toBe('fr');
+    });
+    it('a page declaring a language its text clearly is not (template stuck on en): no lang', async () => {
+      const content = '<p>' + 'Le gouvernement a présenté mardi un projet de loi qui doit encadrer les caméras dans les transports, et les associations ont dénoncé une mesure qui n’a pas fait la preuve de son efficacité. '.repeat(3) + '</p>';
+      await full('fl8', { content, length: content.length, lang: 'en' });
+      const { container } = render(<ReadingPane />);
+      expect(bodyText(container)).toContain('Le gouvernement');
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
     it('a partial translation over the full article: no lang on its mixed body, not the page’s either', async () => {
       const a = article('fl6');
       useFeedStore.setState({ selectedArticle: a, articles: [a] });

@@ -5954,7 +5954,15 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     stricte, 35 caractères au plus, `und`/`mul`/`mis`/`zxx` écartés ;
     « english », « en_US » ou « fr, en » ne donnent rien), vérifiée par le
     serveur, puis par le client à la réception et au rendu (la copie vient
-    d'IndexedDB). Le contenu RSS, l'extrait écarté au profit du flux (L-04)
+    d'IndexedDB). Une déclaration que le texte **dément nettement** est
+    écartée, sans rien mettre à la place (`declaredLanguageContradicted`,
+    `readingBody.ts`) : un gabarit figé sur `lang="en"` au-dessus d'un billet
+    français ne fait plus lire le billet en voix anglaise. Démentie seulement
+    pour une langue des mots-outils (en, fr, de, es, it, nl, pt, pl) quand le
+    texte est d'une autre écriture, ou que ses mots-outils désignent
+    nettement une autre langue (5 au moins, 1,5 fois plus que la suivante) ;
+    un texte court ou mêlé, ou une autre langue déclarée (`ja`, `sv`…), la
+    laisse telle quelle. Le contenu RSS, l'extrait écarté au profit du flux (L-04)
     et le titre (celui de FreshRSS) n'en portent pas : FreshRSS ne donne
     pas la langue, et rien n'est deviné (ils héritent de `<html lang>`, la
     langue de l'interface). Ce champ ne change ni le HTML ni le texte
@@ -5964,7 +5972,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     la langue de la traduction qui compte, jamais celle de la page ; « Texte
     source » retire celle de la traduction (titre compris), et l'article
     complet reprend celle de sa page. Dans le
-    corps traduit, la façade YouTube (`facadeMarkup`) porte `lang` = la
+    corps traduit comme dans l'article complet, la façade YouTube (`facadeMarkup`) porte `lang` = la
     langue de l'interface, celle de ses libellés « Lire la vidéo » / « Ouvrir
     sur YouTube ».
   - **Rien à traduire** (aucun texte de corps) : bouton désactivé, infobulle

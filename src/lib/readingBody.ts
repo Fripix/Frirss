@@ -339,6 +339,31 @@ function otherLanguage(feedText: string, extractText: string): boolean {
   return !!langA && !!langB && langA !== langB;
 }
 
+/**
+ * La langue que la page déclare (`<html lang>`) est-elle NETTEMENT démentie
+ * par le texte de l'article ? Des gabarits gardent `lang="en"` pour toutes
+ * leurs publications : un billet français y aurait été lu avec une voix
+ * anglaise (relecture du lot G, idée I4 de la campagne 1.11.5-r3).
+ *
+ * Seules les langues des mots-outils (`STOPWORDS`, toutes d'écriture latine)
+ * sont jugées. Démentie quand le texte est d'une autre écriture (un billet
+ * japonais déclaré anglais), ou quand ses mots-outils désignent nettement une
+ * autre langue (`latinLanguageOf` : 5 au moins, 1,5 fois plus que la
+ * suivante). Un texte court, mêlé, ou une langue déclarée hors de cette liste :
+ * la déclaration tient. On écarte une déclaration contredite ; on n'en
+ * invente aucune.
+ */
+export function declaredLanguageContradicted(declared: string, html: string): boolean {
+  const primary = declared.toLowerCase().split('-')[0];
+  if (!Object.prototype.hasOwnProperty.call(STOPWORDS, primary)) return false;
+  const sample = visibleText(html).slice(0, LANGUAGE_SAMPLE);
+  const script = scriptOf(sample);
+  if (!script) return false;
+  if (script !== 'latin') return true;
+  const found = latinLanguageOf(sample);
+  return !!found && found !== primary;
+}
+
 function extractCarriesFeed(feedText: string, extractText: string): boolean {
   const feed = wordsOf(feedText);
   if (feed.size < FEED_MIN_WORDS) return true;
