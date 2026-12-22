@@ -7789,6 +7789,11 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   **avant** l'appel : réglé après une bascule de serveur, le renommage ne
   touche rien de l'affichage du nouveau serveur, où `feed/12` désigne un autre
   flux — il renommait celui-là dans la barre latérale.
+- **Après « Se désabonner », le focus passe au flux voisin** (1.12.0) : la
+  ligne partait avec son bouton, et le focus tombait sur la page. Il va au
+  flux suivant de la même catégorie, au précédent, sinon à la catégorie (ou,
+  vidée, à sa voisine) ; voisins relevés avant l'appel. Refusé, le menu le
+  rend à la ligne (`Sidebar.focusFollow.test.tsx`).
 - **Se désabonner retire le flux de partout** (1.8.0, `feedStore.scope.test.ts`) :
   ses articles de la liste affichée, son compteur, le cache mémoire et
   l'instantané de la barre latérale gardé pour le hors ligne ; s'il était

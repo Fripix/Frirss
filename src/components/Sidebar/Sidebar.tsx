@@ -31,7 +31,7 @@ import FeedFavicon from '../FeedFavicon';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { resolveVersionLabel } from '../../lib/version';
 import { useBackLayer } from '../../hooks/useAndroidBack';
-import { byData, focusIsLost } from '../../lib/focusWhenLost';
+import { byData, focusFirstIfLost, focusIsLost } from '../../lib/focusWhenLost';
 
 const SIDEBAR_FONT_MIN = 11;
 const SIDEBAR_FONT_MAX = 18;
@@ -294,6 +294,28 @@ export default function Sidebar() {
       watcher.current?.disconnect();
     };
   }, []);
+
+  // « Se désabonner » emporte la ligne du flux, et le focus tombait sur la
+  // page : il va au flux suivant de la même catégorie, au précédent, sinon à
+  // la catégorie (ou, vidée, à sa voisine). Relevé AVANT l'appel.
+  const [focusAfterRemoval, setFocusAfterRemoval] = useState<{ ids: string[] } | null>(null);
+  useEffect(() => {
+    if (!focusAfterRemoval) return;
+    const nav = navRef.current;
+    focusFirstIfLost(focusAfterRemoval.ids.map((id) => byData(nav, 'data-view-id', id)));
+  }, [focusAfterRemoval]);
+  async function unsubscribe(feedId: string): Promise<boolean> {
+    const at = displayCategories.findIndex((c) => c.feeds.some((f) => f.id === feedId));
+    const group = displayCategories[at];
+    const i = group ? group.feeds.findIndex((f) => f.id === feedId) : -1;
+    const ids = group ? [
+      group.feeds[i + 1]?.id, i > 0 ? group.feeds[i - 1]?.id : undefined, group.id,
+      displayCategories[at + 1]?.id, at > 0 ? displayCategories[at - 1]?.id : undefined,
+    ].filter((id): id is string => !!id && id !== feedId) : [];
+    const ok = await removeFeed(feedId);
+    if (ok) setFocusAfterRemoval({ ids });
+    return ok;
+  }
 
   function toggleCategory(catId: string) {
     toggleCategoryCollapsed(catId);
@@ -841,7 +863,7 @@ export default function Sidebar() {
           x={contextMenu.x}
           y={contextMenu.y}
           onRename={renameFeed}
-          onDelete={removeFeed}
+          onDelete={unsubscribe}
           onClose={() => setContextMenu(null)}
         />
       )}

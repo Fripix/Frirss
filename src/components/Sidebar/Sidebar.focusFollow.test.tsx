@@ -243,3 +243,53 @@ describe('Sidebar — pas de transfert retenu sans boîte', () => {
     expect(document.activeElement).toBe(row('feed/1'));
   });
 });
+
+// Relecture D1 (B3, cas voisin) : « Se désabonner » emporte la ligne, et le
+// focus tombait sur <body>.
+describe('Sidebar — le focus après « Se désabonner »', () => {
+  const C = { id: 'feed/3', title: 'C', categories: cat('News') } as never;
+  function setupSubs(removeFeed: (id: string) => Promise<boolean>) {
+    useUiStore.setState({ collapsedCategories: {}, categoryOrder: [], feedOrder: {}, hideReadFeeds: false } as never);
+    useFeedStore.setState({ subscriptions: [A, C, B], unreadCounts: {}, selectedFeed: null, removeFeed } as never);
+    render(<Sidebar />);
+  }
+  const removing = (id: string) => {
+    useFeedStore.setState({ subscriptions: useFeedStore.getState().subscriptions.filter((x) => (x as { id: string }).id !== id) } as never);
+    return true;
+  };
+  async function unsubscribe(id: string) {
+    const target = row(id);
+    target.focus();
+    fireEvent.contextMenu(target);
+    fireEvent.click(screen.getByText('sidebar.unsubscribe'));
+    await grace();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'sidebar.unsubscribe' })); });
+    await tick();
+  }
+
+  it('le focus va au flux suivant de la même catégorie', async () => {
+    setupSubs(vi.fn(async (id: string) => removing(id)));
+    await unsubscribe('feed/1');
+    expect(row('feed/1')).toBeNull();
+    expect(document.activeElement).toBe(row('feed/3'));
+  });
+
+  it('le dernier flux de la catégorie : le précédent', async () => {
+    setupSubs(vi.fn(async (id: string) => removing(id)));
+    await unsubscribe('feed/3');
+    expect(document.activeElement).toBe(row('feed/1'));
+  });
+
+  it('le seul flux d’une catégorie (elle disparaît) : la catégorie voisine', async () => {
+    setupSubs(vi.fn(async (id: string) => removing(id)));
+    await unsubscribe('feed/2');
+    expect(row('user/-/label/Tech')).toBeNull();
+    expect(document.activeElement).toBe(row('user/-/label/News'));
+  });
+
+  it('un désabonnement refusé : la ligne reste, le focus lui revient', async () => {
+    setupSubs(vi.fn(async () => false));
+    await unsubscribe('feed/1');
+    expect(document.activeElement).toBe(row('feed/1'));
+  });
+});
