@@ -897,7 +897,8 @@
     "pending_other": "{{count}} Aktionen ausstehend",
     "syncFailed_one": "1 Aktion konnte nicht synchronisiert werden",
     "syncFailed_other": "{{count}} Aktionen konnten nicht synchronisiert werden",
-    "refusedByServer": "FreshRSS lehnt die Authentifizierung für die ausstehenden Aktionen ab; sie bleiben erhalten und werden beim nächsten Öffnen der App erneut gesendet. Wenn sich das API-Passwort dieses Servers geändert hat, geben Sie es unter Einstellungen › Feeds › „API-Passwort ändern“ ein."
+    "refusedByServer": "FreshRSS lehnt die Authentifizierung für die ausstehenden Aktionen ab; sie bleiben erhalten und werden beim nächsten Öffnen der App erneut gesendet. Wenn sich das API-Passwort dieses Servers geändert hat, geben Sie es unter Einstellungen › Feeds › „API-Passwort ändern“ ein.",
+    "outerAuthExpired": "Die Sitzung des Anmeldeportals, das FriRSS schützt, ist abgelaufen. Melden Sie sich erneut an, um fortzufahren."
   },
   "refresh": {
     "newArticles_one": "{{count}} neuer Artikel",

@@ -111,6 +111,18 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// ── Return to the app after an access proxy's sign-in (issue #47) ────
+// When a proxy in front of FriRSS (Cloudflare Access, Authelia…) refuses the
+// API, the client navigates the whole page here (`src/lib/outerAuth.ts`). The
+// path is under /api/ so the service worker lets it reach the network and the
+// proxy sees it even when it only guards the API; after its sign-in, the
+// proxy comes back here and we send the browser to the app. Always `/` on
+// this host: only the query (article link, `?local=1`) is carried over.
+app.get('/api/reauth', (req, res) => {
+  const q = req.originalUrl.indexOf('?');
+  res.redirect(302, q >= 0 ? `/${req.originalUrl.slice(q)}` : '/');
+});
+
 // ── Unknown /api route → JSON 404 ───────────────────────────────────
 // Express's default would answer `Cannot GET /api/nope` as an HTML page. Must
 // stay after every /api router and before the static/SPA block below.

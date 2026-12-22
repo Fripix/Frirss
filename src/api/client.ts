@@ -2,11 +2,15 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
+import { XHR_HEADERS } from '../lib/outerAuth';
+import { outerAuthGuard } from './outerAuthGuard';
 
 // Borné au-dessus de l'échéance totale du proxy (`src/lib/requestTimeouts.ts`) :
 // le serveur répond toujours 504 avant que ce délai n'abandonne la requête.
 // Images et favicons passent par ici et héritent du même délai.
-const client = axios.create({ timeout: TIMEOUT_DEFAULT_MS });
+// `X-Requested-With` : un proxy d'accès placé devant FriRSS (Cloudflare Access)
+// répond alors 401 au lieu de rediriger vers sa connexion (issue #47).
+const client = axios.create({ timeout: TIMEOUT_DEFAULT_MS, headers: { ...XHR_HEADERS } });
 
 // All FreshRSS calls are routed through the same-origin backend proxy
 // (/api/proxy) to avoid cross-origin CORS/preflight. The target travels in a
@@ -56,6 +60,10 @@ client.interceptors.response.use(
     const auth = useAuthStore.getState();
     if (endsCurrentSession(error, auth.backendToken)) {
       auth.logout('session_ended');
+    } else {
+      // Un refus qui n'est pas le nôtre peut venir d'un proxy placé devant
+      // FriRSS : le garde le vérifie et, si c'est lui, ramène à sa connexion.
+      void outerAuthGuard.noteFailure(error);
     }
     return Promise.reject(error);
   }

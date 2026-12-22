@@ -933,7 +933,8 @@
     "pending_many": "{{count}} akcji oczekuje",
     "syncFailed_few": "Nie udało się zsynchronizować {{count}} akcji",
     "syncFailed_many": "Nie udało się zsynchronizować {{count}} akcji",
-    "refusedByServer": "FreshRSS odrzuca uwierzytelnianie oczekujących działań, które pozostają zachowane i zostaną wysłane ponownie przy następnym otwarciu aplikacji. Jeśli hasło API tego serwera się zmieniło, wpisz je w Preferencje › Kanały › „Zmień hasło API”."
+    "refusedByServer": "FreshRSS odrzuca uwierzytelnianie oczekujących działań, które pozostają zachowane i zostaną wysłane ponownie przy następnym otwarciu aplikacji. Jeśli hasło API tego serwera się zmieniło, wpisz je w Preferencje › Kanały › „Zmień hasło API”.",
+    "outerAuthExpired": "Sesja portalu logowania, który chroni FriRSS, wygasła. Zaloguj się ponownie, aby kontynuować."
   },
   "refresh": {
     "newArticles_one": "{{count}} nowy artykuł",

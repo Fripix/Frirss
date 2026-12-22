@@ -8,6 +8,7 @@ import UpdatePrompt from './components/UpdatePrompt';
 import RefreshBanner from './components/RefreshBanner';
 import './styles/index.css';
 import { forgetLegacyFavicons } from './lib/localStore';
+import { outerAuthGuard } from './api/outerAuthGuard';
 
 function render() {
   createRoot(document.getElementById('root')!).render(
@@ -29,4 +30,11 @@ forgetLegacyFavicons();
 
 // Preload the initial language (saved choice, else browser language; a no-op
 // for FR) so the UI never flashes fallback strings before its chunk arrives.
-loadLanguage(resolveInitialLanguage()).finally(render);
+//
+// Puis, de retour d'une connexion au proxy d'accès placé devant FriRSS (issue
+// #47) : la sonde dit si elle a réussi, et rouvre la tentative automatique
+// suivante. Après la langue : son bandeau d'échec est écrit dans la bonne.
+loadLanguage(resolveInitialLanguage()).finally(() => {
+  render();
+  void outerAuthGuard.resume();
+});

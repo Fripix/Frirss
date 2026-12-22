@@ -897,7 +897,8 @@
     "pending_other": "{{count}} azioni in attesa",
     "syncFailed_one": "1 azione non è stata sincronizzata",
     "syncFailed_other": "{{count}} azioni non sono state sincronizzate",
-    "refusedByServer": "FreshRSS rifiuta l’autenticazione per le azioni in attesa, che restano conservate e verranno rinviate alla prossima apertura dell’app. Se la password API di questo server è cambiata, inseriscila in Preferenze › Feed › «Cambia password API»."
+    "refusedByServer": "FreshRSS rifiuta l’autenticazione per le azioni in attesa, che restano conservate e verranno rinviate alla prossima apertura dell’app. Se la password API di questo server è cambiata, inseriscila in Preferenze › Feed › «Cambia password API».",
+    "outerAuthExpired": "La sessione del portale di accesso che protegge FriRSS è scaduta. Accedi di nuovo per continuare."
   },
   "refresh": {
     "newArticles_one": "{{count}} nuovo articolo",

@@ -4,6 +4,8 @@ import type { AiLanguage } from '../lib/aiLanguages';
 import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS, TIMEOUT_AI_MS, TIMEOUT_BACKUP_MS } from '../lib/requestTimeouts';
 import { stashArticleLink } from '../lib/articleLink';
+import { XHR_HEADERS } from '../lib/outerAuth';
+import { outerAuthGuard } from './outerAuthGuard';
 import type {
   User,
   ServerConnection,
@@ -18,7 +20,8 @@ import type {
 // passent un délai plus long, appel par appel.
 const backend = axios.create({
   baseURL: '/api',
-  headers: { 'Content-Type': 'application/json' },
+  // `X-Requested-With` : voir `src/api/client.ts` (issue #47).
+  headers: { 'Content-Type': 'application/json', ...XHR_HEADERS },
   timeout: TIMEOUT_DEFAULT_MS,
 });
 
@@ -46,6 +49,9 @@ backend.interceptors.response.use(
     const auth = useAuthStore.getState();
     if (endsCurrentSession(error, auth.backendToken)) {
       auth.logoutBackend('session_ended');
+    } else {
+      // Peut-être le proxy placé devant FriRSS : voir `src/api/client.ts`.
+      void outerAuthGuard.noteFailure(error);
     }
     return Promise.reject(error);
   }

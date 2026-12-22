@@ -129,6 +129,12 @@ If the proxy is installed directly on the same machine, publish the port on loop
 > extra cost), then split in two if it is cut again; if that is not enough,
 > the app says the intermediate server cut the response.
 >
+> **Behind a sign-in portal** (Cloudflare Access, Authelia, oauth2-proxy,
+> Authentik…) that protects the whole host, `/api/*` included: nothing to set
+> up. When the portal's session expires, FriRSS opens its sign-in page and
+> comes back after it. Exempting `/api/health` for a monitor is fine; leave the
+> rest of `/api/` behind the portal.
+>
 > **With a local Ollama**, start it with `OLLAMA_CONTEXT_LENGTH=16384`: a
 > translation batch of about 1 200 words needs some 3 300 input tokens, and
 > the default 4 096-token context truncates the answer (FriRSS then retries

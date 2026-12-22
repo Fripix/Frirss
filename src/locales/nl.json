@@ -897,7 +897,8 @@
     "pending_other": "{{count}} acties in wachtrij",
     "syncFailed_one": "1 actie kon niet worden gesynchroniseerd",
     "syncFailed_other": "{{count}} acties konden niet worden gesynchroniseerd",
-    "refusedByServer": "FreshRSS weigert de authenticatie voor de wachtende acties; ze blijven bewaard en worden opnieuw verzonden wanneer de app weer wordt geopend. Is het API-wachtwoord van deze server gewijzigd, voer het dan in via Voorkeuren › Feeds › ‘API-wachtwoord wijzigen’."
+    "refusedByServer": "FreshRSS weigert de authenticatie voor de wachtende acties; ze blijven bewaard en worden opnieuw verzonden wanneer de app weer wordt geopend. Is het API-wachtwoord van deze server gewijzigd, voer het dan in via Voorkeuren › Feeds › ‘API-wachtwoord wijzigen’.",
+    "outerAuthExpired": "De sessie van het aanmeldportaal dat FriRSS beschermt, is verlopen. Log opnieuw in om verder te gaan."
   },
   "refresh": {
     "newArticles_one": "{{count}} nieuw artikel",

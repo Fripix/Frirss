@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
+import { XHR_HEADERS } from '../lib/outerAuth';
 
 /**
  * FreshRSS ClientLogin — échange identifiants → token greader.
@@ -22,6 +23,7 @@ export async function login(
     timeout: TIMEOUT_DEFAULT_MS,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
+      ...XHR_HEADERS,
       'X-Proxy-Target': target,
       ...(backendToken ? { Authorization: `Bearer ${backendToken}` } : {}),
     },

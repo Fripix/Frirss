@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { preparedImageFallback } from './src/lib/swImageFallback.ts';
+import { NAVIGATE_FALLBACK_ALLOWLIST, NAVIGATE_FALLBACK_DENYLIST } from './src/lib/swNavigation.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
@@ -44,9 +45,12 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the built app shell; never intercept the API.
+        // Precache the built app shell. Navigations get it only for the
+        // app's own addresses (`/`, `/?…`): never the API, never the sign-in
+        // callback of an access proxy in front (issue #47, swNavigation.ts).
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackAllowlist: NAVIGATE_FALLBACK_ALLOWLIST,
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Article images (CacheFirst). Two caches: this one keeps what is
         // displayed online; the offline preparation writes to its own

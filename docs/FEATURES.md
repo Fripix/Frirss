@@ -8168,6 +8168,47 @@ images consultés restent lisibles sans réseau.
   sur l'instance de test). Passé le délai, la page se recharge d'elle-même.
   En test, `virtual:pwa-register/react` pointe sur `src/test/pwaRegisterStub.ts`
   (alias de `vitest.config.js`).
+- **Portail d'accès devant FriRSS : sa session expirée ramène à sa connexion**
+  (1.12.0, issue #47 ; `src/lib/outerAuth.ts`, `src/api/outerAuthGuard.ts`,
+  `src/lib/swNavigation.ts`, `GET /api/reauth` dans `server/index.ts`). Un
+  portail (Cloudflare Access, Authelia, oauth2-proxy, Authentik…) qui protège
+  tout l'hôte, `/api/*` compris : à l'expiration de SA session, la PWA restait
+  sur sa coque en cache, chaque appel `/api` recevait un 302 vers l'hôte de
+  connexion (bloqué par la CSP) et aucune page de connexion n'apparaissait.
+  Rien à régler, aucun réglage nouveau.
+  - **En-tête** : les trois clients axios envoient `X-Requested-With:
+    XMLHttpRequest` (recommandation de Cloudflare) ; Access répond alors 401
+    au lieu de rediriger. Le proxy FriRSS ne le relaie pas à FreshRSS.
+  - **Sonde** : sur un échec `/api` qui n'est pas notre 401 (erreur réseau sans
+    réponse alors que le navigateur se dit en ligne, ou 401 sans les marqueurs
+    de `BACKEND_AUTH_MARKERS`), `GET /api/auth/status` en `redirect: 'manual'`.
+    FriRSS n'y répond jamais 401 ni 302 : un 401 ou une redirection opaque veut
+    dire que le portail refuse. 200, 403, 5xx ou pas de réponse : rien. Une
+    sonde à la fois, au plus une par 30 s (`PROBE_COOLDOWN_MS`). Notre propre
+    401 garde son chemin (écran de connexion FriRSS, sans sonde) ; le 401 de
+    FreshRSS relayé, un mauvais mot de passe : la sonde répond 200, rien ne
+    bouge. Hors ligne (`navigator.onLine` faux) : pas de sonde.
+  - **Reconnexion** : navigation de premier niveau vers `/api/reauth` + la
+    requête de la page (lien d'article, `?local=1`). Sous `/api/`, elle échappe
+    au service worker et passe par le portail même s'il ne garde que l'API ;
+    après sa connexion, le portail y revient et le serveur renvoie (302) vers
+    `/` + la même requête, jamais vers un autre hôte.
+  - **Jamais de boucle** : une seule navigation automatique par onglet tant
+    qu'aucune sonde n'a réussi (marque `frirss_outerAuthReauth` dans
+    `sessionStorage`, relue au démarrage par `outerAuthGuard.resume()`, effacée
+    dès qu'une sonde répond 200). Si le portail refuse encore, ou sans
+    `sessionStorage`, un bandeau `connection.outerAuthExpired` (« La session du
+    portail qui protège FriRSS a expiré. Reconnectez-vous pour continuer. »,
+    dix langues) avec le bouton `login.login`, une fois par chargement.
+  - **Le service worker laisse passer le retour du portail** : le repli de
+    navigation (`navigateFallback`) ne sert plus la coque qu'aux adresses que
+    l'app produit, `/` et `/?…` (`NAVIGATE_FALLBACK_ALLOWLIST`). Il la servait à
+    toute navigation hors `/api/`, y compris `/cdn-cgi/access/authorized`
+    (Cloudflare), `/oauth2/…` (oauth2-proxy) ou `/outpost.goauthentik.io/…`,
+    qui doivent atteindre le réseau pour poser le cookie du portail.
+  - **Limite** : un client resté sur une version antérieure dont la session du
+    portail a déjà expiré ne reçoit pas la mise à jour (la requête de `sw.js`
+    est elle-même redirigée) ; une connexion valide au portail, une fois, suffit.
 - **Le bandeau dit quand FreshRSS refuse la file** (`OfflineBanner`,
   `connection.refusedByServer`, état `replayRefusedByServer` du
   `feedStore`) : « FreshRSS refuse l'authentification pour les actions en

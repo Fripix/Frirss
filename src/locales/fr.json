@@ -897,7 +897,8 @@
     "pending_other": "{{count}} actions en attente",
     "syncFailed_one": "1 action n’a pas pu être synchronisée",
     "syncFailed_other": "{{count}} actions n’ont pas pu être synchronisées",
-    "refusedByServer": "FreshRSS refuse l’authentification pour les actions en attente, qui restent gardées et seront renvoyées à la prochaine ouverture de l’app. Si le mot de passe API de ce serveur a changé, saisissez-le dans Préférences › Flux › « Changer le mot de passe API »."
+    "refusedByServer": "FreshRSS refuse l’authentification pour les actions en attente, qui restent gardées et seront renvoyées à la prochaine ouverture de l’app. Si le mot de passe API de ce serveur a changé, saisissez-le dans Préférences › Flux › « Changer le mot de passe API ».",
+    "outerAuthExpired": "La session du portail qui protège FriRSS a expiré. Reconnectez-vous pour continuer."
   },
   "update": {
     "updating": "Mise à jour…"
