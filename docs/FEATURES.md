@@ -3033,6 +3033,15 @@ mieux qu'avant mais encore trop discrète).
 - **Spec** : `docs/superpowers/specs/2026-09-17-new-articles-pill-design.md`
   (nom d'origine, gardé — le document reste la spec de la fonctionnalité même
   si l'objet visuel a changé depuis)
+- **Le clic remonte jusqu'en haut, Safari compris** (1.12.0, campagne r3,
+  anomalie 6) : la liste relue arrive pendant le défilement doux, avec les
+  nouveautés en tête ; le moteur garde la ligne vue à sa place, et WebKit
+  (Safari, iPhone, iPad) abandonnait alors le défilement : la liste restait
+  vers 1 000 px, plus bas qu'avant le clic. À l'arrivée de la liste relue, la
+  liste repart en haut (doux, ou d'un coup en mouvement réduit), seulement
+  dans la vue du clic et si le lecteur n'a rien fait depuis : molette, doigt,
+  clavier ou clic dans la liste gardent sa position, une autre vue ouverte
+  entre-temps garde la sienne, une relecture en échec ne bouge rien.
 - **Du plus ancien au plus récent** (issue #44 ; `newArticlesPlacement`,
   `src/lib/newArticles.ts`, selon l'ordre de la vue, surcharge du flux
   comprise). Les nouveautés sont à la FIN : la flèche pointe vers le bas

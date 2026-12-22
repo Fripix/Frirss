@@ -758,6 +758,36 @@ export default function ArticleList() {
       offset: el.querySelector<HTMLElement>('.date-separator')?.offsetHeight ?? 0,
     });
   }, [jumpTo, mounted]);
+  // « ↑ N nouveaux articles » : le clic relit la liste et la remonte en
+  // défilement doux. Les nouveautés arrivent pendant ce défilement ; le moteur
+  // garde la ligne vue à sa place (+N lignes), et WebKit abandonne alors le
+  // défilement doux : la liste restait vers 1 000 px, plus bas qu'avant le
+  // clic (campagne 1.11.5-r3, anomalie 6 ; tracé au banc, aucune écriture de
+  // l'app). À l'arrivée de la liste relue, elle repart donc en haut, seulement
+  // dans la vue du clic et si le lecteur n'a rien fait depuis (molette, doigt,
+  // clavier, clic dans la liste) : remonter d'office un lecteur qui reprend sa
+  // lecture, ou une autre vue ouverte entre-temps, était le défaut du premier
+  // correctif (r2 #5, retiré).
+  const toTopOnArrivalRef = useRef<{ key: string; list: Article[] } | null>(null);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const drop = () => { toTopOnArrivalRef.current = null; };
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const type of events) el.addEventListener(type, drop, { passive: true });
+    return () => { for (const type of events) el.removeEventListener(type, drop); };
+  }, []);
+  useLayoutEffect(() => {
+    const waiting = toTopOnArrivalRef.current;
+    const el = listRef.current;
+    if (!waiting || !el) return;
+    if (waiting.key !== scrollKey) { toTopOnArrivalRef.current = null; return; }
+    if (revalidating || loading) return;
+    toTopOnArrivalRef.current = null;
+    // La relecture a échoué (hors ligne) ou n'a rien rendu : rien à finir.
+    if (articles === waiting.list || el.scrollTop <= 0) return;
+    el.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [articles, revalidating, loading, scrollKey]);
   const showArrivalsBelow = async () => {
     const first = await appendNewArticles();
     if (!first) return;
@@ -1783,6 +1813,8 @@ export default function ArticleList() {
               return;
             }
             void loadNewArticles();
+            // La liste relue finira de remonter à son arrivée (plus haut).
+            toTopOnArrivalRef.current = { key: scrollKeyRef.current, list: useFeedStore.getState().articles };
             // Le bouton disparaît avec le clic : sans ce focus, le clavier
             // retombe sur `<body>` (M1, revue finale). `preventScroll` — le
             // `scrollTo` juste après fait déjà remonter la liste.

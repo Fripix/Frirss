@@ -161,3 +161,130 @@ describe('bandeau « nouveaux articles » selon le sens de lecture (issue #44)',
     expect(marked).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * Campagne 1.11.5-r3, anomalie 6 (= r2 #5) : dans Safari (WebKit), le clic sur
+ * « ↑ N nouveaux articles » laissait la liste vers 1 000 px. Tracé au banc : le
+ * défilement doux part de 900, la liste relue arrive avec les nouveautés en
+ * tête, le moteur garde la ligne vue à sa place (+3 lignes), et WebKit
+ * abandonne alors le défilement doux (613 → 994 px, aucune écriture de l'app).
+ * Ici, `scrollTo` ne fait rien : c'est le défilement abandonné.
+ */
+describe('bandeau « ↑ nouveaux articles » : la liste finit en haut même si le défilement doux est abandonné (r3 #6)', () => {
+  const fresh = () => [...rows(3, 100), ...rows(30)];
+  beforeEach(() => {
+    useUiStore.setState({ articleOrder: 'newest' } as never);
+    calls.load.mockImplementation(async () => { useFeedStore.setState({ newInView: 0, revalidating: true }); });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const clickAt = async (top: number) => {
+    render(<ArticleList />);
+    scroller().scrollTop = top;
+    fireEvent.scroll(scroller());
+    await click(/↑/);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    // Le moteur a gardé la ligne vue à sa place, et le défilement doux s'est arrêté.
+    scroller().scrollTop = top + 300;
+  };
+  const arrives = () => act(() => { useFeedStore.setState({ articles: fresh(), revalidating: false }); });
+
+  it('la liste relue arrive : la liste repart en haut', async () => {
+    await clickAt(900);
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 0, behavior: 'smooth' }));
+  });
+
+  it('mouvement réduit : en haut d’un coup, à l’arrivée aussi', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+    await clickAt(900);
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 0, behavior: 'auto' }));
+  });
+
+  it('le lecteur reprend la molette pendant la relecture : sa position gagne', async () => {
+    await clickAt(900);
+    fireEvent.wheel(scroller(), { deltaY: 120 });
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('…ou le doigt (téléphone, tablette)', async () => {
+    await clickAt(900);
+    fireEvent.touchStart(scroller(), { touches: [{ clientX: 10, clientY: 10 }] });
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('…ou le clavier (Page suivante, ↓)', async () => {
+    await clickAt(900);
+    fireEvent.keyDown(scroller(), { key: 'PageDown' });
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('…ou la barre de défilement, ou un clic dans la liste', async () => {
+    await clickAt(900);
+    fireEvent.pointerDown(scroller());
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('une autre vue ouverte avant l’arrivée : sa position n’est pas touchée', async () => {
+    await clickAt(900);
+    act(() => { useFeedStore.setState({ selectedFeed: { id: `feed/w${++view}`, title: 'G' } as never, articles: rows(40, 500) }); });
+    scroller().scrollTop = 1500;
+    fireEvent.scroll(scroller());
+    act(() => { useFeedStore.setState({ articles: rows(40, 500), revalidating: false }); });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scroller().scrollTop).toBe(1500);
+  });
+
+  it('la relecture échoue (hors ligne) : rien ne bouge, ni plus tard quand la liste change', async () => {
+    await clickAt(900);
+    act(() => { useFeedStore.setState({ revalidating: false }); });
+    act(() => { useFeedStore.setState({ articles: fresh() }); });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('déjà en haut quand la liste arrive (Chromium, Firefox, réseau lent) : rien de plus', async () => {
+    render(<ArticleList />);
+    scroller().scrollTop = 900;
+    fireEvent.scroll(scroller());
+    await click(/↑/);
+    scroller().scrollTop = 0;
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('une ligne cochée pendant la relecture ne compte pas pour l’arrivée : la liste relue, elle, remonte', async () => {
+    await clickAt(900);
+    act(() => { useFeedStore.setState({ articles: useFeedStore.getState().articles.map((a, i) => (i === 12 ? { ...a, read: true } : a)) }); });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it('remonter ainsi ne marque rien comme lu, avec « Marquer lu au défilement »', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('IntersectionObserver', class {
+      nodes: Element[] = [];
+      constructor(public cb: IntersectionObserverCallback) { observers.push(this); }
+      observe(n: Element) { this.nodes.push(n); }
+      unobserve() {}
+      disconnect() { this.nodes = []; }
+    });
+    const marked = vi.fn(async () => {});
+    useFeedStore.setState({ toggleRead: marked } as never);
+    useUiStore.setState({ markReadOnScroll: true } as never);
+    await clickAt(900);
+    act(() => report());
+    arrives();
+    scroller().scrollTop = 0;
+    fireEvent.scroll(scroller());
+    act(() => report());
+    act(() => { vi.advanceTimersByTime(MARK_READ_DELAY_MS + 50); });
+    expect(marked).not.toHaveBeenCalled();
+  });
+});
