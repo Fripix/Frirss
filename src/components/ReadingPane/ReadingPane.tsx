@@ -48,7 +48,7 @@ import { stripMediaForSummary, fitSummaryPayload } from '../../lib/aiPayload';
 import { aiErrorMessage } from '../../lib/aiErrorKey';
 import { nextProvider } from '../../lib/aiRetry';
 import { sharedSummaryRequest, sharedTranslationRequest, summaryRequestKey, summaryTranslationKey } from './aiPending';
-import { AI_LANGUAGES, languageName, sameLanguage, targetLanguage, type AiLanguage } from '../../lib/aiLanguages';
+import { AI_LANGUAGES, isAiLanguage, languageName, sameLanguage, targetLanguage, type AiLanguage } from '../../lib/aiLanguages';
 import { aiRouting } from '../../lib/aiRouting';
 import { autoFor, panelFor } from '../../lib/aiAuto';
 import { useArticleTranslation, plainText, type TranslateChoice } from './useArticleTranslation';
@@ -1630,6 +1630,13 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // Une demande qui attend l'extrait s'affiche comme partie : « Traduction… ».
   const trLoading = tr.state === 'loading' || translateQueued;
   const shownTitle = showTranslatedBody && tr.title ? tr.title : articleTitle(article, t);
+  // Langue du texte affiché (WCAG 3.1.2, idée I4 de la campagne 1.11.5-r3) :
+  // seule celle de la traduction est connue — une étiquette BCP 47 de la liste
+  // fermée (`AI_LANGUAGES`). L'original n'en porte pas : ni FreshRSS ni
+  // l'extraction ne la donnent, et rien n'est deviné. Une traduction partielle
+  // garde la fin dans la langue d'origine : son corps n'en porte pas non plus.
+  const shownTitleLang = showTranslatedBody && tr.title && isAiLanguage(tr.lang) ? tr.lang : undefined;
+  const shownBodyLang = showTranslatedBody && !tr.partial && isAiLanguage(tr.lang) ? tr.lang : undefined;
   // Pendant une demande, même par-dessus une traduction affichée (« Traduire
   // en → allemand » sur du français), le bouton dit « Traduction… » et attend :
   // basculer sur la source le temps que les lots arrivent ne voulait rien dire.
@@ -2225,6 +2232,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             >
               <h1
                 dir="auto"
+                lang={shownTitleLang}
                 className="font-bold leading-tight article-title-target reading-title"
                 data-theme="reading-title"
                 style={{ color: 'var(--reading-title)', fontSize: 'var(--fs-reading-title)' }}
@@ -2235,6 +2243,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           ) : (
             <h1
               dir="auto"
+              lang={shownTitleLang}
               className="font-bold leading-tight mb-4 article-title-target reading-title"
               data-theme="reading-title"
               style={{ color: 'var(--reading-title)', fontSize: 'var(--fs-reading-title)' }}
@@ -2427,6 +2436,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           ) : (
             <div
               dir="auto"
+              lang={shownBodyLang}
               /* `reading-body-enter` ne joue qu'au MONTAGE de cet élément.
                  Changer d'article réutilise le même nœud, et la bascule
                  flux → extraction aussi : une seule réécriture d'`innerHTML`,

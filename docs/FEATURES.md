@@ -5906,6 +5906,13 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     et la puce disparaissent quand on revient au texte source. L'avis d'extraction et la
     notice de traduction peuvent se montrer ensemble (extraction d'abord,
     traduction dessous) ; de même les deux alertes — assumé, pas arbitré.
+  - **Langue du texte** (WCAG 3.1.2) : traduit, le corps et le titre portent
+    `lang` = la langue de la traduction (étiquette BCP 47 de `AI_LANGUAGES`,
+    `zh-Hant` compris), pour qu'un lecteur d'écran prenne la bonne voix ; une
+    traduction partielle (la fin reste dans la langue d'origine) ne le pose
+    que sur le titre. L'original n'en porte pas : ni FreshRSS ni l'extraction
+    ne donnent sa langue, et rien n'est deviné (il hérite de `<html lang>`,
+    la langue de l'interface). « Texte source » retire l'attribut.
   - **Rien à traduire** (aucun texte de corps) : bouton désactivé, infobulle
     « Rien à traduire dans cet article. » ; au doigt, où une infobulle ne se
     voit pas, la même phrase est écrite sous les deux rangées désactivées de

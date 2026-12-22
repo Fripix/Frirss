@@ -1202,6 +1202,58 @@ describe('ReadingPane — traduction de l\'article', () => {
     expect(getByText('ai.translation.done')).toBeTruthy();
     expect(getByText('ai.translation.partial')).toBeTruthy();
   });
+  // Campagne 1.11.5-r3, idée I4 (WCAG 3.1.2) : le corps ne disait pas sa
+  // langue ; un lecteur d'écran lisait la traduction allemande avec la voix de
+  // l'interface. Seule la langue de la traduction est connue (liste fermée,
+  // étiquettes BCP 47) : celle de l'original ne l'est pas, rien n'est deviné.
+  describe('the language of the body (lang)', () => {
+    const body = (c: HTMLElement) => c.querySelector('.article-content[data-theme="reading-text"]') as HTMLElement;
+    const pickLang = (getByRole: (r: string, o?: object) => HTMLElement, code: string) => {
+      fireEvent.click(getByRole('button', { name: 'ai.translateArticleMenu' }));
+      fireEvent.click(within(getByRole('group', { name: 'ai.translateTo' })).getByRole('menuitemradio', { name: languageName(code as never, 'fr') }));
+    };
+    it('the translated body and title carry the language of the translation; the source gets none back', async () => {
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Titel a1', 'Wort Wort'], { lang: 'de' }));
+      const { getByRole, findByRole, container } = render(<ReadingPane />);
+      pickLang(getByRole, 'de');
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(body(container).getAttribute('lang')).toBe('de');
+      expect(getByRole('heading', { level: 1 }).getAttribute('lang')).toBe('de');
+      fireEvent.click(getByRole('button', { name: 'ai.showSource' }));
+      expect(body(container).hasAttribute('lang')).toBe(false);
+      expect(getByRole('heading', { level: 1 }).hasAttribute('lang')).toBe(false);
+    });
+    it('the original body says nothing it does not know (no lang)', () => {
+      const { container, getByRole } = render(<ReadingPane />);
+      expect(body(container).hasAttribute('lang')).toBe(false);
+      expect(getByRole('heading', { level: 1 }).hasAttribute('lang')).toBe(false);
+    });
+    it('a script subtag is kept as is (zh-Hant)', async () => {
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['標題', '文字'], { lang: 'zh-Hant' }));
+      const { getByRole, findByRole, container } = render(<ReadingPane />);
+      pickLang(getByRole, 'zh-Hant');
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(body(container).getAttribute('lang')).toBe('zh-Hant');
+    });
+    it('a partial translation (its tail left in the source language): the title only', async () => {
+      const a = { ...article('tq'), content: `<p>${'x'.repeat(200_001)}</p><p>End of the text here</p>` } as Article;
+      useFeedStore.setState({ selectedArticle: a, articles: [a] });
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Titel tq', 'Ende']));
+      const { getByRole, findByRole, getByText, container } = render(<ReadingPane />);
+      pickLang(getByRole, 'de');
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(getByText('ai.translation.partial')).toBeTruthy();
+      expect(body(container).hasAttribute('lang')).toBe(false);
+      expect(getByRole('heading', { level: 1 }).getAttribute('lang')).toBe('de');
+    });
+    it('already in that language (same): the source stays, without lang', async () => {
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated([], { same: true }));
+      const { getByRole, container, findByText } = render(<ReadingPane />);
+      pickLang(getByRole, 'de');
+      await findByText(/ai\.translation\.alreadyTarget/);
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
+  });
   it('a fallback keeps its banner', async () => {
     vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Title a1', 'word word'], { fellBackFrom: 'Claude' }));
     const { getByRole, findByRole, getByText } = render(<ReadingPane />);
