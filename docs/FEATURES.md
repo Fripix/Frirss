@@ -57,7 +57,7 @@ qu'un autre onglet avait ouvert depuis.
   En mode « SSO seul » (formulaire local masqué), cette zone d'erreur
   s'affiche au-dessus du bouton SSO, pour ce message comme pour l'échec d'un
   retour SSO (`Login.ssoOnly.test.tsx`) ; avant, elle restait muette.
-- **Compte désactivé : l'écran le dit** (1.11.5, `loginErrors.test.ts`) : le
+- **Compte désactivé : l'écran le dit** (1.12.0, `loginErrors.test.ts`) : le
   403 « Account disabled » de `POST /api/auth/login`, qui n'arrive qu'après le
   bon mot de passe (voir ci-dessous), affiche `login.errorDisabled` (« Ce
   compte est désactivé. Contactez l'administrateur. », dix langues) au lieu de
@@ -908,7 +908,7 @@ autre application. Issue #45.
   ouvert (ou si son identifiant est illisible). Seul autre paramètre gardé :
   l'accès de secours `local` (`/?article=<décimal>&local=1`, `/?local=1`), y
   compris à la déconnexion voulue ; sans lui, une instance en SSO seul ne
-  reproposait plus que le SSO à l'expiration de la session (1.11.5).
+  reproposait plus que le SSO à l'expiration de la session (1.12.0).
 - **Formes lues** : l'article en décimal, ou en forme longue Google Reader
   (contient un `/`, convertie). L'hexadécimal nu est refusé (on ne devine pas
   sa base), comme un `server` non numérique : message « Article introuvable ».
@@ -946,7 +946,7 @@ autre application. Issue #45.
   parcourent donc pas les articles : choix délibéré.
 - **Réécritures regroupées** (`lib/addressWrites.ts`) : Safari refuse plus de
   100 `replaceState` en 10 s et lève une `SecurityError` ; tenir ↓ dans des
-  articles lus faisait tomber l'app sur son écran d'erreur (1.11.5). Hors
+  articles lus faisait tomber l'app sur son écran d'erreur (1.12.0). Hors
   rafale, l'adresse change tout de suite (réserve de 8, une écriture rendue par
   400 ms) ; en rafale, une seule écriture 300 ms après le dernier changement,
   avec l'article ouvert à ce moment-là. Au pire 33 écritures en 10 s. Un refus
@@ -1087,7 +1087,7 @@ date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
   page suivante) avec leur état à jour ; un retenu sorti de la vue entre-temps
   est écarté : lu sous « Non lus », étoile retirée dans Favoris, étiquette ôtée
   dans « À lire plus tard » (relu par son identifiant, il revenait en
-  défilant, encore étoilé à l'écran, jusqu'à la 1.11.5). Une suite `pub1:` n'est jamais envoyée à FreshRSS :
+  défilant, encore étoilé à l'écran, jusqu'à la 1.12.0). Une suite `pub1:` n'est jamais envoyée à FreshRSS :
   arrivée dans une lecture ordinaire (critère ou ordre changé entre deux
   pages), elle vaut « pas de suite ».
 - **L'heure affichée suit la clé** : dans une liste triée, `published` d'une
@@ -1715,15 +1715,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     désormais **à chaque vue** (flux, filtre, recherche, tirage, ordre et tri :
     `listViewKey`, `src/lib/listScroll.ts`), dès qu'elle a du contenu ; une vue
     jamais visitée s'ouvre en haut. L'ordre et le tri en font partie depuis la
-    1.11.5 : passer à « Plus anciens d'abord » ou à la date de publication
+    1.12.0 : passer à « Plus anciens d'abord » ou à la date de publication
     ouvrait la nouvelle liste à la position de l'ancienne, ses premiers
     articles cachés au-dessus. Le serveur FreshRSS aussi : « Tous les flux »
     porte le même identifiant sur chaque serveur, et changer de serveur
-    ouvrait la liste à la position de l'autre (corrigé en 1.11.5, campagne r2,
+    ouvrait la liste à la position de l'autre (corrigé en 1.12.0, campagne r2,
     anomalie 9). Revenir sur un serveur rouvre sa vue à sa position : la vue
     qui repart vide en chargement se restaure encore à l'arrivée de sa liste
     (le changement de serveur la rendait d'abord sur la liste de l'ancien
-    serveur, puis la vidait, et elle rouvrait en haut ; corrigé en 1.11.5,
+    serveur, puis la vidait, et elle rouvrait en haut ; corrigé en 1.12.0,
     `ArticleList.serverSwitch.test.tsx`). La liste de l'ancien serveur, encore
     affichée sous la vue du nouveau, n'est ni restaurée ni relevée : une image
     entre la bascule et le rechargement (lien d'article d'un autre serveur,
@@ -1736,12 +1736,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     l'autre ordre ou tri, retour sur une vue), tant que le lecteur n'a pas
     défilé entre-temps. En Non lus, la liste relue n'a plus
     les lignes lues du haut, et la position en pixels cachait au-dessus les
-    non-lus qu'on avait sous les yeux (corrigé en 1.11.5, campagne r2,
+    non-lus qu'on avait sous les yeux (corrigé en 1.12.0, campagne r2,
     anomalie 8). Absent de la liste relue, l'article cède la place aux pixels.
     Tout en haut, rien n'est retenu : une vue laissée en haut rouvre en haut et
     montre les articles arrivés entre-temps, comme au retour d'onglet (la fin
     de chaque relecture relève la vue, et l'ancien premier article était remis
-    à sa place au-dessus des nouveautés, sans bandeau ; corrigé en 1.11.5,
+    à sa place au-dessus des nouveautés, sans bandeau ; corrigé en 1.12.0,
     campagne r3, anomalie 4).
     Ce saut n'est pas un défilement pour « Marquer lu au défilement ». Tant que la vue
     affichée n'est pas restaurée, le défilement n'écrit rien dans
@@ -1790,7 +1790,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     fois, juste après la position rendue de sa vue, et seulement dans cette
     vue. Absent de la liste reçue (plus loin, ou lu sous « Non lus »), il n'est
     pas cherché plus tard : la page suivante qui le monte ne fait rien sauter
-    (1.11.5). La ligne se mesure posée, sans les 4 px de son animation
+    (1.12.0). La ligne se mesure posée, sans les 4 px de son animation
     d'entrée (`settledBox`). Amenée pendant une relecture, elle est gardée à sa
     place quand la liste à jour remplace la copie du serveur avec des
     nouveautés en haut (`pendingAnchorRef`, à la place de l'article du haut) :
@@ -3032,7 +3032,7 @@ mieux qu'avant mais encore trop discrète).
     sa lecture. Le relevé des compteurs traînant derrière le serveur, un article
     compté pendant la lecture peut déjà être dans la page : dans ce cas
     seulement, FreshRSS est interrogé sur ce qui suit la queue
-    (`viewHasBeyond`), et rien ne suit, le bandeau s'éteint aussi. Avant la 1.11.5, il restait au-dessus d'articles déjà à
+    (`viewHasBeyond`), et rien ne suit, le bandeau s'éteint aussi. Avant la 1.12.0, il restait au-dessus d'articles déjà à
     l'écran, et son clic ne faisait que le fermer.
   - ⚠️ La descente est **d'un bond, jamais animée**, et oublie les lignes
     « vues » (`seenRef`) : sinon « Marquer lu au défilement » marquerait des
@@ -3172,7 +3172,7 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   changent alors de place sans que personne ait défilé, et rien ne doit être
   marqué. Les lignes montées ensuite (page suivante, tranche agrandie) sont
   observées à leur arrivée, les lignes retirées cessent de l'être
-  (`MutationObserver`). ⚠️ Corrigé en 1.11.5 (campagne, anomalies 3 et 4) :
+  (`MutationObserver`). ⚠️ Corrigé en 1.12.0 (campagne, anomalies 3 et 4) :
   l'observateur n'était relancé que si le **nombre** de lignes changeait. Une
   vue de même taille (50 → 50, 7 → 7) ou un changement d'ordre le laissait
   branché sur les lignes démontées, et plus rien n'était marqué ; passer en
@@ -3180,7 +3180,7 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   un rectangle nul, pris pour « sortie par le haut ». `leftThroughTop()` ne
   tient pour dépassée qu'une ligne encore dans la liste, avec une taille (une
   liste cachée n'a rien de dépassé).
-- **Seul le défilement fait dépasser une ligne** (relecture 1.11.5) : `seen`
+- **Seul le défilement fait dépasser une ligne** (relecture 1.12.0) : `seen`
   garde, pour chaque ligne, le défilement de la liste et la distance de son
   bas au haut de la liste au moment où elle était à l'écran (`seenAt`). Une
   ligne sortie par le haut n'est marquée que si la liste a défilé vers le bas
@@ -3194,7 +3194,7 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   fait passer au-dessus (`seenAfterMove`). Une seule exception : quand c'est
   une ligne qui a changé de hauteur, celle qu'on finissait de dépasser (on a
   défilé depuis qu'elle est vue, il en restait au plus la moitié à l'écran)
-  compte comme dépassée. ⚠️ Corrigé en 1.11.5 (campagne r2, anomalie 1) : en
+  compte comme dépassée. ⚠️ Corrigé en 1.12.0 (campagne r2, anomalie 1) : en
   densité Aperçu, une ligne marquée passe de gras à normal et un titre long
   perd une ligne ; tout ce qui est dessous remontait sans que les repères
   suivent (seuls l'ajout ou le retrait de lignes et la taille de la liste
@@ -3894,7 +3894,7 @@ démentait) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
   l'habillage** : la BD de xkcd revient en tête, avec sa bulle (`title`). La
   page de xkcd n'a ni `<article>` ni `<main>`, Readability y lisait
   l'habillage (bandeau « Selected Comics », pied), qui ouvre sur une image,
-  et l'article complet perdait la BD (1.11.5, #5). Les deux conditions sont
+  et l'article complet perdait la BD (1.12.0, #5). Les deux conditions sont
   requises : le flux n'a aucun texte visible (le 💾 d'une pièce jointe mis à
   part) et son image n'est ni un pixel, ni une icône par son nom, ni déclarée
   sous 100 px, ni l'image d'une pièce jointe de FreshRSS (`.enclosure`) ; et
@@ -6965,7 +6965,7 @@ serveur de développement en 1.4.4.)*
   qui **écrit sa propre adresse** (même hôte : `https://www.docker.com/
   partners/register/`, `example.org/guide`) compte comme du texte : « Not
   yet a partner? Start at <adresse>. », paragraphe d'un billet de Docker,
-  restait hors de l'article (1.11.5, #6). Le `href` se lit contre
+  restait hors de l'article (1.12.0, #6). Le `href` se lit contre
   l'adresse de la page (relatif, sans protocole), sur le serveur comme dans
   le repli. Une adresse écrite qui mène à un autre hôte (lien raccourci)
   reste un lien. Une **carte de lien de Ghost** (`figure.kg-bookmark-card`,
@@ -7167,7 +7167,7 @@ serveur de développement en 1.4.4.)*
     billet de Gemini Omni étaient perdues. Un `<lite-youtube videoid="…">`
     (Simon Willison) reçoit l'`<iframe>` YouTube de sa vidéo (onze
     caractères, sinon rien), que le volet montre en façade ; un lecteur déjà
-    lancé (son `<iframe>` dedans) n'en reçoit pas un second (1.11.5, #17). ⚠️ L'en-tête d'un panneau de
+    lancé (son `<iframe>` dedans) n'en reçoit pas un second (1.12.0, #17). ⚠️ L'en-tête d'un panneau de
     carrousel (`accordion-header`, la légende d'une vidéo du carrousel) reste
     dans son attribut : non rendu. ⚠️ Limites connues (relecture, RM-08 et
     RM-09, laissées en idées) : une question de FAQ dont la réponse n'est
@@ -7689,7 +7689,7 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   `src/lib/removedFeedContinuation.ts`) : elle désigne le dernier article
   envoyé, et FreshRSS jette toujours le premier article de la page suivante.
   Si cet article était au flux retiré, « Charger la suite » sautait le premier
-  non-lu jamais montré (corrigé en 1.11.5, campagne r2, anomalie 16). La
+  non-lu jamais montré (corrigé en 1.12.0, campagne r2, anomalie 16). La
   borne passe au dernier article resté encore dans la vue (non lu sous Non
   lus) ; sans lui, la vue se relit depuis le début. ⚠️ **Limite connue** : les
   suites composées (tri par publication, vue des étiquettes) ne sont pas
@@ -7931,7 +7931,7 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   aboutisse (`specialUnreadKnown`) ; une relance ne part que pour la session et
   le serveur du relevé écarté. Sans cela,
   un lien `/?article=` vers un article non lu (ouvert et marqué lu au démarrage)
-  laissait « À lire plus tard » à 0 jusqu'au relevé suivant (1.11.5).
+  laissait « À lire plus tard » à 0 jusqu'au relevé suivant (1.12.0).
 - **Tests** : `src/lib/specialUnread.test.ts`, `src/lib/turnOnDetector.test.ts`,
   `src/stores/feedStore.specialUnread.test.ts`, `src/stores/feedStore.specialUnreadFirst.test.ts`,
   `src/components/Sidebar/FilterItem.badges.test.tsx`,
@@ -10101,7 +10101,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   montée d'`EXTRACT_VERSION` (1.9.0) fait réextraire tout ce qui avait été
   gardé par l'algorithme précédent, des deux côtés.
 - **Page de plus de 2 Mo : les scripts sont retirés, le plafond porte sur le
-  reste** (issue #43, 1.11.5 ; `server/stripScripts.ts`, appelé par
+  reste** (issue #43, 1.12.0 ; `server/stripScripts.ts`, appelé par
   `readBoundedText`). Des articles ordinaires (iamexpat.ch) pesaient 2,1 à
   2,3 Mo dont ~96 % de scripts : tous en 413. Une page sous 2 Mo
   (`MAX_HTML_BYTES`) passe telle quelle. Au-delà, la suite est triée au fil du
