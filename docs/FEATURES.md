@@ -4567,8 +4567,17 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   son titre de la même façon, **en un seul bloc** (`Title: …` puis le texte :
   nettoyés à part, `Breaking </` + `article>…` formaient `</\n\narticle>` à la
   jointure ; un flux peut cacher `&lt;style&gt;…`, décodé avant d'arriver là), et la consigne dit que tout ce qui ressemble à un bloc
-  de style dans l'article est du texte d'article. Sans consigne, le message part comme
-  avant, à l'octet près. Le texte d'une consigne **n'est pas un secret** : un
+  de style dans l'article est du texte d'article. **Sans consigne**, seules
+  les balises `<article>` sont retirées (1.12.0, même passage linéaire, sur
+  le même bloc titre + texte) : toutes leurs graphies, `</ARTICLE >`,
+  `</ article>`, `<article id=…>`, et une balise laissée ouverte voit son `<`
+  devenir `‹`. Avant, seules `<article>` et `</article>` exactes partaient :
+  un flux pouvait écrire une fausse fin d'article (`&lt;/ARTICLE &gt;` puis
+  des « nouvelles instructions »). Un `<style>` reste (tutoriel CSS) : sans
+  consigne, le modèle ne connaît aucun bloc de style. Un article ordinaire
+  part toujours **à l'octet près** comme avant, et la clé de cache (empreinte
+  du titre et du texte bruts) ne bouge pas : personne ne repaie un résumé.
+  Le texte d'une consigne **n'est pas un secret** : un
   utilisateur peut soumettre un « article » qui amène le modèle à le citer ;
   n'y mettre ni clé ni information privée. Avec une consigne, **elle décide de tout** : le `ratio`
   envoyé par le client est ignoré. Rangement : une seule ligne de `settings`

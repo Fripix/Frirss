@@ -40,6 +40,8 @@ export const DEFAULT_SUMMARY_STYLE = [
 
 const SPACE = /\s/;
 const FENCE_NAME = /^(?:style|article)\b/i;
+/** Sans consigne, seule la clôture de l'article compte : un `<style>` de tutoriel CSS reste. */
+const ARTICLE_NAME = /^article\b/i;
 /** Ce que devient le `<` d'une balise de clôture laissée ouverte : lisible, mais plus une balise. */
 const DEFUSED_LT = '\u2039';
 
@@ -50,14 +52,14 @@ const DEFUSED_LT = '\u2039';
  * suite d'espaces, n²/2 découpages par `<` — un article fait de `<` et de
  * 100 000 espaces insécables gelait le serveur plusieurs secondes.
  */
-function fenceHeadAt(chars: string[], at: number): boolean {
+function fenceHeadAt(chars: string[], at: number, name: RegExp): boolean {
   let i = at + 1;
   while (i < chars.length && SPACE.test(chars[i])) i++;
   if (chars[i] === '/') {
     i++;
     while (i < chars.length && SPACE.test(chars[i])) i++;
   }
-  return FENCE_NAME.test(chars.slice(i, i + 8).join(''));
+  return name.test(chars.slice(i, i + 8).join(''));
 }
 
 /**
@@ -79,7 +81,7 @@ function fenceHeadAt(chars: string[], at: number): boolean {
  * Aucun début de balise de clôture ne reste : un `>` gardé n'a fermé aucune
  * balise de clôture, et le texte qui le précède ne change plus.
  */
-function stripFenceTags(raw: string): string {
+function stripFenceTags(raw: string, name: RegExp = FENCE_NAME): string {
   const out: string[] = [];
   const open: number[] = []; // les `<` encore ouverts depuis le dernier `>` gardé
   for (let k = 0; k < raw.length; k++) {
@@ -87,14 +89,14 @@ function stripFenceTags(raw: string): string {
     if (c === '<') {
       open.push(out.length);
       out.push(c);
-    } else if (c === '>' && open.length > 0 && fenceHeadAt(out, open[open.length - 1])) {
+    } else if (c === '>' && open.length > 0 && fenceHeadAt(out, open[open.length - 1], name)) {
       out.length = open.pop()!;
     } else {
       out.push(c);
       if (c === '>') open.length = 0;
     }
   }
-  for (let i = 0; i < out.length; i++) if (out[i] === '<' && fenceHeadAt(out, i)) out[i] = DEFUSED_LT;
+  for (let i = 0; i < out.length; i++) if (out[i] === '<' && fenceHeadAt(out, i, name)) out[i] = DEFUSED_LT;
   return out.join('');
 }
 
@@ -135,18 +137,20 @@ export function summaryUserMessage(title: string, text: string, styled = false):
   // The fence must not be closable (or reopenable) from inside the article.
   // With an administrator-written style (`styled`), the system prompt also
   // names a <style> block: an article must not be able to carry one (a feed
-  // item can hide `&lt;style&gt;…`, decoded before it gets here). The default
-  // path keeps its original cleaning, byte for byte.
-  // With a style, title and text are cleaned as ONE block: cleaned apart, then
-  // joined, `Breaking </` + `article>…` made `</\n\narticle>`.
-  const clean = (v: string) => v.replace(/<\/?article>/gi, '');
+  // item can hide `&lt;style&gt;…`, decoded before it gets here). Without a
+  // style, only the article tags go, in every spelling (`</ARTICLE >`,
+  // `</ article>`, left open): an ordinary article still leaves byte for byte
+  // as before, `<style>` of a CSS tutorial included, and the cache key (a
+  // hash of the raw title and text) does not move.
+  // Title and text are cleaned as ONE block: cleaned apart, then joined,
+  // `Breaking </` + `article>…` made `</\n\narticle>`.
   // With a style, the closing sentence recalls it and the lang line: a small
   // local model otherwise kept the article's language and dropped the line
   // (qwen2.5:7b, 2026-12-14). The default sentence stays as it was.
   const ask = styled
     ? 'Summarise the article above, in the language and form the style asks for. Begin with the lang line.'
     : 'Summarise the article above.';
-  const block = styled ? stripFenceTags(`Title: ${title}\n\n${text}`) : `Title: ${clean(title)}\n\n${clean(text)}`;
+  const block = stripFenceTags(`Title: ${title}\n\n${text}`, styled ? FENCE_NAME : ARTICLE_NAME);
   return `<article>\n${block}\n</article>\n\n${ask}`;
 }
 
