@@ -51,7 +51,18 @@ vi.mock('../../lib/viewTransition', async (importOriginal) => {
   return { ...real, canMorph: vi.fn(() => false) };
 });
 
+vi.mock('../../utils/dates', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../utils/dates')>();
+  return { ...real, groupByDate: vi.fn(real.groupByDate) };
+});
+vi.mock('../../lib/orphanSeparators', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/orphanSeparators')>();
+  return { ...real, markOrphanSeparators: vi.fn(real.markOrphanSeparators) };
+});
+
 import ArticleList from './ArticleList';
+import { groupByDate } from '../../utils/dates';
+import { markOrphanSeparators } from '../../lib/orphanSeparators';
 import { useFeedStore, READ_LATER_LABEL } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { canMorph } from '../../lib/viewTransition';
@@ -321,5 +332,50 @@ describe('les gestes d’une ligne lisent l’état du moment', () => {
       await settle();
       expect(article(2).labels).not.toContain(READ_LATER_LABEL);
     });
+  });
+});
+
+describe('ce qu’un marquage ne refait plus (MIN-5)', () => {
+  it('les bandes de dates ne sont pas regroupées : mêmes jours, mêmes comptes', async () => {
+    const c = show('preview');
+    const bands = () => [...c.container.querySelectorAll('.date-separator')].map((b) => b.textContent);
+    const before = bands();
+    vi.mocked(groupByDate).mockClear();
+    await act(async () => { await useFeedStore.getState().toggleRead(article(4), { implicit: true }); });
+    await settle();
+    expect(vi.mocked(groupByDate)).not.toHaveBeenCalled();
+    expect(bands()).toEqual(before);
+    expect(rowEl(c, 4).hasAttribute('data-unread')).toBe(false);
+  });
+
+  it('une ligne retirée (✓ sous Non lus) : les bandes sont regroupées', async () => {
+    const c = show('preview', { filter: 'unread' });
+    vi.mocked(groupByDate).mockClear();
+    await act(async () => { fireEvent.click(inRow(c, 4, 'articleRow.markRead')); });
+    await settle();
+    expect(rowEl(c, 4)).toBeNull();
+    expect(vi.mocked(groupByDate)).toHaveBeenCalled();
+  });
+
+  it('minuit passé : les bandes sont regroupées au rendu suivant', () => {
+    show('preview');
+    vi.mocked(groupByDate).mockClear();
+    vi.setSystemTime(NOW + 86_400_000);
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 3 } } as never); });
+    expect(vi.mocked(groupByDate)).toHaveBeenCalled();
+  });
+
+  it('la barre de la liste ne se remesure que si le compte change de nombre de chiffres', () => {
+    useUiStore.setState({ topbarVisible: true } as never);
+    show('preview');
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 11 } } as never); });
+    vi.mocked(markOrphanSeparators).mockClear();
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 10 } } as never); });
+    expect(vi.mocked(markOrphanSeparators)).not.toHaveBeenCalled();
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 9 } } as never); });
+    expect(vi.mocked(markOrphanSeparators)).toHaveBeenCalled();
+    vi.mocked(markOrphanSeparators).mockClear();
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 0 } } as never); });
+    expect(vi.mocked(markOrphanSeparators)).toHaveBeenCalled();
   });
 });

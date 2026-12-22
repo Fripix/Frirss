@@ -1841,6 +1841,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     recherche, et la minute (l'heure relative suit au rendu suivant de la
     liste). Ses gestes sont les mêmes d'un rendu à l'autre et lisent au moment
     de l'appel la vue (menu) et la disposition (morphing du titre).
+    Un marquage ne regroupe plus les bandes de dates (`src/lib/dateGroupsReuse.ts` :
+    regroupées seulement si l'ordre, les dates de publication, le jour ou la
+    langue changent ; `groupByDate` faisait 67 ms sur 88 ms de JavaScript par
+    marquage) et ne remesure plus la barre de la liste (`useToolbarFold`) que si
+    le compte des non-lus change de nombre de chiffres : chaque mesure forçait
+    une mise en page des mille lignes (120 ms dans WebKit).
 - **Une réponse qui n'est pas du JSON est une panne** (1.8.0, `expectJson`,
   `src/api/feeds.ts`) : un proxy d'authentification ou une page de maintenance
   répond 200 en HTML, et `data.items || []` en faisait une liste vide, sans

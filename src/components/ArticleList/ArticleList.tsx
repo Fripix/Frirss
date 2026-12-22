@@ -59,6 +59,7 @@ import { canMorph, withMorph } from '../../lib/viewTransition';
 import { noFocusOnPointer } from '../../lib/pointerFocus';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
 import { staggerIndexes, rememberStagger, entranceShift } from '../../lib/rowStagger';
+import { groupByDateReusing, type DateGrouping } from '../../lib/dateGroupsReuse';
 import type { Article, Filter } from '../../types';
 import { gridCardStyle, gridClassName } from '../../lib/gridCards';
 
@@ -1316,7 +1317,15 @@ export default function ArticleList() {
 
   // Dans un tirage, les dates se suivent au hasard : une seule suite, sans bande,
   // sinon « Aujourd'hui » et « Hier » alterneraient à chaque ligne.
-  const groups = randomView ? [{ key: 'random', label: '', articles: shownArticles }] : groupByDate(shownArticles);
+  // Les bandes ne se regroupent que si l'ordre, les dates, le jour ou la langue
+  // ont changé : un marquage les reprend telles quelles (`dateGroupsReuse.ts`).
+  const datesDay = `${dateLocale()}|${new Date().toDateString()}`;
+  const shownDatesRef = useRef<DateGrouping | null>(null);
+  const shownGroups = useMemo(() => {
+    shownDatesRef.current = groupByDateReusing(shownArticles, datesDay, shownDatesRef.current, groupByDate);
+    return shownDatesRef.current.groups;
+  }, [shownArticles, datesDay]);
+  const groups = randomView ? [{ key: 'random', label: '', articles: shownArticles }] : shownGroups;
   const canMarkAll = canMarkAllRead(filter) && !randomView;
   // Le drapeau du store est déjà faux pendant une recherche ou un tirage ; on le
   // recoupe ici pour que la ligne ne dépende que de ce qui est à l'écran.
@@ -1406,12 +1415,16 @@ export default function ArticleList() {
   // Le titre et le compte de non-lus aussi : un autre titre déplace le passage
   // à la ligne sans changer la taille de la barre, et les traits orphelins
   // restaient marqués selon l'ancien (relecture 1.9.0).
-  useToolbarFold(actionRowRef, [t('articleList.search'), t('articleList.random'), !!randomButton, canMarkAll, is2Panel, layout, shown, randomView, heading, headerUnread, !!searchQuery]);
+  // Le compte des non-lus, en chiffres tabulaires : seule sa LONGUEUR change la
+  // place qu'il prend. Remesurer la barre à chaque marquage forçait deux mises
+  // en page de toute la liste (120 ms chacune dans WebKit, mille lignes ; MIN-5).
+  useToolbarFold(actionRowRef, [t('articleList.search'), t('articleList.random'), !!randomButton, canMarkAll, is2Panel, layout, shown, randomView, heading, headerUnread ? String(headerUnread).length : 0, !!searchQuery]);
   // Une bande dit combien d'articles porte sa date, pas combien sont montés.
-  const groupTotals = useMemo(
-    () => new Map(groupByDate(articles).map((g) => [g.key, g.articles.length])),
-    [articles],
-  );
+  const allDatesRef = useRef<DateGrouping | null>(null);
+  const groupTotals = useMemo(() => {
+    allDatesRef.current = groupByDateReusing(articles, datesDay, allDatesRef.current, groupByDate);
+    return new Map(allDatesRef.current.groups.map((g) => [g.key, g.articles.length]));
+  }, [articles, datesDay]);
 
   // Une liste vide ne veut dire « il n'y a plus rien » que si le flux est
   // épuisé. Vidée alors que `continuation` promet une page suivante, elle
