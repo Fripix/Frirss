@@ -2953,6 +2953,18 @@ flux**.
   d'abord été un drapeau unique ; `6c19c36` (2026-07-31) l'a rendu par flux,
   parce qu'activer le filtre sur un flux l'activait partout. La discussion #13 a
   demandé l'inverse : les deux besoins existent, d'où la portée.
+- **Par serveur** (1.12.0) : le choix d'un flux, d'une catégorie ou d'une
+  étiquette se range sous `<serveur>|<vue>` (`unreadChoiceKey`,
+  `src/lib/unreadScope.ts`) : FreshRSS numérote les flux par serveur, et
+  `feed/1` filtré sur un serveur ouvrait filtré le `feed/1` d'un autre.
+  L'accueil (clé `''`) garde un choix commun à tous les serveurs
+  (décision N6). Les choix rangés sans serveur par les versions précédentes
+  restent lus, sur tous les serveurs, tant que la vue n'a pas de choix propre au
+  serveur actif : à un seul serveur, rien ne change. Ils ne sont ni déplacés ni
+  effacés (même raison que pour `feedSettings`, voir « Ordre des articles ») ;
+  l'entrée rangée passe devant. Un appareil encore sur une version antérieure ne
+  voit que les entrées sans serveur, et une valeur qu'il pose ensuite ne se voit
+  pas, sur un nouvel appareil, pour un flux qui a déjà son choix rangé.
 - **Tous les flux** : un seul état, `unreadOnlyAll`, pour toutes les vues ; la
   table par flux est ignorée. Le bouton de l'état vide « Tout est lu » désactive
   alors le filtre partout.

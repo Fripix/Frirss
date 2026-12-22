@@ -58,6 +58,7 @@ import * as api from '../api/feeds';
 import * as offline from '../lib/offlineStore';
 import * as backendApi from '../api/backend';
 import { POLL_INTERVAL_MS } from '../lib/refreshPolling';
+import { unreadChoiceKey } from '../lib/unreadScope';
 
 const READING_LIST = 'user/-/state/com.google/reading-list';
 const baseArticle = { id: 'a1', read: false, sourceId: 'feed/1' } as Article;
@@ -169,15 +170,110 @@ describe('feedStore — per-feed unread default filter', () => {
 
   it('setUnreadFilter stores the preference for the current feed only', () => {
     useFeedStore.setState({ selectedFeed: feedA as never });
+    // Rangé sous le serveur actif depuis la 1.12 : `unreadChoiceKey`.
+    const key = (id: string) => unreadChoiceKey(id, useAuthStore.getState().activeServerId);
     useFeedStore.getState().setUnreadFilter(true);
-    expect(useUiStore.getState().unreadOnlyByFeed['feed/A']).toBe(true);
+    expect(useUiStore.getState().unreadOnlyByFeed[key('feed/A')]).toBe(true);
     expect(useFeedStore.getState().filter).toBe('unread');
 
     // Switch to feed B and turn it off there — feed A keeps its preference.
     useFeedStore.setState({ selectedFeed: feedB as never });
     useFeedStore.getState().setUnreadFilter(false);
-    expect(useUiStore.getState().unreadOnlyByFeed['feed/B']).toBe(false);
-    expect(useUiStore.getState().unreadOnlyByFeed['feed/A']).toBe(true);
+    expect(useUiStore.getState().unreadOnlyByFeed[key('feed/B')]).toBe(false);
+    expect(useUiStore.getState().unreadOnlyByFeed[key('feed/A')]).toBe(true);
+  });
+});
+
+// FreshRSS numérote les flux par serveur ; `feed/1` du serveur 1
+// n'est pas `feed/1` du serveur 2.
+describe('feedStore — filtre Non lus retenu par flux ET par serveur', () => {
+  type FeedArg = Parameters<ReturnType<typeof useFeedStore.getState>['selectView']>[0];
+  const feed1 = { id: 'feed/1', title: 'Banc Tech' } as unknown as FeedArg;
+  const label = { id: 'user/-/label/Tech', title: 'Tech' } as unknown as FeedArg;
+  const original = useAuthStore.getState().activeServerId;
+
+  beforeEach(() => {
+    localStorage.clear();
+    useFeedStore.setState({ loadArticles: vi.fn() as never, selectedFeed: null });
+    useUiStore.setState({ unreadOnlyScope: 'feed', unreadOnlyAll: false, unreadOnlyByFeed: {} });
+    useAuthStore.setState({ activeServerId: '1' });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({ activeServerId: original });
+    useUiStore.setState({ unreadOnlyScope: 'feed', unreadOnlyAll: false, unreadOnlyByFeed: {} });
+  });
+
+  it('Unread turned on for feed/1 on server 1 does not open feed/1 of server 2 filtered', () => {
+    useFeedStore.setState({ selectedFeed: feed1 as never });
+    useFeedStore.getState().setUnreadFilter(true);
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('all');
+    // De retour sur le serveur 1, le flux garde son choix.
+    useAuthStore.setState({ activeServerId: '1' });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('unread');
+  });
+
+  it('a label of the same name on two servers keeps one choice per server', () => {
+    useFeedStore.setState({ selectedFeed: label as never });
+    useFeedStore.getState().setUnreadFilter(true);
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(label);
+    expect(useFeedStore.getState().filter).toBe('all');
+  });
+
+  it('a choice stored by an earlier version (no server) still opens the feed filtered', () => {
+    useUiStore.setState({ unreadOnlyByFeed: { 'feed/1': true } });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('unread');
+    // L'éteindre ici ne touche que ce serveur, et laisse l'ancienne entrée en place.
+    useFeedStore.setState({ selectedFeed: feed1 as never });
+    useFeedStore.getState().setUnreadFilter(false);
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('all');
+    expect(useUiStore.getState().unreadOnlyByFeed['feed/1']).toBe(true);
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('unread');
+  });
+
+  it('the home view keeps one choice for every server', () => {
+    useFeedStore.setState({ selectedFeed: null });
+    useFeedStore.getState().setUnreadFilter(true);
+    expect(useUiStore.getState().unreadOnlyByFeed['']).toBe(true);
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(null);
+    expect(useFeedStore.getState().filter).toBe('unread');
+  });
+
+  it('all feeds scope: unchanged, one state for every view on every server', () => {
+    useUiStore.setState({ unreadOnlyScope: 'all', unreadOnlyAll: false });
+    useFeedStore.setState({ selectedFeed: feed1 as never });
+    useFeedStore.getState().setUnreadFilter(true);
+    expect(useUiStore.getState().unreadOnlyAll).toBe(true);
+    expect(useUiStore.getState().unreadOnlyByFeed).toEqual({});
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('unread');
+  });
+
+  it('switching to all feeds takes the choice the view shows on the active server', () => {
+    useFeedStore.setState({ selectedFeed: feed1 as never });
+    useFeedStore.getState().setUnreadFilter(true);
+    useAuthStore.setState({ activeServerId: '2' });
+    useUiStore.getState().setUnreadOnlyScope('all', 'feed/1');
+    expect(useUiStore.getState().unreadOnlyAll).toBe(false);
+  });
+
+  it('a table synced from another device keeps both kinds of keys and reads the server one first', () => {
+    useUiStore.getState().applyServerPrefs({ unreadOnlyByFeed: { 'feed/1': false, '1|feed/1': true } });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('unread');
+    useAuthStore.setState({ activeServerId: '2' });
+    useFeedStore.getState().selectView(feed1);
+    expect(useFeedStore.getState().filter).toBe('all');
   });
 });
 

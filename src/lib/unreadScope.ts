@@ -10,7 +10,10 @@
  * rend exactement l'ancienne expression `unreadOnlyByFeed[clé] ? … : …`.
  * Spec : docs/superpowers/specs/2026-09-10-unread-filter-scope-design.md
  */
+import { serverViewKey } from './feedOverride';
+
 export type UnreadScope = 'feed' | 'all';
+type ServerId = string | number | null | undefined;
 
 export interface UnreadPrefs {
   scope: UnreadScope;
@@ -23,10 +26,28 @@ export function normalizeUnreadScope(v: unknown): UnreadScope {
   return v === 'all' ? 'all' : 'feed';
 }
 
-/** Vrai si la vue de clé `key` s'ouvre filtrée sur les non-lus. */
-export function unreadOnlyFor(key: string, prefs: UnreadPrefs): boolean {
+/**
+ * Clé sous laquelle une vue range son choix dans `byFeed` : `<serveur>|<vue>`,
+ * parce que FreshRSS numérote les flux par serveur (`feed/1` du serveur 1 n'est
+ * pas `feed/1` du serveur 2). L'accueil (`''`) garde un choix commun à tous les
+ * serveurs ; sans serveur actif, la clé reste l'identifiant nu, comme avant.
+ */
+export function unreadChoiceKey(key: string, serverId: ServerId): string {
+  return key === '' || serverId === null || serverId === undefined || serverId === ''
+    ? key
+    : serverViewKey(serverId, key);
+}
+
+/**
+ * Vrai si la vue de clé `key` s'ouvre filtrée sur les non-lus, sur le serveur
+ * `serverId`. Un choix rangé sans serveur (versions d'avant la 1.12) reste lu
+ * sur tous les serveurs tant que la vue n'a pas de choix propre au serveur.
+ */
+export function unreadOnlyFor(key: string, prefs: UnreadPrefs, serverId?: ServerId): boolean {
   if (prefs.scope === 'all') return prefs.all;
-  const own = prefs.byFeed[key];
+  const scoped = unreadChoiceKey(key, serverId);
+  let own = prefs.byFeed[scoped];
+  if ((own === undefined || own === null) && scoped !== key) own = prefs.byFeed[key];
   return own === undefined || own === null ? prefs.all : !!own;
 }
 
@@ -40,10 +61,10 @@ export function unreadOnlyFor(key: string, prefs: UnreadPrefs): boolean {
  *   propriétaire, 2026-09-10).
  * Même portée : renvoie l'objet reçu, inchangé.
  */
-export function switchUnreadScope(prefs: UnreadPrefs, to: UnreadScope, currentKey: string): UnreadPrefs {
+export function switchUnreadScope(prefs: UnreadPrefs, to: UnreadScope, currentKey: string, serverId?: ServerId): UnreadPrefs {
   if (prefs.scope === to) return prefs;
   if (to === 'all') {
-    return { scope: 'all', all: unreadOnlyFor(currentKey, prefs), byFeed: prefs.byFeed };
+    return { scope: 'all', all: unreadOnlyFor(currentKey, prefs, serverId), byFeed: prefs.byFeed };
   }
   return { scope: 'feed', all: prefs.all, byFeed: {} };
 }

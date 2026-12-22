@@ -14,7 +14,7 @@ import {
   type ToolbarToggleId, type ToolbarVisibility, type ToolbarZone,
 } from '../lib/toolbarItems';
 import { isAiLanguage, type AiLanguage } from '../lib/aiLanguages';
-import { normalizeUnreadScope, switchUnreadScope, unreadOnlyFor, type UnreadScope } from '../lib/unreadScope';
+import { normalizeUnreadScope, switchUnreadScope, unreadChoiceKey, unreadOnlyFor, type UnreadScope } from '../lib/unreadScope';
 import { clampReadingBody, MOBILE_READING_DEFAULT } from '../lib/readingFontSize';
 import { GRID_CARD_WIDTH_DEFAULT, normalizeGridCardFill, normalizeGridCardWidth, normalizeGridImageRatio, type GridImageRatio } from '../lib/gridCards';
 import { LIST_THUMB_WIDTH_DEFAULT, normalizeListThumbWidth } from '../lib/listThumbnail';
@@ -426,9 +426,12 @@ export interface UiState {
   toggleLabelGroup: (name: string) => void;
   collapsedCategories: Record<string, boolean>;
   toggleCategoryCollapsed: (catId: string) => void;
-  // "Unread only" filter preference, kept independently per feed/label
-  // (keyed by feed id; '' = the "all feeds" landing view). Synced per-user.
+  // "Unread only" filter preference, kept independently per feed/label and
+  // per server (`<serveur>|<vue>`, `unreadChoiceKey`; '' = the "all feeds"
+  // landing view, shared by every server). Bare keys come from earlier
+  // versions and stay read until the view is touched. Synced per-user.
   unreadOnlyByFeed: Record<string, boolean>;
+  /** Range le choix de la vue `feedKey` sous le serveur actif. */
   setFeedUnreadOnly: (feedKey: string, on: boolean) => void;
   // Portée du filtre « Non lus » : 'feed' = chaque vue retient son choix
   // (unreadOnlyByFeed), 'all' = un seul état pour toutes (unreadOnlyAll).
@@ -1045,11 +1048,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
     });
   },
 
-  // Per-feed "unread only" preference: { [feedId]: true }
+  // Per-feed "unread only" preference: { ['<serveur>|<flux>']: true }
   unreadOnlyByFeed: loadJson('frirss_unreadOnlyByFeed', {} as Record<string, boolean>),
   setFeedUnreadOnly: (feedKey, on) => {
+    const key = unreadChoiceKey(feedKey, useAuthStore.getState().activeServerId);
     set((state) => {
-      const next = { ...state.unreadOnlyByFeed, [feedKey]: on };
+      const next = { ...state.unreadOnlyByFeed, [key]: on };
       writeLocal('frirss_unreadOnlyByFeed', JSON.stringify(next));
       return { unreadOnlyByFeed: next };
     });
@@ -1068,6 +1072,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
         { scope: state.unreadOnlyScope, all: state.unreadOnlyAll, byFeed: state.unreadOnlyByFeed },
         scope,
         currentKey,
+        useAuthStore.getState().activeServerId,
       );
       if (next.scope === state.unreadOnlyScope) return {};
       writeLocal('frirss_unreadOnlyScope', JSON.stringify(next.scope));
@@ -1474,7 +1479,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
  */
 export function isUnreadOnly(key: string): boolean {
   const s = useUiStore.getState();
-  return unreadOnlyFor(key, { scope: s.unreadOnlyScope, all: s.unreadOnlyAll, byFeed: s.unreadOnlyByFeed });
+  return unreadOnlyFor(key, { scope: s.unreadOnlyScope, all: s.unreadOnlyAll, byFeed: s.unreadOnlyByFeed }, useAuthStore.getState().activeServerId);
 }
 
 // Keys synced to the server (logical prefs — NOT geometric: panel widths,
