@@ -93,6 +93,30 @@ describe('ArticleRow à vignette pendant une recherche (I3)', () => {
 });
 
 describe('ArticleCard pendant une recherche', () => {
+  // Relecture du lot (m3) : une carte de grille est aussi étroite qu'une ligne à
+  // vignette (147 à 214 px mesurés dans Chromium) ; le seuil de 70 la coupait.
+  it('une carte recadre le résumé dont le terme tomberait hors des deux lignes', () => {
+    const summary = `${'Le marché européen de la mobilité '.repeat(2)}electrique progresse encore cette année`;
+    const { container } = render(
+      <ArticleCard article={{ ...base, summary }} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+        searchTerms={['electrique']}
+        onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />
+    );
+    const text = container.querySelector('.article-card__summary')!.textContent!;
+    expect(text.startsWith('…')).toBe(true);
+    expect(text.indexOf('electrique')).toBeLessThanOrEqual(25);
+  });
+
+  it('une carte dont le résumé porte le terme tôt le garde entier', () => {
+    const summary = 'Une voiture electrique pour la ville, enfin abordable selon les essais publiés';
+    const { container } = render(
+      <ArticleCard article={{ ...base, summary }} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+        searchTerms={['electrique']}
+        onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />
+    );
+    expect(container.querySelector('.article-card__summary')!.textContent).toBe(summary);
+  });
+
   it('surligne le terme et montre l’extrait qui l’a fait sortir', () => {
     const { container } = render(
       <ArticleCard article={base} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}

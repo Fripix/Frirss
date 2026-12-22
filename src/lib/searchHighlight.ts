@@ -103,9 +103,12 @@ const VISIBLE_SUMMARY = 70;
  * Aperçu réduit le résumé à ~172 px, ~55 caractères sur deux lignes. Avec 70,
  * un terme aux caractères 55 à 66 tombait à la troisième ligne, coupée
  * (campagne 1.11.5-r3, I3). Le terme doit commencer assez tôt pour finir
- * avant la coupure.
+ * avant la coupure. Les cartes de grille aussi : mesuré dans Chromium, police
+ * de 12 px, un terme est coupé dès le 40ᵉ caractère sur une carte de téléphone
+ * (147 px à 375 px de large), dès le 60ᵉ sur la plus petite carte de bureau
+ * (214 px) ; il reste visible jusqu'au 35ᵉ sur les deux.
  */
-export const NARROW_SUMMARY = 40;
+export const NARROW_SUMMARY = 35;
 
 /** Longueur visée, contexte d'après compris : de quoi remplir les deux lignes. */
 const SNIPPET_LENGTH = 200;

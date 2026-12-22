@@ -12,7 +12,7 @@ import type { RowActionSettings } from '../../lib/rowActions';
 import { ArticleRowActions } from './ArticleActions';
 import Highlighted from './Highlighted';
 import TitleLink from './TitleLink';
-import { resultSummary } from '../../lib/searchHighlight';
+import { resultSummary, NARROW_SUMMARY } from '../../lib/searchHighlight';
 import { useArticleMenuGestures } from '../../hooks/useArticleMenuGestures';
 import { markSmallThumb } from '../../lib/smallThumb';
 
@@ -97,7 +97,8 @@ export default function ArticleCard({
           </TitleLink>
         </h3>
         <p className="article-card__summary" dir="auto">
-          <Highlighted text={resultSummary(article, searchTerms ?? [])} terms={searchTerms} />
+          {/* Une carte est étroite (147 à 214 px mesurés) : le terme doit venir tôt. */}
+          <Highlighted text={resultSummary(article, searchTerms ?? [], NARROW_SUMMARY)} terms={searchTerms} />
         </p>
       </div>
 

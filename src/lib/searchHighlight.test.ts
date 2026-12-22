@@ -154,6 +154,14 @@ describe('resultSummary — colonne étroite (ligne à vignette, I3)', () => {
     expect(resultSummary(at(55), terms)).toBe(at(55).summary);
   });
 
+  // Relecture du lot : carte de grille sur téléphone (147 px à 375 px de large),
+  // mesurée dans Chromium : un terme au 40ᵉ caractère y est déjà coupé.
+  it('le terme au 38ᵉ caractère est recadré lui aussi (carte de téléphone, 147 px)', () => {
+    const rendu = resultSummary(at(37), terms, NARROW_SUMMARY);
+    expect(rendu.startsWith('…')).toBe(true);
+    expect(rendu.indexOf('electrique')).toBeLessThanOrEqual(25);
+  });
+
   it('le terme déjà sur la première ligne reste où il est', () => {
     expect(resultSummary(at(20), terms, NARROW_SUMMARY)).toBe(at(20).summary);
   });
