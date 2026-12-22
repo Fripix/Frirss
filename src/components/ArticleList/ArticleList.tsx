@@ -674,13 +674,16 @@ export default function ArticleList() {
     // Après la position rendue, et seulement dans la vue où l'article a été
     // ouvert. Une ligne absente (article plus loin, ou lu sous « Non lus ») ne
     // sera pas cherchée plus tard : la suite qui la monte ne fait rien sauter.
-    // Une ligne amenée ainsi a changé `scrollTop` : c'est elle, et non plus
-    // l'article du haut, que la relecture garde à sa place (`holdRevealedRow`).
+    // Amenée ou déjà visible, c'est la ligne de l'article, et non plus
+    // l'article du haut, que la relecture garde à sa place (`holdRevealedRow`) :
+    // une vue laissée tout en haut n'a pas d'article du haut, et les nouveautés
+    // de la liste à jour poussaient hors de vue l'article pour lequel le
+    // lecteur était venu (campagne 1.11.5-r3, relecture J, M1).
     const waiting = revealOnArrivalRef.current;
     revealOnArrivalRef.current = null;
     if (waiting && waiting.key === scrollKey && waiting.id === useFeedStore.getState().selectedArticle?.id) {
       const shown = revealRow(el, waiting.id);
-      if (shown?.moved) holdRevealedRow(el, shown.row);
+      if (shown) holdRevealedRow(el, shown.row);
     }
   }, [loading, articles.length, scrollKey, holdRevealedRow]);
 

@@ -422,3 +422,24 @@ describe('Marquer lu au défilement — la ligne montrée gardée à sa place pa
     expect(markedIds()).toEqual(['a13', 'a14', 'a15', 'a16', 'a17']);
   });
 });
+
+// Relecture J (campagne 1.11.5-r3), M1 : la ligne de l'article ouvert par son
+// adresse, déjà visible en haut, est gardée à sa place par la liste à jour.
+describe('Marquer lu au défilement — la ligne déjà visible gardée à sa place par la liste à jour (relecture J, M1)', () => {
+  it('huit nouveautés en haut : rien n’est marqué par le saut, puis défiler marque ce qui est dépassé', async () => {
+    const list = useFeedStore.getState().articles;
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ selectedArticle: list[3] }); });
+    await act(async () => { useFeedStore.setState({ articles: list, loading: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(0);
+    await act(async () => { useFeedStore.setState({ articles: [...rows('n', 8), ...list], revalidating: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(800);
+    expect(marked).not.toHaveBeenCalled();
+    await scrollTo(1300);
+    expect(markedIds()).toEqual(['a0', 'a1', 'a2', 'a3', 'a4']);
+  });
+});

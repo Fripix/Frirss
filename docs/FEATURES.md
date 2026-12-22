@@ -1797,11 +1797,16 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     vue. Absent de la liste reçue (plus loin, ou lu sous « Non lus »), il n'est
     pas cherché plus tard : la page suivante qui le monte ne fait rien sauter
     (1.12.0). La ligne se mesure posée, sans les 4 px de son animation
-    d'entrée (`settledBox`). Amenée pendant une relecture, elle est gardée à sa
-    place quand la liste à jour remplace la copie du serveur avec des
-    nouveautés en haut (`pendingAnchorRef`, à la place de l'article du haut) :
-    WebKit, sans ancrage du défilement, la laissait descendre hors de vue. Si
-    le lecteur a défilé entre-temps, sa position gagne.
+    d'entrée (`settledBox`). Amenée ou déjà visible pendant une relecture, elle
+    est gardée à sa place quand la liste à jour remplace la copie du serveur
+    avec des nouveautés en haut (`pendingAnchorRef`, à la place de l'article du
+    haut) : WebKit, sans ancrage du défilement, la laissait descendre hors de
+    vue, et une vue laissée tout en haut (qui ne retient pas d'article du haut)
+    la poussait aussi hors de vue sur tous les moteurs (corrigé en 1.12.0,
+    campagne r3, relecture J). Pour ce seul article ouvert par son adresse, les
+    nouveautés restent au-dessus. Si le lecteur a défilé entre-temps, sa
+    position gagne. Un clic sur une ligne visible ne retient rien : la liste à
+    jour la pousse comme avant.
   - **Changer de disposition garde l'article du haut** (1.9.0) : liste ↔
     grille, 2 ↔ 3 colonnes. Le décalage en pixels restait, et l'article 47
     devenait le 80. L'article du haut est relevé dans un abonnement au store

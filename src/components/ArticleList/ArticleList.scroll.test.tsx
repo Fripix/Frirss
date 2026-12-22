@@ -404,6 +404,111 @@ describe('la ligne montrée reste montrée (N7, relecture m1 et m2)', () => {
   });
 });
 
+// Campagne 1.11.5-r3 (relecture J, M1) : l'article ouvert par son adresse dont
+// la ligne était déjà visible en haut. La vue, laissée tout en haut, rouvre en
+// haut (REG-371) ; la liste à jour arrive avec des nouveautés en tête et
+// poussait la ligne hors de vue. Le lecteur est venu pour cet article.
+describe('article ouvert par son adresse, ligne déjà visible : la liste à jour ne la pousse pas hors de vue (relecture J, M1)', () => {
+  const fresh = (list: Article[], k: number) => [...rows(k, 'n'), ...list];
+  const copyArrives = (list: Article[]) => act(() => useFeedStore.setState({ articles: list, loading: false, revalidating: true }));
+  const freshArrives = (list: Article[]) => act(() => useFeedStore.setState({ articles: list, revalidating: false }));
+  const rowTop = (id: string) => document.querySelector(`[data-article-id="${id}"]`)!.getBoundingClientRect().top;
+
+  it('vue laissée en haut, huit nouveautés en tête de la liste à jour : la ligne reste à sa place', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    copyArrives(list);
+    expect(scroller().scrollTop).toBe(0);
+    expect(rowTop('a3')).toBe(300);
+    freshArrives(fresh(list, 8));
+    expect(scroller().scrollTop).toBe(800);
+    expect(rowTop('a3')).toBe(300);
+  });
+
+  it('sans nouveauté, rien ne bouge', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    copyArrives(list);
+    freshArrives([...list]);
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('le lecteur a défilé entre les deux : sa position gagne', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    copyArrives(list);
+    scroller().scrollTop = 200;
+    fireEvent.scroll(scroller());
+    freshArrives(fresh(list, 8));
+    expect(scroller().scrollTop).toBe(200);
+  });
+
+  it('la liste arrive déjà à jour (aucune relecture en vol) : rien n’est retenu, une liste changée ensuite ne recale rien', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    act(() => useFeedStore.setState({ articles: list, loading: false }));
+    expect(scroller().scrollTop).toBe(0);
+    act(() => useFeedStore.setState({ articles: fresh(list, 8) }));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('sans article ouvert, la vue laissée en haut montre toujours les nouveautés (REG-371)', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    copyArrives(list);
+    freshArrives(fresh(list, 8));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('l’article refermé avant la liste à jour : les nouveautés restent visibles en haut', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    act(() => useFeedStore.setState({ selectedArticle: null }));
+    copyArrives(list);
+    freshArrives(fresh(list, 8));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('une autre vue ouverte avant l’arrivée : rien n’est retenu pour elle', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never }));
+    copyArrives(list);
+    freshArrives(fresh(list, 8));
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('une vue retrouvée à sa position, la ligne visible là : la liste à jour la garde à sa place aussi', () => {
+    const feedA = useFeedStore.getState().selectedFeed;
+    const list = rows(100);
+    useFeedStore.setState({ articles: list });
+    render(<ArticleList />);
+    scroller().scrollTop = 3000;
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+    act(() => useFeedStore.setState({ selectedFeed: feedA, articles: [], loading: true, revalidating: true }));
+    act(() => useFeedStore.setState({ selectedArticle: list[33] }));
+    copyArrives(list);
+    expect(scroller().scrollTop).toBe(3000);
+    freshArrives(fresh(list, 3));
+    expect(scroller().scrollTop).toBe(3300);
+    expect(rowTop('a33')).toBe(300);
+  });
+});
+
 describe('l’article ouvert est signalé (aria-current)', () => {
   it('en liste', () => {
     const list = rows(10);
