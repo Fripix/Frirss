@@ -9,6 +9,7 @@ import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { buildArticleBody, displayedHtml, readingMinutes } from '../../lib/articleBody';
+import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
 import { extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
 import { displayAuthor } from '../../lib/articleAuthor';
 import { readProgressPercent } from '../../lib/readProgress';
@@ -1410,6 +1411,23 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   }, [aiUsable, online, selectedArticle, showTranslatedBody, translateQueued, articleCanTranslate, articleTranslationState, translateWhenReady]);
   const shownBodyHtml = showTranslatedBody ? translatedBody.html : body.html;
   const bodyProp = useMemo(() => ({ __html: shownBodyHtml }), [shownBodyHtml]);
+  // Image très haute (issue #46) : classée à son arrivée, d'après ses
+  // dimensions naturelles (`tallImage.ts`). L'écoute vit avec le nœud du corps
+  // (ref à nettoyage) ; à chaque réécriture, celles qui sortent déjà du cache
+  // sont classées avant d'être peintes.
+  const bodyElRef = useRef<HTMLDivElement | null>(null);
+  const watchBody = useCallback((el: HTMLDivElement | null) => {
+    bodyElRef.current = el;
+    if (!el) return;
+    const stop = watchTallImages(el);
+    return () => {
+      stop();
+      bodyElRef.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (bodyElRef.current) classifyArrivedImages(bodyElRef.current);
+  }, [bodyProp]);
 
   // Le menu « Traduire en… / avec… » de l'article : chevron sur ordinateur,
   // appui long sur le bouton de la barre et rangées de la feuille « … » au
@@ -2413,6 +2431,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               className="article-content leading-relaxed reading-body-enter"
               data-theme="reading-text"
               style={{ color: 'var(--reading-text)', fontSize: 'var(--fs-reading-body)' }}
+              ref={watchBody}
               onClick={handleVideoClick}
               dangerouslySetInnerHTML={bodyProp}
             />

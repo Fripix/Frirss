@@ -7,6 +7,7 @@ import { displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { readingBodyKind } from '../../lib/readingBody';
 import { articleTitle } from '../../lib/articleTitle';
 import { sanitizeArticleBody } from '../../utils/sanitizeHtml';
+import { watchTallImages } from '../../lib/tallImage';
 import { formatArticleDate } from '../../utils/dates';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
 
@@ -101,6 +102,10 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
             sanitizeArticleBody(adjHtml, Infinity) +
           '</div>') +
     '</div>';
+
+  // Comme le rendu : une image très haute perd le plafond à son arrivée
+  // (issue #46). L'écoute part avec le fantôme.
+  watchTallImages(preview);
 
   const aiHost = o.ai ? preview.querySelector('[data-ghost-ai]') : null;
   if (aiHost && o.ai) {

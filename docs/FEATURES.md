@@ -4113,6 +4113,24 @@ démentait) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
 - **Images** : `max-height: 80vh` avec `width: auto`. Sans plafond, une
   infographie verticale — courante en tech et en sécurité — occupait trois
   écrans et coupait la lecture en deux.
+  **Exception, les images très hautes** (1.12.0, issue #46) : sous ce
+  plafond, une image beaucoup plus haute que large rétrécissait en largeur
+  dans la même proportion ; l'infographie de 300 × 5000 de l'issue sortait à
+  43 px de large dans une colonne de 700, illisible. Une image au moins
+  **2,5 fois plus haute que large** perd le plafond (classe `tall-image`,
+  `src/lib/tallImage.ts`) : elle garde sa largeur naturelle, bornée à la
+  colonne, jamais agrandie, et se lit en défilant, comme sur le site
+  d'origine. Choix du mainteneur : la version simple, sans visionneuse ni
+  zoom au clic. Le seuil laisse plafonnés les photos (paysage, portrait 2:3
+  et 3:4, story 9:16) et les captures de téléphone (9:19,5 à 9:21, 2,33 au
+  plus). Décision avant le chargement d'après les attributs `width`/`height`
+  (en pixels seulement, pas `100%`), sinon la mesure du réchauffage — la
+  même source que la place réservée, et la largeur annoncée borne la boîte
+  (`--tall-w`) pour qu'elle ne prenne pas toute la colonne en attendant
+  l'image ; puis les dimensions naturelles au chargement (écoute `load` en
+  capture sur le corps, images différées comprises), dans les deux sens. Le
+  fantôme du balayage fait de même. Jamais dans une carte de lien ni une
+  façade vidéo, qui ont leur propre mise en page.
 - **Largeur de colonne : aucune limite** — décision de l'utilisateur, prise à
   l'essai. La revue d'interface proposait un plafond, jugeant qu'en mode Focus
   sur un grand écran le texte s'étalait trop. Deux versions ont été livrées

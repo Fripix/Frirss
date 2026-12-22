@@ -103,3 +103,19 @@ describe('fantôme du balayage — même rendu que l’article', () => {
     spy.mockRestore();
   });
 });
+
+describe('fantôme du balayage — image très haute (issue #46)', () => {
+  const info = { ...adj, id: 'a3', content: '<p>Infographie.</p><img src="https://example.com/a.png" width="300" height="5000"><img src="https://example.com/b.png">' } as unknown as Article;
+  it('marque comme le rendu : d’après les attributs, puis au chargement', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    fillSwipeGhost(el, info, base);
+    const [a, b] = Array.from(el.querySelectorAll<HTMLImageElement>('.article-content img'));
+    expect(a.classList.contains('tall-image')).toBe(true);
+    expect(b.classList.contains('tall-image')).toBe(false);
+    Object.defineProperty(b, 'naturalWidth', { value: 600, configurable: true });
+    Object.defineProperty(b, 'naturalHeight', { value: 4000, configurable: true });
+    b.dispatchEvent(new Event('load'));
+    expect(b.classList.contains('tall-image')).toBe(true);
+  });
+});

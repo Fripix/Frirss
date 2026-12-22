@@ -462,6 +462,19 @@ html {
   margin: 1em 0;
 }
 
+/* Sauf une image très haute (au moins 2,5 fois plus haute que large,
+   `tallImage.ts`, issue #46) : sous le plafond, elle rétrécissait en largeur
+   dans la même proportion, et une infographie de 300 × 5000 sortait en bande
+   illisible. Sans plafond, elle garde sa largeur naturelle, bornée à la
+   colonne, et se lit en défilant. `--tall-w` : la largeur annoncée par la
+   balise, pour que la boîte d'avant le chargement ne prenne pas toute la
+   colonne (absente quand seul le chargement a décidé). Jamais posée dans une
+   carte de lien ni une façade vidéo. */
+.article-content img.tall-image {
+  max-height: none;
+  max-width: min(100%, var(--tall-w, 100%));
+}
+
 /* Carte de lien (Ghost, selfh.st) : `sanitizeArticleBody` marque la figure
    `link-card` d'après sa structure (`markLinkCards`), les classes d'origine
    ayant disparu à l'extraction. Avant : l'icône du site gardait sa taille

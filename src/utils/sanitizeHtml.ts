@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { reserveImgAspect } from '../lib/imageAspect';
+import { markTallImages } from '../lib/tallImage';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 
 /** Blocs qui reçoivent `dir="auto"` dans le corps d'un article. */
@@ -204,7 +205,9 @@ export function markLinkCards(body: Element): void {
  * - paragraphes vides et blancs de tête retirés ;
  * - chaque tableau extérieur enveloppé d'un bloc qui défile de côté
  *   (`wrapTables`, M-11) ;
- * - chaque carte de lien sans classes marquée `link-card` (`markLinkCards`).
+ * - chaque carte de lien sans classes marquée `link-card` (`markLinkCards`) ;
+ * - `tall-image` sur les images qu'on sait déjà très hautes, qui échappent au
+ *   plafond de 80vh (`markTallImages`, `tallImage.ts`, issue #46).
  *
  * ⚠️ Pas de motif sur le HTML sérialisé. Ceux d'avant n'avaient pas de borne
  * après le nom (`<pre>` → `<p dir="auto"re>`, `<picture>` → `<p dir="auto"icture>`)
@@ -226,6 +229,7 @@ export function sanitizeArticleBody(
       dropBlankLead(body);
       wrapTables(body);
       markLinkCards(body);
+      markTallImages(body);
       return body.innerHTML;
     } finally {
       releaseDocument(body.ownerDocument); // voir `parsedDocument.ts`
