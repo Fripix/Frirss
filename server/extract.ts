@@ -53,9 +53,18 @@ export interface ExtractedArticle {
  * `EXTRACT_MAX_PENDING_PER_ACCOUNT` places, une de moins que la file. Cinq
  * requêtes d'un même compte, relancées dès leur retour, tenaient sinon toute
  * la file : les autres comptes recevaient `busy` à chaque essai (0 article
- * sur 45 en 45 s). Il reste donc toujours une place pour le reste de
- * l'instance ; un compte seul n'y perd rien d'utile (ses boucles de
+ * sur 45 en 45 s). Un compte seul n'y perd rien d'utile (ses boucles de
  * préparation lancent une analyse à la fois).
+ *
+ * La dernière place libre ne va qu'à un compte qui n'en tient aucune
+ * (campagne 1.11.5-r3) : deux comptes à quatre places tenaient encore toute
+ * la file (4 + 1), et un troisième recevait `busy` à chaque essai (0 article
+ * sur 44). Un compte qui tient déjà une place n'en prend une autre que s'il
+ * en reste au moins une libre après lui. Un compte seul garde ses quatre
+ * places ; des comptes qui en tiennent déjà en tiennent ensemble au plus
+ * quatre, et la cinquième attend le premier compte sans place. Cinq comptes
+ * qui en tiennent une chacun remplissent la file : c'est la file partagée,
+ * pas un abus.
  */
 export const EXTRACT_MAX_PENDING = 5;
 
@@ -96,6 +105,8 @@ export async function withExtractSlot<T>(run: () => T | Promise<T>, account?: st
   if (pending >= EXTRACT_MAX_PENDING) throw new ExtractorBusyError();
   const held = account === undefined ? 0 : pendingByAccount.get(account) ?? 0;
   if (held >= EXTRACT_MAX_PENDING_PER_ACCOUNT) throw new ExtractorBusyError();
+  // La dernière place libre : seulement pour un compte qui n'en tient aucune.
+  if (held > 0 && pending >= EXTRACT_MAX_PENDING - 1) throw new ExtractorBusyError();
   pending++;
   if (account !== undefined) pendingByAccount.set(account, held + 1);
   const turn = tail.then(() => new Promise<void>((resolve) => setImmediate(resolve)));

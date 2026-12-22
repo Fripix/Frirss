@@ -73,8 +73,9 @@ Rarely needed: the defaults suit a home instance.
 > most 10 seconds and 256 MB, a page nested too deeply is refused before it is
 > parsed, and at most five extractions run or wait at once — beyond that the
 > server answers *busy* and the reader can retry. One account never holds more
-> than four of the five places, so a single user opening many full articles
-> cannot lock the others out. The server identifies itself to the sites it
+> than four of the five places, and the last free place only goes to an
+> account that holds none, so a few users opening many full articles cannot
+> lock the others out. The server identifies itself to the sites it
 > reads as `FriRSS`, with no version and no address. Budget for it on a small
 > host: the largest pages (2 MB once scripts are dropped, the cap) take up
 > to about a second of CPU each.

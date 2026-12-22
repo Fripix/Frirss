@@ -10564,9 +10564,16 @@ qu'elle rend (voir *Extraction du contenu complet*).
   1.11.5-r2) : un compte tient au plus **quatre** places, une de moins que la
   file, et reçoit le même `busy` au-delà. Cinq requêtes d'un même compte,
   relancées dès leur retour, tenaient toute la file : un autre compte
-  recevait `busy` à chaque essai (0 article sur 45 en 45 s). Il reste
-  toujours une place pour le reste de l'instance ; un compte seul ne perd
-  rien d'utile (ses boucles de préparation lancent une analyse à la fois).
+  recevait `busy` à chaque essai (0 article sur 45 en 45 s). Un compte seul
+  ne perd rien d'utile (ses boucles de préparation lancent une analyse à la
+  fois). **La dernière place libre ne va qu'à un compte qui n'en tient
+  aucune** (campagne 1.11.5-r3) : deux comptes à quatre places tenaient
+  encore toute la file (4 + 1), un troisième recevait `busy` à chaque essai
+  (0 article sur 44). Un compte qui tient déjà une place n'en prend une autre
+  que s'il en reste au moins une libre après lui : des comptes qui en
+  tiennent déjà en tiennent ensemble au plus quatre, et la cinquième attend
+  le premier compte sans place. Cinq comptes d'une place chacun remplissent
+  la file : c'est la file partagée.
   La place est celle du compte qui a lancé l'extraction : ceux qui attendent
   la même URL (demandes coalescées) n'en prennent pas. Si ce compte est
   refusé pour sa part, un lecteur d'un **autre** compte qui attendait la même
