@@ -1692,6 +1692,25 @@ describe('ReadingPane — traduction de l\'article', () => {
       fireEvent.click(bar);
       expect(requestAiTranslation).toHaveBeenCalledTimes(1);
     });
+    // Relecture du lot D2 (M-3) : traduction affichée, « Traduire en → espagnol »
+    // depuis la feuille, puis un tap sur le bouton de la barre pendant la
+    // demande : sans la garde, il valait « Texte source » et rebasculait la vue.
+    it('a tap on the busy bar button during a re-translation neither shows the source nor sends anything', async () => {
+      vi.mocked(requestAiTranslation).mockResolvedValueOnce(translated(['Title a1', 'word word']));
+      const { getByRole, findByRole, queryByRole, container } = render(<ReadingPane />);
+      fireEvent.click(getByRole('button', { name: 'ai.translateArticle' }));
+      await findByRole('button', { name: 'ai.showSource' });
+      vi.mocked(requestAiTranslation).mockReturnValueOnce(new Promise(() => {}) as never);
+      fireEvent.click(getByRole('button', { name: 'readingPane.more' }));
+      fireEvent.click(within(getByRole('dialog', { name: 'readingPane.more' })).getByRole('button', { name: 'ai.translateTo' }));
+      fireEvent.click(within(getByRole('dialog', { name: 'ai.translateArticleMenu' })).getByRole('button', { name: languageName('es', 'fr') }));
+      expect(vi.mocked(requestAiTranslation).mock.calls[1][0]).toMatchObject({ targetLang: 'es' });
+      const bar = getByRole('button', { name: 'ai.translating' });
+      fireEvent.click(bar);
+      expect(queryByRole('button', { name: 'ai.showSource' })).toBeNull();
+      expect(container.querySelector('.article-content[data-theme="reading-text"]')?.textContent).toBe('word word');
+      expect(requestAiTranslation).toHaveBeenCalledTimes(2);
+    });
     it('« Rien à traduire » is visible under the two sheet rows when there is no text', () => {
       const a = { ...article('t5'), content: '<img src="https://example.com/a.png" alt="">' } as Article;
       useFeedStore.setState({ selectedArticle: a, articles: [a] });
