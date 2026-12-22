@@ -6670,7 +6670,14 @@ serveur de développement en 1.4.4.)*
   code » : dans un `<code>`, ou dans un `<pre>` qui n'en porte aucun ; un
   bouton posé dans le `<pre>` **à côté** de son `<code>` (le « Copy » du
   greffon de highlight.js) est la barre d'outils du bloc et part comme avant,
-  et un contrôle sans texte (une icône) aussi. ⚠️ Reste hors de portée :
+  et un contrôle sans texte (une icône) aussi. Au même moment, les
+  **infobulles que Twoslash ne montre qu'au survol**
+  (`span.twoslash-hover > span.twoslash-popup-container`, dans du code)
+  sortent : gardées, elles entraient dans le code (« import function
+  postgres(url: string): postgres.Sqlpostgres from… », colinhacks.com,
+  campagne 1.11.5-r3). Ce que Twoslash montre en permanence reste : une
+  requête (`// ^?`, ligne `twoslash-query-line`), une bulle épinglée
+  (`twoslash-query-persisted`), une erreur. ⚠️ Reste hors de portée :
   Readability écarte lui-même, à sa première tentative, un `<pre>` dont la
   classe est « improbable » (`no-footer` seul, sans mot comme `content` qui
   l'en sauve) — règle de Readability, pas du nettoyage. Mesuré (2026-11-07)
@@ -7351,8 +7358,9 @@ serveur de développement en 1.4.4.)*
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
   l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
   vidéos d'un lecteur YouTube `video-id`, les sections qui suivent le corps
-  sous un intertitre du corps, l'ancre d'un intertitre) ; 16 à 18 : voir
-  `server/extractVersion.ts` ; 15 avait accompagné REG-246 : les photos et
+  sous un intertitre du corps, l'ancre d'un intertitre, les infobulles
+  Twoslash) ; 16 à 18 : voir `server/extractVersion.ts` ; 15 avait accompagné
+  REG-246 : les photos et
   légendes rangées entre deux blocs de la suite du corps, la légende d'une
   photo remise avec elle (REG-246), le logo du bouton « source préférée »
   de Google retiré (REG-247) ; 14 avait accompagné REG-239 : les médias de

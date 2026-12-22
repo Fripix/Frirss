@@ -741,6 +741,13 @@ function insideCode(control: Element): boolean {
 }
 
 export function keepCodeControlsAsText(root: Element): void {
+  // Les infobulles que Twoslash ne montre qu'au survol sortent du code (voir le serveur, campagne 1.11.5-r3).
+  for (const popup of Array.from(root.querySelectorAll('.twoslash-popup-container'))) {
+    const hover = popup.parentElement;
+    const kind = (hover?.getAttribute('class') || '').split(/\s+/);
+    if (!popup.isConnected || !hover || !kind.includes('twoslash-hover') || kind.includes('twoslash-query-persisted') || !hover.closest('pre, code')) continue;
+    popup.remove();
+  }
   for (const control of Array.from(root.querySelectorAll(CODE_CONTROLS))) {
     if (!control.isConnected || !insideCode(control)) continue;
     const text = controlText(control);

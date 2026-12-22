@@ -251,4 +251,48 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).not.toContain('Aller directement au contenu principal du billet');
     });
   });
+
+  // ── MIN-14 : les bulles d'aide Twoslash ne sont pas du code ──────────
+  // colinhacks.com : `span.twoslash-hover > span.twoslash-popup-container`,
+  // une infobulle que le site ne montre qu'au survol ; gardée, elle entrait
+  // dans le code (« import function postgres(url: string): postgres.Sqlpostgres »).
+  describe(`${prefix}code — les infobulles Twoslash au survol (colinhacks.com)`, () => {
+    const line = (inner: string) => `<span class="line">${inner}</span>`;
+    const hover = (word: string, popup: string, extra = '') => `<span class="twoslash-hover${extra}"><span class="twoslash-popup-container"><code class="twoslash-popup-code"><pre class="shiki" tabindex="0"><code>${line(`<span>${popup}</span>`)}</code></pre></code></span>${word}</span>`;
+    const block = (inner: string) => `<div class="code"><pre class="shiki github-dark-default twoslash lsp" tabindex="0"><code>${inner}</code></pre></div>`;
+    const page = (code: string) => doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}${code}${paragraphs(4, 3)}</article>`);
+    const codeText = (html: string) => all(extractArticle(URL_, html)!.content, 'pre').map((pre) => norm(pre.textContent));
+
+    it('le code se lit comme sur la page, sans le texte des infobulles (colinhacks.com)', () => {
+      const code = block(line(`<span>import </span>${hover('postgres', 'function postgres(url: string): postgres.Sql')}<span> from "postgres";</span>`)
+        + '\n' + line(`<span>const </span>${hover('db', 'const db: postgres.Sql')}<span> = postgres(url);</span>`));
+      expect(codeText(page(code))).toEqual(['import postgres from "postgres"; const db = postgres(url);']);
+    });
+
+    // Formes qui pourraient casser : ce que Twoslash MONTRE en permanence.
+    it('une requête affichée (`// ^?`, ligne `twoslash-query-line`) reste, avec sa bulle', () => {
+      const code = block(`${line('<span>const author = { id: 1 };</span>')}<div class="twoslash-meta-line twoslash-query-line"><span class="twoslash-popup-container"><div class="twoslash-popup-arrow"></div><code class="twoslash-popup-code"><span>const author: { id: number }</span></code></span></div>`);
+      expect(codeText(page(code)).join(' ')).toContain('const author: { id: number }');
+    });
+
+    it('une bulle épinglée (`twoslash-query-persisted`) reste', () => {
+      const code = block(line(`<span>let </span>${hover('total', 'let total: number', ' twoslash-query-persisted')}<span> = 0;</span>`));
+      expect(codeText(page(code)).join(' ')).toContain('let total: number');
+    });
+
+    it('une erreur affichée reste', () => {
+      const code = block(`${line('<span>styles.</span><span class="twoslash-error"><span>primry</span></span>')}<div class="twoslash-meta-line twoslash-error-line">Property ’primry’ does not exist on this type.</div>`);
+      expect(codeText(page(code)).join(' ')).toContain('Property ’primry’ does not exist on this type.');
+    });
+
+    it('le bouton Twoslash (forme de Node.js) garde son texte, comme avant (REG-219)', () => {
+      const code = block(line('<span>new Intl.</span><span><button class="twoslash-hover">Locale</button></span><span>(’fr-CH’);</span>'));
+      expect(codeText(page(code))).toEqual(['new Intl.Locale(’fr-CH’);']);
+    });
+
+    it('hors du code, un bloc de même classe n’est pas touché', () => {
+      const out = extractArticle(URL_, page(`<p><span class="twoslash-hover"><span class="twoslash-popup-container">${sentence(9, 'Encadré')}</span>mot</span></p>`))!.content;
+      expect(textOf(out)).toContain(sentence(9, 'Encadré'));
+    });
+  });
 }

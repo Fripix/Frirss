@@ -3052,8 +3052,23 @@ function insideCode(control: Element): boolean {
   return !!pre && !pre.querySelector('code');
 }
 
-/** Remplace, sous `root`, chaque contrôle posé dans du code par son texte (REG-219). */
+/**
+ * Remplace, sous `root`, chaque contrôle posé dans du code par son texte
+ * (REG-219), et retire du code les infobulles que Twoslash ne montre qu'au
+ * survol (`span.twoslash-hover > span.twoslash-popup-container`,
+ * colinhacks.com) : gardées, elles entraient dans le code (« import function
+ * postgres(url: string): postgres.Sqlpostgres from… », campagne 1.11.5-r3).
+ * Ce que Twoslash montre en permanence reste : une requête (`// ^?`, ligne
+ * `twoslash-query-line`), une bulle épinglée (`twoslash-query-persisted`),
+ * une erreur.
+ */
 export function keepCodeControlsAsText(root: Element): void {
+  for (const popup of Array.from(root.querySelectorAll('.twoslash-popup-container')) as Element[]) {
+    const hover = popup.parentElement;
+    const kind = (hover?.getAttribute('class') || '').split(/\s+/);
+    if (!popup.isConnected || !hover || !kind.includes('twoslash-hover') || kind.includes('twoslash-query-persisted') || !hover.closest('pre, code')) continue;
+    popup.remove();
+  }
   for (const control of Array.from(root.querySelectorAll(CODE_CONTROLS)) as Element[]) {
     // Un contrôle dans un contrôle déjà remplacé n'est plus dans le document.
     if (!control.isConnected || !insideCode(control)) continue;
