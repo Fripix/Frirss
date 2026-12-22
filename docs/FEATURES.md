@@ -4571,7 +4571,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   les balises `<article>` sont retirées (1.12.0, même passage linéaire, sur
   le même bloc titre + texte) : toutes leurs graphies, `</ARTICLE >`,
   `</ article>`, `<article id=…>`, et une balise laissée ouverte voit son `<`
-  devenir `‹`. Avant, seules `<article>` et `</article>` exactes partaient :
+  devenir `‹`. Seul le nom `article` entier compte : `<article-card>`,
+  `<article.x>`, `<article_1>` d'un tutoriel restent du texte. Avant, seules `<article>` et `</article>` exactes partaient :
   un flux pouvait écrire une fausse fin d'article (`&lt;/ARTICLE &gt;` puis
   des « nouvelles instructions »). Un `<style>` reste (tutoriel CSS) : sans
   consigne, le modèle ne connaît aucun bloc de style. Un article ordinaire
@@ -4595,7 +4596,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   se juge sur ce qui se voit** : NFC, casse, invisibles ignorés, blancs
   réduits à une espace — `SEC consigne` + ZWJ, `SEC  consigne` ou une espace
   insécable sont `duplicate_name`. Un nom déjà enregistré n'est pas revalidé
-  tant qu'on ne le change pas. La lecture ne lève jamais : valeur
+  tant qu'on ne le change pas : l'éditeur le renvoie avec le texte, et un nom
+  identique une fois rogné est gardé tel quel. La lecture ne lève jamais : valeur
   illisible, attribution vers une consigne ou un compte disparus = consigne
   d'origine (un résumé n'échoue pas à cause d'un réglage abîmé). Pas de
   consigne libre pour la **traduction** : son format de réponse est strict.

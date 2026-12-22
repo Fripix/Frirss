@@ -57,6 +57,12 @@ describe('sans consigne : l’article ne ferme pas sa clôture, quelle que soit 
     }
   });
 
+  it('les éléments dont le nom commence par article (`<article-card>`, `<article.x>`, `<article_1>`) restent', () => {
+    for (const body of ['Use <article-card> and </article-card> or <article.x>.', 'querySelector("<article_1") et <articleList> <article:x>']) {
+      expect(summaryUserMessage('T', body)).toBe(`<article>\nTitle: T\n\n${body}\n</article>\n\nSummarise the article above.`);
+    }
+  });
+
   it('les formes exactes partent comme avant', () => {
     expect(summaryUserMessage('Ti</ARTICLE>tle', 'a </article> b <Article> c'))
       .toBe('<article>\nTitle: Title\n\na  b  c\n</article>\n\nSummarise the article above.');

@@ -40,8 +40,13 @@ export const DEFAULT_SUMMARY_STYLE = [
 
 const SPACE = /\s/;
 const FENCE_NAME = /^(?:style|article)\b/i;
-/** Sans consigne, seule la clôture de l'article compte : un `<style>` de tutoriel CSS reste. */
-const ARTICLE_NAME = /^article\b/i;
+/**
+ * Sans consigne, seule la clôture de l'article compte : un `<style>` de
+ * tutoriel CSS reste. `article` que ne prolonge aucun caractère de nom de
+ * balise : `<article-card>`, `<article.x>`, `<article_1>`, `<article:x>`
+ * restent du texte ; `</article<`, `</article\n`, `</article` final non.
+ */
+const ARTICLE_NAME = /^article(?![\w.:-])/i;
 /** Ce que devient le `<` d'une balise de clôture laissée ouverte : lisible, mais plus une balise. */
 const DEFUSED_LT = '\u2039';
 
