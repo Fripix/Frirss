@@ -2469,17 +2469,23 @@ function leadsElsewhere(el: Element): boolean {
  * gabarit de ceux du corps (voir le serveur : « Documentation » et « Gestion
  * détaillée du document » du CERT-FR, campagne 1.11.5-r3).
  */
-function sectionsAfter(units: Unit[], first: number, last: number, inHeader: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
+function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
   const out = new Set<number>();
   if (first < 0) return out;
   const shapeOf = (el: Element) => {
     const name = (el.getAttribute('class') || '').trim();
     return name ? `${el.tagName.toLowerCase()}.${name}` : null;
   };
+  // Un intertitre d'en-tête ne compte que s'il titre du texte : l'encart
+  // « Quick links » de Google Research, en tête, ne titre que des liens.
+  const headsText = (i: number) => {
+    const next = units[i + 1];
+    return !!next && !SECTION_HEADING.test(next.el.tagName) && !next.excluded && !card(i + 1) && !!next.norm.trim() && !mostlyLinks(next.el, base);
+  };
   const shapes = new Set<string>();
   for (let i = 0; i <= last; i++) {
     const unit = units[i];
-    if (!SECTION_HEADING.test(unit.el.tagName) || unit.excluded || card(i) || (i < first && !inHeader(i))) continue;
+    if (!SECTION_HEADING.test(unit.el.tagName) || unit.excluded || card(i) || (i < first && !(kept(i) && headsText(i)))) continue;
     const own = shapeOf(unit.el);
     if (own) shapes.add(own);
   }
@@ -2789,7 +2795,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     while (header.parentElement && header.parentElement !== frame.root && !header.parentElement.contains(units[first].el)) header = header.parentElement;
   }
   const inHeader = (i: number) => heading < 0 || i > heading || header!.contains(units[i].el);
-  const sections = sectionsAfter(units, first, last, inHeader, card, base);
+  const sections = sectionsAfter(units, first, last, (i) => located.has(i) || (i < first && inHeader(i)), card, base);
   // Une liste du corps (trou ou suite) dont chaque entrée porte du texte hors
   // lien (« au lieu de 149 € »), ou qui suit un intertitre remis, est du corps
   // même faite de liens (RC-03 : les vingt offres d'un bon plan de Clubic).

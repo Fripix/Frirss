@@ -7062,7 +7062,11 @@ serveur de développement en 1.4.4.)*
      **Les sections qui suivent le corps** (campagne 1.11.5-r3,
      `sectionsAfter`) : un intertitre (`h2` à `h6`) du **gabarit des
      intertitres du corps** — même balise et même classe non vide qu'un
-     intertitre lu ou remis jusqu'au dernier bloc lu — ouvre une section de
+     intertitre du corps lu, ou qu'un intertitre placé avant lui (lu, ou de
+     l'en-tête de l'article) qui titre du texte — un intertitre d'en-tête qui
+     ne titre que des liens ne compte pas : l'encart « Quick links » de
+     Google Research a la même classe que sa copie après le corps — ouvre
+     une section de
      l'article, qui court jusqu'à un intertitre d'un autre gabarit de même
      niveau ou plus haut (un sous-intertitre plus profond ne la referme
      pas). Elle revient si elle porte du texte : un bloc qui n'est ni fait
@@ -7071,8 +7075,9 @@ serveur de développement en 1.4.4.)*
      range « Documentation » (références, CVE) et « Gestion détaillée du
      document » (l'historique) sous des `h2.fr-h2` comme « Résumé » et
      « Risques », mais hors du parent de « Solutions », où Readability
-     s'arrête : 5 alertes sur 8 les perdaient ; un bon plan de Frandroid
-     perdait sa FAQ finale (`h2.wp-block-heading`). Ne revient pas : un
+     s'arrête : 5 alertes sur 8 les perdaient (et un avis de 2015 du
+     corpus) ; un bon plan de Frandroid perdait sa FAQ finale
+     (`h2.wp-block-heading`). Ne revient pas : un
      « More posts » du gabarit du corps qui ne titre que des cartes ou des
      liens (ni lui, ni ses cartes), un intertitre d'un autre gabarit, les
      commentaires ; des intertitres sans classe ne disent rien — ce qui suit

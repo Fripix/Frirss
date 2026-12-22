@@ -133,6 +133,13 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).not.toContain('Haut de page');
     });
 
+    it('l’intertitre d’en-tête que Readability n’a pas gardé prête sa classe s’il titre du texte (« Risques »)', () => {
+      const readability = result(`<div>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div>`);
+      const text = textOf(guard(`${head}${column(docs)}${history}${top}`, readability));
+      expect(text).toContain('Référence CVE CVE-0000-0001');
+      expect(text).toContain(s('Historique'));
+    });
+
     it('une section courte, sans phrase longue (une ligne « Version initiale »), revient aussi', () => {
       const short = '<section class="fr-mt-6w fr-mb-4w"><h2 class="fr-h2">Gestion détaillée du document</h2><div class="fr-table"><table><thead><tr><th>Date</th><th>Description</th></tr></thead><tbody><tr><td>09 décembre 2026</td><td>Version initiale</td></tr></tbody></table></div></section>';
       const text = textOf(guard(`${head}${column(docs)}${short}${top}`));
@@ -172,6 +179,16 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).not.toContain('Un billet voisin numéro 1');
       expect(text).not.toContain(s('Extrait de la carte 1'));
       expect(text).not.toContain('Un lien voisin au titre assez long numéro un');
+    });
+
+    it('un encart d’en-tête qui ne titre que des liens ne prête pas sa classe : sa copie après le corps ne revient pas (« Quick links » de Google Research)', () => {
+      const quick = (where: string) => `<div class="quicklinks-wrapper--${where}"><section class="quicklinks"><h2 class="eyebrow">Quick links</h2><ul class="quicklinks__list"><li><a href="/a"><span>Un billet voisin de la même série</span></a></li><li><a href="/b"><span>Une collection voisine de billets</span></a></li></ul></section></div>`;
+      const modal = `<div class="image-modal"><span class="image-modal-close">×</span><img src="/grand.png" alt=""><div class="modal-caption">${s('Légende de la visionneuse')}</div></div>`;
+      const inner = `<h1>Le titre du billet</h1>${quick('mobile')}<div class="entry-content"><h2>Première partie</h2>${p('Corps un')}${p('Corps deux')}<h2>Seconde partie</h2>${p('Corps trois')}${p('Corps quatre')}</div>${quick('desktop')}${modal}`;
+      const text = textOf(guardForTests({ page: page(inner), result: blogKept, title: 'Le titre du billet', base }).content);
+      expect(text).toContain(s('Corps quatre'));
+      expect(text).not.toContain('Un billet voisin de la même série');
+      expect(text).not.toContain(s('Légende de la visionneuse'));
     });
 
     it('des intertitres sans classe ne disent rien : ce qui suit le corps sous un `<h2>` nu ne revient pas, comme avant', () => {

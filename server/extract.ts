@@ -1875,9 +1875,13 @@ function leadsElsewhere(el: Element): boolean {
 /**
  * Les SECTIONS de l'article qui suivent le corps lu (campagne 1.11.5-r3) :
  * un intertitre du GABARIT des intertitres du corps — même balise, même
- * classe non vide qu'un intertitre lu ou remis jusqu'au dernier bloc lu —, et
- * ce qu'il titre, jusqu'à un intertitre d'un autre gabarit de même niveau ou
- * plus haut. Une alerte du CERT-FR range « Documentation » (les références
+ * classe non vide qu'un intertitre du corps lu, ou qu'un intertitre placé
+ * avant lui (lu, ou de l'en-tête de l'article) qui titre du texte
+ * (« Résumé », « Risques » du CERT-FR) —, et ce qu'il titre, jusqu'à un
+ * intertitre d'un autre gabarit de même niveau ou plus haut. Un intertitre
+ * d'en-tête qui ne titre que des liens ne compte pas : l'encart « Quick
+ * links » de Google Research, en tête, a la même classe que sa copie après
+ * le corps, suivie d'une visionneuse d'images. Une alerte du CERT-FR range « Documentation » (les références
  * et les CVE) et « Gestion détaillée du document » (l'historique des mises à
  * jour) sous des `h2.fr-h2` comme « Résumé » et « Risques », mais hors du
  * parent de « Solutions », où Readability s'arrête : 5 alertes sur 8 les
@@ -1888,17 +1892,23 @@ function leadsElsewhere(el: Element): boolean {
  * pas, son intertitre non plus. Des intertitres sans classe ne disent rien :
  * ce qui suit le corps sous un `<h2>` nu reste dehors, comme avant.
  */
-function sectionsAfter(units: Unit[], first: number, last: number, inHeader: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
+function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
   const out = new Set<number>();
   if (first < 0) return out;
   const shapeOf = (el: Element) => {
     const name = (el.getAttribute('class') || '').trim();
     return name ? `${el.tagName.toLowerCase()}.${name}` : null;
   };
+  // Un intertitre d'en-tête ne compte que s'il titre du texte : l'encart
+  // « Quick links » de Google Research, en tête, ne titre que des liens.
+  const headsText = (i: number) => {
+    const next = units[i + 1];
+    return !!next && !SECTION_HEADING.test(next.el.tagName) && !next.excluded && !card(i + 1) && !!next.norm.trim() && !mostlyLinks(next.el, base);
+  };
   const shapes = new Set<string>();
   for (let i = 0; i <= last; i++) {
     const unit = units[i];
-    if (!SECTION_HEADING.test(unit.el.tagName) || unit.excluded || card(i) || (i < first && !inHeader(i))) continue;
+    if (!SECTION_HEADING.test(unit.el.tagName) || unit.excluded || card(i) || (i < first && !(kept(i) && headsText(i)))) continue;
     const own = shapeOf(unit.el);
     if (own) shapes.add(own);
   }
@@ -2221,7 +2231,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     while (header.parentElement && header.parentElement !== frame.root && !header.parentElement.contains(units[first].el)) header = header.parentElement;
   }
   const inHeader = (i: number) => heading < 0 || i > heading || header!.contains(units[i].el);
-  const sections = sectionsAfter(units, first, last, inHeader, card, base);
+  const sections = sectionsAfter(units, first, last, (i) => located.has(i) || (i < first && inHeader(i)), card, base);
   // Une liste du corps (trou ou suite) dont chaque entrée porte du texte hors
   // lien (« au lieu de 149 € »), ou qui suit un intertitre remis, est du corps
   // même faite de liens (RC-03 : les vingt offres d'un bon plan de Clubic).
