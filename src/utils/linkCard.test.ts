@@ -103,10 +103,33 @@ describe('index.css : la carte est bornée', () => {
     expect(block('.article-content .link-card > a > div:first-child ~ div img')).toMatch(/max-height:\s*10rem/);
     expect(block('.article-content .link-card > a > div:first-child > div:nth-child(n + 2) img')).toMatch(/max-height:\s*20px/);
   });
-  it('à côté du texte, la vignette suit la hauteur de la carte (pas de vide sous elle) ; empilée, elle garde son plafond', () => {
+  // Relecture du lot (I-1, M-1, M-2) : la règle « côte à côte » ne doit jamais
+  // laisser l'image fixer la hauteur de la carte (une vignette carrée ou
+  // verticale la montait à 277 / 553 px dans une colonne de 700 px, la famille
+  // de N1 / REG-345). Mesuré dans Chromium (banc du lot) ; ici, ce qui le garantit.
+  const sideBySide = () => {
+    const m = css.match(/@container link-card \(min-width: ([^)]+)\)\s*\{([\s\S]*?)\n\}/);
+    return { threshold: m?.[1] ?? '', body: m?.[2] ?? '' };
+  };
+  const ruleIn = (body: string, sel: string) =>
+    body.match(new RegExp(`${sel.replace(/[.>~+()]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  it('à côté du texte, la vignette est hors du calcul de hauteur : en position absolue dans sa colonne', () => {
     expect(block('.article-content .link-card')).toMatch(/container:\s*link-card\s*\/\s*inline-size/);
-    const side = css.match(/@container link-card \(min-width: 402px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
-    expect(side).toMatch(/\.link-card > a > div:first-child ~ div img\s*\{\s*max-height:\s*none;/);
+    const { body } = sideBySide();
+    const col = ruleIn(body, '.article-content .link-card > a > div:first-child ~ div');
+    expect(col).toMatch(/position:\s*relative/);
+    expect(col).toMatch(/min-height:\s*6rem/);
+    const img = ruleIn(body, '.article-content .link-card > a > div:first-child ~ div img');
+    expect(img).toMatch(/position:\s*absolute/);
+    expect(img).toMatch(/inset:\s*0/);
+    // Le plafond ne se lève qu'avec la position absolue : jamais seul.
+    if (/max-height:\s*none/.test(img)) expect(img).toMatch(/position:\s*absolute/);
+  });
+  it('le seuil du côte à côte suit la mise en page, en rem (14rem + 11rem + les deux filets)', () => {
+    expect(sideBySide().threshold).toBe('25.125rem');
+  });
+  it('dans une cellule de tableau, pas de conteneur (la carte y garderait 0 px de large) : la vignette garde son plafond', () => {
+    expect(block('.article-content :is(td, th) .link-card')).toMatch(/container-type:\s*normal/);
   });
   it('vignette plafonnée en hauteur', () => {
     expect(block('.article-content .link-card > a > div:first-child ~ div img')).toMatch(/max-height:\s*10rem/);

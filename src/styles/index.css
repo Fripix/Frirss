@@ -559,13 +559,30 @@ html {
   object-fit: cover;
 }
 /* À côté du texte (le lien ne passe à la ligne que sous 14rem + 11rem, plus
-   ses deux filets), la vignette suit la hauteur de la carte : la description
-   entière peut dépasser 10rem, et la vignette plafonnée laissait un vide
-   dessous. Empilée (téléphone), elle garde son plafond. */
-@container link-card (min-width: 402px) {
+   ses deux filets), la vignette sort du calcul de hauteur : position absolue
+   dans sa colonne. C'est le texte qui fait la hauteur de la carte (6rem au
+   moins) et la vignette la remplit, quel que soit son format — sans cela, une
+   image carrée ou verticale fixait la hauteur de la carte (jusqu'à 550 px dans
+   700 px de colonne, la famille de N1), et le plafond de 10rem laissait un vide
+   sous elle à côté d'une longue description. Empilée (téléphone), elle garde
+   son plafond. Seuil en rem, comme la mise en page. */
+@container link-card (min-width: 25.125rem) {
+  .article-content .link-card > a > div:first-child ~ div {
+    position: relative;
+    min-height: 6rem;
+  }
   .article-content .link-card > a > div:first-child ~ div img {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
     max-height: none;
   }
+}
+/* Dans un tableau, la retenue de taille du conteneur ôterait toute largeur à
+   la carte (0 px dans une cellule automatique) : pas de conteneur, la vignette
+   y garde son plafond. */
+.article-content :is(td, th) .link-card {
+  container-type: normal;
 }
 
 /* Légende d'image : sans règle, « Illustration : … » se lisait comme le

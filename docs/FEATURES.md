@@ -7063,8 +7063,12 @@ serveur de développement en 1.4.4.)*
   sa description **entière** (coupée à 3 lignes jusqu'à la campagne
   1.11.5-r3, sa fin ne se voyait nulle part). Empilée sous le texte
   (téléphone), la vignette garde son plafond de 10rem ; à côté du texte
-  (carte d'au moins 402 px, requête de conteneur `link-card`), elle suit la
-  hauteur de la carte, sans vide dessous.
+  (carte d'au moins 25.125rem, requête de conteneur `link-card`), elle est en
+  position absolue dans sa colonne : la hauteur de la carte est celle du texte
+  (6rem au moins), quel que soit le format de l'image (une vignette carrée ou
+  verticale la montait jusqu'à 550 px), et la vignette la remplit sans vide
+  dessous. Dans un tableau, pas de conteneur (la carte y perdrait sa largeur) :
+  la vignette garde son plafond.
   Une
   **image seule dans un lien d'agrandissement** — le lien mène au fichier de
   l'image, ou se dit visionneuse (`lightbox`, `pswp`, `fancybox`, `zoom`) —
