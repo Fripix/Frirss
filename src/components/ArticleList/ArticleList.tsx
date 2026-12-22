@@ -271,7 +271,7 @@ export default function ArticleList() {
       rowActions={rowActions}
       searchTerms={searchTerms}
       active={selectedArticle?.id === article.id}
-      minute={clockMinute}
+      age={ageOf(article)}
       handlers={rowHandlers}
     />
   );
@@ -400,9 +400,11 @@ export default function ArticleList() {
     openedInBackground: (article) => rowLatest.current?.openedInBackground(article),
   }), []);
   // L'heure relative des lignes (« il y a 5 min ») se rafraîchissait au
-  // passage, à chaque rendu de la liste. Mémoïsées, les lignes la recalculent
-  // quand la minute a changé depuis leur dernier rendu.
-  const clockMinute = Math.floor(Date.now() / 60_000);
+  // passage, à chaque rendu de la liste. Mémoïsées, les lignes reçoivent leur
+  // âge en minutes : elles se rendent quand il change, donc dès que leur
+  // libellé peut changer (les seuils de `timeAgo` sont des minutes d'âge).
+  const now = Date.now();
+  const ageOf = (article: Article) => Math.floor((now - article.published) / 60_000);
   const copyArticleLink = useCallback(async (url: string) => {
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard ?? null : null;
     if (await copyLink(url, clipboard) === 'copied') pushToast(t('toast.linkCopied'));
@@ -1418,7 +1420,10 @@ export default function ArticleList() {
   // Le compte des non-lus, en chiffres tabulaires : seule sa LONGUEUR change la
   // place qu'il prend. Remesurer la barre à chaque marquage forçait deux mises
   // en page de toute la liste (120 ms chacune dans WebKit, mille lignes ; MIN-5).
-  useToolbarFold(actionRowRef, [t('articleList.search'), t('articleList.random'), !!randomButton, canMarkAll, is2Panel, layout, shown, randomView, heading, headerUnread ? String(headerUnread).length : 0, !!searchQuery]);
+  // `sidebarVisible` : le bouton « afficher la barre latérale » entre dans la
+  // barre quand le tiroir de la tablette se referme, sans que la liste change
+  // de largeur (aucun `ResizeObserver`).
+  useToolbarFold(actionRowRef, [t('articleList.search'), t('articleList.random'), !!randomButton, canMarkAll, is2Panel, layout, shown, randomView, heading, headerUnread ? String(headerUnread).length : 0, !!searchQuery, sidebarVisible]);
   // Une bande dit combien d'articles porte sa date, pas combien sont montés.
   const allDatesRef = useRef<DateGrouping | null>(null);
   const groupTotals = useMemo(() => {
@@ -1979,7 +1984,7 @@ export default function ArticleList() {
                     active={selectedArticle?.id === article.id}
                     searchTerms={searchTerms}
                     touch={!isDesktop}
-                    minute={clockMinute}
+                    age={ageOf(article)}
                     handlers={rowHandlers}
                   />
                 ))
@@ -2768,8 +2773,8 @@ interface RowHandlers {
 type ListArticleRowProps = Omit<ArticleRowProps, 'onSelect' | 'onToggleStar' | 'onToggleRead' | 'onToggleReadLater' | 'onOpenSource' | 'onOpenMenu' | 'onOpenedInBackground'> & {
   /** Téléphone et tablette : la ligne se balaie. */
   touch: boolean;
-  /** La minute du rendu de la liste : l'heure relative suit quand elle change. */
-  minute: number;
+  /** L'âge de l'article en minutes : l'heure relative suit quand il change. */
+  age: number;
   handlers: RowHandlers;
 };
 
@@ -2778,11 +2783,11 @@ type ListArticleRowProps = Omit<ArticleRowProps, 'onSelect' | 'onToggleStar' | '
  * rendait les mille lignes montées, 150 à 440 ms par image dans Safari. Elle
  * se rend quand une de ses props change — l'article (lu, favori, étiquettes,
  * titre : le store en fait un nouvel objet), la sélection, la densité, la
- * source, les icônes, les boutons, la recherche, la minute — et ses rappels,
+ * source, les icônes, les boutons, la recherche, l'âge en minutes — et ses rappels,
  * posés ici, partent de l'article de son dernier rendu, qui est l'article
  * courant.
  */
-const ListArticleRow = memo(function ListArticleRow({ article, touch, minute: _minute, handlers, ...display }: ListArticleRowProps) {
+const ListArticleRow = memo(function ListArticleRow({ article, touch, age: _age, handlers, ...display }: ListArticleRowProps) {
   const { t } = useTranslation();
   const row = (
     <ArticleRow
@@ -2817,12 +2822,12 @@ const ListArticleRow = memo(function ListArticleRow({ article, touch, minute: _m
 });
 
 type ListArticleCardProps = Omit<ComponentProps<typeof ArticleCard>, 'onSelect' | 'onToggleStar' | 'onToggleRead' | 'onToggleReadLater' | 'onOpenSource' | 'onOpenMenu' | 'onOpenedInBackground'> & {
-  minute: number;
+  age: number;
   handlers: RowHandlers;
 };
 
 /** La carte de la grille, mémoïsée comme la ligne (`ListArticleRow`). */
-const ListArticleCard = memo(function ListArticleCard({ article, minute: _minute, handlers, ...display }: ListArticleCardProps) {
+const ListArticleCard = memo(function ListArticleCard({ article, age: _age, handlers, ...display }: ListArticleCardProps) {
   return (
     <ArticleCard
       article={article}

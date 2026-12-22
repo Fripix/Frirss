@@ -379,3 +379,28 @@ describe('ce qu’un marquage ne refait plus (MIN-5)', () => {
     expect(vi.mocked(markOrphanSeparators)).toHaveBeenCalled();
   });
 });
+
+describe('suite de la relecture du lot F', () => {
+  it('m1 : l’heure relative d’une ligne suit son âge, même sans changement de minute de l’horloge', () => {
+    // Publié 40 s avant le rendu (« à l'instant »), puis 25 s plus tard la liste
+    // se rend dans la même minute d'horloge : l'article a passé 1 min.
+    const fresh = { ...rows()[0], id: 'fresh', published: NOW - 40_000 };
+    const c = show('preview', { articles: [fresh, ...rows().slice(1)] });
+    expect(c.container.querySelector('[data-article-id="fresh"]')).not.toBeNull();
+    vi.setSystemTime(NOW + 25_000);
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 3 } } as never); });
+    expect(renders.get(NOW - 40_000) ?? 0).toBeGreaterThan(0);
+    // Les autres, dont l'âge en minutes n'a pas bougé, ne se rendent pas.
+    expect(rendered()).toEqual([]);
+  });
+
+  it('m2 : tablette, tiroir refermé : la barre de la liste se remesure (bouton de la barre latérale revenu)', () => {
+    useUiStore.setState({ sidebarVisible: true } as never);
+    show('preview');
+    bp.value = 'tablet';
+    act(() => { useUiStore.setState({ panelLayout: '2' } as never); });
+    vi.mocked(markOrphanSeparators).mockClear();
+    act(() => { useUiStore.setState({ sidebarVisible: false } as never); });
+    expect(vi.mocked(markOrphanSeparators)).toHaveBeenCalled();
+  });
+});
