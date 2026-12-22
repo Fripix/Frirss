@@ -5947,9 +5947,23 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     `lang` = la langue de la traduction (étiquette BCP 47 de `AI_LANGUAGES`,
     `zh-Hant` compris), pour qu'un lecteur d'écran prenne la bonne voix ; une
     traduction partielle (la fin reste dans la langue d'origine) ne le pose
-    que sur le titre. L'original n'en porte pas : ni FreshRSS ni l'extraction
-    ne donnent sa langue, et rien n'est deviné (il hérite de `<html lang>`,
-    la langue de l'interface). « Texte source » retire l'attribut. Dans le
+    que sur le titre. L'original : l'**article complet** affiché porte la
+    langue que sa page déclare (`<html lang>`, lue par Readability), rendue
+    par l'extraction dans le champ `lang` (serveur et repli navigateur) ;
+    seule une étiquette BCP 47 bien formée passe (`languageTag`, syntaxe
+    stricte, 35 caractères au plus, `und`/`mul`/`mis`/`zxx` écartés ;
+    « english », « en_US » ou « fr, en » ne donnent rien), vérifiée par le
+    serveur, puis par le client à la réception et au rendu (la copie vient
+    d'IndexedDB). Le contenu RSS, l'extrait écarté au profit du flux (L-04)
+    et le titre (celui de FreshRSS) n'en portent pas : FreshRSS ne donne
+    pas la langue, et rien n'est deviné (ils héritent de `<html lang>`, la
+    langue de l'interface). Ce champ ne change ni le HTML ni le texte
+    extraits : `EXTRACT_VERSION` n'a pas bougé, un extrait gardé avant lui
+    (cache Redis, 24 h ; IndexedDB) se lit simplement sans `lang` et le
+    prend à sa prochaine revalidation, même à texte inchangé. Traduit, c'est
+    la langue de la traduction qui compte, jamais celle de la page ; « Texte
+    source » retire celle de la traduction (titre compris), et l'article
+    complet reprend celle de sa page. Dans le
     corps traduit, la façade YouTube (`facadeMarkup`) porte `lang` = la
     langue de l'interface, celle de ses libellés « Lire la vidéo » / « Ouvrir
     sur YouTube ».

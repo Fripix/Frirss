@@ -20,7 +20,7 @@ function memSet(id: string, content: ExtractedContent): void {
   }
 }
 
-function toContent(rec: { title: string; content: string; excerpt: string; byline: string; siteName: string; length: number }): ExtractedContent {
+function toContent(rec: ExtractedContent): ExtractedContent {
   return {
     title: rec.title,
     content: rec.content,
@@ -28,6 +28,9 @@ function toContent(rec: { title: string; content: string; excerpt: string; bylin
     byline: rec.byline,
     siteName: rec.siteName,
     length: rec.length,
+    // La langue de la page, quand l'extraction l'a donnée (absente des
+    // extraits gardés avant elle). Revérifiée au rendu, dans le volet.
+    ...(typeof rec.lang === 'string' ? { lang: rec.lang } : {}),
   };
 }
 
@@ -138,7 +141,9 @@ export async function revalidateIfStale(id: string, url: string): Promise<void> 
   try {
     const { extractFullContent } = await import('../utils/extractContent');
     const fresh = await extractFullContent(url);
-    if (!rec || fresh.content !== rec.content) {
+    // La langue compte aussi : un extrait gardé avant qu'elle existe la
+    // prend ici, même quand son texte n'a pas changé.
+    if (!rec || fresh.content !== rec.content || fresh.lang !== rec.lang) {
       memSet(id, fresh);
       await putExtract(id, fresh); // preserves the pinned flag
     } else {

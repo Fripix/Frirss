@@ -5,6 +5,7 @@ import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
 import { markupTooComplex } from './markupBounds.js';
 import { lowercaseAttributeNames } from './attributeNames.js';
+import { languageTag } from './languageTag.js';
 
 export interface ExtractedArticle {
   title: string;
@@ -13,6 +14,13 @@ export interface ExtractedArticle {
   byline: string;
   siteName: string;
   length: number;
+  /**
+   * La langue que la page déclare (`<html lang>`, lue par Readability),
+   * étiquette BCP 47 vérifiée (`languageTag`). Absente quand la page n'en
+   * déclare pas de valable : rien n'est deviné. N'entre ni dans le HTML ni
+   * dans le texte extraits.
+   */
+  lang?: string;
 }
 
 /**
@@ -642,6 +650,9 @@ function extractWith(url: string, html: string, options: PassOptions): Pass | nu
 
   // Les voiles de consentement sortent ici, après toutes les passes (V2-02).
   const unveiled = withoutVeils({ content, length, textContent });
+  // La langue de la page, seulement si elle est bien formée : la clé est
+  // absente sinon, pas `undefined` (le JSON rendu reste celui d'avant).
+  const lang = languageTag(parsed.lang);
   return {
     article: {
       title: parsed.title || '',
@@ -650,6 +661,7 @@ function extractWith(url: string, html: string, options: PassOptions): Pass | nu
       byline: parsed.byline || '',
       siteName: parsed.siteName || '',
       length: unveiled.length,
+      ...(lang ? { lang } : {}),
     },
     textContent: unveiled.textContent ?? textContent,
     frame,

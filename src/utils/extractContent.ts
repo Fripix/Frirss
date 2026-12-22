@@ -5,6 +5,7 @@ import { absolutizeUrls, resolveSrcset } from './absolutizeUrls';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { markupTooComplex } from '../lib/markupBounds';
 import { imageIdentity } from '../lib/imageIdentity';
+import { languageTag } from '../lib/languageTag';
 import {
   extractFailedBefore, forgetExtractFailure, isExtractableUrl, isPageRefusal, rememberExtractFailure,
 } from '../lib/extractFailures';
@@ -16,6 +17,13 @@ export interface ExtractedContent {
   byline: string;
   siteName: string;
   length: number;
+  /**
+   * La langue que la page déclare (`<html lang>`), étiquette BCP 47 vérifiée
+   * (`languageTag`) — absente quand elle est inconnue ou mal formée, et sur
+   * les extraits gardés avant qu'elle existe. Le volet la pose sur le corps de
+   * l'article complet, et la revérifie (elle vient d'IndexedDB).
+   */
+  lang?: string;
 }
 
 /**
@@ -3242,6 +3250,9 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
     // `ExtractRecord extends ExtractedContent` ne vaudrait alors que ce que
     // vaut le JSON reçu.
     if (data && typeof data.content === 'string' && data.content) {
+      // La langue finit dans un attribut du DOM : revérifiée ici, la clé
+      // absente quand elle ne passe pas.
+      const lang = languageTag(data.lang);
       return {
         title: data.title || '',
         content: sanitizeExtracted(data.content),
@@ -3249,6 +3260,7 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
         byline: data.byline || '',
         siteName: data.siteName || '',
         length: data.length || 0,
+        ...(lang ? { lang } : {}),
       };
     }
     return null;
@@ -3439,6 +3451,8 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
 
   // Les voiles de consentement sortent ici, après toutes les passes (V2-02).
   const unveiled = withoutVeils(result.content, result.length || 0, result.textContent || '');
+  // La langue de la page, comme le serveur : bien formée, ou pas de clé.
+  const lang = languageTag(result.lang);
   return {
     article: {
       title: result.title || '',
@@ -3447,6 +3461,7 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
       byline: result.byline || '',
       siteName: result.siteName || '',
       length: unveiled.length,
+      ...(lang ? { lang } : {}),
     },
     textContent: unveiled.textContent,
     frame,

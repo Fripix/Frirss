@@ -90,3 +90,32 @@ describe('extractCache — repli sur un extrait d’une version antérieure (M-0
     expect(await getOutdatedExtract('absent')).toBeUndefined();
   });
 });
+
+// La langue de la page (idée I4, campagne 1.11.5-r3) : gardée avec l'extrait,
+// rendue à la relecture. Un extrait gardé avant elle n'en a pas, et la prend
+// à sa prochaine revalidation, même quand le texte n'a pas changé.
+describe('extractCache — la langue de la page', () => {
+  it('la garde avec l’extrait et la rend, depuis IndexedDB comme depuis la mémoire', async () => {
+    await putExtract('l1', { ...body, lang: 'en' });
+    expect(rows.get('l1')?.lang).toBe('en');
+    expect(peekExtract('l1')?.lang).toBe('en');
+    await hydrateExtractCache();
+    rows.set('l2', { ...rows.get('l1')!, id: 'l2' });
+    expect((await getExtract('l2'))?.lang).toBe('en');
+  });
+
+  it('un extrait gardé sans langue se relit sans clé `lang`', async () => {
+    rows.set('l3', { ...outdated('l3'), extractVersion: EXTRACT_VERSION });
+    const out = await getExtract('l3');
+    expect(out?.content).toBe('<p>fragment</p>');
+    expect(out).not.toHaveProperty('lang');
+  });
+
+  it('la revalidation ajoute la langue arrivée depuis, même au texte inchangé', async () => {
+    rows.set('l4', { ...outdated('l4'), extractVersion: EXTRACT_VERSION, cachedAt: 0 });
+    extractFullContent.mockResolvedValueOnce({ ...body, lang: 'de' });
+    await revalidateIfStale('l4', 'https://example.com/l4');
+    expect(rows.get('l4')?.lang).toBe('de');
+    expect(peekExtract('l4')?.lang).toBe('de');
+  });
+});

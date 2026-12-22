@@ -49,6 +49,7 @@ import { aiErrorMessage } from '../../lib/aiErrorKey';
 import { nextProvider } from '../../lib/aiRetry';
 import { sharedSummaryRequest, sharedTranslationRequest, summaryRequestKey, summaryTranslationKey } from './aiPending';
 import { AI_LANGUAGES, isAiLanguage, languageName, sameLanguage, targetLanguage, type AiLanguage } from '../../lib/aiLanguages';
+import { languageTag } from '../../lib/languageTag';
 import { aiRouting } from '../../lib/aiRouting';
 import { autoFor, panelFor } from '../../lib/aiAuto';
 import { useArticleTranslation, plainText, type TranslateChoice } from './useArticleTranslation';
@@ -1632,13 +1633,17 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // Une demande qui attend l'extrait s'affiche comme partie : « Traduction… ».
   const trLoading = tr.state === 'loading' || translateQueued;
   const shownTitle = showTranslatedBody && tr.title ? tr.title : articleTitle(article, t);
-  // Langue du texte affiché (WCAG 3.1.2, idée I4 de la campagne 1.11.5-r3) :
-  // seule celle de la traduction est connue — une étiquette BCP 47 de la liste
-  // fermée (`AI_LANGUAGES`). L'original n'en porte pas : ni FreshRSS ni
-  // l'extraction ne la donnent, et rien n'est deviné. Une traduction partielle
-  // garde la fin dans la langue d'origine : son corps n'en porte pas non plus.
+  // Langue du texte affiché (WCAG 3.1.2, idée I4 de la campagne 1.11.5-r3).
+  // Traduit : celle de la traduction, une étiquette BCP 47 de la liste fermée
+  // (`AI_LANGUAGES`) ; une traduction partielle garde la fin dans la langue
+  // d'origine, son corps n'en porte donc aucune. Original : seulement l'article
+  // complet affiché, dans la langue que sa page déclare (`<html lang>`, rendue
+  // par l'extraction), revérifiée ici — elle vient d'IndexedDB. Le contenu RSS
+  // et le titre n'en portent pas : FreshRSS ne la donne pas, rien n'est deviné.
   const shownTitleLang = showTranslatedBody && tr.title && isAiLanguage(tr.lang) ? tr.lang : undefined;
-  const shownBodyLang = showTranslatedBody && !tr.partial && isAiLanguage(tr.lang) ? tr.lang : undefined;
+  const shownBodyLang = showTranslatedBody
+    ? (!tr.partial && isAiLanguage(tr.lang) ? tr.lang : undefined)
+    : (showingExtract ? languageTag(extractedContent?.lang) : undefined);
   // Pendant une demande, même par-dessus une traduction affichée (« Traduire
   // en → allemand » sur du français), le bouton dit « Traduction… » et attend :
   // basculer sur la source le temps que les lots arrivent ne voulait rien dire.

@@ -1266,6 +1266,71 @@ describe('ReadingPane — traduction de l\'article', () => {
       await findByText(/ai\.translation\.alreadyTarget/);
       expect(body(container).hasAttribute('lang')).toBe(false);
     });
+
+    // L'article complet : la langue que sa page déclare (`<html lang>`), rendue
+    // par l'extraction. Chaque test a son id : le cache des extraits est en
+    // mémoire pour tout le fichier.
+    const full = (id: string, over: Record<string, unknown> = {}) => {
+      const a = article(id);
+      useFeedStore.setState({ selectedArticle: a, articles: [a] });
+      const content = '<p>' + 'complete '.repeat(80) + '</p>';
+      return putExtract(id, { title: 't', content, excerpt: '', byline: '', siteName: '', length: content.length, ...over });
+    };
+    const rssToggle = (c: HTMLElement) => c.querySelector('button[title="readingPane.showRss"], button[title="readingPane.fullContent"]') as HTMLElement;
+    it('the full article carries the language its page declares; « Contenu RSS » drops it', async () => {
+      await full('fl1', { lang: 'en-GB' });
+      const { container, getByRole } = render(<ReadingPane />);
+      expect(bodyText(container)).toContain('complete');
+      expect(body(container).getAttribute('lang')).toBe('en-GB');
+      // Le titre vient de FreshRSS, pas de la page : rien de connu.
+      expect(getByRole('heading', { level: 1 }).hasAttribute('lang')).toBe(false);
+      fireEvent.click(rssToggle(container));
+      expect(bodyText(container)).toContain('mot mot');
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
+    it('a full article kept without a language (older extract) gets none', async () => {
+      await full('fl2');
+      const { container } = render(<ReadingPane />);
+      expect(bodyText(container)).toContain('complete');
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
+    it('an ill-formed language from the store is not set (checked again at render)', async () => {
+      await full('fl3', { lang: 'en" onmouseover="alert(1)' });
+      const { container } = render(<ReadingPane />);
+      expect(bodyText(container)).toContain('complete');
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
+    it('the feed shown instead of a too-short extract gets no lang', async () => {
+      const a = { ...article('fl4'), content: '<p>' + 'flux '.repeat(200) + '</p>' } as Article;
+      useFeedStore.setState({ selectedArticle: a, articles: [a] });
+      await putExtract('fl4', { title: 't', content: '<p>bout</p>', excerpt: '', byline: '', siteName: '', length: 4, lang: 'en' });
+      const { container } = render(<ReadingPane />);
+      expect(bodyText(container)).toContain('flux');
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
+    it('translated over the full article: the translation’s language, the page’s again on « Texte source »', async () => {
+      await full('fl5', { lang: 'en' });
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Titel fl5', 'Wort Wort'], { lang: 'de' }));
+      const { getByRole, findByRole, container } = render(<ReadingPane />);
+      pickLang(getByRole, 'de');
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(body(container).getAttribute('lang')).toBe('de');
+      fireEvent.click(getByRole('button', { name: 'ai.showSource' }));
+      expect(bodyText(container)).toContain('complete');
+      expect(body(container).getAttribute('lang')).toBe('en');
+    });
+    it('a partial translation over the full article: no lang on its mixed body, not the page’s either', async () => {
+      const a = article('fl6');
+      useFeedStore.setState({ selectedArticle: a, articles: [a] });
+      const content = `<p>${'x'.repeat(200_001)}</p><p>End of the text here</p>`;
+      await putExtract('fl6', { title: 't', content, excerpt: '', byline: '', siteName: '', length: content.length, lang: 'en' });
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Titel fl6', 'Ende']));
+      const { getByRole, findByRole, getByText, container } = render(<ReadingPane />);
+      pickLang(getByRole, 'de');
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(getByText('ai.translation.partial')).toBeTruthy();
+      expect(body(container).hasAttribute('lang')).toBe(false);
+    });
   });
   it('a fallback keeps its banner', async () => {
     vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Title a1', 'word word'], { fellBackFrom: 'Claude' }));
