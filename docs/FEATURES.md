@@ -7861,6 +7861,10 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   ⚠️ Jusqu'en 1.9.0 le plafond était 1000 : une étiquette de plus de mille
   articles affichait 1000 (vu sur la capture de l'issue). FreshRSS passe `n`
   tel quel à la requête, sans borne (vérifié en 1.30.4).
+  **Relevé** avec la liste complète des étiquettes (`loadLabels`, puis
+  `loadLabelCounts`), pas au relevé périodique, et **après un désabonnement**
+  (1.12.0, `removeFeed`) : FreshRSS supprime les articles du flux, que le total
+  comptait sinon jusqu'au rechargement.
 - **« Afficher les non-lus des étiquettes »** (désactivé par défaut, clé
   `showLabelUnread`) : le nombre d'articles non lus portant l'étiquette, avec
   la **pastille des flux** (`UnreadBadge`). Un groupe additionne ses enfants ;

@@ -4029,6 +4029,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Les listes gardées pour le hors ligne aussi : sans quoi l'accueil,
       // rechargé hors ligne, réaffichait les articles du flux retiré.
       listsWithoutSource(`${scope}|`, feedId).catch(() => {});
+      // FreshRSS supprime les articles du flux : les totaux gris des étiquettes
+      // les comptaient encore, jusqu'au rechargement (ils ne se relèvent qu'avec
+      // la liste complète des étiquettes, jamais au relevé périodique).
+      if (useUiStore.getState().showLabelCounts) void get().loadLabelCounts();
       if (wasOpen || ('reload' in next && !get().searchQuery && !get().randomView)) void get().loadArticles();
       return true;
     } catch {
