@@ -427,6 +427,47 @@ describe('article ouvert par son adresse, ligne déjà visible : la liste à jou
     expect(rowTop('a3')).toBe(300);
   });
 
+  // Relecture du lot (m2) : la ligne n'est tenue que si la liste à jour la ferait
+  // sortir de la vue ; sinon les nouveautés restent visibles (REG-371).
+  it('trois nouveautés, la ligne resterait visible : rien n’est retenu, les nouveautés restent en vue', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    copyArrives(list);
+    freshArrives(fresh(list, 3));
+    expect(scroller().scrollTop).toBe(0);
+    expect(rowTop('a3')).toBe(600);
+  });
+
+  it('cinq nouveautés, la ligne passerait sous le bord du bas : elle est retenue', () => {
+    const list = rows(100);
+    useFeedStore.setState({ articles: [], loading: true, revalidating: true });
+    render(<ArticleList />);
+    act(() => useFeedStore.setState({ selectedArticle: list[3] }));
+    copyArrives(list);
+    freshArrives(fresh(list, 5));
+    expect(scroller().scrollTop).toBe(500);
+    expect(rowTop('a3')).toBe(300);
+  });
+
+  it('vue retrouvée à sa position, liste à jour sans l’article (lu sous Non lus) : l’article du haut reprend sa place', () => {
+    const feedA = useFeedStore.getState().selectedFeed;
+    const list = rows(100);
+    useFeedStore.setState({ articles: list });
+    render(<ArticleList />);
+    scroller().scrollTop = 3000;
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+    act(() => useFeedStore.setState({ selectedFeed: feedA, articles: [], loading: true, revalidating: true }));
+    act(() => useFeedStore.setState({ selectedArticle: list[33] }));
+    copyArrives(list);
+    expect(scroller().scrollTop).toBe(3000);
+    freshArrives(fresh(list.filter((a) => a.id !== 'a33'), 3));
+    expect(scroller().scrollTop).toBe(3300);
+    expect(rowTop('a30')).toBe(0);
+  });
+
   it('sans nouveauté, rien ne bouge', () => {
     const list = rows(100);
     useFeedStore.setState({ articles: [], loading: true, revalidating: true });

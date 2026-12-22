@@ -420,7 +420,10 @@ export default function ArticleList() {
   // Position rendue en attente de sa liste : l'article qui était en haut, la
   // liste affichée au moment de la rendre, et le `scrollTop` posé (un autre
   // veut dire que le lecteur a défilé depuis).
-  const pendingAnchorRef = useRef<{ key: string; anchor: ListAnchor; list: Article[]; top: number; pixels: number } | null>(null);
+  // `ifHidden` : la ligne d'un article ouvert par son adresse, déjà visible,
+  // n'est tenue que si la liste à jour la ferait sortir de la vue ; sinon (ou si
+  // elle y manque) l'article du haut d'avant, s'il y en avait un, reprend la main.
+  const pendingAnchorRef = useRef<{ key: string; anchor: ListAnchor; list: Article[]; top: number; pixels: number; ifHidden?: { fallback: ListAnchor | null } } | null>(null);
   // L'article ouvert avant l'arrivée de sa liste (lien d'article au démarrage :
   // l'article seul arrive souvent avant la page) n'avait pas de ligne à
   // montrer. Il l'est une fois, quand sa vue se restaure (N7).
@@ -433,15 +436,18 @@ export default function ArticleList() {
   // Chromium et Firefox le faisaient (ancrage du défilement) ; WebKit la
   // laissait descendre hors de vue (relecture N7 m1). Prend la place de
   // l'article du haut, déjà abandonné puisque la liste a bougé.
-  const holdRevealedRow = useCallback((el: HTMLElement, row: HTMLElement) => {
+  // `onlyIfLeaving` : la ligne était déjà visible (relecture du lot r3, m2).
+  const holdRevealedRow = useCallback((el: HTMLElement, row: HTMLElement, onlyIfLeaving = false) => {
     if (!useFeedStore.getState().revalidating) return;
     const top = el.scrollTop;
+    const before = pendingAnchorRef.current?.key === scrollKeyRef.current ? pendingAnchorRef.current : null;
     pendingAnchorRef.current = {
       key: scrollKeyRef.current,
       anchor: { id: row.dataset.articleId ?? '', offset: settledBox(row).top - el.getBoundingClientRect().top },
       list: useFeedStore.getState().articles,
       top,
-      pixels: top,
+      pixels: onlyIfLeaving ? before?.pixels ?? top : top,
+      ...(onlyIfLeaving ? { ifHidden: { fallback: before?.anchor ?? null } } : {}),
     };
   }, []);
   // Un bouton qui disparaît avec son clic laisserait le focus sur `<body>`.
@@ -689,7 +695,7 @@ export default function ArticleList() {
     revealOnArrivalRef.current = null;
     if (waiting && waiting.key === scrollKey && waiting.id === useFeedStore.getState().selectedArticle?.id) {
       const shown = revealRow(el, waiting.id);
-      if (shown) holdRevealedRow(el, shown.row);
+      if (shown) holdRevealedRow(el, shown.row, !shown.moved);
     }
   }, [loading, articles.length, scrollKey, holdRevealedRow]);
 
@@ -1116,6 +1122,23 @@ export default function ArticleList() {
     if (pending.key !== scrollKey || Math.abs(el.scrollTop - pending.top) > 1) {
       pendingAnchorRef.current = null;
       return;
+    }
+    if (articles !== pending.list && pending.ifHidden) {
+      // La ligne déjà visible de l'article ouvert par son adresse : tenue
+      // seulement si la liste à jour la ferait sortir de la vue. Restée
+      // visible, les nouveautés au-dessus se voient (REG-371) ; absente (lue
+      // sous Non lus), l'article du haut d'avant reprend sa place (r2 #8).
+      const own = el.querySelector<HTMLElement>(rowSelector(pending.anchor.id));
+      const box = own ? settledBox(own) : undefined;
+      const viewTop = el.getBoundingClientRect().top;
+      const stays = !!box && box.height > 0 && box.top >= viewTop && box.bottom <= viewTop + el.clientHeight;
+      const anchor = !own || stays ? pending.ifHidden.fallback : pending.anchor;
+      pending.ifHidden = undefined;
+      if (!anchor) {
+        pendingAnchorRef.current = null;
+        return;
+      }
+      pending.anchor = anchor;
     }
     if (articles !== pending.list) {
       const row = el.querySelector<HTMLElement>(rowSelector(pending.anchor.id));

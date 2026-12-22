@@ -1803,9 +1803,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     haut) : WebKit, sans ancrage du défilement, la laissait descendre hors de
     vue, et une vue laissée tout en haut (qui ne retient pas d'article du haut)
     la poussait aussi hors de vue sur tous les moteurs (corrigé en 1.12.0,
-    campagne r3, relecture J). Pour ce seul article ouvert par son adresse, les
-    nouveautés restent au-dessus. Si le lecteur a défilé entre-temps, sa
-    position gagne. Un clic sur une ligne visible ne retient rien : la liste à
+    campagne r3, relecture J). Une ligne déjà visible n'est tenue que si la
+    liste à jour la ferait sortir de la vue : si elle reste visible, les
+    nouveautés se voient au-dessus d'elle ; si elle manque à la liste à jour
+    (lue sous « Non lus »), l'article du haut retenu reprend sa place. Si le
+    lecteur a défilé entre-temps, sa position gagne. Un clic sur une ligne visible ne retient rien : la liste à
     jour la pousse comme avant.
   - **Changer de disposition garde l'article du haut** (1.9.0) : liste ↔
     grille, 2 ↔ 3 colonnes. Le décalage en pixels restait, et l'article 47
