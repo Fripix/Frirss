@@ -1993,7 +1993,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   // Background sweep: after the initial load, prefetch the first page of the
   // unread feeds (capped, throttled, connection-gated) so clicking any of them
-  // is instant. Cheap by construction — bounded work, cancellable on switch.
+  // is instant. Cheap by construction — bounded work, cancelled on server
+  // switch and on logout.
   warmFeedLists: async () => {
     if (typeof navigator !== 'undefined' && (navigator.onLine === false || connectionTooSlow())) return;
     const token = ++warmListsToken;
@@ -2002,7 +2003,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     let i = 0;
     const worker = async () => {
       while (i < feeds.length) {
-        if (token !== warmListsToken) return; // superseded (new sweep / server switch)
+        if (token !== warmListsToken) return; // superseded (new sweep / server switch / logout)
         await get().prefetchView(feeds[i++]);
         await new Promise((r) => setTimeout(r, 150)); // gentle pacing
       }
@@ -5185,6 +5186,9 @@ async function topUpSearch(): Promise<void> {
  */
 useAuthStore.subscribe((state, prev) => {
   if (!prev.backendToken || state.backendToken) return;
+  // La préchauffe des flux en cours s'arrête aussi : sans serveur ni session,
+  // ses lectures suivantes partaient telles quelles vers l'origine (404).
+  warmListsToken++;
   dropSearchCorpus();
   closeSearch(useFeedStore.setState);
   // Le compte suivant sur ce navigateur ne voit rien de celui-ci (listes et

@@ -45,6 +45,12 @@ administrateur. **Une déconnexion n'efface que la session de son onglet**
 qu'un autre onglet avait ouvert depuis.
 
 - **Où** : `server/routes/auth.ts`, `src/components/Login/Login.tsx`, `src/stores/authStore.ts`
+- **La déconnexion arrête la préchauffe des flux** (1.12.0,
+  `feedStore.logoutPrefetch.test.ts`) : le balayage qui lit d'avance la première
+  page des flux non lus (`warmFeedLists`, 3 s après l'ouverture) continuait
+  après « Se déconnecter » ; sans serveur ni session, ses lectures partaient
+  telles quelles vers l'origine et revenaient en 404. Même arrêt qu'à une
+  bascule de serveur (`warmListsToken`).
 - **Session fermée par le serveur : l'écran le dit** (1.9.0,
   `Login.sessionEnded.test.tsx`) : quand un 401 de notre middleware ferme la
   session (`endsCurrentSession`, intercepteurs de `src/api/client.ts` et
