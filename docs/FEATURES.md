@@ -9940,6 +9940,13 @@ thème (garde-fou `src/components/noEmojiIcons.test.ts`, toute l'interface).
   montrait « 0 utilisateur » comme une liste vide), une action refusée un
   toast `admin.errorUpdate` — le compte n'est pas changé à l'écran. Test :
   `AdminTab.confirm.test.tsx`.
+- **Après une suppression, le focus passe à la carte voisine** (1.12.0) : la
+  carte du compte supprimé part avec son bouton, et le focus tombait sur
+  `<body>` (Tab repartait de « Theme »). Il va au bouton Supprimer de la carte
+  qui prend sa place, de la précédente si c'était la dernière, à défaut (son
+  propre compte, sans Supprimer) au premier bouton utilisable de la carte.
+  Un échec garde la carte, et la boîte rend le focus à son bouton. Test :
+  `AdminTab.focus.test.tsx`.
 
 ---
 

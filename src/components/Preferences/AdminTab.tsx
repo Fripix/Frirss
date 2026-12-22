@@ -1,4 +1,4 @@
-import { useState, useEffect, useId, type FormEvent } from 'react';
+import { useState, useEffect, useId, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/authStore';
 import {
@@ -11,6 +11,7 @@ import ConfirmDialog from '../ConfirmDialog';
 import { PrefHeading } from './prefsUi';
 import { useUiStore } from '../../stores/uiStore';
 import { writeLocal } from '../../lib/localStore';
+import { focusFirstIfLost } from '../../lib/focusWhenLost';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -113,6 +114,22 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
   // second clic d'un double-clic : tout passe désormais par `ConfirmDialog`.
   const [pending, setPending] = useState<{ kind: 'promote' | 'demote' | 'activate' | 'deactivate' | 'delete' | 'unlinkSso'; user: User } | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
+  // La carte du compte supprimé part avec son bouton : le focus tombait sur
+  // <body> (Tab repartait de « Theme »). Il va à la carte qui prend sa place,
+  // à la précédente si c'était la dernière — son bouton Supprimer, à défaut
+  // (son propre compte n'en a pas) son premier bouton utilisable.
+  const usersRef = useRef<HTMLDivElement>(null);
+  const [focusCard, setFocusCard] = useState<{ index: number } | null>(null);
+  useEffect(() => {
+    if (!focusCard) return;
+    const cards = usersRef.current?.children;
+    if (!cards?.length) return;
+    const card = cards[Math.min(Math.max(focusCard.index, 0), cards.length - 1)];
+    focusFirstIfLost([
+      card.querySelector<HTMLElement>('[data-admin-delete]'),
+      card.querySelector<HTMLElement>('button:not([disabled])'),
+    ]);
+  }, [focusCard]);
   const [saved, setSaved] = useState(false);
   const [oidcForm, setOidcForm] = useState<Record<string, string>>({});
   const oidcIds = useId();
@@ -167,6 +184,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
     try {
       if (kind === 'delete') {
         await deleteAdminUser(user.id);
+        setFocusCard({ index: users.findIndex((u) => u.id === user.id) });
         setUsers((prev) => prev.filter((u) => u.id !== user.id));
       } else if (kind === 'unlinkSso') {
         await unlinkAdminUserSso(user.id);
@@ -335,7 +353,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
         {loadFailed && (
           <p role="alert" className="text-[13px] mb-2" style={{ color: 'var(--danger)' }}>{t('admin.errorLoad')}</p>
         )}
-        <div className="space-y-1">
+        <div ref={usersRef} className="space-y-1">
           {users.map((user) => {
             const isSelf = user.id === currentUser?.id;
             return (
@@ -454,6 +472,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 {!isSelf && (
                   <button
                     onClick={() => setPending({ kind: 'delete', user })}
+                    data-admin-delete
                     className="p-1 rounded hover-danger-tint inline-flex"
                     style={{ color: 'var(--danger)' }}
                     title={t('admin.deleteUser')}
