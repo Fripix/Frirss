@@ -7073,7 +7073,11 @@ serveur de développement en 1.4.4.)*
      qui porte son intertitre (un encart « Become a member » placé après
      elle reste dehors). Elle revient si elle porte du texte : un bloc qui n'est ni fait
      de liens, ni une carte, ni une liste de cartes (une seule ligne
-     « 09 décembre 2026 · Version initiale » suffit). Une alerte du CERT-FR
+     « 09 décembre 2026 · Version initiale » suffit) ; et rien de fait de
+     liens n'y revient, même une liste dont les entrées portent un prix
+     (« Tous les derniers bons plans » de Frandroid), sauf juste sous un de
+     ses intertitres (la liste des enseignes en liens sous « Quels sont les
+     e-commerçants participants ? »). Une alerte du CERT-FR
      range « Documentation » (références, CVE) et « Gestion détaillée du
      document » (l'historique) sous des `h2.fr-h2` comme « Résumé » et
      « Risques », mais hors du parent de « Solutions », où Readability

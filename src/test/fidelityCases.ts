@@ -216,6 +216,20 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).not.toContain(s('Devenez membre dès aujourd’hui'));
     });
 
+    it('une liste de liens dans une section ne revient pas, même quand ses entrées portent un prix (« Tous les derniers bons plans » de Frandroid)', () => {
+      const deal = (n: number) => `<li class="link"><a href="/bons-plans/${n}"><img src="/vignette-${n}.jpg" alt=""></a><a href="/bons-plans/${n}">Un bon plan voisin au titre assez long, numéro ${n}</a> à 129,99 €</li>`;
+      const text = blogGuard(`<h2 class="post-heading">Annexe</h2>${p('Annexe du billet')}<p class="title">Tous les derniers bons plans</p><ul class="embedded-deal">${deal(1)}${deal(2)}${deal(3)}</ul>`);
+      expect(text).toContain(s('Annexe du billet'));
+      expect(text).not.toContain('Un bon plan voisin au titre assez long, numéro 1');
+    });
+
+    it('une liste de liens juste sous un intertitre de la section revient (les enseignes de la FAQ de Frandroid)', () => {
+      const text = blogGuard(`<h2 class="post-heading">Annexe</h2>${p('Annexe du billet')}<h3>Quelles enseignes participent ?</h3><ul><li><a href="https://shop.example/a">Rue du Commerce</a></li><li><a href="https://shop.example/b">Électro Dépôt</a></li></ul>`);
+      expect(text).toContain('Quelles enseignes participent ?');
+      expect(text).toContain('Rue du Commerce');
+      expect(text).toContain('Électro Dépôt');
+    });
+
     it('une section se referme sur un `<h1>` : l’article suivant ne revient pas', () => {
       const text = blogGuard(`<h2 class="post-heading">Notes</h2>${p('Une note du billet')}<h1>L’article suivant, sur un autre sujet</h1>${p('Article suivant')}`);
       expect(text).toContain(s('Une note du billet'));

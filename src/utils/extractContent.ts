@@ -2541,7 +2541,14 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
         continue;
       }
     }
-    if (!level || unit.excluded || card(i) || leadsElsewhere(unit.el)) continue;
+    // Rien de fait de liens dans une section, sauf juste sous un de ses
+    // intertitres (« Quels sont les e-commerçants participants ? » puis la
+    // liste des enseignes en liens, Frandroid) : une liste « Tous les
+    // derniers bons plans » (vignettes et titres liés) revenait après la FAQ.
+    // Une liste de références dont chaque entrée porte son libellé
+    // (« Documentation » du CERT-FR) n'est pas faite de liens.
+    const underHeading = section.length > 0 && section[section.length - 1] === i - 1 && SECTION_HEADING.test(units[i - 1].el.tagName);
+    if (!level || unit.excluded || card(i) || leadsElsewhere(unit.el) || (!underHeading && mostlyLinks(unit.el, base))) continue;
     section.push(i);
     carries ||= !!unit.norm.trim() && !mostlyLinks(unit.el, base);
   }
