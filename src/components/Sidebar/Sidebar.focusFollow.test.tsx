@@ -33,6 +33,8 @@ const B = { id: 'feed/2', title: 'B', categories: cat('Tech') } as never;
 const row = (id: string) => document.querySelector(`[data-view-id="${id}"]`) as HTMLElement;
 const grace = () => act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+/** Quelques images : la barre suit la boîte image par image jusqu'à sa fermeture. */
+const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 80)); });
 
 let openAsk: () => void = () => {};
 /**
@@ -40,7 +42,7 @@ let openAsk: () => void = () => {};
  * vers le flux suivant arrive PENDANT qu'elle travaille (`markAllAsRead`
  * attend le serveur), puis elle se ferme et rend le focus à son déclencheur.
  */
-function MarkAllDialog({ blurWhileBusy = false }: { blurWhileBusy?: boolean }) {
+function MarkAllDialog({ blurWhileBusy = false, zeroOld = false }: { blurWhileBusy?: boolean; zeroOld?: boolean }) {
   const [ask, setAsk] = useState(false);
   openAsk = () => setAsk(true);
   return (
@@ -52,7 +54,7 @@ function MarkAllDialog({ blurWhileBusy = false }: { blurWhileBusy?: boolean }) {
         // Un vrai navigateur retire le focus du bouton désactivé pendant le travail.
         if (blurWhileBusy) (document.activeElement as HTMLElement | null)?.blur();
         await Promise.resolve();
-        useFeedStore.setState({ selectedFeed: B } as never);
+        useFeedStore.setState({ selectedFeed: B, ...(zeroOld ? { unreadCounts: { 'feed/1': 0, 'feed/2': 3 } } : {}) } as never);
         await Promise.resolve();
         setAsk(false);
       }}
@@ -76,8 +78,8 @@ function PaletteLike() {
   );
 }
 
-function setup(extra?: React.ReactNode) {
-  useUiStore.setState({ collapsedCategories: {}, categoryOrder: [], feedOrder: {}, hideReadFeeds: false } as never);
+function setup(extra?: React.ReactNode, hideReadFeeds = false) {
+  useUiStore.setState({ collapsedCategories: {}, categoryOrder: [], feedOrder: {}, hideReadFeeds } as never);
   useFeedStore.setState({ subscriptions: [A, B], unreadCounts: { 'feed/1': 1, 'feed/2': 3 }, selectedFeed: A } as never);
   render(<><Sidebar />{extra}</>);
 }
@@ -175,5 +177,69 @@ describe('Sidebar — le focus suit le flux ouvert après une boîte', () => {
     act(() => { useFeedStore.setState({ selectedFeed: B } as never); });
     screen.getByRole('button', { name: 'Deux' }).focus();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Deux' }));
+  });
+});
+
+// Relecture D1, mineur 1 : avec « Masquer les flux lus », l'ancien flux, lu,
+// quitte la barre avec le saut. Son bouton disparaît sous le focus, la boîte
+// n'a plus de déclencheur à qui le rendre : il tombait sur <body>.
+describe('Sidebar — « Masquer les flux lus » : la ligne focalisée disparaît avec le saut', () => {
+  it('sans boîte (confirmation coupée) : le focus va à la ligne ouverte', () => {
+    setup(undefined, true);
+    row('feed/1').focus();
+    act(() => { useFeedStore.setState({ unreadCounts: { 'feed/1': 0, 'feed/2': 3 }, selectedFeed: B } as never); });
+    expect(row('feed/1')).toBeNull();
+    expect(document.activeElement).toBe(row('feed/2'));
+  });
+
+  it('avec la boîte « Tout lu » : le focus va à la ligne ouverte quand elle se ferme', async () => {
+    setup(<MarkAllDialog zeroOld />, true);
+    row('feed/1').focus();
+    act(() => openAsk());
+    await grace();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer lu' })); });
+    await frames();
+    expect(row('feed/1')).toBeNull();
+    expect(document.activeElement).toBe(row('feed/2'));
+  });
+
+  it('boîte ouverte depuis un bouton hors de la barre : rien ne bouge vers la barre', async () => {
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      setup(<MarkAllDialog zeroOld />, true);
+      outside.focus();
+      act(() => openAsk());
+      await grace();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer lu' })); });
+      await frames();
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+});
+
+// Relecture D1, mineur 2 : un focus sur <body> sans boîte armait le transfert
+// jusqu'à la frappe suivante. Safari ne focalise pas un bouton cliqué : chaque
+// flux ouvert au clic armait, et un lecteur d'écran qui déplace le focus sans
+// touche se voyait renvoyé une fois à la ligne ouverte.
+describe('Sidebar — pas de transfert retenu sans boîte', () => {
+  it('flux ouvert sans qu’aucune ligne ait eu le focus (clic Safari) : rien n’est retenu', () => {
+    setup();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => { useFeedStore.setState({ selectedFeed: B } as never); });
+    row('feed/1').focus();
+    expect(document.activeElement).toBe(row('feed/1'));
+  });
+
+  it('après une ligne focalisée, le transfert sans boîte expire aussitôt la vague passée', async () => {
+    setup();
+    row('feed/1').focus();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => { useFeedStore.setState({ selectedFeed: B } as never); });
+    await tick();
+    row('feed/1').focus();
+    expect(document.activeElement).toBe(row('feed/1'));
   });
 });

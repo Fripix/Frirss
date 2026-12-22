@@ -3285,7 +3285,14 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   ligne) : la boîte le rendait ensuite à l'ancienne ligne, parfois hors de vue.
   Le saut est retenu et honoré au premier focus qui arrive hors de la boîte,
   s'il tombe sur une autre ligne de la barre ; une frappe ou un clic d'abord,
-  et il est oublié (`Sidebar.focusFollow.test.tsx`). **En mode Focus** (ni liste ni barre), la vue ouverte montre son
+  et il est oublié. Avec « Masquer les flux lus », l'ancienne ligne quitte la
+  barre avec le saut et la boîte n'a plus à qui rendre le focus : la barre
+  observe sa fermeture (`MutationObserver`) et le donne à la ligne ouverte ;
+  sans boîte, de même dès le saut. Sans boîte, rien n'est retenu au-delà de
+  la tâche en cours (le retour de focus de la palette), et seulement si une
+  ligne de la barre avait le focus juste avant : un clic Safari, qui ne
+  focalise rien, n'arme plus rien, et un lecteur d'écran qui déplace le focus
+  sans touche n'est pas renvoyé (`Sidebar.focusFollow.test.tsx`). **En mode Focus** (ni liste ni barre), la vue ouverte montre son
   premier article non lu dès que la liste arrive (`openFirstUnreadInFocus`,
   aussi appelé par les vues de la palette) ; vide ou en échec, on sort du
   Focus plutôt que de laisser un écran blanc. Un « Tout lu » sur une

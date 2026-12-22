@@ -31,7 +31,7 @@ import FeedFavicon from '../FeedFavicon';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { resolveVersionLabel } from '../../lib/version';
 import { useBackLayer } from '../../hooks/useAndroidBack';
-import { byData } from '../../lib/focusWhenLost';
+import { byData, focusIsLost } from '../../lib/focusWhenLost';
 
 const SIDEBAR_FONT_MIN = 11;
 const SIDEBAR_FONT_MAX = 18;
@@ -165,8 +165,17 @@ export default function Sidebar() {
   // à son déclencheur, l'ANCIENNE ligne, parfois hors de vue. Retenu ici, et
   // honoré au premier focus qui arrive hors de cette boîte : sur une autre
   // ligne de la barre, il passe à la ligne ouverte. Une frappe ou un clic
-  // d'abord, et c'est l'utilisateur qui mène : on oublie.
-  const followAfterDialog = useRef<{ dialog: Element | null } | null>(null);
+  // d'abord, et c'est l'utilisateur qui mène : on oublie. `row` : la ligne
+  // qui avait le focus avant la boîte ; avec « Masquer les flux lus » elle
+  // quitte la barre avec le saut, et la boîte n'a plus à qui rendre le focus.
+  const followAfterDialog = useRef<{ dialog: Element | null; row: HTMLElement | null } | null>(null);
+  // La dernière ligne de la barre qui a eu le focus, gardée tant qu'il est
+  // dans une boîte ; oubliée quand il part ailleurs ou retombe sur la page
+  // (un clic Safari ne focalise rien : sans cela, chaque flux ouvert au clic
+  // aurait armé le transfert).
+  const lastRow = useRef<HTMLElement | null>(null);
+  // Observe la boîte retenue jusqu'à sa fermeture (voir `watchDialog`).
+  const watcher = useRef<MutationObserver | null>(null);
   const selectedId = selectedFeed?.id ?? null;
   useEffect(() => {
     const nav = navRef.current;
@@ -184,12 +193,63 @@ export default function Sidebar() {
       if (r.top < box.top) nav.scrollTop += r.top - box.top - margin;
       else if (r.bottom > box.bottom) nav.scrollTop += r.bottom - box.bottom + margin;
     }
+    /** Arme le transfert pour la vague de tâches en cours seulement. */
+    function armBriefly(pending: { dialog: Element | null; row: HTMLElement | null }) {
+      followAfterDialog.current = pending;
+      // Deux tours : le retour de focus d'une surface (`useReturnFocus`) est
+      // posé dans la même vague d'effets, parfois après celui-ci.
+      setTimeout(() => setTimeout(() => {
+        if (followAfterDialog.current === pending) followAfterDialog.current = null;
+      }, 0), 0);
+    }
+
+    /**
+     * Suit la boîte jusqu'à sa fermeture. Si elle n'a rendu le focus à personne
+     * parce que la ligne de départ a disparu, il va à la ligne ouverte ; sinon
+     * le transfert vit encore une vague (retour de focus différé).
+     */
+    function watchDialog(pending: { dialog: Element | null; row: HTMLElement | null }) {
+      const until = Date.now() + 60_000;
+      const observer = new MutationObserver(() => {
+        if (followAfterDialog.current !== pending || Date.now() > until) { observer.disconnect(); return; }
+        if (pending.dialog?.isConnected) return;
+        observer.disconnect();
+        const nav = navRef.current;
+        const openId = useFeedStore.getState().selectedFeed?.id;
+        if (focusIsLost() && pending.row && !pending.row.isConnected && nav && openId) {
+          followAfterDialog.current = null;
+          byData(nav, 'data-view-id', openId)?.focus({ preventScroll: true });
+          return;
+        }
+        armBriefly({ dialog: null, row: pending.row });
+      });
+      watcher.current = observer;
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
     const active = document.activeElement;
     followAfterDialog.current = null;
+    watcher.current?.disconnect();
+    const lost = focusIsLost();
+    // Une boîte posée PAR-DESSUS la barre (pas le tiroir mobile qui la
+    // contient, ni du contenu d'article) : celle qui a le focus, ou, focus
+    // perdu, la dernière ouverte (bouton désactivé pendant le travail).
+    const overBar = (el: Element | null | undefined) => !!el && !el.contains(nav) && !el.closest('.article-content');
+    const own = active?.closest('[aria-modal="true"]');
+    const dialog = overBar(own) ? own! : lost ? [...document.querySelectorAll('[aria-modal="true"]')].filter(overBar).at(-1) ?? null : null;
     if (active instanceof HTMLElement && active !== row && active.hasAttribute('data-view-id') && nav.contains(active)) {
       row.focus({ preventScroll: true });
-    } else if (!active || active === document.body || (!nav.contains(active) && active.closest('[aria-modal="true"]'))) {
-      followAfterDialog.current = { dialog: active?.closest('[aria-modal="true"]') ?? null };
+    } else if (dialog && !nav.contains(active)) {
+      const pending = { dialog, row: lastRow.current };
+      followAfterDialog.current = pending;
+      watchDialog(pending);
+    } else if (lost && lastRow.current && !lastRow.current.isConnected) {
+      // « Masquer les flux lus », sans boîte : la ligne focalisée est partie
+      // avec le saut.
+      row.focus({ preventScroll: true });
+    } else if (lost && lastRow.current) {
+      // La palette fermée dans le même rendu que le saut : elle rend le focus
+      // à la tâche suivante. Le transfert ne vit que jusque-là.
+      armBriefly({ dialog: null, row: lastRow.current });
     }
   }, [selectedId, displayCategories, collapsedCategories]);
 
@@ -197,7 +257,11 @@ export default function Sidebar() {
     const onFocusIn = (e: FocusEvent) => {
       const pending = followAfterDialog.current;
       const target = e.target;
-      if (!pending || !(target instanceof HTMLElement)) return;
+      if (!(target instanceof HTMLElement)) return;
+      const bar = navRef.current;
+      if (bar?.contains(target) && target.hasAttribute('data-view-id')) lastRow.current = target;
+      else if (!target.closest('[aria-modal="true"]') || target.closest('[aria-modal="true"]')!.contains(bar)) lastRow.current = null;
+      if (!pending) return;
       if (pending.dialog?.isConnected && pending.dialog.contains(target)) return;
       followAfterDialog.current = null;
       const nav = navRef.current;
@@ -205,14 +269,29 @@ export default function Sidebar() {
       if (!nav || !openId || !nav.contains(target) || !target.hasAttribute('data-view-id') || target.dataset.viewId === openId) return;
       byData(nav, 'data-view-id', openId)?.focus({ preventScroll: true });
     };
+    // Le focus qui retombe sur la page depuis une ligne encore là (clic
+    // ailleurs, Safari) : cette ligne n'est plus « la dernière focalisée ».
+    // Vérifié après coup : Chromium émet aussi `focusout` quand la ligne est
+    // RETIRÉE de la page (« Masquer les flux lus »), et elle doit alors rester
+    // la ligne de départ.
+    const onFocusOut = (e: FocusEvent) => {
+      const left = e.target;
+      if (left !== lastRow.current || e.relatedTarget) return;
+      queueMicrotask(() => {
+        if (lastRow.current === left && (left as HTMLElement).isConnected && focusIsLost()) lastRow.current = null;
+      });
+    };
     const forget = () => { followAfterDialog.current = null; };
     document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', forget, true);
     document.addEventListener('pointerdown', forget, true);
     return () => {
       document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', forget, true);
       document.removeEventListener('pointerdown', forget, true);
+      watcher.current?.disconnect();
     };
   }, []);
 
