@@ -7076,7 +7076,15 @@ serveur de développement en 1.4.4.)*
   d'Ariane, appel à l'action) n'est remis que **sur preuve** — sauf une liste
   du corps dont chaque entrée porte au moins 5 caractères hors lien, ou qui
   suit un intertitre remis : les vingt offres d'un bon plan de Clubic
-  (« Produit à X € » en lien, puis « au lieu de Y € », REG-236). Un lien
+  (« Produit à X € » en lien, puis « au lieu de Y € », REG-236). **L'ancre
+  d'un intertitre** — un lien `#id` vers lui-même ou vers le bloc qui le
+  porte (`<h3 id="x"><a href="#x">`, `<h2><a id="x" href="#x">` : Next.js,
+  Hugo, Docusaurus) — compte comme du texte (`anchorsItself`) : sur le blog
+  de Node.js, Readability écartait un intertitre au mot « improbable » dans
+  son id (`…-headers-…`) et la garde, qui le tenait pour un bloc de liens,
+  ne le rendait pas — la seule mention d'un CVE et de sa gravité (campagne
+  1.11.5-r3). Un sommaire, un « retour en haut », un lien d'évitement mènent
+  ailleurs dans la page : ils restent des liens. Un lien
   qui **écrit sa propre adresse** (même hôte : `https://www.docker.com/
   partners/register/`, `example.org/guide`) compte comme du texte : « Not
   yet a partner? Start at <adresse>. », paragraphe d'un billet de Docker,
@@ -7343,8 +7351,8 @@ serveur de développement en 1.4.4.)*
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
   l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
   vidéos d'un lecteur YouTube `video-id`, les sections qui suivent le corps
-  sous un intertitre du corps) ; 16 à 18 : voir `server/extractVersion.ts` ;
-  15 avait accompagné REG-246 : les photos et
+  sous un intertitre du corps, l'ancre d'un intertitre) ; 16 à 18 : voir
+  `server/extractVersion.ts` ; 15 avait accompagné REG-246 : les photos et
   légendes rangées entre deux blocs de la suite du corps, la légende d'une
   photo remise avec elle (REG-246), le logo du bouton « source préférée »
   de Google retiré (REG-247) ; 14 avait accompagné REG-239 : les médias de

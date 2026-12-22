@@ -197,4 +197,58 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).toContain(s('Annexe deux'));
     });
   });
+
+  // ── MAJ-3 : un intertitre écrit tout entier dans son ancre ───────────
+  // Node.js : `<h3 id="…-headers-…"><a href="#…">texte</a></h3>`. Readability
+  // l'écarte (mot « improbable » dans l'id), et la garde le tenait pour un
+  // bloc de liens : l'intertitre (seule mention du CVE et de la gravité) sortait.
+  describe(`${prefix}garde de non-perte — un intertitre écrit dans l’ancre qui mène à lui (Node.js)`, () => {
+    const s = (word: string) => `${word} : une phrase inventée assez longue pour être suivie par la garde de non-perte, et assez fournie pour que le corps lu dépasse le seuil de Readability.`;
+    const p = (word: string) => `<p>${s(word)}</p>`;
+    const page = (inner: string) => `<!doctype html><html><head><title>Le titre du billet</title></head><body><main><article><h1>Le titre du billet</h1>${inner}</article></main></body></html>`;
+    const guard = (inner: string, kept: string) => textOf(guardForTests({ page: page(inner), result: result(kept), title: 'Le titre du billet', base: 'https://example.com/blog/billet' }).content);
+    const id = 'crypto-pem-public-key-with-proc-typedek-info-headers-makes-a-read-block-cve-0000-0001---high';
+    const title = 'crypto: PEM public key with Proc-Type/DEK-Info headers blocks the event loop (CVE-0000-0001) - (high)';
+    const around = (heading: string) => `${p('Avant un')}${p('Avant deux')}${heading}${p('Après un')}${p('Après deux')}`;
+    const kept = `${p('Avant un')}${p('Avant deux')}${p('Après un')}${p('Après deux')}`;
+
+    it('l’intertitre revient, à sa place (Node.js, CVE et gravité)', () => {
+      const text = guard(around(`<h3 id="${id}"><a href="#${id}">${title}</a></h3>`), kept);
+      expect(text).toContain(title);
+      expect(text.indexOf(title)).toBeGreaterThan(text.indexOf(s('Avant deux')));
+      expect(text.indexOf(title)).toBeLessThan(text.indexOf(s('Après un')));
+    });
+
+    it('l’ancre portée par le lien lui-même (`<a id href="#id">`) revient aussi', () => {
+      const text = guard(around(`<h2><a id="related-work" href="#related-work">Related work on the same subject</a></h2>`), kept);
+      expect(text).toContain('Related work on the same subject');
+    });
+
+    it('un intertitre que Readability a gardé ne revient pas en double', () => {
+      const heading = `<h3 id="${id}"><a href="#${id}">${title}</a></h3>`;
+      expect(occurrences(guard(around(heading), `${p('Avant un')}${p('Avant deux')}<h3>${title}</h3>${p('Après un')}${p('Après deux')}`), title)).toBe(1);
+    });
+
+    // Formes qui pourraient casser : des liens vers la page même qui restent des liens.
+    it('un sommaire (liens vers les AUTRES intertitres) reste un bloc de liens', () => {
+      const toc = '<ul class="toc"><li><a href="#partie-un">Aller à la première partie du billet</a></li><li><a href="#partie-deux">Aller à la seconde partie du billet</a></li></ul>';
+      const text = guard(`${p('Avant un')}${p('Avant deux')}${toc}<h2 id="partie-un">Partie un</h2>${p('Après un')}<h2 id="partie-deux">Partie deux</h2>${p('Après deux')}`, `${p('Avant un')}${p('Avant deux')}<h2>Partie un</h2>${p('Après un')}<h2>Partie deux</h2>${p('Après deux')}`);
+      expect(text).not.toContain('Aller à la première partie du billet');
+    });
+
+    it('un lien « retour en haut » dans un bloc qui porte un id reste un lien', () => {
+      const text = guard(around('<p id="haut-de-page"><a href="#top">Revenir tout en haut de la page du billet</a></p>'), kept);
+      expect(text).not.toContain('Revenir tout en haut de la page du billet');
+    });
+
+    it('un intertitre qui mène à une autre page reste un lien', () => {
+      const text = guard(around('<h3 id="voisin"><a href="/blog/un-autre-billet#voisin">Un autre billet du même blog, au titre long</a></h3>'), kept);
+      expect(text).not.toContain('Un autre billet du même blog, au titre long');
+    });
+
+    it('un lien d’évitement vers le corps (`#main`) reste un lien', () => {
+      const text = guard(around('<p><a href="#main">Aller directement au contenu principal du billet</a></p>'), kept);
+      expect(text).not.toContain('Aller directement au contenu principal du billet');
+    });
+  });
 }

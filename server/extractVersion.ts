@@ -105,7 +105,7 @@
  *     (« 3<<script>…</script>Bob said… ») : les extraits v17 sont refaits.
  * 19 : 1.11.5 (campagne r3) — la vidéo d'un lecteur YouTube `video-id` (blog
  *     de Google) est montrée ; les sections qui suivent le corps sous un
- *     intertitre du corps reviennent (CERT-FR) : les extraits v18 sont
- *     refaits.
+ *     intertitre du corps reviennent (CERT-FR) ; l'intertitre écrit dans son
+ *     ancre revient (Node.js) : les extraits v18 sont refaits.
  */
 export const EXTRACT_VERSION = 19;

@@ -1560,7 +1560,38 @@ function spellsItsAddress(link: Element, base: string): boolean {
   }
 }
 
-/** Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? Une adresse écrite n'en est pas un (`spellsItsAddress`). */
+/**
+ * Le lien mène-t-il à lui-même : une ancre `#id` vers lui ou vers un bloc
+ * qui le porte, jusqu'à `within` (`<h3 id="x"><a href="#x">texte</a></h3>`,
+ * `<h2><a id="x" href="#x">`) ? C'est l'ancre d'un intertitre (Next.js,
+ * Hugo, Docusaurus), son texte est celui du titre : du texte, pas un lien.
+ * Sur le blog de Node.js, un tel intertitre que Readability écartait (un mot
+ * « improbable » dans son id, `…-headers-…`) ne revenait pas, tenu pour un
+ * bloc de liens — la seule mention d'un CVE et de sa gravité (campagne
+ * 1.11.5-r3). Un sommaire, un « retour en haut », un lien d'évitement mènent
+ * ailleurs dans la page : ils restent des liens.
+ */
+function anchorsItself(link: Element, within: Element): boolean {
+  const href = (link.getAttribute('href') || '').trim();
+  if (href.length < 2 || href[0] !== '#') return false;
+  let id = href.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // Une ancre mal codée se compare telle quelle.
+  }
+  for (let up: Element | null = link; up; up = up.parentElement) {
+    if (up.getAttribute('id') === id || (up === link && up.getAttribute('name') === id)) return true;
+    if (up === within) break;
+  }
+  return false;
+}
+
+/**
+ * Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? Une
+ * adresse écrite n'en est pas un (`spellsItsAddress`), ni l'ancre qui mène
+ * au bloc lui-même (`anchorsItself`).
+ */
 function mostlyLinks(el: Element, base: string): boolean {
   const link = el.closest('a');
   if (link) return !zoomedImage(el, link);
@@ -1576,7 +1607,7 @@ function mostlyLinks(el: Element, base: string): boolean {
       continue;
     }
     if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase())) continue;
-    const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element, base));
+    const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element, base) && !anchorsItself(node as Element, el));
     for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link]);
   }
   return all > 0 && linked > LINK_SHARE_MAX * all;
