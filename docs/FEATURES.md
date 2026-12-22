@@ -3040,8 +3040,10 @@ mieux qu'avant mais encore trop discrète).
   vers 1 000 px, plus bas qu'avant le clic. À l'arrivée de la liste relue, la
   liste repart en haut (doux, ou d'un coup en mouvement réduit), seulement
   dans la vue du clic et si le lecteur n'a rien fait depuis : molette, doigt,
-  clavier ou clic dans la liste gardent sa position, une autre vue ouverte
-  entre-temps garde la sienne, une relecture en échec ne bouge rien.
+  clavier ou clic dans la liste gardent sa position, un article choisi
+  ailleurs (bouton « suivant » du volet, balayage, palette) garde sa ligne
+  montrée, une autre vue ouverte entre-temps garde la sienne, une relecture en
+  échec ne bouge rien.
 - **Du plus ancien au plus récent** (issue #44 ; `newArticlesPlacement`,
   `src/lib/newArticles.ts`, selon l'ordre de la vue, surcharge du flux
   comprise). Les nouveautés sont à la FIN : la flèche pointe vers le bas

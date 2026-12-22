@@ -425,6 +425,9 @@ export default function ArticleList() {
   // l'article seul arrive souvent avant la page) n'avait pas de ligne à
   // montrer. Il l'est une fois, quand sa vue se restaure (N7).
   const revealOnArrivalRef = useRef<{ id: string; key: string } | null>(null);
+  // Clic sur « ↑ N nouveaux articles » : la vue et la liste du clic, pour finir
+  // la remontée à l'arrivée de la liste relue (plus bas, près du bandeau).
+  const toTopOnArrivalRef = useRef<{ key: string; list: Article[] } | null>(null);
   // Une ligne amenée pendant une relecture : la liste à jour qui remplace la
   // copie du serveur, avec des nouveautés en haut, la garde à sa place. Seul
   // Chromium et Firefox le faisaient (ancrage du défilement) ; WebKit la
@@ -727,6 +730,10 @@ export default function ArticleList() {
   const selectedId = selectedArticle?.id ?? null;
   useLayoutEffect(() => {
     revealOnArrivalRef.current = null;
+    // Un article choisi pendant la relecture du bandeau (bouton « suivant » du
+    // volet, balayage, palette) est un geste du lecteur : la liste relue ne le
+    // renvoie plus en haut, loin de sa ligne (relecture du lot r3, m1).
+    toTopOnArrivalRef.current = null;
     const el = listRef.current;
     if (!el || !selectedId) return;
     const shown = revealRow(el, selectedId);
@@ -767,8 +774,8 @@ export default function ArticleList() {
   // dans la vue du clic et si le lecteur n'a rien fait depuis (molette, doigt,
   // clavier, clic dans la liste) : remonter d'office un lecteur qui reprend sa
   // lecture, ou une autre vue ouverte entre-temps, était le défaut du premier
-  // correctif (r2 #5, retiré).
-  const toTopOnArrivalRef = useRef<{ key: string; list: Article[] } | null>(null);
+  // correctif (r2 #5, retiré). Un article choisi entre-temps annule aussi
+  // (effet de la sélection).
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;

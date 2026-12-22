@@ -231,6 +231,34 @@ describe('bandeau « ↑ nouveaux articles » : la liste finit en haut même si 
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  // Relecture du lot (m1) : un article choisi hors de la liste (bouton « suivant »
+  // du volet, balayage, palette) amène sa ligne ; la remontée l'en chassait.
+  it('…ou un article choisi hors de la liste (volet, palette) : sa ligne reste montrée', async () => {
+    await clickAt(900);
+    act(() => { useFeedStore.setState({ selectedArticle: useFeedStore.getState().articles[25] }); });
+    const rowTop = () => document.querySelector('[data-article-id="a25"]')!.getBoundingClientRect().top;
+    const at = rowTop();
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    // La ligne reste où elle a été amenée, les nouveautés au-dessus (N7, m1).
+    expect(rowTop()).toBe(at);
+  });
+
+  it('…même en mouvement réduit', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+    await clickAt(900);
+    act(() => { useFeedStore.setState({ selectedArticle: useFeedStore.getState().articles[2] }); });
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('l’article ouvert avant le clic, inchangé : la liste remonte quand même', async () => {
+    useFeedStore.setState({ selectedArticle: rows(30)[5] });
+    await clickAt(900);
+    arrives();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
   it('une autre vue ouverte avant l’arrivée : sa position n’est pas touchée', async () => {
     await clickAt(900);
     act(() => { useFeedStore.setState({ selectedFeed: { id: `feed/w${++view}`, title: 'G' } as never, articles: rows(40, 500) }); });
