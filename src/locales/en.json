@@ -1152,7 +1152,8 @@
         "duplicate_name": "Another set of instructions already has this name.",
         "invalid_name": "Give a name of 1 to {{max}} characters.",
         "invalid_text": "Write instructions of 1 to {{max}} characters.",
-        "generic": "Saving failed. Try again."
+        "generic": "Saving failed. Try again.",
+        "invalid_name_chars": "This name contains an invisible or control character. Retype it with visible characters only."
       }
     },
     "user": {

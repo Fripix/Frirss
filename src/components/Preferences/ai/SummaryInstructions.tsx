@@ -12,7 +12,7 @@ import { BlockTitle } from './shared';
 import { PrefGroupTitle, PrefIntro } from '../prefsUi';
 import { inputClass, inputStyle, quietBtn } from './styles';
 
-const KNOWN_ERRORS = new Set(['duplicate_name', 'invalid_name', 'invalid_text', 'too_many_profiles']);
+const KNOWN_ERRORS = new Set(['duplicate_name', 'invalid_name', 'invalid_name_chars', 'invalid_text', 'too_many_profiles']);
 /** Le code d'erreur du serveur, s'il en a rendu un que cet écran sait dire. */
 function errorCode(err: unknown): string | null {
   const code = axios.isAxiosError(err) ? (err.response?.data as { error?: unknown } | undefined)?.error : undefined;
@@ -159,6 +159,7 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
       const code = errorCode(err);
       setEditorError(code === 'too_many_profiles' ? t('ai.instructions.limit', { max: limits.maxProfiles })
         : code === 'invalid_name' ? t('ai.instructions.errors.invalid_name', { max: limits.maxNameChars })
+        : code === 'invalid_name_chars' ? t('ai.instructions.errors.invalid_name_chars')
           : code === 'invalid_text' ? t('ai.instructions.errors.invalid_text', { max: limits.maxTextChars })
             : code === 'duplicate_name' ? t('ai.instructions.errors.duplicate_name')
               : t('ai.instructions.errors.generic'));

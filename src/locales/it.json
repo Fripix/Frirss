@@ -1152,7 +1152,8 @@
         "duplicate_name": "Altre istruzioni hanno già questo nome.",
         "invalid_name": "Indica un nome da 1 a {{max}} caratteri.",
         "invalid_text": "Scrivi istruzioni da 1 a {{max}} caratteri.",
-        "generic": "Salvataggio non riuscito. Riprova."
+        "generic": "Salvataggio non riuscito. Riprova.",
+        "invalid_name_chars": "Questo nome contiene un carattere invisibile o di controllo. Riscrivilo usando solo caratteri visibili."
       }
     },
     "user": {

@@ -1152,7 +1152,8 @@
         "duplicate_name": "Andere instructies hebben deze naam al.",
         "invalid_name": "Geef een naam van 1 tot {{max}} tekens.",
         "invalid_text": "Schrijf instructies van 1 tot {{max}} tekens.",
-        "generic": "Opslaan is mislukt. Probeer het opnieuw."
+        "generic": "Opslaan is mislukt. Probeer het opnieuw.",
+        "invalid_name_chars": "Deze naam bevat een onzichtbaar teken of een stuurteken. Typ hem opnieuw met alleen zichtbare tekens."
       }
     },
     "user": {

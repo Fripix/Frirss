@@ -52,6 +52,40 @@ describe('consignes de résumé — rangement', () => {
     expect(readSummaryProfiles().profiles.map((x) => x.name)).toEqual(['POINTS', 'Autre']);
   });
 
+  // Un nom se lit dans une liste et un menu : invisible, inversé (bidi) ou
+  // porteur d'un caractère de contrôle, il trompe l'admin qui choisit.
+  it('refuse un nom invisible, inversé ou porteur d’un caractère de contrôle, sans rien écrire', () => {
+    for (const name of ['\u200b', 'ㅤ', '\u2060\u200d', 'abc\u202Egnp.exe', 'a\u2066b\u2069', 'a\u200fb', 'a\u0000b', 'a\nb', 'a\tb', 'a\u001b[31mb', 'a\u0085b', 'a\u2028b', 'a\u00adb', 'a\ufeffb', 'abc\u{E0041}']) {
+      expect(codeOf(() => createSummaryProfile({ name, text: 'ok' })), JSON.stringify(name)).toBe('invalid_name_chars');
+    }
+    expect(readSummaryProfiles().profiles).toHaveLength(0);
+    const p = createSummaryProfile({ name: 'Propre', text: 'ok' });
+    expect(codeOf(() => updateSummaryProfile(p.id, { name: 'Pro\u200bpre' }))).toBe('invalid_name_chars');
+    expect(readSummaryProfiles().profiles.map((x) => x.name)).toEqual(['Propre']);
+  });
+
+  it('garde les noms légitimes : émojis composés, drapeaux, ZWNJ persan, écritures droite-à-gauche', () => {
+    for (const name of ['👩‍💻 Dev', '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Écosse', '❤️ Favoris', 'می‌خواهم', 'ملخص قصير', 'Points clés', 'Résumé 2 — court', 'Ünïcödé']) {
+      expect(codeOf(() => createSummaryProfile({ name, text: 'ok' })), name).toBeNull();
+    }
+    expect(readSummaryProfiles().profiles.map((x) => x.name)).toContain('👩‍💻 Dev');
+  });
+
+  it('un doublon caché derrière un invisible ou des espaces reste un doublon', () => {
+    createSummaryProfile({ name: 'SEC consigne', text: 'a' });
+    for (const name of ['SEC consigne\u200d', 'SEC  consigne', 'SEC\u00a0consigne', 'sec consigne\u200c']) {
+      expect(codeOf(() => createSummaryProfile({ name, text: 'b' })), JSON.stringify(name)).toBe('duplicate_name');
+    }
+    expect(codeOf(() => createSummaryProfile({ name: 'SEC consignes', text: 'b' }))).toBeNull();
+  });
+
+  it('un nom déjà enregistré avec un invisible reste lisible et modifiable sans le renommer', () => {
+    setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'old', name: 'Ancien\u200b', text: 'a' }], assignments: {} }));
+    expect(readSummaryProfiles().profiles).toEqual([{ id: 'old', name: 'Ancien\u200b', text: 'a' }]);
+    expect(updateSummaryProfile('old', { text: 'b' })).toEqual({ id: 'old', name: 'Ancien\u200b', text: 'b' });
+    expect(codeOf(() => createSummaryProfile({ name: 'Ancien', text: 'c' }))).toBe('duplicate_name');
+  });
+
   it(`s’arrête à ${SUMMARY_PROFILE_LIMITS.maxProfiles} consignes, sans rien écrire au refus`, () => {
     for (let i = 0; i < 20; i++) createSummaryProfile({ name: `C${i}`, text: 'a' });
     expect(codeOf(() => createSummaryProfile({ name: 'de trop', text: 'a' }))).toBe('too_many_profiles');

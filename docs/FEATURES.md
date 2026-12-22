@@ -4575,13 +4575,24 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   (`ai_summary_profiles`, JSON `{ profiles, assignments }`), donc ni table ni
   colonne — la sauvegarde l'emporte déjà et reste lisible par une version plus
   ancienne. Bornes : 20 consignes, nom de 1 à 40 caractères (unique sans tenir
-  compte de la casse), texte de 1 à 2 000. La lecture ne lève jamais : valeur
+  compte de la casse), texte de 1 à 2 000. **Un nom ne porte que des
+  caractères visibles** (1.12.0, `invalid_name_chars`) : refusés, les
+  caractères de contrôle (`\n`, tabulation, échappements ANSI), les
+  séparateurs de ligne et les caractères de format — espace de largeur nulle,
+  contrôles bidi (`abc\u202Egnp.exe` s'afficherait « abcexe.png »), trait
+  d'union conditionnel — ainsi qu'un nom fait seulement d'invisibles (un
+  remplissage hangul `ㅤ`). Restent permis les liants ZWJ/ZWNJ (émojis
+  composés, persan) et les étiquettes d'un drapeau derrière 🏴. **Le doublon
+  se juge sur ce qui se voit** : NFC, casse, invisibles ignorés, blancs
+  réduits à une espace — `SEC consigne` + ZWJ, `SEC  consigne` ou une espace
+  insécable sont `duplicate_name`. Un nom déjà enregistré n'est pas revalidé
+  tant qu'on ne le change pas. La lecture ne lève jamais : valeur
   illisible, attribution vers une consigne ou un compte disparus = consigne
   d'origine (un résumé n'échoue pas à cause d'un réglage abîmé). Pas de
   consigne libre pour la **traduction** : son format de réponse est strict.
   Routes, admin seulement (`adminAi.ts`) : lecture, création, modification,
   suppression et attribution ; codes d'erreur `invalid_name`,
-  `duplicate_name`, `invalid_text`, `too_many_profiles`, `unknown_user`,
+  `invalid_name_chars`, `duplicate_name`, `invalid_text`, `too_many_profiles`, `unknown_user`,
   `unknown_profile` (400) et `not_found` (404), rien d'écrit sur un refus.
   Supprimer une consigne retire ses attributions ; supprimer un compte retire
   la sienne. `GET /api/ai/config` rend à chacun un booléen
@@ -5161,7 +5172,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     pouvez pas changer »** — FriRSS garde ses règles autour du texte, parce
     qu'une page web peut cacher des phrases adressées à l'IA ; et, pour une
     consigne déjà utilisée, que modifier le texte fait refaire les résumés.
-    Un nom déjà pris est dit en clair ; la saisie reste. Un second clic sur
+    Un nom déjà pris est dit en clair, un nom à caractère invisible ou de
+    contrôle aussi ; la saisie reste. Un second clic sur
     « Enregistrer » ne crée pas une seconde consigne.
   - **« Qui utilise quelle consigne »** : une ligne par compte (tous, dans
     l'ordre de l'onglet Administration ; un compte désactivé est marqué), avec

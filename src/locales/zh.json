@@ -1152,7 +1152,8 @@
         "duplicate_name": "已有其他指令使用此名称。",
         "invalid_name": "请输入 1 到 {{max}} 个字符的名称。",
         "invalid_text": "请输入 1 到 {{max}} 个字符的指令。",
-        "generic": "保存失败，请重试。"
+        "generic": "保存失败，请重试。",
+        "invalid_name_chars": "此名称包含不可见字符或控制字符。请只用可见字符重新输入。"
       }
     },
     "user": {

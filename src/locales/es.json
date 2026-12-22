@@ -1152,7 +1152,8 @@
         "duplicate_name": "Otras instrucciones ya tienen este nombre.",
         "invalid_name": "Indique un nombre de 1 a {{max}} caracteres.",
         "invalid_text": "Escriba unas instrucciones de 1 a {{max}} caracteres.",
-        "generic": "No se pudo guardar. Inténtelo de nuevo."
+        "generic": "No se pudo guardar. Inténtelo de nuevo.",
+        "invalid_name_chars": "Este nombre contiene un carácter invisible o de control. Vuelva a escribirlo solo con caracteres visibles."
       }
     },
     "user": {

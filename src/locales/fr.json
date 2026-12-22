@@ -1152,7 +1152,8 @@
         "duplicate_name": "Une autre consigne porte déjà ce nom.",
         "invalid_name": "Donnez un nom de 1 à {{max}} caractères.",
         "invalid_text": "Écrivez une consigne de 1 à {{max}} caractères.",
-        "generic": "L’enregistrement a échoué. Réessayez."
+        "generic": "L’enregistrement a échoué. Réessayez.",
+        "invalid_name_chars": "Ce nom contient un caractère invisible ou de contrôle. Retapez-le avec des caractères visibles uniquement."
       }
     },
     "user": {

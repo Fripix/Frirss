@@ -1152,7 +1152,8 @@
         "duplicate_name": "Eine andere Vorgabe trägt bereits diesen Namen.",
         "invalid_name": "Geben Sie einen Namen mit 1 bis {{max}} Zeichen ein.",
         "invalid_text": "Schreiben Sie eine Vorgabe mit 1 bis {{max}} Zeichen.",
-        "generic": "Speichern fehlgeschlagen. Versuchen Sie es erneut."
+        "generic": "Speichern fehlgeschlagen. Versuchen Sie es erneut.",
+        "invalid_name_chars": "Dieser Name enthält ein unsichtbares oder ein Steuerzeichen. Geben Sie ihn nur mit sichtbaren Zeichen neu ein."
       }
     },
     "user": {

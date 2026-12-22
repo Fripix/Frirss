@@ -152,6 +152,16 @@ describe('SummaryInstructions — bloc admin des consignes de résumé', () => {
     await waitFor(() => expect(createAiSummaryProfile).toHaveBeenCalledTimes(2));
   });
 
+  it('un nom refusé pour un caractère invisible ou de contrôle le dit, et la saisie reste', async () => {
+    vi.mocked(createAiSummaryProfile).mockRejectedValue(httpError('invalid_name_chars'));
+    const { findByRole, getByLabelText, getByRole } = render(<SummaryInstructions active />);
+    fireEvent.click(await findByRole('button', { name: 'ai.instructions.add' }));
+    fireEvent.change(getByLabelText('ai.instructions.name'), { target: { value: 'Points\u200b' } });
+    fireEvent.click(getByRole('button', { name: 'ai.admin.save' }));
+    expect((await findByRole('alert')).textContent).toBe('ai.instructions.errors.invalid_name_chars');
+    expect((getByLabelText('ai.instructions.name') as HTMLInputElement).value).toBe('Points\u200b');
+  });
+
   it('une erreur inconnue donne le message générique', async () => {
     vi.mocked(createAiSummaryProfile).mockRejectedValue(new Error('réseau'));
     const { findByRole, getByLabelText, getByRole } = render(<SummaryInstructions active />);

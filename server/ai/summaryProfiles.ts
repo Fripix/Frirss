@@ -24,7 +24,7 @@ export interface SummaryProfile { id: string; name: string; text: string }
 /** `assignments` : identifiant de compte → identifiant de consigne. Un compte absent a la consigne d'origine. */
 export interface SummaryProfilesState { profiles: SummaryProfile[]; assignments: Record<string, string> }
 export type SummaryProfileErrorCode =
-  'invalid_name' | 'duplicate_name' | 'invalid_text' | 'too_many_profiles' | 'unknown_user' | 'unknown_profile' | 'not_found';
+  'invalid_name' | 'invalid_name_chars' | 'duplicate_name' | 'invalid_text' | 'too_many_profiles' | 'unknown_user' | 'unknown_profile' | 'not_found';
 export class SummaryProfileError extends Error {
   constructor(public code: SummaryProfileErrorCode) { super(code); }
 }
@@ -71,11 +71,30 @@ export function readSummaryProfiles(): SummaryProfilesState {
 
 const write = (state: SummaryProfilesState): void => setSetting(SUMMARY_PROFILES_KEY, JSON.stringify(state));
 
+/**
+ * Ce qu'un nom ne peut pas porter : caractères de contrôle (`\n`, échappements
+ * ANSI…), séparateurs de ligne, caractères de format — espace de largeur
+ * nulle, contrôles bidi (`abc\u202Egnp.exe` s'affiche « abcexe.png »), trait
+ * d'union conditionnel. Restent permis les liants ZWJ/ZWNJ (émojis composés,
+ * persan) et les étiquettes Unicode d'un drapeau, derrière 🏴 seulement.
+ */
+const FORBIDDEN_IN_NAME = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200C|\u200D|[\u{E0020}-\u{E007F}])\p{Cf}|(?<!\u{1F3F4}[\u{E0020}-\u{E007F}]*)[\u{E0020}-\u{E007F}]/u;
+/** Ignorables à l'affichage (liants, sélecteurs de variante, étiquettes, remplissages hangul). */
+const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
+
+/**
+ * La forme sous laquelle deux noms se ressemblent à l'écran : NFC, casse,
+ * invisibles retirés, blancs réduits à une espace (le rendu HTML les fond).
+ */
+const nameKey = (name: string): string =>
+  name.normalize('NFC').replace(IGNORABLE, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
 function validName(raw: unknown, state: SummaryProfilesState, selfId: string | null): string {
   const name = typeof raw === 'string' ? raw.trim() : '';
   if (!name || name.length > SUMMARY_PROFILE_LIMITS.maxNameChars) throw new SummaryProfileError('invalid_name');
-  const key = name.normalize('NFC').toLowerCase();
-  if (state.profiles.some((p) => p.id !== selfId && p.name.normalize('NFC').toLowerCase() === key)) throw new SummaryProfileError('duplicate_name');
+  const key = nameKey(name);
+  if (FORBIDDEN_IN_NAME.test(name) || !key) throw new SummaryProfileError('invalid_name_chars');
+  if (state.profiles.some((p) => p.id !== selfId && nameKey(p.name) === key)) throw new SummaryProfileError('duplicate_name');
   return name;
 }
 /**

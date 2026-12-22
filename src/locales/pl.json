@@ -1210,7 +1210,8 @@
         "duplicate_name": "Inna instrukcja ma już tę nazwę.",
         "invalid_name": "Podaj nazwę o długości od 1 do {{max}} znaków.",
         "invalid_text": "Napisz instrukcję o długości od 1 do {{max}} znaków.",
-        "generic": "Nie udało się zapisać. Spróbuj ponownie."
+        "generic": "Nie udało się zapisać. Spróbuj ponownie.",
+        "invalid_name_chars": "Ta nazwa zawiera niewidoczny znak lub znak sterujący. Wpisz ją ponownie, używając tylko widocznych znaków."
       }
     },
     "user": {
