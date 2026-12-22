@@ -7273,7 +7273,15 @@ serveur de développement en 1.4.4.)*
     billet de Gemini Omni étaient perdues. Un `<lite-youtube videoid="…">`
     (Simon Willison) reçoit l'`<iframe>` YouTube de sa vidéo (onze
     caractères, sinon rien), que le volet montre en façade ; un lecteur déjà
-    lancé (son `<iframe>` dedans) n'en reçoit pas un second (1.12.0, #17). ⚠️ L'en-tête d'un panneau de
+    lancé (son `<iframe>` dedans) n'en reçoit pas un second (1.12.0, #17).
+    De même un **lecteur YouTube personnalisé `video-id="…"`** — un élément
+    à tiret dont le nom dit `youtube` : `<uni-youtube-player-article>` du
+    blog de Google, vide jusqu'au script du site, jusque dans un carrousel
+    d'onglets ; les 13 vidéos d'un billet de Gemini et celle de Lyria 4
+    étaient perdues (campagne 1.11.5-r3). Un autre lecteur au même attribut
+    (Brightcove, Vimeo, un nom sans `youtube`) n'est pas pris pour YouTube ;
+    deux lecteurs imbriqués qui se passent le même identifiant n'en font
+    qu'une vidéo. ⚠️ L'en-tête d'un panneau de
     carrousel (`accordion-header`, la légende d'une vidéo du carrousel) reste
     dans son attribut : non rendu. ⚠️ Limites connues (relecture, RM-08 et
     RM-09, laissées en idées) : une question de FAQ dont la réponse n'est
@@ -7315,7 +7323,9 @@ serveur de développement en 1.4.4.)*
 - **Version de l'extraction** (1.9.0, A-2 — `server/extractVersion.ts` et
   `src/lib/extractVersion.ts`, même valeur vérifiée par
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
-  l'extraction pour une même page. **15** depuis REG-246 : les photos et
+  l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
+  vidéos d'un lecteur YouTube `video-id`) ; 16 à 18 : voir
+  `server/extractVersion.ts` ; 15 avait accompagné REG-246 : les photos et
   légendes rangées entre deux blocs de la suite du corps, la légende d'une
   photo remise avec elle (REG-246), le logo du bouton « source préférée »
   de Google retiré (REG-247) ; 14 avait accompagné REG-239 : les médias de

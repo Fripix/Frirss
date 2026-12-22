@@ -2812,11 +2812,16 @@ export function resolveLazyMedia(root: Element): void {
   for (const el of Array.from(root.querySelectorAll('*')) as Element[]) {
     const tag = el.tagName.toLowerCase();
     if (!tag.includes('-') || el.closest('video, audio')) continue;
-    // `<lite-youtube videoid="…">` (Simon Willison) : ni `<iframe>`, ni lien —
-    // la vidéo devient l'`<iframe>` YouTube que le volet montre (#17).
-    if (tag === 'lite-youtube') {
-      const id = (el.getAttribute('videoid') || '').trim();
-      if (YOUTUBE_ID.test(id) && !el.querySelector('iframe')) {
+    // `<lite-youtube videoid="…">` (Simon Willison), un lecteur YouTube
+    // personnalisé `video-id="…"` (`<uni-youtube-player-article>` du blog de
+    // Google, vide jusqu'au script du site) : ni `<iframe>`, ni lien — la
+    // vidéo devient l'`<iframe>` YouTube que le volet montre (#17, campagne
+    // 1.11.5-r3). Seulement un élément qui se dit YouTube : `video-id` est
+    // aussi l'attribut de Brightcove ou de Vimeo. Ni deux fois (un parent à
+    // tiret qui porte le même identifiant).
+    if (tag === 'lite-youtube' || (tag.includes('youtube') && el.hasAttribute('video-id'))) {
+      const id = (el.getAttribute(tag === 'lite-youtube' ? 'videoid' : 'video-id') || '').trim();
+      if (YOUTUBE_ID.test(id) && !el.querySelector('iframe') && (tag === 'lite-youtube' || !carriedAbove(el, id))) {
         const frame = doc.createElement('iframe');
         frame.setAttribute('src', `https://www.youtube.com/embed/${id}`);
         frame.setAttribute('allowfullscreen', '');

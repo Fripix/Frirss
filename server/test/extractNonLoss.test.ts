@@ -6,6 +6,7 @@ import { headerPageHtml, heroPageHtml, ledePageHtml, shortLandingPageHtml, TOC_O
 import { defineContainerGuardCases } from '../../src/test/containerGuardCases.js';
 import { defineMediaCases } from '../../src/test/mediaGuardCases.js';
 import { defineImageAddressCases } from '../../src/test/imageAddressCases.js';
+import { defineFidelityCases } from '../../src/test/fidelityCases.js';
 
 // ── Garde de non-perte (REG-220 à REG-222, cycle 1.9.0) ──────────────
 // Le nettoyage et la réunion du corps réparti changeaient le bloc que choisit
@@ -391,4 +392,14 @@ describe('doublons — relecture (RD-01 à RD-07)', () => {
     expect(small).toBeGreaterThan(0);
     expect(big).toBeLessThan(small * 4 * 1.5);
   });
+});
+
+// L'article complet rend ce que la page montre (campagne 1.11.5-r3) : cas
+// partagés avec le repli du navigateur (`src/test/fidelityCases.ts`).
+defineFidelityCases({
+  prefix: '',
+  extractArticle,
+  guardForTests,
+  resolveLazyImages,
+  parse: (html) => parseHTML(html).document as unknown as Document,
 });

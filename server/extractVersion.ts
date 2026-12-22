@@ -103,5 +103,7 @@
  *     que Readability retire reviennent (selfh.st) ; un script retiré d'une
  *     page de plus de 2 Mo ne recolle plus le texte qui l'entoure
  *     (« 3<<script>…</script>Bob said… ») : les extraits v17 sont refaits.
+ * 19 : 1.11.5 (campagne r3) — la vidéo d'un lecteur YouTube `video-id` (blog
+ *     de Google) est montrée : les extraits v18 sont refaits.
  */
-export const EXTRACT_VERSION = 18;
+export const EXTRACT_VERSION = 19;

@@ -635,9 +635,11 @@ export function resolveLazyMedia(root: Element): void {
     if (!tag.includes('-') || el.closest('video, audio')) continue;
     // `<lite-youtube videoid="…">` (Simon Willison) : ni `<iframe>`, ni lien —
     // la vidéo devient l'`<iframe>` YouTube que le volet montre (#17).
-    if (tag === 'lite-youtube') {
-      const id = (el.getAttribute('videoid') || '').trim();
-      if (YOUTUBE_ID.test(id) && !el.querySelector('iframe')) {
+    // Un lecteur YouTube personnalisé `video-id="…"` aussi (blog de Google),
+    // seulement s'il se dit YouTube, et pas deux fois (campagne 1.11.5-r3).
+    if (tag === 'lite-youtube' || (tag.includes('youtube') && el.hasAttribute('video-id'))) {
+      const id = (el.getAttribute(tag === 'lite-youtube' ? 'videoid' : 'video-id') || '').trim();
+      if (YOUTUBE_ID.test(id) && !el.querySelector('iframe') && (tag === 'lite-youtube' || !carriedAbove(el, id))) {
         const frame = doc.createElement('iframe');
         frame.setAttribute('src', `https://www.youtube.com/embed/${id}`);
         frame.setAttribute('allowfullscreen', '');
