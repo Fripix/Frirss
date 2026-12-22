@@ -1930,10 +1930,13 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             ouvre « Traduire en… » / « Traduire avec… ». */}
         {showTranslateBtn && (
           <div className="action-split inline-flex items-center flex-shrink-0">
+            {/* Pendant la demande : inerte mais focalisable (`aria-disabled`),
+                comme le chevron — `disabled` jetait le focus sur la page. */}
             <button
               type="button"
-              onClick={translateAction}
-              disabled={translateDisabled}
+              onClick={trLoading ? undefined : translateAction}
+              disabled={translateDisabled && !trLoading}
+              aria-disabled={trLoading || undefined}
               aria-busy={trLoading}
               className="action-btn flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-l-full text-[11px] font-semibold transition-all duration-200"
               style={{

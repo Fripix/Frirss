@@ -1497,7 +1497,11 @@ describe('ReadingPane — traduction de l\'article', () => {
       const { getByRole, queryByRole, container } = await shownThenGerman();
       expect(vi.mocked(requestAiTranslation).mock.calls[1][0]).toMatchObject({ targetLang: 'de' });
       const btn = getByRole('button', { name: 'ai.translating' }) as HTMLButtonElement;
-      expect(btn.disabled).toBe(true);
+      // Désactivé au sens ARIA (inerte, mais focalisable : r3, anomalie 14) :
+      // un clic ne rebascule pas sur la source et ne relance rien.
+      expect(btn.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(btn);
+      expect(requestAiTranslation).toHaveBeenCalledTimes(2);
       expect(queryByRole('button', { name: 'ai.showSource' })).toBeNull();
       expect(bodyText(container)).toBe('word word');
     });
@@ -1968,13 +1972,35 @@ describe('ReadingPane — déclencheurs automatiques par flux et catégorie', ()
       vi.mocked(requestAiTranslation).mockReturnValue(new Promise(() => {}) as never);
       const utils = render(<ReadingPane />);
       await advance(200);
-      fireEvent.click(utils.getByRole('button', { name: 'ai.translateArticle' }));
+      const btn = utils.getByRole('button', { name: 'ai.translateArticle' }) as HTMLButtonElement;
+      btn.focus();
+      fireEvent.click(btn);
       expect(requestAiTranslation).not.toHaveBeenCalled();
-      expect((utils.getByRole('button', { name: 'ai.translating' }) as HTMLButtonElement).disabled).toBe(true);
+      // Pendant l'attente, le bouton ne relance rien — clic, Entrée, Espace
+      // (au clavier, le navigateur en fait un clic) — et garde le focus : un
+      // bouton `disabled` le perdrait dans un navigateur (r3, anomalie 14).
+      expect(utils.getByRole('button', { name: 'ai.translating' })).toBe(btn);
+      expect(btn.getAttribute('aria-disabled')).toBe('true');
+      expect(btn.disabled).toBe(false);
+      const pressAgain = () => {
+        fireEvent.click(btn);
+        for (const key of ['Enter', ' ']) {
+          fireEvent.keyDown(btn, { key });
+          fireEvent.keyUp(btn, { key });
+          fireEvent.click(btn);
+        }
+      };
+      pressAgain();
+      expect(document.activeElement).toBe(btn);
       await finish(extracted('<p>' + 'complet '.repeat(80) + '</p>'));
       await advance(0);
       expect(articleCalls()).toHaveLength(1);
       expect(articleCalls()[0][0].segments[1]).toContain('complet');
+      // La demande partie court encore : toujours rien de plus, focus gardé.
+      pressAgain();
+      await advance(0);
+      expect(articleCalls()).toHaveLength(1);
+      expect(document.activeElement).toBe(btn);
     });
     it('a summary AND a translation asked during the extraction both go out when it lands, nothing stuck', async () => {
       const { finish } = setup();

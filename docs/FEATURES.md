@@ -5847,7 +5847,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     « Traduire en → allemand » puis « Texte source », il envoie une nouvelle
     demande dans la langue cible. « Texte source » efface aussi la mémoire par
     appareil de l'article (voir plus bas). Pendant une demande, **même par-dessus une
-    traduction affichée**, il dit « Traduction… » et est désactivé (sinon il
+    traduction affichée**, il dit « Traduction… » et est inerte (`aria-disabled`,
+    focalisable : il garde le focus ; voir plus bas) (sinon il
     restait « Texte source » et la vue rebasculait à l'arrivée des lots). Le
     menu suit les règles du résumé
     (« Traduire avec X » garde la langue affichée et le réglage de repli).
@@ -5855,8 +5856,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     chevron (sur ordinateur, et celui du résumé partout) ; au doigt, l'élément
     qui l'avait à l'ouverture s'il est encore là, sinon le bouton de la barre
     — jamais le chevron de la barre d'outils, qui n'y est pas rendu. Pendant
-    la demande qui suit, ce chevron et ce bouton de la barre sont **inertes
-    mais focalisables** (`aria-disabled`, pas `disabled`) : un navigateur
+    la demande qui suit, ce chevron, le bouton « Traduire » de la barre
+    d'outils et celui de la barre du bas sont **inertes mais focalisables** (`aria-disabled`, pas `disabled`) : un navigateur
     retire le focus d'un bouton qui devient `disabled`, et il tombait sur la
     page, même pour une langue servie par le cache (campagne 1.11.5-r3,
     anomalie 14). Hors ligne ou sans rien à traduire, ils restent `disabled`. Le
