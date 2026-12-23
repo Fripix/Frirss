@@ -110,5 +110,10 @@
  *     code ; les adresses e-mail protégées par Cloudflare se lisent ; deux
  *     éléments d'en-tête remis ne se collent plus, et la date « petit écran »
  *     de Bulma ne double plus la date : les extraits v18 sont refaits.
+ * 20 : 1.12.0 — un paragraphe `aria-hidden` que la page montre revient (Tom's
+ *     Hardware) ; l'intertitre écrit dans son ancre `aria-hidden` garde son
+ *     texte (JFrog Research) ; le texte réservé aux lecteurs d'écran d'un lien
+ *     ne compte plus dans la part des liens (OpenAI) ; un bloc d'une section
+ *     remise revient entier (CERT-FR) : les extraits v19 sont refaits.
  */
-export const EXTRACT_VERSION = 19;
+export const EXTRACT_VERSION = 20;

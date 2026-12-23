@@ -7062,8 +7062,14 @@ serveur de développement en 1.4.4.)*
   `is-hidden-mobile` ou `is-hidden-desktop` à côté de `is-hidden-touch` :
   Frandroid écrit sa date « 07 novembre 2026 » puis « 07/11/2026 », et
   l'article complet montrait « 07 novembre 202607/11/2026 », campagne
-  1.11.5-r3 ; seule, sans sa jumelle, la variante reste), ni un contrôle ou
-  son libellé ; et **jamais remis, preuve ou pas** : la signature de
+  1.11.5-r3 ; seule, sans sa jumelle, la variante reste) — sauf un
+  **paragraphe `aria-hidden`** que rien d'autre ne masque et qui porte une
+  phrase : `aria-hidden` ne le retire qu'aux lecteurs d'écran, la page le
+  montre. Tom's Hardware marque ainsi chaque paragraphe après le troisième,
+  et l'article complet s'arrêtait là (1.12.0, `shownProse`) ; il revient sans
+  cet attribut. Un bloc `aria-hidden` qui porte des paragraphes (copie d'un
+  carrousel, fenêtre fermée) et un court texte sans phrase (une icône)
+  restent dehors —, ni un contrôle ou son libellé ; et **jamais remis, preuve ou pas** : la signature de
   l'auteur (`BYLINE_SIGNALS`), les commentaires (classe ou id `comment(s)`,
   `commentaire(s)`, `disqus`, `respond`, schema.org `Comment`), ce que la
   page soustrait aux extraits des moteurs (`[data-nosnippet]` : l'encart
@@ -7144,7 +7150,14 @@ serveur de développement en 1.4.4.)*
      « Risques », mais hors du parent de « Solutions », où Readability
      s'arrête : 5 alertes sur 8 les perdaient (et un avis de 2015 du
      corpus) ; un bon plan de Frandroid perdait sa FAQ finale
-     (`h2.wp-block-heading`). Ne revient pas : un
+     (`h2.wp-block-heading`). Chaque bloc d'une telle section revient
+     **entier**, même ce que le résultat lit ailleurs (la page le montre deux
+     fois), sauf s'il est déjà à sa place : les alertes perdaient
+     l'intertitre « Documentation » (le mot se lit dans « cf. section
+     Documentation »), la référence que « Source(s) » reprend, la case de
+     l'historique que le résumé reprend ; la liste des enseignes de
+     Frandroid en montrait 2 sur 5 (1.12.0). Une section écrite deux fois
+     (copie de mise en page) ne revient qu'une fois. Ne revient pas : un
      « More posts » du gabarit du corps qui ne titre que des cartes ou des
      liens (ni lui, ni ses cartes), un intertitre d'un autre gabarit, les
      commentaires ; des intertitres sans classe ne disent rien — ce qui suit
@@ -7181,7 +7194,16 @@ serveur de développement en 1.4.4.)*
   son id (`…-headers-…`) et la garde, qui le tenait pour un bloc de liens,
   ne le rendait pas — la seule mention d'un CVE et de sa gravité (campagne
   1.11.5-r3). Un sommaire, un « retour en haut », un lien d'évitement mènent
-  ailleurs dans la page : ils restent des liens. Un lien
+  ailleurs dans la page : ils restent des liens. Une telle ancre
+  `aria-hidden` qui porte **tout** le texte de l'intertitre (`<h2
+  id="x"><a href="#x" aria-hidden="true">`, JFrog Research : 38 intertitres
+  vides, Readability retirant ce qui est `aria-hidden`) perd cet attribut
+  avant Readability (`showHeadingAnchors`, 1.12.0) ; l'icône d'ancre posée
+  avant le texte (GitHub), le « # » ou le « ¶ » après lui, un lien vers une
+  autre page restent `aria-hidden`. **Seul compte le texte que la page
+  montre** dans la part des liens (`notShown`) : le « (opens in a new
+  window) » réservé aux lecteurs d'écran d'un lien d'OpenAI portait une
+  phrase à 51,6 % de liens, et elle ne revenait pas (1.12.0). Un lien
   qui **écrit sa propre adresse** (même hôte : `https://www.docker.com/
   partners/register/`, `example.org/guide`) compte comme du texte : « Not
   yet a partner? Start at <adresse>. », paragraphe d'un billet de Docker,
@@ -7458,7 +7480,10 @@ serveur de développement en 1.4.4.)*
 - **Version de l'extraction** (1.9.0, A-2 — `server/extractVersion.ts` et
   `src/lib/extractVersion.ts`, même valeur vérifiée par
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
-  l'extraction pour une même page. **19** depuis la campagne 1.11.5-r3 (les
+  l'extraction pour une même page. **20** depuis la 1.12.0 (paragraphe
+  `aria-hidden` montré, ancre `aria-hidden` d'un intertitre, texte réservé
+  aux lecteurs d'écran hors de la part des liens, sections remises
+  entières) ; 19 depuis la campagne 1.11.5-r3 (les
   vidéos d'un lecteur YouTube `video-id`, les sections qui suivent le corps
   sous un intertitre du corps, l'ancre d'un intertitre, les infobulles
   Twoslash, les adresses protégées par Cloudflare, les éléments d'en-tête

@@ -791,6 +791,19 @@ export function decodeProtectedEmails(root: Element): void {
   }
 }
 
+/** Les liens `aria-hidden` d'un intertitre. */
+const HEADING_HIDDEN_LINKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `${tag} a[aria-hidden="true"]`).join(', ');
+
+/** Rend aux intertitres le texte écrit dans l'ancre `aria-hidden` qui mène à eux (voir le serveur, JFrog Research, campagne 1.12.0). */
+function showHeadingAnchors(root: Element): void {
+  for (const link of Array.from(root.querySelectorAll(HEADING_HIDDEN_LINKS))) {
+    const heading = link.closest('h1, h2, h3, h4, h5, h6');
+    const own = (link.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!heading || !/[\p{L}\p{N}]/u.test(own) || own !== (heading.textContent || '').replace(/\s+/g, ' ').trim() || !anchorsItself(link, heading)) continue;
+    link.removeAttribute('aria-hidden');
+  }
+}
+
 // ── Blocs étrangers retirés avant toute passe (M-04) ─────────────────
 // Copie de `stripBoilerplate` (`server/extract.ts`, qui dit pourquoi : mentions
 // légales de The Verge ramassées par la seconde passe, fil d'Ariane et
@@ -1180,8 +1193,13 @@ function isReadable(node: Node): boolean {
 
 /** Écarté par Readability avec son contenu (voir le serveur, B-01). */
 function hiddenForReadability(el: Element): boolean {
-  if (INVISIBLE.has(el.tagName.toLowerCase()) || el.hasAttribute('hidden')) return true;
   if (el.getAttribute('aria-hidden') === 'true' && !(el.getAttribute('class') || '').includes('fallback-image')) return true;
+  return hiddenFromSight(el);
+}
+
+/** `hiddenForReadability` sans `aria-hidden`, qui ne retire l'élément qu'aux lecteurs d'écran (voir le serveur). */
+function hiddenFromSight(el: Element): boolean {
+  if (INVISIBLE.has(el.tagName.toLowerCase()) || el.hasAttribute('hidden')) return true;
   if (el.getAttribute('aria-modal') === 'true' && el.getAttribute('role') === 'dialog') return true;
   if (!el.hasAttribute('style')) return false;
   const style = (el as HTMLElement).style;
@@ -1195,9 +1213,24 @@ const SHOWN_AT_SOME_SIZE = /^(?:[a-z0-9-]+:)+(?:block|flex|grid|inline|inline-bl
 
 /** La page masque-t-elle cet élément (voir le serveur, REG-225) ? La garde ne le remet jamais. */
 function hiddenOnPage(el: Element): boolean {
-  if (hiddenForReadability(el)) return true;
+  return hiddenForReadability(el) || hiddenByClass(el);
+}
+
+/** Une classe de masquage que rien ne re-montre, ou la variante « petit écran » de Bulma. */
+function hiddenByClass(el: Element): boolean {
   const tokens = (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
   return (tokens.some((token) => HIDING_CLASSES.has(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token))) || smallScreenTwin(el, tokens);
+}
+
+/** La page ne montre pas cet élément : `hiddenOnPage` sans `aria-hidden` (voir le serveur, OpenAI, campagne 1.12.0). */
+function notShown(el: Element): boolean {
+  return hiddenFromSight(el) || hiddenByClass(el);
+}
+
+/** Un paragraphe `aria-hidden` que la page montre, qui porte une phrase suivie (voir le serveur, Tom's Hardware, campagne 1.12.0). */
+function shownProse(el: Element): boolean {
+  if (el.tagName.toLowerCase() !== 'p' || el.getAttribute('aria-hidden') !== 'true' || notShown(el)) return false;
+  return blocksOf(el).some((block) => sentencesOf(block).some(isTracked));
 }
 
 /** Bulma : la variante « petit écran » d'un couple de jumelles (voir le serveur, Frandroid, campagne 1.11.5-r3). */
@@ -1612,7 +1645,7 @@ function unitsOf(root: Element, base: string, lenient = false): Unit[] {
   const stack: Array<[Element, boolean]> = [[root, false]];
   while (stack.length) {
     const [el, inExcluded] = stack.pop()!;
-    if (lenient && (el.hasAttribute(VEIL_ATTR) || (el !== root && hiddenOnPage(el)))) continue;
+    if (lenient && (el.hasAttribute(VEIL_ATTR) || (el !== root && hiddenOnPage(el) && !shownProse(el)))) continue;
     const tag = el.tagName.toLowerCase();
     // Ni un contrôle, ni le libellé d'un contrôle : ce n'est pas du texte d'article.
     if (el !== root && ((UNREAD.has(tag) && !(MEDIA_UNITS.has(tag) && isMedia(el))) || (lenient && tag === 'label'))) continue;
@@ -2204,7 +2237,8 @@ function anchorsItself(link: Element, within: Element): boolean {
 /**
  * Le bloc est-il fait à plus de moitié de liens (ou dans un lien) ? Une
  * adresse écrite n'en est pas un (`spellsItsAddress`), ni l'ancre qui mène
- * au bloc lui-même (`anchorsItself`).
+ * au bloc lui-même (`anchorsItself`). Seul compte le texte que la page
+ * montre (`notShown`, voir le serveur : OpenAI, campagne 1.12.0).
  */
 function mostlyLinks(el: Element, base: string): boolean {
   const link = el.closest('a');
@@ -2220,7 +2254,7 @@ function mostlyLinks(el: Element, base: string): boolean {
       if (inLink) linked += length;
       continue;
     }
-    if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase())) continue;
+    if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase()) || (node !== el && notShown(node as Element))) continue;
     const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element, base) && !anchorsItself(node as Element, el));
     for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link]);
   }
@@ -2326,6 +2360,8 @@ function placeholderImage(src: string | null): boolean {
  */
 function remittable(el: Element, base: string): Element {
   const copy = el.cloneNode(true) as Element;
+  // Un paragraphe `aria-hidden` que la page montre revient lisible par un lecteur d'écran (relecture, campagne 1.12.0).
+  if (shownProse(el)) copy.removeAttribute('aria-hidden');
   const inside = copy.firstElementChild ? Array.from(copy.querySelectorAll('*')) as Element[] : [];
   for (const inner of inside) {
     // Ni un contrôle, un script, un voile ; ni ce que la page masque, ni un
@@ -2853,6 +2889,8 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   const whole = new Set<number>();
   /** Parmi eux, les légendes : entières seulement juste après leur photo. */
   const captions = new Set<number>();
+  /** Parmi eux, les blocs d'une section : une copie de mise en page (mobile, bureau) ne revient qu'une fois. */
+  const sectionBlocks = new Set<number>();
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (unit.excluded || isTitle(unit, title)) continue;
@@ -2867,6 +2905,9 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     // avant elle porte aussi (« ©Carrefour » sous trois photos d'un dossier
     // de Clubic, REG-246).
     if (wanted[wanted.length - 1] === i - 1 && !located.has(i) && captionFor(unit, units[i - 1])) { wanted.push(i); whole.add(i); captions.add(i); continue; }
+    // Un bloc d'une section qui suit le corps revient entier, sauf s'il est
+    // déjà à sa place (voir le serveur : CERT-FR, campagne 1.12.0).
+    if (sections.has(i) && !located.has(i)) { wanted.push(i); whole.add(i); sectionBlocks.add(i); continue; }
     if ((text(i) && imagesRead(kept, unit)) || retouched(i)) {
       // Un intertitre remis ne reste pas orphelin : le bloc qui le suit, que
       // le résultat lit ailleurs sans l'avoir à cette place (un encadré « Key
@@ -2914,6 +2955,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
 
   const picked: Array<{ el: Element; place: number; source: Element }> = [];
   const read = fullyRead(kept);
+  const remittedSections = new Set<string>();
   for (const i of wanted) {
     // Une légende n'est entière que remise juste après sa photo ; sinon,
     // la règle commune (une photo déjà lue garde la légende qui la suit).
@@ -2924,6 +2966,12 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     if (!entire) withoutWhatIsRead(copy, base, asIs, kept.images);
     const left = unitOf(copy, base, false);
     if ((!left.norm.trim() && !left.images.length) || (!entire && read(left))) continue;
+    if (sectionBlocks.has(i)) {
+      // Entier, il échappe à « déjà lu » : son double exact remis plus haut le rend lu.
+      const key = `${left.norm.trim()}\u0000${left.images.map((variants) => variants[0]).join(' ')}`;
+      if (remittedSections.has(key)) continue;
+      remittedSections.add(key);
+    }
     for (const s of left.tracked) kept.sentences.add(s);
     kept.blocks.add(left.norm.trim());
     for (const addresses of left.images) for (const address of addresses) kept.images.add(sameImage(address));
@@ -3382,6 +3430,8 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     keepCodeControlsAsText(parsed.documentElement);
     // Les adresses e-mail protégées par Cloudflare se lisent en clair.
     decodeProtectedEmails(parsed.documentElement);
+    // Le texte d’un intertitre écrit dans son ancre `aria-hidden` se lit (campagne 1.12.0).
+    showHeadingAnchors(parsed.documentElement);
     absolutizeUrls(parsed, url);
     return parsed;
   };
@@ -3498,6 +3548,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
       resolveLazyImages(page.documentElement);
       keepCodeControlsAsText(page.documentElement);
       decodeProtectedEmails(page.documentElement);
+      showHeadingAnchors(page.documentElement);
       stripBoilerplate(page.documentElement);
       joinSplitBody(page.documentElement);
       frame = frameOf(page, base);

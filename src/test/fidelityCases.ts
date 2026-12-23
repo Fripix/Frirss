@@ -129,8 +129,48 @@ export function defineFidelityCases(api: FidelityApi): void {
         expect(at, t).toBeGreaterThan(from);
         from = at;
       }
-      for (const t of expected) expect(occurrences(text, t), t).toBe(1);
+      // « Documentation » deux fois : la phrase « cf. section Documentation », puis l'intertitre (campagne 1.12.0, n° 4).
+      for (const t of expected) expect(occurrences(text, t), t).toBe(t === 'Documentation' ? 2 : 1);
       expect(text).not.toContain('Haut de page');
+    });
+
+    // ── 1.12.0, n° 4 : une section remise revient entière ──────────────
+    // Un bloc d'une section remise perdait ce que le résultat lit déjà
+    // ailleurs : l'intertitre « Documentation » (le mot est dans « cf. section
+    // Documentation »), la référence que « Source(s) » reprend, la case
+    // « La vulnérabilité … est activement exploitée » que le résumé reprend
+    // (alertes ALE-020 et ALE-022, campagne 1.12.0). La page les montre deux fois.
+    it('l’intertitre « Documentation » revient, même quand le mot se lit dans « cf. section Documentation » (CERT-FR)', () => {
+      const out = guard(`${head}${column(docs)}${history}${top}`);
+      expect(all(out, 'h2').map((h) => norm(h.textContent))).toContain('Documentation');
+    });
+
+    it('une référence que « Gestion du document » reprend reste dans la liste (CERT-FR)', () => {
+      const withSource = docs.replace('<li><p>Bulletin de sécurité inventé de l’éditeur, première version</p>', `<li><p>${s('Titre')}</p>`);
+      const out = guard(`${head}${column(withSource)}${history}${top}`);
+      const entries = all(out, 'li').map((li) => norm(li.textContent));
+      expect(entries.some((entry) => entry.startsWith(s('Titre')))).toBe(true);
+      expect(occurrences(textOf(out), s('Titre'))).toBe(2);
+    });
+
+    it('une case de l’historique que le résumé reprend garde sa place dans sa ligne (CERT-FR)', () => {
+      const repeated = history.replace(`<td>${s('Historique')}</td>`, `<td>${s('Résumé deux')}</td>`);
+      const rows = all(guard(`${head}${column(docs)}${repeated}${top}`), 'tr').map((tr) => Array.from(tr.querySelectorAll('td'), (td) => norm(td.textContent)));
+      expect(rows).toContainEqual(['10 décembre 2026', s('Résumé deux')]);
+    });
+
+    // Relecture : un bloc de section remis entier ne comptait plus comme lu ; une section écrite deux fois (mobile, bureau) revenait deux fois.
+    it('une section écrite deux fois après le corps (copie de mise en page) ne revient qu’une fois', () => {
+      const text = textOf(guard(`${head}${column(docs)}<div class="m">${history}</div><div class="d">${history}</div>${top}`));
+      expect(occurrences(text, s('Historique'))).toBe(1);
+      expect(occurrences(text, 'Gestion détaillée du document')).toBe(1);
+    });
+
+    it('un intertitre de section que Readability a gardé ne revient pas en double', () => {
+      const readability = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div><h2>Documentation</h2>`);
+      const out = guard(`${head}${column(docs)}${history}${top}`, readability);
+      expect(all(out, 'h2').filter((h) => norm(h.textContent) === 'Documentation')).toHaveLength(1);
+      expect(textOf(out)).toContain(s('Historique'));
     });
 
     it('l’intertitre d’en-tête que Readability n’a pas gardé prête sa classe s’il titre du texte (« Risques »)', () => {
@@ -451,6 +491,164 @@ export function defineFidelityCases(api: FidelityApi): void {
     it('la date d’un seul tenant, dans un seul élément, ne change pas', () => {
       const text = guard('<h1>Le titre du billet</h1><div class="post-meta"><time datetime="2026-11-07">Publié le 07/11/2026 à 09:05</time></div>');
       expect(text).toContain('Publié le 07/11/2026 à 09:05');
+    });
+  });
+
+  // ── 1.12.0, n° 1 : un paragraphe `aria-hidden` que la page montre ───
+  // Tom's Hardware marque chaque paragraphe après le troisième
+  // `<p aria-hidden="true" class="kiosq-b">` (le compteur d'articles de son
+  // mur payant) et les montre. Readability tient `aria-hidden` pour
+  // « invisible » et la garde ne les remettait jamais : l'article complet
+  // s'arrêtait après trois paragraphes (campagne 1.12.0).
+  describe(`${prefix}garde de non-perte — un paragraphe \`aria-hidden\` que la page montre (Tom's Hardware)`, () => {
+    const lead = paragraphs(1, 3, 'Visible');
+    const shown = (n: number, extra = '') => `<p aria-hidden="true" class="kiosq-b"${extra}>${sentence(n, 'Masqué aux lecteurs d’écran')} ${sentence(n + 100, 'Masqué aux lecteurs d’écran')}</p>`;
+    const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1><div class="article-body">${inner}</div></article>`);
+    const textAfter = (inner: string) => textOf(extractArticle(URL_, page(inner))!.content);
+
+    it('les paragraphes qui suivent, marqués `aria-hidden` mais montrés, reviennent dans l’ordre, une fois chacun (Tom’s Hardware)', () => {
+      const text = textAfter(`${lead}${shown(1)}${shown(2)}${shown(3)}`);
+      let from = text.indexOf(sentence(3, 'Visible'));
+      expect(from).toBeGreaterThan(-1);
+      for (const n of [1, 2, 3]) {
+        const at = text.indexOf(sentence(n, 'Masqué aux lecteurs d’écran'));
+        expect(at, `paragraphe ${n}`).toBeGreaterThan(from);
+        expect(occurrences(text, sentence(n, 'Masqué aux lecteurs d’écran'))).toBe(1);
+        from = at;
+      }
+    });
+
+    // Relecture : remis avec son `aria-hidden`, le paragraphe restait muet pour un lecteur d’écran (VoiceOver).
+    it('un paragraphe remis ne garde pas `aria-hidden` : un lecteur d’écran le lit', () => {
+      const html = extractArticle(URL_, page(`${lead}${shown(1)}${shown(2)}`))!.content;
+      expect(textOf(html)).toContain(sentence(2, 'Masqué aux lecteurs d’écran'));
+      expect(all(html, '[aria-hidden]')).toHaveLength(0);
+    });
+
+    it('un paragraphe `aria-hidden` au milieu du corps revient à sa place', () => {
+      const text = textAfter(`${lead}${shown(1)}${paragraphs(10, 3, 'Visible')}`);
+      expect(text.indexOf(sentence(1, 'Masqué aux lecteurs d’écran'))).toBeGreaterThan(text.indexOf(sentence(3, 'Visible')));
+      expect(text.indexOf(sentence(1, 'Masqué aux lecteurs d’écran'))).toBeLessThan(text.indexOf(sentence(10, 'Visible')));
+    });
+
+    // Formes qui pourraient casser : ce que la page masque vraiment, ou qui n'est pas du texte.
+    it('un bloc `aria-hidden` qui porte des paragraphes (copie d’un carrousel, fenêtre fermée) ne revient pas', () => {
+      const clone = `<div class="slide slick-cloned" aria-hidden="true"><p>${sentence(1, 'Copie du carrousel')} ${sentence(2, 'Copie du carrousel')}</p></div>`;
+      expect(textAfter(`${lead}${clone}${paragraphs(10, 3, 'Visible')}`)).not.toContain(sentence(1, 'Copie du carrousel'));
+    });
+
+    it('un paragraphe `aria-hidden` que la page masque aussi autrement (`hidden`, `display: none`, `sr-only`) ne revient pas', () => {
+      for (const extra of [' hidden', ' style="display: none"']) {
+        expect(textAfter(`${lead}${shown(1, extra)}${paragraphs(10, 3, 'Visible')}`), extra).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+      }
+      const srOnly = `<p aria-hidden="true" class="sr-only">${sentence(1, 'Masqué aux lecteurs d’écran')}</p>`;
+      expect(textAfter(`${lead}${srOnly}${paragraphs(10, 3, 'Visible')}`)).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+    });
+
+    it('une citation mise en exergue `aria-hidden`, qui reprend une phrase du corps, ne la double pas', () => {
+      const pull = `<p aria-hidden="true" class="pullquote">${sentence(11, 'Visible')}</p>`;
+      expect(occurrences(textAfter(`${lead}${pull}${paragraphs(10, 3, 'Visible')}`), sentence(11, 'Visible'))).toBe(1);
+    });
+
+    it('un court texte `aria-hidden` sans phrase (icône, puces décoratives) ne revient pas', () => {
+      const text = textAfter(`${lead}<p aria-hidden="true">arrow_forward</p><p aria-hidden="true">• • •</p>${paragraphs(10, 3, 'Visible')}`);
+      expect(text).not.toContain('arrow_forward');
+      expect(text).not.toContain('• • •');
+    });
+
+    it('une icône `aria-hidden` posée dans un paragraphe remis n’y entre pas (`material-icons`)', () => {
+      const withIcon = `<p aria-hidden="true">${sentence(1, 'Masqué aux lecteurs d’écran')} <span class="material-icons" aria-hidden="true">open_in_new</span></p>`;
+      const text = textAfter(`${lead}${withIcon}${paragraphs(10, 3, 'Visible')}`);
+      expect(text).toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+      expect(text).not.toContain('open_in_new');
+    });
+  });
+
+  // ── 1.12.0, n° 2 : un intertitre écrit dans son ancre `aria-hidden` ──
+  // JFrog Research : `<h2 id="key-points"><a href="#key-points"
+  // aria-hidden="true" tabindex="-1">Key points</a></h2>`. Readability retire
+  // le lien, `aria-hidden`, et l'intertitre reste vide : 38 sur 38 (campagne
+  // 1.12.0). Le texte de l'intertitre, que la page montre, est tout entier
+  // dans l'ancre qui mène à lui.
+  describe(`${prefix}un intertitre écrit dans son ancre \`aria-hidden\` (JFrog Research)`, () => {
+    const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1><div class="post-content">${inner}</div></article>`);
+    const out = (inner: string) => extractArticle(URL_, page(inner))!.content;
+    const headings = (html: string) => all(html, 'h2, h3').map((h) => norm(h.textContent));
+    const anchored = (id: string, text: string, tag = 'h2') => `<${tag} id="${id}"><a href="#${id}" aria-hidden="true" tabindex="-1">${text}</a></${tag}>`;
+
+    it('chaque intertitre garde son texte, à sa place, une fois (JFrog Research)', () => {
+      const html = out(`${anchored('key-points', 'Key points')}${paragraphs(1, 2)}${anchored('the-lure', 'The lure')}${paragraphs(3, 2)}${anchored('the-hot-list', 'The Hot list', 'h3')}${paragraphs(5, 2)}`);
+      expect(headings(html)).toEqual(['Key points', 'The lure', 'The Hot list']);
+      const text = textOf(html);
+      expect(text.indexOf('The lure')).toBeGreaterThan(text.indexOf(sentence(2, 'Paragraphe')));
+      expect(text.indexOf('The lure')).toBeLessThan(text.indexOf(sentence(3, 'Paragraphe')));
+    });
+
+    // Formes qui pourraient casser : les ancres décoratives d'un intertitre.
+    it('l’icône d’ancre `aria-hidden` posée avant le texte (GitHub) n’ajoute rien, et l’intertitre garde son texte', () => {
+      const html = out(`<h2 id="usage"><a aria-hidden="true" class="anchor" href="#usage"><svg viewBox="0 0 16 16"><path d="M0 0h16"></path></svg></a>Usage of the tool</h2>${paragraphs(1, 3)}`);
+      expect(headings(html)).toEqual(['Usage of the tool']);
+    });
+
+    it('le « # » ou le « ¶ » d’ancre `aria-hidden` après le texte n’entre pas dans l’intertitre', () => {
+      const html = out(`<h2 id="usage">Usage of the tool<a aria-hidden="true" href="#usage">#</a></h2>${paragraphs(1, 3)}<h2 id="notes">Release notes <a aria-hidden="true" href="#notes">¶</a></h2>${paragraphs(4, 3)}`);
+      expect(headings(html)).toEqual(['Usage of the tool', 'Release notes']);
+    });
+
+    it('un intertitre `aria-hidden` qui mène à une autre page (une carte en double) ne revient pas', () => {
+      const html = out(`${paragraphs(1, 3)}<h3><a aria-hidden="true" tabindex="-1" href="/un-autre-billet">Un autre billet du même blog, au titre long</a></h3>${paragraphs(4, 3)}`);
+      expect(textOf(html)).not.toContain('Un autre billet du même blog, au titre long');
+    });
+
+    it('un intertitre d’ancre dans un bloc que la page masque (`aria-hidden`, `hidden`) ne revient pas', () => {
+      const html = out(`${paragraphs(1, 3)}<div aria-hidden="true">${anchored('copie', 'Copie masquée du sommaire')}</div><div hidden>${anchored('autre', 'Autre copie masquée')}</div>${paragraphs(4, 3)}`);
+      expect(textOf(html)).not.toContain('Copie masquée du sommaire');
+      expect(textOf(html)).not.toContain('Autre copie masquée');
+    });
+
+    it('une ancre `aria-hidden` sans lettre ni chiffre, seule dans son intertitre, n’y entre pas', () => {
+      const html = out(`${paragraphs(1, 3)}<h2 id="x"><a aria-hidden="true" href="#x">#</a></h2>${paragraphs(4, 3)}`);
+      expect(textOf(html)).not.toMatch(/(^|\s)#(\s|$)/);
+    });
+  });
+
+  // ── 1.12.0, n° 3 : le texte réservé aux lecteurs d'écran d'un lien ───
+  // OpenAI : `<a href="…">code-to-video benchmark<span class="sr-only">(opens
+  // in a new window)</span></a>` ; ce texte, que la page ne montre pas,
+  // portait la part des liens du paragraphe à 51,6 %, au-dessus de la moitié :
+  // la garde le tenait pour un bloc de liens et ne le remettait pas
+  // (campagne 1.12.0).
+  describe(`${prefix}garde de non-perte — le texte réservé aux lecteurs d’écran ne compte pas dans la part des liens (OpenAI)`, () => {
+    const s = (word: string) => `${word} : une phrase inventée assez longue pour être suivie par la garde de non-perte, et assez fournie pour que le corps lu dépasse le seuil de Readability.`;
+    const p = (word: string) => `<p>${s(word)}</p>`;
+    const page = (inner: string) => `<!doctype html><html><head><title>Le titre du billet</title></head><body><main><article><h1>Le titre du billet</h1>${inner}</article></main></body></html>`;
+    const around = (block: string) => `${p('Avant un')}${p('Avant deux')}${block}${p('Après un')}${p('Après deux')}`;
+    const kept = result(`${p('Avant un')}${p('Avant deux')}${p('Après un')}${p('Après deux')}`);
+    const guard = (block: string) => textOf(guardForTests({ page: page(around(block)), result: kept, title: 'Le titre du billet', base: 'https://example.com/blog/billet' }).content);
+    const newWindow = '<span class="sr-only">(opens in a new window)</span>';
+
+    it('la phrase dont un lien porte « (opens in a new window) » revient, sans ce texte (OpenAI)', () => {
+      const text = guard(`<p>GPT-Ada sets a new high on Higgsfield’s new <a href="https://example.org/arena">code-to-video benchmark${newWindow}</a>:</p>`);
+      expect(text).toContain('GPT-Ada sets a new high on Higgsfield’s new code-to-video benchmark');
+      expect(text).not.toContain('(opens in a new window)');
+    });
+
+    // Formes qui pourraient casser : de vrais blocs de liens.
+    it('une liste de liens dont chacun porte « (opens in a new window) » reste un bloc de liens', () => {
+      const list = `<ul>${[1, 2, 3].map((n) => `<li><a href="/billet-${n}">Un billet voisin numéro ${n} au titre assez long${newWindow}</a></li>`).join('')}</ul>`;
+      expect(guard(list)).not.toContain('Un billet voisin numéro 1');
+    });
+
+    it('un fil d’Ariane précédé de « Vous êtes ici : » réservé aux lecteurs d’écran reste un bloc de liens', () => {
+      expect(guard('<p><span class="sr-only">Vous êtes ici :</span> <a href="/">Accueil du site inventé</a> › <a href="/rubrique">Rubrique inventée du site</a></p>')).not.toContain('Accueil du site inventé');
+    });
+
+    it('un paragraphe dont le texte montré est surtout un lien reste un bloc de liens', () => {
+      expect(guard('<p>Lire aussi : <a href="/autre">Un autre billet du même blog, au titre bien plus long que le reste</a></p>')).not.toContain('Un autre billet du même blog');
+    });
+
+    it('un lien d’évitement fait seulement de texte réservé aux lecteurs d’écran ne revient pas', () => {
+      expect(guard('<p><a href="#main"><span class="sr-only">Aller directement au contenu principal de la page</span></a></p>')).not.toContain('Aller directement au contenu principal');
     });
   });
 }
