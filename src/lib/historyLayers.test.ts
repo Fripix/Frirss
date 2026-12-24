@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { HistoryLayers, isAndroid, type Layer } from './historyLayers';
+import { androidBackGesture, articleBack, fixedBackLayers, HistoryLayers, isAndroid, type Layer } from './historyLayers';
 
 // Discussion #19, point 3 : sur Android, le geste retour natif fermait l'app
 // au lieu de revenir de l'article à la liste, parce qu'ouvrir un article
@@ -21,8 +21,110 @@ describe('isAndroid', () => {
   });
 });
 
+// Issue #48 : sur une Galaxy Tab S9, le geste retour depuis un article fermait
+// l'app. Chrome demande la version bureau des sites sur les grandes tablettes
+// (10 pouces et 8 Go) : son agent ne dit plus « Android » mais « X11; Linux
+// x86_64 », et le retour n'était plus pris en charge. Et sur tablette l'article,
+// posé à côté de la liste, n'était pas une couche : le retour quittait l'app.
+describe('androidBackGesture — Chrome Android, même en version bureau (issue #48)', () => {
+  const PIXEL = 'Mozilla/5.0 (Linux; Android 17; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36';
+  const TABLET_DESKTOP = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
+
+  it('reconnaît un téléphone Android, comme avant', () => {
+    expect(androidBackGesture(PIXEL, 5)).toBe(true);
+  });
+
+  it('reconnaît une tablette Android dont Chrome demande la version bureau (agent Linux, écran tactile) — Galaxy Tab S9', () => {
+    expect(androidBackGesture(TABLET_DESKTOP, 10)).toBe(true);
+  });
+
+  // Formes qui pourraient casser : rien ne change hors d’Android.
+  it('un PC Linux sans écran tactile garde le retour du navigateur', () => {
+    expect(androidBackGesture(TABLET_DESKTOP, 0)).toBe(false);
+    expect(androidBackGesture('Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0', 0)).toBe(false);
+  });
+
+  it('un iPad (qui se dit Macintosh, écran tactile) ne change pas : le propriétaire veut iOS intact', () => {
+    expect(androidBackGesture('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15', 5)).toBe(false);
+    expect(androidBackGesture('Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 Version/27.0 Mobile/15E148 Safari/604.1', 5)).toBe(false);
+  });
+
+  it('un Chromebook tactile et un PC Windows tactile ne changent pas', () => {
+    expect(androidBackGesture('Mozilla/5.0 (X11; CrOS x86_64 16000.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36', 10)).toBe(false);
+    expect(androidBackGesture('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36', 10)).toBe(false);
+  });
+});
+
+describe('fixedBackLayers — l’article est une couche à toute taille d’écran (issue #48)', () => {
+  const open = { article: true, sidebarVisible: true, preferencesOpen: true };
+
+  it('sur tablette, l’article ouvert à côté de la liste est une couche : le retour revient à la liste', () => {
+    expect(fixedBackLayers('tablet', { ...open, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: true, drawer: false, prefs: false });
+  });
+
+  it('en grand affichage (tablette à l’horizontale), l’article et les Préférences sont des couches', () => {
+    expect(fixedBackLayers('desktop', open)).toEqual({ article: true, drawer: false, prefs: true });
+  });
+
+  // Formes qui pourraient casser.
+  it('en grand affichage, la barre latérale n’est jamais une couche : elle n’est pas un tiroir', () => {
+    expect(fixedBackLayers('desktop', { article: false, sidebarVisible: true, preferencesOpen: false })).toEqual({ article: false, drawer: false, prefs: false });
+  });
+
+  it('sur téléphone, rien ne change : article, tiroir et Préférences', () => {
+    expect(fixedBackLayers('mobile', open)).toEqual({ article: true, drawer: true, prefs: true });
+    expect(fixedBackLayers('mobile', { article: false, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: false, drawer: false, prefs: false });
+  });
+
+  it('sur tablette, le tiroir ouvert reste une couche, comme avant', () => {
+    expect(fixedBackLayers('tablet', { article: false, sidebarVisible: true, preferencesOpen: false }).drawer).toBe(true);
+  });
+});
+
+// Relecture du correctif #48 : en mode Focus sur tablette, le retour fermait
+// l’article et laissait le Focus : un volet vide, sans liste ni barre
+// d’outils, dont on ne sortait qu’au clavier (Échap). Le retour fait comme
+// Échap : il quitte d’abord le Focus, l’article reste, et garde son entrée.
+describe('articleBack — le retour en mode Focus sort du Focus d’abord (issue #48)', () => {
+  const run = (mobile: boolean, readingFocus: boolean) => {
+    const calls: string[] = [];
+    const kept = articleBack({ mobile, readingFocus, leaveFocus: () => calls.push('focus'), closeArticle: () => calls.push('article') });
+    return { calls, kept };
+  };
+
+  it('sur tablette ou en grand affichage, en Focus : le retour quitte le Focus, l’article reste ouvert', () => {
+    expect(run(false, true)).toEqual({ calls: ['focus'], kept: false });
+  });
+
+  it('hors Focus, le retour ferme l’article', () => {
+    expect(run(false, false)).toEqual({ calls: ['article'], kept: undefined });
+  });
+
+  it('sur téléphone, où le Focus ne change rien à l’écran, le retour ferme l’article', () => {
+    expect(run(true, true)).toEqual({ calls: ['article'], kept: undefined });
+  });
+
+  it('une couche fixe qui refuse garde son entrée : le retour suivant la ferme', () => {
+    const log: string[] = [];
+    const queue: (() => void)[] = [];
+    let refuse = true;
+    const h = new HistoryLayers({
+      push: (depth) => log.push(`push:${depth}`),
+      go: (delta) => log.push(`go:${delta}`),
+      close: (layer) => { log.push(`close:${layer}`); if (refuse) { refuse = false; return false; } },
+      schedule: (fn) => queue.push(fn),
+    });
+    const tick = () => { while (queue.length) queue.shift()!(); };
+    h.sync({ article: true, drawer: false, prefs: false }); tick();
+    h.onPop(0); tick();
+    expect(log).toEqual(['push:1', 'close:article', 'push:1']);
+    h.onPop(0); tick();
+    expect(log.slice(3)).toEqual(['close:article']);
+  });
+});
+
 /**
- * Un historique de navigateur simulé : une pile d'entrées (chacune porte la
+ * Un historique de navigateur simulé : une pile d’entrées (chacune porte la
  * profondeur que l'app y a écrite), un index courant, des traversées
  * asynchrones (`go` ne livre son `popstate` qu'à `deliver()`), et un retour
  * de l'utilisateur (`userBack()`) qui recule d'une entrée.

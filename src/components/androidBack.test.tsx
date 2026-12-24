@@ -97,6 +97,30 @@ describe('Retour Android — chaque surface flottante a sa couche', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // Issue #48 : Chrome en version bureau sur une grande tablette Android (agent Linux, écran tactile).
+  it('tablette Android en version bureau : la feuille pousse son entrée et le retour la ferme ; sans écran tactile, rien', async () => {
+    const touch = (n: number) => Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => n });
+    ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
+    try {
+      touch(10);
+      const onClose = vi.fn();
+      render(<BottomSheet open onClose={onClose}><p>x</p></BottomSheet>);
+      await settle();
+      expect(push).toHaveBeenCalledTimes(1);
+      androidBack();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      cleanup();
+      resetBackLayers();
+      push.mockClear();
+      touch(0);
+      render(<BottomSheet open onClose={() => {}}><p>x</p></BottomSheet>);
+      await settle();
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).maxTouchPoints;
+    }
+  });
+
   it('confirmation (« Tout lu ? ») : le retour l’annule', async () => {
     const onCancel = vi.fn();
     render(<ConfirmDialog open title="Tout lu ?" confirmLabel="ok" onConfirm={() => {}} onCancel={onCancel} />);

@@ -1341,9 +1341,17 @@ d'adopter la disposition mobile.
   une entrée d'historique, et un retour (geste depuis le bord, bouton
   Précédent) ferme la couche du dessus, **elle seule** ; un retour sans couche
   ouverte quitte l'app, comme toute app. Deux familles, un seul registre :
-  - les **trois couches fixes** — article sur téléphone, tiroir des flux,
-    Préférences — branchées dans `App.tsx` par `useAndroidBack`, dans cet
-    ordre de superposition (Préférences avant tiroir avant article) ;
+  - les **trois couches fixes** — article, tiroir des flux, Préférences —
+    branchées dans `App.tsx` par `useAndroidBack` (`fixedBackLayers`), dans
+    cet ordre de superposition (Préférences avant tiroir avant article).
+    L'article et les Préférences sont des couches **à toute taille d'écran** :
+    sur tablette, l'article ouvert à côté de la liste se ferme au retour et la
+    liste reste ; le tiroir, seulement sous la disposition bureau, où la barre
+    latérale n'en est pas un (issue #48 : sur tablette, le retour depuis un
+    article quittait l'app). En **mode Focus**, hors téléphone, le retour
+    quitte d'abord le Focus, comme Échap, et l'article garde son entrée
+    (`articleBack`) : fermer l'article laissait un volet vide, sans liste ni
+    barre d'outils, dont seul Échap au clavier sortait ;
   - les **surfaces flottantes**, au-dessus des trois, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
     (menus d'options, feuille « More », menu d'article et d'étiquettes au
@@ -1386,7 +1394,17 @@ d'adopter la disposition mobile.
   Une surface déjà fermée par un vrai retour ne reprend rien en se démontant.
   Avant la 1.6.0, le geste retour natif fermait l'app depuis un article
   (discussion #19, reproduit sur l'émulateur). ⚠️ **Android seulement, par
-  plateforme** (`isAndroid(userAgent)`), jamais par largeur d'écran : le
+  plateforme** (`androidBackGesture(userAgent, maxTouchPoints)`), jamais par
+  largeur d'écran. Sur une grande tablette (10 pouces et 8 Go), Chrome
+  demande par défaut la version bureau des sites : son agent dit alors
+  `X11; Linux x86_64`, sans « Android » (relevé sur l'émulateur, « Desktop
+  site » coché), et le retour n'était plus pris en charge sur une Galaxy Tab
+  S9 (issue #48). Un agent Linux avec un écran tactile compte donc comme
+  Android ; un PC Linux tactile ou un Steam Deck en héritent (le retour du
+  navigateur y ferme d'abord l'article) ; ChromeOS (`CrOS`, sans « Linux »),
+  Windows, macOS et iOS non. Le reste
+  du réglage Android (hauteur de l'écran, `useAndroidViewportHeight`) suit
+  toujours `isAndroid` seul : le
   propriétaire a demandé qu'iOS ne bouge pas — l'iPhone n'a pas de bouton
   système et son balayage depuis le bord a sa propre sémantique. Les gestes
   gauche/droite (article suivant/précédent) sont inchangés : le retour, c'est

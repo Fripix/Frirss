@@ -1,8 +1,8 @@
 /**
  * Browser-history layers for Android's back gesture (discussion #19, M-08).
  *
- * Every surface laid over the screen — the article on a phone, the feed
- * drawer, the preferences, and every floating surface (bottom sheet,
+ * Every surface laid over the screen — the article (at every size since
+ * issue #48: beside the list on a tablet too), the feed drawer, the preferences, and every floating surface (bottom sheet,
  * confirmation, context menu, popover) — owns one history entry; a pop closes
  * the topmost open layer, and nothing else. Before 1.9.0 only the first three
  * did: Back with a sheet open left the app, closed the article under the
@@ -20,7 +20,8 @@
  * back. While a back the app asked for is in flight, pushes wait for its
  * `popstate`.
  *
- * Android only, by platform and not by screen width: iOS paints its own
+ * Android only (`androidBackGesture`: Chrome Android, also when it asks for
+ * the desktop site), by platform and not by screen width: iOS paints its own
  * back semantics (edge swipe, no system button) and the owner asked that
  * nothing change there; desktops keep the browser's own Back.
  */
@@ -34,13 +35,57 @@ export function isAndroid(userAgent: string): boolean {
   return /\bAndroid\b/i.test(userAgent);
 }
 
+/**
+ * Does Android's back gesture reach this page? Android, or Chrome on an
+ * Android tablet asking for the desktop site: on premium tablets (10", 8 GB)
+ * it does so by default, and its user agent then reads `X11; Linux x86_64`
+ * with no « Android » — on a Galaxy Tab S9 the gesture left the app (issue
+ * #48). A Linux agent with a touch screen is taken for one (a touch-screen
+ * Linux PC or a Steam Deck too: Back closes the article first there); a
+ * Linux desktop without touch, ChromeOS (`CrOS`, no « Linux »), Windows,
+ * macOS and iOS (an iPad says Macintosh) keep the browser's own Back.
+ */
+export function androidBackGesture(userAgent: string, maxTouchPoints: number): boolean {
+  if (isAndroid(userAgent)) return true;
+  return maxTouchPoints > 0 && /\bLinux\b/.test(userAgent);
+}
+
+/**
+ * Which fixed layers are open, by layout. The article is a layer at every
+ * size: beside the list on a tablet too, Back closes it and the list stays
+ * (issue #48 — before, Back left the app there). The preferences too. The
+ * drawer only below the desktop layout: there the sidebar is not a drawer.
+ */
+export function fixedBackLayers(
+  breakpoint: 'mobile' | 'tablet' | 'desktop',
+  state: { article: boolean; sidebarVisible: boolean; preferencesOpen: boolean },
+): Record<Layer, boolean> {
+  return { article: state.article, drawer: breakpoint !== 'desktop' && state.sidebarVisible, prefs: state.preferencesOpen };
+}
+
+/**
+ * Back on the article layer. In Reading Focus, off a phone, it leaves Focus
+ * first, as Escape does, and the article keeps its entry (`false`): closing
+ * the article left an empty reading pane with no list and no toolbar, which
+ * only Escape on a keyboard could leave (review of issue #48). A phone shows
+ * no Focus: Back closes the article there.
+ */
+export function articleBack(state: { mobile: boolean; readingFocus: boolean; leaveFocus: () => void; closeArticle: () => void }): false | void {
+  if (!state.mobile && state.readingFocus) {
+    state.leaveFocus();
+    return false;
+  }
+  state.closeArticle();
+}
+
 export interface HistoryLayersIO {
   /** `history.pushState` of an entry recording `depth`. */
   push: (depth: number) => void;
   /** `history.go(delta)`, delta < 0. */
   go: (delta: number) => void;
   /** Closes a fixed layer. */
-  close: (layer: Layer) => void;
+  /** Close a fixed layer; `false` refuses (it stays, and keeps its entry). */
+  close: (layer: Layer) => boolean | void;
   /** Runs `fn` once the current render has settled (`queueMicrotask`). */
   schedule: (fn: () => void) => void;
 }

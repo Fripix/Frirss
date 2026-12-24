@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { HistoryLayers, isAndroid, type Layer, type OverlayClose } from '../lib/historyLayers';
+import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from '../lib/historyLayers';
 
 /**
  * Lets Android's back gesture close the surface on top instead of leaving
@@ -12,7 +12,7 @@ import { HistoryLayers, isAndroid, type Layer, type OverlayClose } from '../lib/
 
 let layers: HistoryLayers | null = null;
 let onPop: ((e: PopStateEvent) => void) | null = null;
-let closeFixed: Record<Layer, () => void> | null = null;
+let closeFixed: Record<Layer, () => boolean | void> | null = null;
 
 function depthOf(state: unknown): number | undefined {
   const d = (state as { frirssDepth?: unknown } | null)?.frirssDepth;
@@ -20,7 +20,7 @@ function depthOf(state: unknown): number | undefined {
 }
 
 function registry(): HistoryLayers | null {
-  if (typeof navigator === 'undefined' || !isAndroid(navigator.userAgent)) return null;
+  if (typeof navigator === 'undefined' || !androidBackGesture(navigator.userAgent, navigator.maxTouchPoints ?? 0)) return null;
   if (layers) return layers;
   const created = new HistoryLayers({
     push: (depth) => window.history.pushState({ frirssDepth: depth }, ''),
@@ -40,10 +40,10 @@ export function resetBackLayers(): void {
   layers = null; onPop = null; closeFixed = null;
 }
 
-/** The three fixed layers: article on a phone, feed drawer, preferences. */
+/** The three fixed layers: the article, the feed drawer, the preferences (`fixedBackLayers`). */
 export function useAndroidBack(
   open: Record<Layer, boolean>,
-  close: Record<Layer, () => void>,
+  close: Record<Layer, () => boolean | void>,
 ): void {
   useEffect(() => { closeFixed = close; });
   useEffect(() => {

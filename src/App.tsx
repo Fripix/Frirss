@@ -7,6 +7,7 @@ import { useUiStore, isUnreadOnly } from './stores/uiStore';
 import { useKeyboardNav } from './hooks/useKeyboardNav';
 import { useBreakpoint } from './hooks/useBreakpoint';
 import { useAndroidBack } from './hooks/useAndroidBack';
+import { articleBack, fixedBackLayers } from './lib/historyLayers';
 import { useAndroidViewportHeight } from './hooks/useAndroidViewportHeight';
 import { useDrawerOffDesktop } from './hooks/useDrawerOffDesktop';
 import { hydrateExtractCache } from './lib/extractCache';
@@ -90,11 +91,18 @@ export default function App() {
   useDrawerOffDesktop(isDesktop);
 
   // Android back gesture: closes what covers the screen instead of leaving.
-  // The article is a layer on phones only (tablets show it beside the list).
+  // The article is a layer at every size: on a tablet, Back closes it and the
+  // list stays (issue #48). The drawer only off the desktop layout.
   useAndroidBack(
-    { article: isMobile && !!selectedArticle, drawer: !isDesktop && sidebarVisible, prefs: !isDesktop && preferencesOpen },
+    fixedBackLayers(breakpoint, { article: !!selectedArticle, sidebarVisible, preferencesOpen }),
     {
-      article: () => useFeedStore.getState().selectArticle(null),
+      // In Reading Focus off a phone, Back leaves Focus first, as Escape does.
+      article: () => articleBack({
+        mobile: isMobile,
+        readingFocus: useUiStore.getState().readingFocus,
+        leaveFocus: () => useUiStore.getState().setReadingFocus(false),
+        closeArticle: () => useFeedStore.getState().selectArticle(null),
+      }),
       drawer: () => setSidebarVisible(false),
       prefs: () => useThemeStore.getState().closePreferences(),
     },
