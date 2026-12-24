@@ -9129,6 +9129,16 @@ mises en file et rejouées au retour.
   `online`. Sans garde, deux passes se chevauchaient, envoyaient chaque action
   deux fois, et la plus lente réécrivait la file de la plus rapide. Les appels
   concurrents attendent maintenant la même exécution (`replayInFlight`).
+- **Un aller-retour hors ligne ne laisse rien en file** (`mergeAction`,
+  `unsent`) : poser puis retirer « À lire plus tard » (ou lu, favori, une
+  étiquette) sans réseau ramène l'état d'avant, et l'action disparaît. Gardée,
+  elle était rejouée au retour et effaçait ce qu'un autre appareil avait posé
+  entre-temps. Seulement quand aucun des gestes n'est parti : le navigateur se
+  disait hors ligne au moment de l'envoi (`Gesture.offline`, relevé dans
+  `inOrder`). Une action entrée en file après un 5xx ou un délai dépassé a pu
+  atteindre FreshRSS, et une action que le rejeu a commencé d'envoyer aussi :
+  l'état final est alors renvoyé, comme avant (`actionQueue.test.ts`,
+  `feedStore.offlineRoundTrip.test.ts`).
 - **La file rejoint toute liste servie, en un seul point** (`applyQueued`, dans
   `reconcile` pour les réponses du serveur, dans `offlineList` pour le disque et
   le repli, dans `prepareOffline`). Une action en attente n'est pas encore sur le

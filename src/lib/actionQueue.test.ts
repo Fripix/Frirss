@@ -81,6 +81,70 @@ describe('mergeAction', () => {
     expect(mergeAction([act({ value: false })], act({ value: true, seq: 1 }))[0].value).toBe(true);
   });
 
+  // Poser puis retirer « À lire plus tard » hors ligne : rien n'est parti, rien
+  // n'a changé. Gardée, l'action nulle était rejouée au retour et effaçait ce
+  // qu'un autre appareil avait posé entre-temps.
+  describe('aller-retour jamais parti', () => {
+    const later = (over: Partial<QueuedAction> = {}) => act({ type: 'readLater', key: actionKey('a1', 'readLater'), ...over });
+
+    it('deux gestes hors ligne qui reviennent à l’état d’avant : plus rien en file', () => {
+      let q = mergeAction([], later({ value: true, unsent: true, seq: 1 }));
+      q = mergeAction(q, later({ value: false, unsent: true, seq: 2, at: 2 }));
+      expect(q).toEqual([]);
+    });
+
+    it('le premier envoi a pu arriver (5xx, délai) : l’action nulle reste', () => {
+      let q = mergeAction([], later({ value: true, seq: 1 }));
+      q = mergeAction(q, later({ value: false, unsent: true, seq: 2, at: 2 }));
+      expect(q).toHaveLength(1);
+      expect(q[0]).toMatchObject({ value: false, before: false });
+    });
+
+    it('le second envoi a pu arriver : l’action nulle reste', () => {
+      let q = mergeAction([], later({ value: true, unsent: true, seq: 1 }));
+      q = mergeAction(q, later({ value: false, seq: 2, at: 2 }));
+      expect(q).toHaveLength(1);
+      expect(q[0].unsent).toBeFalsy();
+    });
+
+    it('action relue d’une file d’avant (sans la marque) : reste', () => {
+      let q = mergeAction([], later({ value: true }));
+      q = mergeAction(q, later({ value: false, unsent: true, seq: 2, at: 2 }));
+      expect(q).toHaveLength(1);
+    });
+
+    it('trois gestes hors ligne : le troisième entre seul, avec son contraire pour état d’avant', () => {
+      let q = mergeAction([], later({ value: true, unsent: true, seq: 1 }));
+      q = mergeAction(q, later({ value: false, unsent: true, seq: 2, at: 2 }));
+      q = mergeAction(q, later({ value: true, unsent: true, seq: 3, at: 3 }));
+      expect(q).toHaveLength(1);
+      expect(q[0]).toMatchObject({ value: true, unsent: true });
+      expect(q[0].before).toBeUndefined();
+    });
+
+    it('lu → non lu → lu hors ligne, l’état d’avant étant « non lu » : une action « lu » reste', () => {
+      let q = mergeAction([], act({ value: true, unsent: true, seq: 1 }));
+      q = mergeAction(q, act({ value: false, unsent: true, seq: 2, at: 2 }));
+      expect(q).toEqual([]);
+      q = mergeAction(q, act({ value: true, unsent: true, seq: 3, at: 3 }));
+      expect(q.map((a) => a.value)).toEqual([true]);
+    });
+
+    it('un autre article et une autre étiquette ne sont pas touchés', () => {
+      let q = mergeAction([], later({ value: true, unsent: true, seq: 1 }));
+      q = mergeAction(q, act({ articleId: 'a2', key: actionKey('a2', 'readLater'), type: 'readLater', value: true, unsent: true, seq: 2 }));
+      q = mergeAction(q, act({ type: 'label', labelId: 'l1', key: actionKey('a1', 'label', 'l1'), value: true, unsent: true, seq: 3 }));
+      q = mergeAction(q, later({ value: false, unsent: true, seq: 4, at: 4 }));
+      expect(q.map((a) => a.key)).toEqual([actionKey('a2', 'readLater'), actionKey('a1', 'label', 'l1')]);
+    });
+
+    it('un geste plus ancien qui échoue tard ne retire pas le plus récent', () => {
+      const q = mergeAction([later({ value: true, unsent: true, seq: 2 })], later({ value: false, unsent: true, seq: 1, at: 9 }));
+      expect(q).toHaveLength(1);
+      expect(q[0].value).toBe(true);
+    });
+  });
+
   it('does not mutate the queue it is given', () => {
     const original = [act()];
     const copy = [...original];

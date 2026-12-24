@@ -1309,7 +1309,13 @@ const pendingHere = (scope: string = offlineScope()) =>
  * (`settleAction`) ; un ancien qui échoue tard n'y écrase pas un plus récent
  * (`mergeAction`). L'action en file garde ce numéro, en mémoire seulement.
  */
-interface Gesture { scope: string; seq: number }
+interface Gesture {
+  scope: string;
+  seq: number;
+  /** Le navigateur se disait hors ligne au moment de l'envoi (`inOrder`) :
+   *  la requête n'est jamais partie. Absent : elle a pu atteindre FreshRSS. */
+  offline?: boolean;
+}
 let gestureSeq = 0;
 const gesture = (): Gesture => ({ scope: offlineScope(), seq: ++gestureSeq });
 /** Clé d'action → numéro du dernier geste confirmé en direct par le serveur. */
@@ -1366,7 +1372,9 @@ const inOrder = <T>(g: Gesture, articleId: string, type: QueuedActionType, write
   writeSerial(serialKey(g.scope, articleId, type, labelId), () =>
     // Revu au moment de partir, pas seulement au geste : l'attente derrière
     // une écriture en vol ou une borne peut durer.
-    gestureContextHolds(g) ? write() : Promise.reject(new WriteContextMoved()));
+    gestureContextHolds(g)
+      ? (g.offline = typeof navigator !== 'undefined' && navigator.onLine === false, write())
+      : Promise.reject(new WriteContextMoved()));
 /**
  * Génération de la structure (abonnements, catégories, étiquettes), relecture
  * R2-4 : chaque mutation locale terminée (désabonnement, renommage, suppression,
@@ -1514,11 +1522,14 @@ async function enqueueAction(
   if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); return; }
   actionQueue = mergeAction(actionQueue, {
     key, articleId, type, value, labelId, at: Date.now(), attempts: 0, scope, seq: g.seq, sourceId: article.sourceId,
+    ...(g.offline ? { unsent: true } : {}),
   });
   // La valeur que la file a gardée : un ancien geste qui échoue tard n'y écrase
   // pas un plus récent, et il ne doit pas l'écraser sur les listes non plus.
+  // Plus d'action : un aller-retour jamais parti (`mergeAction`), les listes
+  // reprennent l'état d'avant, celui de ce geste.
   const kept = actionQueue.find((a) => a.key === key);
-  if (kept) reportOnLists(scope, article.sourceId, articleId, field, kept.value);
+  reportOnLists(scope, article.sourceId, articleId, field, kept ? kept.value : value);
   // La file prend le relais du registre : c'est elle qui porte désormais la valeur
   // sur les listes servies (`applyQueued`), sans limite de temps.
   localWrites.touch(scope, articleId, field);
@@ -4549,6 +4560,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             outdated = true;
             return;
           }
+          // Elle part : un geste contraire fait hors ligne pendant l'envoi ne
+          // l'annule plus en silence, FreshRSS peut la recevoir (`mergeAction`).
+          if (now.unsent) actionQueue = actionQueue.map((a) => (a === now ? { ...a, unsent: undefined } : a));
           if (action.type === 'read') {
             await (action.value ? markAsRead(action.articleId) : markAsUnread(action.articleId));
           } else if (action.type === 'star') {
@@ -4565,7 +4579,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         if (outdated) continue;
         // La bascule a eu lieu PENDANT l'envoi : rien ne dit quel serveur
         // l'a reçue. Gardée — renvoyer le même état est sans danger.
-        if (!memeContexte()) { stopped = true; remaining.push(action); }
+        if (!memeContexte()) { stopped = true; remaining.push({ ...action, unsent: undefined }); }
         else {
           delivered = true;
           // La file se videra en fin de rejeu, et une lecture partie avant cet envoi
@@ -4601,7 +4615,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         }
         const attempts = action.attempts + 1;
         // A refusal will never succeed; only keep what is worth retrying.
-        if (isNetworkFailure(err) && shouldRetry(attempts)) remaining.push({ ...action, attempts });
+        if (isNetworkFailure(err) && shouldRetry(attempts)) remaining.push({ ...action, attempts, unsent: undefined });
         else {
           failed++;
           // Le geste était sur les listes gardées, et le serveur ne l'aura pas.

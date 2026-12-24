@@ -28,6 +28,10 @@ export interface QueuedAction {
    *  only: dropped when the queue is read back from storage, where every
    *  action is older than any gesture of the new session. */
   seq?: number;
+  /** Every gesture merged here was made while the browser said it was
+   *  offline: no request of it ever left. Absent = one may have reached
+   *  FreshRSS (a 5xx, a timeout, a replay attempt), or unknown. */
+  unsent?: boolean;
 }
 
 export const MAX_ATTEMPTS = 3;
@@ -48,9 +52,18 @@ export function mergeAction(queue: QueuedAction[], action: QueuedAction): Queued
   // one already queued (a 503 after 1 s) and overwrote it. An action read
   // back from storage carries no number: older than anything of this session.
   if ((queue[i].seq ?? 0) > (action.seq ?? 0)) return queue;
+  // Back to the state before the first gesture, and nothing of either ever
+  // left: there is nothing to send. Kept, the net-null action was replayed
+  // and undid what another device had set meanwhile. Not when a request may
+  // have landed (a 5xx or a timeout also queues): FreshRSS may hold the
+  // first value, and only the replay of the second puts it back.
+  const before = queue[i].before ?? !queue[i].value;
+  if (queue[i].unsent && action.unsent && action.value === before) return queue.filter((_, j) => j !== i);
   const next = [...queue];
   // Superseded: the previous attempts counted against a state we no longer want.
-  next[i] = { ...action, attempts: 0, before: queue[i].before ?? !queue[i].value };
+  // Unsent only while both are: one that may have landed taints the whole.
+  const { unsent: _unsent, ...rest } = action;
+  next[i] = { ...rest, attempts: 0, before, ...(queue[i].unsent && action.unsent ? { unsent: true } : {}) };
   return next;
 }
 
