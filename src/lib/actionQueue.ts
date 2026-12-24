@@ -30,7 +30,9 @@ export interface QueuedAction {
   seq?: number;
   /** Every gesture merged here was made while the browser said it was
    *  offline: no request of it ever left. Absent = one may have reached
-   *  FreshRSS (a 5xx, a timeout, a replay attempt), or unknown. */
+   *  FreshRSS (a 5xx, a timeout, a replay attempt), or unknown. In memory
+   *  only, like `seq`: dropped when the queue is read back from storage,
+   *  which is written only once a replay ends (an app killed mid-send). */
   unsent?: boolean;
 }
 

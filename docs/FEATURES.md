@@ -9176,7 +9176,13 @@ mises en file et rejouées au retour.
   `inOrder`). Une action entrée en file après un 5xx ou un délai dépassé a pu
   atteindre FreshRSS, et une action que le rejeu a commencé d'envoyer aussi :
   l'état final est alors renvoyé, comme avant (`actionQueue.test.ts`,
-  `feedStore.offlineRoundTrip.test.ts`).
+  `feedStore.offlineRoundTrip.test.ts`). **La marque vit en mémoire
+  seulement**, comme `seq` : `loadQueue` la retire à la relecture. La file
+  n'est rangée qu'en fin de rejeu ; une app tuée (ou une PWA suspendue)
+  pendant un envoi relisait « jamais partie » pour une action que FreshRSS
+  avait reçue, et le geste contraire, fait hors ligne après la relance, la
+  retirait sans rien renvoyer. Un aller-retour coupé par une relance est donc
+  rejoué, ce qui est sûr ; un second onglet ne lit jamais la marque non plus.
 - **La file rejoint toute liste servie, en un seul point** (`applyQueued`, dans
   `reconcile` pour les réponses du serveur, dans `offlineList` pour le disque et
   le repli, dans `prepareOffline`). Une action en attente n'est pas encore sur le

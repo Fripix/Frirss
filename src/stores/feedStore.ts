@@ -1268,7 +1268,11 @@ async function loadQueue(): Promise<QueuedAction[]> {
     (stored) => {
       // Le numéro d'ordre d'un geste ne vaut que dans sa session : relue, une
       // action est plus ancienne que tout geste à venir (voir `Gesture`).
-      actionQueue = stored.map(({ seq: _seq, ...a }) => a);
+      // La marque « jamais partie » (`unsent`) non plus : la file n'est rangée
+      // qu'en fin de rejeu, et une app tuée pendant un envoi la relisait
+      // encore — le geste contraire retirait alors une action que FreshRSS
+      // avait reçue. Relue sans elle, l'action nulle est rejouée (sûr).
+      actionQueue = stored.map(({ seq: _seq, unsent: _unsent, ...a }) => a);
       queueLoaded = true;
       // Le bandeau annonce ce que la file relue contient : relancée hors
       // ligne, l'app ne disait plus qu'il restait des actions en attente

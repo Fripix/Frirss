@@ -7,6 +7,9 @@
 // renvoyer l'état final.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+// La file rangée (IndexedDB) survit à une relance de l'app, comme en vrai.
+const stored = vi.hoisted(() => ({ q: [] as unknown[] }));
+
 vi.mock('../lib/offlineStore', () => ({
   listsPatch: vi.fn(async () => {}),
   listGet: vi.fn(async () => undefined),
@@ -16,8 +19,8 @@ vi.mock('../lib/offlineStore', () => ({
   subsGet: vi.fn(async () => undefined),
   subsPut: vi.fn(async () => {}),
   clearOfflineViews: vi.fn(async () => {}),
-  queueGet: vi.fn(async () => []),
-  queuePut: vi.fn(async () => {}),
+  queueGet: vi.fn(async () => JSON.parse(JSON.stringify(stored.q))),
+  queuePut: vi.fn(async (q: unknown[]) => { stored.q = JSON.parse(JSON.stringify(q)); }),
 }));
 vi.mock('../api/feeds', () => ({
   getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(async () => []), getStreamContents: vi.fn(),
@@ -65,6 +68,7 @@ const netErr = () => Object.assign(new Error('Network Error'), { response: undef
 const err502 = () => Object.assign(new Error('Bad Gateway'), { response: { status: 502 } });
 
 beforeEach(() => {
+  stored.q = [];
   online = true;
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
   localStorage.clear();
@@ -161,6 +165,45 @@ describe('aller-retour hors ligne : rien à rejouer', () => {
     await useFeedStore.getState().toggleReadLater({ ...a, labels: [READ_LATER_LABEL] });
     slow.resolve();
     await replay; await settled();
+    expect(useFeedStore.getState().pendingActions).toBe(1);
+  });
+
+  // Revue du lot : la marque « jamais parti » était rangée telle quelle et
+  // relue à la relance. App tuée (ou PWA suspendue) pendant l'envoi rejoué,
+  // relancée hors ligne : le geste contraire retirait une action que FreshRSS
+  // avait déjà reçue, et rien ne repartait.
+  it('rejeu parti, app tuée avant sa fin, relance hors ligne, geste contraire : l’action contraire reste et part', async () => {
+    let { api, useFeedStore, READ_LATER_LABEL } = await load();
+    const a = useFeedStore.getState().articles[0];
+    online = false;
+    vi.mocked(api.setArticleLabel).mockRejectedValue(netErr());
+    await useFeedStore.getState().toggleReadLater(a);
+    online = true;
+    vi.mocked(api.setArticleLabel).mockReset().mockImplementation(() => new Promise(() => {})); // parti, jamais répondu
+    void useFeedStore.getState().replayQueue();
+    await settled();
+    expect(api.setArticleLabel).toHaveBeenCalledWith(a.id, READ_LATER_LABEL, true);
+    // Tuée ici. Relance hors ligne, avec la file rangée telle qu'elle est.
+    online = false;
+    ({ api, useFeedStore, READ_LATER_LABEL } = await load());
+    vi.mocked(api.setArticleLabel).mockReset().mockRejectedValue(netErr());
+    await useFeedStore.getState().toggleReadLater({ ...useFeedStore.getState().articles[0], labels: [READ_LATER_LABEL] });
+    expect(useFeedStore.getState().pendingActions).toBe(1);
+    online = true;
+    vi.mocked(api.setArticleLabel).mockReset().mockResolvedValue(undefined as never);
+    await useFeedStore.getState().replayQueue();
+    expect(api.setArticleLabel).toHaveBeenCalledWith(a.id, READ_LATER_LABEL, false);
+  });
+
+  it('un aller-retour coupé par une relance est rejoué (sûr) : la marque ne survit pas au stockage', async () => {
+    let { api, useFeedStore, READ_LATER_LABEL } = await load();
+    const a = useFeedStore.getState().articles[0];
+    online = false;
+    vi.mocked(api.setArticleLabel).mockRejectedValue(netErr());
+    await useFeedStore.getState().toggleReadLater(a);
+    ({ api, useFeedStore, READ_LATER_LABEL } = await load());
+    vi.mocked(api.setArticleLabel).mockReset().mockRejectedValue(netErr());
+    await useFeedStore.getState().toggleReadLater({ ...useFeedStore.getState().articles[0], labels: [READ_LATER_LABEL] });
     expect(useFeedStore.getState().pendingActions).toBe(1);
   });
 });
