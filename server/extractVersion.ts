@@ -119,9 +119,11 @@
  *     Hardware revient ; un intertitre que le texte cite (Tailscale) aussi ;
  *     ni intertitre seul sur des liens (« Suivez-nous », « Email
  *     Newsletter »), ni seconde copie d'une section, ni `<h1>` du titre écrit
- *     avec des entités (Numerama) ; une case de tableau ne sort plus seule
- *     (CERT-FR) ; les ancres restent dans la page ; ni « (opens in a new
- *     window) » (OpenAI), ni infobulle au survol (Zoomit), ni logo « favoris »
- *     de Google (Les Numériques) : les extraits v20 sont refaits.
+ *     avec des entités (Numerama) ; une case courte ne sort plus seule
+ *     (CERT-FR) ; une ancre dont la cible est dans l'article y reste, sa
+ *     cible comprise (Home Assistant) ; ni « (opens in a new window) »
+ *     (OpenAI), ni infobulle au survol (Zoomit), ni logo « favoris » de
+ *     Google (Les Numériques). Relecture comprise, rien n'ayant été déployé
+ *     entre-temps : une seule montée. Les extraits v20 sont refaits.
  */
 export const EXTRACT_VERSION = 21;

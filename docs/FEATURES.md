@@ -3917,10 +3917,19 @@ Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
 sans barre d'adresse pour revenir en app installée ; une ancre interne `#…`
-reste dans la page — l'article complet la rend telle : Readability écrivait
-`<page>#id`, et un intertitre de JFrog, Node.js ou Tailscale ouvrait la source
-dans un nouvel onglet ; l'ancre d'un intertitre vers lui-même est déroulée, son
-texte reste sans lien, 1.12.0-r2, `keepAnchorsInPage`) —, blocs de code et citations stylés. Mode Focus
+reste dans la page : l'article complet la rend `#id` quand sa cible y est
+(Readability écrivait `<page>#id`, et un intertitre de JFrog, Node.js ou
+Tailscale ouvrait la source dans un nouvel onglet), sinon `<page>#id`, qui
+ouvre la source à cette ancre ; l'ancre d'un intertitre vers lui-même est
+déroulée, son texte reste sans lien et sa cible (`id`, `name`) reste dans la
+page — le sommaire de Home Assistant garde ses 47 cibles (1.12.0-r2,
+`keepAnchorsInPage`). Toucher ou cliquer un lien `#…` fait défiler le volet
+jusqu'à la cible cherchée dans le corps de l'article seul (pas un élément de
+l'app), sans entrée d'historique : sur Android, la couche de l'article ne se
+ferme plus (le saut de fragment du navigateur émettait un `popstate`) ; sans
+cible dans l'article, la source s'ouvre à cette ancre dans un nouvel onglet
+(`src/lib/inPageAnchor.ts`). Un clic avec une touche de modification garde le
+comportement du navigateur) —, blocs de code et citations stylés. Mode Focus
 (article seul : il masque la barre latérale et la liste, sans plein écran du
 navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
 « pleine largeur » jusqu'en 1.11.3, que la colonne de lecture limitée
@@ -7160,8 +7169,10 @@ serveur de développement en 1.4.4.)*
   `<p>`. Ni une vidéo de fond (lecture automatique en boucle, sans contrôles :
   un décor, REG-242), ni un voile de consentement, ni ce que la page masque
   (`hiddenOnPage` : `hidden`, `aria-hidden`, style en ligne — `display:
-  none` ou `visibility: hidden`, casse et `!important` compris, lus pareil
-  par le serveur et le navigateur depuis 1.12.0-r2 —, classe de
+  none` ou `visibility: hidden`, lus dans l'attribut comme le navigateur :
+  casse ignorée, commentaires retirés, la dernière déclaration gagne sauf un
+  `!important` plus haut ; même lecture côté serveur et navigateur depuis
+  1.12.0-r2, `inlineHides` —, classe de
   masquage que rien ne re-montre à une taille d'écran ; la variante « petit
   écran » d'un couple de jumelles de Bulma, `is-hidden-tablet` à côté de
   `is-hidden-mobile` ou `is-hidden-desktop` à côté de `is-hidden-touch` :
@@ -7229,8 +7240,10 @@ serveur de développement en 1.4.4.)*
      a à leur place : Tailscale cite « the “Slack Signals RSS” skill » sous
      l'intertitre « Slack Signals “RSS” », que Readability écarte (« rss »
      dans son id), et la section se lisait comme la suite de la précédente ;
-     les titres des mises à jour d'un direct de Frandroid, cités par leur
-     texte, et « Executive Sponsors » de selfh.st reviennent de même
+     la plupart des titres des mises à jour d'un direct de Frandroid, cités
+     par leur texte (une vingtaine sur 151 manquent encore : leur bloc suivant
+     n'est pas une phrase à sa place), et « Executive Sponsors » de selfh.st
+     reviennent de même
      (1.12.0-r2). Le libellé d'une vidéo (« Watch the film ») ou le nom d'un
      produit suivi de son prix en lien, non ;
   4. **suite** — il suit le dernier bloc lu avec le **même gabarit** qu'un
@@ -7392,10 +7405,13 @@ serveur de développement en 1.4.4.)*
   entrée ne sort que si ses phrases sont des phrases du résultat, ou chacun
   de ses blocs un bloc du résultat (REG-235 : « 4 GB » lu dans « 4 GB of
   RAM », l'entrée d'un avis lue dans son résumé, sortaient). **Jamais une
-  case de tableau seule** : une ligne dont chaque case est lue sort entière,
-  sinon rien n'en sort — l'avis AVI-1751 du CERT-FR perdait l'étiquette
-  « Référence » (lue en tête de son tableau « Exploitation »), et les avis la
-  valeur de la case « Titre », que le titre de l'article reprend (1.12.0-r2). Un intertitre
+  case courte seule** (une étiquette, une valeur sans phrase) : sa ligne sort
+  entière si chaque case est lue, sinon elle reste — l'avis AVI-1751 du
+  CERT-FR perdait l'étiquette « Référence », lue en tête de son tableau
+  « Exploitation » (1.12.0-r2). Une case qui porte une phrase, et les blocs
+  dans une case (un tableau de mise en page), suivent la règle commune :
+  aucune phrase déjà lue n'y est doublée ; la case « Titre » des avis, que le
+  titre de l'article reprend, reste donc vide, comme avant. Un intertitre
   remis revient avec le bloc qui le suit, même lu ailleurs (un encadré qui
   reprend une phrase du corps : la page le montre deux fois). **La légende
   d'une photo remise** (`<figcaption>` dans le même conteneur, à deux niveaux

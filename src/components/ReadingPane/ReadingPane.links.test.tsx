@@ -94,3 +94,39 @@ describe('ReadingPane — liens vers l’article', () => {
     expect(articleLinks().map((a) => a.getAttribute('href'))).toEqual([]);
   });
 });
+
+// Relecture, campagne 1.12.0-r2 : un lien `#…` du corps défile dans le volet,
+// sans saut de fragment (qui, sur Android, fermait l'article) ; sans cible
+// dans l'article, il ouvre la source à cette ancre.
+describe('ReadingPane — liens `#…` du corps', () => {
+  async function showBody(content: string) {
+    const a = { ...article('https://example.com/billet'), id: `ancre-${content.length}`, content };
+    useFeedStore.setState({ selectedArticle: a, articles: [a] } as never);
+    render(<ReadingPane />);
+    await act(async () => { await Promise.resolve(); });
+  }
+
+  it('le lien vers un intertitre de l’article ne navigue pas, et n’ouvre rien', async () => {
+    await showBody('<p>Voir <a href="#suite">la suite</a>.</p><h2 id="suite">La suite</h2><p>Texte de la suite.</p>');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const link = document.querySelector('.reading-body-enter a[href="#suite"]')!;
+    expect(link.getAttribute('target')).toBeNull();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    expect(location.hash).toBe('');
+    open.mockRestore();
+  });
+
+  it('sans cible dans l’article, le lien ouvre la source à cette ancre', async () => {
+    await showBody('<p>Voir <a href="#commentaires">les commentaires</a>.</p>');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    document.querySelector('.reading-body-enter a[href="#commentaires"]')!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(open).toHaveBeenCalledWith('https://example.com/billet#commentaires', '_blank', 'noopener');
+    open.mockRestore();
+  });
+});
+

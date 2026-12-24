@@ -64,6 +64,7 @@ import { useToolbarCommands, type ToolbarOffer } from '../../lib/toolbarCommands
 import axios from 'axios';
 import { safeHref } from '../../lib/safeHref';
 import { openExternal } from '../../lib/openExternal';
+import { followInPageAnchor } from '../../lib/inPageAnchor';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { clampReadingBody, READING_BODY_BOUNDS } from '../../lib/readingFontSize';
 // extractFullContent is loaded on demand (code-split) — see handleExtract.
@@ -1763,6 +1764,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // One listener for every facade (head + inline): swap in the real player.
   // The iframe is built through the DOM API, so the sanitizer never sees it.
   const handleVideoClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    // Un lien `#…` du corps défile dans le volet, sans toucher l'historique
+    // (sur Android, le saut de fragment fermait l'article ; relecture 1.12.0-r2).
+    if (followInPageAnchor(e.nativeEvent, e.currentTarget, scrollContainerRef.current, article?.url)) return;
     const facade = (e.target as Element).closest?.('.yt-facade') as HTMLElement | null;
     if (!facade) return;
     const id = facade.getAttribute('data-yt-id');
