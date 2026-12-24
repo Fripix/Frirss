@@ -4,7 +4,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react';
 import { ArticleRow } from './ArticleList';
 import ArticleCard from './ArticleCard';
 import { DEFAULT_ROW_ACTIONS } from '../../lib/rowActions';
-import { nestedInteractive } from '../../lib/nestedInteractive';
+import { nestedInteractive } from '../../test/nestedInteractive';
 import type { Article } from '../../types';
 
 vi.mock('react-i18next', () => ({

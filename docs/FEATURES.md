@@ -9598,7 +9598,7 @@ dans quelques composants partagés.
   ⌘/Ctrl-clic du titre passent par les mêmes gestionnaires, sur le même
   nœud. Ce qui change : l'annonce (« article, *titre* » au lieu d'un bouton
   nommé par tout son texte, libellés des boutons compris). Garde-fou :
-  `src/lib/nestedInteractive.ts` (la règle d'axe, sans axe), appliqué aux
+  `src/test/nestedInteractive.ts` (la règle d'axe, sans axe), appliqué aux
   quatre formes par `ArticleRow.nested.test.tsx`.
 - **Focus clavier** : un anneau `:focus-visible` global (`index.css`). Chaque
   sélecteur est écrit en toutes lettres plutôt que dans un `:where()`, pour
