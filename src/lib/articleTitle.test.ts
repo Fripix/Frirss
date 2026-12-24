@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { articleTitle, listTitle, LIST_TITLE_MAX } from './articleTitle';
 
 /*
@@ -54,5 +54,33 @@ describe('listTitle', () => {
     const out = listTitle({ title: ('mot ').repeat(200) }, t);
     expect(out.endsWith('mot…')).toBe(true);
     expect(out.length).toBeLessThanOrEqual(LIST_TITLE_MAX + 1);
+  });
+});
+
+// Revue du lot : la coupe se faisait en points de code. Un drapeau laissait un
+// indicateur régional seul, une famille un ZWJ pendant, un accent combinant
+// tombait.
+describe('listTitle — coupe sur une limite de graphème', () => {
+  const t = (k: string) => k;
+  const pad = (n: number) => 'a'.repeat(n);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('drapeau à la coupe : entier ou absent, jamais un indicateur seul', () => {
+    const out = listTitle({ title: pad(LIST_TITLE_MAX - 1) + '🇫🇷'.repeat(5) }, t);
+    expect(out).toBe(pad(LIST_TITLE_MAX - 1) + '🇫🇷…');
+  });
+  it('famille (ZWJ) à la coupe : entière, sans ZWJ pendant', () => {
+    const out = listTitle({ title: pad(LIST_TITLE_MAX - 2) + '👨‍👩‍👧'.repeat(5) }, t);
+    expect(out).toBe(pad(LIST_TITLE_MAX - 2) + '👨‍👩‍👧👨‍👩‍👧…');
+    expect(out).not.toMatch(/\u200D…$/);
+  });
+  it('lettre et accent combinant gardés ensemble', () => {
+    const out = listTitle({ title: pad(LIST_TITLE_MAX - 1) + 'e\u0301'.repeat(5) }, t);
+    expect(out).toBe(pad(LIST_TITLE_MAX - 1) + 'e\u0301…');
+  });
+  it('sans Intl.Segmenter : repli par points de code, une paire de substitution n’est pas coupée', () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
+    const out = listTitle({ title: '😀'.repeat(LIST_TITLE_MAX + 5) }, t);
+    expect(out).toBe('😀'.repeat(LIST_TITLE_MAX) + '…');
   });
 });

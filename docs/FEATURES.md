@@ -1783,8 +1783,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   latérale garde `text-left` (colonne alignée).
 - **Titre démesuré borné dans la liste** (1.12.0, `listTitle`,
   `src/lib/articleTitle.ts`, `listTitleBound.test.tsx`) : au-delà de 300
-  caractères, la ligne (Standard et Compact) et la carte de la grille coupent
-  le titre, au dernier espace proche, avec « … », libellé accessible compris.
+  caractères, la ligne (Standard et Compact), la carte de la grille et la
+  feuille du menu d'un article sur téléphone (titre et nom accessible)
+  coupent le titre, au dernier espace proche, avec « … », libellé accessible
+  compris. La coupe tombe sur une limite de graphème (`Intl.Segmenter`, repli
+  par points de code) : ni indicateur régional seul d'un drapeau, ni ZWJ
+  pendant, ni accent combinant séparé de sa lettre.
   Un flux qui envoyait un titre de 2 000 caractères donnait une ligne de
   1 117 px de haut à 320 px. Les vrais titres longs (208 caractères relevés)
   restent entiers ; FreshRSS n'en fabrique pas de tels. Le volet de lecture

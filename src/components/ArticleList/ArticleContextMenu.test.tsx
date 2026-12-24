@@ -190,6 +190,17 @@ describe('ArticleContextMenu', () => {
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Revue du lot : le titre de la feuille n'était borné nulle part ; un titre
+  // de 2 000 caractères repoussait les entrées hors de l'écran.
+  it('sur téléphone, la feuille borne un titre démesuré, nom accessible compris', () => {
+    setup({ sheet: true, article: { title: 'Titre démesuré '.repeat(140) } });
+    const dialog = screen.getByRole('dialog');
+    const name = dialog.getAttribute('aria-label') ?? '';
+    expect(name.length).toBeLessThanOrEqual(301);
+    expect(name.endsWith('…')).toBe(true);
+    expect(dialog.textContent).not.toContain('Titre démesuré '.repeat(30));
+  });
+
   it('on a phone, renders a bottom sheet titled with the article', () => {
     const h = setup({ sheet: true });
     expect(screen.getByRole('dialog', { name: 'Hello World' })).toBeTruthy();
