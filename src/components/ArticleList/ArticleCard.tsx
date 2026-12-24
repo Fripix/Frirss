@@ -2,7 +2,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Article } from '../../types';
-import { articleTitle } from '../../lib/articleTitle';
+import { articleTitle, listTitle } from '../../lib/articleTitle';
 import { textDir } from '../../lib/textDirection';
 import { READ_LATER_LABEL } from '../../stores/feedStore';
 import { extractImageFromContent, sourceInitial } from '../../lib/articleThumbnail';
@@ -57,7 +57,7 @@ export default function ArticleCard({
     <div
       role="article"
       tabIndex={0}
-      aria-label={articleTitle(article, t)}
+      aria-label={listTitle(article, t)}
       data-article-id={article.id}
       aria-current={active ? 'true' : undefined}
       {...gestures}
@@ -94,7 +94,7 @@ export default function ArticleCard({
         </div>
         <h3 className="article-card__title article-title" dir={textDir(articleTitle(article, t))}>
           <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
-            <Highlighted text={articleTitle(article, t)} terms={searchTerms} />
+            <Highlighted text={listTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </h3>
         <p className="article-card__summary" dir={textDir(article.summary)}>

@@ -47,7 +47,7 @@ import SearchBar from './SearchBar';
 import ConfirmDialog from '../ConfirmDialog';
 import Highlighted from './Highlighted';
 import { resultSummary, NARROW_SUMMARY } from '../../lib/searchHighlight';
-import { articleTitle } from '../../lib/articleTitle';
+import { articleTitle, listTitle } from '../../lib/articleTitle';
 import { parseQuery } from '../../lib/searchMatch';
 import { useArticleMenuGestures } from '../../hooks/useArticleMenuGestures';
 import { RowPressContext, createRowPressRegistry } from '../../hooks/rowPress';
@@ -2581,7 +2581,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
     return provide(
       <div
         role="article"
-        aria-label={articleTitle(article, t)}
+        aria-label={listTitle(article, t)}
         tabIndex={0}
         draggable
         {...gestures}
@@ -2634,7 +2634,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           }}
         >
           <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
-            <Highlighted text={articleTitle(article, t)} terms={searchTerms} />
+            <Highlighted text={listTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </span>
         <span className="text-[10px] flex-shrink-0" data-theme="list-time" data-tip={timeTip} style={{ color: 'var(--list-time)' }}>
@@ -2663,7 +2663,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
   return provide(
     <div
       role="article"
-      aria-label={articleTitle(article, t)}
+      aria-label={listTitle(article, t)}
       tabIndex={0}
       draggable
       {...gestures}
@@ -2725,7 +2725,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           style={{ color: article.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)' }}
         >
           <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
-            <Highlighted text={articleTitle(article, t)} terms={searchTerms} />
+            <Highlighted text={listTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </h3>
 

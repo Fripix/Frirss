@@ -1781,6 +1781,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   entrée de la palette portent `dir="auto"`. Tronqué dans un bloc de gauche à
   droite, un nom arabe ou persan trop long perdait son **début**. La barre
   latérale garde `text-left` (colonne alignée).
+- **Titre démesuré borné dans la liste** (1.12.0, `listTitle`,
+  `src/lib/articleTitle.ts`, `listTitleBound.test.tsx`) : au-delà de 300
+  caractères, la ligne (Standard et Compact) et la carte de la grille coupent
+  le titre, au dernier espace proche, avec « … », libellé accessible compris.
+  Un flux qui envoyait un titre de 2 000 caractères donnait une ligne de
+  1 117 px de haut à 320 px. Les vrais titres longs (208 caractères relevés)
+  restent entiers ; FreshRSS n'en fabrique pas de tels. Le volet de lecture
+  garde le titre entier : c'est le contenu, et il peut y être lu en entier
+  (limite assumée : un tel titre y occupe plusieurs écrans).
 - **Mot sans espace** (1.11.2) : `.article-title`, `.article-title-target` (titre
   du volet) et `.toast__message` portent `overflow-wrap: anywhere` ; la source
   d'une ligne Standard est tronquée (`min-w-0 truncate`) comme en Compact.
