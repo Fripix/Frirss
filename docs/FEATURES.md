@@ -8450,7 +8450,12 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    renommée sur un autre appareil gardait ici son ancien nom, et la reposer
    recréait l'ancienne. Les comptes d'étiquettes ne sont redemandés que pour
    une étiquette nouvelle (`loadLabels({ newCountsOnly })`), sans quoi chaque
-   retour coûtait une requête par étiquette. Le sondage d'un relevé en cours
+   retour coûtait une requête par étiquette. **Le menu « Étiquettes » de
+   l'article relit aussi la liste à chaque ouverture** (une requête, comptes
+   pour les seules nouvelles ; `LabelMenu.test.tsx`) : un appareil resté
+   affiché, sans retour sur l'onglet, proposait une étiquette supprimée
+   ailleurs, et la cocher la recréait sur FreshRSS sans un mot. Reste ouvert
+   le cas d'un menu laissé affiché pendant que l'autre appareil supprime. Le sondage d'un relevé en cours
    passe par `silentRefresh` toutes les 3 s : il ne relit ni l'un ni l'autre
    (`loadSubscriptions` le fait à la fin du relevé). Le tirer-pour-rafraîchir
    mobile, qui passe par le même chemin, relit aussi. Une vue ouverte sur une

@@ -74,3 +74,40 @@ describe('LabelMenu — focus à l’ouverture', () => {
     expect((document.activeElement as HTMLElement).textContent).toContain('Lire');
   });
 });
+
+// Une étiquette supprimée sur un autre appareil restait proposée dans le menu
+// d'un appareil resté affiché (la liste n'était relue qu'au démarrage et au
+// retour sur l'onglet) ; la cocher la recréait sur FreshRSS.
+describe('LabelMenu — liste relue à chaque ouverture', () => {
+  it('ouvert avec des étiquettes déjà connues, il relit la liste (sans recompter chaque étiquette)', () => {
+    const loadLabels = vi.fn();
+    useFeedStore.setState({ labels: [{ id: 'user/-/label/Vieille' }], loadLabels } as never);
+    render(<LabelMenu article={article} />);
+    expect(loadLabels).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTitle('readingPane.labels'));
+    expect(loadLabels).toHaveBeenCalledTimes(1);
+    expect(loadLabels).toHaveBeenCalledWith({ newCountsOnly: true });
+    // La liste connue reste affichée pendant la relecture.
+    expect(screen.getByText('Vieille')).toBeTruthy();
+  });
+
+  it('chaque ouverture relit, une seule fois', () => {
+    const loadLabels = vi.fn();
+    useFeedStore.setState({ labels: [{ id: 'user/-/label/A' }], loadLabels } as never);
+    render(<LabelMenu article={article} />);
+    const trigger = screen.getByTitle('readingPane.labels');
+    fireEvent.click(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(trigger);
+    expect(loadLabels).toHaveBeenCalledTimes(2);
+  });
+
+  it('la réponse retire l’étiquette supprimée du menu ouvert', () => {
+    const loadLabels = vi.fn(() => { useFeedStore.setState({ labels: [{ id: 'user/-/label/Gardée' }] } as never); });
+    useFeedStore.setState({ labels: [{ id: 'user/-/label/Gardée' }, { id: 'user/-/label/Supprimée' }], loadLabels } as never);
+    render(<LabelMenu article={article} />);
+    fireEvent.click(screen.getByTitle('readingPane.labels'));
+    expect(screen.queryByText('Supprimée')).toBeNull();
+    expect(screen.getByText('Gardée')).toBeTruthy();
+  });
+});

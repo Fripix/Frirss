@@ -2962,9 +2962,14 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
   // format mobile, porte sa propre couche) (M-08).
   useBackLayer(open && !isMobile, () => setOpen(false));
 
+  // Relue à chaque ouverture, pas seulement vide : la liste n'est sinon relue
+  // qu'au démarrage et au retour sur l'onglet, et un appareil resté affiché
+  // proposait une étiquette supprimée ailleurs — la cocher la recréait sur
+  // FreshRSS. La liste connue reste affichée pendant la relecture ; les comptes
+  // ne sont redemandés que pour une étiquette nouvelle.
   useEffect(() => {
-    if (open && labels.length === 0) loadLabels();
-  }, [open, labels.length, loadLabels]);
+    if (open) void loadLabels({ newCountsOnly: true });
+  }, [open, loadLabels]);
 
   // Close on outside click — desktop only. The dropdown lives in a portal
   // (outside menuRef), so we must also treat clicks inside it as "inside".
