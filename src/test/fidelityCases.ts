@@ -153,6 +153,43 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(occurrences(textOf(out), s('Titre'))).toBe(2);
     });
 
+    // Campagne 1.12.0-r2 : l'avis AVI-1751 a un tableau « Exploitation » dont l'en-tête « Référence » vidait la ligne « Référence » du premier tableau.
+    describe('un tableau remis ne perd jamais une case seule (avis AVI-1751 du CERT-FR)', () => {
+      const meta = '<div class="meta-table"><table><tbody><tr><th>Référence</th><td>CERTFR-0000-AVI-0001</td></tr>'
+        + `<tr><th>Titre</th><td>Bulletin d’alerte inventé</td></tr><tr><th>Date de la première version</th><td>23 décembre 2026</td></tr></tbody></table></div>`;
+      const exploitation = '<h2 id="exploitation">Exploitation</h2><table><thead><tr><th>Type</th><th>Date</th><th>Référence</th></tr></thead><tbody><tr><td>Exploitation</td><td>5 décembre 2026</td><td>Le CERT-FR a connaissance d’une exploitation</td></tr></tbody></table>';
+      const avis = (table: string) => page(`<section class="fr-mb-4w"><h1 class="fr-h1">Bulletin d’alerte inventé</h1>${table}</section><section><div><h2 class="fr-h2">Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}${exploitation}</div></section>`);
+      const kept2 = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}${exploitation}</div>`);
+      const rows = (html: string) => all(html, 'tr').map((tr) => Array.from(tr.querySelectorAll('th, td'), (c) => norm(c.textContent)));
+      const run = (table: string, readability = kept2) => guardForTests({ page: avis(table), result: readability, title: 'Bulletin d’alerte inventé', base }).content;
+
+      it('la ligne « Référence » garde son étiquette, et la ligne « Titre » sa valeur', () => {
+        const out = run(meta);
+        expect(rows(out)).toContainEqual(['Référence', 'CERTFR-0000-AVI-0001']);
+        expect(rows(out)).toContainEqual(['Titre', 'Bulletin d’alerte inventé']);
+        expect(rows(out)).toContainEqual(['Date de la première version', '23 décembre 2026']);
+      });
+
+      // Formes qui pourraient casser : une ligne déjà lue, une liste, le tableau que le résultat porte déjà.
+      it('une ligne dont chaque case est lue ailleurs sort entière, sans laisser de ligne vide', () => {
+        const out = run(meta.replace('<tr><th>Date de la première version</th><td>23 décembre 2026</td></tr>', '<tr><td>Exploitation</td><td>5 décembre 2026</td></tr>'));
+        expect(rows(out).filter((r) => r.every((c) => !c))).toEqual([]);
+        expect(rows(out)).toContainEqual(['Référence', 'CERTFR-0000-AVI-0001']);
+      });
+
+      it('le tableau que le résultat porte déjà ne revient pas', () => {
+        const out = run(meta, result(`<div>${meta}<h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}${exploitation}</div>`));
+        expect(rows(out).filter((r) => r[0] === 'Référence' && r[1] === 'CERTFR-0000-AVI-0001')).toHaveLength(1);
+      });
+
+      it('dans une liste remise, une entrée lue telle quelle sort toujours (REG-235)', () => {
+        const list = '<ul class="fr-list"><li>Exploitation</li><li>Une entrée inventée que le résultat ne porte pas</li></ul>';
+        const text = textOf(run(`${meta}${list}`));
+        expect(text).toContain('Une entrée inventée que le résultat ne porte pas');
+        expect(occurrences(text, 'Exploitation')).toBe(occurrences(textOf(kept2), 'Exploitation'));
+      });
+    });
+
     it('une case de l’historique que le résumé reprend garde sa place dans sa ligne (CERT-FR)', () => {
       const repeated = history.replace(`<td>${s('Historique')}</td>`, `<td>${s('Résumé deux')}</td>`);
       const rows = all(guard(`${head}${column(docs)}${repeated}${top}`), 'tr').map((tr) => Array.from(tr.querySelectorAll('td'), (td) => norm(td.textContent)));

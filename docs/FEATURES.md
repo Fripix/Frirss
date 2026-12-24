@@ -7378,7 +7378,11 @@ serveur de développement en 1.4.4.)*
   en paragraphes), images qu'il montre déjà (`withoutWhatIsRead`) : une
   entrée ne sort que si ses phrases sont des phrases du résultat, ou chacun
   de ses blocs un bloc du résultat (REG-235 : « 4 GB » lu dans « 4 GB of
-  RAM », l'entrée d'un avis lue dans son résumé, sortaient). Un intertitre
+  RAM », l'entrée d'un avis lue dans son résumé, sortaient). **Jamais une
+  case de tableau seule** : une ligne dont chaque case est lue sort entière,
+  sinon rien n'en sort — l'avis AVI-1751 du CERT-FR perdait l'étiquette
+  « Référence » (lue en tête de son tableau « Exploitation »), et les avis la
+  valeur de la case « Titre », que le titre de l'article reprend (1.12.0-r2). Un intertitre
   remis revient avec le bloc qui le suit, même lu ailleurs (un encadré qui
   reprend une phrase du corps : la page le montre deux fois). **La légende
   d'une photo remise** (`<figcaption>` dans le même conteneur, à deux niveaux

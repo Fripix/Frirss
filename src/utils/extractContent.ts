@@ -2456,6 +2456,16 @@ function withoutWhatIsRead(el: Element, base: string, alreadyRead: (unit: Unit) 
   for (let i = leaves.length - 1; i >= 0; i--) {
     const leaf = leaves[i];
     if (!el.contains(leaf)) continue;
+    // Une case de tableau ne sort jamais seule : sa ligne perdait son
+    // étiquette (« Référence », lue en tête d'un autre tableau de l'avis
+    // AVI-1751 du CERT-FR) ou sa valeur (la case « Titre », que le titre
+    // reprend). Une ligne dont chaque case est lue sort entière ; sinon elle
+    // reste entière, rien n'en sort (campagne 1.12.0-r2).
+    const row = leaf.closest('tr');
+    if (row && row !== el && el.contains(row)) {
+      if (leaf.parentElement === row && Array.from(row.children).every((cell) => alreadyRead(unitOf(cell, base, false)))) row.remove();
+      continue;
+    }
     if (!Array.from(leaf.children).some(readableBlock)) {
       if (alreadyRead(unitOf(leaf, base, false))) leaf.remove();
       continue;
