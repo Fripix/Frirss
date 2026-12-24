@@ -116,7 +116,7 @@ la release publiée.
   d'essai « code-to-video » d'OpenAI revient, et « (opens in a new window) »
   ne s'y lit plus dix fois ; un intertitre de Tailscale qui manquait revient ;
   dans les alertes du CERT-FR, une référence ne se réduit plus à son adresse
-  et les cases des tableaux (référence, titre, historique) ne sont plus vides.
+  et les cases de leurs tableaux (référence, historique) ne sont plus vides.
   Cliquer un intertitre (JFrog, Node.js, Tailscale, GitHub) n'ouvre plus la
   source dans un nouvel onglet, et un lien vers un passage de l'article
   (sommaire, note) fait défiler le volet jusqu'à lui ; sur Android, il fermait
@@ -124,7 +124,8 @@ la release publiée.
   texte : le titre répété en tête (Numerama), « Email Newsletter » seul avant
   le chapeau (Smashing Magazine), « Suivez-nous » seul en fin d'article,
   « کپی لینک » avant chaque intertitre (Zoomit), le logo Google en grand (Les
-  Numériques), une section affichée deux fois. Pour l'administrateur : la
+  Numériques), l'encart « READ MORE » d'autres articles (The Register), une
+  section affichée deux fois. Pour l'administrateur : la
   version d'extraction change encore, donc les articles complets déjà gardés
   en cache sont refaits une fois, à la prochaine ouverture. Rien à régler.
 
@@ -158,7 +159,8 @@ la release publiée.
   compteur de non-lus ; ils reviennent. Poser puis retirer « À lire plus
   tard » (ou lu, favori, étiquette) hors ligne ne renvoie plus rien au retour
   du réseau : avant, ce geste annulé pouvait effacer ce qu'un autre appareil
-  avait posé entre-temps.
+  avait posé entre-temps. Les étiquettes de la barre latérale restent aussi
+  affichées hors ligne.
 
 - **Titres en arabe et en persan** : un titre ou un paragraphe qui commence
   par un mot latin (« Meta », « Huawei ») s'affichait de gauche à droite. Le
@@ -176,6 +178,10 @@ la release publiée.
   sur un appareil n'est plus recréée quand un autre, resté ouvert, la coche
   dans son menu « Étiquettes » : le menu relit la liste à chaque ouverture.
 
+- **Ordre ou tri changé sur un autre appareil** : au chargement suivant, la
+  liste pouvait rester sur son affichage d'attente, ou dans l'ancien ordre.
+  Elle est relue dans le bon ordre.
+
 - **Liens vers d'autres sites** : la touche `o`, le bouton « Ouvrir à la
   source » et le site d'un flux transmettaient l'adresse de votre FriRSS au
   site ouvert. Ils l'ouvrent maintenant sans elle, comme le lien
@@ -184,7 +190,8 @@ la release publiée.
 - **Sauvegarde** : l'aperçu des réglages du serveur note maintenant
   `FRIRSS_PORT` et `FRIRSS_PROXY_RATE_LIMIT`, et le mot de passe écrit dans
   une adresse est masqué (`redis://:mdp@hôte` devient `redis://:***@hôte`),
-  dans le fichier comme dans l'aperçu.
+  dans le fichier comme dans l'aperçu, même s'il contient un « @ », une
+  espace ou « :// ».
 
 - **Réinitialiser un mot de passe** (`scripts/reset-password.js`) : un mot de
   passe collé avec sa touche Entrée restait affiché en clair ; la saisie ne
