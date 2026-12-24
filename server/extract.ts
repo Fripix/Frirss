@@ -513,10 +513,12 @@ export function extractArticle(url: string, html: string): ExtractedArticle | nu
  * rend absolu un lien `#id` (le document lu n'a pas l'adresse de la page), et
  * le lecteur ouvrait la source dans un nouvel onglet en cliquant un
  * intertitre (JFrog Research, Node.js, GitHub, Tailscale) ou une entrée de
- * sommaire. Un lien vers `<page>#id` redevient `#id`, comme le repli du
- * navigateur le laissait déjà ; l'ancre d'un intertitre qui ne mène qu'à
- * lui-même est déroulée : son texte reste, le lien part. Un lien vers une
- * autre page, ou vers une autre adresse de la même page, ne change pas.
+ * sommaire. Un lien vers `<page>#id` dont la cible (`id`, `a[name]`) est dans
+ * le résultat redevient `#id` ; sans cible, il mène à la source à cette ancre
+ * (`<page>#id`, absolu, comme avant). L'ancre d'un intertitre qui ne mène
+ * qu'à lui-même est déroulée : son texte reste, le lien part, sa cible reste.
+ * Un lien vers une autre page, ou une autre adresse de la même page, ne
+ * change pas. Le volet fait défiler jusqu'à la cible (`inPageAnchor.ts`).
  */
 function keepAnchorsInPage(root: Element, base: string): boolean {
   let page: URL;
@@ -549,13 +551,32 @@ function keepAnchorsInPage(root: Element, base: string): boolean {
     } catch {
       // Une ancre mal codée se compare telle quelle.
     }
-    const heading = ids.has(id) ? link.closest('h1, h2, h3, h4, h5, h6') : null;
+    // Sans cible dans le résultat, le lien mène à la source, à cette ancre.
+    if (!ids.has(id)) {
+      if (link.getAttribute('href') !== target.href) { link.setAttribute('href', target.href); changed = true; }
+      continue;
+    }
+    const heading = link.closest('h1, h2, h3, h4, h5, h6');
     let itself = false;
     for (let up: Element | null = link; heading && up; up = up.parentElement) {
       if (up.getAttribute('id') === id || (up === link && up.getAttribute('name') === id)) { itself = true; break; }
       if (up === heading) break;
     }
-    if (itself) {
+    if (itself && heading) {
+      // La cible que porte l'ancre (son `id`, son `name`) reste dans la page :
+      // sur l'intertitre s'il n'en a pas, sinon dans un élément vide à sa
+      // place. Home Assistant écrit `<h2>… <a name="x" href="#x"></a></h2>`,
+      // et son sommaire perdait ses 47 cibles (relecture, campagne 1.12.0-r2).
+      for (const carried of [link.getAttribute('id'), link.getAttribute('name')]) {
+        if (!carried || heading.getAttribute('id') === carried) continue;
+        if (!heading.hasAttribute('id')) {
+          heading.setAttribute('id', carried);
+        } else {
+          const mark = link.ownerDocument!.createElement('span');
+          mark.setAttribute('id', carried);
+          link.parentNode!.insertBefore(mark, link);
+        }
+      }
       while (link.firstChild) link.parentNode!.insertBefore(link.firstChild, link);
       link.remove();
     } else {
@@ -1898,15 +1919,20 @@ function withoutWhatIsRead(el: Element, base: string, alreadyRead: (unit: Unit) 
   for (let i = leaves.length - 1; i >= 0; i--) {
     const leaf = leaves[i];
     if (!el.contains(leaf)) continue;
-    // Une case de tableau ne sort jamais seule : sa ligne perdait son
-    // étiquette (« Référence », lue en tête d'un autre tableau de l'avis
-    // AVI-1751 du CERT-FR) ou sa valeur (la case « Titre », que le titre
-    // reprend). Une ligne dont chaque case est lue sort entière ; sinon elle
-    // reste entière, rien n'en sort (campagne 1.12.0-r2).
-    const row = leaf.closest('tr');
-    if (row && row !== el && el.contains(row)) {
-      if (leaf.parentElement === row && Array.from(row.children).every((cell) => alreadyRead(unitOf(cell, base, false)))) row.remove();
-      continue;
+    // Une case COURTE (une étiquette, une valeur sans phrase) ne sort jamais
+    // seule : l'avis AVI-1751 du CERT-FR perdait l'étiquette « Référence »,
+    // lue en tête de son tableau « Exploitation ». Sa ligne sort entière si
+    // chaque case est lue, sinon elle reste (campagne 1.12.0-r2). Une case qui
+    // porte une phrase, et les blocs dans une case (un tableau de mise en
+    // page), suivent la règle commune : une phrase déjà lue n'y est jamais
+    // doublée (relecture).
+    const row = leaf.parentElement;
+    if (row && row !== el && row.tagName.toLowerCase() === 'tr' && /^t[dh]$/i.test(leaf.tagName) && !Array.from(leaf.children).some(readableBlock)) {
+      const cell = unitOf(leaf, base, false);
+      if (!cell.tracked.length) {
+        if (Array.from(row.children).every((other) => alreadyRead(unitOf(other, base, false)))) row.remove();
+        continue;
+      }
     }
     if (!Array.from(leaf.children).some(readableBlock)) {
       if (alreadyRead(unitOf(leaf, base, false))) leaf.remove();
@@ -3402,17 +3428,36 @@ function dropUnshownTexts(root: Element): void {
     const tokens = tokensOf(el);
     return tokens.some((token) => SCREEN_READER_ONLY.includes(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
   };
+  // Chaque lien jugé une fois (son texte montré lu une fois), et chaque parent
+  // une fois : un lien de milliers de textes réservés, ou des milliers
+  // d'infobulles sœurs, coûtaient le carré (relecture, campagne 1.12.0-r2).
+  const shownText = new Map<Element, boolean>();
   for (const el of Array.from(root.querySelectorAll(SCREEN_READER_ONLY.map((name) => `a .${name}`).join(', '))) as Element[]) {
-    if (!root.contains(el) || !readerOnly(el) || el.closest('pre, code')) continue;
+    if (!readerOnly(el) || el.closest('pre, code')) continue;
     const link = el.closest('a');
     if (!link) continue;
-    const shown = link.cloneNode(true) as Element;
-    for (const inner of Array.from(shown.querySelectorAll('*')) as Element[]) if (readerOnly(inner)) inner.remove();
-    if (/[\p{L}\p{N}]/u.test(shown.textContent || '')) el.remove();
+    let shows = shownText.get(link);
+    if (shows === undefined) {
+      let text = '';
+      const stack: Node[] = [link];
+      while (stack.length) {
+        const node = stack.pop()!;
+        if (node.nodeType === 3) { text += node.textContent || ''; continue; }
+        if (node.nodeType !== 1 || (node !== link && readerOnly(node as Element))) continue;
+        for (let child = node.lastChild; child; child = child.previousSibling) stack.push(child);
+      }
+      shownText.set(link, shows = /[\p{L}\p{N}]/u.test(text));
+    }
+    if (shows) el.remove();
   }
+  const besideHeading = new Map<Element, boolean>();
   for (const el of Array.from(root.querySelectorAll('[class*="group-hover"]')) as Element[]) {
-    if (!root.contains(el) || !tokensOf(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
-    if (!Array.from(el.parentElement?.children ?? []).some((near) => near !== el && /^h[1-6]$/i.test(near.tagName))) continue;
+    if (!tokensOf(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
+    const parent = el.parentElement;
+    if (!parent) continue;
+    let heading = besideHeading.get(parent);
+    if (heading === undefined) besideHeading.set(parent, heading = Array.from(parent.children).some((near) => /^h[1-6]$/i.test(near.tagName)));
+    if (!heading) continue;
     if (blocksOf(el).some((block) => sentencesOf(block).some(isTracked))) continue;
     el.remove();
   }
@@ -4070,14 +4115,35 @@ function hiddenFromSight(el: Element): boolean {
   if (INVISIBLE.has(el.tagName.toLowerCase()) || el.hasAttribute('hidden')) return true;
   if (el.getAttribute('aria-modal') === 'true' && el.getAttribute('role') === 'dialog') return true;
   if (!el.hasAttribute('style')) return false;
-  // Lu dans l'attribut : linkedom rend `display: none !important` tel qu'écrit
-  // et ne connaît pas `DISPLAY: NONE` ; le navigateur les lit comme
-  // `display: none`. Les deux copies jugent pareil (campagne 1.12.0-r2).
-  return INLINE_HIDDEN.test(el.getAttribute('style') || '');
+  return inlineHides(el.getAttribute('style') || '');
 }
 
-/** `display: none` ou `visibility: hidden` dans un style en ligne, casse et `!important` compris. */
-const INLINE_HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)/i;
+/**
+ * Le style en ligne masque-t-il l'élément (`display: none`, `visibility:
+ * hidden`) ? Lu dans l'attribut, comme le ferait le navigateur : casse
+ * ignorée, commentaires retirés, la dernière déclaration gagne, sauf une
+ * déclaration `!important` plus haut (relecture, campagne 1.12.0-r2 : linkedom
+ * rendait `none !important` tel quel et ignorait `DISPLAY`, le navigateur
+ * jugeait autrement `display:none; display:block`). Serveur et navigateur
+ * partagent cette lecture.
+ */
+function inlineHides(style: string): boolean {
+  if (!style) return false;
+  const found: Record<string, { value: string; important: boolean }> = {};
+  for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, '').split(';')) {
+    const colon = declaration.indexOf(':');
+    if (colon < 0) continue;
+    const name = declaration.slice(0, colon).trim().toLowerCase();
+    if (name !== 'display' && name !== 'visibility') continue;
+    let value = declaration.slice(colon + 1).trim().toLowerCase();
+    const important = /!\s*important$/.test(value);
+    if (important) value = value.replace(/!\s*important$/, '').trim();
+    if (!value) continue;
+    if (found[name]?.important && !important) continue;
+    found[name] = { value, important };
+  }
+  return found.display?.value === 'none' || found.visibility?.value === 'hidden';
+}
 
 /**
  * Classes de masquage des bibliothèques courantes (Tailwind, Bootstrap,
@@ -4134,10 +4200,21 @@ function notShown(el: Element): boolean {
  */
 function shownProse(el: Element): boolean {
   const tag = el.tagName.toLowerCase();
-  if ((tag !== 'p' && tag !== 'blockquote') || el.getAttribute('aria-hidden') !== 'true' || notShown(el)) return false;
-  if (!blocksOf(el).some((block) => sentencesOf(block).some(isTracked))) return false;
-  return tag === 'p' || Array.from(el.parentElement?.children ?? []).some((near) => near !== el && near.tagName.toLowerCase() === 'p' && shownProse(near));
+  if ((tag !== 'p' && tag !== 'blockquote') || el.getAttribute('aria-hidden') !== 'true') return false;
+  let own = shownProseMemo.get(el);
+  if (own === undefined) shownProseMemo.set(el, own = !notShown(el) && blocksOf(el).some((block) => sentencesOf(block).some(isTracked)));
+  if (!own || tag === 'p') return own;
+  // Le frère, jugé une fois par parent : des milliers de paires citation /
+  // paragraphe coûtaient le carré (relecture, campagne 1.12.0-r2).
+  const parent = el.parentElement;
+  if (!parent) return false;
+  let near = proseParents.get(parent);
+  if (near === undefined) proseParents.set(parent, near = Array.from(parent.children).some((child) => child.tagName.toLowerCase() === 'p' && shownProse(child)));
+  return near;
 }
+/** `shownProse` d'un élément, sans son frère ; et, par parent, s'il porte un paragraphe `shownProse`. */
+const shownProseMemo = new WeakMap<Element, boolean>();
+const proseParents = new WeakMap<Element, boolean>();
 
 /**
  * Bulma : la variante « petit écran » d'un couple (`is-hidden-tablet` à côté

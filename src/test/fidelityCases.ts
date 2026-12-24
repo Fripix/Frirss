@@ -163,11 +163,21 @@ export function defineFidelityCases(api: FidelityApi): void {
       const rows = (html: string) => all(html, 'tr').map((tr) => Array.from(tr.querySelectorAll('th, td'), (c) => norm(c.textContent)));
       const run = (table: string, readability = kept2) => guardForTests({ page: avis(table), result: readability, title: 'Bulletin d’alerte inventé', base }).content;
 
-      it('la ligne « Référence » garde son étiquette, et la ligne « Titre » sa valeur', () => {
+      it('la ligne « Référence » garde son étiquette', () => {
         const out = run(meta);
         expect(rows(out)).toContainEqual(['Référence', 'CERTFR-0000-AVI-0001']);
-        expect(rows(out)).toContainEqual(['Titre', 'Bulletin d’alerte inventé']);
         expect(rows(out)).toContainEqual(['Date de la première version', '23 décembre 2026']);
+      });
+
+      // Relecture (1.12.0-r2) : la règle de la case courte ne vise que les cases ; une phrase déjà lue n'est jamais doublée.
+      it('une case qui porte une phrase déjà lue, et les paragraphes d’un tableau de mise en page, ne sont pas doublés', () => {
+        const sentenceCell = `<table><tbody><tr><td>${s('Résumé deux')}</td><td>${s('Case nouvelle')}</td></tr></tbody></table>`;
+        const layout = `<table><tbody><tr><td>${p('Résumé trois')}${p('Résumé quatre')}${p('Paragraphe nouveau')}</td></tr></tbody></table>`;
+        for (const table of [sentenceCell, layout]) {
+          const text = textOf(run(`${meta}${table}`));
+          for (const w of ['Résumé deux', 'Résumé trois', 'Résumé quatre']) expect(occurrences(text, s(w)), w).toBe(1);
+          expect(text).toContain(s(table === layout ? 'Paragraphe nouveau' : 'Case nouvelle'));
+        }
       });
 
       // Formes qui pourraient casser : une ligne déjà lue, une liste, le tableau que le résultat porte déjà.
@@ -742,9 +752,22 @@ export function defineFidelityCases(api: FidelityApi): void {
     });
 
     // Formes qui pourraient casser : des liens qui mènent vraiment ailleurs.
-    it('un lien vers une autre page ou une autre adresse de la même page ne change pas ; une ancre de la page reste dans la page', () => {
+    it('un lien vers une autre page, une autre adresse de la même page, ou une ancre absente du résultat mène à la source', () => {
       const html = out(`${paragraphs(1, 2)}<p>${sentence(3, 'Paragraphe')} Voir <a href="/autre-billet#the-lure">un autre billet</a>, <a href="?page=2#suite">la page deux</a> et <a href="#commentaires">les commentaires</a>.</p>${paragraphs(5, 2)}`);
-      expect(all(html, 'a').map((a) => a.getAttribute('href'))).toEqual(['https://example.com/autre-billet#the-lure', 'https://example.com/page?page=2#suite', '#commentaires']);
+      expect(all(html, 'a').map((a) => a.getAttribute('href'))).toEqual(['https://example.com/autre-billet#the-lure', 'https://example.com/page?page=2#suite', 'https://example.com/page#commentaires']);
+    });
+
+    // Relecture (1.12.0-r2) : Home Assistant écrit `<h2>… <a name="x" href="#x"></a></h2>` ; déroulée, l'ancre emportait la cible des 47 liens du sommaire.
+    it('déroulée, l’ancre d’un intertitre laisse sa cible : chaque lien `#…` de l’article a encore la sienne (Home Assistant)', () => {
+      const ha = (id: string, text: string) => `<h2>${text} <a class="title-link" name="${id}" href="#${id}"></a></h2>`;
+      const toc = '<ul><li><a href="#welcome-to-the-marketplace">Welcome to the Marketplace</a></li><li><a href="#other-noteworthy-changes">Other noteworthy changes</a></li></ul>';
+      const html = out(`${paragraphs(1, 2)}${toc}${paragraphs(3, 2)}${ha('welcome-to-the-marketplace', 'Welcome to the Marketplace')}<p>${sentence(5, 'Paragraphe')} See <a href="#welcome-to-the-marketplace">the new Marketplace</a>.</p>${paragraphs(6, 2)}<h3 id="deja">Other <a id="other-noteworthy-changes" href="#other-noteworthy-changes">noteworthy changes</a></h3>${paragraphs(8, 2)}`);
+      const targets = new Set(all(html, '[id]').map((e) => e.getAttribute('id')));
+      const inPage = all(html, 'a[href^="#"]').map((a) => a.getAttribute('href')!.slice(1));
+      expect(inPage.length).toBeGreaterThanOrEqual(2);
+      for (const id of inPage) expect(targets.has(id), id).toBe(true);
+      expect(all(html, 'h2 a, h3 a')).toHaveLength(0);
+      expect(headings(html)).toEqual(expect.arrayContaining(['Welcome to the Marketplace', 'Other noteworthy changes']));
     });
 
     it('un intertitre qui mène à une autre page reste un lien', () => {
@@ -1016,6 +1039,36 @@ export function defineFidelityCases(api: FidelityApi): void {
       const text = textAfter(`${paragraphs(1, 2)}${caption}${paragraphs(3, 1)}${note}${paragraphs(4, 2)}`);
       expect(text).toContain('Une légende montrée au survol de la photo');
       expect(text).toContain(sentence(70, 'Note'));
+    });
+  });
+
+  // ── Relecture 1.12.0-r2 : pages piégées, et le style en ligne lu pareil des deux côtés ──
+  // Les règles nouvelles ne coûtent jamais le carré : le repli du navigateur
+  // tourne sur le fil principal, et le serveur a 10 s par page.
+  describe(`${prefix}relecture 1.12.0-r2 — pages piégées et style en ligne`, () => {
+    const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1><div class="post-content">${inner}</div></article>`);
+    const timed = (inner: string) => { const started = Date.now(); extractArticle(URL_, page(inner)); return Date.now() - started; };
+
+    it('mille paires paragraphe / citation `aria-hidden` ne coûtent pas le carré', () => {
+      const pairs = Array.from({ length: 1000 }, (_, i) => `<p aria-hidden="true">x${i}</p><blockquote aria-hidden="true">${sentence(i, 'Citation')}</blockquote>`).join('');
+      expect(timed(`${paragraphs(1, 3)}${pairs}${paragraphs(4, 3)}`)).toBeLessThan(6000);
+    }, 60000);
+
+    it('un lien de milliers de textes réservés aux lecteurs d’écran, et des milliers d’infobulles sœurs, ne coûtent pas le carré', () => {
+      const link = `<p><a href="/x">Lien${Array.from({ length: 3000 }, (_, i) => `<span class="sr-only">r${i}</span>`).join('')}</a></p>`;
+      const tips = `<div>${Array.from({ length: 3000 }, (_, i) => `<span class="group-hover:visible">t${i}</span>`).join('')}<h2>Un intertitre</h2></div>`;
+      expect(timed(`${paragraphs(1, 3)}${link}${tips}${paragraphs(4, 3)}`)).toBeLessThan(6000);
+    }, 60000);
+
+    it('un style en ligne se lit comme le navigateur : la dernière déclaration gagne, sauf `!important` ; les commentaires ne comptent pas', () => {
+      const shown = (style: string) => `<p aria-hidden="true" class="kiosq-b" style="${style}">${sentence(1, 'Masqué aux lecteurs d’écran')}</p>`;
+      const textAfter = (style: string) => textOf(extractArticle(URL_, page(`${paragraphs(1, 3)}${shown(style)}${paragraphs(10, 3)}`))!.content);
+      for (const style of ['display:none; display:block', 'display:none/*x*/;display: block', 'display:none !important; display:block']) {
+        const expected = style.includes('!important') ? 0 : 1;
+        expect(occurrences(textAfter(style), sentence(1, 'Masqué aux lecteurs d’écran')), style).toBe(expected);
+      }
+      expect(textAfter('display:none/*x*/')).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+      expect(textAfter('color: red; Display : NONE')).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
     });
   });
 }
