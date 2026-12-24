@@ -16,7 +16,11 @@
 // porte que ces clés : un appareil resté ouvert ne réécrit plus, avec ses
 // vieilles valeurs, ce qu'un autre a changé entre-temps (reproduit le
 // 2026-10-27 : le panneau IA replié sur Android, rouvert par Oya qui repliait
-// une catégorie). Au-delà, le dernier écrivain gagne au niveau de la clé.
+// une catégorie). Au-delà, le dernier écrivain gagne au niveau de la clé :
+// pour une clé qui range plusieurs entrées (`feedSettings`,
+// `collapsedCategories`…, liste dans docs/FEATURES.md, « Non couvert,
+// assumé »), deux appareils qui en changent deux entrées dans la même minute
+// perdent la première.
 //
 // Aucune modification perdue : `known` et `dirty` sont persistés
 // (localStorage) — un rechargement, l'app iOS tuée ou un envoi hors ligne

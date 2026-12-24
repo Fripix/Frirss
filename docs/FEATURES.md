@@ -11484,9 +11484,23 @@ les clés modifiées sur l'appareil.
   valeur connue du serveur (ou garde la valeur locale si le serveur ne l'a
   jamais eue, sans être renvoyée), et les autres repartent aussitôt. Une clé
   invalide ne bloque jamais les valides.
-- **Non couvert, assumé** : `feedSettings` est un seul objet. Deux appareils
-  qui changent au même moment deux flux différents : le dernier gagne pour
-  toute la clé. Rare avec la relecture périodique.
+- **Non couvert, assumé** : le dernier écrivain gagne **pour toute la clé**
+  (`server/routes/preferences.ts` remplace la valeur entière). Deux appareils
+  affichés qui changent, dans la même minute (avant la relecture périodique),
+  deux entrées différentes d'une même clé : la seconde écriture efface la
+  première. Clés concernées, celles qui rangent plusieurs entrées : réglages
+  par flux (`feedSettings`), replis (`collapsedCategories`,
+  `collapsedLabelGroups`, `savedCollapsed`), « Non lus » par flux
+  (`unreadOnlyByFeed`), actions des lignes et barre d'outils (`rowActions`,
+  `toolbarVisibility`), raccourcis (`shortcuts`), ordres (`categoryOrder`,
+  `feedOrder`, `labelOrder`), noms des catégories de favoris
+  (`savedCategoryNames`), tirages (`randomViews`), réglages IA par catégorie
+  (`aiCategoryProviders`, `aiCategoryAutoTranslate`, `aiCategoryAutoSummary`,
+  `aiCategoryAutoSummaryTranslate`, `aiCategoryPanel`), thèmes enregistrés et
+  couleurs d'étiquettes (`savedThemes`, `labelColors`). Exemple constaté :
+  une catégorie repliée sur l'ordinateur se rouvre une minute plus tard, parce
+  que le téléphone en a replié une autre entre-temps. Rare, et refait d'un
+  geste ; une fusion par entrée reste une idée.
 - **Amorçage** : un `200` sans aucune clé synchronisée = compte neuf ; toutes
   les clés synchronisées sont marquées sales et partent, depuis l'état local.
 - **Piège — une lecture en échec n'est PAS un compte vide** (1.7.0). Jusqu'à la
