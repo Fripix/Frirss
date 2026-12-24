@@ -5804,8 +5804,10 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     `header`) : le focus part dans le filtre, Flèche bas entre dans la liste,
     Flèche haut depuis le premier élément y revient, Tab passe du filtre à la
     liste et retour au lieu de fermer, Échap ferme. Le Popover se ferme quand
-    la fenêtre change de taille, **sauf** quand seule la hauteur change
-    pendant la saisie dans son champ : c'est le clavier virtuel. Sur une
+    la fenêtre change de taille, **sauf** sur un écran tactile (`(pointer:
+    coarse)`) quand seule la hauteur change pendant la saisie dans son
+    champ : c'est le clavier virtuel. Sur ordinateur, une fenêtre raccourcie
+    ferme toujours le menu. Sur une
     tablette Android tenue à l'horizontale (disposition bureau, donc le
     Popover et non la feuille), le focus posé dans le filtre ouvrait le
     clavier, qui raccourcissait la fenêtre, et le menu se refermait aussitôt

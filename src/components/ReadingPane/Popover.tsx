@@ -71,14 +71,16 @@ export default function Popover({ anchor, onClose, children, header, label }: {
       items[next].focus();
     };
     // Fenêtre redimensionnée, tournée : la position ne vaut plus, le menu se
-    // ferme. Sauf le clavier virtuel d'Android, ouvert pour le champ de
-    // filtre, qui ne fait que raccourcir la fenêtre : sur une tablette tenue
-    // à l'horizontale (disposition bureau), le menu de traduction se
-    // refermait aussitôt ouvert.
+    // ferme. Sauf le clavier virtuel d'un écran tactile (pointeur grossier),
+    // ouvert pour le champ de filtre, qui ne fait que raccourcir la fenêtre :
+    // sur une tablette Android tenue à l'horizontale (disposition bureau), le
+    // menu de traduction se refermait aussitôt ouvert. Une fenêtre
+    // d'ordinateur raccourcie ferme toujours le menu.
     const onResize = () => {
       const active = document.activeElement;
       const typing = active instanceof HTMLInputElement && !!ref.current?.contains(active);
-      if (typing && window.innerWidth === openWidth.current) return;
+      const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      if (touch && typing && window.innerWidth === openWidth.current) return;
       onClose();
     };
     document.addEventListener('keydown', onKey, true);

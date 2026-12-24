@@ -18,8 +18,14 @@ function resizeTo(width: number, height: number) {
   Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
   act(() => { window.dispatchEvent(new Event('resize')); });
 }
+/** Un écran tactile (tablette Android) : pointeur grossier, clavier virtuel. */
+function touchDevice() {
+  window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+}
+const realMatchMedia = window.matchMedia;
 afterEach(() => {
   cleanup();
+  window.matchMedia = realMatchMedia;
   Object.defineProperty(window, 'innerWidth', { value: W, configurable: true });
   Object.defineProperty(window, 'innerHeight', { value: H, configurable: true });
 });
@@ -45,16 +51,24 @@ describe('Popover — redimensionnement', () => {
   });
 
   it('le clavier virtuel qui raccourcit la fenêtre pour le champ de filtre ne ferme pas le menu', () => {
+    touchDevice();
     const { onClose } = setup();
     resizeTo(W, H - 300);
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('le clavier qui se referme (hauteur rendue) ne le ferme pas non plus', () => {
+    touchDevice();
     const { onClose } = setup();
     resizeTo(W, H - 300);
     resizeTo(W, H);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('une fenêtre d’ordinateur redimensionnée en hauteur seule ferme le menu, champ focalisé ou non', () => {
+    const { onClose } = setup();
+    resizeTo(W, H - 300);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('une fenêtre d’ordinateur redimensionnée en largeur ferme le menu', () => {
@@ -64,18 +78,21 @@ describe('Popover — redimensionnement', () => {
   });
 
   it('une rotation (largeur et hauteur) ferme le menu, même champ focalisé', () => {
+    touchDevice();
     const { onClose } = setup();
     resizeTo(H, W);
     expect(onClose).toHaveBeenCalled();
   });
 
   it('un menu sans champ de saisie se ferme à tout redimensionnement, comme avant', () => {
+    touchDevice();
     const { onClose } = setup({ filter: false });
     resizeTo(W, H - 300);
     expect(onClose).toHaveBeenCalled();
   });
 
   it('le focus passé dans la liste (Flèche bas) : plus de clavier, un redimensionnement ferme', () => {
+    touchDevice();
     const { onClose } = setup();
     fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' });
     expect((document.activeElement as HTMLElement).getAttribute('role')).toBe('menuitem');
