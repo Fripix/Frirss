@@ -72,7 +72,17 @@ export const BACKUP_ENV_KEYS = [
  * aide-mémoire, rien n'en est appliqué.
  */
 function maskUrlPasswords(value: string): string {
-  const starts = [...value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\//gi)];
+  // Collé à un mot (`foo_http://`), un schéma compte aussi : pas de `\b`.
+  const found = [...value.matchAll(/[a-z][a-z0-9+.-]*:\/\//gi)];
+  // Un « schéma » dans les identifiants de l'adresse en cours
+  // (`redis://:ab://cd@hôte`) n'en ouvre pas une nouvelle : le masque partirait
+  // de lui et montrerait le début du mot de passe.
+  const starts: typeof found = [];
+  for (const m of found) {
+    const last = starts[starts.length - 1];
+    // Le nom du schéma candidat compte : `:ab` de `:ab://` est un mot de passe.
+    if (!last || !insideCredentials(value.slice(last.index + last[0].length, m.index + m[0].length - 2))) starts.push(m);
+  }
   if (starts.length === 0) return value;
   let out = value.slice(0, starts[0].index);
   starts.forEach((m, i) => {
@@ -89,6 +99,24 @@ function maskUrlPasswords(value: string): string {
     out += `${m[0]}${kept}***${segment.slice(at)}`;
   });
   return out;
+}
+
+/** Séparateurs d'une liste d'adresses (`PROXY_REWRITES` : `de=vers,de=>vers`). */
+const LIST_SEPARATOR = /[\s,;=>|]/;
+
+/**
+ * Le texte lu depuis `scheme://` jusqu'à un autre `xxx:` (inclus) est-il encore dans
+ * les identifiants de l'adresse ? Oui si un « @ » n'y est suivi d'aucun
+ * séparateur de liste (le mot de passe continue), ou, sans « @ », si un « : »
+ * avant le chemin n'y annonce pas un port (`hôte:80,`) mais un mot de passe.
+ * Un hôte IPv6 (`[::1]`) ne compte pas.
+ */
+function insideCredentials(between: string): boolean {
+  const text = between.replace(/\[[^\]]*\]/g, 'h');
+  const at = text.lastIndexOf('@');
+  if (at >= 0) return !LIST_SEPARATOR.test(text.slice(at + 1));
+  const authority = text.split(/[/?#]/, 1)[0];
+  return /:(?!\d*(?:[\s,;=>|]|$))/.test(authority);
 }
 
 function collectEnvironment(): Record<string, string> {

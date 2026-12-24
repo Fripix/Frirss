@@ -217,6 +217,17 @@ describe('masquage des mots de passe d’adresse', () => {
     expect(env.REDIS_URL).toBe('redis://u:***@redis:6379/0');
   });
 
+  it('un mot de passe qui contient « lettres:// » est masqué en entier, pas à partir de ce faux schéma', () => {
+    expect(shown({ REDIS_URL: 'redis://:ab://cd@host' }).REDIS_URL).toBe('redis://:***@host');
+    expect(shown({ REDIS_URL: 'redis://:xhttps://secret@host:6379' }).REDIS_URL).toBe('redis://:***@host:6379');
+    expect(shown({ REDIS_URL: 'redis://u:p=q://r@host' }).REDIS_URL).not.toMatch(/p=q|:\/\/r@/);
+  });
+
+  it('une adresse collée à un mot est masquée aussi', () => {
+    expect(shown({ PROXY_REWRITES: 'foo_http://user:pw@host' }).PROXY_REWRITES).toBe('foo_http://user:***@host');
+    expect(shown({ REDIS_URL: '1redis://:pw@host' }).REDIS_URL).toBe('1redis://:***@host');
+  });
+
   it('un jeton seul avant « @ » (sans « : ») est masqué en entier', () => {
     const env = shown({ PROXY_REWRITES: 'https://rss.example.com=https://ghp_jeton@git.example.com' });
     expect(env.PROXY_REWRITES).toBe('https://rss.example.com=https://***@git.example.com');

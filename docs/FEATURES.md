@@ -11707,7 +11707,9 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
     masque va jusqu'au **dernier** « @ » de chaque adresse : un mot de passe
     non encodé qui contient « @ », une espace ou « / » (ioredis accepte
     `redis://:p@ss@hôte`) est masqué en entier, et un jeton seul avant « @ »
-    (sans « : ») aussi. Pour mémoire seulement : rien n'est appliqué, donc un
+    (sans « : ») aussi. Un faux schéma dans le mot de passe
+    (`redis://:ab://cd@hôte`) n'ouvre pas d'adresse nouvelle, et une adresse
+    collée à un mot (`foo_http://…`) est masquée elle aussi. Pour mémoire seulement : rien n'est appliqué, donc un
     « @ » de chemin masquerait trop, jamais trop peu.
   - Le remplacement tient dans **une seule transaction** : un échec en cours de
     route laisse l'instance intacte.
