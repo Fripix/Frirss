@@ -7208,7 +7208,16 @@ serveur de développement en 1.4.4.)*
      d'Ars, le crédit d'image de TechCrunch reviennent, un bandeau
      « tendances » placé avant l'article dans le `<main>`, non (REG-237) ;
   3. **trou** — il est entre le premier et le dernier bloc lu (un corps coupé
-     par une publicité, un encart, une image) ;
+     par une publicité, un encart, une image). Un **intertitre** du trou que le
+     résultat n'a ni à sa place ni tel quel ailleurs revient même si ses mots
+     se lisent dans un paragraphe, quand il titre des phrases que le résultat
+     a à leur place : Tailscale cite « the “Slack Signals RSS” skill » sous
+     l'intertitre « Slack Signals “RSS” », que Readability écarte (« rss »
+     dans son id), et la section se lisait comme la suite de la précédente ;
+     les titres des mises à jour d'un direct de Frandroid, cités par leur
+     texte, et « Executive Sponsors » de selfh.st reviennent de même
+     (1.12.0-r2). Le libellé d'une vidéo (« Watch the film ») ou le nom d'un
+     produit suivi de son prix en lien, non ;
   4. **suite** — il suit le dernier bloc lu avec le **même gabarit** qu'un
      des trois derniers blocs lus : même parent, ou un parent de même balise
      et de même classe (`div.slate-content` de Clubic) ; ce qui suit dans un

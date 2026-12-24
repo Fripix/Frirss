@@ -2897,6 +2897,18 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   const captions = new Set<number>();
   /** Parmi eux, les blocs d'une section : une copie de mise en page (mobile, bureau) ne revient qu'une fois. */
   const sectionBlocks = new Set<number>();
+  /**
+   * Un intertitre que le résultat ne porte ni à sa place ni tel quel ailleurs,
+   * et qui titre un bloc de phrases que le résultat a, lui, à sa place : le
+   * libellé d'une vidéo (« Watch the film », blog de Google Research), le nom
+   * d'un produit suivi de son prix en lien, non.
+   */
+  const lostHeading = (i: number) => {
+    const own = units[i].norm.trim();
+    const next = units[i + 1];
+    return SECTION_HEADING.test(units[i].el.tagName) && !!own && !units[i].tracked.length && !located.has(i) && !kept.blocks.has(own) && !reads(title, own)
+      && !!next && located.has(i + 1) && next.tracked.length > 0 && !SECTION_HEADING.test(next.el.tagName) && !mostlyLinks(next.el, base);
+  };
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (unit.excluded || isTitle(unit, title)) continue;
@@ -2914,6 +2926,10 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     // Un bloc d'une section qui suit le corps revient entier, sauf s'il est
     // déjà à sa place (voir le serveur : CERT-FR, campagne 1.12.0).
     if (sections.has(i) && !located.has(i)) { wanted.push(i); whole.add(i); sectionBlocks.add(i); continue; }
+    // Un intertitre du corps lu (dans le trou) que le résultat n'a pas à sa
+    // place, ni nulle part tel quel, revient entier (voir le serveur :
+    // Tailscale, campagne 1.12.0-r2).
+    if (first < i && i < last && lostHeading(i)) { wanted.push(i); whole.add(i); continue; }
     if ((text(i) && imagesRead(kept, unit)) || retouched(i)) {
       // Un intertitre remis ne reste pas orphelin : le bloc qui le suit, que
       // le résultat lit ailleurs sans l'avoir à cette place (un encadré « Key

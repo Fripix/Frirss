@@ -698,4 +698,79 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(guard('<p><a href="#main"><span class="sr-only">Aller directement au contenu principal de la page</span></a></p>')).not.toContain('Aller directement au contenu principal');
     });
   });
+
+  // ── 1.12.0-r2 : un intertitre que Readability écarte, cité plus bas ──
+  // Tailscale « Hack Week 2026 » : `<h2 id="slack-signals-rss">` ; Readability
+  // écarte l'intertitre (« rss » est un mot « improbable » de son id), et la
+  // garde le tenait pour lu, son texte se lisant dans le paragraphe suivant
+  // (« the “Slack Signals RSS” skill »). Le titre de la section manquait, sa
+  // section se lisait comme la suite de la précédente (campagne 1.12.0-r2).
+  describe(`${prefix}garde de non-perte — un intertitre du corps que Readability écarte et que le texte cite (Tailscale)`, () => {
+    const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1><div class="post-body">${inner}</div></article>`);
+    const cites = (n: number) => `<p>${sentence(n, 'Paragraphe')} On Aperture chat, Ashley started a new chat with the “Slack Signals RSS” skill active.</p>`;
+    const dropped = '<h2 id="slack-signals-rss"><a class="header-link" href="#slack-signals-rss">Slack Signals “RSS”<svg viewBox="0 0 24 24"><path d="M0 0h24"></path></svg></a></h2>';
+    const headings = (html: string) => all(html, 'h2, h3').map((h) => norm(h.textContent));
+
+    it('l’intertitre revient à sa place, une fois, même cité dans le paragraphe qui le suit (Tailscale)', () => {
+      const html = extractArticle(URL_, page(`<h2 id="ts98">TS98</h2>${paragraphs(1, 3)}${dropped}${paragraphs(10, 1)}${cites(11)}<h2 id="derp">DERP flow visibility</h2>${paragraphs(20, 3)}`))!.content;
+      expect(headings(html)).toEqual(['TS98', 'Slack Signals “RSS”', 'DERP flow visibility']);
+      const text = textOf(html);
+      expect(text.indexOf('Slack Signals “RSS”')).toBeGreaterThan(text.indexOf(sentence(3, 'Paragraphe')));
+      expect(text.indexOf('Slack Signals “RSS”')).toBeLessThan(text.indexOf(sentence(10, 'Paragraphe')));
+    });
+
+    // Formes qui pourraient casser : un intertitre déjà là, ou qui n'est pas du corps.
+    it('un intertitre que Readability garde, cité plus bas, ne revient pas une seconde fois (même écrit avec des balises en ligne)', () => {
+      for (const heading of ['<h2 id="slack-signals">Slack Signals “RSS”</h2>', '<h2 id="slack-signals">Slack <em>Signals</em> “RSS”</h2>']) {
+        const html = extractArticle(URL_, page(`${paragraphs(1, 3)}${heading}${paragraphs(10, 1)}${cites(11)}${paragraphs(20, 3)}`))!.content;
+        expect(headings(html), heading).toEqual(['Slack Signals “RSS”']);
+      }
+    });
+
+    it('un intertitre écarté avant le corps (une rubrique) dont le mot se lit dans le texte ne revient pas', () => {
+      const html = extractArticle(URL_, doc(`<article><div class="kicker"><h2 class="rubrique-rss">Analyse</h2></div><h1>Le titre de l’article</h1><div class="post-body">${paragraphs(1, 3)}<p>${sentence(4, 'Paragraphe')} Une analyse de plus, écrite pour ce test.</p>${paragraphs(10, 3)}</div></article>`))!.content;
+      expect(headings(html)).not.toContain('Analyse');
+    });
+
+    it('un intertitre écarté après le corps (« Share », « Related ») dont les mots se lisent dans le texte ne revient pas', () => {
+      const html = extractArticle(URL_, page(`${paragraphs(1, 3)}<p>${sentence(4, 'Paragraphe')} Share this with the related team, please.</p><div class="social-share"><h3 class="share-title">Share</h3></div><div class="related-posts"><h3>Related</h3></div>`))!.content;
+      expect(headings(html)).not.toContain('Share');
+      expect(headings(html)).not.toContain('Related');
+    });
+
+    it('un intertitre du corps qui mène à une autre page (une carte), ou que la page masque, ne revient pas', () => {
+      const card = '<h3 id="rss-card"><a href="/un-autre-billet">Slack Signals</a></h3>';
+      const hidden = '<div aria-hidden="true"><h2 id="copie-rss">Copie masquée</h2></div>';
+      const html = extractArticle(URL_, page(`${paragraphs(1, 3)}${card}${hidden}<p>${sentence(4, 'Paragraphe')} Slack Signals and its copie masquée are cited here.</p>${paragraphs(10, 3)}`))!.content;
+      expect(headings(html)).toEqual([]);
+    });
+
+    it('garde seule : un intertitre du trou que le résultat cite seulement dans un paragraphe revient ; un intertitre que le résultat porte ailleurs tel quel, non', () => {
+      const body = `${paragraphs(1, 2)}<h2 class="t">Slack Signals “RSS”</h2>${cites(5)}${paragraphs(10, 2)}`;
+      const kept = result(`${paragraphs(1, 2)}${cites(5)}${paragraphs(10, 2)}`);
+      const out = guardForTests({ page: page(body), result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(headings(out)).toEqual(['Slack Signals “RSS”']);
+      const withToc = result(`<ul><li>Slack Signals “RSS”</li></ul>${paragraphs(1, 2)}${cites(5)}${paragraphs(10, 2)}`);
+      expect(headings(guardForTests({ page: page(body), result: withToc, title: 'Le titre de l’article', base: URL_ }).content)).toEqual([]);
+    });
+
+    it('garde seule : le titre d’une mise à jour d’un direct, cité par son texte, revient avant lui (Frandroid)', () => {
+      const update = (n: number, name: string) => `<div class="live__update"><div class="live__update-header"><time>17:${n}</time><h2 class="live__update-title">${name}</h2></div><div class="live__update-content"><p>Le ${name} est en promotion, ${sentence(n, 'Mise à jour')}</p></div></div>`;
+      const body = `${paragraphs(1, 2)}${update(40, 'Dreame Matrix10 Pro')}${update(31, 'Nintendo Switch Lite')}${paragraphs(10, 2)}`;
+      const kept = result(`${paragraphs(1, 2)}<p>Le Dreame Matrix10 Pro est en promotion, ${sentence(40, 'Mise à jour')}</p><p>Le Nintendo Switch Lite est en promotion, ${sentence(31, 'Mise à jour')}</p>${paragraphs(10, 2)}`);
+      const out = guardForTests({ page: page(body), result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(headings(out)).toEqual(['Dreame Matrix10 Pro', 'Nintendo Switch Lite']);
+      const text = textOf(out);
+      expect(text.indexOf('Nintendo Switch Lite')).toBeLessThan(text.indexOf('Le Nintendo Switch Lite est en promotion'));
+      expect(text.indexOf('Nintendo Switch Lite')).toBeGreaterThan(text.indexOf('Le Dreame Matrix10 Pro est en promotion'));
+    });
+
+    it('garde seule : le libellé d’une vidéo (« Watch the film »), ou un intertitre suivi d’un bloc de liens, cité dans le texte, ne revient pas (blog de Google Research)', () => {
+      const video = '<div class="glue-video"><h2 class="glue-video__label">Watch the film</h2><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe></div>';
+      const links = '<h3 class="deal">Nintendo Switch Lite</h3><p><a href="https://shop.example.com/1">179 € au lieu de 229 € chez un marchand inventé</a></p>';
+      const body = `${paragraphs(1, 2)}${video}${links}<p>${sentence(5, 'Paragraphe')} Watch the film, then buy a Nintendo Switch Lite.</p>${paragraphs(10, 2)}`;
+      const kept = result(`${paragraphs(1, 2)}<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><p>${sentence(5, 'Paragraphe')} Watch the film, then buy a Nintendo Switch Lite.</p>${paragraphs(10, 2)}`);
+      expect(headings(guardForTests({ page: page(body), result: kept, title: 'Le titre de l’article', base: URL_ }).content)).toEqual([]);
+    });
+  });
 }
