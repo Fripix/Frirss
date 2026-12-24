@@ -3927,11 +3927,17 @@ function notShown(el: Element): boolean {
  * l'article complet s'arrêtait après trois paragraphes (campagne 1.12.0). La
  * garde les remet. Seulement le paragraphe lui-même : un bloc `aria-hidden`
  * qui en porte (copie d'un carrousel, fenêtre fermée) reste masqué, comme un
- * court texte sans phrase (une icône).
+ * court texte sans phrase (une icône). Une citation (`blockquote`) marquée
+ * comme un tel paragraphe, son frère, en est aussi : Tom's Hardware marque
+ * de même la publication Bluesky qu'il cite (campagne 1.12.0-r2) ; une
+ * diapositive `aria-hidden` d'un carrousel de témoignages, sans paragraphe
+ * montré à côté, reste masquée.
  */
 function shownProse(el: Element): boolean {
-  if (el.tagName.toLowerCase() !== 'p' || el.getAttribute('aria-hidden') !== 'true' || notShown(el)) return false;
-  return blocksOf(el).some((block) => sentencesOf(block).some(isTracked));
+  const tag = el.tagName.toLowerCase();
+  if ((tag !== 'p' && tag !== 'blockquote') || el.getAttribute('aria-hidden') !== 'true' || notShown(el)) return false;
+  if (!blocksOf(el).some((block) => sentencesOf(block).some(isTracked))) return false;
+  return tag === 'p' || Array.from(el.parentElement?.children ?? []).some((near) => near !== el && near.tagName.toLowerCase() === 'p' && shownProse(near));
 }
 
 /**

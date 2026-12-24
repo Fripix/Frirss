@@ -562,6 +562,53 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(text).toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
       expect(text).not.toContain('open_in_new');
     });
+
+    // Campagne 1.12.0-r2 : Tom's Hardware marque aussi la publication Bluesky
+    // citée (`<blockquote class="bluesky-embed kiosq-b" aria-hidden="true">`),
+    // et elle disparaissait de l'article complet.
+    const bluesky = (extra = '', inner = `<p lang="en">${sentence(1, 'Publication citée')}</p>— @auteur.bsky.social (<a href="https://bsky.app/profile/auteur">@auteur</a>) <a href="https://bsky.app/profile/auteur/post/1">2026-12-21</a>`) =>
+      `<blockquote class="bluesky-embed kiosq-b" cite="https://bsky.app/profile/auteur/post/1" aria-hidden="true"${extra}>${inner}</blockquote>`;
+    it('la publication Bluesky citée, marquée `aria-hidden` comme les paragraphes qui l’entourent, revient à sa place, une fois, lisible (Tom’s Hardware)', () => {
+      const html = extractArticle(URL_, page(`${lead}${shown(1)}${bluesky()}${shown(2)}${shown(3)}`))!.content;
+      const text = textOf(html);
+      const at = text.indexOf(sentence(1, 'Publication citée'));
+      expect(at).toBeGreaterThan(text.indexOf(sentence(1, 'Masqué aux lecteurs d’écran')));
+      expect(at).toBeLessThan(text.indexOf(sentence(2, 'Masqué aux lecteurs d’écran')));
+      expect(occurrences(text, sentence(1, 'Publication citée'))).toBe(1);
+      expect(all(html, 'blockquote')).toHaveLength(1);
+      expect(all(html, '[aria-hidden]')).toHaveLength(0);
+    });
+
+    // Formes qui pourraient casser : une citation que la page masque vraiment, ou qui n'est pas du texte d'article.
+    it('une citation `aria-hidden` sans paragraphe `aria-hidden` montré à côté (diapositive d’un carrousel de témoignages) ne revient pas', () => {
+      const slide = (n: number, hidden: boolean) => `<blockquote class="testimonial"${hidden ? ' aria-hidden="true"' : ''}><p>${sentence(n, 'Témoignage du carrousel')}</p></blockquote>`;
+      const text = textAfter(`${lead}${slide(1, false)}${slide(2, true)}${slide(3, true)}${paragraphs(10, 3, 'Visible')}`);
+      expect(text).not.toContain(sentence(2, 'Témoignage du carrousel'));
+      expect(text).not.toContain(sentence(3, 'Témoignage du carrousel'));
+    });
+
+    it('une citation `aria-hidden` que la page masque aussi autrement (`hidden`, `display: none`, `sr-only`) ne revient pas', () => {
+      for (const extra of [' hidden', ' style="display: none"']) {
+        expect(textAfter(`${lead}${shown(1)}${bluesky(extra)}${shown(2)}`), extra).not.toContain(sentence(1, 'Publication citée'));
+      }
+      const srOnly = bluesky().replace('class="bluesky-embed kiosq-b"', 'class="sr-only"');
+      expect(textAfter(`${lead}${shown(1)}${srOnly}${shown(2)}`)).not.toContain(sentence(1, 'Publication citée'));
+    });
+
+    it('une citation `aria-hidden` dans un bloc que la page masque (copie d’un carrousel) ne revient pas', () => {
+      const clone = `<div class="slide slick-cloned" aria-hidden="true">${shown(5)}${bluesky()}</div>`;
+      expect(textAfter(`${lead}${shown(1)}${clone}${shown(2)}`)).not.toContain(sentence(1, 'Publication citée'));
+    });
+
+    it('une citation `aria-hidden` sans phrase (des guillemets décoratifs) ne revient pas', () => {
+      const text = textAfter(`${lead}${shown(1)}${bluesky('', '« »')}${shown(2)}`);
+      expect(text).not.toContain('« »');
+    });
+
+    it('une citation mise en exergue `aria-hidden`, qui reprend une phrase du corps, ne la double pas', () => {
+      const pull = bluesky('', `<p>${sentence(1, 'Masqué aux lecteurs d’écran')}</p>`);
+      expect(occurrences(textAfter(`${lead}${shown(1)}${pull}${shown(2)}`), sentence(1, 'Masqué aux lecteurs d’écran'))).toBe(1);
+    });
   });
 
   // ── 1.12.0, n° 2 : un intertitre écrit dans son ancre `aria-hidden` ──

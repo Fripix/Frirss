@@ -7166,9 +7166,13 @@ serveur de développement en 1.4.4.)*
   phrase : `aria-hidden` ne le retire qu'aux lecteurs d'écran, la page le
   montre. Tom's Hardware marque ainsi chaque paragraphe après le troisième,
   et l'article complet s'arrêtait là (1.12.0, `shownProse`) ; il revient sans
-  cet attribut. Un bloc `aria-hidden` qui porte des paragraphes (copie d'un
-  carrousel, fenêtre fermée) et un court texte sans phrase (une icône)
-  restent dehors —, ni un contrôle ou son libellé ; et **jamais remis, preuve ou pas** : la signature de
+  cet attribut. Une **citation** (`blockquote`) `aria-hidden` qui porte une
+  phrase revient de même quand un paragraphe frère est ainsi marqué et
+  montré : Tom's Hardware marque aussi la publication Bluesky qu'il cite, qui
+  disparaissait (campagne 1.12.0-r2) ; sans un tel paragraphe à côté (une
+  diapositive d'un carrousel de témoignages), elle reste dehors. Un bloc
+  `aria-hidden` qui porte des paragraphes (copie d'un carrousel, fenêtre
+  fermée) et un court texte sans phrase (une icône) restent dehors —, ni un contrôle ou son libellé ; et **jamais remis, preuve ou pas** : la signature de
   l'auteur (`BYLINE_SIGNALS`), les commentaires (classe ou id `comment(s)`,
   `commentaire(s)`, `disqus`, `respond`, schema.org `Comment`), ce que la
   page soustrait aux extraits des moteurs (`[data-nosnippet]` : l'encart

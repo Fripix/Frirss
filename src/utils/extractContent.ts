@@ -1227,10 +1227,16 @@ function notShown(el: Element): boolean {
   return hiddenFromSight(el) || hiddenByClass(el);
 }
 
-/** Un paragraphe `aria-hidden` que la page montre, qui porte une phrase suivie (voir le serveur, Tom's Hardware, campagne 1.12.0). */
+/**
+ * Un paragraphe `aria-hidden` que la page montre, qui porte une phrase suivie
+ * (voir le serveur, Tom's Hardware, campagne 1.12.0) ; ou une citation marquée
+ * comme un tel paragraphe, son frère (la publication Bluesky citée, 1.12.0-r2).
+ */
 function shownProse(el: Element): boolean {
-  if (el.tagName.toLowerCase() !== 'p' || el.getAttribute('aria-hidden') !== 'true' || notShown(el)) return false;
-  return blocksOf(el).some((block) => sentencesOf(block).some(isTracked));
+  const tag = el.tagName.toLowerCase();
+  if ((tag !== 'p' && tag !== 'blockquote') || el.getAttribute('aria-hidden') !== 'true' || notShown(el)) return false;
+  if (!blocksOf(el).some((block) => sentencesOf(block).some(isTracked))) return false;
+  return tag === 'p' || Array.from(el.parentElement?.children ?? []).some((near) => near !== el && near.tagName.toLowerCase() === 'p' && shownProse(near));
 }
 
 /** Bulma : la variante « petit écran » d'un couple de jumelles (voir le serveur, Frandroid, campagne 1.11.5-r3). */
