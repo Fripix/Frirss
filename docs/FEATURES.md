@@ -9731,7 +9731,10 @@ dans quelques composants partagés.
     dans le tiroir fermé, absent avec un grand logo — et l'aurait doublé. Le
     titre d'un article ouvert reste un `h1` ;
   - **titre de la feuille du bas en `h2`**, comme celui d'une confirmation
-    (un `h3` sautait un niveau) ; le style tient à `.bottom-sheet__title` ;
+    (un `h3` sautait un niveau) ; le style tient à `.bottom-sheet__title`,
+    qui coupe un mot trop long (`overflow-wrap: anywhere`, comme la
+    confirmation) : un titre d'article sans espace passait sous le bord droit
+    du téléphone ;
   - **le tiroir mobile est un `aside`**, comme la barre latérale du bureau, et
     **la barre des serveurs une `nav`** nommée « Serveurs » (`servers.label`) :
     leur contenu était hors de tout repère. Le bandeau hors ligne visible est

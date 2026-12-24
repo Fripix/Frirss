@@ -2673,6 +2673,9 @@ summary:focus-visible,
   font-size: 14px;
   font-weight: 600;
   color: var(--list-title);
+  /* Un titre d'article sans espace passait sous le bord droit du téléphone,
+     comme celui d'une confirmation : il se coupe, comme dans la liste. */
+  overflow-wrap: anywhere;
 }
 /* Les rangées d'une feuille sont plus hautes que celles d'un menu ancré :
    c'est du doigt qu'on les vise. */
