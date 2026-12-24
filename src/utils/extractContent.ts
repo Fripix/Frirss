@@ -3268,12 +3268,65 @@ export function withoutRepeats(root: Element, base: string, stats: RepeatStats =
   return changed;
 }
 
-/** Le résultat sans ses doublons (`withoutRepeats`) ; ce dernier tri ne fait jamais échouer une extraction. */
+/**
+ * Les ancres de la page restent dans la page (voir le serveur : JFrog
+ * Research, Node.js, Tailscale, campagne 1.12.0-r2).
+ */
+function keepAnchorsInPage(root: Element, base: string): boolean {
+  let page: URL;
+  try {
+    page = new URL(base);
+  } catch {
+    return false;
+  }
+  const links = Array.from(root.querySelectorAll('a[href*="#"]'));
+  if (!links.length) return false;
+  const ids = new Set<string>();
+  for (const el of Array.from(root.querySelectorAll('[id], a[name]'))) {
+    const id = el.getAttribute('id');
+    if (id) ids.add(id);
+    const name = el.tagName.toLowerCase() === 'a' ? el.getAttribute('name') : null;
+    if (name) ids.add(name);
+  }
+  let changed = false;
+  for (const link of links) {
+    let target: URL;
+    try {
+      target = new URL((link.getAttribute('href') || '').trim(), page);
+    } catch {
+      continue;
+    }
+    if (target.hash.length < 2 || target.origin !== page.origin || target.pathname !== page.pathname || target.search !== page.search) continue;
+    let id = target.hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // Une ancre mal codée se compare telle quelle.
+    }
+    const heading = ids.has(id) ? link.closest('h1, h2, h3, h4, h5, h6') : null;
+    let itself = false;
+    for (let up: Element | null = link; heading && up; up = up.parentElement) {
+      if (up.getAttribute('id') === id || (up === link && up.getAttribute('name') === id)) { itself = true; break; }
+      if (up === heading) break;
+    }
+    if (itself) {
+      while (link.firstChild) link.parentNode!.insertBefore(link.firstChild, link);
+      link.remove();
+    } else {
+      link.setAttribute('href', target.hash);
+    }
+    changed = true;
+  }
+  return changed;
+}
+
+/** Le résultat sans ses doublons (`withoutRepeats`), ancres internes gardées dans la page ; ce dernier tri ne fait jamais échouer une extraction. */
 function onceEach(article: ExtractedContent, base: string): ExtractedContent {
   try {
     return withFragments((parse) => {
       const root = parse(article.content);
-      if (!withoutRepeats(root, base)) return article;
+      const repeated = withoutRepeats(root, base);
+      if (!keepAnchorsInPage(root, base) && !repeated) return article;
       return { ...article, content: root.innerHTML, length: (root.textContent || '').length };
     });
   } catch {

@@ -3917,7 +3917,10 @@ Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
 sans barre d'adresse pour revenir en app installée ; une ancre interne `#…`
-reste dans la page) —, blocs de code et citations stylés. Mode Focus
+reste dans la page — l'article complet la rend telle : Readability écrivait
+`<page>#id`, et un intertitre de JFrog, Node.js ou Tailscale ouvrait la source
+dans un nouvel onglet ; l'ancre d'un intertitre vers lui-même est déroulée, son
+texte reste sans lien, 1.12.0-r2, `keepAnchorsInPage`) —, blocs de code et citations stylés. Mode Focus
 (article seul : il masque la barre latérale et la liste, sans plein écran du
 navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
 « pleine largeur » jusqu'en 1.11.3, que la colonne de lecture limitée

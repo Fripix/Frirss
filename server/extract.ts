@@ -508,10 +508,70 @@ export function extractArticle(url: string, html: string): ExtractedArticle | nu
  * Le résultat sans ses doublons (`withoutRepeats`, REG-225, REG-226). Comme la
  * garde, ce dernier tri ne fait jamais échouer une extraction.
  */
+/**
+ * Les ancres de la page restent dans la page (campagne 1.12.0-r2). Readability
+ * rend absolu un lien `#id` (le document lu n'a pas l'adresse de la page), et
+ * le lecteur ouvrait la source dans un nouvel onglet en cliquant un
+ * intertitre (JFrog Research, Node.js, GitHub, Tailscale) ou une entrée de
+ * sommaire. Un lien vers `<page>#id` redevient `#id`, comme le repli du
+ * navigateur le laissait déjà ; l'ancre d'un intertitre qui ne mène qu'à
+ * lui-même est déroulée : son texte reste, le lien part. Un lien vers une
+ * autre page, ou vers une autre adresse de la même page, ne change pas.
+ */
+function keepAnchorsInPage(root: Element, base: string): boolean {
+  let page: URL;
+  try {
+    page = new URL(base);
+  } catch {
+    return false;
+  }
+  const links = Array.from(root.querySelectorAll('a[href*="#"]')) as Element[];
+  if (!links.length) return false;
+  const ids = new Set<string>();
+  for (const el of Array.from(root.querySelectorAll('[id], a[name]')) as Element[]) {
+    const id = el.getAttribute('id');
+    if (id) ids.add(id);
+    const name = el.tagName.toLowerCase() === 'a' ? el.getAttribute('name') : null;
+    if (name) ids.add(name);
+  }
+  let changed = false;
+  for (const link of links) {
+    let target: URL;
+    try {
+      target = new URL((link.getAttribute('href') || '').trim(), page);
+    } catch {
+      continue;
+    }
+    if (target.hash.length < 2 || target.origin !== page.origin || target.pathname !== page.pathname || target.search !== page.search) continue;
+    let id = target.hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // Une ancre mal codée se compare telle quelle.
+    }
+    const heading = ids.has(id) ? link.closest('h1, h2, h3, h4, h5, h6') : null;
+    let itself = false;
+    for (let up: Element | null = link; heading && up; up = up.parentElement) {
+      if (up.getAttribute('id') === id || (up === link && up.getAttribute('name') === id)) { itself = true; break; }
+      if (up === heading) break;
+    }
+    if (itself) {
+      while (link.firstChild) link.parentNode!.insertBefore(link.firstChild, link);
+      link.remove();
+    } else {
+      link.setAttribute('href', target.hash);
+    }
+    changed = true;
+  }
+  return changed;
+}
+
 function onceEach(article: ExtractedArticle, base: string): ExtractedArticle {
   try {
     const root = parseFragment(article.content);
-    if (!withoutRepeats(root, base)) return article;
+    const repeated = withoutRepeats(root, base);
+    // Les ancres internes, ensuite : une seule relecture du résultat (campagne 1.12.0-r2).
+    if (!keepAnchorsInPage(root, base) && !repeated) return article;
     return { ...article, content: root.innerHTML, length: (root.textContent || '').length };
   } catch {
     return article;

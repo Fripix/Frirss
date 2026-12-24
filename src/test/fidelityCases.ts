@@ -729,6 +729,29 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(Date.now() - started).toBeLessThan(4000);
     }, 60000);
 
+    // Campagne 1.12.0-r2 : Readability rendait l'ancre absolue, et l'intertitre ouvrait la source dans un nouvel onglet.
+    it('l’ancre d’un intertitre vers lui-même est déroulée : l’intertitre garde son texte, sans lien (JFrog, Tailscale, Node.js)', () => {
+      const html = out(`${anchored('key-points', 'Key points')}${paragraphs(1, 2)}<h2 id="ts98"><a class="header-link" href="#ts98">TS98<svg viewBox="0 0 24 24"><path d="M0 0h24"></path></svg></a></h2>${paragraphs(3, 2)}<h3><a id="cve" href="#cve">CVE-0000-0001 (High)</a></h3>${paragraphs(5, 2)}`);
+      expect(headings(html)).toEqual(['Key points', 'TS98', 'CVE-0000-0001 (High)']);
+      expect(all(html, 'h2 a, h3 a')).toHaveLength(0);
+    });
+
+    it('un lien du texte vers un intertitre de l’article reste dans la page (`#id`)', () => {
+      const html = out(`${anchored('the-lure', 'The lure')}${paragraphs(1, 2)}<p>${sentence(3, 'Paragraphe')} Voir <a href="#the-lure">la section sur l’appât</a> plus haut.</p>${paragraphs(5, 2)}`);
+      expect(all(html, 'a').map((a) => a.getAttribute('href'))).toEqual(['#the-lure']);
+    });
+
+    // Formes qui pourraient casser : des liens qui mènent vraiment ailleurs.
+    it('un lien vers une autre page ou une autre adresse de la même page ne change pas ; une ancre de la page reste dans la page', () => {
+      const html = out(`${paragraphs(1, 2)}<p>${sentence(3, 'Paragraphe')} Voir <a href="/autre-billet#the-lure">un autre billet</a>, <a href="?page=2#suite">la page deux</a> et <a href="#commentaires">les commentaires</a>.</p>${paragraphs(5, 2)}`);
+      expect(all(html, 'a').map((a) => a.getAttribute('href'))).toEqual(['https://example.com/autre-billet#the-lure', 'https://example.com/page?page=2#suite', '#commentaires']);
+    });
+
+    it('un intertitre qui mène à une autre page reste un lien', () => {
+      const html = out(`${paragraphs(1, 2)}<h2 id="suite"><a href="/suite#suite">La suite de l’enquête</a></h2>${paragraphs(3, 2)}`);
+      expect(all(html, 'h2 a').map((a) => a.getAttribute('href'))).toEqual(['https://example.com/suite#suite']);
+    });
+
     it('une ancre `aria-hidden` sans lettre ni chiffre, seule dans son intertitre, n’y entre pas', () => {
       const html = out(`${paragraphs(1, 3)}<h2 id="x"><a aria-hidden="true" href="#x">#</a></h2>${paragraphs(4, 3)}`);
       expect(textOf(html)).not.toMatch(/(^|\s)#(\s|$)/);
