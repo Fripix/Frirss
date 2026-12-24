@@ -1356,7 +1356,15 @@ d'adopter la disposition mobile.
     sortait). Son entrée est poussée quand on l'active, par un toucher ou une
     touche : Chrome saute au retour une entrée poussée sans geste — un premier
     essai qui reprenait l'entrée de l'article après un retour refusé quittait
-    l'app au retour suivant (mesuré sur l'émulateur) ;
+    l'app au retour suivant (mesuré sur l'émulateur). **Fermer l'article
+    quitte le Focus** (`selectArticle(null)`, toutes tailles) : resté allumé,
+    il revenait sans article quand la fenêtre repassait du format téléphone
+    au grand format (tablette en écran partagé, téléphone qu'on couche),
+    poussait alors son entrée sans geste, et le retour suivant quittait
+    l'app ; au bureau, le bouton « Retour » du volet en 2 colonnes, en grille
+    ou en « Liste » laissait le même écran vide. Changer de vue en Focus ne
+    ferme pas l'article par ce chemin : le Focus et sa couche restent, et le
+    premier article de la vue s'ouvre ;
   - les **surfaces flottantes**, au-dessus des trois, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
     (menus d'options, feuille « More », menu d'article et d'étiquettes au
@@ -3884,7 +3892,9 @@ reste dans la page) —, blocs de code et citations stylés. Mode Focus
 (article seul : il masque la barre latérale et la liste, sans plein écran du
 navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
 « pleine largeur » jusqu'en 1.11.3, que la colonne de lecture limitée
-démentait) au double-clic. Contenu bidirectionnel rendu dans son sens propre.
+démentait) au double-clic, sauf sur téléphone, où le Focus ne change rien à
+l'écran (un double toucher dans la marge l'allumait en douce). Fermer
+l'article le quitte, comme Échap. Contenu bidirectionnel rendu dans son sens propre.
 
 - **Où** : `src/components/ReadingPane/ReadingPane.tsx`, `src/utils/sanitizeHtml.ts`,
   `src/lib/articleBody.ts` (fabrication du corps), `src/lib/readingBody.ts`

@@ -1785,7 +1785,10 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     <div
       className="reading-pane h-full flex flex-col relative"
       style={{ background: 'var(--panel-bg)' }}
-      onDoubleClick={(e) => { if (isFocusToggleTarget(e.target as Element)) toggleReadingFocus(); }}
+      // Pas sur téléphone, où le Focus ne change rien à l'écran : un double
+      // toucher dans la marge l'allumait en douce, et il apparaissait sans
+      // article après une rotation.
+      onDoubleClick={(e) => { if (breakpoint !== 'mobile' && isFocusToggleTarget(e.target as Element)) toggleReadingFocus(); }}
     >
       {/* Mobile: no top toolbar — actions live in the bottom bar. Just a thin
           progress line at the very top. */}

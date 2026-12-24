@@ -113,6 +113,25 @@ describe('fixedBackLayers — le mode Focus est une couche au-dessus de l’arti
     h.onPop(0); tick();
     expect(closed).toEqual(['focus', 'article']);
   });
+
+  // Changer de vue en Focus (touche n, palette) vide l'article puis ouvre le
+  // premier de la vue (`openFirstUnreadInFocus`) : le Focus reste, sa couche
+  // aussi. Liée à l'article, elle partirait et reviendrait avec lui, poussée
+  // sans geste après le chargement — l'entrée que Chrome saute.
+  it('changer de vue en Focus : la couche Focus reste ; liste en mémoire, aucune écriture', () => {
+    const log: string[] = [];
+    const queue: (() => void)[] = [];
+    const h = new HistoryLayers({ push: (d) => log.push(`push:${d}`), go: (d) => log.push(`go:${d}`), close: () => {}, schedule: (fn) => queue.push(fn) });
+    const tick = () => { while (queue.length) queue.shift()!(); };
+    h.sync(fixedBackLayers('desktop', state)); tick();
+    expect(log).toEqual(['push:1', 'push:2']);
+    // Même rendu : l'article vidé puis le premier de la vue ouvert.
+    h.sync(fixedBackLayers('desktop', { ...state, article: false }));
+    h.sync(fixedBackLayers('desktop', state)); tick();
+    expect(log).toEqual(['push:1', 'push:2']);
+    // Liste à charger : l'article revient plus tard, le Focus garde son entrée.
+    expect(fixedBackLayers('desktop', { ...state, article: false }).focus).toBe(true);
+  });
 });
 
 /**

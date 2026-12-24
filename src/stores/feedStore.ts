@@ -1781,6 +1781,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   },
 
   selectArticle: (article) => {
+    // Fermer l'article quitte le mode Focus, comme Échap : sinon le volet
+    // restait vide, sans liste ni barre latérale (bouton « Retour » en 2
+    // colonnes ou en grille), et le Focus resté allumé revenait sans article
+    // au passage du format téléphone au grand format (sur Android, avec une
+    // entrée d'historique poussée sans geste, que Chrome saute). Changer de
+    // vue passe par `set` directement : le Focus y reste, et
+    // `openFirstUnreadInFocus` ouvre le premier article de la vue.
+    if (!article && useUiStore.getState().readingFocus) useUiStore.getState().setReadingFocus(false);
     if (!article || article.read) {
       set({ selectedArticle: article });
       return;

@@ -260,3 +260,47 @@ describe('☰ de secours dans le volet (L-10)', () => {
     expect(menus(await show({ hidden: ['back'], showBack: true }))).toHaveLength(0);
   });
 });
+
+// Sur téléphone, le mode Focus ne change rien à l'écran : un double toucher
+// dans la marge l'allumait en douce, et une rotation (ou une fenêtre
+// agrandie) le faisait apparaître sans article — un écran vide, et sur
+// Android une entrée d'historique poussée sans geste, que Chrome sautait.
+describe('double-clic dans la marge — mode Focus', () => {
+  const pane = () => document.querySelector('.reading-pane') as HTMLElement;
+
+  it('sur ordinateur, il allume puis éteint le Focus', async () => {
+    await show();
+    fireEvent.doubleClick(pane());
+    expect(useUiStore.getState().readingFocus).toBe(true);
+    fireEvent.doubleClick(pane());
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+
+  it('sur tablette aussi', async () => {
+    breakpoint = 'tablet';
+    await show();
+    fireEvent.doubleClick(pane());
+    expect(useUiStore.getState().readingFocus).toBe(true);
+  });
+
+  it('dans le texte de l’article, il sélectionne un mot : pas de Focus', async () => {
+    await show({ art: article({ content: '<p id="dbl-body">mot</p>' }) });
+    const body = document.querySelector('.article-content p') as HTMLElement;
+    fireEvent.doubleClick(body);
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+
+  it('sur téléphone, où le Focus ne se voit pas, il ne l’allume pas', async () => {
+    breakpoint = 'mobile';
+    await show();
+    fireEvent.doubleClick(pane());
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+
+  it('sur téléphone, le bouton de la palette reste une commande explicite', async () => {
+    breakpoint = 'mobile';
+    await show();
+    act(() => { runToolbarCommand('focus'); });
+    expect(useUiStore.getState().readingFocus).toBe(true);
+  });
+});
