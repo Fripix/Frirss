@@ -2577,8 +2577,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   leur donnait rien). Le clic simple est neutralisé (`preventDefault`) et suit
   le chemin d'avant : ouvre l'URL d'origine dans un nouvel onglet
   (`openExternal()`, `src/lib/openExternal.ts`
-  — `window.open(url, '_blank', 'noopener')`, qui ne navigue jamais DANS
-  FriRSS) puis **sélectionne** l'article dans FriRSS (`openArticleAtSource()`,
+  — `window.open(url, '_blank', 'noopener,noreferrer')`, qui ne navigue
+  jamais DANS FriRSS et, comme le `rel` des liens, n'envoie pas l'adresse de
+  l'instance au site : la touche `o` l'envoyait, le lien « Original » non) puis **sélectionne** l'article dans FriRSS (`openArticleAtSource()`,
   `src/lib/openArticleAtSource.ts`, qui reçoit un sélecteur en argument —
   `ArticleList.tsx` lui passe `selectArticleAtSource`, un habillage
   d'`openArticle`, voir plus bas). L'article ouvert devient donc l'article
