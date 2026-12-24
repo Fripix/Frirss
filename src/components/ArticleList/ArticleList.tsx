@@ -2630,7 +2630,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           </TitleLink>
         </span>
         <span className="text-[10px] flex-shrink-0" data-theme="list-time" data-tip={timeTip} style={{ color: 'var(--list-time)' }}>
-          {timeAgo(article.published, t)}
+          {timeAgo(article.published, t, dateLocale())}
         </span>
         {/* `gap-2` (8 px), pas `gap-1` : quatre cibles de 22 px côte à côte —
             `.article-row button` est exempté du `min-height: 40px` tactile,
@@ -2706,7 +2706,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             </span>
           )}
           <span className="text-[10px] flex-shrink-0" data-theme="list-time" data-tip={timeTip} style={{ color: 'var(--list-time)' }}>
-            {timeAgo(article.published, t)}
+            {timeAgo(article.published, t, dateLocale())}
           </span>
         </div>
 

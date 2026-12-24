@@ -52,3 +52,25 @@ describe('formatExactDate — le fuseau de l\'appareil change sans rechargement'
     }
   });
 });
+
+/*
+ * `Intl.DateTimeFormat.format` lève `RangeError: Invalid time value` sur une
+ * date que `Date` ne sait pas porter (NaN, au-delà de ±8,64e15 ms), dans V8
+ * comme dans JavaScriptCore ; `toLocaleDateString` rendait « Invalid Date ».
+ * Une ligne de la liste qui la formatait faisait tomber toute l'application.
+ * Une date hors limites rend un texte vide ; les dates extrêmes mais valides
+ * gardent leur sortie.
+ */
+describe('formatExactDate — une date que `Date` ne sait pas porter', () => {
+  it.each(locales)('%s : texte vide, sans exception', (locale) => {
+    for (const ms of [Number.NaN, Infinity, -Infinity, 8.64e15 + 1, -8.64e15 - 1, 8_640_009_504_000_000]) {
+      expect(formatExactDate(ms, locale)).toBe('');
+    }
+  });
+
+  it.each(locales)('%s : les extrêmes valides gardent la sortie de toLocaleDateString', (locale) => {
+    for (const ms of [8.64e15, -8.64e15, -62_135_596_800_000, 253_402_300_799_000, 0]) {
+      expect(formatExactDate(ms, locale)).toBe(before(ms, locale));
+    }
+  });
+});

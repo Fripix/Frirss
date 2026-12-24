@@ -36,3 +36,22 @@ describe('exactTimesTip — l’heure exacte au survol', () => {
     expect(en).not.toBe(fr);
   });
 });
+
+// Une ligne gardée hors ligne avant le correctif peut porter une date hors
+// limites ; un identifiant géant donne une réception hors limites. La bulle
+// omet la ligne illisible au lieu de lever une exception.
+describe('exactTimesTip — dates hors limites', () => {
+  it('omet la publication illisible, garde la réception', () => {
+    const tip = exactTimesTip({ id: '1700000000000000', published: 8_640_009_504_000_000 }, t, 'fr');
+    expect(tip).toBe(`articleList.receivedAt|${formatExactDate(1_700_000_000_000, 'fr')}`);
+  });
+
+  it('omet une réception hors limites', () => {
+    const tip = exactTimesTip({ id: 'tag:google.com,2005:reader/item/ffffffffffffffff', published: 1_700_000_000_000 }, t, 'fr');
+    expect(tip).toBe(`articleList.publishedAt|${formatExactDate(1_700_000_000_000, 'fr')}`);
+  });
+
+  it('rien de lisible : une bulle vide, sans exception', () => {
+    expect(exactTimesTip({ id: 'x', published: Number.NaN }, t, 'fr')).toBe('');
+  });
+});

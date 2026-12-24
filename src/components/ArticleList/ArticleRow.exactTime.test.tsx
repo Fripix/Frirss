@@ -66,3 +66,48 @@ describe('heure exacte au survol de l’heure d’une ligne', () => {
     expect(tip).not.toContain('\n');
   });
 });
+
+/*
+ * Une ligne gardée hors ligne avant le correctif peut porter une date que
+ * `Date` ne sait pas porter (au-delà de l'an 275 760) : son rendu levait
+ * `RangeError: Invalid time value`, et toute l'application tombait sur
+ * « Something went wrong », à chaque rechargement. La ligne se rend, sans
+ * heure ; la bulle garde la réception.
+ */
+describe('une ligne dont la date est hors limites se rend', () => {
+  const bad = [8_640_009_504_000_000, Number.NaN, 8.64e15 + 1];
+
+  it.each(['preview', 'standard', 'compact'] as const)('ligne (%s)', (viewMode) => {
+    for (const published of bad) {
+      const { container, unmount } = render(
+        <ArticleRow article={{ ...article, published }} viewMode={viewMode} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+          onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />,
+      );
+      const time = container.querySelector('[data-theme="list-time"]')!;
+      expect(time.textContent).toBe('');
+      expect(time.getAttribute('data-tip')).toMatch(/^articleList\.receivedAt\|/);
+      unmount();
+    }
+  });
+
+  it('carte', () => {
+    for (const published of bad) {
+      const { container, unmount } = render(
+        <ArticleCard article={{ ...article, published }} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+          onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />,
+      );
+      expect(container.querySelector('.article-card__time')!.getAttribute('data-tip')).toMatch(/^articleList\.receivedAt\|/);
+      unmount();
+    }
+  });
+
+  it('identifiant géant : la réception hors limites est omise', () => {
+    const { container } = render(
+      <ArticleRow article={{ ...article, id: 'tag:google.com,2005:reader/item/ffffffffffffffff' }} viewMode="standard" showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
+        onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />,
+    );
+    const tip = container.querySelector('[data-theme="list-time"]')!.getAttribute('data-tip')!;
+    expect(tip).toMatch(/^articleList\.publishedAt\|/);
+    expect(tip).not.toContain('\n');
+  });
+});

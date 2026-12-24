@@ -164,3 +164,38 @@ describe('locale de formatage', () => {
     expect(formatArticleDate(new Date(2026, 5, 15, 14, 5, 0).getTime())).toMatch(/14[:h]05/);
   });
 });
+
+/*
+ * Une liste gardée hors ligne avant le correctif peut porter une date que
+ * `Date` ne sait pas porter : sa bande reste sans libellé (pas « INVALID
+ * DATE »), sans faire tomber la liste. Les dates extrêmes mais valides
+ * gardent leur libellé, et un article daté dans le futur aussi.
+ */
+describe('groupByDate — dates hors limites', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+  const at = (published: number, id: string) => ({ id, published } as Article);
+
+  it('une date illisible : une bande sans libellé, entre les autres', () => {
+    const groups = groupByDate([at(daysAgo(0).getTime(), 'a'), at(Number.NaN, 'b'), at(8.64e15 + 1, 'c'), at(daysAgo(1).getTime(), 'd')]);
+    expect(groups.map((g) => g.label)).toEqual(['DATES.TODAY · JUNE 15', null, 'DATES.YESTERDAY · JUNE 14']);
+    expect(groups[1].articles.map((a) => a.id)).toEqual(['b', 'c']);
+  });
+
+  it('les extrêmes valides gardent une date', () => {
+    expect(label([at(8.64e15, 'a')])).toMatch(/^SEPTEMBER 1[23], 275760$/);
+    expect(label([at(new Date(1, 0, 1, 12).setFullYear(1), 'b')])).toMatch(/JANUARY 1, 1$/);
+  });
+
+  it('un article daté dans le futur porte sa date', () => {
+    expect(label([at(new Date(2031, 0, 1, 10).getTime(), 'a')])).toBe('JANUARY 1, 2031');
+  });
+
+  it('le volet de lecture : texte vide pour une date illisible', () => {
+    expect(formatArticleDate(Number.NaN)).toBe('');
+    expect(formatArticleDate(8_640_009_504_000_000)).toBe('');
+  });
+});

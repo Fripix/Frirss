@@ -1,6 +1,6 @@
 import i18n from '../i18n';
 import type { Article } from '../types';
-import { formatExactDate } from './exactDate';
+import { formatExactDate, isValidTime } from './exactDate';
 
 export interface DateGroup {
   label: string | null;
@@ -63,8 +63,14 @@ export function groupByDate(articles: Article[]): DateGroup[] {
  * mercredi il s'agit — et c'est précisément ce qu'on cherche à savoir quand on
  * fait défiler une liste sans fin. Même chose pour « Aujourd'hui » et « Hier »,
  * qui deviennent faux dès qu'on laisse l'onglet ouvert une nuit.
+ *
+ * Une date que `Date` ne sait pas porter (liste gardée hors ligne avant que
+ * `normalizeArticle` ne la ramène à la réception) : une bande sans libellé,
+ * plutôt que « INVALID DATE ». Une date à venir porte la date seule : le nom
+ * du jour ne vaut que pour la semaine écoulée.
  */
-function getDateLabel(timestamp: number): string {
+function getDateLabel(timestamp: number): string | null {
+  if (!isValidTime(timestamp)) return null;
   const date = new Date(timestamp);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -82,7 +88,7 @@ function getDateLabel(timestamp: number): string {
   }
 
   const diffDays = Math.floor((today.getTime() - articleDate.getTime()) / 86400000);
-  if (diffDays < 7) return `${formatDay(date)} · ${stamp}`;
+  if (diffDays >= 0 && diffDays < 7) return `${formatDay(date)} · ${stamp}`;
 
   return stamp;
 }

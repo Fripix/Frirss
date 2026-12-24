@@ -124,3 +124,29 @@ describe('suite opaque', () => {
     expect(decodePublishedCursor('pub1:' + encodeURIComponent('{"c":1,"held":[]}'))).toBeNull();
   });
 });
+
+// Le tri par date de publication avec des dates hors limites mêlées aux
+// autres : la clé retombe sur l'arrivée, l'ordre reste total et la liste ne
+// porte que des dates que `Date` sait formater.
+describe('tri par publication — dates hors limites', () => {
+  it('une date au-delà de l’an 275 760, en microsecondes ou illisible vaut l’arrivée', () => {
+    expect(sortKeySec({ id: id(1000), published: 8_640_009_504_000 })).toBe(1000);
+    expect(sortKeySec({ id: id(1000), published: 1_766_570_000_000_000 })).toBe(1000);
+    expect(sortKeySec({ id: id(1000), published: Number.NaN })).toBe(1000);
+    expect(sortKeySec({ id: id(1000), published: -62_135_596_800 })).toBe(1000); // an 1 : avant 1970, comme une date absente
+  });
+
+  it('une page mêlée sort entière, triée, sans perdre ni doubler un article', () => {
+    const page: Dated[] = [
+      { id: id(1005), published: 8_640_009_504_000 },
+      { id: id(1004), published: 900 },
+      { id: id(1003), published: Number.NaN },
+      { id: id(1002), published: 1_766_570_000_000_000 },
+      { id: id(1001), published: 950 },
+    ];
+    const { out, held } = releasePage([], page, false);
+    expect(held).toEqual([]);
+    expect(out.map((a) => arrivalSec(a.id))).toEqual([1005, 1003, 1002, 1001, 1004]);
+    for (const a of out) expect(Number.isFinite(new Date(sortKeySec(a) * 1000).getTime())).toBe(true);
+  });
+});

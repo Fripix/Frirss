@@ -77,7 +77,8 @@ import { fromFreshrssTitle, fromFreshrssName } from '../lib/freshrssText';
 import { canRandomView, drawIds, inDrawOrder, randomCutoffUsec, randomViewKey, RANDOM_MAX_IDS } from '../lib/randomDraw';
 import { createLocalWrites, applyField, type WriteField } from '../lib/localWrites';
 import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit, dropGoneRows } from '../lib/refreshMerge';
-import { decodePublishedCursor } from '../lib/publishedOrder';
+import { arrivalSec, decodePublishedCursor } from '../lib/publishedOrder';
+import { isValidTime } from '../utils/exactDate';
 import { publishedRange } from '../lib/publishedRange';
 import {
   viewListKey, viewListKeys, parseViewKey, preparedListKey, READ_LATER_LABEL, fallbackSources, offlineViewList, markStreamRead, PREPARED_MAX,
@@ -5246,6 +5247,21 @@ useAuthStore.subscribe((state, prev) => {
  * restait figé dans le cache mémoire et la liste hors ligne après un changement
  * de langue, et la recherche l'indexait.
  */
+/**
+ * La date de publication, en millisecondes. Une date absente, illisible ou que
+ * `Date` ne sait pas porter (un flux daté de l'an 275 761, une époque en
+ * microsecondes : FreshRSS les garde telles quelles) vaut l'heure de réception,
+ * lue dans l'identifiant, comme la clé du tri par publication (`sortKeySec`).
+ * Une telle date faisait planter toute l'application au rendu de la liste.
+ * Sans réception lisible, l'instant présent, comme avant.
+ */
+function publishedMs(item: GReaderItem): number {
+  const ms = Number(item.published) * 1000;
+  if (item.published && isValidTime(ms)) return ms;
+  const arrival = arrivalSec(item.id);
+  return arrival !== null && isValidTime(arrival * 1000) ? arrival * 1000 : Date.now();
+}
+
 export function normalizeArticle(item: GReaderItem): Article {
   return {
     id: item.id,
@@ -5256,7 +5272,7 @@ export function normalizeArticle(item: GReaderItem): Article {
     url: item.canonical?.[0]?.href || item.alternate?.[0]?.href || '',
     source: fromFreshrssName(item.origin?.title),
     sourceId: item.origin?.streamId || '',
-    published: item.published ? item.published * 1000 : Date.now(),
+    published: publishedMs(item),
     read: item.categories?.some((c) =>
       c.endsWith('/state/com.google/read')
     ) ?? false,

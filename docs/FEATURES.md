@@ -1685,6 +1685,33 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   (`src/utils/exactDate.ts`, même sortie que `toLocaleDateString`). `.hover-tip` rend le saut de ligne (`white-space:
   pre-line`). Souris seulement : au toucher, la date exacte de publication se
   lit déjà dans le volet de lecture.
+- **Dates impossibles et dates à venir** (1.12.0) : un flux peut dater une
+  entrée de l'an 275 761 ou d'une époque en microsecondes, et FreshRSS la garde
+  telle quelle. `Date` ne sait pas porter ces instants (au-delà de ±8,64e15 ms)
+  et `Intl.DateTimeFormat` lève alors une exception, dans Chrome comme dans
+  Safari : la bulle de l'heure d'une seule ligne faisait tomber toute
+  l'application sur « Something went wrong », à chaque rechargement.
+  - `normalizeArticle` (`src/stores/feedStore.ts`) ramène une date absente,
+    illisible ou hors limites à l'**heure de réception** (lue dans
+    l'identifiant), comme la clé du tri par publication ; sans réception
+    lisible, l'instant présent. Une date absente valait l'instant présent :
+    elle restait « à l'instant » à chaque rechargement. Les dates étranges
+    mais valides (an 1, an 9999, millisecondes prises pour des secondes)
+    restent telles quelles.
+  - Chaque formateur refuse un instant hors limites (`isValidTime`,
+    `src/utils/exactDate.ts`), pour une liste gardée hors ligne avant le
+    correctif : la bulle omet la ligne illisible, l'heure de la ligne et la
+    date du volet restent vides, la bande de date n'a pas de libellé.
+  - **Une date à plus d'un jour dans le futur** (un flux qui écrit 2031 par
+    erreur, un agenda daté du jour de l'événement) affichait « à l'instant »
+    jusqu'à sa date. L'heure de la ligne porte désormais la date courte
+    (« 1 janv. 2031 », l'année seulement si elle diffère), comme sa bande et
+    le volet (`timeAgo`, `src/lib/timeAgo.ts`). En deçà d'un jour, « à
+    l'instant » reste : horloge de l'appareil en retard, flux qui écrit son
+    heure locale sans fuseau (jusqu'à 14 h d'avance). La bande d'une date à
+    venir porte la date seule, sans nom de jour (réservé à la semaine
+    écoulée). Le tri par publication n'est pas concerné : la date y est déjà
+    bornée par la réception.
 - **Deux pictogrammes redessinés** (1.11.2) parce qu'ils se confondaient avec
   leur voisin : « Standard » (deux articles, titre et résumé plus court, au
   lieu de trois traits égaux à côté des quatre de « Compact ») et « Barre des

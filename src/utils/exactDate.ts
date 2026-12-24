@@ -24,7 +24,20 @@ const OPTIONS: Intl.DateTimeFormatOptions = {
  */
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
+/**
+ * Un instant que `Date` sait porter : fini, et à ±8,64e15 ms au plus (an
+ * 275 760). Au-delà, `Intl.DateTimeFormat.format` lève `RangeError: Invalid
+ * time value`, dans V8 comme dans WebKit ; un flux peut dater une entrée de
+ * l'an 275 761 et FreshRSS la garde telle quelle. Rendu au cours d'une ligne
+ * de la liste, l'erreur faisait tomber toute l'application.
+ */
+export function isValidTime(timestampMs: number): boolean {
+  return Number.isFinite(timestampMs) && Math.abs(timestampMs) <= 8.64e15;
+}
+
+/** Texte vide pour un instant que `Date` ne sait pas porter (voir `isValidTime`). */
 export function formatExactDate(timestampMs: number, locale: string): string {
+  if (!isValidTime(timestampMs)) return '';
   const key = `${locale}|${new Date().getTimezoneOffset()}`;
   let format = formatters.get(key);
   if (!format) {
