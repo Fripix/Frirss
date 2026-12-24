@@ -231,21 +231,3 @@ describe('sanitizeArticleBody — `sizes="auto"` (REG-248)', () => {
     expect(sanitizeHtml(`<img src="https://example.com/a.jpg" srcset="${srcset}" sizes="auto, 100vw">`)).toContain('sizes="auto, 100vw"');
   });
 });
-
-// Un paragraphe arabe qui commence par un mot latin (« Meta تطلق Muse… »)
-// s'affichait de gauche à droite dans le volet : `dir="auto"` suit le premier
-// caractère fort. La majorité des lettres décide, et seulement vers `rtl`.
-describe('sens des blocs du corps', () => {
-  it('bloc arabe qui commence par un mot latin : rtl ; bloc latin : auto', () => {
-    const out = sanitizeArticleBody('<h2>Meta تطلق نظارات جديدة</h2><p>Meta تطلق Muse Wonder في الأسواق العربية</p><p>Plain English text</p><li>Huawei تقدم 3 أساور</li>', 2);
-    const doc = new DOMParser().parseFromString(out, 'text/html');
-    expect([...doc.querySelectorAll('h2, p, li')].map((e) => e.getAttribute('dir'))).toEqual(['rtl', 'rtl', 'auto', 'rtl']);
-  });
-  it('un `dir` posé par la page est gardé', () => {
-    const out = sanitizeArticleBody('<p dir="ltr">Meta تطلق Muse Wonder في الأسواق</p>', 2);
-    expect(out).toContain('dir="ltr"');
-  });
-  it('blockDir: false ne pose toujours rien', () => {
-    expect(sanitizeArticleBody('<p>Meta تطلق Muse Wonder في الأسواق</p>', 2, { blockDir: false })).not.toContain('dir=');
-  });
-});

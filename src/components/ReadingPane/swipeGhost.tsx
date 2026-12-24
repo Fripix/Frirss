@@ -7,7 +7,6 @@ import { displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { readingBodyKind } from '../../lib/readingBody';
 import { articleTitle } from '../../lib/articleTitle';
 import { sanitizeArticleBody } from '../../utils/sanitizeHtml';
-import { textDir } from '../../lib/textDirection';
 import { watchTallImages } from '../../lib/tallImage';
 import { formatArticleDate } from '../../utils/dates';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
@@ -90,7 +89,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
             esc(o.t('readingPane.readingTime', { count: rt })) +
           '</span>') +
       '</div>' +
-      '<h1 dir="' + textDir(articleTitle(adj, (k) => o.t(k))) + '" class="font-bold leading-tight mb-4 reading-title" style="color:var(--reading-title);font-size:var(--fs-reading-title)">' +
+      '<h1 dir="auto" class="font-bold leading-tight mb-4 reading-title" style="color:var(--reading-title);font-size:var(--fs-reading-title)">' +
         esc(articleTitle(adj, (k) => o.t(k))) +
       '</h1>' +
       tagsHtml +

@@ -61,7 +61,6 @@ import { prefersReducedMotion } from '../../lib/reducedMotion';
 import { staggerIndexes, rememberStagger, entranceShift } from '../../lib/rowStagger';
 import { groupByDateReusing, type DateGrouping } from '../../lib/dateGroupsReuse';
 import type { Article, Filter } from '../../types';
-import { textDir } from '../../lib/textDirection';
 import { gridCardStyle, gridClassName } from '../../lib/gridCards';
 
 // Per-view scroll position, kept across remounts (e.g. returning from an
@@ -2625,7 +2624,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           </span>
         )}
         <span
-          dir={textDir(articleTitle(article, t))}
+          dir="auto"
           className={`article-title text-start truncate ${article.read ? 'font-normal' : 'font-medium'}`}
           data-theme={article.read ? 'list-title-read' : 'list-title'}
           style={{
@@ -2719,7 +2718,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         </div>
 
         <h3
-          dir={textDir(articleTitle(article, t))}
+          dir="auto"
           className={`article-title text-start leading-snug mb-1 ${article.read ? 'font-normal' : 'font-semibold'}`}
           data-theme={article.read ? 'list-title-read' : 'list-title'}
           style={{ color: article.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)' }}
@@ -2730,7 +2729,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         </h3>
 
         {viewMode !== 'compact' && (
-          <p dir={textDir(article.summary)} className="text-start line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
+          <p dir="auto" className="text-start line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
             {/* La vignette rétrécit la colonne : le terme doit venir plus tôt. */}
             <Highlighted text={resultSummary(article, searchTerms ?? [], thumbnail ? NARROW_SUMMARY : undefined)} terms={searchTerms} />
           </p>

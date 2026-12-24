@@ -162,11 +162,6 @@ la release publiée.
   avait posé entre-temps. Les étiquettes de la barre latérale restent aussi
   affichées hors ligne.
 
-- **Titres en arabe et en persan** : un titre ou un paragraphe qui commence
-  par un mot latin (« Meta », « Huawei ») s'affichait de gauche à droite. Le
-  sens suit maintenant la majorité des lettres ; un titre où les noms de
-  marque latins dominent reste de gauche à droite.
-
 - **Titres démesurés** : un titre de 2 000 caractères n'était coupé nulle part
   et débordait de l'écran, dans la liste, les cartes et le menu d'article du
   téléphone. Il est borné, sans couper un emoji ou une lettre accentuée en
