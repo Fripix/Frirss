@@ -748,6 +748,8 @@ function bumpCountsEpoch(): void { countsEpoch++; writeEpoch++; }
 // échoue (exception avant d'atteindre la ligne qui le consomme) le laisse
 // posé, sans quoi l'arrivée resterait masquée pour rien à la panne suivante.
 let skipNextArrivals = false;
+/** La dernière lecture de `tag/list` a échoué : le prochain relevé la refait. */
+let labelsReadFailed = false;
 
 // Contrôle du 2026-09-17 (Important 1) : `countsEpoch` est incrémenté au
 // moment de l'écriture LOCALE optimiste (juste avant l'appel réseau), pas à
@@ -3681,7 +3683,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (wanted && useUiStore.getState().showLabelCounts) get().loadLabelCounts();
       // Les non-lus des étiquettes viennent de `unread-count` seul (FreshRSS
       // ≥ 1.26) : rien à relever ici, et rien n'est affiché sans eux.
-    } catch { /* ignore */ }
+      labelsReadFailed = false;
+    } catch {
+      // Un démarrage freiné (429 du proxy) laissait la barre sans étiquettes
+      // jusqu'au retour sur l'onglet : le relevé suivant réessaie (`syncCounts`).
+      labelsReadFailed = true;
+    }
   },
 
   // Count articles per user label (lightweight IDs-only endpoint), in the
@@ -4206,6 +4213,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         newInView: s.randomView ? 0 : s.newInView + arrived,
       }));
       keepCounts(next);
+      // La dernière lecture des étiquettes a échoué (429 au démarrage, réseau
+      // coupé) : le serveur répond de nouveau, on la refait. Pas à chaque
+      // relevé : une requête de plus par minute pour rien.
+      if (labelsReadFailed) void get().loadLabels({ newCountsOnly: true });
       // Also refresh starred & read-later counts
       get().loadSpecialCounts();
     } catch { /* ignore */ }

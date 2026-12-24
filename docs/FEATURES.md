@@ -8455,7 +8455,12 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    pour les seules nouvelles ; `LabelMenu.test.tsx`) : un appareil resté
    affiché, sans retour sur l'onglet, proposait une étiquette supprimée
    ailleurs, et la cocher la recréait sur FreshRSS sans un mot. Reste ouvert
-   le cas d'un menu laissé affiché pendant que l'autre appareil supprime. Le sondage d'un relevé en cours
+   le cas d'un menu laissé affiché pendant que l'autre appareil supprime.
+   **Une lecture des étiquettes en échec est refaite au relevé suivant**
+   (`labelsReadFailed`, `feedStore.labelsRetry.test.ts`) : un démarrage freiné
+   (429 du proxy sur `tag/list`) laissait la barre latérale sans étiquettes
+   jusqu'au retour sur l'onglet ou à un rechargement. Seulement après un
+   échec : une lecture réussie n'ajoute aucune requête au relevé. Le sondage d'un relevé en cours
    passe par `silentRefresh` toutes les 3 s : il ne relit ni l'un ni l'autre
    (`loadSubscriptions` le fait à la fin du relevé). Le tirer-pour-rafraîchir
    mobile, qui passe par le même chemin, relit aussi. Une vue ouverte sur une
