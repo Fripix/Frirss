@@ -5241,13 +5241,6 @@ useAuthStore.subscribe((state, prev) => {
 });
 
 /**
- * Un article greader vers l'article de l'app. Titres et nom du flux : rendus
- * en ASCII (`fromFreshrssTitle`). Un article sans titre garde `title: ''` : le
- * libellé traduit se pose au rendu (`src/lib/articleTitle.ts`). Calculé ici, il
- * restait figé dans le cache mémoire et la liste hors ligne après un changement
- * de langue, et la recherche l'indexait.
- */
-/**
  * La date de publication, en millisecondes. Une date absente, illisible ou que
  * `Date` ne sait pas porter (un flux daté de l'an 275 761, une époque en
  * microsecondes : FreshRSS les garde telles quelles) vaut l'heure de réception,
@@ -5262,6 +5255,13 @@ function publishedMs(item: GReaderItem): number {
   return arrival !== null && isValidTime(arrival * 1000) ? arrival * 1000 : Date.now();
 }
 
+/**
+ * Un article greader vers l'article de l'app. Titres et nom du flux : rendus
+ * en ASCII (`fromFreshrssTitle`). Un article sans titre garde `title: ''` : le
+ * libellé traduit se pose au rendu (`src/lib/articleTitle.ts`). Calculé ici, il
+ * restait figé dans le cache mémoire et la liste hors ligne après un changement
+ * de langue, et la recherche l'indexait.
+ */
 export function normalizeArticle(item: GReaderItem): Article {
   return {
     id: item.id,

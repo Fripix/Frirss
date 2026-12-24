@@ -43,9 +43,9 @@ describe('timeAgo — dates dans le futur et hors limites', () => {
 
   it('plus d’un jour d’avance : la date, avec l’année si elle diffère', () => {
     vi.useFakeTimers().setSystemTime(NOW);
-    expect(timeAgo(Date.UTC(2031, 0, 1, 12), t, 'en')).toBe('Jan 1, 2031');
-    expect(timeAgo(Date.UTC(2026, 11, 28, 12), t, 'en')).toBe('Dec 28');
-    expect(timeAgo(Date.UTC(2031, 0, 1, 12), t, 'fr')).toBe('1 janv. 2031');
+    expect(timeAgo(new Date(2031, 0, 1, 12).getTime(), t, 'en')).toBe('Jan 1, 2031');
+    expect(timeAgo(new Date(2026, 11, 28, 12).getTime(), t, 'en')).toBe('Dec 28');
+    expect(timeAgo(new Date(2031, 0, 1, 12).getTime(), t, 'fr')).toBe('1 janv. 2031');
   });
 
   it('les dates extrêmes valides : une date, sans exception', () => {
