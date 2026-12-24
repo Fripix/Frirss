@@ -201,3 +201,74 @@ describe('useArticleMenuGestures', () => {
     expect(onOpenMenu).not.toHaveBeenCalled();
   });
 });
+
+// Tablette Android en « version bureau » : Chrome envoie son `contextmenu`
+// APRÈS le minuteur (~970 ms), et il vise le menu de FriRSS déjà ouvert sous
+// le doigt, hors de la ligne (mesuré sur l'émulateur). Personne ne l'annulait :
+// le menu de page de Chrome (Retour, Suivant, Imprimer…) se posait par-dessus.
+describe('le contextmenu tardif d’un appui long abouti (Chrome en version bureau)', () => {
+  function elsewhere() {
+    const menu = document.createElement('div');
+    menu.setAttribute('data-testid', 'opened-menu');
+    document.body.appendChild(menu);
+    return menu;
+  }
+  afterEach(() => { document.querySelectorAll('[data-testid="opened-menu"]').forEach((n) => n.remove()); });
+
+  it('visant le menu ouvert sous le doigt, il est absorbé : pas de menu de Chrome par-dessus', () => {
+    const { onOpenMenu, row } = setup();
+    const menu = elsewhere();
+    fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 30 }] });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(onOpenMenu).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(470);
+    expect(fireEvent.contextMenu(menu, { clientX: 20, clientY: 30 })).toBe(false);
+    expect(onOpenMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('sans appui abouti, un clic droit ailleurs garde le menu du navigateur', () => {
+    setup();
+    const menu = elsewhere();
+    expect(fireEvent.contextMenu(menu, { clientX: 20, clientY: 30 })).toBe(true);
+  });
+
+  it('un nouveau contact ailleurs (appui long sur un lien de l’article) garde le menu de Chrome', () => {
+    const { row } = setup();
+    const link = elsewhere();
+    fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 30 }] });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    fireEvent.touchEnd(row);
+    fireEvent.touchStart(link, { touches: [{ clientX: 50, clientY: 60 }] });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(fireEvent.contextMenu(link, { clientX: 50, clientY: 60 })).toBe(true);
+  });
+
+  it('un appui annulé par un mouvement (défilement) n’absorbe rien', () => {
+    const { onOpenMenu, row } = setup();
+    const menu = elsewhere();
+    fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 30 }] });
+    fireEvent.touchMove(row, { touches: [{ clientX: 20, clientY: 80 }] });
+    vi.advanceTimersByTime(LONG_PRESS_MS + 500);
+    expect(onOpenMenu).not.toHaveBeenCalled();
+    expect(fireEvent.contextMenu(menu, { clientX: 20, clientY: 80 })).toBe(true);
+  });
+
+  it('démontée, la ligne n’absorbe plus rien', () => {
+    const { row } = setup();
+    const menu = elsewhere();
+    fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 30 }] });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    cleanup();
+    expect(fireEvent.contextMenu(menu, { clientX: 20, clientY: 30 })).toBe(true);
+  });
+
+  it('le clic droit d’une souris, après coup, reste celui du navigateur hors de la ligne', () => {
+    const { row } = setup();
+    const menu = elsewhere();
+    fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 30 }] });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    fireEvent.touchEnd(row);
+    vi.advanceTimersByTime(5000);
+    expect(fireEvent.contextMenu(menu, { clientX: 20, clientY: 30 })).toBe(true);
+  });
+});

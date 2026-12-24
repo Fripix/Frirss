@@ -650,6 +650,14 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
     sautait sous le doigt (jusqu'à la 1.7.0). Désormais `claimContextMenu()`
     fait aboutir l'appui tout de suite, avec la même ancre que le minuteur, et
     absorbe un `contextmenu` qui arriverait après (voir *Menu d'un article*).
+    Ce délai ne vaut que pour l'agent Android : en **« version bureau »**
+    (grande tablette), Chrome l'envoie après le minuteur (~970 ms), sur le
+    menu déjà ouvert sous le doigt, hors de la ligne ; non annulé, le menu de
+    page de Chrome se posait par-dessus celui de FriRSS. Un appui tactile
+    abouti absorbe donc ce `contextmenu` au niveau de la fenêtre
+    (`useLongPress`), pendant son contact et la seconde qui suit, jusqu'au
+    toucher suivant : un appui long sur un lien ou une image de l'article
+    garde le menu de Chrome.
   - **Faiblesse assumée** : rien ne signale le geste. Même situation que
     l'appui long de classement d'un article, sans l'équivalent de la barre
     latérale pour le faire découvrir.
@@ -5775,7 +5783,13 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     comme « Résumer avec… ». Clavier, sur ordinateur (`Popover.tsx`, option
     `header`) : le focus part dans le filtre, Flèche bas entre dans la liste,
     Flèche haut depuis le premier élément y revient, Tab passe du filtre à la
-    liste et retour au lieu de fermer, Échap ferme. « Traduire avec X »
+    liste et retour au lieu de fermer, Échap ferme. Le Popover se ferme quand
+    la fenêtre change de taille, **sauf** quand seule la hauteur change
+    pendant la saisie dans son champ : c'est le clavier virtuel. Sur une
+    tablette Android tenue à l'horizontale (disposition bureau, donc le
+    Popover et non la feuille), le focus posé dans le filtre ouvrait le
+    clavier, qui raccourcissait la fenêtre, et le menu se refermait aussitôt
+    ouvert (`Popover.resize.test.tsx`). « Traduire avec X »
     vise la langue de la traduction affichée (sinon la cible) et **garde le
     réglage de repli**, comme « Résumer avec X ». Traduit, le corps montre la
     traduction **en texte** : le résumé part comme un segment HTML (le format

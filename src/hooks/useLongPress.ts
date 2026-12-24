@@ -124,6 +124,24 @@ export function useLongPress(onLongPress: (point: PressPoint) => void, opts: Lon
 
   const firedThisContact = useCallback(() => fired.current && contact.current !== null, []);
 
+  /**
+   * Chrome en « version bureau » sur une tablette Android envoie son
+   * `contextmenu` APRÈS le minuteur (~970 ms, mesuré sur l'émulateur), et il
+   * vise le menu que l'appui vient d'ouvrir sous le doigt — hors de
+   * l'élément, donc hors de `claimContextMenu`. Personne ne l'annulait : le
+   * menu de page de Chrome se posait par-dessus celui de FriRSS. Un appui
+   * TACTILE abouti absorbe donc, au niveau de la fenêtre, le `contextmenu` de
+   * son écho (`firedRecently`), jusqu'au contact suivant, où qu'il commence :
+   * l'appui long sur un lien ou une image de l'article garde le menu de
+   * Chrome.
+   */
+  const echoGuard = useRef<(() => void) | null>(null);
+  const disarmEchoGuard = useCallback(() => {
+    echoGuard.current?.();
+    echoGuard.current = null;
+  }, []);
+  useEffect(() => disarmEchoGuard, [disarmEchoGuard]);
+
   /** Aboutissement — par le minuteur, ou plus tôt par `fireNow()`. */
   const fire = useCallback((point: PressPoint) => {
     if (timer.current) {
@@ -132,8 +150,18 @@ export function useLongPress(onLongPress: (point: PressPoint) => void, opts: Lon
     }
     fired.current = true;
     releasedAt.current = null;
+    if (contact.current === 'touch' && typeof window !== 'undefined') {
+      disarmEchoGuard();
+      const absorb = (e: Event) => { if (firedRecently()) e.preventDefault(); else disarmEchoGuard(); };
+      window.addEventListener('contextmenu', absorb, true);
+      window.addEventListener('touchstart', disarmEchoGuard, { capture: true, passive: true });
+      echoGuard.current = () => {
+        window.removeEventListener('contextmenu', absorb, true);
+        window.removeEventListener('touchstart', disarmEchoGuard, true);
+      };
+    }
     callback.current(point);
-  }, []);
+  }, [disarmEchoGuard, firedRecently]);
 
   const arm = useCallback((point: PressPoint) => {
     origin.current = point;

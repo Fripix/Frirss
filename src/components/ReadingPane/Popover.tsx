@@ -7,7 +7,9 @@ const ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 
 /**
  * Menu ancré sous son déclencheur, ramené dans la fenêtre, fermé par Échap,
- * clic extérieur ou redimensionnement. Flèches haut/bas entre les éléments.
+ * clic extérieur ou redimensionnement (pas celui du clavier virtuel, qui ne
+ * change que la hauteur pendant la saisie du filtre). Flèches haut/bas entre
+ * les éléments.
  *
  * `header` (un champ de filtre) se pose AU-DESSUS du `role="menu"` — un champ
  * de saisie n'est pas un enfant permis d'un menu. Avec lui, le focus part dans
@@ -25,6 +27,8 @@ export default function Popover({ anchor, onClose, children, header, label }: {
   // Android (tablette) : le retour ferme le menu, lui seul (M-08).
   useBackLayer(true, onClose);
   const [pos, setPos] = useState({ left: 0, top: 0 });
+  // Largeur à l'ouverture : voir le `resize` plus bas.
+  const openWidth = useRef(window.innerWidth);
 
   useLayoutEffect(() => {
     const box = ref.current;
@@ -66,11 +70,22 @@ export default function Popover({ anchor, onClose, children, header, label }: {
         : (e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length);
       items[next].focus();
     };
+    // Fenêtre redimensionnée, tournée : la position ne vaut plus, le menu se
+    // ferme. Sauf le clavier virtuel d'Android, ouvert pour le champ de
+    // filtre, qui ne fait que raccourcir la fenêtre : sur une tablette tenue
+    // à l'horizontale (disposition bureau), le menu de traduction se
+    // refermait aussitôt ouvert.
+    const onResize = () => {
+      const active = document.activeElement;
+      const typing = active instanceof HTMLInputElement && !!ref.current?.contains(active);
+      if (typing && window.innerWidth === openWidth.current) return;
+      onClose();
+    };
     document.addEventListener('keydown', onKey, true);
-    window.addEventListener('resize', onClose);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('resize', onClose);
+      window.removeEventListener('resize', onResize);
     };
   }, [onClose]);
 
