@@ -973,4 +973,49 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(headings(subtitle)).toContain('What do you think?');
     });
   });
+
+  // ── 1.12.0-r2 : des textes que la page ne montre pas (OpenAI, Zoomit) ──
+  // OpenAI : `<a>GDPx<span class="sr-only">(opens in a new window)</span></a>`,
+  // dix fois ; Readability retire la classe et le texte s'affichait. Zoomit :
+  // l'infobulle « کپی لینک » (« Copier le lien »), montrée au survol de
+  // l'intertitre (`group-hover/heading:visible`), avant chaque intertitre.
+  describe(`${prefix}des textes que la page ne montre pas : lecteurs d’écran dans un lien, infobulle au survol (OpenAI, Zoomit)`, () => {
+    const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1><div class="post-content">${inner}</div></article>`);
+    const textAfter = (inner: string) => textOf(extractArticle(URL_, page(inner))!.content);
+    const newWindow = '<span class="sr-only">(opens in a new window)</span>';
+
+    it('« (opens in a new window) » ne s’affiche plus après le texte des liens (OpenAI)', () => {
+      const text = textAfter(`${paragraphs(1, 2)}<p>${sentence(3, 'Paragraphe')} Download for <a href="https://example.org/mac">Mac${newWindow}</a> or <a href="https://example.org/win">Windows${newWindow}</a>.</p>${paragraphs(4, 2)}`);
+      expect(text).toContain('Download for Mac or Windows.');
+      expect(text).not.toContain('(opens in a new window)');
+    });
+
+    it('l’infobulle « Copier le lien » montrée au survol d’un intertitre ne s’affiche pas, l’intertitre reste (Zoomit)', () => {
+      const tool = '<div class="e5EF9G_root group-hover/heading:visible group-hover/heading:opacity-100"><div class="e5EF9G_wrapper"><svg viewBox="0 0 256 256"><path d="M0 0h256"></path></svg><div class="e5EF9G_tooltip">کپی لینک</div></div></div>';
+      const html = extractArticle(URL_, page(`${paragraphs(1, 2)}<div class="group/heading relative">${tool}<h2 id="a1">سطح آب دریاچه به پایین‌ترین میزان خود نزدیک می‌شود</h2></div>${paragraphs(3, 2)}`))!.content;
+      expect(textOf(html)).not.toContain('کپی لینک');
+      expect(all(html, 'h2').map((h) => norm(h.textContent))).toEqual(['سطح آب دریاچه به پایین‌ترین میزان خود نزدیک می‌شود']);
+    });
+
+    // Formes qui pourraient casser : un texte réservé qui est le seul nom d'un lien, ou un texte d'article montré au survol.
+    it('le seul nom d’un lien (une icône et son texte réservé), un texte réservé hors d’un lien ou re-montré à une taille d’écran restent', () => {
+      const text = textAfter(`${paragraphs(1, 2)}<p>${sentence(3, 'Paragraphe')} Le rapport : <a href="https://example.org/rapport.pdf"><svg viewBox="0 0 1 1"></svg><span class="sr-only">Télécharger le rapport annuel</span></a>, puis <span class="sr-only">une note réservée</span> et <a href="https://example.org/x">un lien<span class="sr-only md:not-sr-only"> montré en bureau</span></a>.</p>${paragraphs(4, 2)}`);
+      expect(text).toContain('Télécharger le rapport annuel');
+      expect(text).toContain('une note réservée');
+      expect(text).toContain('montré en bureau');
+    });
+
+    it('un texte réservé dans du code reste', () => {
+      const html = extractArticle(URL_, page(`${paragraphs(1, 2)}<pre><code><a href="https://example.org/doc">fetch<span class="sr-only">(documentation)</span></a>(url)</code></pre>${paragraphs(4, 2)}`))!.content;
+      expect(textOf(html)).toContain('(documentation)');
+    });
+
+    it('une légende montrée au survol d’une image, ou une phrase montrée au survol près d’un intertitre, reste', () => {
+      const caption = `<figure class="group"><img src="https://example.com/photo.jpg" width="800" height="500"><figcaption class="invisible group-hover:visible">Une légende montrée au survol de la photo, assez longue pour compter.</figcaption></figure>`;
+      const note = `<div class="group/heading"><p class="group-hover/heading:visible">${sentence(70, 'Note')}</p><h2 id="b">Un intertitre</h2></div>`;
+      const text = textAfter(`${paragraphs(1, 2)}${caption}${paragraphs(3, 1)}${note}${paragraphs(4, 2)}`);
+      expect(text).toContain('Une légende montrée au survol de la photo');
+      expect(text).toContain(sentence(70, 'Note'));
+    });
+  });
 }

@@ -7330,7 +7330,17 @@ serveur de développement en 1.4.4.)*
   vides, Readability retirant ce qui est `aria-hidden`) perd cet attribut
   avant Readability (`showHeadingAnchors`, 1.12.0) ; l'icône d'ancre posée
   avant le texte (GitHub), le « # » ou le « ¶ » après lui, un lien vers une
-  autre page restent `aria-hidden`. **Seul compte le texte que la page
+  autre page restent `aria-hidden`. Avant toute passe aussi
+  (`dropUnshownTexts`, 1.12.0-r2), deux textes que la page ne montre pas et
+  que Readability, en retirant les classes, rendait visibles sortent : le
+  texte réservé aux lecteurs d'écran (`sr-only`, `visually-hidden`,
+  `screen-reader-text`) **dans un lien qui montre aussi le sien** — « (opens
+  in a new window) » dix fois chez OpenAI —, et, à côté d'un intertitre, ce
+  qui ne se montre qu'au survol (`group-hover:visible`) sans porter de
+  phrase — l'infobulle « کپی لینک » (« Copier le lien ») de Zoomit. Le seul
+  nom d'un lien (une icône et son texte réservé), un texte réservé hors d'un
+  lien, re-montré à une taille d'écran ou dans du code, une légende montrée au
+  survol d'une image restent. **Seul compte le texte que la page
   montre** dans la part des liens (`notShown`) : le « (opens in a new
   window) » réservé aux lecteurs d'écran d'un lien d'OpenAI portait une
   phrase à 51,6 % de liens, et elle ne revenait pas (1.12.0). Un bloc qui ne

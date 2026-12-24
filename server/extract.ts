@@ -610,6 +610,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
   keepCodeControlsAsText(page);
   decodeProtectedEmails(page);
   showHeadingAnchors(page);
+  dropUnshownTexts(page);
   stripBoilerplate(page);
   joinSplitBody(page);
   const root = parseFragment(input.result);
@@ -664,6 +665,8 @@ function extractWith(url: string, html: string, options: PassOptions): Pass | nu
     decodeProtectedEmails(document.documentElement as unknown as Element);
     // Le texte d’un intertitre écrit dans son ancre `aria-hidden` se lit (campagne 1.12.0).
     showHeadingAnchors(document.documentElement as unknown as Element);
+    // Ce que la page ne montre pas, et que Readability montrerait (campagne 1.12.0-r2).
+    dropUnshownTexts(document.documentElement as unknown as Element);
     return document;
   };
   // Les blocs étrangers à l'article sortent avant toute passe (M-04).
@@ -3375,6 +3378,46 @@ export function decodeProtectedEmails(root: Element): void {
 }
 
 /** Les liens `aria-hidden` d'un intertitre. */
+/** Classes du texte réservé aux lecteurs d'écran. */
+const SCREEN_READER_ONLY = ['sr-only', 'visually-hidden', 'screen-reader-text'];
+/** Une classe Tailwind qui ne montre l'élément qu'au survol de son groupe : `group-hover:visible`, `group-hover/heading:visible`. */
+const SHOWN_ON_HOVER = /^group-hover(?:\/[\w-]+)?:visible$/;
+
+/**
+ * Retire de `root`, avant toute passe, deux textes que la page ne montre pas
+ * et que l'article complet montrait, Readability retirant les classes qui
+ * les cachaient (campagne 1.12.0-r2) :
+ * - le texte réservé aux lecteurs d'écran DANS un lien qui montre aussi son
+ *   propre texte — « (opens in a new window) » dix fois chez OpenAI. Seul
+ *   dans son lien (une icône et son nom), hors d'un lien, re-montré à une
+ *   taille d'écran (`md:not-sr-only`, `focus:not-sr-only`) ou dans du code,
+ *   il reste ;
+ * - à côté d'un intertitre, ce qui ne se montre qu'au survol
+ *   (`group-hover:visible`) et ne porte pas de phrase : l'infobulle « کپی
+ *   لینک » (« Copier le lien ») de Zoomit, avant chaque intertitre.
+ */
+function dropUnshownTexts(root: Element): void {
+  const tokensOf = (el: Element) => (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+  const readerOnly = (el: Element) => {
+    const tokens = tokensOf(el);
+    return tokens.some((token) => SCREEN_READER_ONLY.includes(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
+  };
+  for (const el of Array.from(root.querySelectorAll(SCREEN_READER_ONLY.map((name) => `a .${name}`).join(', '))) as Element[]) {
+    if (!root.contains(el) || !readerOnly(el) || el.closest('pre, code')) continue;
+    const link = el.closest('a');
+    if (!link) continue;
+    const shown = link.cloneNode(true) as Element;
+    for (const inner of Array.from(shown.querySelectorAll('*')) as Element[]) if (readerOnly(inner)) inner.remove();
+    if (/[\p{L}\p{N}]/u.test(shown.textContent || '')) el.remove();
+  }
+  for (const el of Array.from(root.querySelectorAll('[class*="group-hover"]')) as Element[]) {
+    if (!root.contains(el) || !tokensOf(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
+    if (!Array.from(el.parentElement?.children ?? []).some((near) => near !== el && /^h[1-6]$/i.test(near.tagName))) continue;
+    if (blocksOf(el).some((block) => sentencesOf(block).some(isTracked))) continue;
+    el.remove();
+  }
+}
+
 const HEADING_HIDDEN_LINKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `${tag} a[aria-hidden="true"]`).join(', ');
 
 /**

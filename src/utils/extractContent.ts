@@ -791,6 +791,38 @@ export function decodeProtectedEmails(root: Element): void {
   }
 }
 
+/** Classes du texte réservé aux lecteurs d'écran. */
+const SCREEN_READER_ONLY = ['sr-only', 'visually-hidden', 'screen-reader-text'];
+/** Une classe Tailwind qui ne montre l'élément qu'au survol de son groupe : `group-hover:visible`, `group-hover/heading:visible`. */
+const SHOWN_ON_HOVER = /^group-hover(?:\/[\w-]+)?:visible$/;
+
+/**
+ * Retire, avant toute passe, le texte réservé aux lecteurs d'écran d'un lien
+ * qui montre le sien, et l'infobulle d'intertitre montrée au survol (voir le
+ * serveur : OpenAI, Zoomit, campagne 1.12.0-r2).
+ */
+function dropUnshownTexts(root: Element): void {
+  const tokensOf = (el: Element) => (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+  const readerOnly = (el: Element) => {
+    const tokens = tokensOf(el);
+    return tokens.some((token) => SCREEN_READER_ONLY.includes(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
+  };
+  for (const el of Array.from(root.querySelectorAll(SCREEN_READER_ONLY.map((name) => `a .${name}`).join(', ')))) {
+    if (!root.contains(el) || !readerOnly(el) || el.closest('pre, code')) continue;
+    const link = el.closest('a');
+    if (!link) continue;
+    const shown = link.cloneNode(true) as Element;
+    for (const inner of Array.from(shown.querySelectorAll('*'))) if (readerOnly(inner)) inner.remove();
+    if (/[\p{L}\p{N}]/u.test(shown.textContent || '')) el.remove();
+  }
+  for (const el of Array.from(root.querySelectorAll('[class*="group-hover"]'))) {
+    if (!root.contains(el) || !tokensOf(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
+    if (!Array.from(el.parentElement?.children ?? []).some((near) => near !== el && /^h[1-6]$/i.test(near.tagName))) continue;
+    if (blocksOf(el).some((block) => sentencesOf(block).some(isTracked))) continue;
+    el.remove();
+  }
+}
+
 /** Les liens `aria-hidden` d'un intertitre. */
 const HEADING_HIDDEN_LINKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `${tag} a[aria-hidden="true"]`).join(', ');
 
@@ -3569,6 +3601,7 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     decodeProtectedEmails(parsed.documentElement);
     // Le texte d’un intertitre écrit dans son ancre `aria-hidden` se lit (campagne 1.12.0).
     showHeadingAnchors(parsed.documentElement);
+    dropUnshownTexts(parsed.documentElement);
     absolutizeUrls(parsed, url);
     return parsed;
   };
@@ -3686,6 +3719,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
       keepCodeControlsAsText(page.documentElement);
       decodeProtectedEmails(page.documentElement);
       showHeadingAnchors(page.documentElement);
+      dropUnshownTexts(page.documentElement);
       stripBoilerplate(page.documentElement);
       joinSplitBody(page.documentElement);
       frame = frameOf(page, base);
