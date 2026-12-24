@@ -11492,13 +11492,21 @@ les clés modifiées sur l'appareil.
   restait à B). Elle passe
   `applyServerPrefs(…, { onlyPresent: true })` : aucun défaut de compte ancien
   n'est forcé pour une clé absente — ce tri ne vaut qu'au démarrage. Si
-  l'ordre de la liste affichée change (`articleOrder` ou l'ordre du flux
-  ouvert), la liste est rechargée ; `aiStore.load()` n'est relancé que si une
+  l'ordre de la liste affichée change (`articleOrder`, l'ordre du flux
+  ouvert ou le critère de tri), la liste est rechargée ; `aiStore.load()` n'est relancé que si une
   clé `ai*` a changé.
 - **Aucune modification perdue — tant que la session dure** : les valeurs
   connues (`frirss_prefsKnown`) et les clés sales (`frirss_prefsDirty`) sont
   dans le localStorage. Au démarrage, `hydratePrefs()` applique le serveur,
-  puis réapplique par-dessus les clés sales locales, qui repartent. Un envoi
+  puis réapplique par-dessus les clés sales locales, qui repartent. **Si
+  l'ordre ou le critère de tri de la liste affichée en sort changé** (réglé
+  sur un autre appareil), la liste est rechargée comme à la relecture
+  (`reloadIfOrderChanged`, `reloadForSort` pour le critère), mais seulement
+  si une liste est affichée ou en route : avant le choix de la vue, elle
+  partira d'elle-même avec le bon ordre. Avant, la lecture partie avec
+  l'ancien réglage était jugée périmée et personne ne relevait ses drapeaux :
+  squelette sans fin, ou liste restée dans l'ancien ordre
+  (`prefsSync.startupOrder.test.ts`). Un envoi
   en échec garde ses clés sales et est retenté au retour du réseau
   (`online`), au retour au premier plan et par attente croissante (5 s,
   doublée jusqu'à 60 s). `stopSync()` (déconnexion) efface les deux : se

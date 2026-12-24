@@ -164,6 +164,27 @@ function shownOrder(): string {
   return effectiveListOrder(order, ui.articleSort);
 }
 
+/**
+ * Un ordre ou un critère de tri arrivé d'ailleurs : la liste affichée est une
+ * autre liste, à recharger. Sauf sur un tirage : il ne dépend pas de l'ordre,
+ * et changerait sous les yeux. Un critère de tri changé passe par
+ * `reloadForSort`, comme depuis les Préférences : l'ancienne liste et sa suite
+ * ne restent pas le temps du chargement.
+ *
+ * `onlyShown` (lecture du démarrage) : seulement si une liste est affichée ou
+ * en route. Avant le choix de la vue, celle-ci partira d'elle-même avec le bon
+ * ordre ; après, la lecture partie avec l'ancien était jugée périmée et
+ * personne ne relevait ses drapeaux (squelette sans fin), ou la liste restait
+ * dans l'ancien ordre.
+ */
+function reloadIfOrderChanged(orderBefore: string, sortChanged: boolean, opts?: { onlyShown?: boolean }): void {
+  const feed = useFeedStore.getState();
+  if (shownOrder() === orderBefore || feed.randomView) return;
+  if (opts?.onlyShown && !feed.loading && !feed.revalidating && feed.articles.length === 0) return;
+  if (sortChanged) feed.reloadForSort();
+  else void feed.loadArticles();
+}
+
 // ── Envoi ───────────────────────────────────────────────────────────
 function armPushRetry(): void {
   clearPushRetry();
@@ -410,10 +431,13 @@ export async function hydratePrefs(): Promise<void> {
   ]);
   const pending = pickKeys(local, [...dirty]);
 
+  const orderBefore = shownOrder();
+  const sortBefore = useUiStore.getState().articleSort;
   if (hasAny) applyQuietly(serverPrefs);
   // Le serveur d'abord (avec ses défauts de compte ancien), puis les clés
   // sales locales par-dessus : elles l'emportent, et repartent.
   if (dirty.size) applyQuietly(pending, { onlyPresent: true });
+  reloadIfOrderChanged(orderBefore, useUiStore.getState().articleSort !== sortBefore, { onlyShown: true });
 
   known = server;
   persistKnown();
@@ -473,14 +497,7 @@ export async function refreshPrefs(): Promise<void> {
 
   // Changer l'ordre ne recharge que là où l'interface le fait (Préférences,
   // menu du flux) : un ordre arrivé d'ailleurs doit recharger la liste aussi.
-  // Sauf sur un tirage : il ne dépend pas de l'ordre, et changerait sous les yeux.
-  // Un critère de tri changé passe par `reloadForSort`, comme depuis les
-  // Préférences : l'ancienne liste et sa suite ne restent pas le temps du
-  // chargement.
-  if (shownOrder() !== orderBefore && !useFeedStore.getState().randomView) {
-    if ('articleSort' in changes) useFeedStore.getState().reloadForSort();
-    else void useFeedStore.getState().loadArticles();
-  }
+  reloadIfOrderChanged(orderBefore, 'articleSort' in changes);
   if (Object.keys(changes).some((k) => k.startsWith('ai'))) void useAiStore.getState().load();
 }
 
