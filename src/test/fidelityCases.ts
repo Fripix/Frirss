@@ -42,6 +42,57 @@ export function defineFidelityCases(api: FidelityApi): void {
   const textOf = (html: string) => norm(parse(`<!doctype html><html><body>${html}</body></html>`).body.textContent);
   const all = (html: string, selector: string) => Array.from(parse(`<!doctype html><html><body>${html}</body></html>`).querySelectorAll(selector)) as Element[];
   const occurrences = (text: string, needle: string) => text.split(needle).length - 1;
+  /** Les caractères de texte lus (`textContent`) pendant `run`, sur les nœuds de l’analyseur de ce côté : une mesure du travail que la charge de la machine ne fausse pas. */
+  /**
+   * Le travail fait sur le document pendant `run`, compté sur les nœuds de l’analyseur de ce côté : caractères de texte
+   * lus, pas vers un voisin ou un parent, sélecteurs évalués. Une mesure que la charge de la machine ne fausse pas.
+   */
+  const domWork = (run: () => void): number => {
+    const d = parse('<!doctype html><html><body><p>x</p></body></html>');
+    const probes: object[] = [d.body.firstElementChild as object, (d.body.firstElementChild as Element).firstChild as object];
+    const getters = ['textContent', 'nextElementSibling', 'previousElementSibling', 'nextSibling', 'previousSibling', 'parentElement', 'parentNode', 'children', 'childNodes'];
+    const methods = ['querySelectorAll', 'querySelector', 'closest', 'matches', 'contains', 'cloneNode', 'getElementsByTagName'];
+    // Une chaîne compte sa longueur, une collection (enfants, résultats d’une recherche) son nombre d’éléments : c’est ce qu’on parcourt.
+    const cost = (v: unknown) => (typeof v === 'string' ? v.length : v && typeof (v as { length?: unknown }).length === 'number' ? (v as { length: number }).length + 1 : 1);
+    const patched: Array<[object, string, PropertyDescriptor]> = [];
+    let total = 0;
+    for (const probe of probes) {
+      for (let proto = Object.getPrototypeOf(probe); proto; proto = Object.getPrototypeOf(proto)) {
+        for (const name of [...getters, ...methods]) {
+          const desc = Object.getOwnPropertyDescriptor(proto, name);
+          if (!desc || patched.some(([p, n]) => p === proto && n === name)) continue;
+          if (desc.get) {
+            const get = desc.get;
+            patched.push([proto, name, desc]);
+            Object.defineProperty(proto, name, { ...desc, get(this: unknown) { const v = get.call(this); total += cost(v); return v; } });
+          } else if (typeof desc.value === 'function') {
+            const fn = desc.value as (...a: unknown[]) => unknown;
+            patched.push([proto, name, desc]);
+            Object.defineProperty(proto, name, { ...desc, value(this: unknown, ...a: unknown[]) { const v = fn.apply(this, a); total += cost(v); return v; } });
+          }
+        }
+      }
+    }
+    try { run(); } finally { for (const [proto, name, desc] of patched.reverse()) Object.defineProperty(proto, name, desc); }
+    return total;
+  };
+  const charsRead = (run: () => void): number => {
+    const d = parse('<!doctype html><html><body><p>x</p></body></html>');
+    const probes: object[] = [d.body.firstElementChild as object, (d.body.firstElementChild as Element).firstChild as object];
+    const patched: Array<[object, PropertyDescriptor]> = [];
+    let total = 0;
+    for (const probe of probes) {
+      for (let proto = Object.getPrototypeOf(probe); proto; proto = Object.getPrototypeOf(proto)) {
+        const desc = Object.getOwnPropertyDescriptor(proto, 'textContent');
+        if (!desc?.get || patched.some(([p]) => p === proto)) continue;
+        const get = desc.get;
+        patched.push([proto, desc]);
+        Object.defineProperty(proto, 'textContent', { ...desc, get(this: unknown) { const v = get.call(this) as string | null; total += v ? v.length : 0; return v; } });
+      }
+    }
+    try { run(); } finally { for (const [proto, desc] of patched) Object.defineProperty(proto, 'textContent', desc); }
+    return total;
+  };
   const resolved = (html: string) => {
     const d = parse(`<!doctype html><html><body>${html}</body></html>`);
     resolveLazyImages(d.documentElement as unknown as Element);
@@ -732,11 +783,15 @@ export function defineFidelityCases(api: FidelityApi): void {
     });
 
     // Campagne 1.12.0-r2 : le texte de l'intertitre était relu pour chaque ancre (16 000 ancres : 20 s ; 8 000 : 5 s).
+    // Mesuré en caractères de texte lus, pas en millisecondes : une durée dépend de la machine (la CI a mis 4,2 s pour une borne de 4 s).
     it('un intertitre de milliers d’ancres `aria-hidden` ne coûte pas le carré de leur nombre', () => {
-      const links = Array.from({ length: 8000 }, (_, i) => `<a href="#a${i}" aria-hidden="true">${i}</a>`).join('');
-      const started = Date.now();
-      out(`${paragraphs(1, 3)}<h2 id="x">${links}</h2>${paragraphs(4, 3)}`);
-      expect(Date.now() - started).toBeLessThan(4000);
+      const page = (n: number) => `${paragraphs(1, 3)}<h2 id="x">${Array.from({ length: n }, (_, i) => `<a href="#a${i}" aria-hidden="true">${i}</a>`).join('')}</h2>${paragraphs(4, 3)}`;
+      const read = (n: number) => { const html = page(n); return charsRead(() => out(html)); };
+      const small = read(800);
+      const big = read(1600);
+      expect(small).toBeGreaterThan(0);
+      // Linéaire : à peu près le double ; au carré (le texte de l’intertitre relu pour chaque ancre) : le quadruple.
+      expect(big).toBeLessThan(small * 3);
     }, 60000);
 
     // Campagne 1.12.0-r2 : Readability rendait l'ancre absolue, et l'intertitre ouvrait la source dans un nouvel onglet.
@@ -1047,17 +1102,29 @@ export function defineFidelityCases(api: FidelityApi): void {
   // tourne sur le fil principal, et le serveur a 10 s par page.
   describe(`${prefix}relecture 1.12.0-r2 — pages piégées et style en ligne`, () => {
     const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1><div class="post-content">${inner}</div></article>`);
-    const timed = (inner: string) => { const started = Date.now(); extractArticle(URL_, page(inner)); return Date.now() - started; };
+    // Mesuré en travail sur le document, pas en millisecondes : linéaire, la page deux fois plus grande coûte à peu près le double.
+    const work = (inner: string) => { const html = page(inner); return domWork(() => { extractArticle(URL_, html); }); };
 
     it('mille paires paragraphe / citation `aria-hidden` ne coûtent pas le carré', () => {
-      const pairs = Array.from({ length: 1000 }, (_, i) => `<p aria-hidden="true">x${i}</p><blockquote aria-hidden="true">${sentence(i, 'Citation')}</blockquote>`).join('');
-      expect(timed(`${paragraphs(1, 3)}${pairs}${paragraphs(4, 3)}`)).toBeLessThan(6000);
+      // Ce coût-là ne passe pas par les accès au document que `domWork` compte : on compare des durées entre elles,
+      // jamais à une borne fixe. Quatre fois plus de paires : au carré, seize fois plus long (mesuré ×9) ; linéaire, ×4 au plus.
+      const pairs = (n: number) => Array.from({ length: n }, (_, i) => `<p aria-hidden="true">x${i}</p><blockquote aria-hidden="true">${sentence(i, 'Citation')}</blockquote>`).join('');
+      const fastest = (inner: string) => {
+        const html = page(inner);
+        let best = Infinity;
+        for (let k = 0; k < 3; k++) { const started = performance.now(); extractArticle(URL_, html); best = Math.min(best, performance.now() - started); }
+        return best;
+      };
+      const small = fastest(`${paragraphs(1, 3)}${pairs(250)}${paragraphs(4, 3)}`);
+      const big = fastest(`${paragraphs(1, 3)}${pairs(1000)}${paragraphs(4, 3)}`);
+      expect(big).toBeLessThan(small * 7 + 50);
     }, 60000);
 
     it('un lien de milliers de textes réservés aux lecteurs d’écran, et des milliers d’infobulles sœurs, ne coûtent pas le carré', () => {
-      const link = `<p><a href="/x">Lien${Array.from({ length: 3000 }, (_, i) => `<span class="sr-only">r${i}</span>`).join('')}</a></p>`;
-      const tips = `<div>${Array.from({ length: 3000 }, (_, i) => `<span class="group-hover:visible">t${i}</span>`).join('')}<h2>Un intertitre</h2></div>`;
-      expect(timed(`${paragraphs(1, 3)}${link}${tips}${paragraphs(4, 3)}`)).toBeLessThan(6000);
+      const trap = (n: number) => `<p><a href="/x">Lien${Array.from({ length: n }, (_, i) => `<span class="sr-only">r${i}</span>`).join('')}</a></p><div>${Array.from({ length: n }, (_, i) => `<span class="group-hover:visible">t${i}</span>`).join('')}<h2>Un intertitre</h2></div>`;
+      const small = work(`${paragraphs(1, 3)}${trap(500)}${paragraphs(4, 3)}`);
+      const big = work(`${paragraphs(1, 3)}${trap(1000)}${paragraphs(4, 3)}`);
+      expect(big).toBeLessThan(small * 3);
     }, 60000);
 
     it('un style en ligne se lit comme le navigateur : la dernière déclaration gagne, sauf `!important` ; les commentaires ne comptent pas', () => {
