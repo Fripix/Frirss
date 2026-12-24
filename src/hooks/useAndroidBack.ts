@@ -12,7 +12,7 @@ import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from
 
 let layers: HistoryLayers | null = null;
 let onPop: ((e: PopStateEvent) => void) | null = null;
-let closeFixed: Record<Layer, () => boolean | void> | null = null;
+let closeFixed: Record<Layer, () => void> | null = null;
 
 function depthOf(state: unknown): number | undefined {
   const d = (state as { frirssDepth?: unknown } | null)?.frirssDepth;
@@ -40,15 +40,15 @@ export function resetBackLayers(): void {
   layers = null; onPop = null; closeFixed = null;
 }
 
-/** The three fixed layers: the article, the feed drawer, the preferences (`fixedBackLayers`). */
+/** The fixed layers: the article, Reading Focus, the feed drawer, the preferences (`fixedBackLayers`). */
 export function useAndroidBack(
   open: Record<Layer, boolean>,
-  close: Record<Layer, () => boolean | void>,
+  close: Record<Layer, () => void>,
 ): void {
   useEffect(() => { closeFixed = close; });
   useEffect(() => {
     registry()?.sync(open);
-  }, [open.article, open.drawer, open.prefs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open.article, open.focus, open.drawer, open.prefs]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /**

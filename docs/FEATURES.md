@@ -1341,17 +1341,22 @@ d'adopter la disposition mobile.
   une entrée d'historique, et un retour (geste depuis le bord, bouton
   Précédent) ferme la couche du dessus, **elle seule** ; un retour sans couche
   ouverte quitte l'app, comme toute app. Deux familles, un seul registre :
-  - les **trois couches fixes** — article, tiroir des flux, Préférences —
+  - les **couches fixes** — article, Focus, tiroir des flux, Préférences —
     branchées dans `App.tsx` par `useAndroidBack` (`fixedBackLayers`), dans
-    cet ordre de superposition (Préférences avant tiroir avant article).
+    cet ordre de superposition (Préférences avant tiroir avant Focus avant
+    article).
     L'article et les Préférences sont des couches **à toute taille d'écran** :
     sur tablette, l'article ouvert à côté de la liste se ferme au retour et la
     liste reste ; le tiroir, seulement sous la disposition bureau, où la barre
     latérale n'en est pas un (issue #48 : sur tablette, le retour depuis un
-    article quittait l'app). En **mode Focus**, hors téléphone, le retour
-    quitte d'abord le Focus, comme Échap, et l'article garde son entrée
-    (`articleBack`) : fermer l'article laissait un volet vide, sans liste ni
-    barre d'outils, dont seul Échap au clavier sortait ;
+    article quittait l'app). Le **mode Focus**, hors téléphone, est une
+    quatrième couche, au-dessus de l'article : le retour quitte d'abord le
+    Focus, comme Échap, puis ferme l'article (fermer l'article laissait un
+    volet vide, sans liste ni barre d'outils, dont seul Échap au clavier
+    sortait). Son entrée est poussée quand on l'active, par un toucher ou une
+    touche : Chrome saute au retour une entrée poussée sans geste — un premier
+    essai qui reprenait l'entrée de l'article après un retour refusé quittait
+    l'app au retour suivant (mesuré sur l'émulateur) ;
   - les **surfaces flottantes**, au-dessus des trois, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
     (menus d'options, feuille « More », menu d'article et d'étiquettes au

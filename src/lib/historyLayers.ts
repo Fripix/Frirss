@@ -25,11 +25,11 @@
  * back semantics (edge swipe, no system button) and the owner asked that
  * nothing change there; desktops keep the browser's own Back.
  */
-export type Layer = 'article' | 'drawer' | 'prefs';
+export type Layer = 'article' | 'focus' | 'drawer' | 'prefs';
 
 /** Z-order of the fixed layers: the last one is on top. Floating surfaces
  * sit above all three, the last opened on top. */
-const ORDER: readonly Layer[] = ['article', 'drawer', 'prefs'];
+const ORDER: readonly Layer[] = ['article', 'focus', 'drawer', 'prefs'];
 
 export function isAndroid(userAgent: string): boolean {
   return /\bAndroid\b/i.test(userAgent);
@@ -55,27 +55,24 @@ export function androidBackGesture(userAgent: string, maxTouchPoints: number): b
  * size: beside the list on a tablet too, Back closes it and the list stays
  * (issue #48 — before, Back left the app there). The preferences too. The
  * drawer only below the desktop layout: there the sidebar is not a drawer.
+ * Reading Focus, off a phone (a phone shows no Focus), is a layer above the
+ * article: Back leaves Focus first, as Escape does, then closes the article.
+ * Closing the article in Focus left an empty reading pane with no list and
+ * no toolbar, which only Escape on a keyboard could leave (review of #48).
+ * Its entry is pushed when Focus is turned on, by a tap or a key: Chrome
+ * skips on Back an entry pushed without a user gesture (measured: one pushed
+ * back after a refused close was skipped, and Back left the app).
  */
 export function fixedBackLayers(
   breakpoint: 'mobile' | 'tablet' | 'desktop',
-  state: { article: boolean; sidebarVisible: boolean; preferencesOpen: boolean },
+  state: { article: boolean; readingFocus: boolean; sidebarVisible: boolean; preferencesOpen: boolean },
 ): Record<Layer, boolean> {
-  return { article: state.article, drawer: breakpoint !== 'desktop' && state.sidebarVisible, prefs: state.preferencesOpen };
-}
-
-/**
- * Back on the article layer. In Reading Focus, off a phone, it leaves Focus
- * first, as Escape does, and the article keeps its entry (`false`): closing
- * the article left an empty reading pane with no list and no toolbar, which
- * only Escape on a keyboard could leave (review of issue #48). A phone shows
- * no Focus: Back closes the article there.
- */
-export function articleBack(state: { mobile: boolean; readingFocus: boolean; leaveFocus: () => void; closeArticle: () => void }): false | void {
-  if (!state.mobile && state.readingFocus) {
-    state.leaveFocus();
-    return false;
-  }
-  state.closeArticle();
+  return {
+    article: state.article,
+    focus: breakpoint !== 'mobile' && state.readingFocus,
+    drawer: breakpoint !== 'desktop' && state.sidebarVisible,
+    prefs: state.preferencesOpen,
+  };
 }
 
 export interface HistoryLayersIO {
@@ -84,8 +81,7 @@ export interface HistoryLayersIO {
   /** `history.go(delta)`, delta < 0. */
   go: (delta: number) => void;
   /** Closes a fixed layer. */
-  /** Close a fixed layer; `false` refuses (it stays, and keeps its entry). */
-  close: (layer: Layer) => boolean | void;
+  close: (layer: Layer) => void;
   /** Runs `fn` once the current render has settled (`queueMicrotask`). */
   schedule: (fn: () => void) => void;
 }
@@ -106,8 +102,8 @@ export class HistoryLayers {
    * pushed entry), so new entries go on from it. */
   constructor(private io: HistoryLayersIO, private base = 0) {}
 
-  /** Call on every change of the three booleans. */
-  sync(state: Record<Layer, boolean>): void {
+  /** Call on every change of the fixed layers (a missing one is closed). */
+  sync(state: Partial<Record<Layer, boolean>>): void {
     ORDER.forEach((layer, rank) => {
       if (state[layer] && !this.open.has(layer)) {
         this.open.set(layer, { rank, close: () => this.io.close(layer) });

@@ -80,8 +80,8 @@ describe("l'adresse après une fermeture dans l'app, sur Android", () => {
   function Phone() {
     const open = useFeedStore((s) => s.selectedArticle !== null);
     useAndroidBack(
-      { article: open, drawer: false, prefs: false },
-      { article: () => useFeedStore.setState({ selectedArticle: null }), drawer: () => {}, prefs: () => {} },
+      { article: open, focus: false, drawer: false, prefs: false },
+      { article: () => useFeedStore.setState({ selectedArticle: null }), focus: () => {}, drawer: () => {}, prefs: () => {} },
     );
     useArticleLink();
     return null;

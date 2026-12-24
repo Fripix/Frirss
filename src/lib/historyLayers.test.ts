@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { androidBackGesture, articleBack, fixedBackLayers, HistoryLayers, isAndroid, type Layer } from './historyLayers';
+import { androidBackGesture, fixedBackLayers, HistoryLayers, isAndroid, type Layer } from './historyLayers';
 
 // Discussion #19, point 3 : sur Android, le geste retour natif fermait l'app
 // au lieu de revenir de l'article à la liste, parce qu'ouvrir un article
@@ -56,70 +56,62 @@ describe('androidBackGesture — Chrome Android, même en version bureau (issue 
 });
 
 describe('fixedBackLayers — l’article est une couche à toute taille d’écran (issue #48)', () => {
-  const open = { article: true, sidebarVisible: true, preferencesOpen: true };
+  const open = { article: true, readingFocus: false, sidebarVisible: true, preferencesOpen: true };
 
   it('sur tablette, l’article ouvert à côté de la liste est une couche : le retour revient à la liste', () => {
-    expect(fixedBackLayers('tablet', { ...open, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: true, drawer: false, prefs: false });
+    expect(fixedBackLayers('tablet', { ...open, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: true, focus: false, drawer: false, prefs: false });
   });
 
   it('en grand affichage (tablette à l’horizontale), l’article et les Préférences sont des couches', () => {
-    expect(fixedBackLayers('desktop', open)).toEqual({ article: true, drawer: false, prefs: true });
+    expect(fixedBackLayers('desktop', open)).toEqual({ article: true, focus: false, drawer: false, prefs: true });
   });
 
   // Formes qui pourraient casser.
   it('en grand affichage, la barre latérale n’est jamais une couche : elle n’est pas un tiroir', () => {
-    expect(fixedBackLayers('desktop', { article: false, sidebarVisible: true, preferencesOpen: false })).toEqual({ article: false, drawer: false, prefs: false });
+    expect(fixedBackLayers('desktop', { article: false, readingFocus: false, sidebarVisible: true, preferencesOpen: false })).toEqual({ article: false, focus: false, drawer: false, prefs: false });
   });
 
   it('sur téléphone, rien ne change : article, tiroir et Préférences', () => {
-    expect(fixedBackLayers('mobile', open)).toEqual({ article: true, drawer: true, prefs: true });
-    expect(fixedBackLayers('mobile', { article: false, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: false, drawer: false, prefs: false });
+    expect(fixedBackLayers('mobile', open)).toEqual({ article: true, focus: false, drawer: true, prefs: true });
+    expect(fixedBackLayers('mobile', { article: false, readingFocus: false, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: false, focus: false, drawer: false, prefs: false });
   });
 
   it('sur tablette, le tiroir ouvert reste une couche, comme avant', () => {
-    expect(fixedBackLayers('tablet', { article: false, sidebarVisible: true, preferencesOpen: false }).drawer).toBe(true);
+    expect(fixedBackLayers('tablet', { article: false, readingFocus: false, sidebarVisible: true, preferencesOpen: false }).drawer).toBe(true);
   });
 });
 
 // Relecture du correctif #48 : en mode Focus sur tablette, le retour fermait
 // l’article et laissait le Focus : un volet vide, sans liste ni barre
-// d’outils, dont on ne sortait qu’au clavier (Échap). Le retour fait comme
-// Échap : il quitte d’abord le Focus, l’article reste, et garde son entrée.
-describe('articleBack — le retour en mode Focus sort du Focus d’abord (issue #48)', () => {
-  const run = (mobile: boolean, readingFocus: boolean) => {
-    const calls: string[] = [];
-    const kept = articleBack({ mobile, readingFocus, leaveFocus: () => calls.push('focus'), closeArticle: () => calls.push('article') });
-    return { calls, kept };
-  };
+// d’outils, dont on ne sortait qu’au clavier (Échap). Le Focus est une couche
+// au-dessus de l’article : le retour le quitte d’abord, comme Échap, puis
+// ferme l’article. Une couche refusée qui reprend son entrée ne convient pas :
+// Chrome saute au retour une entrée poussée sans geste (mesuré sur
+// l’émulateur : le second retour quittait l’app).
+describe('fixedBackLayers — le mode Focus est une couche au-dessus de l’article (issue #48)', () => {
+  const state = { article: true, readingFocus: true, sidebarVisible: false, preferencesOpen: false };
 
-  it('sur tablette ou en grand affichage, en Focus : le retour quitte le Focus, l’article reste ouvert', () => {
-    expect(run(false, true)).toEqual({ calls: ['focus'], kept: false });
+  it('sur tablette et en grand affichage, le Focus actif est une couche', () => {
+    expect(fixedBackLayers('tablet', state).focus).toBe(true);
+    expect(fixedBackLayers('desktop', state).focus).toBe(true);
   });
 
-  it('hors Focus, le retour ferme l’article', () => {
-    expect(run(false, false)).toEqual({ calls: ['article'], kept: undefined });
+  it('sur téléphone, où le Focus ne change rien à l’écran, il n’en est pas une', () => {
+    expect(fixedBackLayers('mobile', state).focus).toBe(false);
   });
 
-  it('sur téléphone, où le Focus ne change rien à l’écran, le retour ferme l’article', () => {
-    expect(run(true, true)).toEqual({ calls: ['article'], kept: undefined });
-  });
-
-  it('une couche fixe qui refuse garde son entrée : le retour suivant la ferme', () => {
-    const log: string[] = [];
+  it('le premier retour quitte le Focus, l’article reste ; le second ferme l’article', () => {
+    const closed: string[] = [];
     const queue: (() => void)[] = [];
-    let refuse = true;
-    const h = new HistoryLayers({
-      push: (depth) => log.push(`push:${depth}`),
-      go: (delta) => log.push(`go:${delta}`),
-      close: (layer) => { log.push(`close:${layer}`); if (refuse) { refuse = false; return false; } },
-      schedule: (fn) => queue.push(fn),
-    });
+    const h = new HistoryLayers({ push: () => {}, go: () => {}, close: (layer) => { closed.push(layer); }, schedule: (fn) => queue.push(fn) });
     const tick = () => { while (queue.length) queue.shift()!(); };
-    h.sync({ article: true, drawer: false, prefs: false }); tick();
+    h.sync(fixedBackLayers('desktop', { ...state, readingFocus: false })); tick();
+    h.sync(fixedBackLayers('desktop', state)); tick();
+    h.onPop(1); tick();
+    expect(closed).toEqual(['focus']);
+    h.sync(fixedBackLayers('desktop', { ...state, readingFocus: false })); tick();
     h.onPop(0); tick();
-    expect(log).toEqual(['push:1', 'close:article', 'push:1']);
-    h.onPop(0); tick();
-    expect(log.slice(3)).toEqual(['close:article']);
+    expect(closed).toEqual(['focus', 'article']);
   });
 });
 
@@ -175,7 +167,7 @@ function harness(base = 0) {
   };
 }
 
-const none: Record<Layer, boolean> = { article: false, drawer: false, prefs: false };
+const none: Record<Layer, boolean> = { article: false, focus: false, drawer: false, prefs: false };
 
 describe('HistoryLayers', () => {
   let t: ReturnType<typeof harness>;
