@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
 import ArticleContextMenu from './ArticleContextMenu';
 import type { Article } from '../../types';
 
@@ -239,6 +240,68 @@ describe('ArticleContextMenu', () => {
 
       rerender(<Wrapper show={false} />);
       expect(document.activeElement).toBe(outside);
+    });
+
+    // Tab sortait du menu sans le fermer : le menu restait affiché, les
+    // raccourcis coupés (surface flottante), et Échap laissait ensuite le
+    // focus dans la barre latérale au lieu de la ligne.
+    it('Tab et Maj+Tab ferment le menu flottant, sans laisser le focus partir', () => {
+      for (const shiftKey of [false, true]) {
+        const h = setup();
+        const first = document.activeElement as HTMLElement;
+        const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+        first.dispatchEvent(ev);
+        expect(h.onClose).toHaveBeenCalledTimes(1);
+        expect(ev.defaultPrevented).toBe(true);
+        cleanup();
+      }
+    });
+
+    it('les flèches, Entrée et les autres touches ne ferment pas le menu', () => {
+      const h = setup();
+      for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'a', 'Shift']) {
+        fireEvent.keyDown(document.activeElement!, { key });
+      }
+      expect(h.onClose).not.toHaveBeenCalled();
+    });
+
+    it('Échap ferme toujours, une seule fois', () => {
+      const h = setup();
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(h.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('en feuille du bas, Tab ne ferme rien (la feuille gère son focus)', () => {
+      const h = setup({ sheet: true });
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      expect(h.onClose).not.toHaveBeenCalled();
+    });
+
+    it('fermé par Tab, le menu rend le focus à ce qui l’avait (la ligne)', () => {
+      function Wrapper() {
+        const [show, setShow] = useState(false);
+        return (
+          <div>
+            <button type="button" onClick={() => setShow(true)}>ligne</button>
+            <button type="button">après</button>
+            {show && (
+              <ArticleContextMenu
+                article={article} isReadLater={false} canMarkRange x={30} y={40} sheet={false}
+                onClose={() => setShow(false)} onOpenSource={() => {}} onToggleRead={() => {}}
+                onMarkRange={() => {}} onToggleStar={() => {}} onToggleReadLater={() => {}} onCopyLink={() => {}}
+              />
+            )}
+          </div>
+        );
+      }
+      render(<Wrapper />);
+      const row = screen.getByRole('button', { name: 'ligne' });
+      row.focus();
+      fireEvent.click(row);
+      expect(document.activeElement).not.toBe(row);
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+      expect(screen.queryByRole('button', { name: 'articleRow.copyLink' })).toBeNull();
+      expect(document.activeElement).toBe(row);
     });
 
     it('ne déplace pas le focus en feuille du bas', () => {

@@ -9643,7 +9643,11 @@ dans quelques composants partagés.
   champ de filtre) : le hook laisse passer une touche `defaultPrevented`.
   Piège : un menu qui pose le focus chez lui dans un effet de mise en page le
   fait AVANT l'effet du hook ; le déclencheur est donc aussi noté au premier
-  rendu.
+  rendu. **Tab ferme le menu d'un article** (menu flottant, pas la feuille du
+  bas ; `ArticleContextMenu.test.tsx`) et le focus revient à la ligne : Tab
+  en sortait sans le fermer, le menu restait affiché pendant que le focus
+  partait dans la barre latérale, et les raccourcis restaient coupés tant
+  qu'il l'était.
 - **Libellés reliés à leur champ** (1.8.0) : « Ajouter un flux », « Ajouter un
   serveur » et la sauvegarde chiffrée posaient le libellé à côté du champ
   sans `htmlFor` : un lecteur d'écran annonçait « champ de saisie » sans

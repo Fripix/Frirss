@@ -152,7 +152,10 @@ export default function ArticleContextMenu({
   const divider = <div className="article-menu-divider" style={{ height: 1, margin: '4px 0', background: 'var(--panel-border)' }} />;
 
   // Menu flottant : fermeture au `pointerdown` extérieur — pas `mousedown`, qu'iOS
-  // n'émet pas avant le clic — et à Échap. La feuille du bas gère les siens.
+  // n'émet pas avant le clic — à Échap, et à Tab (motif ARIA du menu) : Tab
+  // en sortait sans le fermer, le menu restait affiché, les raccourcis coupés
+  // (surface flottante), et le focus partait dans la barre latérale. Le focus
+  // revient à ce qui l'avait (`useMenuKeys`). La feuille du bas gère les siens.
   useEffect(() => {
     if (sheet) return;
     function onPointerDown(e: Event) {
@@ -161,6 +164,9 @@ export default function ArticleContextMenu({
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        onClose();
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
         onClose();
       }
     }
