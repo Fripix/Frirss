@@ -115,5 +115,13 @@
  *     texte (JFrog Research) ; le texte réservé aux lecteurs d'écran d'un lien
  *     ne compte plus dans la part des liens (OpenAI) ; un bloc d'une section
  *     remise revient entier (CERT-FR) : les extraits v19 sont refaits.
+ * 21 : 1.12.0 (campagne r2) — la citation Bluesky `aria-hidden` de Tom's
+ *     Hardware revient ; un intertitre que le texte cite (Tailscale) aussi ;
+ *     ni intertitre seul sur des liens (« Suivez-nous », « Email
+ *     Newsletter »), ni seconde copie d'une section, ni `<h1>` du titre écrit
+ *     avec des entités (Numerama) ; une case de tableau ne sort plus seule
+ *     (CERT-FR) ; les ancres restent dans la page ; ni « (opens in a new
+ *     window) » (OpenAI), ni infobulle au survol (Zoomit), ni logo « favoris »
+ *     de Google (Les Numériques) : les extraits v20 sont refaits.
  */
-export const EXTRACT_VERSION = 20;
+export const EXTRACT_VERSION = 21;
