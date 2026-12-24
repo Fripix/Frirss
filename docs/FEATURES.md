@@ -51,9 +51,10 @@ qu'un autre onglet avait ouvert depuis.
   après « Se déconnecter » ; sans serveur ni session, ses lectures partaient
   telles quelles vers l'origine et revenaient en 404. Même arrêt qu'à une
   bascule de serveur (`warmListsToken`). Le retour sur l'onglet aussi
-  (`silentRefresh`) : quand son relevé des compteurs découvre la session
-  fermée (401, déconnexion), la liste n'est pas relue ; elle partait vers
-  l'origine (404).
+  (`silentRefresh`), et « tirer pour recharger » sur une vue triée par date de
+  publication ou sur un tirage (`ArticleList.pull.test.tsx`) : quand leur
+  relevé des compteurs découvre la session fermée (401, déconnexion), la liste
+  n'est pas relue ; elle partait vers l'origine (404).
 - **Session fermée par le serveur : l'écran le dit** (1.9.0,
   `Login.sessionEnded.test.tsx`) : quand un 401 de notre middleware ferme la
   session (`endsCurrentSession`, intercepteurs de `src/api/client.ts` et

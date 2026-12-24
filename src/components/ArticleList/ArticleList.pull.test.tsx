@@ -29,6 +29,7 @@ vi.mock('../../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatu
 import ArticleList from './ArticleList';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useAuthStore } from '../../stores/authStore';
 
 const rows = (n: number): Article[] => Array.from({ length: n }, (_, i) => ({
   id: `a${i}`, title: `Article ${i}`, summary: 'S', source: 'Src', sourceId: 'feed/1', content: '', author: '',
@@ -121,5 +122,60 @@ describe('tirer pour rafraîchir — liste triée par publication', () => {
     const { loadNewArticles, silentRefresh } = pullAll('received');
     await vi.waitFor(() => expect(silentRefresh).toHaveBeenCalledTimes(1));
     expect(loadNewArticles).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * Session fermée ailleurs (révoquée, expirée) : le relevé des compteurs du
+ * geste reçoit le 401 et déconnecte. Le rechargement qui suivait partait quand
+ * même, sans serveur ni session, vers l'origine (`/api/greader.php/…` → 404),
+ * comme le retour sur l'onglet avant sa garde.
+ */
+describe('tirer pour rafraîchir — session fermée pendant le relevé', () => {
+  const { loadNewArticles, loadArticles, syncCounts } = useFeedStore.getState();
+  afterEach(() => {
+    useUiStore.setState({ articleSort: 'received' } as never);
+    useFeedStore.setState({ loadNewArticles, loadArticles, syncCounts, randomView: false } as never);
+    useAuthStore.setState({ backendToken: null } as never);
+  });
+
+  function pull(opts: { sort: 'received' | 'published'; drawing?: boolean; sessionEnds: boolean }) {
+    const reloadTop = vi.fn(async () => {});
+    const redraw = vi.fn(async () => {});
+    useAuthStore.setState({ backendToken: 'jwt' } as never);
+    const sync = vi.fn(async () => { if (opts.sessionEnds) useAuthStore.setState({ backendToken: null } as never); });
+    useUiStore.setState({ articleSort: opts.sort, articleOrder: 'newest', feedSettings: {} } as never);
+    useFeedStore.setState({ loadNewArticles: reloadTop, loadArticles: redraw, syncCounts: sync } as never);
+    const c = show();
+    if (opts.drawing) useFeedStore.setState({ randomView: true } as never);
+    const list = c.container.querySelector('[data-article-scroll]')!;
+    fireEvent.touchStart(list, at(100));
+    fireEvent.touchMove(list, at(260));
+    fireEvent.touchEnd(list);
+    return { list, sync, reloadTop, redraw };
+  }
+
+  it('vue triée par publication : rien n’est rechargé, la flèche revient', async () => {
+    const { list, sync, reloadTop } = pull({ sort: 'published', sessionEnds: true });
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(pulled(list)).toBeNull());
+    expect(reloadTop).not.toHaveBeenCalled();
+  });
+
+  it('tirage : il n’est pas refait', async () => {
+    const { list, sync, redraw } = pull({ sort: 'received', drawing: true, sessionEnds: true });
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(pulled(list)).toBeNull());
+    expect(redraw).not.toHaveBeenCalled();
+  });
+
+  it('session gardée : la vue triée par publication se recharge', async () => {
+    const { reloadTop } = pull({ sort: 'published', sessionEnds: false });
+    await vi.waitFor(() => expect(reloadTop).toHaveBeenCalledTimes(1));
+  });
+
+  it('session gardée : le tirage se refait', async () => {
+    const { redraw } = pull({ sort: 'received', drawing: true, sessionEnds: false });
+    await vi.waitFor(() => expect(redraw).toHaveBeenCalledTimes(1));
   });
 });

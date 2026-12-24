@@ -916,10 +916,17 @@ export default function ArticleList() {
         // la liste est défilée ou qu'un article est ouvert (iPad). La
         // recherche garde son propre chemin.
         const { randomView: drawing, searchQuery: searching, syncCounts, loadArticles: redraw, loadNewArticles } = useFeedStore.getState();
+        // Une session fermée ailleurs se découvre au relevé (401, déconnexion) :
+        // la suite partirait vers l'origine, hors du proxy (404). Même garde que
+        // `silentRefresh`.
+        const jeton = useAuthStore.getState().backendToken;
+        const thenInSession = (next: () => Promise<void>) => syncCounts().then(() => {
+          if (useAuthStore.getState().backendToken === jeton) return next();
+        });
         const reload = drawing
-          ? syncCounts().then(redraw)
+          ? thenInSession(redraw)
           : !searching && viewSortsByPublication()
-            ? syncCounts().then(loadNewArticles)
+            ? thenInSession(loadNewArticles)
             : silentRefresh();
         Promise.resolve(reload).finally(() => {
           refreshingRef.current = false;
