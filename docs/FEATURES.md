@@ -5031,7 +5031,12 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   (Ollama qwen2.5) a renvoyé l'anglais tel quel avec `lang: en` ; FriRSS
   l'affichait « Traduit en français », le mettait en cache et le servait
   ensuite. La cause principale était le délimiteur `</s>` (⚠️ ci-dessus),
-  corrigé ; le garde reste, un modèle peut encore recopier sa source. Source déjà
+  corrigé ; le garde reste, un modèle peut encore recopier sa source.
+  **Limite assumée** : seule une copie est reconnue. Une **reformulation dans
+  la langue source** (vu une fois avec Ollama sur un article arabe : titre et
+  premier lot réécrits en arabe, le reste en français) passe le garde, est mise
+  en cache et annoncée traduite ; FriRSS ne vérifie pas la langue du texte
+  rendu. « Retraduire » corrige. Source déjà
   dans la cible : le modèle répond `lang: <code>` puis `same`, le serveur rend
   `{ segments: [], same: true }` et le **met en cache** tel quel (coût
   d'entrée seul, une fois). Une langue source **annoncée égale à la cible**
