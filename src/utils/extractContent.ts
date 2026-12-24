@@ -796,10 +796,17 @@ const HEADING_HIDDEN_LINKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `
 
 /** Rend aux intertitres le texte écrit dans l'ancre `aria-hidden` qui mène à eux (voir le serveur, JFrog Research, campagne 1.12.0). */
 function showHeadingAnchors(root: Element): void {
+  // Le texte de chaque intertitre, lu une fois : relu pour chacune de ses
+  // ancres, un intertitre piégé de milliers d'ancres coûtait le carré
+  // (16 000 ancres : 20 s, campagne 1.12.0-r2).
+  const texts = new Map<Element, string>();
   for (const link of Array.from(root.querySelectorAll(HEADING_HIDDEN_LINKS))) {
     const heading = link.closest('h1, h2, h3, h4, h5, h6');
     const own = (link.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!heading || !/[\p{L}\p{N}]/u.test(own) || own !== (heading.textContent || '').replace(/\s+/g, ' ').trim() || !anchorsItself(link, heading)) continue;
+    if (!heading || !/[\p{L}\p{N}]/u.test(own)) continue;
+    let whole = texts.get(heading);
+    if (whole === undefined) texts.set(heading, whole = (heading.textContent || '').replace(/\s+/g, ' ').trim());
+    if (own !== whole || !anchorsItself(link, heading)) continue;
     link.removeAttribute('aria-hidden');
   }
 }
@@ -1087,7 +1094,7 @@ function headingIdsUnder(root: Element): () => Set<string> {
  * reste (en cas de doute, on garde le texte), et aucune autre image liée à
  * Google n'est touchée.
  */
-const PREFERRED_SOURCE = /^(?:https?:)?\/\/(?:www\.)?google\.[a-z.]+\/preferences\/source(?:[/?#]|$)/i;
+const PREFERRED_SOURCE = /^(?:https?:)?\/\/(?:www\.)?google\.[a-z.]+\/preferences\/(?:source|favorites)(?:[/?#]|$)/i;
 const LINK_ATTRS = ['href', 'data-a-link', 'data-href', 'data-url', 'data-link'];
 
 function dropPreferredSourceLogos(root: Element): void {
@@ -1203,7 +1210,8 @@ function hiddenFromSight(el: Element): boolean {
   if (el.getAttribute('aria-modal') === 'true' && el.getAttribute('role') === 'dialog') return true;
   if (!el.hasAttribute('style')) return false;
   const style = (el as HTMLElement).style;
-  return !!style && (style.display === 'none' || style.visibility === 'hidden');
+  // Majuscules et `!important` jugés comme le serveur (campagne 1.12.0-r2).
+  return !!style && (/^none\b/i.test((style.display || '').trim()) || /^hidden\b/i.test((style.visibility || '').trim()));
 }
 
 /** Classes de masquage des bibliothèques courantes (voir le serveur, REG-225). */

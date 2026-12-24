@@ -3319,10 +3319,17 @@ const HEADING_HIDDEN_LINKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `
  * « ¶ » après lui, un lien vers une autre page restent `aria-hidden`.
  */
 function showHeadingAnchors(root: Element): void {
+  // Le texte de chaque intertitre, lu une fois : relu pour chacune de ses
+  // ancres, un intertitre piégé de milliers d'ancres coûtait le carré
+  // (16 000 ancres : 20 s, campagne 1.12.0-r2).
+  const texts = new Map<Element, string>();
   for (const link of Array.from(root.querySelectorAll(HEADING_HIDDEN_LINKS)) as Element[]) {
     const heading = link.closest('h1, h2, h3, h4, h5, h6');
     const own = (link.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!heading || !/[\p{L}\p{N}]/u.test(own) || own !== (heading.textContent || '').replace(/\s+/g, ' ').trim() || !anchorsItself(link, heading)) continue;
+    if (!heading || !/[\p{L}\p{N}]/u.test(own)) continue;
+    let whole = texts.get(heading);
+    if (whole === undefined) texts.set(heading, whole = (heading.textContent || '').replace(/\s+/g, ' ').trim());
+    if (own !== whole || !anchorsItself(link, heading)) continue;
     link.removeAttribute('aria-hidden');
   }
 }
@@ -3754,7 +3761,7 @@ function visibleTextLength(root: Element, stopAt = Infinity): number {
  * Seule l'image sort : le texte du bouton reste (en cas de doute, on garde le
  * texte), et aucune autre image liée à Google n'est touchée.
  */
-const PREFERRED_SOURCE = /^(?:https?:)?\/\/(?:www\.)?google\.[a-z.]+\/preferences\/source(?:[/?#]|$)/i;
+const PREFERRED_SOURCE = /^(?:https?:)?\/\/(?:www\.)?google\.[a-z.]+\/preferences\/(?:source|favorites)(?:[/?#]|$)/i;
 const LINK_ATTRS = ['href', 'data-a-link', 'data-href', 'data-url', 'data-link'];
 
 function dropPreferredSourceLogos(root: Element): void {
@@ -3950,9 +3957,14 @@ function hiddenFromSight(el: Element): boolean {
   if (INVISIBLE.has(el.tagName.toLowerCase()) || el.hasAttribute('hidden')) return true;
   if (el.getAttribute('aria-modal') === 'true' && el.getAttribute('role') === 'dialog') return true;
   if (!el.hasAttribute('style')) return false;
-  const style = (el as unknown as { style?: { display?: string; visibility?: string } }).style;
-  return !!style && (style.display === 'none' || style.visibility === 'hidden');
+  // Lu dans l'attribut : linkedom rend `display: none !important` tel qu'écrit
+  // et ne connaît pas `DISPLAY: NONE` ; le navigateur les lit comme
+  // `display: none`. Les deux copies jugent pareil (campagne 1.12.0-r2).
+  return INLINE_HIDDEN.test(el.getAttribute('style') || '');
 }
+
+/** `display: none` ou `visibility: hidden` dans un style en ligne, casse et `!important` compris. */
+const INLINE_HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)/i;
 
 /**
  * Classes de masquage des bibliothèques courantes (Tailwind, Bootstrap,

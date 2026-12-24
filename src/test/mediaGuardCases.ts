@@ -322,6 +322,22 @@ export function defineMediaCases(api: MediaApi): void {
         expect(textOf(out)).toContain(sentence(1, 'Paragraphe'));
       }
     });
+
+    // Campagne 1.12.0-r2 : Les Numériques pointe maintenant vers `preferences/favorites`, et le logo revenait en 598 × 598.
+    it('le logo du bouton qui mène à `google.com/preferences/favorites` ne passe pas non plus, et son texte reste (Les Numériques)', () => {
+      const button = prefButton('data-a-link').replace('preferences/source', 'preferences/favorites');
+      const out = extractArticle(URL_, lnHeader(button))!.content;
+      expect(out).not.toMatch(/logo-google\.svg/);
+      expect(textOf(out)).toContain(sentence(1, 'Paragraphe'));
+    });
+
+    // Formes qui pourraient casser : une image liée à une autre page de Google.
+    it('une image liée à une autre page de Google (Maps, une autre page de préférences, des favoris hors préférences) reste', () => {
+      for (const href of ['https://www.google.com/maps/place/Paris', 'https://www.google.com/preferences/language', 'https://www.google.com/favorites/source']) {
+        const out = extractArticle(URL_, doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}<figure><a href="${href}"><img src="https://cdn.example.com/carte-${href.length}.png" width="800" height="400"></a></figure>${paragraphs(4, 3)}</article>`))!.content;
+        expect(out, href).toContain(`carte-${href.length}.png`);
+      }
+    });
   });
 
   // 1.11.5 (#17) : Simon Willison intègre ses vidéos par `<lite-youtube

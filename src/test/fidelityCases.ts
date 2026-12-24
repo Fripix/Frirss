@@ -603,6 +603,14 @@ export function defineFidelityCases(api: FidelityApi): void {
     });
 
     // Formes qui pourraient casser : une citation que la page masque vraiment, ou qui n'est pas du texte d'article.
+    // Campagne 1.12.0-r2 : linkedom rend `display: none !important` tel quel, et le serveur remettait ce paragraphe ; le navigateur, non.
+    it('un paragraphe `aria-hidden` masqué par `display: none !important` ou `DISPLAY: NONE` ne revient pas, des deux côtés ; `display: block !important`, si', () => {
+      for (const style of ['display: none !important', 'DISPLAY: NONE', 'visibility: hidden !important', 'VISIBILITY:HIDDEN']) {
+        expect(textAfter(`${lead}${shown(1, ` style="${style}"`)}${paragraphs(10, 3, 'Visible')}`), style).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+      }
+      expect(textAfter(`${lead}${shown(1, ' style="display: block !important"')}${paragraphs(10, 3, 'Visible')}`)).toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+    });
+
     it('une citation `aria-hidden` sans paragraphe `aria-hidden` montré à côté (diapositive d’un carrousel de témoignages) ne revient pas', () => {
       const slide = (n: number, hidden: boolean) => `<blockquote class="testimonial"${hidden ? ' aria-hidden="true"' : ''}><p>${sentence(n, 'Témoignage du carrousel')}</p></blockquote>`;
       const text = textAfter(`${lead}${slide(1, false)}${slide(2, true)}${slide(3, true)}${paragraphs(10, 3, 'Visible')}`);
@@ -675,6 +683,14 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(textOf(html)).not.toContain('Copie masquée du sommaire');
       expect(textOf(html)).not.toContain('Autre copie masquée');
     });
+
+    // Campagne 1.12.0-r2 : le texte de l'intertitre était relu pour chaque ancre (16 000 ancres : 20 s ; 8 000 : 5 s).
+    it('un intertitre de milliers d’ancres `aria-hidden` ne coûte pas le carré de leur nombre', () => {
+      const links = Array.from({ length: 8000 }, (_, i) => `<a href="#a${i}" aria-hidden="true">${i}</a>`).join('');
+      const started = Date.now();
+      out(`${paragraphs(1, 3)}<h2 id="x">${links}</h2>${paragraphs(4, 3)}`);
+      expect(Date.now() - started).toBeLessThan(4000);
+    }, 60000);
 
     it('une ancre `aria-hidden` sans lettre ni chiffre, seule dans son intertitre, n’y entre pas', () => {
       const html = out(`${paragraphs(1, 3)}<h2 id="x"><a aria-hidden="true" href="#x">#</a></h2>${paragraphs(4, 3)}`);

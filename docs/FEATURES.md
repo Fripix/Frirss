@@ -6820,7 +6820,8 @@ serveur de développement en 1.4.4.)*
   côtés) : une image dans un lien (`href`, ou `data-a-link`, `data-href`,
   `data-url`, `data-link` — Les Numériques écrit le bouton en
   `<span data-a-link>`), à quatre niveaux au plus, vers
-  `google.com/preferences/source` sort ; **seule l'image**, le texte du
+  `google.com/preferences/source` ou `google.com/preferences/favorites` (la
+  nouvelle adresse du bouton des Numériques, 1.12.0-r2) sort ; **seule l'image**, le texte du
   bouton (« Ajoutez nous à vos favoris Google ») reste, comme en 1.8.0. Ce
   logo `.svg` sans taille, dans l'en-tête de l'article, s'affichait sur
   toute la largeur du volet, entre deux exemplaires de la photo d'en-tête.
@@ -7155,7 +7156,9 @@ serveur de développement en 1.4.4.)*
   tableau, figure, image, vidéo, son, cadre vidéo, et le texte écrit sans
   `<p>`. Ni une vidéo de fond (lecture automatique en boucle, sans contrôles :
   un décor, REG-242), ni un voile de consentement, ni ce que la page masque
-  (`hiddenOnPage` : `hidden`, `aria-hidden`, style en ligne, classe de
+  (`hiddenOnPage` : `hidden`, `aria-hidden`, style en ligne — `display:
+  none` ou `visibility: hidden`, casse et `!important` compris, lus pareil
+  par le serveur et le navigateur depuis 1.12.0-r2 —, classe de
   masquage que rien ne re-montre à une taille d'écran ; la variante « petit
   écran » d'un couple de jumelles de Bulma, `is-hidden-tablet` à côté de
   `is-hidden-mobile` ou `is-hidden-desktop` à côté de `is-hidden-touch` :
