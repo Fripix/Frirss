@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../index.js';
 import db, { setSetting } from '../db.js';
 import { encrypt, decrypt } from '../crypto.js';
-import { cacheEnabled, cacheGet, trimStreamJson } from '../cache.js';
+import { cacheEnabled, cacheGet } from '../cache.js';
 import { BlockedTargetError, fetchUpstream, redactUrl } from '../routes/proxy.js';
 import { readBoundedText } from '../routes/extract.js';
 import { MAX_VALUE_BYTES } from '../routes/preferences.js';
@@ -931,16 +931,6 @@ describe('cache', () => {
 
   it('cacheGet is a no-op when disabled', async () => {
     expect(await cacheGet('frirss:c:1:whatever')).toBe(null);
-  });
-
-  it('trimStreamJson keeps at most N items', () => {
-    const items = Array.from({ length: 60 }, (_, i) => ({ id: i }));
-    const out = JSON.parse(trimStreamJson(JSON.stringify({ items }), 50));
-    expect(out.items.length).toBe(50);
-  });
-
-  it('trimStreamJson passes non-JSON through', () => {
-    expect(trimStreamJson('<html>', 50)).toBe('<html>');
   });
 
   it('cache-only proxy read returns 204 when cache is off', async () => {

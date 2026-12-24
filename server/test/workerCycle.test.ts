@@ -17,7 +17,7 @@ const cacheSet = vi.fn(async () => {});
 vi.mock('../cache.js', () => ({
   cacheEnabled: true, cacheSet: (...a: unknown[]) => cacheSet(...(a as [])), cacheKey: (u: unknown, sv: unknown, id: string, t: string) => `k:${String(u)}:${String(sv)}:${id}:${t}`,
   serverCacheIdentity: (url: string, user: string) => `${url}|${user}`,
-  trimStreamJson: (s: string) => s, cacheableEntry: (s: string) => (s.startsWith('<') ? null : s), cacheGet: vi.fn(async () => null),
+  cacheableEntry: (s: string) => (s.startsWith('<') ? null : s), cacheGet: vi.fn(async () => null),
 }));
 
 const { runCycle } = await import('../worker.js');

@@ -117,11 +117,11 @@ describe('cacheImages', () => {
 
   it('reports the real number of bytes stored', async () => {
     const cache = fakeCache();
-    const { bytes } = await cacheImages(['https://a/1.jpg', 'https://a/2.jpg'], {
+    const { sizes } = await cacheImages(['https://a/1.jpg', 'https://a/2.jpg'], {
       fetchImage: image(1500),
       openCache: async () => cache as never,
     });
-    expect(bytes).toBe(3000);
+    expect(sizes).toEqual({ 'https://a/1.jpg': 1500, 'https://a/2.jpg': 1500 });
   });
 
   it('skips images already in the cache', async () => {
@@ -196,7 +196,7 @@ describe('cacheImages', () => {
   it('does nothing for an empty list', async () => {
     const openCache = vi.fn();
     const res = await cacheImages([], { fetchImage: image(), openCache: openCache as never });
-    expect(res).toEqual({ stored: 0, bytes: 0, reusedBytes: 0, kept: [], sizes: {}, failed: 0 });
+    expect(res).toEqual({ stored: 0, kept: [], sizes: {}, failed: 0 });
     expect(openCache).not.toHaveBeenCalled();
   });
 });
@@ -307,7 +307,7 @@ describe('cacheImages — cache des images préparées', () => {
       openBrowsingCache: empty,
     });
     expect(fetchImage).toHaveBeenCalledTimes(1);
-    expect(res).toMatchObject({ stored: 1, bytes: 100, reusedBytes: 800 });
+    expect(res).toMatchObject({ stored: 1, sizes: { 'https://a/1.jpg': 800, 'https://a/2.jpg': 100 } });
     expect(res.kept.sort()).toEqual(['https://a/1.jpg', 'https://a/2.jpg']);
   });
 
@@ -321,7 +321,7 @@ describe('cacheImages — cache des images préparées', () => {
       openCache: async () => prepared as never,
       openBrowsingCache: async () => browsing as never,
     });
-    expect(res.reusedBytes).toBe(640);
+    expect(res.sizes).toEqual({ 'https://a/1.jpg': 640 });
   });
 
   it('déplace une image préparée par une version précédente au lieu de la retélécharger', async () => {
@@ -337,7 +337,7 @@ describe('cacheImages — cache des images préparées', () => {
     expect(fetchImage).not.toHaveBeenCalled();
     expect(prepared.entries['https://a/1.jpg']).toBe(old);
     expect(browsing.entries['https://a/1.jpg']).toBeUndefined();
-    expect(res).toMatchObject({ stored: 0, reusedBytes: 500, kept: ['https://a/1.jpg'] });
+    expect(res).toMatchObject({ stored: 0, sizes: { 'https://a/1.jpg': 500 }, kept: ['https://a/1.jpg'] });
   });
 
   // Une image gardée à l'affichage est opaque : sa taille est illisible et le
@@ -352,7 +352,7 @@ describe('cacheImages — cache des images préparées', () => {
       openBrowsingCache: async () => browsing as never,
     });
     expect(fetchImage).toHaveBeenCalledTimes(1);
-    expect(res).toMatchObject({ stored: 1, bytes: 250, kept: ['https://a/1.jpg'] });
+    expect(res).toMatchObject({ stored: 1, sizes: { 'https://a/1.jpg': 250 }, kept: ['https://a/1.jpg'] });
   });
 
   it('écrit la taille réelle dans l’en-tête de l’image préparée', async () => {

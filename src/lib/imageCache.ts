@@ -22,15 +22,13 @@ interface CacheImagesDeps {
 
 export interface CacheImagesResult {
   stored: number;
-  /** Real bytes stored — readable because the proxy response is same-origin. */
-  bytes: number;
-  /** Bytes of images already prepared and kept as they were: they count
-   *  toward the budget like new ones, or the cache would outgrow it. */
-  reusedBytes: number;
   /** Every URL now held in the prepared cache (new or already there). */
   kept: string[];
-  /** Size of each kept URL: an image shared by several articles (a logo)
-   *  must weigh once in the budget, which the caller can only do per URL. */
+  /** Real size of each kept URL — readable because the proxy response is
+   *  same-origin. Images already prepared and kept as they were count toward
+   *  the budget like new ones, or the cache would outgrow it; an image shared
+   *  by several articles (a logo) must weigh once, which the caller can only
+   *  do per URL. */
   sizes: Record<string, number>;
   /** Images that could not be stored. A minority always fails: some hosts
    *  refuse hotlinked requests, others are momentarily unreachable. */
@@ -248,7 +246,7 @@ export async function cacheImages(
   urls: string[],
   deps: Partial<CacheImagesDeps> = {},
 ): Promise<CacheImagesResult> {
-  if (!urls.length) return { stored: 0, bytes: 0, reusedBytes: 0, kept: [], sizes: {}, failed: 0 };
+  if (!urls.length) return { stored: 0, kept: [], sizes: {}, failed: 0 };
 
   const fetchImage = deps.fetchImage ?? fetchViaProxy;
   const openCache = deps.openCache ?? opener(PREPARED_IMAGE_CACHE_NAME);
@@ -258,15 +256,13 @@ export async function cacheImages(
   try {
     cache = await openCache();
   } catch (e) {
-    return { stored: 0, bytes: 0, reusedBytes: 0, kept: [], sizes: {}, failed: urls.length, error: `open: ${describe(e)}` };
+    return { stored: 0, kept: [], sizes: {}, failed: urls.length, error: `open: ${describe(e)}` };
   }
   // Only used to adopt older prepared entries: its absence changes nothing else.
   const browsing = await openBrowsing().catch(() => null);
   const origin = ownOrigin();
 
   let stored = 0;
-  let bytes = 0;
-  let reusedBytes = 0;
   let failed = 0;
   let error: string | undefined;
   const kept: string[] = [];
@@ -307,7 +303,6 @@ export async function cacheImages(
                 if ((e as { name?: string })?.name === 'QuotaExceededError') full = true;
               }
             }
-            reusedBytes += size;
             keep(url, size);
             return;
           }
@@ -324,7 +319,6 @@ export async function cacheImages(
             if (deps.scope) await rewriteScopes(cache, url, older, [deps.scope], size);
             else await cache.put(url, older);
             await browsing?.delete(url);
-            reusedBytes += size;
             keep(url, size);
             return;
           }
@@ -343,7 +337,6 @@ export async function cacheImages(
           if (deps.scope) headers.set(PREPARED_SCOPE_HEADER, deps.scope);
           await cache.put(url, new Response(img.response.body ?? null, { headers }));
           stored++;
-          bytes += img.bytes;
           keep(url, img.bytes);
         } catch (e) {
           if ((e as { name?: string })?.name === 'QuotaExceededError') full = true;
@@ -352,5 +345,5 @@ export async function cacheImages(
       }),
     );
   }
-  return { stored, bytes, reusedBytes, kept, sizes, failed, error, ...(full ? { full } : {}) };
+  return { stored, kept, sizes, failed, error, ...(full ? { full } : {}) };
 }

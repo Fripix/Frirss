@@ -37,7 +37,6 @@ vi.mock('../cache.js', () => ({
   cacheSet: vi.fn(async () => {}),
   cacheKey: (u: unknown, sv: unknown, id: string, t: string) => `k:${String(u)}:${String(sv)}:${id}:${t}`,
   serverCacheIdentity: (url: string, user: string) => `${url}|${user}`,
-  trimStreamJson: (s: string) => s,
   cacheableEntry: (s: string) => s,
   claimCacheRead: () => ({ done: () => {} }),
 }));

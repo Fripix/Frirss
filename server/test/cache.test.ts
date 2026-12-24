@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { extractKey, cacheKey, serverCacheIdentity, userCachePattern, serverCachePattern, cacheableEntry, trimStreamJson, claimCacheRead, MAX_CACHED_ENTRY_BYTES, MAX_CACHE_READS_AT_ONCE, MAX_CACHE_READ_BYTES_PER_MINUTE } from '../cache.js';
+import { extractKey, cacheKey, serverCacheIdentity, userCachePattern, serverCachePattern, cacheableEntry, claimCacheRead, MAX_CACHED_ENTRY_BYTES, MAX_CACHE_READS_AT_ONCE, MAX_CACHE_READ_BYTES_PER_MINUTE } from '../cache.js';
 import { EXTRACT_VERSION } from '../extractVersion.js';
 import { EXTRACT_VERSION as CLIENT_EXTRACT_VERSION } from '../../src/lib/extractVersion.js';
 
@@ -190,14 +190,6 @@ describe('cacheableEntry, imbrication extrême', () => {
     const body = `{"items":[${Array(60).fill('1').join(',')}],"x":${deep}}`;
     const t = performance.now();
     expect(cacheableEntry(body)).toBeNull();
-    expect(performance.now() - t).toBeLessThan(500);
-  });
-
-  it('trimStreamJson laisse une réponse trop imbriquée telle quelle, sans l’analyser', () => {
-    const deep = `${'['.repeat(4_000_000)}${']'.repeat(4_000_000)}`;
-    const body = `{"items":[${Array(60).fill('1').join(',')}],"x":${deep}}`;
-    const t = performance.now();
-    expect(trimStreamJson(body)).toBe(body);
     expect(performance.now() - t).toBeLessThan(500);
   });
 });

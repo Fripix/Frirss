@@ -33,7 +33,6 @@ export interface AuthState {
   logoutBackend: (reason?: unknown) => void;
   /** Vrai après une session fermée par le serveur, jusqu'à la connexion suivante. */
   sessionEnded: boolean;
-  isAdmin: () => boolean;
   serverUrl: string;
   activeServerId: string | number | null;
   servers: ServerConnection[];
@@ -90,8 +89,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       sessionEnded: reason === 'session_ended',
     });
   },
-
-  isAdmin: () => get().backendUser?.role === 'admin',
 
   // ── FreshRSS (active server) ────────────────────────────────────
   serverUrl: localStorage.getItem('frirss_serverUrl') || '',

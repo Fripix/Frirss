@@ -16,7 +16,7 @@ import { byData, focusFirstIfLost } from '../../lib/focusWhenLost';
 import { PrefCard, PrefIntro, PrefRow } from './prefsUi';
 
 // Label grouping item (Preferences labels tab)
-interface PrefLabelChild { tag: Tag; leafName: string; fullName: string }
+interface PrefLabelChild { tag: Tag; leafName: string }
 interface PrefLabelItem { type: 'single' | 'parent' | 'group'; tag?: Tag; name: string; children?: PrefLabelChild[] }
 
 type DropPosition = 'before' | 'after' | 'onto';
@@ -36,7 +36,7 @@ function groupLabelsForPrefs(labels: Tag[], labelOrder: string[] = [], sortAlpha
     if (slashIdx > 0) {
       const prefix = fullName.substring(0, slashIdx);
       if (!childrenByPrefix[prefix]) childrenByPrefix[prefix] = [];
-      childrenByPrefix[prefix].push({ tag, leafName: fullName.substring(slashIdx + 1), fullName });
+      childrenByPrefix[prefix].push({ tag, leafName: fullName.substring(slashIdx + 1) });
     } else {
       flatByName[fullName] = { tag, name: fullName };
     }

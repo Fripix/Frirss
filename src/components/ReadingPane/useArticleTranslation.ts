@@ -72,7 +72,6 @@ export interface ArticleTranslation {
   automatic: boolean;
   translate: (choice?: TranslateChoice, options?: TranslateOptions) => void;
   showSource: () => void;
-  showTranslation: () => void;
   showing: 'source' | 'translation';
 }
 
@@ -560,14 +559,6 @@ export function useArticleTranslation(input: ArticleTranslationInput): ArticleTr
     const id = latest.current.input.articleId;
     if (acct && id) forgetShown(acct, id);
   }, []);
-  const showTranslation = useCallback(() => {
-    setSnap((s) => (s.html !== null ? { ...s, showing: 'translation' } : s));
-    const { input: inp, hash, current: cur } = latest.current;
-    const acct = accountKey();
-    if (acct && inp.articleId && cur.html !== null && cur.lang) {
-      rememberShown(acct, inp.articleId, { lang: cur.lang, providerId: cur.providerId, hash });
-    }
-  }, []);
 
   // Retour sur un article dont la traduction a été affichée : rejeu depuis le
   // cache serveur. Après la mise à jour de `latest` (effet du dessus), et avant
@@ -600,7 +591,6 @@ export function useArticleTranslation(input: ArticleTranslationInput): ArticleTr
     automatic: current.automatic,
     translate,
     showSource,
-    showTranslation,
     showing: current.html !== null ? current.showing : 'source',
   };
 }

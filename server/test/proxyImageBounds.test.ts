@@ -28,7 +28,6 @@ vi.mock('../cache.js', () => ({
   cacheGet: vi.fn(async () => null),
   cacheSet: vi.fn(async () => {}),
   cacheKey: (u: unknown, sv: unknown, t: string) => `k:${String(u)}:${String(sv)}:${t}`,
-  trimStreamJson: (s: string) => s,
   cacheableEntry: (s: string) => s,
 }));
 

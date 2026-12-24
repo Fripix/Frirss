@@ -161,7 +161,7 @@ describe('M-03 — extrait d’une version antérieure, réextraction en échec'
     const { imageBudget } = await import('../lib/offlineImages');
     vi.mocked(imageBudget).mockReturnValueOnce({ bytes: 1e9, perArticle: 10 });
     const { cacheImages } = await import('../lib/imageCache');
-    vi.mocked(cacheImages).mockImplementation(async (urls: string[]) => ({ stored: urls.length, bytes: 0, reusedBytes: 0, kept: urls, sizes: {}, failed: 0 }) as never);
+    vi.mocked(cacheImages).mockImplementation(async (urls: string[]) => ({ stored: urls.length, kept: urls, sizes: {}, failed: 0 }) as never);
     const { dbGet } = await import('../lib/extractStore');
     const old = { title: '', content: '<p>texte</p><img src="https://img.example.com/ancien.jpg">', excerpt: '', byline: '', siteName: '', length: 5, cachedAt: Date.now(), pinned: true };
     vi.mocked(dbGet).mockImplementation(async (id: string) => ({ ...old, id }) as never);
@@ -186,7 +186,7 @@ describe('M-03 — extrait d’une version antérieure, réextraction en échec'
     const { imageBudget } = await import('../lib/offlineImages');
     vi.mocked(imageBudget).mockReturnValueOnce({ bytes: 1e9, perArticle: 10 });
     const { cacheImages } = await import('../lib/imageCache');
-    vi.mocked(cacheImages).mockImplementation(async (urls: string[]) => ({ stored: urls.length, bytes: 0, reusedBytes: 0, kept: urls, sizes: {}, failed: 0 }) as never);
+    vi.mocked(cacheImages).mockImplementation(async (urls: string[]) => ({ stored: urls.length, kept: urls, sizes: {}, failed: 0 }) as never);
     const { dbGet } = await import('../lib/extractStore');
     const old = { title: '', content: '<p>texte</p><img src="https://img.example.com/ancien.jpg">', excerpt: '', byline: '', siteName: '', length: 5, cachedAt: Date.now(), pinned: true };
     vi.mocked(dbGet).mockImplementation(async (id: string) => ({ ...old, id }) as never);

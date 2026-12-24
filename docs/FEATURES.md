@@ -6178,7 +6178,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     le texte. 200 articles au plus par compte, les plus anciens évincés ; tout
     accès au stockage est sous `try/catch` (stockage refusé = on oublie).
     Elle s'écrit quand la traduction s'affiche (fin de la boucle de lots,
-    « Traduire » qui remontre la traduction tenue, `showTranslation`) et se
+    « Traduire » qui remontre la traduction tenue) et se
     rafraîchit à chaque rejeu réussi. Au changement d'article ou de corps,
     `useArticleTranslation` rappelle l'entrée (même hash seulement) et lance
     `translate({ lang, providerId }, { cacheOnly: true })`. **Passage à la
@@ -9090,7 +9090,7 @@ images consultés restent lisibles sans réseau.
     préparée, affichée une fois en ligne, entrait dans le plafond et pouvait
     être évincée par les suivantes ; et la purge sur quota emportait tout.
   - **Budget** : les octets d'une image déjà préparée et gardée
-    (`reusedBytes`) comptent comme ceux d'une nouvelle, sinon le cache
+    (`sizes`, une taille par image) comptent comme ceux d'une nouvelle, sinon le cache
     dépassait le budget d'une préparation à l'autre.
   - **Retrait** : à la fin d'une préparation qui a vu **toute** la liste,
     `pruneImages` retire ce qu'elle n'a pas gardé (article sorti des 30 jours,
@@ -11274,7 +11274,7 @@ divergentes).
   restauration comprise → 400 `invalid_json`, `code: too_deep`, que l'écran
   de restauration dit « Ce fichier n’est pas une sauvegarde FriRSS. » depuis
   la 1.12.0 au lieu de « réessayez »), réponses
-  FreshRSS mises en cache (`cacheableEntry`, `trimStreamJson` : pas de copie),
+  FreshRSS mises en cache (`cacheableEntry` : pas de copie),
   contenu déchiffré d'une sauvegarde. Trouvé au passage à Node 26 : V8 y
   sérialise une imbrication de 4 millions de niveaux que Node 24 refusait
   aussitôt, et une réponse piégée de 8 Mo bloquait le serveur 4,1 s à la

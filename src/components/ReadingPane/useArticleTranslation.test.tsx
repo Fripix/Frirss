@@ -275,8 +275,6 @@ describe('useArticleTranslation', () => {
     await waitFor(() => expect(hook.current.showing).toBe('translation'));
     act(() => { hook.current.showSource(); });
     expect(hook.current.showing).toBe('source');
-    act(() => { hook.current.showTranslation(); });
-    expect(hook.current.showing).toBe('translation');
     // Le bouton principal remontre la traduction tenue, sans la redemander.
     act(() => { hook.current.showSource(); });
     act(() => { hook.current.translate(); });
@@ -933,7 +931,8 @@ describe('useArticleTranslation: per-device memory of a shown translation', () =
     expect(memory().a1).toBeDefined();
     act(() => { hook.current.showSource(); });
     expect(memory().a1).toBeUndefined();
-    act(() => { hook.current.showTranslation(); });
+    // « Traduire » remontre la traduction tenue, sans appel : la mémoire revient.
+    act(() => { hook.current.translate(); });
     expect(memory().a1).toMatchObject({ lang: 'fr' });
   });
 

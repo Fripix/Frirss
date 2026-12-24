@@ -40,7 +40,7 @@ import { useAuthStore } from './authStore';
 const now = Math.floor(Date.now() / 1000);
 const item = (n: number) => ({ id: `i${n}`, published: now, content: { content: `https://img.example/${n}.jpg` } });
 const result = (urls: string[], bytes: number, reusedBytes = 0, error?: string) => ({
-  stored: urls.length, bytes, reusedBytes, kept: urls, failed: 0, error,
+  stored: urls.length, kept: urls, failed: 0, error,
   sizes: Object.fromEntries(urls.map((u) => [u, (bytes + reusedBytes) / urls.length])),
 });
 
@@ -82,7 +82,7 @@ describe('prepareOffline — images préparées', () => {
   });
 
   it('ne retire rien quand le cache n’a pas pu s’ouvrir', async () => {
-    vi.mocked(cacheImages).mockImplementation(async () => ({ stored: 0, bytes: 0, reusedBytes: 0, kept: [], sizes: {}, failed: 1, error: 'open: QuotaExceededError' }));
+    vi.mocked(cacheImages).mockImplementation(async () => ({ stored: 0, kept: [], sizes: {}, failed: 1, error: 'open: QuotaExceededError' }));
     await useFeedStore.getState().prepareOffline();
     expect(pruneImages).not.toHaveBeenCalled();
   });

@@ -191,26 +191,6 @@ export async function cacheSet(key: string, value: string, ttl = TTL_SECONDS): P
 }
 
 /**
- * Trim a greader stream/contents JSON response to at most `max` items
- * (keeps the most recent — the API already returns newest-first).
- */
-export function trimStreamJson(jsonString: string, max = MAX_PER_FEED): string {
-  // Imbrication extrême : ni analyse ni réécriture (`jsonTooDeep`, Node 26).
-  if (jsonTooDeep(jsonString)) return jsonString;
-  try {
-    const obj = JSON.parse(jsonString) as { items?: unknown[] };
-    if (Array.isArray(obj.items) && obj.items.length > max) {
-      obj.items = obj.items.slice(0, max);
-      return JSON.stringify(obj);
-    }
-    return jsonString;
-  } catch {
-    return jsonString; // not JSON → store untouched
-  }
-}
-
-
-/**
  * Plafond d'une entrée de lecture écrite dans Redis par `/api/proxy`.
  *
  * Mesuré le 2026-10-30 sur 15 flux publics à contenu intégral, enveloppe
