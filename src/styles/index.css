@@ -2317,6 +2317,14 @@ summary:focus-visible,
   outline-offset: 2px;
 }
 
+/* La liste « Étiquettes » d'un compte sans étiquette n'a rien d'actif à
+   focaliser : le focus se pose sur elle (`tabIndex={-1}`, écarté par la règle
+   ci-dessus). Au clavier, il doit se voir. */
+.label-menu:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 62%, var(--reading-title));
+  outline-offset: 2px;
+}
+
 .sidebar a:focus-visible,
 .sidebar button:focus-visible,
 .sidebar input:focus-visible,

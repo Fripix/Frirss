@@ -3171,7 +3171,9 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
           ref={dropdownRef}
           data-floating-surface
           tabIndex={-1}
-          className="fixed w-56 rounded-xl shadow-xl z-[200] overflow-hidden outline-none"
+          role="group"
+          aria-label={t('readingPane.labels')}
+          className="label-menu fixed w-56 rounded-xl shadow-xl z-[200] overflow-hidden"
           style={{
             background: 'var(--panel-bg)',
             border: '1px solid var(--panel-border)',

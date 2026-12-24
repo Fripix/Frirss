@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { Article } from '../../types';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }),
@@ -65,6 +67,20 @@ describe('LabelMenu — focus à l’ouverture', () => {
     expect(tabbables[0]?.getAttribute('aria-label')).toBe('readingPane.newLabel');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.activeElement).toBe(trigger);
+  });
+
+  // Revue du lot : le focus tombait sur une boîte sans nom ni repère visible.
+  it('la liste qui reçoit le focus est nommée pour un lecteur d’écran et garde un repère visible au clavier', () => {
+    useFeedStore.setState({ labels: [], loadLabels: vi.fn() } as never);
+    render(<LabelMenu article={article} />);
+    fireEvent.click(screen.getByTitle('readingPane.labels'));
+    const menu = document.activeElement as HTMLElement;
+    expect(menu.getAttribute('role')).toBe('group');
+    expect(menu.getAttribute('aria-label')).toBe('readingPane.labels');
+    expect(menu.classList.contains('outline-none')).toBe(false);
+    expect(menu.classList.contains('label-menu')).toBe(true);
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/index.css'), 'utf8');
+    expect(css).toMatch(/\.label-menu:focus-visible\s*\{[^}]*outline:\s*2px solid/);
   });
 
   it('avec une étiquette : le focus va sur elle, comme avant', () => {
