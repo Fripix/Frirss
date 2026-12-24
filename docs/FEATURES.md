@@ -11592,7 +11592,11 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
     mot de passe **de la sauvegarde**, pas celui de l'instance qu'il vient de
     remplacer. Depuis l'écran de première connexion, la restauration bascule
     aussi l'écran de « inscription » vers « connexion » (l'instance n'est plus
-    vierge).
+    vierge). La fin de session ferme les Préférences (`themeStore.ts`,
+    `themeStore.logout.test.ts`) : la reconnexion les rouvrait, en tête, au
+    lieu du lecteur ; même chose après une session expirée pendant qu'elles
+    étaient ouvertes. Un jeton renouvelé ou un changement de serveur ne
+    ferment rien.
 - **Pièges** :
   - `server/crypto.ts` met la clé de chiffrement en cache pour la durée du
     processus. La restauration appelle `resetKeyCache()` après le commit ; sans

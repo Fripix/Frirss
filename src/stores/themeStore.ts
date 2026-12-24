@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useUiStore } from './uiStore';
+import { useAuthStore } from './authStore';
 import { readableTextOn, readableOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
 import type { Theme, LabelColor } from '../types';
 import { writeLocal } from '../lib/localStore';
@@ -1250,6 +1251,17 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       get().syncSystemTheme();
     },
   };
+});
+
+/* La session se ferme (déconnexion, remplacement par une sauvegarde, session
+ * expirée) : les Préférences aussi. `preferencesOpen` vit en mémoire, et la
+ * reconnexion rouvrait les Préférences, en tête, au lieu du lecteur. Un jeton
+ * renouvelé ou un changement de serveur ne ferment rien. Ici plutôt que dans
+ * `authStore`, qui n'importe aucun autre magasin. */
+useAuthStore.subscribe((state, prev) => {
+  if (prev.isAuthenticated && !state.isAuthenticated && useThemeStore.getState().preferencesOpen) {
+    useThemeStore.getState().closePreferences();
+  }
 });
 
 // Theme-related keys synced to the server (logical prefs).
