@@ -9,6 +9,7 @@
  * correctif (`docs/TESTING.md`).
  */
 import { describe, it, expect } from 'vitest';
+import { registerPageHtml } from './boilerplatePageFixtures';
 
 interface Extracted { title: string; content: string }
 export interface FidelityApi {
@@ -1136,6 +1137,81 @@ export function defineFidelityCases(api: FidelityApi): void {
       }
       expect(textAfter('display:none/*x*/')).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
       expect(textAfter('color: red; Display : NONE')).not.toContain(sentence(1, 'Masqué aux lecteurs d’écran'));
+    });
+  });
+
+  // ── The Register : l'encart « READ MORE » (articles de la même rubrique) ──
+  // `div.column.articlesByTag.toplist` flotte à droite DANS le corps
+  // (`div.bodytext`) : un `h3` « READ MORE » et une liste de liens vers
+  // d'autres articles (`h4.abt-title` et la date). Readability le gardait, en
+  // tête du texte. Retiré comme un bloc « Related », avec les mêmes gardes.
+  describe(`${prefix}The Register : l’encart « READ MORE » des articles de la même rubrique`, () => {
+    const others = ['Une base de données laissée en ligne pour tous', 'Une double authentification liée au téléphone d’un employé', 'Un informaticien envoie les mots de passe à sa femme', 'Une entreprise religieuse des sauvegardes'];
+    const box = (cls = 'column articlesByTag toplist desktop-floatRight mobile-floatRight small-12 large-3') =>
+      `<div class="${cls}"><div class="content"><h3 itemprop="headline" class="t21 font-weight-bold">READ MORE</h3><ul>${others.map((t, i) => `<li><a href="/security/2026/12/${10 + i}/autre-article/${5300000 + i}"><div class="text-container"><h4 class="abt-title">${t}</h4><time datetime="${7 * (i + 1)} days ago">${7 * (i + 1)} days ago</time></div></a></li>`).join('')}</ul></div></div>`;
+    const register = (body: string) => doc(`<article><section id="main"><div class="header"><h1>Le titre de l’article</h1><p class="byline">Par <a rel="author" href="/author/jeanne">Jeanne Exemple</a></p></div><div class="bodytext large-12 small-12">${body}</div></section></article>`);
+
+    it('page réelle (arbre de The Register) : l’encart sort, chaque paragraphe du corps reste', () => {
+      const page = registerPageHtml();
+      const source = parse(page);
+      const inBody = (Array.from(source.querySelectorAll('.bodytext .articlesByTag h3, .bodytext .articlesByTag h4')) as Element[]).map((e) => norm(e.textContent));
+      const body = (Array.from(source.querySelectorAll('.bodytext > p')) as Element[]).map((e) => norm(e.textContent)).filter(Boolean);
+      expect(inBody.length).toBeGreaterThan(4);
+      expect(body.length).toBeGreaterThan(10);
+      const text = textOf(extractArticle('https://example.com/securite/2026/12/24/article/1', page)!.content);
+      for (const heading of inBody) expect(text).not.toContain(heading);
+      for (const p of body) expect(text).toContain(p);
+    });
+
+    it('l’encart en tête du corps ne s’affiche plus, le texte reste entier', () => {
+      const html = extractArticle(URL_, register(`<span>Published</span> <time datetime="2026-12-24T13:30:00.000Z">thu 24 Dec 2026</time>${box()}${paragraphs(1, 8)}`))!.content;
+      const text = textOf(html);
+      expect(text).not.toContain('READ MORE');
+      for (const t of others) expect(text).not.toContain(t);
+      for (let n = 1; n <= 8; n++) expect(text).toContain(sentence(n, 'Paragraphe'));
+    });
+
+    it('l’encart au milieu du corps, ou hors de l’article, sort aussi ; l’image voisine reste', () => {
+      const figure = '<figure><img src="https://example.com/photo.jpg" alt="Une photo" width="800" height="450"><figcaption>La légende de la photo</figcaption></figure>';
+      const html = extractArticle(URL_, register(`${paragraphs(1, 4)}${figure}${box()}${paragraphs(5, 4)}`) .replace('</article>', `</article>${box('column articlesByTag toplist small-12 large-4')}`))!.content;
+      expect(textOf(html)).not.toContain('READ MORE');
+      expect(all(html, 'img').map((i) => i.getAttribute('src'))).toContain('https://example.com/photo.jpg');
+      expect(textOf(html)).toContain('La légende de la photo');
+      for (let n = 1; n <= 8; n++) expect(textOf(html)).toContain(sentence(n, 'Paragraphe'));
+    });
+
+    // Formes qui pourraient casser : un classement qui est l'article, un intertitre « Read more » du texte,
+    // des classes voisines, le corps entier dans un bloc de ce nom, le titre et l'auteur.
+    it('un classement de la rédaction (`toplist` seul) reste : c’est l’article', () => {
+      const ranking = `<div class="toplist"><h2>Les dix meilleurs</h2><ol>${Array.from({ length: 6 }, (_, i) => `<li><h3>Produit numéro ${i + 1}</h3>${paragraph(40 + i, 'Classement')}</li>`).join('')}</ol></div>`;
+      const text = textOf(extractArticle(URL_, register(`${paragraphs(1, 2)}${ranking}`))!.content);
+      expect(text).toContain('Les dix meilleurs');
+      for (let i = 0; i < 6; i++) expect(text).toContain(sentence(40 + i, 'Classement'));
+    });
+
+    it('un intertitre « Read more » du texte, sans la classe, reste', () => {
+      const text = textOf(extractArticle(URL_, register(`${paragraphs(1, 3)}<h2>Read more about the attack</h2>${paragraphs(4, 3)}`))!.content);
+      expect(text).toContain('Read more about the attack');
+    });
+
+    it('des classes voisines (`articles`, `by-tag`, `tag-articles`) ne sont pas visées', () => {
+      const text = textOf(extractArticle(URL_, register(`<div class="articles">${paragraphs(1, 3)}</div><div class="by-tag">${paragraph(20, 'Voisin')}</div><div class="tag-articles">${paragraph(30, 'Voisin')}</div>${paragraphs(4, 3)}`))!.content);
+      for (const n of [1, 2, 3, 4, 5, 6]) expect(text).toContain(sentence(n, 'Paragraphe'));
+      expect(text).toContain(sentence(20, 'Voisin'));
+      expect(text).toContain(sentence(30, 'Voisin'));
+    });
+
+    it('le corps entier rangé dans un bloc de ce nom reste (il porte l’essentiel du texte)', () => {
+      const text = textOf(extractArticle(URL_, register(`<div class="articlesByTag">${paragraphs(1, 8)}</div>`))!.content);
+      for (let n = 1; n <= 8; n++) expect(text).toContain(sentence(n, 'Paragraphe'));
+    });
+
+    it('titre, auteur et texte sont ceux de la même page sans l’encart', () => {
+      const withBox = extractArticle(URL_, register(`${box()}${paragraphs(1, 6)}`)) as (Extracted & { byline?: string }) | null;
+      const without = extractArticle(URL_, register(paragraphs(1, 6))) as (Extracted & { byline?: string }) | null;
+      expect(withBox!.title).toBe(without!.title);
+      expect(withBox!.byline).toBe(without!.byline);
+      expect(textOf(withBox!.content)).toBe(textOf(without!.content));
     });
   });
 }

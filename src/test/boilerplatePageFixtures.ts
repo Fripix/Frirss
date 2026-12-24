@@ -22,6 +22,7 @@
 import newsStructureHtml from './newsStructureFixture.html?raw';
 import pressStructureHtml from './pressStructureFixture.html?raw';
 import shortPostStructureHtml from './shortPostStructureFixture.html?raw';
+import registerStructureHtml from './registerStructureFixture.html?raw';
 
 /** L'article de type « The Verge » (voir l'en-tête). */
 export function newsPageHtml(): string {
@@ -42,6 +43,20 @@ export function newsPageHtml(): string {
  */
 export function pressPageHtml(): string {
   return pressStructureHtml;
+}
+
+/**
+ * Le `<main>` d'un article de The Register (1.12.0), fait comme
+ * `pressPageHtml()` : scripts, styles, SVG et commentaires retirés, liens,
+ * images, dates et attributs `data-*` neutralisés, ids qui nommaient le site
+ * ou un numéro d'origine neutralisés, CHAQUE lettre remplacée par une lettre
+ * tirée au hasard (graine fixe) d'une phrase inventée. L'encart « READ MORE »
+ * (`div.column.articlesByTag.toplist.desktop-floatRight`, un `h3` et des
+ * liens `h4.abt-title`) flotte en tête de `div.bodytext` : Readability le
+ * gardait avant le texte. Trois autres encarts du même nom suivent l'article.
+ */
+export function registerPageHtml(): string {
+  return registerStructureHtml;
 }
 
 /**

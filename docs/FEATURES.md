@@ -6836,7 +6836,11 @@ serveur de développement en 1.4.4.)*
   `<article>`, y range ses définitions et ses intervenants ; une colonne de
   côté voisine des gabarits) ; un bloc dont la classe
   ou l'id contient `related`, `comment(s)`, `breadcrumb(s)` ou `footer`
-  (jamais un titre ni un élément de texte : `<h2 id="related-work">` reste) ;
+  (jamais un titre ni un élément de texte : `<h2 id="related-work">` reste),
+  ou `articlesByTag` (1.12.0 : l'encart « READ MORE » de The Register, des
+  articles de la même rubrique, que Readability gardait en tête du texte ;
+  le mot entier seulement : `toplist`, `articles` ou `by-tag` ne sont pas
+  visés, et les gardes du corps et de l'auteur valent aussi) ;
   un bloc nommé `share`, `sharing` ou `newsletter` **s'il est court** (moins
   de 500 caractères lisibles — la règle « share » de Readability lui-même :
   un `<table class="share-table">` de parts de marché ou une

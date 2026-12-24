@@ -125,5 +125,8 @@
  *     (OpenAI), ni infobulle au survol (Zoomit), ni logo « favoris » de
  *     Google (Les Numériques). Relecture comprise, rien n'ayant été déployé
  *     entre-temps : une seule montée. Les extraits v20 sont refaits.
+ * 22 : 1.12.0 (vérification de la campagne r2) — l'encart « READ MORE » de
+ *     The Register (articles de la même rubrique) ne s'affiche plus avant le
+ *     texte : les extraits v21, servis à l'instance de test, sont refaits.
  */
-export const EXTRACT_VERSION = 21;
+export const EXTRACT_VERSION = 22;

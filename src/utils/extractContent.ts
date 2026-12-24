@@ -873,6 +873,8 @@ const BOILERPLATE_TAGS = new Set(['footer', 'nav', 'form']);
 const BOILERPLATE_ROLES = new Set(['navigation', 'contentinfo']);
 const BOILERPLATE_TOKENS = new Set([
   'related', 'comment', 'comments', 'breadcrumb', 'breadcrumbs', 'footer',
+  // The Register : l'encart « READ MORE », des articles de la même rubrique.
+  'articlesbytag',
 ]);
 /**
  * Voile de consentement d'un contenu intégré : sans citation ni média, hors
