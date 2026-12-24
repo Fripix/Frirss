@@ -194,6 +194,57 @@ describe("instantané d'environnement", () => {
   });
 });
 
+// Un mot de passe Redis avec un « @ » non encodé (accepté par ioredis) ne
+// perdait que son début, et une espace empêchait tout masquage.
+describe('masquage des mots de passe d’adresse', () => {
+  beforeEach(seed);
+  const admin = [{ id: 1, username: 'a', role: 'admin', disabled: 0 }];
+  const shown = (environment: Record<string, string>) => summarizeBackup({ users: admin, environment }).environment;
+
+  it('un « @ » non encodé dans le mot de passe : tout est masqué jusqu’au dernier « @ »', () => {
+    const env = shown({ REDIS_URL: 'redis://:p@ssW0rd@redis:6379' });
+    expect(env.REDIS_URL).toBe('redis://:***@redis:6379');
+    expect(JSON.stringify(env)).not.toMatch(/ssW0rd/);
+  });
+
+  it('une espace dans le mot de passe : masqué aussi', () => {
+    const env = shown({ REDIS_URL: 'redis://default:a b@redis:6379' });
+    expect(env.REDIS_URL).toBe('redis://default:***@redis:6379');
+  });
+
+  it('un mot de passe avec « / », « : » ou « # » non encodés ne reste pas en clair', () => {
+    const env = shown({ REDIS_URL: 'redis://u:x/y:z#w@redis:6379/0' });
+    expect(env.REDIS_URL).toBe('redis://u:***@redis:6379/0');
+  });
+
+  it('un jeton seul avant « @ » (sans « : ») est masqué en entier', () => {
+    const env = shown({ PROXY_REWRITES: 'https://rss.example.com=https://ghp_jeton@git.example.com' });
+    expect(env.PROXY_REWRITES).toBe('https://rss.example.com=https://***@git.example.com');
+  });
+
+  it('plusieurs adresses dans une valeur : chacune garde son hôte, seule celle qui a un mot de passe change', () => {
+    const env = shown({
+      PROXY_REWRITES: 'https://a.example.com=http://alice:p@w,1@freshrss:80,https://b.example.com=>http://freshrss2:80',
+    });
+    expect(env.PROXY_REWRITES).toBe(
+      'https://a.example.com=http://alice:***@freshrss:80,https://b.example.com=>http://freshrss2:80',
+    );
+  });
+
+  it('formes inchangées : sans mot de passe, encodé, IPv6, chemin et requête, valeurs ordinaires', () => {
+    const cases = {
+      REDIS_URL: 'redis://[::1]:6379/2',
+      CORS_ORIGIN: 'https://rss.example.com, https://autre.example.com',
+      FRIRSS_BASE_URL: 'https://example.com/frirss/?a=1#x',
+      PROXY_INTERNAL_HOSTS: 'freshrss,10.0.0.2,rss.lan',
+      CACHE_TTL: '3600',
+    };
+    expect(shown(cases)).toEqual(cases);
+    expect(shown({ REDIS_URL: 'redis://:p%40ss@redis:6379' }).REDIS_URL).toBe('redis://:***@redis:6379');
+    expect(shown({ REDIS_URL: 'REDIS://User:Mdp@Redis:6379?db=1' }).REDIS_URL).toBe('REDIS://User:***@Redis:6379?db=1');
+  });
+});
+
 describe('summarizeBackup', () => {
   beforeEach(seed);
 

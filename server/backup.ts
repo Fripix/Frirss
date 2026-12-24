@@ -61,9 +61,34 @@ export const BACKUP_ENV_KEYS = [
   'CACHE_SYNC_PARALLEL_USERS',
 ] as const;
 
-/** `scheme://utilisateur:motdepasse@hôte` → `scheme://utilisateur:***@hôte`, partout dans la valeur. */
+/**
+ * `scheme://utilisateur:motdepasse@hôte` → `scheme://utilisateur:***@hôte`,
+ * pour chaque adresse de la valeur (`PROXY_REWRITES` en porte plusieurs).
+ * Un mot de passe peut contenir n'importe quel caractère non encodé (« @ »,
+ * espace, « / » : ioredis accepte `redis://:p@ss@hôte`) : tout ce qui va de
+ * `scheme://` au **dernier** « @ » avant l'adresse suivante est masqué. Sans
+ * « : », ce qui précède « @ » est un jeton, masqué en entier. Un « @ » de
+ * chemin masquerait trop, jamais trop peu : l'environnement n'est qu'un
+ * aide-mémoire, rien n'en est appliqué.
+ */
 function maskUrlPasswords(value: string): string {
-  return value.replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:)[^\s/@]+@/gi, '$1***@');
+  const starts = [...value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\//gi)];
+  if (starts.length === 0) return value;
+  let out = value.slice(0, starts[0].index);
+  starts.forEach((m, i) => {
+    const from = m.index + m[0].length;
+    const segment = value.slice(from, starts[i + 1]?.index ?? value.length);
+    const at = segment.lastIndexOf('@');
+    if (at < 0) {
+      out += m[0] + segment;
+      return;
+    }
+    const colon = segment.indexOf(':');
+    const user = colon >= 0 && colon < at ? segment.slice(0, colon) : null;
+    const kept = user !== null && !/[\s/?#]/.test(user) ? `${user}:` : '';
+    out += `${m[0]}${kept}***${segment.slice(at)}`;
+  });
+  return out;
 }
 
 function collectEnvironment(): Record<string, string> {

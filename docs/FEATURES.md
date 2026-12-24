@@ -11680,8 +11680,12 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
     un nom de secret lu par le serveur doit y être rangé, jamais dans la
     liste blanche). **Le mot de passe d'une adresse est masqué**
     (`maskUrlPasswords` : `redis://:mdp@hôte` devient `redis://:***@hôte`),
-    dans le fichier comme dans l'aperçu, ancienne sauvegarde comprise. Pour
-    mémoire seulement : rien n'est appliqué.
+    dans le fichier comme dans l'aperçu, ancienne sauvegarde comprise. Le
+    masque va jusqu'au **dernier** « @ » de chaque adresse : un mot de passe
+    non encodé qui contient « @ », une espace ou « / » (ioredis accepte
+    `redis://:p@ss@hôte`) est masqué en entier, et un jeton seul avant « @ »
+    (sans « : ») aussi. Pour mémoire seulement : rien n'est appliqué, donc un
+    « @ » de chemin masquerait trop, jamais trop peu.
   - Le remplacement tient dans **une seule transaction** : un échec en cours de
     route laisse l'instance intacte.
   - Les tables IA sont **optionnelles** à la restauration (`OPTIONAL_TABLES`) :
