@@ -50,7 +50,7 @@ import { worthAutoExtracting } from '../lib/extractFailures';
 import { categoryStreamFeedIds, homeStreamId, mainStreamFeedIds, READING_LIST_STREAM } from '../lib/mainStream';
 import type { HomeEntry } from '../lib/unreadScope';
 import { peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
-import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
+import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
 import { computeRefreshDelta } from '../lib/refreshDelta';
 import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
 import { isValidCategoryName } from '../lib/feedCategories';
@@ -1482,6 +1482,49 @@ function reportRangeRead(scope: string, sourceIds: ReadonlySet<string>, inRange:
 }
 
 /**
+ * Les compteurs d'un relevé du serveur, gardés pour une relance hors ligne
+ * (sous la portée active : les relevés d'un serveur quitté n'arrivent pas
+ * jusqu'ici). Relancée sans réseau, l'app n'affichait plus aucun compteur.
+ */
+function keepCounts(counts: Record<string, number>): void {
+  try {
+    countsPut(storedKey('unreadCounts'), counts).catch(() => {});
+  } catch { /* stockage indisponible */ }
+}
+
+/**
+ * Relancée hors ligne : les derniers compteurs gardés, la file en attente
+ * appliquée comme sur les listes (`applyQueued`) — un article lu hors ligne
+ * avant la relance ne compte plus. Une action nette nulle (lu puis non lu)
+ * ne bouge rien ; les étiquettes de l'article, que l'action ne porte pas,
+ * restent comme le serveur les a comptées. Le premier relevé en ligne ne
+ * compte pas d'arrivées : comme au premier chargement, la différence avec ces
+ * vieux compteurs n'en est pas.
+ */
+async function restoreKeptCounts(
+  set: (partial: Partial<FeedState>) => void,
+  get: () => FeedState,
+): Promise<void> {
+  if (Object.keys(get().unreadCounts).length) return;
+  const scope = offlineScope();
+  let kept: Record<string, number> | undefined;
+  try {
+    kept = await countsGet(`${scope}|unreadCounts`);
+  } catch { return; }
+  if (!kept || !Object.keys(kept).length) return;
+  await loadQueue().catch(() => {});
+  let counts = kept;
+  for (const a of actionQueue) {
+    if (a.type !== 'read' || !a.sourceId || (a.scope && a.scope !== scope)) continue;
+    if ((a.before ?? !a.value) === a.value) continue;
+    counts = updateCount(counts, { sourceId: a.sourceId, labels: [] }, a.value ? -1 : 1);
+  }
+  if (offlineScope() !== scope || Object.keys(get().unreadCounts).length) return;
+  skipNextArrivals = true;
+  set({ unreadCounts: counts });
+}
+
+/**
  * Remember an action that failed for lack of network, so it can be replayed.
  * Business refusals never come here — see isNetworkFailure.
  */
@@ -1939,6 +1982,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         newInView: st.randomView ? 0 : st.newInView + arrived,
       }));
       subsPut(storedKey('subscriptions'), normalizedSubs).catch(() => {}); // persist for offline
+      keepCounts(next);
       // Auto-load user labels now that we know categories
       get().loadLabels();
       // Load starred & read-later counts in background
@@ -1958,6 +2002,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         });
         set({ subscriptions: persisted, categoryIds: catIds });
         get().loadLabels();
+        await restoreKeptCounts(set, get);
       }
     } finally {
       // L'indicateur appartient au chargement du serveur actif : celui d'un
@@ -4160,6 +4205,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         labelUnreadServer: labelUnreadFromServer(serverCountIds, s.labels),
         newInView: s.randomView ? 0 : s.newInView + arrived,
       }));
+      keepCounts(next);
       // Also refresh starred & read-later counts
       get().loadSpecialCounts();
     } catch { /* ignore */ }
@@ -5331,7 +5377,7 @@ export function normalizeArticle(item: GReaderItem): Article {
   };
 }
 
-function updateCount(counts: Record<string, number>, article: Article, delta: number): Record<string, number> {
+function updateCount(counts: Record<string, number>, article: Pick<Article, 'sourceId' | 'labels'>, delta: number): Record<string, number> {
   const feedId = article.sourceId;
   if (!feedId) return counts;
   const next = { ...counts };

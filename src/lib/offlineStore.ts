@@ -178,6 +178,38 @@ export async function subsPut(key: string, subscriptions: Subscription[]): Promi
 const withoutAccount = (key: string): boolean => key.startsWith('@');
 
 /**
+ * Unread counters, kept beside the subscriptions (same store, same scoped
+ * key family): relaunched offline, the sidebar showed no counter at all.
+ * Cleared with them at logout (`clearOfflineViews`).
+ */
+export async function countsGet(key: string): Promise<Record<string, number> | undefined> {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve) => {
+      const r = tx(db, SUBS, 'readonly').get(key);
+      r.onsuccess = () => resolve((r.result as { counts?: Record<string, number> } | undefined)?.counts);
+      r.onerror = () => resolve(undefined);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export async function countsPut(key: string, counts: Record<string, number>): Promise<void> {
+  if (withoutAccount(key)) return;
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const r = tx(db, SUBS, 'readwrite').put({ key, counts, cachedAt: Date.now() });
+      r.onsuccess = () => resolve();
+      r.onerror = () => resolve();
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
  * Is this stored view the leaving account's? Keys start with the scope
  * (`7@1|…`, see `feedStore`); an `accountPrefix` of `7@` covers every server
  * of account 7. Keys without a scope (before 1.8.0) belong to no one any more

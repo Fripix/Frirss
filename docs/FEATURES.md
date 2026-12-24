@@ -9151,6 +9151,16 @@ mises en file et rejouées au retour.
   (`ensureQueue`). La file prend le relais du registre à la mise en file ; à
   l'envoi, le rejeu rend la main au registre (`noteConfirmed`) pour une lecture
   partie avant lui.
+- **Les compteurs de non-lus sont gardés pour une relance hors ligne**
+  (`keepCounts`, `restoreKeptCounts`, `countsGet`/`countsPut` dans
+  `offlineStore.ts`, à côté des abonnements et sous la même portée) : chaque
+  relevé du serveur (`loadSubscriptions`, `syncCounts`) les range. Relancée
+  sans réseau, l'app ne montrait plus aucun compteur, ni dans la barre
+  latérale ni dans l'en-tête de la liste. Au repli, les derniers compteurs
+  reviennent, la file en attente appliquée (un article lu hors ligne ne compte
+  plus ; ses étiquettes, que l'action ne porte pas, restent comptées comme le
+  serveur les a vues), et le premier relevé en ligne n'annonce pas
+  d'arrivées, comme au premier chargement (`feedStore.offlineCounts.test.ts`).
 - **Rangée par compte et par serveur** (1.8.0, `feedStore.scope.test.ts`,
   `feedStore.replayScope.test.ts`) : chaque action porte sa portée (`scope`,
   `user@serveur`, aussi dans sa clé) et n'est rejouée que sous elle — le même
