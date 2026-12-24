@@ -4164,8 +4164,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // retour sur l'onglet. La structure se relit en parallèle, et
     // `silentRefresh` ne rend la main qu'une fois les deux terminées.
     const structure = get().refreshPhase === 'running' ? null : rereadStructure();
+    const jeton = useAuthStore.getState().backendToken;
     try {
       await get().syncCounts();
+      // Une session fermée ailleurs se découvre souvent ici : le relevé reçoit
+      // le 401 et déconnecte. Sans serveur ni session, la relecture de la liste
+      // partait vers l'origine, hors du proxy (404), comme la préchauffe.
+      if (useAuthStore.getState().backendToken !== jeton) return;
       // Une recherche affiche sa propre liste (`searchResults` filtrés par le
       // balayage), sous un en-tête qui l'annonce toujours — `viewKey` l'ignore
       // (flux + filtre seulement). Un retour d'onglet ou un tirer-pour-

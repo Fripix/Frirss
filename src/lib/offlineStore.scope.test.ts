@@ -21,6 +21,11 @@ describe('ownedByAccount', () => {
     expect(ownedByAccount('subscriptions', '7@')).toBe(true);
     expect(ownedByAccount('feed/1:all', '7@')).toBe(true);
   });
+  it('emporte les clés sans compte, rangées après une session fermée par une version précédente', () => {
+    expect(ownedByAccount('@|:all', '7@')).toBe(true);
+    expect(ownedByAccount('@1|subscriptions', '7@')).toBe(true);
+    expect(ownedByAccount('@1|feed/1:all', '9@')).toBe(true);
+  });
 });
 
 describe('withoutSource', () => {

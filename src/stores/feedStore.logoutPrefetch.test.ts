@@ -113,3 +113,65 @@ describe('déconnexion pendant la préchauffe des flux', () => {
     await sweep;
   });
 });
+
+// Retour sur l'onglet d'une session fermée ailleurs : le relevé des compteurs
+// reçoit le 401 et déconnecte, puis la relecture de la liste partait quand
+// même, sans serveur ni session, vers l'origine (`/api/greader.php/…` → 404).
+describe('retour sur l’onglet après une fin de session', () => {
+  const refused = (status: number) => Object.assign(new Error('refused'), { response: { status } });
+  async function shown() {
+    vi.resetModules();
+    const api = await import('../api/feeds');
+    const { useFeedStore } = await import('./feedStore');
+    const { useAuthStore } = await import('./authStore');
+    useAuthStore.setState({ backendToken: 'jwt', backendUser: { id: 7 }, activeServerId: '1', serverUrl: 'https://a.example', isAuthenticated: true } as never);
+    useFeedStore.setState({ subscriptions: feeds, unreadCounts: counts } as never);
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null } as never);
+    useFeedStore.getState().selectView(null, 'all');
+    await pause(20);
+    vi.mocked(api.getStreamContents).mockClear();
+    return { api, useFeedStore, useAuthStore };
+  }
+
+  it('la session fermée au relevé des compteurs : la liste n’est pas relue', async () => {
+    const { api, useFeedStore, useAuthStore } = await shown();
+    vi.mocked(api.getUnreadCounts).mockImplementationOnce(() => {
+      useAuthStore.getState().logout('session_ended');
+      return Promise.reject(refused(401));
+    });
+    await useFeedStore.getState().silentRefresh();
+    expect(useAuthStore.getState().backendToken).toBeNull();
+    expect(api.getStreamContents).not.toHaveBeenCalled();
+  });
+
+  it('session toujours là : la liste est relue', async () => {
+    const { api, useFeedStore } = await shown();
+    await useFeedStore.getState().silentRefresh();
+    expect(api.getStreamContents).toHaveBeenCalledTimes(1);
+  });
+
+  it('un relevé en panne réseau, session gardée : la liste est relue quand même', async () => {
+    const { api, useFeedStore } = await shown();
+    vi.mocked(api.getUnreadCounts).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { response: undefined }));
+    await useFeedStore.getState().silentRefresh();
+    expect(api.getStreamContents).toHaveBeenCalledTimes(1);
+  });
+
+  it('un 401 de FreshRSS, qui ne ferme pas la session FriRSS : la liste est relue', async () => {
+    const { api, useFeedStore, useAuthStore } = await shown();
+    vi.mocked(api.getUnreadCounts).mockRejectedValueOnce(refused(401));
+    await useFeedStore.getState().silentRefresh();
+    expect(useAuthStore.getState().backendToken).toBe('jwt');
+    expect(api.getStreamContents).toHaveBeenCalledTimes(1);
+  });
+
+  it('une reconnexion pendant le relevé : rien ne part pour la session d’avant', async () => {
+    const { api, useFeedStore, useAuthStore } = await shown();
+    vi.mocked(api.getUnreadCounts).mockImplementationOnce(async () => {
+      useAuthStore.setState({ backendToken: 'jwt2' } as never);
+      return [];
+    });
+    await useFeedStore.getState().silentRefresh();
+    expect(api.getStreamContents).not.toHaveBeenCalled();
+  });
+});

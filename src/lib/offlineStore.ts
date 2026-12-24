@@ -75,6 +75,7 @@ export async function listGet(key: string): Promise<ListRecord | undefined> {
 export async function listPut(
   key: string, articles: Article[], continuation: string | null, cachedAt = Date.now(), receptionOrder = false,
 ): Promise<void> {
+  if (withoutAccount(key)) return;
   try {
     const db = await openDB();
     const record: ListRecord = { key, articles, continuation, cachedAt };
@@ -155,6 +156,7 @@ export async function subsGet(key: string): Promise<Subscription[] | undefined> 
 }
 
 export async function subsPut(key: string, subscriptions: Subscription[]): Promise<void> {
+  if (withoutAccount(key)) return;
   try {
     const db = await openDB();
     await new Promise<void>((resolve) => {
@@ -168,13 +170,22 @@ export async function subsPut(key: string, subscriptions: Subscription[]): Promi
 }
 
 /**
+ * Une portée sans compte (`@|…`, `@1|…`) : celle d'après une déconnexion. Une
+ * session fermée par le serveur déconnecte au 401 d'un geste, et le retour
+ * arrière de ce geste rangeait la liste affichée, contenu compris, sous `@|:all`,
+ * où aucune déconnexion ne la retirait. Rien ne s'y écrit.
+ */
+const withoutAccount = (key: string): boolean => key.startsWith('@');
+
+/**
  * Is this stored view the leaving account's? Keys start with the scope
  * (`7@1|…`, see `feedStore`); an `accountPrefix` of `7@` covers every server
  * of account 7. Keys without a scope (before 1.8.0) belong to no one any more
- * and go with the first logout.
+ * and go with the first logout, like those without an account (`@|…`, left by
+ * a version before 1.12.0).
  */
 export function ownedByAccount(key: string, accountPrefix: string): boolean {
-  return key.startsWith(accountPrefix) || !key.includes('|');
+  return key.startsWith(accountPrefix) || !key.includes('|') || withoutAccount(key);
 }
 
 /**

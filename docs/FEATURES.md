@@ -50,7 +50,10 @@ qu'un autre onglet avait ouvert depuis.
   page des flux non lus (`warmFeedLists`, 3 s après l'ouverture) continuait
   après « Se déconnecter » ; sans serveur ni session, ses lectures partaient
   telles quelles vers l'origine et revenaient en 404. Même arrêt qu'à une
-  bascule de serveur (`warmListsToken`).
+  bascule de serveur (`warmListsToken`). Le retour sur l'onglet aussi
+  (`silentRefresh`) : quand son relevé des compteurs découvre la session
+  fermée (401, déconnexion), la liste n'est pas relue ; elle partait vers
+  l'origine (404).
 - **Session fermée par le serveur : l'écran le dit** (1.9.0,
   `Login.sessionEnded.test.tsx`) : quand un 401 de notre middleware ferme la
   session (`endsCurrentSession`, intercepteurs de `src/api/client.ts` et
@@ -8909,7 +8912,13 @@ images consultés restent lisibles sans réseau.
   même. **La déconnexion vide les listes et la barre latérale du compte qui
   part** (`clearOfflineViews('7@')`, tous ses serveurs, `ownedByAccount`), plus
   les clés sans portée d'avant 1.8.0, et le cache mémoire ; la file d'actions
-  reste, rangée par compte. ⚠️ Elle vidait tout : la base est commune à tous
+  reste, rangée par compte. **Rien ne se range sans compte** (1.12.0,
+  `listPut` et `subsPut`, `feedStore.sessionEndedOffline.test.ts`) : une
+  session fermée par le serveur déconnecte au 401 d'un geste (ouvrir un
+  article, poser une étoile), et le retour arrière de ce geste rangeait la
+  liste affichée, 50 articles avec leur contenu, sous `@|:all`, où aucune
+  déconnexion ne la retirait. Les clés `@…|` laissées par une version
+  précédente partent à la déconnexion suivante. ⚠️ Elle vidait tout : la base est commune à tous
   les onglets, et un onglet resté sur un ancien compte effaçait en se
   déconnectant les vues hors ligne du compte ouvert à côté. Le compte vient du
   jeton d'abord (`jwtUserId`, comme `prefsSync`), puis de `backendUser` : au
