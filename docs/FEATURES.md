@@ -926,6 +926,12 @@ autre application. Issue #45.
 - **Formes lues** : l'article en décimal, ou en forme longue Google Reader
   (contient un `/`, convertie). L'hexadécimal nu est refusé (on ne devine pas
   sa base), comme un `server` non numérique : message « Article introuvable ».
+- **Ouvert depuis une autre app (Android)** : le premier retour revient à cette
+  app, pas à la liste. L'article s'ouvre au démarrage sans geste du lecteur :
+  Chrome saute au retour l'entrée qu'il pousse, et un onglet ouvert par une
+  autre app y retourne quand il n'a plus rien à parcourir — l'usage d'Android
+  pour un lien externe. Après un premier toucher sur la page, le retour ferme
+  d'abord l'article.
 - **Bascule de serveur** : si le lien nomme un autre serveur que l'actif,
   FriRSS liste les serveurs du compte, bascule (`switchServer`) et affiche
   « Serveur {{name}} ouvert » (`toast.serverOpened`). Serveur inconnu :
