@@ -90,7 +90,15 @@ export interface HistoryLayersIO {
   close: (layer: Layer) => void;
   /** Runs `fn` once the current render has settled (`queueMicrotask`). */
   schedule: (fn: () => void) => void;
+  /** Runs `fn` after `ms` (`setTimeout`); returns its cancel. Optional: the
+   * fallback of a traversal whose `popstate` never comes. */
+  wait?: (fn: () => void, ms: number) => () => void;
+  /** The depth recorded in the entry now current (`history.state`). */
+  depthNow?: () => number | undefined;
 }
+
+/** How long a traversal the app asked for may wait for its `popstate`. */
+export const TRAVERSAL_TIMEOUT_MS = 3000;
 
 /** A floating surface's close; `false` means it refuses (busy) and stays. */
 export type OverlayClose = () => boolean | void;
@@ -103,6 +111,7 @@ export class HistoryLayers {
   private inFlight: number | null = null; // depth a back we asked for lands on
   private scheduled = false;
   private seq = 0;
+  private cancelWait: (() => void) | null = null;
 
   /** `base`: the depth recorded in the current entry at start (a reload on a
    * pushed entry), so new entries go on from it. */
@@ -137,6 +146,7 @@ export class HistoryLayers {
   /** Call on `popstate`, with the depth recorded in the entry now current
    * (`event.state?.frirssDepth`, missing = the page's own entry). */
   onPop(stateDepth: number | undefined): void {
+    this.cancelWait?.(); this.cancelWait = null;
     const landed = Math.max(0, (stateDepth ?? 0) - this.base);
     const ours = this.inFlight === landed;
     const left = this.depth; // our entries before this pop: those above `landed` are still there, ahead
@@ -158,8 +168,7 @@ export class HistoryLayers {
         const ahead = Math.min(this.open.size, left) - landed;
         if (ahead > 0) {
           this.depth = landed + ahead;
-          this.inFlight = this.depth;
-          this.io.go(ahead);
+          this.traverse(ahead);
         }
         break;
       }
@@ -181,8 +190,28 @@ export class HistoryLayers {
     } else if (want < this.depth) {
       const delta = want - this.depth;
       this.depth = want;
-      this.inFlight = want;
-      this.io.go(delta);
+      this.traverse(delta);
     }
+  }
+
+  /**
+   * Asks the browser to move `delta` entries; pushes wait for its `popstate`.
+   * Should it never come (a `go(1)` the browser ignores: Chrome's behaviour
+   * there is still to be checked on a real device), the registry would wait
+   * for ever and write nothing more. After `TRAVERSAL_TIMEOUT_MS` it takes
+   * the depth of the entry actually current and stops waiting — without
+   * pushing: a push now would carry no gesture (the entry under it would be
+   * skipped by Chrome); the next change, from a gesture, writes what is due.
+   */
+  private traverse(delta: number): void {
+    this.inFlight = this.depth;
+    this.io.go(delta);
+    this.cancelWait?.();
+    this.cancelWait = this.io.wait?.(() => {
+      this.cancelWait = null;
+      if (this.inFlight === null) return;
+      this.inFlight = null;
+      this.depth = Math.max(0, (this.io.depthNow?.() ?? 0) - this.base);
+    }, TRAVERSAL_TIMEOUT_MS) ?? null;
   }
 }

@@ -1412,7 +1412,13 @@ d'adopter la disposition mobile.
   avait poussée, sous le geste qui l'a ouverte, est toujours devant. Elle en
   poussait une nouvelle jusqu'à la 1.12.0 : poussée sans geste, Chrome sautait
   au retour l'entrée du dessous, et deux retours pendant « Tout marquer comme
-  lu ? » quittaient l'app (mesuré sur l'émulateur, réseau ralenti).
+  lu ? » quittaient l'app (défaut mesuré sur l'émulateur, réseau ralenti).
+  Que Chrome Android suive bien ce `go(1)` reste **à vérifier sur un vrai
+  appareil** (seul le modèle est testé). Filet : une traversée demandée par
+  l'app qui ne livre pas son `popstate` en 3 s (`TRAVERSAL_TIMEOUT_MS`) est
+  abandonnée, le registre reprend la profondeur de l'entrée courante et ne
+  pousse rien sur-le-champ (une entrée poussée sans geste serait sautée) : le
+  changement suivant, venu d'un geste, écrit ce qui manque.
   Le tiroir **ne s'ouvre jamais seul** : `sidebarVisible` est la préférence de
   la barre latérale du bureau (`true` par défaut), mais sous 1024 px elle pilote
   aussi le tiroir, qui s'ouvrait donc au chargement sur téléphone et au

@@ -148,6 +148,8 @@ function harness(base = 0) {
   const entries: number[] = Array.from({ length: base + 1 }, (_, i) => i);
   let index = base;
   let pending: number | null = null;
+  // Le délai de secours d'une traversée sans `popstate` : armé, annulé, déclenché à la main.
+  let timer: (() => void) | null = null;
   const h = new HistoryLayers({
     push: (depth) => {
       log.push(`push:${depth}`);
@@ -160,11 +162,18 @@ function harness(base = 0) {
     },
     close: (layer) => { closed.push(layer); },
     schedule: (fn) => { queue.push(fn); },
+    wait: (fn) => { timer = fn; return () => { if (timer === fn) timer = null; }; },
+    depthNow: () => entries[index],
   }, base);
   const tick = () => { while (queue.length) queue.shift()!(); };
   return {
     h, log, closed,
     tick,
+    /** Le navigateur ignore la traversée demandée : aucun `popstate` ne viendra. */
+    drop: () => { pending = null; },
+    /** Le délai de secours s'écoule. */
+    timeout: () => { const fn = timer; timer = null; fn?.(); tick(); },
+    get armed() { return timer !== null; },
     /** Livre le `popstate` d'une traversée demandée par l'app. */
     deliver: () => {
       if (pending === null) throw new Error('aucune traversée en cours');
@@ -376,6 +385,44 @@ describe('HistoryLayers — surfaces flottantes (M-08)', () => {
     expect(t.index).toBe(2);
     t.userBack();
     expect(t.closed).toEqual(['confirm', 'sheet']);
+  });
+
+  // Si le navigateur ignorait ce `history.go(1)` (non vérifié sur Chrome), le
+  // registre attendait pour toujours un `popstate` : plus rien n'était écrit.
+  it('le `go(1)` ignoré : passé le délai, le registre se recale sur l’entrée réelle, sans pousser', () => {
+    const c = t.overlay('confirm', true); t.tick();
+    t.userBack();
+    expect(t.log).toEqual(['push:1', 'go:1']);
+    t.drop();
+    expect(t.armed).toBe(true);
+    t.timeout();
+    expect(t.log).toEqual(['push:1', 'go:1']); // rien poussé sans geste
+    // Le travail fini, la boîte fermée : aucune entrée à reprendre.
+    t.h.closeOverlay(c); t.tick();
+    expect(t.log).toEqual(['push:1', 'go:1']);
+    // La surface suivante, ouverte par un geste, pousse de nouveau.
+    t.overlay('sheet'); t.tick();
+    expect(t.log).toEqual(['push:1', 'go:1', 'push:1']);
+    t.userBack();
+    expect(t.closed).toEqual(['confirm', 'sheet']);
+  });
+
+  it('le `popstate` arrivé à temps désarme le délai', () => {
+    t.overlay('confirm', true); t.tick();
+    t.userBack();
+    expect(t.armed).toBe(true);
+    t.deliver();
+    expect(t.armed).toBe(false);
+  });
+
+  it('un retour synthétique ordinaire arme aussi le délai, et son popstate le désarme', () => {
+    const sheet = t.overlay('sheet'); t.tick();
+    t.h.closeOverlay(sheet); t.tick();
+    expect(t.armed).toBe(true);
+    t.deliver();
+    expect(t.armed).toBe(false);
+    t.overlay('sheet'); t.tick();
+    expect(t.log).toEqual(['push:1', 'go:-1', 'push:1']);
   });
 
   it('après un rechargement sur une entrée poussée, la boîte refusée revient à la sienne', () => {

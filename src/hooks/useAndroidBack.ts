@@ -27,6 +27,8 @@ function registry(): HistoryLayers | null {
     go: (delta) => window.history.go(delta),
     close: (layer) => closeFixed?.[layer](),
     schedule: (fn) => queueMicrotask(fn),
+    wait: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
+    depthNow: () => depthOf(window.history.state),
   }, depthOf(window.history.state) ?? 0);
   onPop = (e) => created.onPop(depthOf(e.state));
   window.addEventListener('popstate', onPop);
