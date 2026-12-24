@@ -837,4 +837,64 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(textOf(html)).toContain(sentence(40, 'Suite'));
     });
   });
+
+  // ── 1.12.0-r2 : des restes de page avant le texte (Numerama, Smashing) ──
+  // Numerama : le titre de Readability vient du `headline` JSON-LD, écrit
+  // avec des entités (`l&rsquo;iPhone`) ; la garde ne reconnaissait plus le
+  // `<h1>` du titre et le remettait en tête. Smashing Magazine : l'intertitre
+  // « Email Newsletter » d'un encart dont le formulaire sort revenait seul,
+  // avant le chapeau (campagne 1.12.0-r2).
+  describe(`${prefix}garde de non-perte — des restes de page avant le texte (Numerama, Smashing Magazine)`, () => {
+    const ld = (headline: string) => `<title>Le titre - Site</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","headline":"${headline}"}</script>`;
+    const headings = (html: string) => all(html, 'h1, h2, h3, h4').map((h) => norm(h.textContent));
+
+    it('le `<h1>` du titre ne revient pas quand le titre de la page est écrit avec des entités (Numerama)', () => {
+      const html = extractArticle(URL_, doc(`<article><div class="article-header"><div class="date">Publié le <time datetime="2026-12-23">23 décembre 2026</time></div><h1>« Disponible aujourd’hui » : l’iPhone Duo est en stock partout en France</h1></div><div class="article-content">${paragraphs(1, 4)}</div></article>`, ld('« Disponible aujourd&rsquo;hui » : l&rsquo;iPhone Duo est en stock partout en France')))!.content;
+      expect(headings(html)).toEqual([]);
+      expect(textOf(html)).toContain('23 décembre 2026');
+    });
+
+    it('l’intertitre « Email Newsletter » d’un encart sans son formulaire ne revient pas seul avant le texte (Smashing Magazine)', () => {
+      const box = '<div class="c-garfield__nl"><h4 class="h2">Email Newsletter</h4><section class="nl-box__form"><form action="/subscribe"><input type="email" name="EMAIL"></form></section><p class="nl-box__desc"><em><a href="https://example.com/the-newsletter/">Weekly tips on front-end &amp; UX</a>.<br>Trusted.</em></p></div>';
+      const summary = `<section aria-label="Quick summary">${sentence(80, 'Résumé')}</section>`;
+      const page = doc(`<article><h1>Le titre de l’article</h1><div id="article__content"><ul class="meta"><li>10 min read</li><li><a href="/category/ai">AI</a></li></ul>${box}${summary}${paragraphs(1, 4)}</div></article>`);
+      const kept = result(`<div id="article__content"><ul><li>10 min read</li><li><a href="https://example.com/category/ai">AI</a></li></ul>${summary}${paragraphs(1, 4)}</div>`);
+      const html = guardForTests({ page, result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(textOf(html)).not.toContain('Email Newsletter');
+      expect(textOf(html)).toContain(sentence(80, 'Résumé'));
+    });
+
+    // Formes qui pourraient casser : un titre écrit tel quel, un vrai intertitre d'en-tête.
+    it('un titre avec un « & » écrit tel quel garde son `<h1>` hors de l’article, et un surtitre différent du titre revient', () => {
+      const html = extractArticle(URL_, doc(`<article><div class="article-header"><p class="kicker">Analyse longue du rédacteur en chef, publiée ce matin.</p><h1>Tom &amp; Jerry reviennent au cinéma</h1></div><div class="article-content">${paragraphs(1, 4)}</div></article>`, ld('Tom & Jerry reviennent au cinéma')))!.content;
+      expect(headings(html)).toEqual([]);
+      expect(textOf(html)).toContain('Analyse longue du rédacteur en chef, publiée ce matin.');
+    });
+
+    it('un intertitre d’en-tête qui titre un chapeau remis revient avec lui', () => {
+      const html = extractArticle(URL_, doc(`<article><h1>Le titre de l’article</h1><div class="lede"><h2 class="lede-title">L’essentiel</h2><p class="lede-text">${sentence(90, 'Chapeau')}</p></div><div class="article-content">${paragraphs(1, 4)}</div></article>`))!.content;
+      const text = textOf(html);
+      if (text.includes(sentence(90, 'Chapeau'))) expect(headings(html)).toContain('L’essentiel');
+    });
+
+    it('garde seule : un intertitre d’en-tête suivi d’un bloc que le résultat lit à sa place revient ; suivi de liens seulement, non', () => {
+      const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1>${inner}</article>`);
+      const body = paragraphs(1, 4);
+      const kept = result(body);
+      const withIntro = guardForTests({ page: page(`<div class="intro"><h2 class="intro-title">Introduction</h2>${body}</div>`), result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(headings(withIntro)).toEqual(['Introduction']);
+      const withLinks = guardForTests({ page: page(`<div class="box"><h4>Email Newsletter</h4><p><a href="/newsletter">Weekly tips on front-end and UX for everyone</a></p></div>${body}`), result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(headings(withLinks)).toEqual([]);
+    });
+
+    it('garde seule : un intertitre d’en-tête suivi d’un lien dans la page (« Play visual tour », OpenAI) ou d’un sous-titre suivi de l’auteur et de la date revient', () => {
+      const page = (inner: string) => doc(`<article><h1>Le titre de l’article</h1>${inner}</article>`);
+      const body = paragraphs(1, 4);
+      const kept = result(body);
+      const tour = guardForTests({ page: page(`<section id="capabilities"><div class="layout"><h2 id="capabilities-title">What can Voyager models do?</h2><div><a href="#visual-tour">Play visual tour</a></div></div>${body}</section>`), result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(headings(tour)).toContain('What can Voyager models do?');
+      const subtitle = guardForTests({ page: page(`<div class="post-header"><h3 class="subtitle">What do you think?</h3><a href="https://example.com/@auteur">Jack Clark</a><div class="date">Oct 19, 2026</div></div>${body}`), result: kept, title: 'Le titre de l’article', base: URL_ }).content;
+      expect(headings(subtitle)).toContain('What do you think?');
+    });
+  });
 }

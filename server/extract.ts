@@ -2183,13 +2183,24 @@ function enclosedMedia(units: Unit[], first: number, last: number, suiteBlock: (
 }
 
 /** Le résultat de Readability, sans perte de ce que le conteneur de la page porte (voir plus haut). */
+/**
+ * Les entités HTML d'un texte (`l&rsquo;iPhone`), lues : Readability rend le
+ * `headline` JSON-LD tel que la page l'écrit, et Numerama y met des entités ;
+ * la garde ne reconnaissait plus le `<h1>` du titre (campagne 1.12.0-r2).
+ * Seules les entités sont lues, jamais un `<` du titre.
+ */
+function decodedEntities(text: string, parse: (html: string) => Element): string {
+  if (!text.includes('&')) return text;
+  return text.replace(/&(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});/gi, (entity) => parse(entity).textContent || entity);
+}
+
 function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string): ExtractedArticle {
   const frame = pass.frame;
   if (!frame) return pass.article;
   const { units } = frame;
   const root = parse(pass.article.content);
   const kept = keptOf(root, base);
-  const title = ` ${normalized(pass.article.title)} `;
+  const title = ` ${normalized(decodedEntities(pass.article.title, parse))} `;
   const scan: Scan = { left: SCAN_FACTOR * (normalizedLength(pass.textContent) + frameLength(units)) + SCAN_FLOOR };
   const index = indexOf(units);
   // Ce que `reader` lit (le titre, que le lecteur affiche à part, compris).
@@ -2385,6 +2396,26 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
       continue;
     }
     wanted.push(i);
+  }
+  // Un intertitre d'en-tête qui ne titre, dans son bloc, que des liens que le
+  // résultat n'a pas (ni remis, ni à leur place) ne revient pas : l'encart
+  // « Email Newsletter » de Smashing Magazine, dont le formulaire sort,
+  // laissait son intertitre seul avant le chapeau (campagne 1.12.0-r2).
+  const titled = new Set(wanted);
+  const titlesOnlyLinks = (i: number) => {
+    const holder = units[i].el.parentElement;
+    let any = false;
+    for (let j = i + 1; j < units.length && holder && holder.contains(units[j].el) && !SECTION_HEADING.test(units[j].el.tagName); j++) {
+      // Des liens vers d'autres pages : « Play visual tour » (`#visual-tour`) d'OpenAI ouvre une section de l'article.
+      const away = [units[j].el, ...Array.from(units[j].el.querySelectorAll('a[href]'))].some((a) => a.tagName.toLowerCase() === 'a' && !(a.getAttribute('href') || '').trim().startsWith('#'));
+      if (titled.has(j) || located.has(j) || !away || !(mostlyLinks(units[j].el, base) || card(j))) return false;
+      any = true;
+    }
+    return any;
+  };
+  for (let k = wanted.length - 1; k >= 0; k--) {
+    const i = wanted[k];
+    if (i < first && SECTION_HEADING.test(units[i].el.tagName) && !proven.has(i) && titlesOnlyLinks(i)) wanted.splice(k, 1);
   }
   // La question d'un `<details>` (son `<summary>`) va avec sa réponse, et
   // seulement avec elle (REG-239) : remise quand un bloc de la réponse est

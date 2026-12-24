@@ -7206,7 +7206,16 @@ serveur de développement en 1.4.4.)*
      Avant le titre de l'article, seulement dans son habillage — l'ancêtre le
      plus large du `<h1>` qui ne contient pas le corps lu : le surtitre
      d'Ars, le crédit d'image de TechCrunch reviennent, un bandeau
-     « tendances » placé avant l'article dans le `<main>`, non (REG-237) ;
+     « tendances » placé avant l'article dans le `<main>`, non (REG-237).
+     Un intertitre d'en-tête qui ne titre, dans son bloc, que des liens vers
+     d'autres pages que le résultat n'a pas ne revient pas : « Email
+     Newsletter » de Smashing Magazine (son formulaire retiré), « Quick
+     links » de Google Research, « Livres blancs » du Monde Informatique,
+     « READ MORE » de The Register (1.12.0-r2) ; un lien dans la page
+     (« Play visual tour » d'OpenAI) ou une ligne d'auteur et de date ne
+     compte pas comme tel. Le titre de la page se lit avec ses entités
+     (`l&rsquo;iPhone` du `headline` JSON-LD de Numerama et Frandroid) :
+     leur `<h1>` du titre revenait en tête de l'article ;
   3. **trou** — il est entre le premier et le dernier bloc lu (un corps coupé
      par une publicité, un encart, une image). Un **intertitre** du trou que le
      résultat n'a ni à sa place ni tel quel ailleurs revient même si ses mots
