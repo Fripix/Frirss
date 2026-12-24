@@ -1344,6 +1344,13 @@ d'adopter la disposition mobile.
 - **Champs à 16 px** (pas de zoom d'iOS à la saisie) : sous 768 px de large,
   **et** sur un téléphone tenu en paysage (`(pointer: coarse) and (max-height:
   500px)` — un iPhone récent couché fait 844 à 956 px). Un iPad garde ses champs.
+- **Pas de remplissage automatique** sur les champs qui ne reçoivent ni
+  identifiant ni adresse — recherche de la liste, « Ajouter un flux »
+  (adresse, nom, nouvelle catégorie), « Nouvelle étiquette… » du volet :
+  `autocomplete="off"`. Sans lui, Chrome Android posait au-dessus du clavier
+  sa barre de mots de passe, cartes et adresses. Les champs d'identifiants
+  gardent leurs jetons (`username`, `current-password`, `new-password`) pour
+  le gestionnaire de mots de passe (`autofillHints.test.tsx`).
 - **Geste retour Android** (`src/lib/historyLayers.ts`, testé ;
   `src/hooks/useAndroidBack.ts`) : chaque surface qui recouvre l'écran pousse
   une entrée d'historique, et un retour (geste depuis le bord, bouton

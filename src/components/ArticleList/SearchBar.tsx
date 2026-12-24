@@ -75,6 +75,9 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
           enterKeyHint="search"
           autoCapitalize="none"
           autoCorrect="off"
+          // Ni identifiant ni adresse : sans cela, Chrome Android pose sa
+          // barre de remplissage (mots de passe, cartes, adresses) sur le clavier.
+          autoComplete="off"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-label={t('articleList.searchIn', { scope })}

@@ -119,6 +119,9 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
             <input
               id={`${fieldId}-url`}
               type="url"
+              // Chrome Android : pas de barre de remplissage (adresses, cartes)
+              // sur les champs de la boîte.
+              autoComplete="off"
               value={feedUrl}
               // Une erreur parle de l'adresse essayée : une autre adresse
               // l'efface (campagne 1.11.2, m5).
@@ -156,6 +159,7 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
             <input
               id={`${fieldId}-name`}
               type="text"
+              autoComplete="off"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('addFeed.namePlaceholder')}
@@ -199,6 +203,7 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
             <div>
               <input
                 type="text"
+                autoComplete="off"
                 value={newCategory}
                 aria-label={t('addFeed.newCategory')}
                 aria-invalid={choice?.issue ? true : undefined}
