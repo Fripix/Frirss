@@ -166,6 +166,29 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(occurrences(text, 'Gestion détaillée du document')).toBe(1);
     });
 
+    // Campagne 1.12.0-r2 : la première copie gardée par Readability, la seconde revenait entière.
+    it('une section écrite deux fois (mobile, bureau) dont Readability a gardé la première copie ne revient pas une seconde fois', () => {
+      const readability = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div>${history.replace(/ class="[^"]*"/g, '')}`);
+      const text = textOf(guard(`${head}${column('')}<div class="m">${history}</div><div class="d">${history}</div>${top}`, readability));
+      expect(occurrences(text, s('Historique'))).toBe(1);
+      expect(occurrences(text, 'Gestion détaillée du document')).toBe(1);
+      expect(occurrences(text, 'Version initiale')).toBe(1);
+    });
+
+    it('une section qui reprend un paragraphe du corps sous son propre intertitre revient, entière (la page le montre deux fois)', () => {
+      const recap = `<section><h2 class="fr-h2">En bref</h2>${p('Résumé deux')}</section>`;
+      const text = textOf(guard(`${head}${column('')}${recap}${top}`));
+      expect(occurrences(text, 'En bref')).toBe(1);
+      expect(occurrences(text, s('Résumé deux'))).toBe(2);
+    });
+
+    it('une section dont Readability a gardé l’intertitre seul, et pas tout le texte, revient pour ce qui manque', () => {
+      const readability = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div><h2>Gestion détaillée du document</h2>`);
+      const text = textOf(guard(`${head}${column('')}<div class="m">${history}</div><div class="d">${history}</div>${top}`, readability));
+      expect(text).toContain(s('Historique'));
+      expect(occurrences(text, s('Historique'))).toBe(1);
+    });
+
     it('un intertitre de section que Readability a gardé ne revient pas en double', () => {
       const readability = result(`<div><h2>Résumé</h2>${p('Résumé un')}${p('Résumé deux')}${p('Résumé trois')}${p('Résumé quatre')}</div><div><h2 id="solutions">Solutions</h2>${p('Solutions (cf. section Documentation)')}</div><h2>Documentation</h2>`);
       const out = guard(`${head}${column(docs)}${history}${top}`, readability);
@@ -771,6 +794,47 @@ export function defineFidelityCases(api: FidelityApi): void {
       const body = `${paragraphs(1, 2)}${video}${links}<p>${sentence(5, 'Paragraphe')} Watch the film, then buy a Nintendo Switch Lite.</p>${paragraphs(10, 2)}`;
       const kept = result(`${paragraphs(1, 2)}<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><p>${sentence(5, 'Paragraphe')} Watch the film, then buy a Nintendo Switch Lite.</p>${paragraphs(10, 2)}`);
       expect(headings(guardForTests({ page: page(body), result: kept, title: 'Le titre de l’article', base: URL_ }).content)).toEqual([]);
+    });
+  });
+
+  // ── 1.12.0-r2 : un bloc dont tout le texte est réservé aux lecteurs d'écran ──
+  // Le bloc « Social Icons » de WordPress, après le corps, sous un intertitre
+  // du gabarit du corps : `<ul class="wp-block-social-links">`, chaque lien
+  // une icône et son nom en `screen-reader-text`. Sans texte montré, la liste
+  // ne comptait plus comme « faite de liens » ; la section revenait, et
+  // l'intertitre « Suivez-nous » restait seul en fin d'article (relecture,
+  // campagne 1.12.0-r2).
+  describe(`${prefix}garde de non-perte — un bloc de liens dont tout le texte est réservé aux lecteurs d’écran (WordPress « Social Icons »)`, () => {
+    const h2 = (t: string) => `<h2 class="wp-block-heading">${t}</h2>`;
+    const body = `${h2('Premier point')}${paragraphs(1, 3)}${h2('Second point')}${paragraphs(10, 3)}`;
+    const icons = (label: (name: string) => string) => `<ul class="wp-block-social-links">${['Facebook', 'Mastodon', 'Bluesky'].map((n) => `<li class="wp-social-link"><a href="https://${n.toLowerCase()}.example/blog" class="wp-block-social-link-anchor"><svg viewBox="0 0 24 24"><path d="M0 0h24"></path></svg>${label(n)}</a></li>`).join('')}</ul>`;
+    const hidden = (n: string) => `<span class="wp-block-social-link-label screen-reader-text">${n}</span>`;
+    const page = (after: string) => doc(`<article><h1>Le titre de l’article</h1><div class="col"><div class="entry-content">${body}</div></div>${after}</article>`);
+    const out = (after: string) => extractArticle(URL_, page(after))!.content;
+    const headings = (html: string) => all(html, 'h2').map((h) => norm(h.textContent));
+
+    it('l’intertitre « Suivez-nous » d’une liste d’icônes sociales ne s’ajoute pas, seul, en fin d’article', () => {
+      const html = out(`<div class="wp-block-group">${h2('Suivez-nous')}${icons(hidden)}</div>`);
+      expect(headings(html)).toEqual(['Premier point', 'Second point']);
+      expect(textOf(html)).not.toContain('Suivez-nous');
+    });
+
+    // Formes qui pourraient casser : un vrai texte à côté, ou des noms montrés.
+    it('les mêmes icônes, noms montrés, ne reviennent pas non plus', () => {
+      expect(textOf(out(`<div class="wp-block-group">${h2('Suivez-nous')}${icons((n) => `<span class="wp-block-social-link-label">${n}</span>`)}</div>`))).not.toContain('Suivez-nous');
+    });
+
+    it('une section qui porte du texte et une liste d’icônes revient avec son texte, sans les noms réservés aux lecteurs d’écran', () => {
+      const html = out(`<div class="wp-block-group">${h2('Pour aller plus loin')}${paragraphs(40, 1, 'Suite')}${icons(hidden)}</div>`);
+      const text = textOf(html);
+      expect(text).toContain('Pour aller plus loin');
+      expect(text).toContain(sentence(40, 'Suite'));
+      expect(text).not.toContain('Mastodon');
+    });
+
+    it('une phrase dont un lien porte un texte réservé aux lecteurs d’écran reste du texte (OpenAI, inchangé)', () => {
+      const html = out(`<div class="wp-block-group">${h2('Pour aller plus loin')}<p>${sentence(40, 'Suite')} Voir <a href="https://example.org/doc">la documentation<span class="screen-reader-text">(opens in a new window)</span></a>.</p></div>`);
+      expect(textOf(html)).toContain(sentence(40, 'Suite'));
     });
   });
 }

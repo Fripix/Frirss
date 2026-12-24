@@ -1627,22 +1627,35 @@ function anchorsItself(link: Element, within: Element): boolean {
 function mostlyLinks(el: Element, base: string): boolean {
   const link = el.closest('a');
   if (link) return !zoomedImage(el, link);
+  // Le texte montré, puis celui que la page ne montre pas (`hidden*`).
   let all = 0;
   let linked = 0;
-  const stack: Array<[Node, boolean]> = [[el, false]];
+  let hiddenAll = 0;
+  let hiddenLinked = 0;
+  const stack: Array<[Node, boolean, boolean]> = [[el, false, false]];
   while (stack.length) {
-    const [node, inLink] = stack.pop()!;
+    const [node, inLink, hidden] = stack.pop()!;
     if (node.nodeType === 3) {
       const length = (node.textContent || '').replace(/\s+/g, ' ').trim().length;
-      all += length;
-      if (inLink) linked += length;
+      if (hidden) {
+        hiddenAll += length;
+        if (inLink) hiddenLinked += length;
+      } else {
+        all += length;
+        if (inLink) linked += length;
+      }
       continue;
     }
-    if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase()) || (node !== el && notShown(node as Element))) continue;
+    if (node.nodeType !== 1 || UNREAD.has((node as Element).tagName.toLowerCase())) continue;
+    const unseen = hidden || (node !== el && notShown(node as Element));
     const link = inLink || ((node as Element).tagName.toLowerCase() === 'a' && !spellsItsAddress(node as Element, base) && !anchorsItself(node as Element, el));
-    for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link]);
+    for (let child = node.firstChild; child; child = child.nextSibling) stack.push([child, link, unseen]);
   }
-  return all > 0 && linked > LINK_SHARE_MAX * all;
+  if (all > 0) return linked > LINK_SHARE_MAX * all;
+  // Rien de montré : tout le texte compte, comme avant (relecture, campagne
+  // 1.12.0-r2) — une liste d'icônes sociales dont chaque nom est réservé aux
+  // lecteurs d'écran reste une liste de liens.
+  return hiddenAll > 0 && hiddenLinked > LINK_SHARE_MAX * hiddenAll;
 }
 
 /**
@@ -1912,7 +1925,7 @@ function leadsElsewhere(el: Element): boolean {
  * pas, son intertitre non plus. Des intertitres sans classe ne disent rien :
  * ce qui suit le corps sous un `<h2>` nu reste dehors, comme avant.
  */
-function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: number) => boolean, card: (i: number) => boolean, base: string): Set<number> {
+function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: number) => boolean, card: (i: number) => boolean, base: string, sectionOf?: Map<number, number>): Set<number> {
   const out = new Set<number>();
   if (first < 0) return out;
   const shapeOf = (el: Element) => {
@@ -1938,7 +1951,7 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   let section: number[] = [];
   let carries = false;
   const close = () => {
-    if (carries) for (const i of section) out.add(i);
+    if (carries) for (const i of section) { out.add(i); sectionOf?.set(i, section[0]); }
     section = [];
     carries = false;
   };
@@ -2296,7 +2309,17 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     while (header.parentElement && header.parentElement !== frame.root && !header.parentElement.contains(units[first].el)) header = header.parentElement;
   }
   const inHeader = (i: number) => heading < 0 || i > heading || header!.contains(units[i].el);
-  const sections = sectionsAfter(units, first, last, (i) => located.has(i) || (i < first && inHeader(i)), card, base);
+  const sectionOf = new Map<number, number>();
+  const sections = sectionsAfter(units, first, last, (i) => located.has(i) || (i < first && inHeader(i)), card, base, sectionOf);
+  // Une section que le résultat porte déjà toute, telle quelle — intertitre,
+  // phrases, entrées, images —, est une copie de mise en page (mobile,
+  // bureau) dont Readability a gardé l'autre exemplaire : elle ne revient pas
+  // (relecture, campagne 1.12.0-r2). Il suffit qu'un bloc manque, ou ne se
+  // lise qu'ailleurs dans un autre bloc (« cf. section Documentation » du
+  // CERT-FR), pour qu'elle revienne entière.
+  const copyRead = (unit: Unit) => imagesRead(kept, unit) && unit.tracked.every((s) => kept.sentences.has(s)) && unit.parts.every((part) => kept.blocks.has(part) || reads(title, part));
+  const copiedSections = new Set<number>(sectionOf.values());
+  for (const [i, start] of sectionOf) if (!copyRead(units[i])) copiedSections.delete(start);
   // Une liste du corps (trou ou suite) dont chaque entrée porte du texte hors
   // lien (« au lieu de 149 € »), ou qui suit un intertitre remis, est du corps
   // même faite de liens (RC-03 : les vingt offres d'un bon plan de Clubic).
@@ -2343,6 +2366,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     // l'intertitre « Documentation » (le mot se lit dans « cf. section
     // Documentation »), la référence que « Source(s) » reprend, et la case
     // de l'historique que le résumé reprend (campagne 1.12.0).
+    if (sections.has(i) && copiedSections.has(sectionOf.get(i)!)) continue;
     if (sections.has(i) && !located.has(i)) { wanted.push(i); whole.add(i); sectionBlocks.add(i); continue; }
     // Un intertitre du corps lu (dans le trou) que le résultat n'a pas à sa
     // place, ni nulle part tel quel, revient entier, même si ses mots se

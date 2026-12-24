@@ -7269,7 +7269,10 @@ serveur de développement en 1.4.4.)*
      Documentation »), la référence que « Source(s) » reprend, la case de
      l'historique que le résumé reprend ; la liste des enseignes de
      Frandroid en montrait 2 sur 5 (1.12.0). Une section écrite deux fois
-     (copie de mise en page) ne revient qu'une fois. Ne revient pas : un
+     (copie de mise en page) ne revient qu'une fois ; et pas du tout quand le
+     résultat porte déjà toute la section telle quelle (Readability a gardé
+     l'autre exemplaire, 1.12.0-r2) — un seul bloc qui manque, ou qui ne se
+     lit qu'à l'intérieur d'un autre, et elle revient entière. Ne revient pas : un
      « More posts » du gabarit du corps qui ne titre que des cartes ou des
      liens (ni lui, ni ses cartes), un intertitre d'un autre gabarit, les
      commentaires ; des intertitres sans classe ne disent rien — ce qui suit
@@ -7315,7 +7318,11 @@ serveur de développement en 1.4.4.)*
   autre page restent `aria-hidden`. **Seul compte le texte que la page
   montre** dans la part des liens (`notShown`) : le « (opens in a new
   window) » réservé aux lecteurs d'écran d'un lien d'OpenAI portait une
-  phrase à 51,6 % de liens, et elle ne revenait pas (1.12.0). Un lien
+  phrase à 51,6 % de liens, et elle ne revenait pas (1.12.0). Un bloc qui ne
+  montre rien se juge sur tout son texte : la liste d'icônes « Social Icons »
+  de WordPress, dont chaque nom est réservé aux lecteurs d'écran, reste une
+  liste de liens, et l'intertitre « Suivez-nous » qui la titre ne revient
+  plus seul en fin d'article (1.12.0-r2). Un lien
   qui **écrit sa propre adresse** (même hôte : `https://www.docker.com/
   partners/register/`, `example.org/guide`) compte comme du texte : « Not
   yet a partner? Start at <adresse>. », paragraphe d'un billet de Docker,
