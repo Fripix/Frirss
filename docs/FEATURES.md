@@ -1776,6 +1776,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   fantôme de balayage, blocs du corps : `rtl` quand la majorité des lettres
   est d'une écriture de droite à gauche, sinon `auto` comme avant (jamais
   `ltr` d'office ; `articleDirection.test.tsx`, `textDirection.test.ts`).
+  **Limite assumée** : un titre arabe chargé de noms de marques latins
+  (« Samsung Galaxy S25 Ultra مراجعة », « iPhone 17 Pro مراجعة ») n'a pas de
+  majorité arabe et reste de gauche à droite. Un article ne porte pas sa
+  langue (l'API de FreshRSS ne la donne pas) ; trancher d'après les autres
+  titres du flux serait un mécanisme de plus, non fait.
 - **Noms de droite à gauche** (1.11.2) : la source d'une ligne ou d'une carte,
   un nom de flux, de catégorie ou d'étiquette dans la barre latérale et une
   entrée de la palette portent `dir="auto"`. Tronqué dans un bloc de gauche à
