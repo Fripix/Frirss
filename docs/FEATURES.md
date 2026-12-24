@@ -9636,7 +9636,11 @@ dans quelques composants partagés.
   menu d'un article, celui d'un flux, le menu du sélecteur de serveurs, le
   menu d'étiquettes du volet, le choix de catégorie des favoris et
   `Popover`. Focus sur la première entrée à l'ouverture (sauf si un champ
-  l'a déjà), flèches haut/bas et Début/Fin entre les éléments actifs (jamais
+  l'a déjà) ; sans entrée active, sur le menu lui-même s'il est focalisable
+  (le menu d'étiquettes d'un compte sans étiquette : un champ et « Créer »
+  désactivé, le focus restait sur « Étiquettes » et le champ était à dix Tab ;
+  le champ n'est pas focalisé d'office, pour ne pas ouvrir le clavier d'une
+  tablette ; `LabelMenu.test.tsx`), flèches haut/bas et Début/Fin entre les éléments actifs (jamais
   dans un champ), et **focus rendu au déclencheur à la fermeture** — sauf si
   l'utilisateur l'a posé ailleurs entre-temps. Avant, la fermeture laissait le
   focus sur `<body>`. `Popover` garde ses propres flèches (il connaît son

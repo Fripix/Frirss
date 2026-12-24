@@ -126,3 +126,55 @@ describe('useMenuKeys — menus qui restent montés ou se focalisent seuls', () 
     expect(document.activeElement).toBe(opener);
   });
 });
+
+// Le menu d'étiquettes d'un compte sans étiquette n'a qu'un champ et un
+// bouton « Créer » désactivé : rien à focaliser, et le focus restait sur le
+// déclencheur — dix Tab pour atteindre le champ, rendu en fin de page.
+describe('useMenuKeys — menu sans entrée active', () => {
+  function FieldOnly({ onClose, tabbable = true }: { onClose: () => void; tabbable?: boolean }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useMenuKeys(ref);
+    return (
+      <div ref={ref} tabIndex={tabbable ? -1 : undefined} data-testid="menu">
+        <input aria-label="nouvelle" />
+        <button disabled onClick={onClose}>Créer</button>
+      </div>
+    );
+  }
+  function Host3({ tabbable }: { tabbable?: boolean }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Ouvrir</button>
+        <button onClick={() => setOpen(false)}>Fermer</button>
+        {open && <FieldOnly tabbable={tabbable} onClose={() => setOpen(false)} />}
+      </>
+    );
+  }
+
+  it('le focus entre dans le menu lui-même, puis revient au déclencheur à la fermeture', () => {
+    render(<Host3 />);
+    const opener = screen.getByText('Ouvrir');
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.activeElement).toBe(screen.getByTestId('menu'));
+    fireEvent.click(screen.getByText('Fermer'));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('un conteneur non focalisable ne change rien (le focus reste où il était)', () => {
+    render(<Host3 tabbable={false} />);
+    const opener = screen.getByText('Ouvrir');
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('les flèches ne bougent rien sur le conteneur vide', () => {
+    render(<Host3 />);
+    fireEvent.click(screen.getByText('Ouvrir'));
+    const menu = screen.getByTestId('menu');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(menu);
+  });
+});

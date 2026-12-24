@@ -50,3 +50,27 @@ describe("LabelMenu — liste d'étiquettes sur bureau", () => {
     expect(document.querySelector('[data-floating-surface]')).toBeNull();
   });
 });
+
+describe('LabelMenu — focus à l’ouverture', () => {
+  it('sans étiquette : le focus entre dans la liste (le champ suit au premier Tab), Échap le rend au bouton', () => {
+    useFeedStore.setState({ labels: [], loadLabels: vi.fn() } as never);
+    render(<LabelMenu article={article} />);
+    const trigger = screen.getByTitle('readingPane.labels');
+    trigger.focus();
+    fireEvent.click(trigger);
+    const menu = document.querySelector('[data-floating-surface]') as HTMLElement;
+    expect(document.activeElement).toBe(menu);
+    // Le champ est le premier arrêt de tabulation dans la liste.
+    const tabbables = Array.from(menu.querySelectorAll<HTMLElement>('input, button:not(:disabled)'));
+    expect(tabbables[0]?.getAttribute('aria-label')).toBe('readingPane.newLabel');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('avec une étiquette : le focus va sur elle, comme avant', () => {
+    useFeedStore.setState({ labels: [{ id: 'user/-/label/Lire' }], loadLabels: vi.fn() } as never);
+    render(<LabelMenu article={article} />);
+    fireEvent.click(screen.getByTitle('readingPane.labels'));
+    expect((document.activeElement as HTMLElement).textContent).toContain('Lire');
+  });
+});

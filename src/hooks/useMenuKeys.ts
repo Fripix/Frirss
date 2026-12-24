@@ -44,7 +44,12 @@ export function useMenuKeys(ref: RefObject<HTMLElement | null>, active = true) {
     const opener = before && before !== document.body && !el.contains(before) ? before : null;
     const items = () => Array.from(el.querySelectorAll<HTMLElement>(ITEMS));
 
-    if (!el.contains(document.activeElement)) items()[0]?.focus({ preventScroll: true });
+    // Sans entrée active (le menu d'étiquettes d'un compte sans étiquette : un
+    // champ et « Créer » désactivé), le conteneur lui-même s'il est
+    // focalisable (`tabIndex={-1}`) : le focus restait sur le déclencheur, et
+    // le champ, rendu en fin de page, était à dix Tab. Le champ n'est pas
+    // focalisé d'office : sur tablette, le clavier virtuel s'ouvrirait.
+    if (!el.contains(document.activeElement)) (items()[0] ?? el).focus({ preventScroll: true });
 
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented) return;

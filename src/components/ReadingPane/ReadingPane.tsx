@@ -3164,7 +3164,8 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
         <div
           ref={dropdownRef}
           data-floating-surface
-          className="fixed w-56 rounded-xl shadow-xl z-[200] overflow-hidden"
+          tabIndex={-1}
+          className="fixed w-56 rounded-xl shadow-xl z-[200] overflow-hidden outline-none"
           style={{
             background: 'var(--panel-bg)',
             border: '1px solid var(--panel-border)',
