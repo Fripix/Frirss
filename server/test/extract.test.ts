@@ -613,9 +613,10 @@ describe('stripBoilerplate', () => {
   // 1 Mo coûtaient 11,4 s.
   it('ne relit pas tout le billet pour chaque formulaire de lettre d’information', () => {
     const { document } = parseHTML(`<html><body><article>${'<p>Lorem ipsum dolor sit amet consectetur.</p>'.repeat(15_000)}${'<div class="newsletter"><input></div>'.repeat(3000)}</article></body></html>`);
-    const started = performance.now();
-    stripBoilerplate(document.documentElement as unknown as Element);
-    expect(performance.now() - started).toBeLessThan(1000);
+    // Compté en lectures du document, pas en millisecondes : une borne d'une seconde lâchait sur une CI chargée.
+    // Relire le billet (15 000 paragraphes) pour chacun des 3 000 formulaires : 45 millions de lectures de texte.
+    const counts = countDomReads(document as unknown as Document, () => stripBoilerplate(document.documentElement as unknown as Element));
+    expect(counts.textReads).toBeLessThan(1_000_000);
     expect(document.querySelectorAll('.newsletter')).toHaveLength(0);
   });
 

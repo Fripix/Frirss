@@ -1108,7 +1108,7 @@ export function defineFidelityCases(api: FidelityApi): void {
 
     it('mille paires paragraphe / citation `aria-hidden` ne coûtent pas le carré', () => {
       // Ce coût-là ne passe pas par les accès au document que `domWork` compte : on compare des durées entre elles,
-      // jamais à une borne fixe. Quatre fois plus de paires : au carré, seize fois plus long (mesuré ×9) ; linéaire, ×4 au plus.
+      // jamais à une borne fixe. Quatre fois plus de paires : au carré, seize fois plus long (mesuré ×13 côté serveur, ×73 côté navigateur) ; linéaire, ×4 environ (×7 vu sur une CI chargée).
       const pairs = (n: number) => Array.from({ length: n }, (_, i) => `<p aria-hidden="true">x${i}</p><blockquote aria-hidden="true">${sentence(i, 'Citation')}</blockquote>`).join('');
       const fastest = (inner: string) => {
         const html = page(inner);
@@ -1118,7 +1118,7 @@ export function defineFidelityCases(api: FidelityApi): void {
       };
       const small = fastest(`${paragraphs(1, 3)}${pairs(250)}${paragraphs(4, 3)}`);
       const big = fastest(`${paragraphs(1, 3)}${pairs(1000)}${paragraphs(4, 3)}`);
-      expect(big).toBeLessThan(small * 7 + 50);
+      expect(big).toBeLessThan(small * 10 + 100);
     }, 60000);
 
     it('un lien de milliers de textes réservés aux lecteurs d’écran, et des milliers d’infobulles sœurs, ne coûtent pas le carré', () => {
