@@ -2308,7 +2308,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       d'« À lire plus tard ») ; celle qui y est encore y reste, comme l'article
       ouvert sous Non lus.
     - **Le compteur n'a pas de garde à lui** : il suffit que la ligne soit juste,
-      `selectArticle` ne décompte que les lignes non lues.
+      `selectArticle` ne décompte que les lignes non lues. **Limite assumée** :
+      une ligne qu'un autre appareil a rendue périmée (article déjà lu là-bas,
+      ligne encore en gras ici, la liste ne changeant jamais d'elle-même) est
+      décomptée une seconde fois quand on la coche ; le relevé suivant (60 s au
+      plus) remet le compteur juste. L'éviter demanderait une requête par
+      geste.
     - **Ne couvre pas** : les pages du balayage de recherche (le corpus a ses
       propres relais). Une action en file passe par `applyQueued` (voir « File
       d'actions hors-ligne »).
