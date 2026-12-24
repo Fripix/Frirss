@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Article } from '../../types';
 import { articleTitle } from '../../lib/articleTitle';
+import { textDir } from '../../lib/textDirection';
 import { READ_LATER_LABEL } from '../../stores/feedStore';
 import { extractImageFromContent, sourceInitial } from '../../lib/articleThumbnail';
 import { timeAgo } from '../../lib/timeAgo';
@@ -91,12 +92,12 @@ export default function ArticleCard({
           {showSource && <span className="article-card__source" dir="auto" title={article.source}>{article.source}</span>}
           <span className="article-card__time" data-tip={timeTip}>{timeAgo(article.published, t, locale)}</span>
         </div>
-        <h3 className="article-card__title article-title" dir="auto">
+        <h3 className="article-card__title article-title" dir={textDir(articleTitle(article, t))}>
           <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
             <Highlighted text={articleTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </h3>
-        <p className="article-card__summary" dir="auto">
+        <p className="article-card__summary" dir={textDir(article.summary)}>
           {/* Une carte est étroite (147 à 214 px mesurés) : le terme doit venir tôt. */}
           <Highlighted text={resultSummary(article, searchTerms ?? [], NARROW_SUMMARY)} terms={searchTerms} />
         </p>

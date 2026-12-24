@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import { reserveImgAspect } from '../lib/imageAspect';
 import { markTallImages } from '../lib/tallImage';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
+import { textDir } from '../lib/textDirection';
 
 /** Blocs qui reçoivent `dir="auto"` dans le corps d'un article. */
 const DIR_AUTO_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'FIGCAPTION']);
@@ -58,7 +59,9 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   } else if (node.tagName === 'SOURCE') {
     withoutAutoSizes(node);
   } else if (bodyPass.blockDir && DIR_AUTO_TAGS.has(node.tagName) && !node.hasAttribute('dir')) {
-    node.setAttribute('dir', 'auto');
+    // `rtl` quand la majorité des lettres du bloc l'est : `auto` seul mettait
+    // de gauche à droite un paragraphe arabe qui commence par « Meta ».
+    node.setAttribute('dir', textDir(node.textContent));
   }
 });
 

@@ -1768,7 +1768,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   résumé `dir="auto"` **et** `text-start`. Sans `text-start`, un titre arabe ou
   persan héritait de l'alignement à gauche alors que l'article ouvert est à
   droite (M8 de la campagne 1.9.2, corrigé en 1.11.1). La carte de la grille
-  n'a pas de `text-left` et n'en a pas besoin.
+  n'a pas de `text-left` et n'en a pas besoin. **Le sens suit la majorité des
+  lettres** (`textDir`, `src/lib/textDirection.ts`, 1.12.0) : `dir="auto"` suit
+  le premier caractère fort, et un titre arabe qui commence par « Meta » ou
+  « Huawei » partait de gauche à droite (6 titres sur 50 dans un flux tech
+  arabe). Titre et résumé de la ligne et de la carte, titre du volet et du
+  fantôme de balayage, blocs du corps : `rtl` quand la majorité des lettres
+  est d'une écriture de droite à gauche, sinon `auto` comme avant (jamais
+  `ltr` d'office ; `articleDirection.test.tsx`, `textDirection.test.ts`).
 - **Noms de droite à gauche** (1.11.2) : la source d'une ligne ou d'une carte,
   un nom de flux, de catégorie ou d'étiquette dans la barre latérale et une
   entrée de la palette portent `dir="auto"`. Tronqué dans un bloc de gauche à
@@ -4120,7 +4127,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   **Toute la passe tourne sur l'arbre** que DOMPurify vient d'assainir, avant
   son unique sérialisation (`sanitizeArticleBody`, `RETURN_DOM` puis
   `innerHTML`) : chargement différé, `dir="auto"` (sur `p`, `h1`–`h6`, `li`,
-  `blockquote`, `figcaption` sans `dir`) et `aspect-ratio` dans le hook
+  `blockquote`, `figcaption` sans `dir` ; `rtl` quand la majorité des lettres
+  du bloc l'est, `textDir`) et `aspect-ratio` dans le hook
   `afterSanitizeAttributes`, actif le temps de cet appel seulement ; puis
   retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
   blancs de tête ; enfin chaque tableau extérieur passe dans un

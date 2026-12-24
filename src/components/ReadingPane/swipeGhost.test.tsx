@@ -47,13 +47,26 @@ beforeEach(() => {
 describe('fantôme du balayage — même rendu que l’article', () => {
   it('donne à chaque bloc, au titre et au corps leur sens de lecture', () => {
     const el = ghost();
-    expect(el.querySelector('h1')?.getAttribute('dir')).toBe('auto');
+    // Titre et premier paragraphe arabes : `rtl` (la majorité de leurs
+    // lettres) ; le paragraphe anglais garde `auto`, comme dans l'article.
+    expect(el.querySelector('h1')?.getAttribute('dir')).toBe('rtl');
     // Titre équilibré comme dans l'article : sinon il se recoupe à la fin du geste.
     expect(el.querySelector('h1')?.classList.contains('reading-title')).toBe(true);
     expect(el.querySelector('.article-content')?.getAttribute('dir')).toBe('auto');
     const paragraphs = [...el.querySelectorAll('.article-content p')];
     expect(paragraphs.length).toBe(2);
-    for (const p of paragraphs) expect(p.getAttribute('dir')).toBe('auto');
+    expect(paragraphs.map((p) => p.getAttribute('dir'))).toEqual(['rtl', 'auto']);
+  });
+
+  it('un titre arabe qui commence par un mot latin part de droite à gauche', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    fillSwipeGhost(el, { ...adj, title: 'Meta Muse متاح الآن في السعودية والإمارات' }, base);
+    expect(el.querySelector('h1')?.getAttribute('dir')).toBe('rtl');
+    const latin = document.createElement('div');
+    document.body.appendChild(latin);
+    fillSwipeGhost(latin, { ...adj, title: 'Hello World' }, base);
+    expect(latin.querySelector('h1')?.getAttribute('dir')).toBe('auto');
   });
 
   it('prend la colonne limitée de l’appareil, avec sa largeur', () => {

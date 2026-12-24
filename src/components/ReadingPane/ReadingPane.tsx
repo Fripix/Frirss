@@ -65,6 +65,7 @@ import axios from 'axios';
 import { safeHref } from '../../lib/safeHref';
 import { openExternal } from '../../lib/openExternal';
 import { followInPageAnchor } from '../../lib/inPageAnchor';
+import { textDir } from '../../lib/textDirection';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { clampReadingBody, READING_BODY_BOUNDS } from '../../lib/readingFontSize';
 // extractFullContent is loaded on demand (code-split) — see handleExtract.
@@ -2275,7 +2276,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               title={t('readingPane.openOriginal')}
             >
               <h1
-                dir="auto"
+                dir={textDir(shownTitle)}
                 lang={shownTitleLang}
                 className="font-bold leading-tight article-title-target reading-title"
                 data-theme="reading-title"
@@ -2286,7 +2287,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             </a>
           ) : (
             <h1
-              dir="auto"
+              dir={textDir(shownTitle)}
               lang={shownTitleLang}
               className="font-bold leading-tight mb-4 article-title-target reading-title"
               data-theme="reading-title"
