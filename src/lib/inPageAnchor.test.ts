@@ -86,14 +86,14 @@ describe('followInPageAnchor — un lien `#…` du corps de l’article', () => 
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     expect(click('a[href="#main"]').defaultPrevented).toBe(true);
     expect(scroller.scrollTop).toBe(0);
-    expect(open).toHaveBeenCalledWith('https://example.com/billet?x=1#main', '_blank', 'noopener');
+    expect(open).toHaveBeenCalledWith('https://example.com/billet?x=1#main', '_blank', 'noopener,noreferrer');
   });
 
   it('sans cible dans l’article, ouvre la source à cette ancre dans un nouvel onglet', () => {
     pane('<p><a href="#commentaires">Les commentaires</a></p>');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     expect(click('a[href="#commentaires"]').defaultPrevented).toBe(true);
-    expect(open).toHaveBeenCalledWith('https://example.com/billet?x=1#commentaires', '_blank', 'noopener');
+    expect(open).toHaveBeenCalledWith('https://example.com/billet?x=1#commentaires', '_blank', 'noopener,noreferrer');
   });
 
   // Formes qui pourraient casser : ce qui reste au navigateur.

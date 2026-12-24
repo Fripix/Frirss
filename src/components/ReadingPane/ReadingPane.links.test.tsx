@@ -125,7 +125,7 @@ describe('ReadingPane — liens `#…` du corps', () => {
     const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
     document.querySelector('.reading-body-enter a[href="#commentaires"]')!.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(open).toHaveBeenCalledWith('https://example.com/billet#commentaires', '_blank', 'noopener');
+    expect(open).toHaveBeenCalledWith('https://example.com/billet#commentaires', '_blank', 'noopener,noreferrer');
     open.mockRestore();
   });
 });
