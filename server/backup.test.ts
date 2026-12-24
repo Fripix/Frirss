@@ -91,11 +91,17 @@ describe("instantané d'environnement", () => {
     }
   });
 
-  // La liste blanche avait pris du retard : `FRIRSS_PORT` (nginx, #33),
-  // `FRIRSS_PROXY_RATE_LIMIT` et `FRIRSS_BACKEND_HOST` manquaient à l'aperçu
-  // d'une restauration. Toute variable lue par le serveur, ou par l'entrypoint
-  // du conteneur, y figure ; seule `NODE_ENV` (posée par l'image) est écartée.
-  it("note toutes les variables que FriRSS lit, et rien d'autre", () => {
+  // La liste blanche avait pris du retard : `FRIRSS_PORT` (nginx, #33) et
+  // `FRIRSS_PROXY_RATE_LIMIT` manquaient à l'aperçu d'une restauration. Toute
+  // variable lue par le serveur, ou par l'entrypoint du conteneur, y figure,
+  // sauf deux listes explicites : les variables posées par l'image elle-même
+  // (pas des réglages de l'administrateur) et les secrets (jamais dans le
+  // fichier ; aucun aujourd'hui : clés et jetons viennent du dossier de données).
+  const SET_BY_IMAGE = ['NODE_ENV', 'FRIRSS_BACKEND_HOST'];
+  const SECRETS: string[] = [];
+  const SECRET_NAME = /SECRET|PASSWORD|PASSWD|TOKEN|(^|_)KEY($|_)|PRIVATE|CREDENTIAL/;
+
+  it("note toutes les variables que FriRSS lit, sauf celles de l'image et les secrets", () => {
     const root = process.cwd();
     const files = fs.readdirSync(path.join(root, 'server'), { recursive: true }) as string[];
     const read = new Set<string>();
@@ -106,24 +112,74 @@ describe("instantané d'environnement", () => {
     }
     const entrypoint = fs.readFileSync(path.join(root, 'docker-entrypoint.sh'), 'utf8');
     for (const m of entrypoint.matchAll(/\$\{?(FRIRSS_[A-Z0-9_]+)/g)) read.add(m[1]);
-    read.delete('NODE_ENV');
     expect(read.size).toBeGreaterThan(10);
-    expect([...read].filter((k) => !(BACKUP_ENV_KEYS as readonly string[]).includes(k)).sort()).toEqual([]);
-    for (const k of ['FRIRSS_PORT', 'FRIRSS_PROXY_RATE_LIMIT', 'FRIRSS_BACKEND_HOST']) expect(BACKUP_ENV_KEYS).toContain(k);
+    const keys = BACKUP_ENV_KEYS as readonly string[];
+    const missing = [...read].filter((k) => !keys.includes(k) && !SET_BY_IMAGE.includes(k) && !SECRETS.includes(k));
+    expect(missing.sort()).toEqual([]);
+    // Un nom de secret lu par le serveur doit être rangé dans SECRETS, pas dans la liste blanche.
+    expect([...read].filter((k) => SECRET_NAME.test(k) && !SECRETS.includes(k))).toEqual([]);
+    expect(keys.filter((k) => SECRET_NAME.test(k) || SECRETS.includes(k) || SET_BY_IMAGE.includes(k))).toEqual([]);
+    for (const k of ['FRIRSS_PORT', 'FRIRSS_PROXY_RATE_LIMIT']) expect(keys).toContain(k);
+  });
+
+  // L'entrypoint pose `FRIRSS_BACKEND_HOST=127.0.0.1` lui-même : notée, elle
+  // passait à l'aperçu pour un réglage de l'administrateur.
+  it("ne note pas FRIRSS_BACKEND_HOST, posée par l'image", () => {
+    const saved = process.env.FRIRSS_BACKEND_HOST;
+    try {
+      process.env.FRIRSS_BACKEND_HOST = '127.0.0.1';
+      expect(collectBackup().environment).not.toHaveProperty('FRIRSS_BACKEND_HOST');
+    } finally {
+      if (saved === undefined) delete process.env.FRIRSS_BACKEND_HOST; else process.env.FRIRSS_BACKEND_HOST = saved;
+    }
   });
 
   it("note les réglages d'écoute et de cadence posés par l'administrateur", () => {
-    const keys = ['FRIRSS_PORT', 'FRIRSS_PROXY_RATE_LIMIT', 'FRIRSS_BACKEND_HOST'] as const;
+    const keys = ['FRIRSS_PORT', 'FRIRSS_PROXY_RATE_LIMIT'] as const;
     const saved = keys.map((k) => process.env[k]);
     try {
       process.env.FRIRSS_PORT = '8081';
       process.env.FRIRSS_PROXY_RATE_LIMIT = '1200';
-      process.env.FRIRSS_BACKEND_HOST = '127.0.0.1';
-      expect(collectBackup().environment).toMatchObject({
-        FRIRSS_PORT: '8081', FRIRSS_PROXY_RATE_LIMIT: '1200', FRIRSS_BACKEND_HOST: '127.0.0.1',
-      });
+      expect(collectBackup().environment).toMatchObject({ FRIRSS_PORT: '8081', FRIRSS_PROXY_RATE_LIMIT: '1200' });
     } finally {
       keys.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
+    }
+  });
+
+  // Un mot de passe dans une adresse (`redis://:mdp@hôte`) entrait dans le
+  // fichier et s'affichait à l'aperçu de la restauration.
+  it("masque le mot de passe d'une adresse, dans le fichier et dans l'aperçu", () => {
+    const saved = { r: process.env.REDIS_URL, p: process.env.PROXY_REWRITES };
+    try {
+      process.env.REDIS_URL = 'redis://:s3cr3t-mdp@redis.lan:6379/0';
+      process.env.PROXY_REWRITES = 'https://rss.example.com=>http://alice:autre-mdp@freshrss:80';
+      const env = collectBackup().environment;
+      expect(JSON.stringify(env)).not.toMatch(/s3cr3t-mdp|autre-mdp/);
+      expect(env.REDIS_URL).toBe('redis://:***@redis.lan:6379/0');
+      expect(env.PROXY_REWRITES).toBe('https://rss.example.com=>http://alice:***@freshrss:80');
+      // Une ancienne sauvegarde qui porte le mot de passe : l'aperçu le masque aussi.
+      const preview = summarizeBackup({
+        users: [{ id: 1, username: 'a', role: 'admin', disabled: 0 }],
+        environment: { REDIS_URL: 'redis://user:vieux-mdp@h:6379' },
+      });
+      expect(preview.environment.REDIS_URL).toBe('redis://user:***@h:6379');
+    } finally {
+      if (saved.r === undefined) delete process.env.REDIS_URL; else process.env.REDIS_URL = saved.r;
+      if (saved.p === undefined) delete process.env.PROXY_REWRITES; else process.env.PROXY_REWRITES = saved.p;
+    }
+  });
+
+  it("laisse intactes les adresses sans mot de passe et les valeurs ordinaires", () => {
+    const saved = { r: process.env.REDIS_URL, c: process.env.CORS_ORIGIN };
+    try {
+      process.env.REDIS_URL = 'redis://redis.lan:6379';
+      process.env.CORS_ORIGIN = 'https://rss.example.com';
+      const env = collectBackup().environment;
+      expect(env.REDIS_URL).toBe('redis://redis.lan:6379');
+      expect(env.CORS_ORIGIN).toBe('https://rss.example.com');
+    } finally {
+      if (saved.r === undefined) delete process.env.REDIS_URL; else process.env.REDIS_URL = saved.r;
+      if (saved.c === undefined) delete process.env.CORS_ORIGIN; else process.env.CORS_ORIGIN = saved.c;
     }
   });
 

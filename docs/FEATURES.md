@@ -11669,9 +11669,16 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
   - L'instantané des variables d'environnement se construit par **liste
     blanche** (`BACKUP_ENV_KEYS`), jamais depuis `process.env` en bloc. Toute
     variable que lit le serveur ou l'entrypoint du conteneur y figure
-    (`server/backup.test.ts` relève les lectures, `NODE_ENV` seule écartée) :
-    `FRIRSS_PORT`, `FRIRSS_PROXY_RATE_LIMIT` et `FRIRSS_BACKEND_HOST`
-    manquaient à l'aperçu. Pour mémoire seulement : rien n'est appliqué.
+    (`server/backup.test.ts` relève les lectures) : `FRIRSS_PORT` et
+    `FRIRSS_PROXY_RATE_LIMIT` manquaient à l'aperçu. Deux listes explicites
+    du test en sont écartées : les variables posées par l'image elle-même
+    (`NODE_ENV`, `FRIRSS_BACKEND_HOST=127.0.0.1` de l'entrypoint, qui n'est
+    pas un réglage de l'administrateur) et les secrets (aucun aujourd'hui ;
+    un nom de secret lu par le serveur doit y être rangé, jamais dans la
+    liste blanche). **Le mot de passe d'une adresse est masqué**
+    (`maskUrlPasswords` : `redis://:mdp@hôte` devient `redis://:***@hôte`),
+    dans le fichier comme dans l'aperçu, ancienne sauvegarde comprise. Pour
+    mémoire seulement : rien n'est appliqué.
   - Le remplacement tient dans **une seule transaction** : un échec en cours de
     route laisse l'instance intacte.
   - Les tables IA sont **optionnelles** à la restauration (`OPTIONAL_TABLES`) :

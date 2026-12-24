@@ -37,8 +37,11 @@ export interface BackupPayload {
  * Elles sont enregistrées pour MÉMOIRE : la restauration les affiche, elle ne
  * les applique pas — ce sont des variables lues au démarrage du processus.
  * Toute variable lue par le serveur ou par l'entrypoint du conteneur y entre
- * (`backup.test.ts` le vérifie) : `FRIRSS_PORT`, `FRIRSS_PROXY_RATE_LIMIT` et
- * `FRIRSS_BACKEND_HOST` manquaient.
+ * (`backup.test.ts` le vérifie : `FRIRSS_PORT` et `FRIRSS_PROXY_RATE_LIMIT`
+ * manquaient), sauf deux listes explicites du test : celles que pose l'image
+ * elle-même (`NODE_ENV`, `FRIRSS_BACKEND_HOST`) et les secrets.
+ * Le mot de passe d'une adresse (`redis://:mdp@hôte`) est masqué
+ * (`maskUrlPasswords`), dans le fichier comme dans l'aperçu.
  */
 export const BACKUP_ENV_KEYS = [
   'FRIRSS_BASE_URL',
@@ -46,7 +49,6 @@ export const BACKUP_ENV_KEYS = [
   'FRIRSS_REFRESH_MAX_FEEDS',
   'FRIRSS_PORT',
   'FRIRSS_PROXY_RATE_LIMIT',
-  'FRIRSS_BACKEND_HOST',
   'PORT',
   'CORS_ORIGIN',
   'PROXY_REWRITES',
@@ -59,11 +61,16 @@ export const BACKUP_ENV_KEYS = [
   'CACHE_SYNC_PARALLEL_USERS',
 ] as const;
 
+/** `scheme://utilisateur:motdepasse@hôte` → `scheme://utilisateur:***@hôte`, partout dans la valeur. */
+function maskUrlPasswords(value: string): string {
+  return value.replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:)[^\s/@]+@/gi, '$1***@');
+}
+
 function collectEnvironment(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of BACKUP_ENV_KEYS) {
     const value = process.env[key];
-    if (value !== undefined) out[key] = value;
+    if (value !== undefined) out[key] = maskUrlPasswords(value);
   }
   return out;
 }
@@ -108,7 +115,11 @@ export function summarizeBackup(payload: unknown): {
   return {
     users: Array.isArray(p?.users) ? p.users.length : 0,
     servers: Array.isArray(p?.servers) ? p.servers.length : 0,
-    environment: (p?.environment && typeof p.environment === 'object' ? p.environment : {}) as Record<string, string>,
+    // Une sauvegarde d'avant le masquage peut porter un mot de passe en clair.
+    environment: Object.fromEntries(
+      Object.entries(p?.environment && typeof p.environment === 'object' ? p.environment : {})
+        .map(([k, v]) => [k, typeof v === 'string' ? maskUrlPasswords(v) : v]),
+    ) as Record<string, string>,
   };
 }
 
