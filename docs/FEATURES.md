@@ -8483,6 +8483,10 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    affiché, sans retour sur l'onglet, proposait une étiquette supprimée
    ailleurs, et la cocher la recréait sur FreshRSS sans un mot. Reste ouvert
    le cas d'un menu laissé affiché pendant que l'autre appareil supprime.
+   **La dernière lecture partie gagne** (`labelsReadSeq`) : la lecture de
+   l'ouverture, lente, répondait après celle d'une création faite depuis le
+   menu et retirait la nouvelle étiquette de la liste ; une réponse dépassée
+   n'écrit plus rien, ni la liste ni le drapeau d'échec.
    **Une lecture des étiquettes en échec est refaite au relevé suivant**
    (`labelsReadFailed`, `feedStore.labelsRetry.test.ts`) : un démarrage freiné
    (429 du proxy sur `tag/list`) laissait la barre latérale sans étiquettes

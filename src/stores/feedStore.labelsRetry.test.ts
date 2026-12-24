@@ -139,3 +139,50 @@ describe('étiquettes relues après un démarrage freiné', () => {
     expect(names(useFeedStore.getState())).toEqual(['user/-/label/Lire']);
   });
 });
+
+// Revue du lot : le menu « Étiquettes » relit la liste à chaque ouverture.
+// Lente, cette lecture répondait après celle de la création d'une étiquette
+// faite depuis le menu, et la nouvelle étiquette disparaissait de la liste.
+describe('lectures des étiquettes concurrentes : la dernière partie gagne', () => {
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((res) => { resolve = res; });
+    return { promise, resolve };
+  }
+  const withNew = [...tags, { id: 'user/-/label/Nouvelle', type: 'tag' }];
+
+  it('une lecture lente partie avant n’efface pas l’étiquette créée ensuite', async () => {
+    const { api, useFeedStore } = await start();
+    const slow = deferred<unknown>();
+    vi.mocked(api.getTagList).mockReturnValueOnce(slow.promise as never).mockResolvedValueOnce(withNew as never);
+    const opening = useFeedStore.getState().loadLabels({ newCountsOnly: true });
+    await useFeedStore.getState().loadLabels(); // après la création
+    expect(names(useFeedStore.getState())).toEqual(['user/-/label/Lire', 'user/-/label/Nouvelle']);
+    slow.resolve(tags);
+    await opening;
+    expect(names(useFeedStore.getState())).toEqual(['user/-/label/Lire', 'user/-/label/Nouvelle']);
+  });
+
+  it('deux lectures dans l’ordre : la seconde s’écrit', async () => {
+    const { api, useFeedStore } = await start();
+    vi.mocked(api.getTagList).mockResolvedValueOnce(tags as never).mockResolvedValueOnce(withNew as never);
+    await useFeedStore.getState().loadLabels();
+    expect(names(useFeedStore.getState())).toEqual(['user/-/label/Lire']);
+    await useFeedStore.getState().loadLabels();
+    expect(names(useFeedStore.getState())).toEqual(['user/-/label/Lire', 'user/-/label/Nouvelle']);
+  });
+
+  it('la dernière partie échoue : la liste reste, et le relevé suivant réessaie', async () => {
+    const { api, useFeedStore } = await start();
+    const slow = deferred<unknown>();
+    vi.mocked(api.getTagList).mockReturnValueOnce(slow.promise as never).mockRejectedValueOnce(tooMany());
+    const first = useFeedStore.getState().loadLabels();
+    await useFeedStore.getState().loadLabels();
+    slow.resolve(tags);
+    await first;
+    vi.mocked(api.getTagList).mockResolvedValue(withNew as never);
+    await useFeedStore.getState().syncCounts();
+    await flush();
+    expect(names(useFeedStore.getState())).toEqual(['user/-/label/Lire', 'user/-/label/Nouvelle']);
+  });
+});

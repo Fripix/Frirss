@@ -750,6 +750,8 @@ function bumpCountsEpoch(): void { countsEpoch++; writeEpoch++; }
 let skipNextArrivals = false;
 /** La dernière lecture de `tag/list` a échoué : le prochain relevé la refait. */
 let labelsReadFailed = false;
+/** Numéro de la dernière lecture de `tag/list` partie (`loadLabels`). */
+let labelsReadSeq = 0;
 
 // Contrôle du 2026-09-17 (Important 1) : `countsEpoch` est incrémenté au
 // moment de l'écriture LOCALE optimiste (juste avant l'appel réseau), pas à
@@ -3663,9 +3665,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // Labels / tags — exclude categories (which are used for feeds)
   loadLabels: async (opts) => {
     const scope = offlineScope(); // la réponse d'un serveur quitté n'a rien à dire ici
+    // La dernière lecture partie gagne : celle de l'ouverture du menu
+    // « Étiquettes », lente, répondait après celle d'une création faite depuis
+    // le menu et retirait la nouvelle étiquette de la liste.
+    const mine = ++labelsReadSeq;
     try {
       const tags = await getTagList();
-      if (offlineScope() !== scope || opts?.stale?.()) return;
+      if (mine !== labelsReadSeq || offlineScope() !== scope || opts?.stale?.()) return;
       const { subscriptions } = get();
       // Collect all category IDs used by subscriptions
       const categoryIds = new Set<string>();
@@ -3691,7 +3697,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     } catch {
       // Un démarrage freiné (429 du proxy) laissait la barre sans étiquettes
       // jusqu'au retour sur l'onglet : le relevé suivant réessaie (`syncCounts`).
-      labelsReadFailed = true;
+      if (mine === labelsReadSeq) labelsReadFailed = true;
     }
   },
 
