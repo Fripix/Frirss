@@ -203,4 +203,6 @@ writing. Copying `frirss.db` on its own is **not** a valid backup — the most
 recent writes live in the `-wal` file beside it.
 
 Locked out of every admin account? `docker exec -it frirss node
-scripts/reset-password.js` sets a new password from the terminal.
+scripts/reset-password.js` sets a new password from the terminal. It needs the
+`-it`: the password is typed (or pasted) at the prompt, and without a terminal
+the script exits with an error and changes nothing.

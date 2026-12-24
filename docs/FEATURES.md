@@ -11324,7 +11324,11 @@ les clés modifiées sur l'appareil.
 
 ### Scripts opérateur
 - `scripts/backup-db.js` — instantané atomique horodaté
-- `scripts/reset-password.js` — réinitialisation d'un mot de passe
+- `scripts/reset-password.js` — réinitialisation d'un mot de passe, au clavier
+  uniquement : la saisie (tapée ou collée) ne paraît qu'en `*`. Seule la fin de
+  ligne est retirée, les espaces comptent comme à la connexion. Sans terminal
+  (entrée redirigée, `docker exec` sans `-it`), Ctrl+C ou Ctrl+D : code de
+  sortie non nul, rien de changé.
 
 ---
 
