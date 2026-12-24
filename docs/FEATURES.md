@@ -11610,7 +11610,11 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
   - Les routes `/api/setup/*` refusent dès qu'**un seul** utilisateur existe
     (`userCount()`) : elles ne peuvent pas exiger d'être administrateur.
   - L'instantané des variables d'environnement se construit par **liste
-    blanche** (`BACKUP_ENV_KEYS`), jamais depuis `process.env` en bloc.
+    blanche** (`BACKUP_ENV_KEYS`), jamais depuis `process.env` en bloc. Toute
+    variable que lit le serveur ou l'entrypoint du conteneur y figure
+    (`server/backup.test.ts` relève les lectures, `NODE_ENV` seule écartée) :
+    `FRIRSS_PORT`, `FRIRSS_PROXY_RATE_LIMIT` et `FRIRSS_BACKEND_HOST`
+    manquaient à l'aperçu. Pour mémoire seulement : rien n'est appliqué.
   - Le remplacement tient dans **une seule transaction** : un échec en cours de
     route laisse l'instance intacte.
   - Les tables IA sont **optionnelles** à la restauration (`OPTIONAL_TABLES`) :

@@ -36,11 +36,17 @@ export interface BackupPayload {
  *
  * Elles sont enregistrées pour MÉMOIRE : la restauration les affiche, elle ne
  * les applique pas — ce sont des variables lues au démarrage du processus.
+ * Toute variable lue par le serveur ou par l'entrypoint du conteneur y entre
+ * (`backup.test.ts` le vérifie) : `FRIRSS_PORT`, `FRIRSS_PROXY_RATE_LIMIT` et
+ * `FRIRSS_BACKEND_HOST` manquaient.
  */
 export const BACKUP_ENV_KEYS = [
   'FRIRSS_BASE_URL',
   'FRIRSS_DATA_DIR',
   'FRIRSS_REFRESH_MAX_FEEDS',
+  'FRIRSS_PORT',
+  'FRIRSS_PROXY_RATE_LIMIT',
+  'FRIRSS_BACKEND_HOST',
   'PORT',
   'CORS_ORIGIN',
   'PROXY_REWRITES',

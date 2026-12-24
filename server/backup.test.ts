@@ -4,6 +4,8 @@ import { collectBackup, summarizeBackup, BACKUP_ENV_KEYS, applyBackup } from './
 import { encrypt, decrypt, resetKeyCache } from './crypto.js';
 import { BackupError } from './backupCrypto.js';
 import { randomBytes } from 'crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { SUMMARY_PROFILES_KEY, createSummaryProfile, assignSummaryProfile, readSummaryProfiles, summaryStyleFor } from './ai/summaryProfiles.js';
 
 function wipe() {
@@ -86,6 +88,42 @@ describe("instantané d'environnement", () => {
       delete process.env.REDIS_URL;
       delete process.env.UN_SECRET_D_UN_AUTRE_SERVICE;
       delete process.env.FRIRSS_INVENTEE;
+    }
+  });
+
+  // La liste blanche avait pris du retard : `FRIRSS_PORT` (nginx, #33),
+  // `FRIRSS_PROXY_RATE_LIMIT` et `FRIRSS_BACKEND_HOST` manquaient à l'aperçu
+  // d'une restauration. Toute variable lue par le serveur, ou par l'entrypoint
+  // du conteneur, y figure ; seule `NODE_ENV` (posée par l'image) est écartée.
+  it("note toutes les variables que FriRSS lit, et rien d'autre", () => {
+    const root = process.cwd();
+    const files = fs.readdirSync(path.join(root, 'server'), { recursive: true }) as string[];
+    const read = new Set<string>();
+    for (const f of files) {
+      if (!f.endsWith('.ts') || /(^|\/)test\/|\.test\.ts$/.test(f)) continue;
+      const src = fs.readFileSync(path.join(root, 'server', f), 'utf8');
+      for (const m of src.matchAll(/\benv(?:\.([A-Z][A-Z0-9_]+)|\[['"]([A-Z][A-Z0-9_]+)['"]\])/g)) read.add(m[1] ?? m[2]);
+    }
+    const entrypoint = fs.readFileSync(path.join(root, 'docker-entrypoint.sh'), 'utf8');
+    for (const m of entrypoint.matchAll(/\$\{?(FRIRSS_[A-Z0-9_]+)/g)) read.add(m[1]);
+    read.delete('NODE_ENV');
+    expect(read.size).toBeGreaterThan(10);
+    expect([...read].filter((k) => !(BACKUP_ENV_KEYS as readonly string[]).includes(k)).sort()).toEqual([]);
+    for (const k of ['FRIRSS_PORT', 'FRIRSS_PROXY_RATE_LIMIT', 'FRIRSS_BACKEND_HOST']) expect(BACKUP_ENV_KEYS).toContain(k);
+  });
+
+  it("note les réglages d'écoute et de cadence posés par l'administrateur", () => {
+    const keys = ['FRIRSS_PORT', 'FRIRSS_PROXY_RATE_LIMIT', 'FRIRSS_BACKEND_HOST'] as const;
+    const saved = keys.map((k) => process.env[k]);
+    try {
+      process.env.FRIRSS_PORT = '8081';
+      process.env.FRIRSS_PROXY_RATE_LIMIT = '1200';
+      process.env.FRIRSS_BACKEND_HOST = '127.0.0.1';
+      expect(collectBackup().environment).toMatchObject({
+        FRIRSS_PORT: '8081', FRIRSS_PROXY_RATE_LIMIT: '1200', FRIRSS_BACKEND_HOST: '127.0.0.1',
+      });
+    } finally {
+      keys.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
     }
   });
 
