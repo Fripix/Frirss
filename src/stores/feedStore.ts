@@ -50,7 +50,7 @@ import { worthAutoExtracting } from '../lib/extractFailures';
 import { categoryStreamFeedIds, homeStreamId, mainStreamFeedIds, READING_LIST_STREAM } from '../lib/mainStream';
 import type { HomeEntry } from '../lib/unreadScope';
 import { peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
-import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
+import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, labelsGet, labelsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
 import { computeRefreshDelta } from '../lib/refreshDelta';
 import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
 import { isValidCategoryName } from '../lib/feedCategories';
@@ -1497,6 +1497,19 @@ function reportRangeRead(scope: string, sourceIds: ReadonlySet<string>, inRange:
 function keepCounts(counts: Record<string, number>): void {
   try {
     countsPut(storedKey('unreadCounts'), counts).catch(() => {});
+  } catch { /* stockage indisponible */ }
+}
+
+/**
+ * La liste des étiquettes, gardée pour une relance hors ligne comme les
+ * abonnements (même portée, effacée avec eux à la déconnexion) : relancée sans
+ * réseau, la barre latérale n'en montrait plus aucune.
+ */
+function keepLabels(state: Pick<FeedState, 'labels' | 'folderIds' | 'labelUnreadServer'>): void {
+  try {
+    labelsPut(storedKey('labels'), {
+      labels: state.labels, folderIds: state.folderIds, labelUnreadServer: state.labelUnreadServer,
+    }).catch(() => {});
   } catch { /* stockage indisponible */ }
 }
 
@@ -3686,6 +3699,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const folderIds = tags.filter((t) => t.type === 'folder' && t.id).map((t) => t.id);
       const known = get().labelCounts;
       set({ labels, folderIds, labelUnreadServer: labelUnreadFromServer(serverCountIds, labels) });
+      keepLabels(get());
       // Article counts per label (background, only if the user shows them).
       // La relecture du retour sur l'onglet ne les redemande que pour une
       // étiquette nouvelle : sinon, une requête par étiquette à chaque retour.
@@ -3698,6 +3712,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Un démarrage freiné (429 du proxy) laissait la barre sans étiquettes
       // jusqu'au retour sur l'onglet : le relevé suivant réessaie (`syncCounts`).
       if (mine === labelsReadSeq) labelsReadFailed = true;
+      // Hors ligne (ou freinée) et rien d'affiché : la dernière liste gardée.
+      if (get().labels.length) return;
+      let kept: Awaited<ReturnType<typeof labelsGet>>;
+      try { kept = await labelsGet(storedKey('labels')); } catch { return; }
+      if (!kept?.labels.length || mine !== labelsReadSeq || offlineScope() !== scope || get().labels.length) return;
+      set({ labels: kept.labels, folderIds: kept.folderIds, labelUnreadServer: kept.labelUnreadServer });
     }
   },
 
@@ -3931,6 +3951,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           labels: state.labels.filter((l) => l.id !== labelId),
         };
       });
+      keepLabels(get());
       leaveDeletedView(get, labelId);
       return true;
     } catch {

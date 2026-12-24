@@ -9215,6 +9215,14 @@ mises en file et rejouées au retour.
   plus ; ses étiquettes, que l'action ne porte pas, restent comptées comme le
   serveur les a vues), et le premier relevé en ligne n'annonce pas
   d'arrivées, comme au premier chargement (`feedStore.offlineCounts.test.ts`).
+- **La liste des étiquettes aussi** (`keepLabels`, `labelsGet`/`labelsPut`,
+  même magasin et même portée, effacée avec les abonnements à la
+  déconnexion) : chaque lecture réussie de `tag/list` la range, une
+  suppression d'étiquette aussi. Relancée sans réseau, la barre latérale
+  n'en montrait plus aucune, alors que leurs non-lus étaient gardés. Quand la
+  lecture échoue et que rien n'est affiché, la dernière liste revient, avec
+  le drapeau qui dit si le serveur compte leurs non-lus ; une lecture réussie
+  entre-temps garde la main (`feedStore.offlineLabels.test.ts`).
 - **Rangée par compte et par serveur** (1.8.0, `feedStore.scope.test.ts`,
   `feedStore.replayScope.test.ts`) : chaque action porte sa portée (`scope`,
   `user@serveur`, aussi dans sa clé) et n'est rejouée que sous elle — le même

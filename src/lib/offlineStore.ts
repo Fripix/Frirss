@@ -2,7 +2,7 @@
 // network: the subscriptions snapshot (sidebar) and per-view article lists.
 // Separate IndexedDB database from the extract cache (no migration coupling).
 // Every method degrades gracefully (no-op / undefined) if IndexedDB is absent.
-import type { Article, Subscription } from '../types';
+import type { Article, Subscription, Tag } from '../types';
 import type { QueuedAction } from './actionQueue';
 import { cachedConnection, transactionOn } from './idbConnection';
 
@@ -201,6 +201,50 @@ export async function countsPut(key: string, counts: Record<string, number>): Pr
     const db = await openDB();
     await new Promise<void>((resolve) => {
       const r = tx(db, SUBS, 'readwrite').put({ key, counts, cachedAt: Date.now() });
+      r.onsuccess = () => resolve();
+      r.onerror = () => resolve();
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * La liste des étiquettes de la barre latérale, gardée près des abonnements
+ * (même magasin, même famille de clés, donc effacée avec eux à la
+ * déconnexion) : relancée hors ligne, la barre n'en montrait plus aucune.
+ */
+export interface LabelsSnapshot {
+  labels: Tag[];
+  folderIds: string[];
+  /** `labelUnreadServer` du dernier relevé : ses non-lus d'étiquette s'affichent ou non. */
+  labelUnreadServer: boolean | null;
+}
+
+export async function labelsGet(key: string): Promise<LabelsSnapshot | undefined> {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve) => {
+      const r = tx(db, SUBS, 'readonly').get(key);
+      r.onsuccess = () => {
+        const rec = r.result as Partial<LabelsSnapshot> | undefined;
+        resolve(Array.isArray(rec?.labels)
+          ? { labels: rec.labels, folderIds: rec.folderIds ?? [], labelUnreadServer: rec.labelUnreadServer ?? null }
+          : undefined);
+      };
+      r.onerror = () => resolve(undefined);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export async function labelsPut(key: string, snapshot: LabelsSnapshot): Promise<void> {
+  if (withoutAccount(key)) return;
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const r = tx(db, SUBS, 'readwrite').put({ key, ...snapshot, cachedAt: Date.now() });
       r.onsuccess = () => resolve();
       r.onerror = () => resolve();
     });
