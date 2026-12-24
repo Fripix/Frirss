@@ -1059,11 +1059,11 @@ par un lecteur qui lit dans l'ordre de parution.
 
 
 #### Trier par date de réception ou de publication
-Réglage global « Trier par » dans Préférences → Lecture, sous « Ordre des
-articles » : **date de réception** (défaut, l'ordre de FreshRSS) ou **date de
-publication**. Avec la publication, un article arrivé en retard se range à sa
-date au lieu de monter en haut de la liste. Le réglage ne vaut que pour
-« Récents d'abord ».
+Réglage global « Trier par » (1.12.0, issue #42) dans Préférences → Lecture,
+sous « Ordre des articles » : **date de réception** (défaut, l'ordre de
+FreshRSS) ou **date de publication**. Avec la publication, un article arrivé
+en retard se range à sa date au lieu de monter en haut de la liste. Le réglage
+ne vaut que pour « Récents d'abord ».
 
 - **Où** : `uiStore.articleSort` / `setArticleSort` (`ArticleSort`,
   `src/lib/effectiveOrder.ts`) ; le réglage dans `ReadingTab.tsx`. Avec

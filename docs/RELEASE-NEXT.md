@@ -18,8 +18,9 @@ la release publiée.
 
 ## Ajouté
 
-- **Trier par date de publication** : nouveau réglage « Trier par » dans
-  Préférences → Lecture (date de réception ou date de publication). Avec la
+- **Trier par date de publication** (issue #42) : nouveau réglage « Trier
+  par » dans Préférences → Lecture (date de réception ou date de
+  publication). Avec la
   date de publication, un article arrivé en retard se range à sa date, pas en
   haut de la liste ; vaut pour « Récents d'abord ». Quand la liste reste dans
   l'ordre de réception (« Anciens d'abord », par exemple), une ligne
@@ -109,9 +110,87 @@ la release publiée.
   des blocs de code (colinhacks.com) ne s'insèrent plus dans le code, une
   adresse e-mail protégée par Cloudflare se lit en clair au lieu de
   « [email protected] », et deux informations d'en-tête (date, durée de
-  lecture) ne sont plus collées sans espace. Pour l'administrateur : la
+  lecture) ne sont plus collées sans espace. Tom's Hardware ne s'arrête plus
+  après trois paragraphes et garde la publication Bluesky qu'il cite ; les 38
+  intertitres d'un billet de JFrog ne sont plus vides ; la phrase sur le banc
+  d'essai « code-to-video » d'OpenAI revient, et « (opens in a new window) »
+  ne s'y lit plus dix fois ; un intertitre de Tailscale qui manquait revient ;
+  dans les alertes du CERT-FR, une référence ne se réduit plus à son adresse
+  et les cases des tableaux (référence, titre, historique) ne sont plus vides.
+  Cliquer un intertitre (JFrog, Node.js, Tailscale, GitHub) n'ouvre plus la
+  source dans un nouvel onglet, et un lien vers un passage de l'article
+  (sommaire, note) fait défiler le volet jusqu'à lui ; sur Android, il fermait
+  l'article. Plusieurs restes de page ne s'ajoutent plus avant ou après le
+  texte : le titre répété en tête (Numerama), « Email Newsletter » seul avant
+  le chapeau (Smashing Magazine), « Suivez-nous » seul en fin d'article,
+  « کپی لینک » avant chaque intertitre (Zoomit), le logo Google en grand (Les
+  Numériques), une section affichée deux fois. Pour l'administrateur : la
   version d'extraction change encore, donc les articles complets déjà gardés
   en cache sont refaits une fois, à la prochaine ouverture. Rien à régler.
+
+- **Retour Android sur tablette** (issue #48) : sur une tablette Android
+  (Galaxy Tab S9 par exemple), le geste retour depuis un article fermait
+  l'onglet ou l'application installée au lieu de revenir à la liste, y compris
+  dans la « version bureau » de Chrome. Chaque retour ferme maintenant une
+  seule chose (menu, Préférences, tiroir, mode Focus, puis l'article), et
+  l'application ne se quitte qu'une fois tout fermé. Sur Android aussi : deux
+  retours pendant « Tout marquer comme lu ? » ne quittent plus l'application,
+  le menu des langues de traduction ne se referme plus aussitôt ouvert sur une
+  tablette à l'horizontale, et un appui long sur un article n'ouvre plus le
+  menu de Chrome par-dessus celui de FriRSS en « version bureau ».
+
+- **Mode Focus** : le bouton « Retour » du volet (2 colonnes, grille,
+  « Liste ») laissait un écran vide, sans liste ni barre latérale. Fermer
+  l'article quitte maintenant le Focus, quel que soit le chemin, et un volet
+  Focus vide propose « Quitter le mode Focus ». Sur téléphone, un double
+  toucher dans la marge n'allume plus un Focus invisible qui revenait plus
+  tard sans article.
+
+- **Dates d'article impossibles** : un article daté au-delà de l'an 275 760
+  (ou d'une date écrite dans la mauvaise unité) faisait tomber toute
+  l'application sur « Something went wrong », à chaque rechargement, sur
+  Chrome comme sur Safari. Une telle date est remplacée par l'heure de
+  réception. Un article daté à plus d'un jour dans le futur (un flux qui
+  écrit 2031 par erreur) affichait « à l'instant » : il montre maintenant sa
+  date.
+
+- **Hors ligne** : relancée sans réseau, l'application n'affichait aucun
+  compteur de non-lus ; ils reviennent. Poser puis retirer « À lire plus
+  tard » (ou lu, favori, étiquette) hors ligne ne renvoie plus rien au retour
+  du réseau : avant, ce geste annulé pouvait effacer ce qu'un autre appareil
+  avait posé entre-temps.
+
+- **Titres en arabe et en persan** : un titre ou un paragraphe qui commence
+  par un mot latin (« Meta », « Huawei ») s'affichait de gauche à droite. Le
+  sens suit maintenant la majorité des lettres ; un titre où les noms de
+  marque latins dominent reste de gauche à droite.
+
+- **Titres démesurés** : un titre de 2 000 caractères n'était coupé nulle part
+  et débordait de l'écran, dans la liste, les cartes et le menu d'article du
+  téléphone. Il est borné, sans couper un emoji ou une lettre accentuée en
+  deux.
+
+- **Étiquettes** : quand le serveur répondait « trop de requêtes » au
+  démarrage, les étiquettes manquaient dans la barre latérale jusqu'au retour
+  sur l'onglet ; elles sont relues au relevé suivant. Une étiquette supprimée
+  sur un appareil n'est plus recréée quand un autre, resté ouvert, la coche
+  dans son menu « Étiquettes » : le menu relit la liste à chaque ouverture.
+
+- **Liens vers d'autres sites** : la touche `o`, le bouton « Ouvrir à la
+  source » et le site d'un flux transmettaient l'adresse de votre FriRSS au
+  site ouvert. Ils l'ouvrent maintenant sans elle, comme le lien
+  « Original ».
+
+- **Sauvegarde** : l'aperçu des réglages du serveur note maintenant
+  `FRIRSS_PORT` et `FRIRSS_PROXY_RATE_LIMIT`, et le mot de passe écrit dans
+  une adresse est masqué (`redis://:mdp@hôte` devient `redis://:***@hôte`),
+  dans le fichier comme dans l'aperçu.
+
+- **Réinitialiser un mot de passe** (`scripts/reset-password.js`) : un mot de
+  passe collé avec sa touche Entrée restait affiché en clair ; la saisie ne
+  montre plus que des `*`. Sans terminal (`docker exec` sans `-it`) ou après
+  Ctrl+C, le script sortait comme s'il avait réussi ; il dit maintenant qu'il
+  n'a rien changé.
 
 - **L'article complet reste disponible pour chacun** : un seul compte qui
   ouvrait beaucoup d'articles complets à la fois pouvait occuper toute la file
@@ -149,7 +228,11 @@ la release publiée.
   « Supprimer la catégorie », après « Se désabonner » (barre latérale), après
   la suppression d'un compte en Administration, ni après le choix d'une langue
   dans « Traduire en… » (le bouton « Traduire » garde aussi le focus pendant
-  la demande). Il va à l'élément voisin le plus proche.
+  la demande). Il va à l'élément voisin le plus proche. Tab ferme maintenant
+  le menu contextuel d'une ligne et rend le focus à la ligne (le menu restait
+  affiché, les raccourcis coupés). Pour un compte sans étiquette, le menu
+  « Étiquettes » prend le focus (il fallait dix Tab pour atteindre son champ),
+  et la liste d'étiquettes du volet montre son anneau de focus.
 
 - **Traductions par l'IA** : le texte traduit ne peut plus changer
   l'apparence de l'application (barre latérale cachée) ni y ajouter des champs
@@ -219,4 +302,8 @@ la release publiée.
 
 - **Déconnexion** : juste après « Se déconnecter », trois requêtes inutiles
   partaient encore vers le serveur et finissaient en erreur 404 dans la
-  console. Elles sont arrêtées.
+  console. Elles sont arrêtées. Quand c'est le serveur qui ferme la session,
+  la reconnexion ouvre le lecteur et non plus les Préférences (après la
+  restauration d'une sauvegarde, par exemple), la liste affichée n'est plus
+  laissée dans le stockage hors ligne du navigateur, et revenir sur l'onglet
+  ou tirer pour rafraîchir ne lance plus de lecture vouée à l'échec.
