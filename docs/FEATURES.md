@@ -847,7 +847,7 @@ les listes (deux colonnes et côte à côte) ; la grille a ses propres réglages
   sautait à l'arrivée des articles. La grille garde des lignes d'Aperçu.
 - **Fond pendant le chargement** : `var(--list-hover)`, comme la carte de la
   grille. L'ancien `bg-gray-100` faisait des pavés presque blancs (jusqu'à
-  160 × 128) en thème sombre (M6 de la campagne 1.9.2, corrigé en 1.11.1).
+  160 × 128) en thème sombre (campagne 1.9.2, corrigé en 1.11.1).
 - **Propre à l'appareil** (décision du 2026-11-24), hors `UI_SYNC_KEYS` : la
   bonne taille n'est pas la même sur téléphone et sur grand écran. Commune à
   tous les thèmes ; une valeur hors bornes retombe sur 80. L'aide sous le
@@ -1587,7 +1587,7 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   touche du clavier, `isAppleKeyboard`) et **`?` → Raccourcis clavier** —
   libellés de la barre des raccourcis (`palette.title`,
   `preferences.shortcuts.helpTitle`). Deux listes tenues à part avaient
-  divergé (A4) : l'aide n'avait pas « Retour à la grille », Préférences pas
+  divergé : l'aide n'avait pas « Retour à la grille », Préférences pas
   `?`, et ⌘K n'était dans aucune ; `gestureHelp` (« Afficher cette
   fenêtre ») a disparu avec la liste de l'aide. Test :
   `builtInGestures.parity.test.tsx` (mêmes paires, même ordre).
@@ -1767,7 +1767,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 - **Titres de droite à gauche** : la ligne porte `text-left`, le titre et le
   résumé `dir="auto"` **et** `text-start`. Sans `text-start`, un titre arabe ou
   persan héritait de l'alignement à gauche alors que l'article ouvert est à
-  droite (M8 de la campagne 1.9.2, corrigé en 1.11.1). La carte de la grille
+  droite (campagne 1.9.2, corrigé en 1.11.1). La carte de la grille
   n'a pas de `text-left` et n'en a pas besoin. **Le sens suit la majorité des
   lettres** (`textDir`, `src/lib/textDirection.ts`, 1.12.0) : `dir="auto"` suit
   le premier caractère fort, et un titre arabe qui commence par « Meta » ou
@@ -1812,7 +1812,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
   balises retirées puis entités décodées par `decodeEntities`, le décodeur de
   la recherche. Jusqu'au second round 1.9.0, les entités restaient brutes
-  (« `Health &amp; Bioscience` », M-14). Le décodage vient après le retrait
+  (« `Health &amp; Bioscience` »). Le décodage vient après le retrait
   (`&lt;b&gt;` reste du texte) et ne lit que les 1 600 premiers caractères du
   texte : le résumé porte souvent l'article entier, et le balayage de la
   recherche normalise des milliers d'articles. Les balises s'effacent sans
@@ -1830,7 +1830,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     l'appelle comme avant, et la page reçue s'affiche d'un coup.
   - **La limite est gardée par vue** (`listLimitMem`, comme `listScrollMem`) : une
     position de défilement ne se restaure que dans une liste de la même hauteur.
-  - **La position appartient à la vue** (1.9.0, L-09, `ArticleList.scroll.test.tsx`).
+  - **La position appartient à la vue** (1.9.0, `ArticleList.scroll.test.tsx`).
     Le conteneur survit au changement de vue : restaurée une seule fois par
     montage, la position du flux précédent restait, et un flux s'ouvrait au
     milieu d'un autre, ou bloqué en bas de sa première page. Elle se restaure
@@ -1877,7 +1877,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     page, qui charge alors la suite (point suivant). La relecture de #30 ne
     s'applique qu'au retour sur l'onglet.
   - **La relecture d'une vue finie en bas de la liste charge la suite**
-    (L-09). Seul un `scroll` en décidait, et `loadMore` le refuse en silence
+    (1.9.0). Seul un `scroll` en décidait, et `loadMore` le refuse en silence
     pendant `revalidating` : rien ne relançait une liste ramenée en bas pendant
     la relecture. Au passage de `revalidating` à faux, la liste rejoue une fois
     la décision du défilement (`handleScroll`). Une fois par relecture, jamais
@@ -1885,7 +1885,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     `useAutoLoadMore`, plus bas, ne peuvent pas revenir), et pas sur une vue
     sans ligne affichée, qui garde son bouton « Charger la suite ».
     ⚠️ **Une relecture qui finit pendant qu'une page suivante est en vol**
-    (retour sur l'onglet au milieu d'un chargement, N-1, relecture 1.9.0) :
+    (retour sur l'onglet au milieu d'un chargement, relecture 1.9.0) :
     la décision attend que `loadingMore` retombe. Sinon `handleScroll` la
     refusait, puis `loadMore` jetait sa page (la relecture avait remplacé la
     suite, REG-120) sans rien relancer — liste bloquée en bas de sa première
@@ -1897,11 +1897,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     `silentRefresh` (retour sur l'onglet, tirer-pour-rafraîchir, relevé en
     cours). Jusqu'au second round 1.9.0, `silentRefresh` ne le posait pas : la
     marque ci-dessus n'était jamais armée sur le chemin même qu'elle visait,
-    la page en vol était jetée et rien ne la redemandait (M-02).
+    la page en vol était jetée et rien ne la redemandait (second round 1.9.0).
     `silentRefresh` ne prend le drapeau que s'il est libre (un `loadArticles`
     déjà en vol le relèvera lui-même) et ne le rend que sur la même vue.
     Pendant ce vol, « Charger la suite » de l'état vide attend lui aussi.
-  - **↓/↑ font défiler la liste jusqu'à la ligne choisie** (1.9.0, L-15,
+  - **↓/↑ font défiler la liste jusqu'à la ligne choisie** (1.9.0,
     `src/lib/listScroll.ts`). Toute sélection, en fait (palette, balayage,
     volet) : la ligne vient au bord le plus proche, au plus juste, sous une
     bande de date qui colle en haut. Le défilement est posé sur la liste seule,
@@ -2381,8 +2381,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     retrait**, une fois : un geste ⇒ au plus une page. Un rattrapage en échec
     s'arrête, il ne se replanifie pas. `toggleRead` appelle
     `loadMore({ once: true })` : une page de doublons (suite d'une relecture
-    qui repasse par la queue, D-01) n'en enchaîne pas d'autres sous ce geste
-    (RO-03, 1.9.0).
+    qui repasse par la queue) n'en enchaîne pas d'autres sous ce geste
+    (relecture 1.9.0).
   - **Ne jamais annoncer « tout est lu » à tort, ni enfermer dans un
     squelette.** L'état vide « Non lus » est un message de réussite ; tant que
     `continuation` promet une page suivante, il serait faux. La première
@@ -2454,7 +2454,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       libellé « Chargement… » que `loadingMore`) et l'action `loadMore`
       elle-même (garde-fou côté store, en plus de l'UI). La relecture du
       retour sur l'onglet (`silentRefresh`) couvre la même fenêtre depuis le
-      second round 1.9.0 (M-02).
+      second round 1.9.0.
   - **Une page appartient à la vue qui l'a demandée (1.4.8).** `loadMore`
     capturait le flux et le filtre avant sa requête puis écrivait le résultat
     sur l'état d'APRÈS : changer de flux pendant l'aller-retour abîmait deux
@@ -2468,7 +2468,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     `sameView()` de `loadArticles`, qui l'avait depuis toujours ;
     `viewIdentity` couvre en plus la recherche, qui change la liste à l'écran
     sans changer la clé de cache.
-    **L'échec aussi** (R3T3-2, troisième round 1.9.0,
+    **L'échec aussi** (troisième round 1.9.0,
     `feedStore.loadMoreStale.test.ts`) : le `catch` a la même garde. Il
     affichait « Erreur de chargement » sur une vue saine quand la page de
     l'ancienne vue échouait après une bascule de flux ou de serveur.
@@ -2483,7 +2483,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     le cas invoqué), uniformisation des hauteurs de ligne. Détail et raisons
     dans `docs/superpowers/specs/2026-09-01-mark-read-removes-row-design.md`.
 - **La ligne compacte ne déborde jamais, et rien ne s'y masque tout seul**
-  (1.9.0, M-10, `ArticleRow` en mode `compact` dans `ArticleList.tsx`). Une
+  (1.9.0, `ArticleRow` en mode `compact` dans `ArticleList.tsx`). Une
   seule ligne porte, de gauche à droite : le point de non-lu (6 px), l'icône du
   flux (14 px), la source, le titre, l'heure, puis les boutons de ligne
   (4 × 22 px + 3 × 8 px = 112 px). Le point, l'icône, l'heure et les boutons
@@ -3382,13 +3382,13 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   Une ligne posée pile sur le bord du bas reste à l'écran pour cette relecture,
   comme pour l'`IntersectionObserver`, qui compte ce bord : l'oublier, c'était
   ne plus jamais la marquer, faute d'un nouveau rapport (WebKit, cycle 4 de
-  1.11.5-r2, N2).
+  1.11.5-r2).
   Les places des lignes sont lues sans leur translation d'entrée (`rowSettle`,
   4 px de `translateY`, `entranceShift`) : la fin de l'animation ne bouge ni
   la mise en page ni le défilement, et une ligne vue pendant l'animation
   gardait une place 4 px trop basse ; rapportée sortie moins de 2 px après son
   vrai passage, elle n'était pas marquée (WebKit, à l'ouverture d'une vue et
-  après un aller-retour d'ordre, N3 et N5). La remise sur l'article du haut
+  après un aller-retour d'ordre). La remise sur l'article du haut
   lit la même place : elle rouvrait la liste 4 px trop bas. ↓ au clavier et l'élan du défilement font défiler
   la liste : ils marquent comme le doigt.
 - **Sortie par le bas ≠ sortie par le haut** : remonter la liste fait sortir des
@@ -3780,7 +3780,7 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   téléphone de 375 px, 214 px pour la plus petite carte de bureau) : elles
   recadrent dès 35 caractères (`NARROW_SUMMARY`, mesuré dans Chromium) ; avec
   70, un terme aux caractères 55 à 66 tombait à la troisième ligne (corrigé en
-  1.12.0, campagne r3, I3). Le **titre**, lui,
+  1.12.0, campagne r3). Le **titre**, lui,
   n'est jamais recadré : il est court et se lit depuis son début ; en mode
   compact, où il est tronqué sur une ligne, un terme tardif reste donc
   invisible — c'est assumé. Mesuré sur le défaut d'origine : « docker » sur
@@ -3947,7 +3947,7 @@ catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
 
 ## Volet de lecture
 
-Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sans auteur donné par FreshRSS, l'en-tête prend celui de l'article complet affiché (`byline` de Readability, qui le retire du corps ; blancs réduits, 80 caractères au plus ; `src/lib/articleAuthor.ts`, 1.11.2, campagne m11 : sur worksinprogress.co, « Words by » restait seul). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (M5 de la campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle et, devant elle, l'**icône du flux** (`FeedFavicon`, 14 px, la même que dans la barre latérale et la liste, pastille-lettre à défaut ; sur ordinateur et sur téléphone, issue #38, 1.11.3 ; masquée avec les icônes de la liste, `showListFavicons`), étiquettes en pastilles, corps HTML
+Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sans auteur donné par FreshRSS, l'en-tête prend celui de l'article complet affiché (`byline` de Readability, qui le retire du corps ; blancs réduits, 80 caractères au plus ; `src/lib/articleAuthor.ts`, 1.11.2 : sur worksinprogress.co, « Words by » restait seul). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle et, devant elle, l'**icône du flux** (`FeedFavicon`, 14 px, la même que dans la barre latérale et la liste, pastille-lettre à défaut ; sur ordinateur et sur téléphone, issue #38, 1.11.3 ; masquée avec les icônes de la liste, `showListFavicons`), étiquettes en pastilles, corps HTML
 **assaini**, liens en accent — chaque lien du corps s'ouvre dans un **nouvel
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
 `sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
@@ -4004,7 +4004,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   signalait. Le flux reste affiché. Comptés : le texte visible, balises
   retirées, entités décodées. La moitié tolère l'extrait légitimement plus court (le flux répète
   souvent titre et chapeau). **Ni un extrait qui ne contient pas le texte du
-  flux** (troisième round, A2) : sur un billet très court (Simon Willison,
+  flux** (troisième round) : sur un billet très court (Simon Willison,
   ~160 caractères), Readability rendait la colonne du site (« This is a
   beat… », « Sponsor me »), plus longue que le flux — la moitié laissait
   passer. Mesure : la part des mots **distincts** du flux (trois lettres ou
@@ -4041,7 +4041,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   rapport se partagent 10 à 20 % de mots courants. Sur les extraits
   d'avant ce round, la garde écarte les deux billets de Simon Willison et les
   deux pages d'abonné LWN ; sur ceux d'après, seulement LWN (le nettoyage du
-  serveur retire désormais la colonne, A3) ; aucune autre des 116 pages ne
+  serveur retire désormais la colonne) ; aucune autre des 116 pages ne
   change. **La garde ne vaut que pour l'extraction
   automatique** (relecture 1.9.0, `extractShown`, `forced`) : quand le
   lecteur demande lui-même l'article complet (bouton, palette, « Réessayer »,
@@ -4072,7 +4072,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `resize`, `fit`, `quality`, `q`, `dpr`), avec le suffixe `-1200x675` de
   WordPress et la signature (`key`, `sig`) d'une taille demandée ; tout autre
   paramètre — `step`, `id`, `crop`, `format` — est l'identité de l'image
-  (RD-02). Frandroid donne au flux
+  (relecture 1.9.0). Frandroid donne au flux
   `…-1200x800.jpg?resize=1200,675&key=…` et à la page `….jpg?resize=1200&key=…` :
   comparées telles quelles, la photo s'affichait deux fois. Quand l'extraction
   porte la photo à la même adresse, l'URL ne change pas et le navigateur ne
@@ -4087,7 +4087,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `<p><span>`, `<div>`) : une date, « | », une signature n'en sont pas ; une
   photo a une taille connue d'au moins 100 px — attributs, `srcset` à
   largeurs, taille dans l'adresse —, et n'est ni un `.svg`, ni un pixel de
-  suivi, ni un avatar ou un logo par son nom : relecture, RM-03) : c'est l'image d'en-tête de
+  suivi, ni un avatar ou un logo par son nom : relecture) : c'est l'image d'en-tête de
   l'article, celle du flux n'est pas remise, même une autre photo (la
   vignette carrée 500×500 du flux d'Ars ne s'ajoute plus au-dessus de la
   photo paysage de la page) ; ou l'extrait porte **la même photo sous une
@@ -4105,7 +4105,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   (l'article chez Les Numériques, le site chez Squarespace,
   `v<horodatage>` chez Cloudinary) est commun à toutes les photos d'un
   article : le prendre pour celui de la photo faisait perdre la photo du
-  flux (relecture, RM-01). Dans le doute, elle est remise. Épinglé par
+  flux (relecture, Les Numériques). Dans le doute, elle est remise. Épinglé par
   `src/lib/articleBody.test.ts` et `ReadingPane.body.test.tsx`.
   **Un flux fait d'une image seule, face à un extrait qui ouvre sur
   l'habillage** : la BD de xkcd revient en tête, avec sa bulle (`title`). La
@@ -4119,7 +4119,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   trois fois la hauteur : 520×100) ou une **image liée vers une autre page**.
   Un flux réduit au titre avec la vignette de sa pièce jointe, un photoblog,
   une galerie, un pixel sans taille gardent REG-245 : leur image n'est pas
-  posée en double devant la photo de la page (relecture, I1). ⚠️ L'habillage
+  posée en double devant la photo de la page (relecture). ⚠️ L'habillage
   reste après la BD : un parasite, pas une perte.
 - **Pastille « x min »** : affichée dès qu'il y a un corps, sur le contenu
   **montré** ; sa valeur grandit donc quand l'extraction arrive. Elle n'était
@@ -4155,7 +4155,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `afterSanitizeAttributes`, actif le temps de cet appel seulement ; puis
   retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
   blancs de tête ; enfin chaque tableau extérieur passe dans un
-  `<div class="article-scroll-x">` (`wrapTables`, second round M-11 — voir
+  `<div class="article-scroll-x">` (`wrapTables`, second round — voir
   *Tableaux larges et code* ci-dessous). **Plus aucun motif sur le HTML
   après l'assainisseur.** Sur les attributs, la
   passe ne crée que `style`, `dir` et `loading`, par un simple `setAttribute`
@@ -4277,7 +4277,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   (`removeSwipeGhost`). Sur iPhone, un texte arabe ne se calait à droite
   qu'après le geste et la boîte surgissait à l'arrivée (REG-254).
   **Un geste né dans un bloc qui défile de côté lui revient** (second round,
-  M-11, `src/lib/horizontalScroller.ts`) : tableau enveloppé, `<pre>`, tout
+  `src/lib/horizontalScroller.ts`) : tableau enveloppé, `<pre>`, tout
   élément entre le doigt et le volet dont `overflow-x` est `auto`/`scroll` et
   qui déborde. Le balayage prenait tout geste horizontal et l'annulait
   (`preventDefault`) : au doigt, même un `<pre>` défilant ne défilait pas.
@@ -4285,7 +4285,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   droite à gauche) : arrivé au bout, le geste qui va plus loin redevient un
   balayage. Le bloc porte `overscroll-behavior-x: contain`
   (`ReadingPane.extract.test.tsx`, `horizontalScroller.test.ts`).
-- **Tableaux larges et code** (second round, M-11, `wrapTables` dans
+- **Tableaux larges et code** (second round, `wrapTables` dans
   `sanitizeHtml.ts`, `.article-scroll-x` dans `index.css`) : un tableau plus
   large que la colonne était coupé à droite, sans défilement
   (`table { width: 100% }` sans enveloppe) — à 320 px, 398 px de tableau dans
@@ -4295,7 +4295,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   pas celui d'un `<pre>`, qui défile. Dans une cellule de tableau, il ne se
   coupe pas (`white-space: nowrap`) : c'est le tableau qui défile
   (`inlineCodeWrap.test.ts`).
-  **Un mot trop long ailleurs** (1.10.0, M3 de la campagne) : `.article-content`
+  **Un mot trop long ailleurs** (1.10.0) : `.article-content`
   porte `overflow-wrap: break-word`, hérité par paragraphes, listes, liens et
   citations. Une adresse de 110 caractères sans trait d'union sortait de la
   colonne de lecture limitée (et d'un téléphone de 375 px) et le volet la
@@ -4303,7 +4303,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   paragraphe, lien et liste à 384 px, 661 px avant, dans la colonne après ;
   tableau `Option | Description` à 288 px inchangé (414 px, défile, code sur
   une ligne) ; `<pre>` inchangé (défile). Garde-fou : `inlineCodeWrap.test.ts`.
-  ⚠️ **Pas `overflow-wrap: anywhere`** (première version de M-11, relecture
+  ⚠️ **Pas `overflow-wrap: anywhere`** (première version de ce correctif, relecture
   du second round) : `anywhere` réduit la largeur min-content, et un tableau
   qui contient du code se tassait dans la colonne au lieu de défiler.
   `break-word` seul ne suffit pas non plus pour une option de ligne de
@@ -4912,7 +4912,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   elle qui dit si le résumé est déjà dans la langue cible, auquel cas
   « Traduire » répond « Déjà en {langue} » sans rien envoyer (voir « Traduire
   le résumé »), et c'est elle qui donne au panneau la langue et le sens
-  d'écriture du texte. **Elle n'est pas crue sur parole** (1.9.0, M-16) :
+  d'écriture du texte. **Elle n'est pas crue sur parole** (1.9.0) :
   `summarize.ts` la remplace par `null` (inconnue) quand l'écriture du résumé
   ne peut pas être celle de la langue annoncée (`plausibleLang` de
   `script.ts`, voir la garde sous « Traduction — serveur ») — un résumé persan
@@ -5055,7 +5055,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   quand même** : les petits modèles (Ollama) ignorent la consigne et
   traduisaient du français en français. L'appel est alors fait et payé une
   fois (sortie comprise), puis le `same` est mis en cache comme un vrai.
-  **Garde de vraisemblance** (1.9.0, M-16) : ces deux « déjà dans la cible »
+  **Garde de vraisemblance** (1.9.0) : ces deux « déjà dans la cible »
   ne sont acceptés que si **l'écriture du lot** est compatible avec la langue
   cible (`textFitsLanguage` de `script.ts`), d'après `Intl.Locale#maximize()`
   (`fr` → latin, `uk` → cyrillique, `ja` → kanji et kana, `ko` → hangul et
@@ -5081,7 +5081,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   est fausse), sauf s'ils recopient la source (écho : inexploitable). Limite
   assumée : la garde juge l'écriture, pas la langue — un texte espagnol
   annoncé français, ou du japonais tout en kanji annoncé chinois, passe.
-  **La garde est relue à la lecture du cache** (troisième round, R3-03,
+  **La garde est relue à la lecture du cache** (troisième round,
   `acceptCached` de `runWithFallback`) : un « déjà dans la cible » écrit
   avant elle — la table `ai_cache` de SQLite n'expire pas, elle n'est purgée
   qu'au-delà de 10 000 lignes — restait servi indéfiniment. Une entrée
@@ -5712,7 +5712,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     son erreur. Le bouton de la barre, démonté sous le focus, le passe au
     **titre du panneau** (son bouton replier/déplier), au lieu de le laisser
     retomber sur la page — seulement s'il l'avait et que rien d'autre ne l'a
-    pris (second round, M-17, `ReadingPane.ai.test.tsx`). Au doigt, la rangée
+    pris (second round, `ReadingPane.ai.test.tsx`). Au doigt, la rangée
     de la feuille « … » n'est pas concernée : la feuille rend le focus à son
     bouton d'ouverture. Il repart avec l'état à l'article suivant, comme le résumé. Le résumé automatique
     (`autoFor`) est indépendant : il part panneau masqué et le fait
@@ -5767,7 +5767,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     persan, l'hébreu, l'ourdou…, ou selon la sous-étiquette d'écriture ; `ltr`
     pour une autre langue connue ; `dir="auto"` sans `lang` quand elle est
     inconnue). Sur les paragraphes, pas sur la `section` : son nom accessible
-    est dans la langue de l'interface. Raison (1.9.0, M-15) : les résumés
+    est dans la langue de l'interface. Raison (1.9.0) : les résumés
     arabes ou persans s'affichaient de gauche à droite, et `dir="auto"` seul
     ne suffit pas — il suit le premier caractère fort, et un résumé persan qui
     commence par « iPhone » partait de gauche à droite. Le texte passe d'abord
@@ -5938,7 +5938,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     ordinaire, plus **ni `<style>`, ni `style`, ni `class`, ni formulaire**
     — `form`, `input`, `button`, `select`, `textarea` —, ni `<dialog>` (un
     `<dialog open>` posait une boîte opaque sur l'article) ; leur texte reste,
-    sauf celui d'un `<style>`. T2S-03, campagne 1.11.5 #14 : le corps est injecté
+    sauf celui d'un `<style>`. Campagne de la 1.11.5 : le corps est injecté
     sans enveloppe isolée, et une feuille de style rendue par le modèle
     masquait la barre latérale de l'app, une `class` Tailwind (`fixed inset-0`)
     ou un `style` posait un voile, un formulaire un faux champ de mot de passe.
@@ -6129,7 +6129,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     texte est d'une autre écriture, ou que ses mots-outils désignent
     nettement une autre langue (5 au moins, 1,5 fois plus que la suivante) ;
     un texte court ou mêlé, ou une autre langue déclarée (`ja`, `sv`…), la
-    laisse telle quelle. Le contenu RSS, l'extrait écarté au profit du flux (L-04)
+    laisse telle quelle. Le contenu RSS, l'extrait automatique écarté au profit du flux
     et le titre (celui de FreshRSS) n'en portent pas : FreshRSS ne donne
     pas la langue, et rien n'est deviné (ils héritent de `<html lang>`, la
     langue de l'interface). Ce champ ne change ni le HTML ni le texte
@@ -6481,7 +6481,7 @@ serveur de développement en 1.4.4.)*
   complet, depuis le cache. Elle n'extrait plus que là où l'article s'ouvrirait
   en article complet (`feedStore.prepareOffline.extract.test.ts`) ; un extrait
   déjà gardé, de la version courante, reste lu pour ses images. Un extrait
-  d'une version antérieure (le repli de M-03), lui, ne l'est plus pour un
+  d'une version antérieure (le repli `getOutdatedExtract`), lui, ne l'est plus pour un
   flux « Non » (relecture du second round) : l'article s'y ouvre sur le
   contenu du flux, et ces images prenaient la place des siennes dans le
   budget. Un global éteint et aucun flux sur
@@ -6507,7 +6507,7 @@ serveur de développement en 1.4.4.)*
   anti-SSRF sur la cible), qui extrait une fois pour toute l'instance et — quand
   Redis est là — partage le résultat entre appareils et entre comptes.
   **Le repli — l'extraction locale décrite ci-dessous — ne joue que quand le
-  serveur n'a pas pu essayer** (décision de la vérification 1.9.0, N-2) :
+  serveur n'a pas pu essayer** (décision de la vérification 1.9.0) :
   route absente (404 d'un serveur plus ancien, toute réponse inattendue — 500,
   corps illisible, 200 sans `content`), FriRSS injoignable ou muet (erreur
   réseau, délai du client `SERVER_EXTRACT_TIMEOUT_MS`), page que le serveur
@@ -6521,15 +6521,15 @@ serveur de développement en 1.4.4.)*
     possible, l'extraction automatique le redemandera à la prochaine
     ouverture. Le repli n'avait qu'une borne de forme, aucune de durée : sur
     une page lente sous les seuils, quand d'autres analyses remplissaient la
-    file, l'onglet gelait **14 s** (mesuré au banc, N-2) ;
+    file, l'onglet gelait **14 s** (mesuré au banc, vérification 1.9.0) ;
   - **502 portant `crashed`** (`Extractor crashed` : le worker d'analyse du
     serveur est mort sans répondre — `ExtractorCrashedError`) : traité comme
     `busy`, échec **passager**, pas retenu, « Réessayer » possible, sans
     repli. Il sortait en 502 nu (« extract worker exited »), celui d'un site
     injoignable, et l'onglet refaisait l'analyse sans borne de durée ;
-  - **422** : `tooComplex` (M-01, page piégée — `PageTooComplexError`) ou
+  - **422** : `tooComplex` (page piégée — `PageTooComplexError`) ou
     `Not extractable` (le serveur n'y a rien trouvé de lisible —
-    `NoContentError`) ; les deux sont **retenus pour la session**. Avant N-2,
+    `NoContentError`) ; les deux sont **retenus pour la session**. Avant cette décision,
     le second se repliait, et l'onglet refaisait l'analyse que le serveur
     avait peut-être payée plusieurs secondes ;
   - **504 portant `timedOut`** (relecture 1.9.0 : l'analyse du serveur a
@@ -6548,7 +6548,7 @@ serveur de développement en 1.4.4.)*
   extraction automatique (voir plus bas), aucun texte propre au refus. Les
   files de fond (réchauffage de la vue, préchargement, préparation hors
   ligne, favoris épinglés, revalidation) avalent l'échec : l'article garde le
-  contenu du flux, ou son extrait d'une version antérieure (M-03), et un
+  contenu du flux, ou son extrait d'une version antérieure (`getOutdatedExtract`), et un
   refus passager (503 `busy`, 502 `crashed`, 504 `timedOut`) est repris au
   passage suivant, rien n'ayant été mis en cache. **La préparation hors
   ligne reprend elle-même ses refus pour occupation** (503 `busy`, limites
@@ -6576,7 +6576,7 @@ serveur de développement en 1.4.4.)*
   croît comme le cube de la profondeur — l'onglet gelait, et jsdom levait
   même un `RangeError` à 2000 niveaux. ⚠️ Borne de **forme**, pas de durée :
   une page large ET profonde sous les seuils coûte encore son analyse à
-  l'onglet — c'est pourquoi les refus du serveur ne se replient plus (N-2).
+  l'onglet — c'est pourquoi les refus du serveur ne se replient plus (vérification 1.9.0).
   ⚠️ **Les URLs relatives du repli sont rendues absolues À LA MAIN**
   (`src/utils/absolutizeUrls.ts`, 1.5.0), avant Readability, contre l'URL de
   l'article — ou contre le `<base>` que la page distante porte elle-même.
@@ -6688,16 +6688,16 @@ serveur de développement en 1.4.4.)*
   2 800. Doublé par la garde du volet (« Ce que le volet montre » : un extrait
   qui n'a pas la moitié du texte du flux, ou qui n'en contient presque aucun
   mot, n'est pas montré).
-  ⚠️ **Le revers du seuil : un billet très court** (troisième round, A2).
+  ⚠️ **Le revers du seuil : un billet très court** (troisième round).
   Quand AUCUNE passe n'atteint 500 caractères, Readability rend la plus
   longue, celle qui écarte le moins — l'habillage du site plutôt que le
   billet. Simon Willison : sa colonne `div#secondary` (« This is a beat… »,
   « Monthly briefing ») remplaçait un billet de 160 caractères, que la 1.8.0
   rendait. Revenir à 50 a été mesuré (2026-11-06, 126 pages) : seules trois
-  pages de ce blog changeaient, mais le test L-04 (une page sans conteneur
+  pages de ce blog changeaient, mais le test de l'avis du CERT-FR à la nouvelle mise en page (une page sans conteneur
   principal, le corps dans un bloc « improbable ») retombait sur la courte
   section — le seuil reste à 500. Couvert par le nettoyage (la colonne
-  `#secondary` et le bandeau `sponsored` sortent avant toute passe, A3 ;
+  `#secondary` et le bandeau `sponsored` sortent avant toute passe, troisième round ;
   test « rend le texte d'un billet très court, pas la colonne voisine
   (structure Simon Willison) », serveur et repli, sur
   `src/test/shortPostStructureFixture.html`) et, pour les habillages que le
@@ -6709,7 +6709,7 @@ serveur de développement en 1.4.4.)*
   résultat — **ajouté**, jamais substitué (REG-221 : une page d'accueil
   courte rendait son introduction et perdait ses paliers, que la 1.8.0
   rendait).
-- **Seconde passe sur le conteneur principal de la page** (1.9.0, A-1,
+- **Seconde passe sur le conteneur principal de la page** (1.9.0,
   `server/extract.ts`, copiée dans le repli de `extractContent.ts` ; tests :
   `server/test/extract.test.ts` et `extractContent.test.ts` › « conteneur
   principal », sur une page synthétique `src/test/advisoryPageFixture.ts`).
@@ -6724,7 +6724,7 @@ serveur de développement en 1.4.4.)*
   passe est faite sur **ce conteneur seul**, avec une tolérance de liens
   relevée (`linkDensityModifier` 0,5 — option de Readability 0.6.0 absente de
   ses types). Retenue seulement si elle rend **au moins 1,5 fois plus de
-  texte** que la première (`MAIN_CONTAINER_MIN_GAIN`, N-1 de la vérification
+  texte** que la première (`MAIN_CONTAINER_MIN_GAIN`, vérification
   1.9.0) ; seul le corps est repris, le titre, l'auteur et le chapeau restent
   ceux de la passe normale.
   ⚠️ **La part de moitié ne prouve pas qu'il manque quelque chose.** Sur
@@ -6750,7 +6750,7 @@ serveur de développement en 1.4.4.)*
   Elle ne ramasse rien hors du conteneur, mais ⚠️ **le conteneur n'est pas que
   l'article** : le `<main>` de The Verge porte aussi le rail (lettre
   d'information et ses mentions légales), un conteneur de blog le fil
-  d'Ariane et les commentaires. Jusqu'au correctif M-04 ci-dessous, la seconde
+  d'Ariane et les commentaires. Jusqu'au retrait des blocs étrangers ci-dessous, la seconde
   passe, tolérante aux liens, ramassait ces blocs (mentions légales en fin
   d'article, bloc « Related » au milieu du texte).
   Relevé sur trois avis réels : AVI-1449 545 → 2 460 caractères, AVI-1354
@@ -6760,7 +6760,7 @@ serveur de développement en 1.4.4.)*
   d'articles*, dans le même tour de file.
   ⚠️ **Changer l'une ou l'autre passe, c'est monter `EXTRACT_VERSION`** (voir
   ci-dessous), sinon les extraits déjà gardés restent servis.
-- **Une liste n'est pas un article** (quatrième round, A4-02 — `onlyAList`,
+- **Une liste n'est pas un article** (quatrième round, gros avis du CERT-FR — `onlyAList`,
   `aroundTheList`, `server/extract.ts`, copiées dans le repli de
   `extractContent.ts` ; tests : « garde tout un gros avis, pas sa seule liste
   de références (structure CERT-FR) », sur `advisoryPageHtml(200)`). Un gros
@@ -6782,7 +6782,7 @@ serveur de développement en 1.4.4.)*
   `String.replace` lisait `$'`, `` $` ``, `$&` et `$$` d'une liste (un
   tutoriel de shell ou d'expressions régulières) comme des motifs, et le
   texte mesuré par la seconde passe s'en trouvait faussé (relecture des
-  correctifs, RX-05 ; `aroundTheList` est exportée pour son test). Mesuré
+  correctifs ; `aroundTheList` est exportée pour son test). Mesuré
   (2026-11-06) sur 275 pages : seuls les deux gros avis changent (SUSE
   100 641 → 106 967 caractères, IBM 49 043 → 53 155), avec les huit
   intertitres des petits avis ; aucune autre page ne bouge. Sans la règle du
@@ -6806,7 +6806,7 @@ serveur de développement en 1.4.4.)*
   adresse (`/cdn-cgi/l/email-protection#…`, une page du site qui la
   décode). Une adresse ordinaire, ou « [email protected] » écrit par
   l'auteur, ne change pas.
-- **Blocs étrangers retirés avant toute passe** (1.9.0, M-04 — `stripBoilerplate`,
+- **Blocs étrangers retirés avant toute passe** (1.9.0 — `stripBoilerplate`,
   `server/extract.ts`, copiée dans le repli de `extractContent.ts` ; tests :
   `server/test/extract.test.ts` › « blocs étrangers (M-04) » et
   « stripBoilerplate », `extractContent.test.ts` › « repli local : blocs
@@ -6843,7 +6843,7 @@ serveur de développement en 1.4.4.)*
   `div.share-of-voice-analysis` sortaient de l'article alors que Readability
   les gardait, relecture 1.9.0 ; boutons de partage et encarts d'abonnement
   sont courts) ; un court bloc qui commence par
-  « Powered by ». **Troisième round (A3)**, mêmes gardes : la règle des blocs
+  « Powered by ». **Troisième round**, mêmes gardes : la règle des blocs
   courts couvre aussi les publicités (`ad`, `ads`, `advert`,
   `advertisement`, `sponsor`, `sponsored` — le « REG AD » de The Register, un
   bandeau `#sponsored-banner`), les mentions d'affiliation et avertissements
@@ -6913,7 +6913,7 @@ serveur de développement en 1.4.4.)*
   22 956 caractères) ; les
   phrases que l'outil y compte « perdues » sont les lignes trouées de la
   base, toutes retrouvées complètes.
-  ⚠️ **Coût de cette garde** (quatrième round, B-02) : chaque bloc
+  ⚠️ **Coût de cette garde** (quatrième round) : chaque bloc
   `newsletter` à champ de saisie relisait tout le texte de son billet —
   4 000 formulaires au pied d'un billet de 1 Mo coûtaient 11,4 s, 3,4 s dans
   le repli (jsdom). Le texte d'un billet est désormais mesuré une fois par
@@ -6937,7 +6937,7 @@ serveur de développement en 1.4.4.)*
   les articles du jour : un test direct du nettoyage le couvre. Le
   resserrement de `share`/`newsletter` ne change aucune de ces pages
   (comparaison avant/après, 2026-11-06).
-  **A3, mesuré (2026-11-06) sur 126 pages** — les corpus des trois rounds et
+  **Ces règles, mesurées (2026-11-06) sur 126 pages** — les corpus des trois rounds et
   31 pages fraîches des sites cités : 39 pages changent, chacune par le
   retrait des blocs visés (« REG AD » sur cinq articles de The Register, la
   carte d'installation de Numerama et ses deux icônes sur dix-huit pages, la
@@ -6948,7 +6948,7 @@ serveur de développement en 1.4.4.)*
   bord : un article d'Ars Technica coupé en deux blocs par une publicité
   était rendu entier par la seconde passe, mais avec la notice de l'auteur et
   « 48 Comments » en plus — corrigé par la réunion du corps réparti en blocs
-  (ci-dessous). **Quatrième round (A4-03)**, trois règles de plus, mêmes
+  (ci-dessous). **Quatrième round**, trois règles de plus, mêmes
   gardes. Un bloc dont la classe ou l'id porte le mot `consent` est un
   voile de consentement, retiré quelle que soit sa longueur — le voile
   « Ce contenu est bloqué car vous n'avez pas accepté les cookies… » posé
@@ -6958,8 +6958,8 @@ serveur de développement en 1.4.4.)*
   (`<article>`, `<main>`, `[role=main]`), ou s'il porte une citation ou un
   média (`blockquote`, `img`, `picture`, `video`, `audio`, `iframe`,
   `figure`) : un gestionnaire qui enveloppe l'intégration ET son voile
-  emportait la citation du message (relecture des correctifs, RX-03).
-  ⚠️ **Le voile sort APRÈS Readability, pas avant** (V2-02, vu en direct).
+  emportait la citation du message (relecture des correctifs).
+  ⚠️ **Le voile sort APRÈS Readability, pas avant** (vu en direct : Numerama perdait ses tweets intégrés).
   Retiré avant toute passe comme les autres blocs, il emportait les messages
   intégrés : son long texte presque sans lien était ce qui gardait le
   conteneur du message (`div.embed-container`, son parent commun avec la
@@ -6974,7 +6974,7 @@ serveur de développement en 1.4.4.)*
   `withoutVeils` le retire du résultat final et recalcule sa longueur. Son
   texte compte donc encore dans les mesures faites avant Readability (moitié
   du billet, conteneur principal). ⚠️ **Son texte nu est enveloppé d'un
-  `<span>` marqué** (RW-01, relecture) : Readability range le texte posé à
+  `<span>` marqué** (relecture) : Readability range le texte posé à
   même un `<div>` dans un `<p>` neuf, qui ne porte pas la marque, puis
   remplace le `<div>` par ce `<p>` — un voile sans `<p>` (« Ce contenu est
   bloqué… <a>En savoir plus</a> <button>Accepter</button> ») restait entier
@@ -6982,7 +6982,7 @@ serveur de développement en 1.4.4.)*
   dans `script`, `style`, `textarea`, `title`, `noscript`, `template`, `svg`
   ni `math`, où un `<span>` n'a pas sa place. **La marque est à FriRSS** :
   `stripBoilerplate` efface d'abord un `data-frirss-veil` écrit par la page
-  elle-même, qui faisait retirer son texte (RW-02). Mesuré (2026-11-07) : l'article de
+  elle-même, qui faisait retirer son texte (relecture). Mesuré (2026-11-07) : l'article de
   l'ocarina retrouve ses 2 citations et 6 liens de tweets, sans voile ; sur
   les 275 pages du corpus, 9 pages de Numerama changent, sans un caractère de
   texte de plus ni de moins — leur `<div>` racine passe en minuscules, et une
@@ -7002,7 +7002,7 @@ serveur de développement en 1.4.4.)*
   pesait plus que lui). Seuls les ancêtres d'un lien payant sont examinés,
   et leurs textes et liens sont comptés de bas en haut en une seule passe :
   relire le sous-arbre à chaque ancêtre coûtait la profondeur fois la taille
-  (RX-04 : 240 niveaux sur 55 000 éléments, 1,5 s au lieu de 0,5). Une
+  (relecture des correctifs : 240 niveaux sur 55 000 éléments, 1,5 s au lieu de 0,5). Une
   image seule dans son bloc, en lien payant, sort avec lui : c'est la forme
   d'une bannière. Et le bouton « retour en haut » : un lien vers la page
   même (`href` en `#…`) dont une classe ou l'id est, **en entier**, un nom
@@ -7013,11 +7013,11 @@ serveur de développement en 1.4.4.)*
   d'article. Jamais un morceau découpé : les utilitaires Tailwind `top-px`,
   `-top-1`, `md:top-0` sont sur des liens d'article — un intertitre
   enveloppé dans son ancre, un appel de note, un lien de sommaire —, que la
-  première version, qui découpait la classe, retirait (RX-02). Mesuré
+  première version, qui découpait la classe, retirait (relecture des correctifs). Mesuré
   (2026-11-06) sur 275 pages : 14 changent, chacune par le retrait du seul
   bloc visé (9 pages de Numerama perdent un ou deux voiles, 3 de
   BleepingComputer l'encart, 2 de tech-wd le bouton) ; aucune phrase
-  d'article n'est perdue. Les resserrements RX-02 à RX-04 ne changent
+  d'article n'est perdue. Les resserrements de la relecture des correctifs ne changent
   aucune de ces 275 pages (2026-11-07, sortie identique champ par champ).
   **Restent** (pas de signal sûr dans le balisage) : « Follow topics and
   authors », la signature, la date, « Photo: » et la notice de l'auteur de
@@ -7060,7 +7060,7 @@ serveur de développement en 1.4.4.)*
   par un emplacement publicitaire : des **cousins**. Readability choisit le
   mieux noté et ne lui adjoint que ses **frères** : depuis la 1.8.0, il ne
   gardait qu'un bloc — le chapeau perdu, parfois les deux tiers du texte.
-  Quand la seconde passe (A-1) rattrapait le corps, elle ramassait aussi ce
+  Quand la seconde passe sur le conteneur principal rattrapait le corps, elle ramassait aussi ce
   que porte la grille du dernier bloc : la notice et le portrait de l'auteur,
   « 48 Comments ». Règle : les blocs de **même classe exacte**, au nom que
   Readability juge favorable (ses propres expressions `positive`/`negative` :
@@ -7073,7 +7073,7 @@ serveur de développement en 1.4.4.)*
   laisse en paix les entrées d'un direct (heure et titre entre elles) et les
   cartes d'une liste. Des blocs déjà frères (The Verge) sont laissés à
   Readability, qui les réunit lui-même.
-  ⚠️ **Tout ou rien** (vérification du troisième round, R3V-01) : la première
+  ⚠️ **Tout ou rien** (vérification du troisième round, Clubic) : la première
   version réunissait chaque suite de blocs que rien ne séparait. Clubic coupe
   son corps en `div.slate-content` cousins, avec des images légendées et des
   intertitres (seuls dans leur bloc, sans paragraphe) entre certains : le
@@ -7093,7 +7093,7 @@ serveur de développement en 1.4.4.)*
   la réunion laisse justement l'article l'emporter sur elles (le même billet
   de Docker : 19 028 caractères d'article au lieu de 1 038 de liens).
   ⚠️ **Les intercalaires du corps ne le coupent pas** (quatrième round,
-  A4-01 — `partOfBody`, `pourGap`). « Tout ou rien » refusait toute
+  Clubic — `partOfBody`, `pourGap`). « Tout ou rien » refusait toute
   réunion dès qu'un intertitre seul dans son bloc (sans paragraphe, donc hors
   du groupe), une image légendée ou un message intégré séparait deux blocs :
   le cas ordinaire de Clubic, où Readability ne gardait alors que le dernier
@@ -7121,7 +7121,7 @@ serveur de développement en 1.4.4.)*
   (une ligne de mots-clés de Clubic, « Xiaomi Honor Smartphone Actus
   Comparer », n'est plus reprise).
   ⚠️ **Un bloc invisible pour Readability n'est pas un corps** (quatrième
-  round, B-01 — `hiddenForReadability`) : Readability écarte, avec tout ce
+  round — `hiddenForReadability`) : Readability écarte, avec tout ce
   qu'ils contiennent, les `noscript`, les éléments `[hidden]`,
   `aria-hidden="true"` (sauf `fallback-image`, son exception), en
   `display:none` ou `visibility:hidden` (style en ligne), et les dialogues
@@ -7302,8 +7302,7 @@ serveur de développement en 1.4.4.)*
      `div.image-content` entre deux `div.slate-content` : 5 photos sur 7 et
      4 légendes sur 8 revenaient. Une bannière liée vers un partenaire ou
      une carte « à lire aussi » ISOLÉE ne revient pas, ni ce qui suit la fin
-     du corps (rien de la suite après). Limites connues (relecture RV-01,
-     RV-02) : une bannière collée à une photo du dossier dans la même suite
+     du corps (rien de la suite après). Limites connues (relecture) : une bannière collée à une photo du dossier dans la même suite
      revient avec elle (pub laissée, acceptée) ; l'image seule d'une carte
      « à lire aussi » éclatée (`<picture>` non liée + `<figcaption>` en
      lien, sans `<figure>`) aussi — gabarit non vu sur une page réelle.
@@ -7347,7 +7346,7 @@ serveur de développement en 1.4.4.)*
      commentaires ; des intertitres sans classe ne disent rien — ce qui suit
      le corps sous un `<h2>` nu reste dehors, comme avant ;
   5. **résultat court** — sous le seuil de 500 (Readability a rendu « la plus
-     longue » faute de mieux, L-04), tout ce qui le suit dans le conteneur
+     longue » faute de mieux, seuil de la 1.9.0), tout ce qui le suit dans le conteneur
      (REG-221 : les paliers d'une page courte). Revers assumé : sur un tel
      résultat, ce qui suit revient même parasite.
   **Les bornes du corps lu** (premier et dernier bloc lu) sont les blocs du
@@ -7548,16 +7547,16 @@ serveur de développement en 1.4.4.)*
     entier (crédit en plus) sort, qu'il soit avant ou après la légende ;
   - **jamais** dans le corps, ni un intertitre (`h1`–`h6`), une citation, un
     bloc qui est, contient ou se trouve dans une liste, un tableau ou du code
-    (RD-04 : un avis du CERT-FR enveloppé dans un `<div>`, des onglets de
+    (relecture : un avis du CERT-FR enveloppé dans un `<div>`, des onglets de
     code), ni un bloc qui porte un média ;
   - **images**, où qu'elles soient — une image suivie, sans rien de lisible
     entre elles, d'une image **identique** sort, avec ce qui ne l'enveloppait
     qu'elle : même photo à la taille près (`imageIdentity`), même `srcset`,
-    même adresse paresseuse (`data-lazy-src`, `data-src` : RD-03, deux photos
-    peuvent partager un repli), même texte de remplacement (RD-02 :
+    même adresse paresseuse (`data-lazy-src`, `data-src` : relecture, deux photos
+    peuvent partager un repli), même texte de remplacement (relecture :
     `alt=""` face à un `alt` n'est pas une copie). N copies en laissent une.
   ⚠️ **Coût** : une seule passe sur l'arbre, chaque retrait remonte au plus la
-  profondeur (RD-07 : relire les enfants du parent à chaque retrait coûtait
+  profondeur (relecture : relire les enfants du parent à chaque retrait coûtait
   4,5 s pour 20 000 images ; test par comptage du travail).
   Mesuré (2026-11-07, 490 pages) : 12 pages changent, toutes de The Verge et
   d'Ars — 12 textes (chapeaux d'en-tête, légendes de visionneuse) et 25
@@ -7567,8 +7566,8 @@ serveur de développement en 1.4.4.)*
   Verge garde ses images en double : leurs deux exemplaires n'ont pas le même
   `srcset` (deux recadrages), et un doublon vaut mieux qu'une perte. Ars
   doublait déjà en 1.8.0 la légende des figures qu'elle gardait.
-- **Images paresseuses résolues avant toute passe** (1.9.0, troisième round,
-  A1 — `resolveLazyImages`, `server/extract.ts`, copiée dans le repli de
+- **Images paresseuses résolues avant toute passe** (1.9.0, troisième round —
+  `resolveLazyImages`, `server/extract.ts`, copiée dans le repli de
   `extractContent.ts` ; tests : `server/test/extract.test.ts` › « images
   paresseuses (A1) » et « resolveLazyImages », `extractContent.test.ts` ›
   « repli local : images paresseuses (A1) », sur
@@ -7610,7 +7609,7 @@ serveur de développement en 1.4.4.)*
   - une `<picture>` **sans `<img>`** prend l'image de son `<noscript>` enfant
     (Clubic : `<picture data-lazy>`, un cercle de chargement ; les photos d'un
     dossier ne laissaient que leurs légendes, REG-240), sauf si une image
-    voisine montre déjà la même photo, `data-*` compris (relecture, RM-05) ;
+    voisine montre déjà la même photo, `data-*` compris (relecture) ;
   - un **aperçu flou** (`src` en `width-200`, la photo dans `data-srcset`,
     blog de Google) prend le `srcset`, `data-sizes`, et pour `src` sa plus
     grande variante jusqu'à 1 600 px (au-delà, la plus petite) ; un
@@ -7620,7 +7619,7 @@ serveur de développement en 1.4.4.)*
     une vidéo **chargée au clic** (WP Rocket : `div.rll-youtube-player`, le
     lecteur dans un `<noscript>` voisin — Journal du Geek) l'iframe de son
     `<noscript>`, quand rien à côté n'en montre une — relevé une fois par
-    parent (relecture, RM-02 : 15 000 `<noscript>` dépassaient le délai du
+    parent (relecture : 15 000 `<noscript>` dépassaient le délai du
     worker) — seulement une vidéo (`VIDEO_FRAME`) ; une publicité reste sans
     adresse (REG-241) ;
   - un **élément personnalisé** (balise à tiret) qui porte un fichier vidéo
@@ -7631,7 +7630,7 @@ serveur de développement en 1.4.4.)*
     `author-title` une ligne « — Nom, Fonction »), **posée en texte, jamais
     en HTML** (REG-242) ; ni sur un élément dont un ancêtre à tiret porte la
     même valeur (éléments imbriqués qui se la passent), ni une citation que
-    l'élément montre déjà dans son texte (relecture, RM-04). Les neuf vidéos et huit citations de clients d'un
+    l'élément montre déjà dans son texte (relecture). Les neuf vidéos et huit citations de clients d'un
     billet de Gemini Omni étaient perdues. Un `<lite-youtube videoid="…">`
     (Simon Willison) reçoit l'`<iframe>` YouTube de sa vidéo (onze
     caractères, sinon rien), que le volet montre en façade ; un lecteur déjà
@@ -7645,20 +7644,19 @@ serveur de développement en 1.4.4.)*
     deux lecteurs imbriqués qui se passent le même identifiant n'en font
     qu'une vidéo. ⚠️ L'en-tête d'un panneau de
     carrousel (`accordion-header`, la légende d'une vidéo du carrousel) reste
-    dans son attribut : non rendu. ⚠️ Limites connues (relecture, RM-08 et
-    RM-09, laissées en idées) : une question de FAQ dont la réponse n'est
+    dans son attribut : non rendu. ⚠️ Limites connues (relecture, laissées en idées) : une question de FAQ dont la réponse n'est
     pas remise (une réponse courte, sous 25 caractères, ou faite de liens,
     après le corps dans un autre gabarit) ne revient pas, sa réponse non
     plus ; une image dans un lien vers une autre page qui porte un attribut
     `data-zoom-*` passe pour une image agrandie et revient (habillage, Mineur).
   Mesuré (2026-11-07, 490 pages et les cinq pages du contrôle en direct,
   mesure absolue des médias de `scripts/corpus/README.md`, remesurée à la
-  tête `e0517d8` après le resserrement du compteur RM-06) : sur 401 pages
+  tête `e0517d8` après le resserrement du compteur des médias en relecture) : sur 401 pages
   mesurées (1 945 images, 51 vidéos, 40 vidéos intégrées, 107 citations,
   71 questions, 81 tableaux dans l'article), les médias manquants passent de
   **937 sur 281 pages en 1.8.0** à **256 sur 113** (image 248, audio 1,
   vidéo intégrée 1, tweet 1, citations 3, tableaux 2) ; avec le compteur
-  d'avant RM-06 : 316 sur 118 (`a90032f`) → 160 sur 75
+  d'avant ce resserrement : 316 sur 118 (`a90032f`) → 160 sur 75
   (vidéos 9 → 0, vidéos intégrées 20 → 1, citations 11 → 3, questions 3 → 0,
   images 269 → 152), sans régression ; texte : aucune page en échec contre
   `a90032f` ni contre la 1.8.0, aucun doublon nouveau, oracle du flux
@@ -7682,7 +7680,7 @@ serveur de développement en 1.4.4.)*
   par `frt corpus [refresh]` contre la dernière release et le commit
   précédent. Méthode : `scripts/corpus/README.md` ; règle : `docs/TESTING.md`
   › « Corriger sans en casser d'autres ».
-- **Version de l'extraction** (1.9.0, A-2 — `server/extractVersion.ts` et
+- **Version de l'extraction** (1.9.0 — `server/extractVersion.ts` et
   `src/lib/extractVersion.ts`, même valeur vérifiée par
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
   l'extraction pour une même page. **20** depuis la 1.12.0 (paragraphe
@@ -7709,26 +7707,26 @@ serveur de développement en 1.4.4.)*
   devient son texte (un exemple perdu et des identifiants troués sur le blog
   de Node.js) ; 9 avait accompagné la relecture des
   correctifs du quatrième round : document complété comme le ferait le
-  navigateur (RX-01), règles du voile, du bouton « retour en haut » et de
-  l'encart payant resserrées (RX-02 à RX-04), voile de consentement retiré
-  après Readability (V2-02 : les extraits v8 de Numerama avaient perdu leurs
+  navigateur, règles du voile, du bouton « retour en haut » et de
+  l'encart payant resserrées, voile de consentement retiré
+  après Readability (vu en direct : les extraits v8 de Numerama avaient perdu leurs
   tweets intégrés) — l'instance de développement, qui servait des extraits
   v8, les refait ; 8 avait accompagné le quatrième round, rien
   n'ayant été déployé entre ses correctifs : blocs invisibles pour
-  Readability écartés de la réunion du corps réparti (B-01 : extraits v7
-  vides ou doublés), intercalaires du corps réunis avec lui (A4-01 : Clubic
+  Readability écartés de la réunion du corps réparti (extraits v7
+  vides ou doublés), intercalaires du corps réunis avec lui (Clubic
   réduit à son dernier bloc), liste de références remise dans son avis
-  (A4-02 : gros avis du CERT-FR), voile de consentement, encart payant et
-  bouton « retour en haut » retirés (A4-03) ; 7 avait accompagné la réunion
-  « tout ou rien » du corps réparti, cellules de tableau comprises (R3V-01 :
-  extraits v6 de Clubic réduits à un morceau du milieu) ; 6 avait accompagné
+  (gros avis du CERT-FR), voile de consentement, encart payant et
+  bouton « retour en haut » retirés ; 7 avait accompagné la réunion
+  « tout ou rien » du corps réparti, cellules de tableau comprises
+  (extraits v6 de Clubic réduits à un morceau du milieu) ; 6 avait accompagné
   la réunion du corps réparti en blocs (Ars Technica), les termes de
   taxonomie ignorés et les seuls boutons d'agrandissement déballés (suite du
   troisième round : extraits v5 sans chapeau, avec notice d'auteur ou
   icônes) ; 5
-  avait accompagné les images paresseuses (A1) et les nouvelles familles de
-  blocs étrangers (A3), 4 le gain minimal de la seconde passe (N-1 : encart
-  produit, ligne promotionnelle), 3 le retrait des blocs étrangers (M-04). Les extraits gardés avant le seuil à 500 et
+  avait accompagné les images paresseuses et les nouvelles familles de
+  blocs étrangers, 4 le gain minimal de la seconde passe (encart
+  produit, ligne promotionnelle), 3 le retrait des blocs étrangers. Les extraits gardés avant le seuil à 500 et
   la seconde passe (l'avis tronqué) restaient servis : 24 h par Redis, 30 jours
   dans le navigateur, **sans limite** pour un article épinglé.
   - **Serveur** : la version entre dans la clé Redis (`extractKey`), une
@@ -7744,7 +7742,7 @@ serveur de développement en 1.4.4.)*
     (`src/lib/extractCache.test.ts`). Pas de purge : elle aurait vidé d'un
     coup la lecture hors ligne des Favoris et d'À lire plus tard.
   - **Réextraction en échec, en ligne : l'ancien extrait est servi** (second
-    round 1.9.0, M-03, `getOutdatedExtract`). Toute version autre que la
+    round 1.9.0, `getOutdatedExtract`). Toute version autre que la
     courante, quel qu'en soit le numéro. Sans ce repli, un favori épinglé
     dont la page ne s'extrait plus s'ouvrait complet hors ligne mais, en
     ligne, sur l'erreur et le contenu du flux. Le volet le montre sans
@@ -7760,7 +7758,7 @@ serveur de développement en 1.4.4.)*
   - Conséquence assumée : à la première ouverture après une montée de
     version, chaque article déjà extrait est réextrait (le réchauffage des
     épinglés au démarrage le fait aussi), sous la cadence partagée.
-- **Une extraction impossible n'est pas redemandée sans fin** (1.9.0, L-03,
+- **Une extraction impossible n'est pas redemandée sans fin** (1.9.0,
   `src/lib/extractFailures.ts`, `extractContent.test.ts` › « mémoire des
   échecs ») : sur une chaîne YouTube, une ouverture coûtait 27 `/api/extract`
   en 422 en 25 s, chacun suivi d'un repli `/api/proxy` — ~10 Mo. Trois
@@ -7777,13 +7775,13 @@ serveur de développement en 1.4.4.)*
     `extractYouTubeId` trouve une adresse YouTube n'importe où dans la chaîne,
     et une redirection `…?to=https://www.youtube.com/watch?v=…` ou un chemin
     contenant `youtu.be/…` passaient pour des vidéos, refusées même au
-    réessai (D-02, 1.9.0). Une page YouTube sans vidéo (chaîne, redirection
+    réessai (1.9.0). Une page YouTube sans vidéo (chaîne, redirection
     `youtube.com/redirect?q=…`) et une adresse illisible restent
     extractibles. La même fonction décide la façade de tête, le retrait des
     vignettes et le badge vidéo de la carte (voir « Vidéos YouTube
     intégrées ») ;
   - **un échec qui tient à la PAGE est retenu pour la session** (pas une page,
-    trop grosse, trop complexe — le 422 `tooComplex` du serveur, M-01, ou le refus du repli lui-même —, rien de lisible (le 422 `Not extractable` du serveur, ou le repli), refus **4xx** du site ou du repli hors 408
+    trop grosse, trop complexe — le 422 `tooComplex` du serveur, ou le refus du repli lui-même —, rien de lisible (le 422 `Not extractable` du serveur, ou le repli), refus **4xx** du site ou du repli hors 408
     et 429 — `isPageRefusal`) : les extractions automatiques et les files de
     fond ne la redemandent plus (`worthAutoExtracting`). Une cadence dépassée,
     un délai (dont celui de l'analyse du serveur, `timedOut`), une file
@@ -7799,7 +7797,7 @@ serveur de développement en 1.4.4.)*
   - **deux demandes simultanées de la même page partagent une requête**
     (réchauffage de la vue, préchargement, ouverture partaient chacun la leur).
 - **L'échec d'une extraction AUTOMATIQUE se dit discrètement** (1.9.0, idée
-  T2-2, `ReadingPane.extract.test.tsx`) : plus de bandeau rouge en tête de
+  de campagne, `ReadingPane.extract.test.tsx`) : plus de bandeau rouge en tête de
   l'article, mais une ligne sous l'article, à la couleur des métadonnées —
   « Article complet indisponible : voici le contenu du flux. » — suivie de
   « Réessayer » (`readingPane.extractUnavailable`, `readingPane.retry`).
@@ -7809,7 +7807,7 @@ serveur de développement en 1.4.4.)*
   (`role="alert"`, texte `readingPane.extractError`) et toujours suivi de
   « Réessayer » — il partait en bandeau rouge tout en haut, loin du clic
   (relecture 1.9.0). **La ligne revenue est ramenée à l'écran** (second
-  round, M-06) : démontée pendant la tentative, elle reprenait la place que
+  round) : démontée pendant la tentative, elle reprenait la place que
   la hauteur du contenu lui donnait — au téléphone, souvent dans les 52 px
   couverts par la barre du bas, et seul un lecteur d'écran annonçait l'échec.
   Le volet défile au plus juste (`revealScrollTop`) pour que son bas tombe au
@@ -7818,7 +7816,7 @@ serveur de développement en 1.4.4.)*
   format. Une extraction demandée par le lecteur garde le bandeau rouge
   (`readingPane.extractError`) : il l'a demandée, l'échec doit se voir. Le
   bandeau est **annoncé** (`role="alert"`, icône `aria-hidden`) et finit par
-  « Réessayer » (1.9.0, R3T1-4 : sans rôle, rien n'était dit au lecteur
+  « Réessayer » (1.9.0 : sans rôle, rien n'était dit au lecteur
   d'écran, et il fallait retrouver « Article complet » dans la barre).
   Même geste que la ligne discrète : le focus passe au volet, et l'échec de
   la nouvelle tentative revient dans le bandeau, annoncé de nouveau.
@@ -7829,7 +7827,7 @@ serveur de développement en 1.4.4.)*
   ⚠️ Jusqu'en 1.8.0, le volet relisait le drapeau du flux directement — un
   oubli de la migration 1.6.0 : avec le seul réglage global, l'avis suivait
   chaque extraction automatique, et un flux sans contenu n'avait pas de
-  squelette en attendant l'extrait (L-06, `ReadingPane.extract.test.tsx`). Le
+  squelette en attendant l'extrait (`ReadingPane.extract.test.tsx`). Le
   squelette, lui, tombe dès que l'extraction automatique a échoué.
 - **Ce que coûte un repli** : sur un 502 sans `upstreamStatus` ni `crashed`, ou un 504
   sans `timedOut`, le site d'origine est sollicité **deux fois** — une fois
@@ -7837,7 +7835,7 @@ serveur de développement en 1.4.4.)*
   de cadence partagé. (Sur le 503 `Target host unresolved`, le serveur n'a
   joint personne : le repli est la seule requête.) Un 422 et un 503 `busy`,
   qui coûtaient eux aussi deux récupérations de la page, ne se replient plus
-  depuis N-2. Le « une requête au
+  depuis la vérification 1.9.0. Le « une requête au
   lieu de dix » du README décrit le chemin nominal ; le repli, lui, double le
   trafic vers l'origine pour cet article-là.
 - **Piège — le HTML rendu par la route est BRUT.** Le serveur n'assainit rien
@@ -7934,7 +7932,7 @@ Vignette cliquable (façade) au lieu d'un `<iframe>` chargé d'emblée.
   de tête sûre sans assainissement » le vérifie sur des adresses hostiles
   (1.9.0, troisième round).
 - **L'adresse d'un article est une vidéo seulement sur un hôte YouTube**
-  (`articleVideoRef`, 1.9.0, RO-01) : façade de tête du volet, retrait des
+  (`articleVideoRef`, 1.9.0) : façade de tête du volet, retrait des
   vignettes (`buildArticleBody`), badge ▶ de la carte (`ArticleCard`) et
   refus de l'extraction (`isExtractableUrl`) passent tous par elle. Ils
   appelaient `extractYouTubeId`, qui trouve une adresse YouTube n'importe où
@@ -7948,7 +7946,7 @@ Vignette cliquable (façade) au lieu d'un `<iframe>` chargé d'emblée.
   retraitait le lien « Ouvrir sur YouTube » que la première venait de poser
   dans sa façade : une vidéo intégrée en iframe s'affichait en **deux lecteurs
   imbriqués**.
-- **Ce qui devient une façade** (1.9.0, A4-06) : toute iframe YouTube, et un
+- **Ce qui devient une façade** (1.9.0) : toute iframe YouTube, et un
   lien vers YouTube **seul dans son bloc** dont le texte est vide, une image
   ou l'adresse elle-même — l'hôte du lien décide (`isYouTubeHost`), pas une
   adresse YouTube cachée dans une redirection. « Seul » se lit sur ses deux
@@ -7962,7 +7960,7 @@ Vignette cliquable (façade) au lieu d'un `<iframe>` chargé d'emblée.
   n'acceptait qu'une ouvrante avant, une fermante après et une poignée de
   blocs : une vraie vidéo, vignette liée, perdait sa façade entre `</p>` et
   `<p>`, après `</figure>`, devant une `<figcaption>`, dans une `<section>`,
-  une cellule ou un `<span>`, ou devant un `<hr>` (RO-02, 1.9.0). **Tout
+  une cellule ou un `<span>`, ou devant un `<hr>` (1.9.0). **Tout
   autre lien reste un lien, avec ses mots.** Jusqu'en 1.8.0, chaque lien vers YouTube devenait une façade :
   « — Nilay Patel, The Vergecast » se lisait « — Ouvrir sur YouTube, The
   Vergecast », en article complet comme en contenu RSS, et deux liens voisins
@@ -8294,7 +8292,7 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   croix de la barre latérale) ramène à l'accueil, au même filtre. La liste
   restait sur l'ancienne, qui paraissait vide. Ceci vaut pour un renommage
   fait ici : un renommage fait sur un autre appareil arrive au retour sur
-  l'onglet (M-13, voir « Ce qui tient les articles à jour »), dans la barre
+  l'onglet (voir « Ce qui tient les articles à jour »), dans la barre
   latérale et les menus, mais la vue ouverte sur l'ancien nom n'est pas
   déplacée.
 - **Sélecteur de couleur** (`LabelColorPicker`, `LabelsTab.tsx`) : rendu par
@@ -8408,7 +8406,7 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   `stream/contents` à `n=200`, donc plafonnée à 200 et remise à 0 sur échec —
   au-delà de 200 favoris, la paire se lisait « 300 non lus · 200 », et chaque
   relevé téléchargeait 400 articles complets pour n'en garder que le nombre
-  (R-6, 1.9.0, `feedStore.specialUnread.test.ts`).
+  (1.9.0, `feedStore.specialUnread.test.ts`).
 - **« Afficher les non-lus des Favoris et d'À lire plus tard »** (désactivé par
   défaut) : le nombre d'articles non lus de chaque liste, avec la **pastille des
   flux** (`UnreadBadge` : forme, couleurs, animation, « N non lus » pour un
@@ -8419,7 +8417,7 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   seulement, pas à chaque montage de la barre (`b`, sortie du mode Focus la
   remontent : quatre requêtes chaque fois jusqu'en 1.8). La dernière valeur
   vue vit hors du composant (`createTurnOnDetector`,
-  `src/lib/turnOnDetector.ts`, R-5, 1.9.0) ; le démarrage est servi par
+  `src/lib/turnOnDetector.ts`, 1.9.0) ; le démarrage est servi par
   `loadSubscriptions`, et `syncCounts` relève chaque minute.
 - **Les deux ensemble** : les non-lus d'abord, puis le total, rapprochés
   (`gap-1.5`) pour se lire comme une paire.
@@ -8480,7 +8478,7 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    pas un réglage) : `syncCounts()` relit les compteurs de non-lus, et les
    hausses des flux de la vue affichée alimentent le bandeau « nouveaux
    articles ». Un retour sur l'onglet ajoute un `silentRefresh()` : compteurs,
-   première page de la vue, et — depuis le second round 1.9.0 (M-13) —
+   première page de la vue, et — depuis le second round 1.9.0 —
    abonnements et étiquettes, une requête chacun (`rereadStructure`). Avant,
    seuls le démarrage et « Rafraîchir » les relisaient : une étiquette
    renommée sur un autre appareil gardait ici son ancien nom, et la reposer
@@ -8529,7 +8527,7 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    ailleurs jusqu'en bas, favoris retirés), la page s'étend AU-DELÀ du dernier
    article chargé : la recoudre avec la queue périmée et l'ancienne suite
    donnait `001…029, 101…121, 030…`, puis la page suivante rajoutait 101 et
-   suivants en double et ↓ tournait en rond (L-01, 1.9.0). Le dernier article
+   suivants en double et ↓ tournait en rond (1.9.0). Le dernier article
    de la page borne donc la queue, dans l'ordre de FreshRSS (l'id d'entrée,
    `entryIdUsec`, dans le sens de la vue) : seul ce qui le suit reste, et
    s'il ne reste rien la page remplace tout avec sa propre suite. Sans id
@@ -8537,7 +8535,7 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    présent (`appendPage`). ⚠️ **Une liste finie, du plus ancien au plus
    récent** (aucune suite) : ce qui est arrivé depuis vient APRÈS la queue, et
    garder l'ancienne suite (aucune) laissait la liste se dire terminée, les
-   nouveaux inatteignables (D-01, 1.9.0). La queue reçoit alors la suite de la
+   nouveaux inatteignables (1.9.0). La queue reçoit alors la suite de la
    page, qui repasse par les articles déjà chargés avant d'atteindre les
    nouveaux. Arrivé en bas, la première page qui n'apporte que des articles
    déjà là déclenche une seule question au serveur : l'identifiant le plus
@@ -8550,7 +8548,7 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    la même suite ; à cette borne, la liste se dit finie plutôt que de garder
    une suite qu'aucun geste ne demanderait plus. Le rattrapage d'un ✓
    (`loadMore({ once: true })`) s'arrête à sa page, même de doublons : la
-   suite reste pour le défilement (RO-03, 1.9.0 ; la première version
+   suite reste pour le défilement (1.9.0 ; la première version
    enchaînait jusqu'à 40 pages sous un ✓ et relisait toute la queue à chaque
    retour d'onglet). Coût restant : quand quelque chose est arrivé, une page
    par 50 articles de queue. Favoris d'un flux (filtrés côté client) : la
@@ -8558,7 +8556,7 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    jamais l'inverse ; et la taille de la liste ne borne rien, les pages du
    serveur couvrant tout le flux quand la liste n'en garde que les favoris
    (40 favoris bornaient à 2 pages une queue de 8, et la liste se disait
-   finie avant un favori arrivé depuis, RZ-02). Là, la traversée n'a qu'un
+   finie avant un favori arrivé depuis, vu en relecture). Là, la traversée n'a qu'un
    plafond fixe de 40 pages (`CLIENT_FILTERED_HOP_LIMIT`), qui **garde** la
    suite pour le geste suivant ; la suite déjà vue, elle, finit la liste
    comme ailleurs. Du plus récent au plus ancien, les nouveaux sont dans la
@@ -8573,8 +8571,8 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    encore là (à défaut après celui qui le précédait, à défaut en tête,
    `keepOpenRow`) : son ancien rang le posait sous les non-lus qui le
    suivaient quand les lignes lues au-dessus partaient, et ↓ les sautait
-   (L-02, ancien depuis 1.2.0). ⚠️ Ni Oya ni Chromium sans tête ne font passer un onglet
-   en arrière-plan (`visibilitychange` ne part pas) : le parcours N3 du banc
+   (ancien depuis 1.2.0). ⚠️ Ni Oya ni Chromium sans tête ne font passer un onglet
+   en arrière-plan (`visibilitychange` ne part pas) : le parcours du banc
    joue l'événement lui-même. Il mesure le PIRE moment, pas l'état final : le
    banc répond si vite qu'une liste coupée à 50 recharge ses pages avant toute
    mesure (sans le correctif : 50 cartes, position de 7156 à 2677 px, deux
@@ -8637,7 +8635,7 @@ Délai réel entre la publication et le bandeau : la période du cron FreshRSS
     FriRSS redémarré pendant une relève répond ensuite `{job:null}` au
     sondage. C'est une réponse **définitive** — la tâche n'existe plus, elle
     ne reviendra pas — et le client la traite comme telle depuis 1.9.0
-    (R3T3-1, `nextPhase(null)`) : il cesse de sonder aussitôt, relit
+    (troisième round, `nextPhase(null)`) : il cesse de sonder aussitôt, relit
     abonnements et liste, rend le bouton et conclut **« Relève inachevée »**,
     comme au plafond. Avant, `{job:null}` était confondu avec un échec réseau :
     « Relève en cours… » et Rafraîchir restaient bloqués jusqu'au plafond de
@@ -8878,7 +8876,7 @@ images consultés restent lisibles sans réseau.
   la demande** (`stoppedOnCancel`) : « Annuler » touché pendant le dernier
   article laisse la préparation aller au bout, et elle se dit finie, retrait
   final compris.
-  **Le focus suit le bouton qui remplace l'autre** (second round, M-07) :
+  **Le focus suit le bouton qui remplace l'autre** (second round) :
   « Préparer », désactivé dès le clic, et « Annuler », démonté à la fin,
   renvoyaient le focus sur la page. « Préparer » le donne à « Annuler » ;
   « Arrêt… » est le même bouton, inerte par `aria-disabled` (un `disabled`
@@ -9237,7 +9235,7 @@ mises en file et rejouées au retour.
   au 2). Si l'un a changé, il s'arrête, et l'action en cours
   et les suivantes restent intactes, tentatives comprises. **Le contrôle est
   refait au moment de l'envoi**, après l'attente de l'action dans la série
-  des écritures (R3-02, troisième round 1.9.0) : une action qui attendait la
+  des écritures (troisième round 1.9.0) : une action qui attendait la
   fin d'un « tout lu » partait vers le serveur suivant si l'on basculait
   pendant l'attente. Une action dont
   l'envoi a vu le contexte changer est gardée même si l'appel a réussi : on ne
@@ -9291,7 +9289,7 @@ mises en file et rejouées au retour.
 
   Le rejeu saute enfin une action remplacée ou réglée depuis son départ (`at`
   comparé à la file courante).
-- **Les écritures d'un même article partent en série** (M-12, second round
+- **Les écritures d'un même article partent en série** (second round
   1.9.0, `src/lib/writeSerial.ts`, `inOrder` dans `feedStore.ts`, tests
   `feedStore.writeOrder.test.ts`). Lu / non lu (ouverture comprise), favori,
   « À lire plus tard » et, depuis la relecture du second round, les
@@ -9340,8 +9338,8 @@ mises en file et rejouées au retour.
     part. Un « non lu » encore en vol arrivait sinon après la borne, et
     l'article restait non lu chez FreshRSS, lu à l'écran. Les favoris et
     étiquettes ne sont pas du groupe : une borne ne les attend pas.
-  - **le geste direct revoit sa portée au moment de partir** (R3-01,
-    troisième round 1.9.0, `gestureContextHolds` dans `inOrder`) : ouverture,
+  - **le geste direct revoit sa portée au moment de partir** (troisième round
+    1.9.0, `gestureContextHolds` dans `inOrder`) : ouverture,
     lu / non lu, favori, « À lire plus tard », étiquettes. Le client envoie au
     serveur actif AU MOMENT de la requête (`api/client.ts`) : un « non lu »
     qui attendait la fin d'un « tout lu » partait vers le serveur suivant après
@@ -9762,7 +9760,7 @@ dans quelques composants partagés.
   vue de base) — seulement s'il était dans l'article ou déjà perdu ; avant,
   il retombait sur `<body>`.
 - **Fermer l'article rend le focus à sa carte, sur ordinateur et tablette
-  aussi** (1.9.0, A-4, `src/hooks/useArticleFocusReturn.ts`, appelé par
+  aussi** (1.9.0, `src/hooks/useArticleFocusReturn.ts`, appelé par
   `App.tsx` hors téléphone ; `useArticleFocusReturn.test.tsx`). En grille ou à
   deux panneaux, le volet remplace la liste ; sur tablette il est démonté à
   la fermeture. Échap (grille), le bouton Retour ou la commande « Retour »
@@ -9770,10 +9768,10 @@ dans quelques composants partagés.
   1.8.0. La carte ou la ligne de l'article fermé (`data-article-id`) reprend
   le focus. La liste remontée revient à la position de l'ouverture : un
   article atteint au clavier depuis est plus bas, et son anneau de focus
-  restait hors de l'écran (second round, M-05). La carte est donc d'abord
+  restait hors de l'écran (second round). La carte est donc d'abord
   amenée dans la liste, **au plus juste** (`revealScrollTop`, le calcul du
   défilement vers la sélection, posé sur `[data-article-scroll]` seul —
-  `scrollIntoView` ferait défiler la page, L-15), puis focalisée avec
+  `scrollIntoView` ferait défiler la page), puis focalisée avec
   `preventScroll`. Une carte déjà visible ne fait rien bouger. Seulement si
   le focus est perdu (`<body>` ou un élément sorti
   de la page), et en attendant au plus dix images que la liste remontée rende
@@ -10303,7 +10301,7 @@ Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
     (`topRule` de `SearchBar`) : il les séparait de la barre, et sans elle
     soulignait le haut de la colonne. Le ☰ (rouvrir la barre latérale) part avec elle : `b` et la
     commande `action:toggleSidebar` restent.
-  - **☰ de secours** (1.9.0, L-10, décision du propriétaire du 2026-11-05) :
+  - **☰ de secours** (1.9.0, décision du propriétaire du 2026-11-05) :
     un iPad en paysage est un desktop (≥ 1024 px) et n'a souvent pas de
     clavier ; barre de la liste ET barre latérale masquées, rien ne rouvrait
     la barre latérale (ni `b`, ni la palette, au doigt). Dans ce seul cas —
@@ -10317,7 +10315,7 @@ Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
     30 px à la souris, 44 px au doigt, 6 px d'air de chaque côté. Son ancre
     est de hauteur nulle et le rail ne prend que de la largeur : la liste
     commence toujours tout en haut ; sous la zone de recherche quand elle est
-    ouverte. ⚠️ **Jamais par-dessus la liste** (A-3, relecture 1.9.0) : la
+    ouverte. ⚠️ **Jamais par-dessus la liste** (relecture 1.9.0) : la
     première version flottait sur la première ligne et en recouvrait la
     pastille « non lu » (grille), le point (liste compacte), la vignette
     (aperçu) ou la source (standard) — un coin que le défilement ne dégage
@@ -10733,7 +10731,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   extrait d'une page est le même pour tous : c'est ce qui fait qu'un appareil
   profite du travail d'un autre, et qu'à dix comptes la page n'est extraite
   qu'une fois. TTL commun (`CACHE_TTL`, 24 h). La version de l'extraction
-  (1.9.0, A-2 ; voir *Extraction du contenu complet*) fait qu'un changement
+  (1.9.0 ; voir *Extraction du contenu complet*) fait qu'un changement
   d'algorithme n'est pas masqué par les entrées déjà gardées ; les clés de la
   1.8.x, sans version, expirent seules.
 - **Fraîcheur : aucune détection de modification de la source, et aucun moyen
@@ -10790,7 +10788,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   **après** la lecture bornée : le plafond (2 Mo) et le délai portent sur des
   octets, le jeu de caractères n'étant connu qu'une fois ceux-ci en main.
 - **Analyse hors de la boucle principale, bornée en nombre, en durée et en
-  forme** (M-01, campagne 1.9.0 ; `server/extract.ts`, `server/extractWorker.ts`).
+  forme** (campagne 1.9.0 ; `server/extract.ts`, `server/extractWorker.ts`).
   Le coût de `parseHTML` + `Readability` ne dépend pas de la taille de la page
   mais de sa **forme** : il croît comme le cube de la profondeur d'imbrication.
   Une page plate de 2 Mo coûte ~0,3 s ; 1000 `<div>` imbriqués (23 Ko)
@@ -10811,7 +10809,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
     `script`/`style`/`title`/`textarea`/`xmp`, commentaires et attributs
     ignorés. ~4 ms pour 2 Mo. Il peut surestimer la profondeur, **jamais la
     sous-estimer** : une forme qu'il lirait autrement qu'htmlparser2 cacherait
-    tout ce qui la suit (C-01, quatrième round). `<div =" >` en était une —
+    tout ce qui la suit (quatrième round). `<div =" >` en était une —
     htmlparser2 y lit un nom d'attribut qui commence par `=` et ferme la
     balise au `>`, le balayage lisait une valeur jusqu'au `"` suivant —,
     `<!--->` une autre (un commentaire déjà fermé, dont le balayage cherchait
@@ -10831,7 +10829,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
     1,2 s avant le refus, 390 000 `<div>` jamais fermés (2 Mo) 42 s, bornés
     seulement par le délai du worker (relecture 1.9.0). Sur les 275 pages du
     corpus (2026-11-06), l'estimation et l'arbre réel coïncident exactement,
-    profondeur et nombre d'éléments ; avant C-01, elle les sous-estimait sur
+    profondeur et nombre d'éléments ; avant ce correctif, elle les sous-estimait sur
     44 d'entre elles (d'un niveau, ou de 58 éléments au plus).
     L'arbre est encore mesuré après `parseHTML` (`assertTreeBounded`), comme
     filet. Calibrage (2026-11-06) sur 38 pages réelles de la campagne et deux
@@ -10873,14 +10871,14 @@ qu'elle rend (voir *Extraction du contenu complet*).
   retenu, sans repli ; la ligne de journal (`worker crashed`, l'origine
   seule) rend visible un worker qui meurt à chaque analyse. Une exception
   levée PAR l'analyse, rendue par le worker, reste un 502 nu.
-  **Un document entier pour Readability** (quatrième round, C-03 —
+  **Un document entier pour Readability** (quatrième round —
   `wholeDocument`, `server/extract.ts`). linkedom construit l'arbre tel
   qu'il est écrit, sans le `<html>`, le `<head>` et le `<body>` qu'un
   navigateur ajoute toujours. Une page sans aucun élément (vide, texte seul,
   commentaire) levait une TypeError dès l'insertion du `<base>` ; une page
   dont le contenu n'est pas sous un `<body>` (SVG seul, fragment sans
   `<html>`, `<div>` écrit après `</html>`, balises facultatives omises, et
-  — relecture des correctifs, RX-01 — un `<head>` ouvert et jamais fermé,
+  — relecture des correctifs — un `<head>` ouvert et jamais fermé,
   où linkedom laisse tout le contenu : `<html><head><title>T</title><article>…`)
   en faisait lever une dans Readability, qui remonte de son candidat
   jusqu'au `<body>`. C'était le 502 nu ci-dessus, et le client se repliait
@@ -10900,8 +10898,8 @@ qu'elle rend (voir *Extraction du contenu complet*).
   le repli les lisait. ⚠️ Les nœuds se déplacent **un par un**, jamais
   passés en arguments (`prepend(...nœuds)`) : 200 000 commentaires `<!---->`
   après un `<head>` jamais fermé (1,4 Mo) dépassaient la pile — « Maximum
-  call stack size exceeded », un 502 et le repli (RZ-06). Même règle,
-  serveur et repli (RW-03), pour le contenu d'un bloc versé dans un corps
+  call stack size exceeded », un 502 et le repli (relecture). Même règle,
+  serveur et repli (relecture), pour le contenu d'un bloc versé dans un corps
   réparti (`joinSplitBody`, `pourGap`) et d'un bouton d'agrandissement
   déballé (`resolveLazyImages`) : 150 000 commentaires dans le dernier bloc
   d'un article d'Ars Technica (1 Mo) dépassaient la pile. Une page ordinaire — un seul élément racine,
@@ -10921,7 +10919,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   donc la file ET le nombre de workers vivants (cinq, chacun ≤ 10 s et 256 Mo).
   Au-delà, la route répond `503 { error: 'Extractor busy', busy: true }` :
   échec passager, que le client ne retient pas et dont il **ne se replie
-  pas** sur son propre extracteur (N-2, vérification 1.9.0 — l'onglet gelait
+  pas** sur son propre extracteur (vérification 1.9.0 — l'onglet gelait
   14 s sur une page lente en refaisant l'analyse refusée). Un `setImmediate`
   sépare deux départs.
   **Une part par compte** (`EXTRACT_MAX_PENDING_PER_ACCOUNT`, campagnes
@@ -11103,10 +11101,10 @@ qu'elle rend (voir *Extraction du contenu complet*).
   délai, 502 panne amont. S'y ajoute un 503 propre à cette route,
   **`Extractor busy`** avec `busy: true`, quand la file d'analyse est pleine
   (`EXTRACT_MAX_PENDING`) : même code, deux corps distincts — le client se
-  replie sur le premier (le serveur n'a pas essayé), pas sur le second (N-2).
+  replie sur le premier (le serveur n'a pas essayé), pas sur le second (vérification 1.9.0).
   Et un 422 à deux corps, sur lesquels le client ne se replie pas et qu'il
   retient pour la session : `Not extractable` (rien de lisible) et `Page too
-  complex` avec `tooComplex: true` (M-01, page piégée). Et un 504 propre, `Extraction
+  complex` avec `tooComplex: true` (page piégée). Et un 504 propre, `Extraction
   timed out` avec `timedOut: true` : le délai du worker, distinct du 504 d'un
   délai amont (le client ne se replie que sur ce dernier). Et un 502 propre,
   `Extractor crashed` avec `crashed: true` : le worker mort sans réponse,
@@ -11157,7 +11155,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   refusées d'emblée — `url` absente, ou présente mais pas http(s).
 - **422 quand la page n'est pas extractible** : un corps vide en 200 serait
   affiché comme un article vide. Le client ne se replie pas sur son
-  extracteur local (N-2, vérification 1.9.0) — il relirait le même HTML — et
+  extracteur local (vérification 1.9.0) — il relirait le même HTML — et
   retient la page pour la session ; le serveur la garde aussi quelques
   minutes.
 
@@ -11214,8 +11212,8 @@ divergentes).
   pour malade. **Node reste fixé à 3001** (`PORT=3001` posé par
   l'entrypoint) : `server/index.ts` lit `PORT`, nginx envoie l'API sur 3001 en
   dur, et un `PORT=8081` tenté pour changer le port public déplaçait Node et
-  cassait toute l'API. **Et seulement sur 127.0.0.1** (1.10.0, M2 de la
-  campagne : `FRIRSS_BACKEND_HOST=127.0.0.1` posé par l'entrypoint,
+  cassait toute l'API. **Et seulement sur 127.0.0.1** (1.10.0 :
+  `FRIRSS_BACKEND_HOST=127.0.0.1` posé par l'entrypoint,
   `server/index.ts` écoute partout sans elle, en développement) : en réseau
   host ou avec une IP propre, Node écoutait sur toutes les interfaces, le 3001
   était joignable sans nginx et `trust proxy` croyait le `X-Forwarded-For` de
@@ -11349,7 +11347,7 @@ désactivé, aucune dépendance.
 - **Clé** (`cacheKey`) :
   `frirss:c:<compte>:<serveur>:<sha1(identité du serveur + url) tronqué>`, où
   `<serveur>` est l'id de la ligne `servers` lu en base (pas l'en-tête
-  `X-Server-Id` brut). Le serveur en fait partie depuis 1.9.0 (M-09) : deux
+  `X-Server-Id` brut). Le serveur en fait partie depuis 1.9.0 : deux
   serveurs d'un compte à la même adresse — deux utilisateurs FreshRSS sur la
   même instance, ce que la section Serveurs recommande — ont les mêmes URL, et
   la clé `compte + URL` peignait la liste de l'un sous l'autre, jusque dans son
