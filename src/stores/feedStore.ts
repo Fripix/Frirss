@@ -1619,6 +1619,18 @@ async function scanOffline(
   });
 }
 
+/**
+ * Fermer l'article ouvert quitte le mode Focus, comme Échap : sans article, le
+ * Focus ne montrait qu'un volet vide, sans liste ni barre latérale. Chaque
+ * chemin qui vide l'article sans passer par une vue nouvelle l'appelle
+ * (`selectArticle(null)`, retrait de « À lire plus tard » dans sa vue,
+ * désabonnement de son flux, changement de serveur). Changer de vue en Focus
+ * ne l'appelle pas : `openFirstUnreadInFocus` ouvre le premier article.
+ */
+function leaveFocusWithArticle(): void {
+  if (useUiStore.getState().readingFocus) useUiStore.getState().setReadingFocus(false);
+}
+
 export const useFeedStore = create<FeedState>()((set, get) => ({
   subscriptions: [],
   unreadCounts: {},
@@ -1788,7 +1800,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // entrée d'historique poussée sans geste, que Chrome saute). Changer de
     // vue passe par `set` directement : le Focus y reste, et
     // `openFirstUnreadInFocus` ouvre le premier article de la vue.
-    if (!article && useUiStore.getState().readingFocus) useUiStore.getState().setReadingFocus(false);
+    if (!article) leaveFocusWithArticle();
     if (!article || article.read) {
       set({ selectedArticle: article });
       return;
@@ -3683,6 +3695,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // ci-dessous ne fait qu'un `.map()` et ne saurait pas remettre une ligne
       // déjà sortie de la liste.
       if (removing && get().filter === 'readlater') {
+        if (get().selectedArticle?.id === article.id) leaveFocusWithArticle();
         set((state) => ({
           articles: state.articles.filter((a) => a.id !== article.id),
           selectedArticle:
@@ -4018,6 +4031,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           : true),
       });
       useUiStore.getState().setViewRandom(useAuthStore.getState().activeServerId, feedId, false);
+      if (get().selectedArticle?.sourceId === feedId) leaveFocusWithArticle();
       // Le flux part de partout, pas seulement de la barre latérale : ses
       // articles restaient affichés sous « Tous les flux », avec son compteur,
       // dans le cache mémoire et dans l'instantané gardé pour le hors ligne.
@@ -4653,6 +4667,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Le corpus balayé décrit un autre monde une fois le serveur changé —
     // même garde que ci-dessus, pour la recherche.
     dropSearchCorpus();
+    leaveFocusWithArticle();
     set({
       subscriptions: [],
       unreadCounts: {},

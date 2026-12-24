@@ -62,9 +62,10 @@ export function androidBackGesture(userAgent: string, maxTouchPoints: number): b
  * Its entry is pushed when Focus is turned on, by a tap or a key: Chrome
  * skips on Back an entry pushed without a user gesture (measured: one pushed
  * back after a refused close was skipped, and Back left the app). Closing
- * the article leaves Focus (`selectArticle(null)`), so a Focus left on
- * through the phone layout cannot come back without an article — and push
- * its entry with no gesture — when the window grows again. The layer is not
+ * the article leaves Focus (`leaveFocusWithArticle` in the feed store), so a
+ * Focus left on through the phone layout does not come back without an
+ * article — and push its entry with no gesture — when the window grows
+ * again. The layer is not
  * tied to the article: changing view in Focus empties it until the view's
  * first article opens, and the layer keeps its entry meanwhile.
  */

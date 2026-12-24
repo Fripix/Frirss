@@ -8,11 +8,25 @@ vi.mock('../api/feeds', async () => {
     markAsRead: vi.fn().mockResolvedValue(undefined),
     markAsUnread: vi.fn().mockResolvedValue(undefined),
     getUnreadCounts: vi.fn().mockResolvedValue([]),
+    setArticleLabel: vi.fn().mockResolvedValue(undefined),
+    unsubscribeFeed: vi.fn().mockResolvedValue(undefined),
+    getStreamContents: vi.fn(() => new Promise(() => {})),
+    getStarredItems: vi.fn(() => new Promise(() => {})),
+    getSubscriptionList: vi.fn(() => new Promise(() => {})),
+    getTagList: vi.fn(() => new Promise(() => {})),
+    fetchStreamPage: vi.fn(() => new Promise(() => {})),
+    getStreamItemCount: vi.fn(() => new Promise(() => {})),
   };
 });
+vi.mock('../lib/offlineStore', () => ({
+  listsPatch: vi.fn(async () => {}), listGet: vi.fn(() => Promise.resolve(undefined)), listPut: vi.fn(() => Promise.resolve()),
+  listEvictOlderThan: vi.fn(() => Promise.resolve()), subsGet: vi.fn(() => Promise.resolve(undefined)), subsPut: vi.fn(() => Promise.resolve()),
+  queueGet: vi.fn(() => Promise.resolve([])), queuePut: vi.fn(() => Promise.resolve()), clearOfflineViews: vi.fn(() => Promise.resolve()),
+  listsWithoutSource: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
-import { useFeedStore } from './feedStore';
+import { useFeedStore, READ_LATER_LABEL } from './feedStore';
 import { useAuthStore } from './authStore';
 import { useUiStore } from './uiStore';
 
@@ -68,6 +82,65 @@ describe('mode Focus — fermer l’article le quitte', () => {
     useUiStore.setState({ readingFocus: false });
     useFeedStore.setState({ selectedArticle: null });
     useFeedStore.getState().selectArticle(null);
+    expect(useFeedStore.getState().selectedArticle).toBeNull();
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+});
+
+// Les autres chemins qui vident l'article ouvert sans passer par
+// `selectArticle(null)` : ils laissaient le Focus allumé sur un volet vide,
+// dont seul Échap sortait (rien au doigt sur un iPad en paysage).
+describe('mode Focus — l’article retiré par une autre action le quitte aussi', () => {
+  const later = (id: string, sourceId = 'feed/1') => ({ id, title: id, read: true, sourceId, labels: [READ_LATER_LABEL] }) as never;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.setState({ activeServerId: '1', backendToken: 'x' });
+    useUiStore.setState({ toasts: [], readingFocus: true });
+  });
+
+  it('retirer de « À lire plus tard » l’article ouvert, dans cette vue : le Focus s’éteint', async () => {
+    const a = later('a1');
+    useFeedStore.setState({ filter: 'readlater', selectedFeed: null, articles: [a, later('a2')], selectedArticle: a, loading: false, revalidating: false });
+    await useFeedStore.getState().toggleReadLater(a);
+    expect(useFeedStore.getState().selectedArticle).toBeNull();
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+
+  it('retirer de « À lire plus tard » un autre article que l’ouvert : le Focus reste', async () => {
+    const a = later('a1'); const b = later('a2');
+    useFeedStore.setState({ filter: 'readlater', selectedFeed: null, articles: [a, b], selectedArticle: a, loading: false, revalidating: false });
+    await useFeedStore.getState().toggleReadLater(b);
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ id: 'a1' });
+    expect(useUiStore.getState().readingFocus).toBe(true);
+  });
+
+  it('retirer l’article ouvert de « À lire plus tard » hors de cette vue : il reste ouvert, le Focus aussi', async () => {
+    const a = later('a1');
+    useFeedStore.setState({ filter: 'all', selectedFeed: null, articles: [a], selectedArticle: a, loading: false, revalidating: false });
+    await useFeedStore.getState().toggleReadLater(a);
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ id: 'a1' });
+    expect(useUiStore.getState().readingFocus).toBe(true);
+  });
+
+  it('se désabonner du flux de l’article ouvert : le Focus s’éteint', async () => {
+    const a = later('a1', 'feed/9');
+    useFeedStore.setState({ filter: 'all', selectedFeed: null, subscriptions: [{ id: 'feed/9', title: 'F' }] as never, articles: [a], selectedArticle: a, loading: false, revalidating: false });
+    await useFeedStore.getState().removeFeed('feed/9');
+    expect(useFeedStore.getState().selectedArticle).toBeNull();
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+
+  it('se désabonner d’un autre flux : l’article et le Focus restent', async () => {
+    const a = later('a1', 'feed/1');
+    useFeedStore.setState({ filter: 'all', selectedFeed: null, subscriptions: [{ id: 'feed/1', title: 'A' }, { id: 'feed/9', title: 'F' }] as never, articles: [a], selectedArticle: a, loading: false, revalidating: false });
+    await useFeedStore.getState().removeFeed('feed/9');
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ id: 'a1' });
+    expect(useUiStore.getState().readingFocus).toBe(true);
+  });
+
+  it('changer de serveur : le Focus s’éteint avec l’article', () => {
+    useFeedStore.setState({ selectedArticle: later('a1'), articles: [later('a1')] });
+    useFeedStore.getState().resetAndReload();
     expect(useFeedStore.getState().selectedArticle).toBeNull();
     expect(useUiStore.getState().readingFocus).toBe(false);
   });

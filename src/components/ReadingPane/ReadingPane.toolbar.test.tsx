@@ -304,3 +304,36 @@ describe('double-clic dans la marge — mode Focus', () => {
     expect(useUiStore.getState().readingFocus).toBe(true);
   });
 });
+
+// Filet : quel que soit le chemin, un Focus allumé sans article ne montrait
+// qu'un volet vide, sans barre d'outils — seul Échap en sortait, rien au doigt
+// sur un iPad en paysage. Le volet vide offre alors de quitter le Focus.
+describe('volet vide en mode Focus — une sortie visible', () => {
+  async function empty(focus: boolean) {
+    useUiStore.setState({ toolbarVisibility: visibility([]), readingFocus: focus } as never);
+    useFeedStore.setState({ selectedArticle: null, articles: [], labels: [], categoryIds: [] } as never);
+    const r = render(<ReadingPane />);
+    await act(async () => { await Promise.resolve(); });
+    return r;
+  }
+
+  it('Focus allumé, aucun article : un bouton « Quitter le mode Focus » l’éteint', async () => {
+    const c = await empty(true);
+    const exit = c.getByRole('button', { name: 'readingPane.focusExit' });
+    expect(exit.tagName).toBe('BUTTON');
+    fireEvent.click(exit);
+    expect(useUiStore.getState().readingFocus).toBe(false);
+  });
+
+  it('hors Focus, le volet vide reste tel quel : pas de bouton', async () => {
+    const c = await empty(false);
+    expect(c.queryByRole('button', { name: 'readingPane.focusExit' })).toBeNull();
+    expect(c.getByText('readingPane.noArticle')).toBeTruthy();
+  });
+
+  it('un article ouvert en Focus : pas de bouton dans le volet vide (la barre a le sien)', async () => {
+    await show();
+    act(() => { useUiStore.setState({ readingFocus: true } as never); });
+    expect(document.querySelector('[data-focus-exit]')).toBeNull();
+  });
+});

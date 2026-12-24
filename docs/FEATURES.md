@@ -1377,9 +1377,14 @@ d'adopter la disposition mobile.
     au grand format (tablette en écran partagé, téléphone qu'on couche),
     poussait alors son entrée sans geste, et le retour suivant quittait
     l'app ; au bureau, le bouton « Retour » du volet en 2 colonnes, en grille
-    ou en « Liste » laissait le même écran vide. Changer de vue en Focus ne
-    ferme pas l'article par ce chemin : le Focus et sa couche restent, et le
-    premier article de la vue s'ouvre ;
+    ou en « Liste » laissait le même écran vide. Les autres chemins qui vident
+    l'article ouvert le quittent aussi (`leaveFocusWithArticle` : retrait de
+    « À lire plus tard » dans sa vue, désabonnement de son flux, changement de
+    serveur). Changer de vue en Focus ne ferme pas l'article par ce chemin :
+    le Focus et sa couche restent, et le premier article de la vue s'ouvre
+    (le volet est vide le temps du chargement). Filet pour tout autre cas :
+    Focus allumé sans article, le volet vide propose « Quitter le mode
+    Focus », un bouton atteignable au doigt et au clavier ;
   - les **surfaces flottantes**, au-dessus des trois, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
     (menus d'options, feuille « More », menu d'article et d'étiquettes au
@@ -3913,7 +3918,9 @@ navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
 « pleine largeur » jusqu'en 1.11.3, que la colonne de lecture limitée
 démentait) au double-clic, sauf sur téléphone, où le Focus ne change rien à
 l'écran (un double toucher dans la marge l'allumait en douce). Fermer
-l'article le quitte, comme Échap. Contenu bidirectionnel rendu dans son sens propre.
+l'article le quitte, comme Échap ; sans article malgré tout, le volet vide
+offre un bouton « Quitter le mode Focus » (sinon, sur iPad en paysage, aucune
+sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
 
 - **Où** : `src/components/ReadingPane/ReadingPane.tsx`, `src/utils/sanitizeHtml.ts`,
   `src/lib/articleBody.ts` (fabrication du corps), `src/lib/readingBody.ts`

@@ -196,6 +196,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // Which saved-category picker is open (null = none).
   const [filing, setFiling] = useState<{ prefix: string; x: number; y: number } | null>(null);
   const toggleReadingFocus = useUiStore((s) => s.toggleReadingFocus);
+  const setReadingFocus = useUiStore((s) => s.setReadingFocus);
   const mobileReadingFontSize = useUiStore((s) => s.mobileReadingFontSize);
   const setMobileReadingFontSize = useUiStore((s) => s.setMobileReadingFontSize);
   const bodySize = parseInt(theme.fontSizes['reading-body']) || 14;
@@ -1624,6 +1625,20 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           <p className="text-sm" style={{ color: 'var(--list-summary)' }}>
             {t('readingPane.noArticle')}
           </p>
+          {/* Filet : en Focus sans article (ni liste ni barre latérale, pas
+              de barre d'outils), seul Échap en sortait — rien au doigt sur un
+              iPad en paysage. */}
+          {readingFocus && (
+            <button
+              type="button"
+              data-focus-exit
+              onClick={() => setReadingFocus(false)}
+              className="mt-2 min-h-[44px] px-3 text-sm font-medium underline underline-offset-2"
+              style={{ color: 'var(--accent)' }}
+            >
+              {t('readingPane.focusExit')}
+            </button>
+          )}
         </div>
       </div>
     );
