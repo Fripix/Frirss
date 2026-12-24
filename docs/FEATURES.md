@@ -1388,7 +1388,11 @@ d'adopter la disposition mobile.
   reprend ses deux entrées d'un seul `history.go(-2)`, et une ouverture
   pendant un retour en cours attend son `popstate` avant de pousser. Une
   confirmation **au travail** refuse le retour comme elle refuse Échap : elle
-  reste, et reprend son entrée.
+  reste, et **revient à son entrée** par un `history.go(1)` : l'entrée qu'elle
+  avait poussée, sous le geste qui l'a ouverte, est toujours devant. Elle en
+  poussait une nouvelle jusqu'à la 1.12.0 : poussée sans geste, Chrome sautait
+  au retour l'entrée du dessous, et deux retours pendant « Tout marquer comme
+  lu ? » quittaient l'app (mesuré sur l'émulateur, réseau ralenti).
   Le tiroir **ne s'ouvre jamais seul** : `sidebarVisible` est la préférence de
   la barre latérale du bureau (`true` par défaut), mais sous 1024 px elle pilote
   aussi le tiroir, qui s'ouvrait donc au chargement sur téléphone et au

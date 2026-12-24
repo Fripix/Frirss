@@ -56,7 +56,8 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, warn
   const busyRef = useRef(false);
   busyRef.current = busy;
   // Android : le retour annule, comme Échap — et comme lui, il ne ferme rien
-  // pendant le travail (la boîte garde alors son entrée d'historique).
+  // pendant le travail (la boîte revient alors à son entrée d'historique,
+  // `HistoryLayers.onPop`).
   useBackLayer(open, () => {
     if (busyRef.current) return false;
     onCancel();

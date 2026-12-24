@@ -83,7 +83,7 @@ export function fixedBackLayers(
 export interface HistoryLayersIO {
   /** `history.pushState` of an entry recording `depth`. */
   push: (depth: number) => void;
-  /** `history.go(delta)`, delta < 0. */
+  /** `history.go(delta)`: back (delta < 0), or forward to undo a refused back. */
   go: (delta: number) => void;
   /** Closes a fixed layer. */
   close: (layer: Layer) => void;
@@ -138,6 +138,7 @@ export class HistoryLayers {
   onPop(stateDepth: number | undefined): void {
     const landed = Math.max(0, (stateDepth ?? 0) - this.base);
     const ours = this.inFlight === landed;
+    const left = this.depth; // our entries before this pop: those above `landed` are still there, ahead
     this.inFlight = null;
     this.depth = landed;
     // Our own back: layers opened meanwhile are not pushed yet, nothing closes.
@@ -147,8 +148,18 @@ export class HistoryLayers {
       const [key, top] = [...this.open.entries()].reduce((a, b) => (b[1].rank > a[1].rank ? b : a));
       this.open.delete(key);
       if (top.close() === false) {
-        // Refused (a confirmation at work): it stays, and gets its entry back.
+        // Refused (a confirmation at work): it stays, and goes forward again
+        // to the entries the back left — pushed under the gesture that opened
+        // them. Pushing a new one instead is done without a gesture: Chrome
+        // then skips on Back the entry under it, and the next back left the
+        // app (two backs during « Mark all as read? » at work, emulator).
         this.open.set(key, top);
+        const ahead = Math.min(this.open.size, left) - landed;
+        if (ahead > 0) {
+          this.depth = landed + ahead;
+          this.inFlight = this.depth;
+          this.io.go(ahead);
+        }
         break;
       }
     }

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 import BottomSheet from './BottomSheet';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog, { CONFIRM_GRACE_MS } from './ConfirmDialog';
 import ArticleContextMenu from './ArticleList/ArticleContextMenu';
 import { FeedContextMenu } from './Sidebar/Sidebar';
 import { resetBackLayers } from '../hooks/useAndroidBack';
@@ -128,6 +128,36 @@ describe('Retour Android — chaque surface flottante a sa couche', () => {
     expect(push).toHaveBeenCalledTimes(1);
     androidBack();
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  // Deux retours pendant que « Tout marquer comme lu ? » travaille : le
+  // second quittait l'app. La boîte reprenait son entrée par une entrée
+  // poussée sans geste, et Chrome saute au retour celle qui est dessous.
+  it('confirmation au travail : le retour est refusé, la boîte revient à son entrée sans en pousser une', async () => {
+    let finish = () => {};
+    const onCancel = vi.fn();
+    const { rerender } = render(<ConfirmDialog open title="Tout lu ?" confirmLabel="ok" onConfirm={() => new Promise<void>((r) => { finish = r; })} onCancel={onCancel} />);
+    await settle();
+    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 20)); });
+    fireEvent.click(screen.getByRole('button', { name: 'ok' }));
+    await settle();
+    expect(screen.getByRole('button', { name: 'ok' }).getAttribute('aria-busy')).toBe('true');
+    androidBack();
+    await settle();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenLastCalledWith(1);
+    // Chrome livre l'entrée retrouvée : rien ne se ferme.
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { frirssDepth: 1 } })); });
+    await settle();
+    expect(onCancel).not.toHaveBeenCalled();
+    // Le travail fini, la boîte se ferme et rend son entrée, une fois.
+    await act(async () => { finish(); await Promise.resolve(); });
+    rerender(<ConfirmDialog open={false} title="Tout lu ?" confirmLabel="ok" onConfirm={() => {}} onCancel={onCancel} />);
+    await settle();
+    expect(go).toHaveBeenLastCalledWith(-1);
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it('menu d’un article en feuille : le retour ferme le menu', async () => {

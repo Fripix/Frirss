@@ -171,6 +171,8 @@ function harness(base = 0) {
       index = pending; pending = null;
       h.onPop(entries[index]); tick();
     },
+    /** Livre la traversée en cours, s'il y en a une. */
+    settle: () => { if (pending !== null) { index = pending; pending = null; h.onPop(entries[index]); tick(); } },
     /** Le geste retour d'Android. */
     userBack: () => {
       if (index === 0) { log.push('quitte'); return; }
@@ -328,13 +330,60 @@ describe('HistoryLayers — surfaces flottantes (M-08)', () => {
     expect(t.log).toEqual(['push:1']);
   });
 
-  it('une surface qui refuse de se fermer (confirmation au travail) reprend son entrée', () => {
+  // « Tout lu ? » au travail refuse le retour. Avant, la boîte reprenait son
+  // entrée par une nouvelle entrée poussée sans geste : Chrome saute au
+  // retour l'entrée qui est dessous, et le second retour quittait l'app
+  // (mesuré sur l'émulateur). Elle revient maintenant à son entrée d'origine,
+  // restée devant, poussée sous le geste qui l'a ouverte.
+  it('une surface qui refuse de se fermer (confirmation au travail) revient à son entrée, sans en pousser une', () => {
     t.overlay('confirm', true); t.tick();
     t.userBack();
     expect(t.closed).toEqual(['confirm']);
-    expect(t.log).toEqual(['push:1', 'push:1']);
+    expect(t.log).toEqual(['push:1', 'go:1']);
+    t.deliver();
+    expect(t.index).toBe(1);
     t.userBack(); // elle refuse encore, l'app ne quitte toujours pas
+    t.deliver();
+    expect(t.log).toEqual(['push:1', 'go:1', 'go:1']);
     expect(t.log).not.toContain('quitte');
+    expect(t.closed).toEqual(['confirm', 'confirm']);
+  });
+
+  it('la confirmation refusée au-dessus d’un article : l’article reste ouvert, son entrée aussi', () => {
+    t.h.sync({ ...none, article: true });
+    t.overlay('confirm', true); t.tick();
+    t.userBack(); t.settle();
+    expect(t.closed).toEqual(['confirm']);
+    expect(t.index).toBe(2);
+  });
+
+  it('le travail fini, la boîte fermée reprend son entrée une fois, sans orpheline', () => {
+    const c = t.overlay('confirm', true); t.tick();
+    t.userBack(); t.settle();
+    t.h.closeOverlay(c); t.tick();
+    expect(t.log.filter((l) => l === 'go:-1')).toHaveLength(1);
+    t.settle();
+    expect(t.index).toBe(0);
+    t.userBack();
+    expect(t.log).toContain('quitte');
+  });
+
+  it('pendant le retour vers son entrée, rien n’est poussé ; une surface ouverte entre-temps attend', () => {
+    t.overlay('confirm', true); t.tick();
+    t.userBack();
+    t.overlay('sheet'); t.tick();
+    t.settle();
+    expect(t.index).toBe(2);
+    t.userBack();
+    expect(t.closed).toEqual(['confirm', 'sheet']);
+  });
+
+  it('après un rechargement sur une entrée poussée, la boîte refusée revient à la sienne', () => {
+    t = harness(2);
+    t.overlay('confirm', true); t.tick();
+    t.userBack(); t.settle();
+    expect(t.index).toBe(3);
+    expect(t.log.filter((l) => l.startsWith('push'))).toEqual(['push:3']);
   });
 
   it('une ouverture pendant un retour synthétique attend son popstate avant de pousser', () => {
