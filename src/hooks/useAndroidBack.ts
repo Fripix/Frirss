@@ -5,7 +5,7 @@ import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from
  * Lets Android's back gesture close the surface on top instead of leaving
  * the app. See `src/lib/historyLayers.ts` for the rules; this file only wires
  * them to `window.history` and `popstate`, through ONE registry shared by the
- * three fixed layers (`useAndroidBack`, in `App.tsx`) and every floating
+ * four fixed layers (`useAndroidBack`, in `App.tsx`) and every floating
  * surface (`useBackLayer`). A no-op off Android, so iOS and desktops behave
  * exactly as before.
  */

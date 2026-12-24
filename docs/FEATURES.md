@@ -1388,7 +1388,7 @@ d'adopter la disposition mobile.
     (le volet est vide le temps du chargement). Filet pour tout autre cas :
     Focus allumé sans article, le volet vide propose « Quitter le mode
     Focus », un bouton atteignable au doigt et au clavier ;
-  - les **surfaces flottantes**, au-dessus des trois, la dernière ouverte
+  - les **surfaces flottantes**, au-dessus des quatre, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
     (menus d'options, feuille « More », menu d'article et d'étiquettes au
     format mobile, menus IA au doigt), `ConfirmDialog` (« Tout lu ? »,

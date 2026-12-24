@@ -2,10 +2,10 @@
  * Browser-history layers for Android's back gesture (discussion #19, M-08).
  *
  * Every surface laid over the screen — the article (at every size since
- * issue #48: beside the list on a tablet too), the feed drawer, the preferences, and every floating surface (bottom sheet,
+ * issue #48: beside the list on a tablet too), Focus mode, the feed drawer, the preferences, and every floating surface (bottom sheet,
  * confirmation, context menu, popover) — owns one history entry; a pop closes
- * the topmost open layer, and nothing else. Before 1.9.0 only the first three
- * did: Back with a sheet open left the app, closed the article under the
+ * the topmost open layer, and nothing else. Before 1.9.0 only the article, the
+ * drawer and the preferences did: Back with a sheet open left the app, closed the article under the
  * « More » sheet, or closed the drawer and left a feed's menu on screen.
  *
  * Entries are anonymous: what matters is how many there are. Each pushed
@@ -28,7 +28,7 @@
 export type Layer = 'article' | 'focus' | 'drawer' | 'prefs';
 
 /** Z-order of the fixed layers: the last one is on top. Floating surfaces
- * sit above all three, the last opened on top. */
+ * sit above all four, the last opened on top. */
 const ORDER: readonly Layer[] = ['article', 'focus', 'drawer', 'prefs'];
 
 export function isAndroid(userAgent: string): boolean {
