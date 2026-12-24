@@ -3097,8 +3097,6 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
           <div className="flex gap-1.5">
           <input
             type="text"
-            // Chrome Android : pas de barre de remplissage sur le clavier.
-            autoComplete="off"
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
             aria-invalid={clash === 'category' || undefined}
