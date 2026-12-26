@@ -91,3 +91,41 @@ describe('groupLabels', () => {
     expect(res[0].children!.map((c) => c.leafName)).toEqual(['Web', 'AI']);
   });
 });
+
+// Un nom d'étiquette que JavaScript donne aussi à ses objets (« constructor »,
+// « toString »…) remplaçait toute l'application par un message d'erreur : la
+// table des groupes trouvait une fonction à la place d'une liste.
+describe('étiquettes nommées comme une propriété de JavaScript', () => {
+  const names = ['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__'];
+
+  it.each(names)('« %s » seule est une étiquette simple, sans groupe inventé', (name) => {
+    expect(groupLabels([tag(name)])).toEqual([{ type: 'single', tag: tag(name), name }]);
+  });
+
+  it.each(names)('« %s/enfant » forme un groupe ordinaire', (name) => {
+    expect(groupLabels([tag(`${name}/enfant`)])).toEqual([
+      { type: 'group', name, children: [{ tag: tag(`${name}/enfant`), leafName: 'enfant', fullName: `${name}/enfant` }] },
+    ]);
+  });
+
+  it.each(names)('« %s » et son enfant forment un parent', (name) => {
+    const [item, ...rest] = groupLabels([tag(`${name}/enfant`), tag(name)]);
+    expect(rest).toEqual([]);
+    expect([item.type, item.name, item.tag?.id, item.children?.length]).toEqual(['parent', name, tag(name).id, 1]);
+  });
+
+  it('les autres étiquettes gardent leur place, triées ou en ordre personnalisé', () => {
+    const labels = [tag('News'), tag('constructor'), tag('Tech/AI'), tag('Tech')];
+    expect(groupLabels(labels).map((i) => i.name)).toEqual(['News', 'Tech', 'constructor']);
+    const order = [tag('constructor').id, tag('Tech').id, tag('News').id];
+    expect(groupLabels(labels, order, false).map((i) => i.name)).toEqual(['constructor', 'Tech', 'News']);
+  });
+
+  it('un nom fait de chiffres reste trié avec les autres', () => {
+    expect(groupLabels([tag('b'), tag('10'), tag('9'), tag('a')]).map((i) => i.name)).toEqual(['10', '9', 'a', 'b']);
+  });
+
+  it('deux étiquettes de même identifiant ne font qu\'une ligne', () => {
+    expect(groupLabels([tag('Tech'), tag('Tech')])).toHaveLength(1);
+  });
+});

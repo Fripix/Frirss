@@ -1902,7 +1902,7 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
 
           {/* Label groups — sub-section style distinct from main "ÉTIQUETTES" header */}
           {groups.map((item) => {
-            const isGroupCollapsed = collapsedGroups[item.name];
+            const isGroupCollapsed = collapsedGroups[item.name] === true;
             const hasParentTag = item.type === 'parent';
             const isParentSelected = hasParentTag && selectedFeed?.id === item.tag?.id;
             const parentLabelColor = hasParentTag && item.tag ? resolveLabelColor(item.tag.id) : null;

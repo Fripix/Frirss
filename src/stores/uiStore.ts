@@ -49,16 +49,28 @@ export function normalizeAiProviderId(v: unknown): number | null {
 }
 
 /**
+ * Une entrée posée ou retirée (`undefined`) dans une table rangée par nom de
+ * catégorie. Clé calculée et non `table[nom] = …` : pour une catégorie nommée
+ * « __proto__ », l'affectation n'ajoute aucune entrée.
+ */
+function withNamedEntry<T>(table: Record<string, T>, name: string, value: T | undefined): Record<string, T> {
+  if (value !== undefined) return { ...table, [name]: value };
+  const next = { ...table };
+  delete next[name];
+  return next;
+}
+
+/**
  * Fournisseur d'IA par catégorie : `{ nomDeCatégorie: idFournisseur }`. Ne garde
  * que les noms non vides dont l'identifiant est valide ; tout le reste (non-objet,
  * tableau, entrée corrompue) est écarté plutôt que de faire échouer le chargement.
  */
 export function normalizeAiCategoryProviders(v: unknown): Record<string, number> {
-  const out: Record<string, number> = {};
+  let out: Record<string, number> = {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   for (const [name, id] of Object.entries(v)) {
     const valid = normalizeAiProviderId(id);
-    if (name !== '' && valid !== null) out[name] = valid;
+    if (name !== '' && valid !== null) out = withNamedEntry(out, name, valid);
   }
   return out;
 }
@@ -73,10 +85,10 @@ export function normalizeAiCategoryProviders(v: unknown): Record<string, number>
  * booléenne) est écarté.
  */
 export function normalizeAiCategoryBooleans(v: unknown): Record<string, boolean> {
-  const out: Record<string, boolean> = {};
+  let out: Record<string, boolean> = {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   for (const [name, on] of Object.entries(v)) {
-    if (name !== '' && typeof on === 'boolean') out[name] = on;
+    if (name !== '' && typeof on === 'boolean') out = withNamedEntry(out, name, on);
   }
   return out;
 }
@@ -865,9 +877,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   aiCategoryPanel: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryPanel', {})),
   setAiCategoryPanel: (name, v) => {
-    const next = { ...get().aiCategoryPanel };
-    if (typeof v === 'boolean') next[name] = v;
-    else delete next[name];
+    const next = withNamedEntry(get().aiCategoryPanel, name, typeof v === 'boolean' ? v : undefined);
     writeLocal('frirss_aiCategoryPanel', JSON.stringify(next));
     set({ aiCategoryPanel: next });
   },
@@ -878,18 +888,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   aiCategoryAutoSummaryTranslate: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryAutoSummaryTranslate', {})),
   setAiCategoryAutoSummaryTranslate: (name, v) => {
-    const next = { ...get().aiCategoryAutoSummaryTranslate };
-    if (typeof v === 'boolean') next[name] = v;
-    else delete next[name];
+    const next = withNamedEntry(get().aiCategoryAutoSummaryTranslate, name, typeof v === 'boolean' ? v : undefined);
     writeLocal('frirss_aiCategoryAutoSummaryTranslate', JSON.stringify(next));
     set({ aiCategoryAutoSummaryTranslate: next });
   },
   aiCategoryProviders: normalizeAiCategoryProviders(loadJson<unknown>('frirss_aiCategoryProviders', {})),
   setAiCategoryProvider: (name, id) => {
-    const next = { ...get().aiCategoryProviders };
-    const value = normalizeAiProviderId(id);
-    if (value === null) delete next[name];
-    else next[name] = value;
+    const next = withNamedEntry(get().aiCategoryProviders, name, normalizeAiProviderId(id) ?? undefined);
     writeLocal('frirss_aiCategoryProviders', JSON.stringify(next));
     set({ aiCategoryProviders: next });
   },
@@ -911,17 +916,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   aiCategoryAutoTranslate: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryAutoTranslate', {})),
   setAiCategoryAutoTranslate: (name, v) => {
-    const next = { ...get().aiCategoryAutoTranslate };
-    if (typeof v === 'boolean') next[name] = v;
-    else delete next[name];
+    const next = withNamedEntry(get().aiCategoryAutoTranslate, name, typeof v === 'boolean' ? v : undefined);
     writeLocal('frirss_aiCategoryAutoTranslate', JSON.stringify(next));
     set({ aiCategoryAutoTranslate: next });
   },
   aiCategoryAutoSummary: normalizeAiCategoryBooleans(loadJson<unknown>('frirss_aiCategoryAutoSummary', {})),
   setAiCategoryAutoSummary: (name, v) => {
-    const next = { ...get().aiCategoryAutoSummary };
-    if (typeof v === 'boolean') next[name] = v;
-    else delete next[name];
+    const next = withNamedEntry(get().aiCategoryAutoSummary, name, typeof v === 'boolean' ? v : undefined);
     writeLocal('frirss_aiCategoryAutoSummary', JSON.stringify(next));
     set({ aiCategoryAutoSummary: next });
   },
@@ -1033,7 +1034,8 @@ export const useUiStore = create<UiState>()((set, get) => ({
   collapsedLabelGroups: loadJson('frirss_collapsedLabelGroups', {} as Record<string, boolean>),
   toggleLabelGroup: (name) => {
     set((state) => {
-      const next = { ...state.collapsedLabelGroups, [name]: !state.collapsedLabelGroups[name] };
+      // `=== true` : un groupe « constructor » trouve sinon une fonction héritée.
+      const next = { ...state.collapsedLabelGroups, [name]: state.collapsedLabelGroups[name] !== true };
       writeLocal('frirss_collapsedLabelGroups', JSON.stringify(next));
       return { collapsedLabelGroups: next };
     });

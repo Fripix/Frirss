@@ -23,8 +23,10 @@ export function groupLabels(
   labelOrder: string[] = [],
   sortAlpha = true,
 ): LabelItem[] {
-  const childrenByPrefix: Record<string, LabelChild[]> = {};
-  const flatByName: Record<string, { tag: Tag; name: string }> = {};
+  // Des `Map`, pas des objets : une étiquette nommée « constructor » y trouvait
+  // la fonction héritée du même nom, et toute l'application tombait.
+  const childrenByPrefix = new Map<string, LabelChild[]>();
+  const flatByName = new Map<string, { tag: Tag; name: string }>();
 
   labels.forEach((tag) => {
     const fullName = tag.id.split('/label/').pop();
@@ -32,22 +34,23 @@ export function groupLabels(
     const slashIdx = fullName.indexOf('/');
     if (slashIdx > 0) {
       const prefix = fullName.substring(0, slashIdx);
-      if (!childrenByPrefix[prefix]) childrenByPrefix[prefix] = [];
-      childrenByPrefix[prefix].push({ tag, leafName: fullName.substring(slashIdx + 1), fullName });
+      const children = childrenByPrefix.get(prefix) ?? [];
+      children.push({ tag, leafName: fullName.substring(slashIdx + 1), fullName });
+      childrenByPrefix.set(prefix, children);
     } else {
-      flatByName[fullName] = { tag, name: fullName };
+      flatByName.set(fullName, { tag, name: fullName });
     }
   });
 
   const result: LabelItem[] = [];
 
   // Build merged list: flat labels that match a group prefix become parents
-  const allNames = new Set([...Object.keys(flatByName), ...Object.keys(childrenByPrefix)]);
+  const allNames = new Set([...flatByName.keys(), ...childrenByPrefix.keys()]);
   const sorted = [...allNames].sort();
 
   sorted.forEach((name) => {
-    const flat = flatByName[name];
-    const children = childrenByPrefix[name];
+    const flat = flatByName.get(name);
+    const children = childrenByPrefix.get(name);
 
     if (flat && children) {
       result.push({ type: 'parent', tag: flat.tag, name: flat.name, children });
