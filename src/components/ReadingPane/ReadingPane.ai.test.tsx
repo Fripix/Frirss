@@ -1223,6 +1223,25 @@ describe('ReadingPane — traduction de l\'article', () => {
       expect(body(container).hasAttribute('lang')).toBe(false);
       expect(getByRole('heading', { level: 1 }).hasAttribute('lang')).toBe(false);
     });
+    // REG-446 : le sens du corps suit le texte affiché. Un article arabe est
+    // de droite à gauche, sa traduction française de gauche à droite, et le
+    // texte source, remontré, l'est de nouveau.
+    it('the body direction follows the shown text: Arabic source rtl, its French translation not', async () => {
+      const a = { ...article('ar'), content: '<p>Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p><p dir="rtl">هذا نص تجريبي باللغة العربية</p>' } as Article;
+      useFeedStore.setState({ selectedArticle: a, articles: [a] });
+      vi.mocked(requestAiTranslation).mockResolvedValue(translated(['Titre ar', 'Meta lance ses nouvelles lunettes Muse sur les marchés arabes', 'Ceci est un texte d’essai en arabe'], { lang: 'fr' }));
+      const { getByRole, findByRole, container } = render(<ReadingPane />);
+      expect(body(container).getAttribute('dir')).toBe('rtl');
+      expect(body(container).querySelector('p')?.getAttribute('dir')).toBe('rtl');
+      fireEvent.click(getByRole('button', { name: 'ai.translateArticle' }));
+      await findByRole('button', { name: 'ai.showSource' });
+      expect(body(container).textContent).toContain('Meta lance');
+      expect(body(container).getAttribute('dir')).toBe('auto');
+      // Le second paragraphe portait `dir="rtl"` sur la page.
+      expect([...body(container).querySelectorAll('p')].map((p) => p.getAttribute('dir'))).toEqual(['auto', 'auto']);
+      fireEvent.click(getByRole('button', { name: 'ai.showSource' }));
+      expect(body(container).getAttribute('dir')).toBe('rtl');
+    });
     it('the video facade labels of a translated body keep the interface language (M-4)', async () => {
       useUiStore.setState({ inlineVideos: true } as never);
       const a = { ...article('tv'), content: '<p>' + 'mot '.repeat(60) + '</p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>' } as Article;

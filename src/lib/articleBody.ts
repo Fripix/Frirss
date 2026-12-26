@@ -16,7 +16,7 @@
 // Le contrat de ce module : mêmes entrées → même résultat, et l'appelant
 // mémoïse. Rien ici ne connaît React.
 
-import { sanitizeArticleBody } from '../utils/sanitizeHtml';
+import { sanitizeArticleBody, type BodyDir } from '../utils/sanitizeHtml';
 import { articleVideoRef, dropVideoThumbnails, injectVideoFacades, type FacadeLabels } from './youtube';
 import { extractShown, hasRenderableContent } from './readingBody';
 import { imageIdentity } from './imageIdentity';
@@ -44,6 +44,8 @@ export interface ArticleBodyInput {
   videoUrl?: string | null;
   /** Le lecteur a demandé l'article complet : la garde L-04 ne s'applique pas. */
   extractForced?: boolean;
+  /** Corps traduit : le `dir` de la page d'origine n'y vaut plus (REG-446). */
+  translated?: boolean;
 }
 
 export interface ArticleBody {
@@ -53,6 +55,12 @@ export interface ArticleBody {
   videoIds: string[];
   /** Mots du contenu affiché — base de la durée de lecture. */
   words: number;
+  /**
+   * Sens du corps entier, pour son conteneur (REG-446) : `rtl`
+   * quand la majorité de ses lettres l'est. Calculé avec le HTML, donc une
+   * fois par contenu (l'appelant mémoïse).
+   */
+  dir: BodyDir;
 }
 
 /**
@@ -361,7 +369,7 @@ export function buildArticleBody(input: ArticleBodyInput): ArticleBody {
   // Images différées, `dir="auto"`, format réservé et paragraphes vides : tout
   // se fait sur l'arbre assaini, rien par motif sur la chaîne (voir
   // `sanitizeArticleBody`).
-  const html = sanitizeArticleBody(withVideos.html, EAGER_IMAGES);
+  const { html, dir } = sanitizeArticleBody(withVideos.html, EAGER_IMAGES, { translated: input.translated });
 
-  return { html, videoIds: withVideos.ids, words };
+  return { html, videoIds: withVideos.ids, words, dir };
 }

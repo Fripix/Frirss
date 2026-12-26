@@ -2,12 +2,13 @@ import DOMPurify from 'dompurify';
 import { reserveImgAspect } from '../lib/imageAspect';
 import { markTallImages } from '../lib/tallImage';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
+import { hasRtl, mostlyRtl, needsRtl, opensRtl, plainLtr, type DirTexts } from '../lib/textDirection';
 
 /** Blocs qui reçoivent `dir="auto"` dans le corps d'un article. */
 const DIR_AUTO_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'FIGCAPTION']);
 
 /** Passe « corps d'article » en cours (`sanitizeArticleBody`), sinon `null`. */
-let bodyPass: { eagerImages: number; images: number; blockDir: boolean } | null = null;
+let bodyPass: { eagerImages: number; images: number; translated: boolean; blocks: Element[] } | null = null;
 
 /** `auto` en tête d'une liste `sizes`, avec sa virgule. */
 const AUTO_SIZES = /^\s*auto\s*(?:,\s*|$)/i;
@@ -57,8 +58,13 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     withoutAutoSizes(node);
   } else if (node.tagName === 'SOURCE') {
     withoutAutoSizes(node);
-  } else if (bodyPass.blockDir && DIR_AUTO_TAGS.has(node.tagName) && !node.hasAttribute('dir')) {
+  }
+  // Dans une traduction, le `dir` de la page valait pour le texte d'origine.
+  if (node.hasAttribute('dir') ? bodyPass.translated : DIR_AUTO_TAGS.has(node.tagName)) {
     node.setAttribute('dir', 'auto');
+    // Son texte n'est pas encore assaini (les enfants passent après) : le sens
+    // se juge à la fin (`applyDirections`).
+    bodyPass.blocks.push(node);
   }
 });
 
@@ -192,6 +198,74 @@ export function markLinkCards(body: Element): void {
   }
 }
 
+/** Le code ne dit rien du sens d'un texte. */
+const NOT_PROSE = 'pre, code, kbd, samp, script, style, textarea, button, svg, math';
+
+/**
+ * Les textes d'`el` pour juger son sens, sur ses `max` premiers caractères.
+ * Chaque `closest` s'arrête au bloc le plus proche (il porte un `dir`) : pas de
+ * remontée jusqu'à la racine d'un HTML très imbriqué.
+ */
+function dirTexts(el: Element, max: number): DirTexts {
+  const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const out: DirTexts = { prose: '', ownProse: '', seen: '' };
+  while (max > 0 && walker.nextNode()) {
+    const text = (walker.currentNode.nodeValue ?? '').slice(0, max) + ' ';
+    max -= text.length;
+    const parent = walker.currentNode.parentElement;
+    const code = parent?.closest(`[dir], ${NOT_PROSE}`)?.matches(NOT_PROSE);
+    const holder = parent?.closest('[dir], bdi, script, style, textarea');
+    const own = !holder || holder === el;
+    if (!code) out.prose += text;
+    if (!code && own) out.ownProse += text;
+    if (own) out.seen += text;
+  }
+  return out;
+}
+
+/**
+ * Dans un corps `rtl`, ce qui se lit de gauche à droite : le code, et le texte
+ * sans caractère arabe d'une cellule ou d'un `div` (« Galaxy S26+ » se lisait
+ * « +Galaxy S26 »), isolé dans un `<bdi>` : la cellule reste dans sa colonne.
+ * Pas les `div` d'un lien : la CSS des cartes de lien dépend de leurs enfants.
+ */
+function keepLtrParts(body: Element): void {
+  for (const pre of Array.from(body.querySelectorAll('pre:not([dir])'))) {
+    if (pre.querySelector('code') || !hasRtl(pre.textContent ?? '')) pre.setAttribute('dir', 'ltr');
+  }
+  for (const box of Array.from(body.querySelectorAll('td:not([dir]), th:not([dir]), div:not([dir], a *)'))) {
+    if (box.querySelector('[dir], div, table, ul, ol, dl, pre, figure, section, article, button') || !plainLtr(box.textContent ?? '')) continue;
+    const bdi = body.ownerDocument.createElement('bdi');
+    bdi.setAttribute('dir', 'ltr');
+    bdi.append(...Array.from(box.childNodes));
+    box.append(bdi);
+  }
+}
+
+/** Sens du conteneur du corps. */
+export type BodyDir = 'rtl' | 'auto';
+
+/**
+ * Pose `rtl` là où `dir="auto"` se trompe (REG-446) : le corps, quand la
+ * majorité de ses lettres l'est, puis les blocs dont la passe a posé le `dir`
+ * (`needsRtl`), dans l'ordre du document : un bloc suit son plus proche parent
+ * à `dir`, sinon le corps. Après l'assainissement : un `<script>` retiré ne
+ * compte plus.
+ */
+function applyDirections(body: Element, blocks: Element[]): BodyDir {
+  const bodyRtl = mostlyRtl(dirTexts(body, 4000).prose);
+  if (bodyRtl) keepLtrParts(body);
+  const autoRtl = new Set<Element>();
+  for (const block of blocks) {
+    const texts = dirTexts(block, 1000);
+    const parent = block.parentElement?.closest('[dir]');
+    const around = parent ? parent.getAttribute('dir')?.toLowerCase() === 'rtl' || autoRtl.has(parent) : bodyRtl;
+    if (needsRtl(texts, around)) block.setAttribute('dir', 'rtl');
+    else if (opensRtl(texts.seen) && mostlyRtl(texts.ownProse)) autoRtl.add(block);
+  }
+  return bodyRtl ? 'rtl' : 'auto';
+}
+
 /**
  * `sanitizeHtml` pour le corps d'un article, avec les retouches faites sur
  * l'arbre que DOMPurify vient d'assainir, avant son unique sérialisation :
@@ -199,7 +273,8 @@ export function markLinkCards(body: Element): void {
  * - chargement différé (`loading="lazy"`) de toutes les images après les
  *   `eagerImages` premières (`Infinity` : aucune) ;
  * - `dir="auto"` sur `p`, `h1`–`h6`, `li`, `blockquote`, `figcaption` qui n'ont
- *   pas déjà de `dir` (sauf `blockDir: false`) ;
+ *   pas déjà de `dir`, `rtl` là où `auto` se
+ *   tromperait (`applyDirections`) ;
  * - `aspect-ratio` réservé dans le `style` des images aux dimensions connues
  *   (`reserveImgAspect`, `imageAspect.ts`) ;
  * - paragraphes vides et blancs de tête retirés ;
@@ -215,22 +290,27 @@ export function markLinkCards(body: Element): void {
  * où le sérialiseur n'échappe pas `<` : leurs guillemets refermaient la valeur
  * et la suite devenait des attributs, après DOMPurify. Sur l'arbre, un nœud est
  * un élément ou il n'est pas.
+ *
+ * Rend aussi le sens du corps entier (`dir`, REG-446) pour son conteneur, dont
+ * le `dir="auto"` ignorerait les blocs, qui portent tous un `dir`.
+ * `translated` : corps traduit, où le `dir` de la page ne vaut plus.
  */
 export function sanitizeArticleBody(
   html: string | null | undefined,
   eagerImages: number,
-  { blockDir = true }: { blockDir?: boolean } = {},
-): string {
-  if (!html) return '';
-  bodyPass = { eagerImages, images: 0, blockDir };
+  { translated = false }: { translated?: boolean } = {},
+): { html: string; dir: BodyDir } {
+  if (!html) return { html: '', dir: 'auto' };
+  bodyPass = { eagerImages, images: 0, translated, blocks: [] };
   try {
     const body = DOMPurify.sanitize(html, { ...CONFIG, RETURN_DOM: true }) as Element;
     try {
+      const dir = applyDirections(body, bodyPass.blocks);
       dropBlankLead(body);
       wrapTables(body);
       markLinkCards(body);
       markTallImages(body);
-      return body.innerHTML;
+      return { html: body.innerHTML, dir };
     } finally {
       releaseDocument(body.ownerDocument); // voir `parsedDocument.ts`
     }

@@ -2,6 +2,9 @@
 import { describe, it, expect } from 'vitest';
 import { sanitizeHtml, sanitizeArticleBody } from './sanitizeHtml';
 
+/** Le HTML seul du corps assaini. */
+const bodyHtml = (...args: Parameters<typeof sanitizeArticleBody>): string => sanitizeArticleBody(...args).html;
+
 describe('sanitizeHtml', () => {
   it('removes <script> tags', () => {
     expect(sanitizeHtml('<p>ok</p><script>alert(1)</script>')).not.toContain('<script');
@@ -51,7 +54,7 @@ describe('marqueur de surface flottante', () => {
     expect(out).toContain('data-keep="1"');
   });
   it('sanitizeArticleBody le retire aussi', () => {
-    const out = sanitizeArticleBody(html, Infinity);
+    const out = bodyHtml(html, Infinity);
     expect(out).not.toContain('data-floating-surface');
     expect(out).toContain('data-keep="1"');
   });
@@ -70,7 +73,7 @@ describe('bulle d’aide de l’application', () => {
     expect(out).toContain('Texte');
   });
   it('sanitizeArticleBody le retire aussi', () => {
-    const out = sanitizeArticleBody(html, Infinity);
+    const out = bodyHtml(html, Infinity);
     expect(out).not.toContain('data-tip');
     expect(out).toContain('Texte');
   });
@@ -87,45 +90,45 @@ describe('sanitizeArticleBody', () => {
   // parseur HTML aussi, mais `×` n'est pas un caractère de nom XML.
   // `data-a;b` : DOMPurify 3.4.13 l'écarte lui-même ; il ne doit pas lever.
   it.each(['data-a×b', 'data-a;b'])('never throws on an attribute named %s', (name) => {
-    expect(() => sanitizeArticleBody(`<p ${name}="1">x</p>`, 2)).not.toThrow();
-    expect(() => sanitizeArticleBody(`<img src="1.jpg"><img src="2.jpg"><img ${name}="1" src="3.jpg">`, 2)).not.toThrow();
+    expect(() => bodyHtml(`<p ${name}="1">x</p>`, 2)).not.toThrow();
+    expect(() => bodyHtml(`<img src="1.jpg"><img src="2.jpg"><img ${name}="1" src="3.jpg">`, 2)).not.toThrow();
   });
 
   it('keeps an attribute with an XML-invalid name on a block, and adds dir', () => {
-    const out = sanitizeArticleBody('<p data-a×b="1">x</p>', 2);
+    const out = bodyHtml('<p data-a×b="1">x</p>', 2);
     const p = new DOMParser().parseFromString(out, 'text/html').querySelector('p')!;
     expect(p.getAttribute('data-a×b')).toBe('1');
     expect(p.getAttribute('dir')).toBe('auto');
   });
 
   it('keeps an attribute with an XML-invalid name on a lazy image', () => {
-    const out = sanitizeArticleBody('<img src="1.jpg"><img src="2.jpg"><img data-a×b="1" src="3.jpg">', 2);
+    const out = bodyHtml('<img src="1.jpg"><img src="2.jpg"><img data-a×b="1" src="3.jpg">', 2);
     const img = new DOMParser().parseFromString(out, 'text/html').querySelectorAll('img')[2];
     expect(img.getAttribute('data-a×b')).toBe('1');
     expect(img.getAttribute('loading')).toBe('lazy');
   });
 
   it('appends the attribute after the existing ones', () => {
-    expect(sanitizeArticleBody('<p class="c">x</p>', 2)).toBe('<p class="c" dir="auto">x</p>');
-    expect(sanitizeArticleBody('<img src="1.jpg"><img src="2.jpg"><img src="3.jpg" alt="">', 2))
+    expect(bodyHtml('<p class="c">x</p>', 2)).toBe('<p class="c" dir="auto">x</p>');
+    expect(bodyHtml('<img src="1.jpg"><img src="2.jpg"><img src="3.jpg" alt="">', 2))
       .toBe('<img src="1.jpg"><img src="2.jpg"><img src="3.jpg" alt="" loading="lazy">');
   });
 
   it('overrides loading="eager" to lazy past the eager images, in place', () => {
-    expect(sanitizeArticleBody('<img src="1.jpg"><img src="2.jpg"><img loading="eager" src="3.jpg">', 2))
+    expect(bodyHtml('<img src="1.jpg"><img src="2.jpg"><img loading="eager" src="3.jpg">', 2))
       .toBe('<img src="1.jpg"><img src="2.jpg"><img loading="lazy" src="3.jpg">');
   });
 });
 
 // Le fantôme de balayage (`ReadingPane`) passe par la même passe sur l'arbre :
-// format réservé et paragraphes vides retirés, mais sans chargement différé
-// ni `dir` — ce qu'il faisait déjà quand c'étaient des motifs.
+// format réservé, paragraphes vides retirés, sens par bloc, mais sans
+// chargement différé.
 describe('sanitizeArticleBody — fantôme de balayage', () => {
-  const ghost = (html: string) => sanitizeArticleBody(html, Infinity, { blockDir: false });
+  const ghost = (html: string) => bodyHtml(html, Infinity);
 
-  it('reserves the aspect, drops empty paragraphs, and adds nothing else', () => {
+  it('reserves the aspect, drops empty paragraphs, and defers no image', () => {
     expect(ghost('<p> </p><img src="1.jpg" width="4" height="3"><img src="2.jpg"><img src="3.jpg"><p>x</p>'))
-      .toBe('<img src="1.jpg" width="4" height="3" style="aspect-ratio:auto 4/3"><img src="2.jpg"><img src="3.jpg"><p>x</p>');
+      .toBe('<img src="1.jpg" width="4" height="3" style="aspect-ratio:auto 4/3"><img src="2.jpg"><img src="3.jpg"><p dir="auto">x</p>');
   });
 
   it('never touches the inside of an attribute value', () => {
@@ -139,12 +142,12 @@ describe('sanitizeArticleBody — fantôme de balayage', () => {
 
 describe('sanitizeArticleBody — liens (issue #24)', () => {
   it('ouvre chaque lien du corps dans un nouvel onglet, durci contre le reverse-tabnabbing', () => {
-    const out = sanitizeArticleBody('<p><a href="https://example.com/x">lien</a></p>', 0);
+    const out = bodyHtml('<p><a href="https://example.com/x">lien</a></p>', 0);
     expect(out).toContain('target="_blank"');
     expect(out).toContain('rel="noopener noreferrer"');
   });
   it('laisse une ancre interne naviguer dans la page', () => {
-    const out = sanitizeArticleBody('<p><a href="#notes">notes</a></p>', 0);
+    const out = bodyHtml('<p><a href="#notes">notes</a></p>', 0);
     expect(out).not.toContain('target=');
   });
   it('ne touche pas aux liens hors corps d\'article', () => {
@@ -159,7 +162,7 @@ describe('sanitizeArticleBody — liens (issue #24)', () => {
 describe('sanitizeArticleBody — tableaux larges (M-11)', () => {
   const wrap = (html: string) => {
     const div = document.createElement('div');
-    div.innerHTML = sanitizeArticleBody(html, 2);
+    div.innerHTML = bodyHtml(html, 2);
     return div;
   };
 
@@ -189,7 +192,7 @@ describe('sanitizeArticleBody — tableaux larges (M-11)', () => {
 describe('sanitizeArticleBody — `sizes="auto"` (REG-248)', () => {
   const imgs = (html: string, eager = 0) => {
     const div = document.createElement('div');
-    div.innerHTML = sanitizeArticleBody(html, eager);
+    div.innerHTML = bodyHtml(html, eager);
     return Array.from(div.querySelectorAll('img, source'));
   };
   const srcset = 'https://example.com/c.png?w=300 300w, https://example.com/c.png?w=1024 1024w, https://example.com/c.png?w=1600 1600w';
@@ -229,5 +232,198 @@ describe('sanitizeArticleBody — `sizes="auto"` (REG-248)', () => {
 
   it('hors corps d’article, `sizes` reste tel quel', () => {
     expect(sanitizeHtml(`<img src="https://example.com/a.jpg" srcset="${srcset}" sizes="auto, 100vw">`)).toContain('sizes="auto, 100vw"');
+  });
+});
+
+// REG-446. Un paragraphe arabe qui commence par un mot latin (« Meta تطلق… »)
+// partait de gauche à droite dans le volet : `dir="auto"` suit le premier
+// caractère fort. Le premier essai (`rtl` sur chaque bloc arabe) mettait tout
+// le corps d'un article arabe de gauche à droite : le `dir="auto"` du
+// conteneur ignore les descendants qui portent un `dir`. Le bloc ne reçoit
+// un sens explicite que là où `auto` se tromperait ; le conteneur, lui,
+// reçoit `rtl` quand la majorité des lettres du corps l'est.
+describe('sens des blocs et du corps (REG-446)', () => {
+  const dirs = (html: string, sel = 'p, h1, h2, h3, li, blockquote, figcaption') =>
+    [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll(sel)].map((e) => e.getAttribute('dir'));
+
+  it('corps arabe pur : blocs en auto, corps rtl', () => {
+    const { html, dir } = sanitizeArticleBody('<p>هذا نص تجريبي باللغة العربية (1)</p><p>هذا نص تجريبي باللغة العربية (2)</p>', 2);
+    expect(dirs(html)).toEqual(['auto', 'auto']);
+    expect(dir).toBe('rtl');
+  });
+  it('paragraphe arabe qui commence par « Meta » : rtl ; le corps reste rtl', () => {
+    const { html, dir } = sanitizeArticleBody('<p>Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p><p>وتصل النظارات إلى السعودية والإمارات</p>', 2);
+    expect(dirs(html)).toEqual(['rtl', 'auto']);
+    expect(dir).toBe('rtl');
+  });
+  it('paragraphe anglais qui commence par un nom arabe : inchangé (jamais de `ltr` posé)', () => {
+    const { html, dir } = sanitizeArticleBody('<p>The match ended late in the evening.</p><p>محمد says the deal is done for the season.</p>', 2);
+    expect(dirs(html)).toEqual(['auto', 'auto']);
+    expect(dir).toBe('auto');
+  });
+  it('article anglais avec une citation arabe : la citation rtl par auto, le corps de gauche à droite', () => {
+    const quoteFirst = sanitizeArticleBody('<blockquote>هذا نص تجريبي باللغة العربية</blockquote><p>The minister said this on Tuesday, and the rest of the article is written in English.</p>', 2);
+    expect(dirs(quoteFirst.html)).toEqual(['auto', 'auto']);
+    expect(quoteFirst.dir).toBe('auto');
+    const quoteInside = sanitizeArticleBody('<p>The minister spoke on Tuesday.</p><blockquote>هذا نص تجريبي</blockquote><p>And then he left.</p>', 2);
+    expect(dirs(quoteInside.html)).toEqual(['auto', 'auto', 'auto']);
+    expect(quoteInside.dir).toBe('auto');
+  });
+  it('hébreu qui commence par un mot latin, titres et éléments de liste compris', () => {
+    const { html, dir } = sanitizeArticleBody('<h2>Apple מציגה את המחשב החדש</h2><ul><li>Intel מעבד חדש ומהיר</li><li>מחיר נמוך יותר</li></ul><figure><img src="https://example.com/a.jpg"><figcaption>iPad בגרסה חדשה לגמרי</figcaption></figure>', 2);
+    expect(dirs(html)).toEqual(['rtl', 'rtl', 'auto', 'rtl']);
+    expect(dir).toBe('rtl');
+  });
+  it('chiffres et émojis seuls : rien d’explicite', () => {
+    const { html, dir } = sanitizeArticleBody('<p>2026 🎉</p><p>٢٠٢٦</p>', 2);
+    expect(dirs(html)).toEqual(['auto', 'auto']);
+    expect(dir).toBe('auto');
+  });
+  // Sans caractère fort, `dir="auto"` donne `ltr` (Chromium 159, norme
+  // HTML) : une image seule ou « 2026 » se calait à gauche dans un article arabe.
+  it('bloc sans lettre : le sens de son parent', () => {
+    const ar = sanitizeArticleBody('<p>هذا نص تجريبي باللغة العربية</p><p><img src="https://example.com/a.jpg"></p><p>2026 🎉</p>', 2);
+    // Des chiffres se réordonneraient (« +41 22 » → « 22 41+ ») : comme avant.
+    expect(dirs(ar.html)).toEqual(['auto', 'rtl', 'auto']);
+    expect(ar.dir).toBe('rtl');
+    const en = sanitizeArticleBody('<p>Plain English text here</p><p><img src="https://example.com/a.jpg"></p><p>2026 🎉</p>', 2);
+    expect(dirs(en.html)).toEqual(['auto', 'auto', 'auto']);
+    // Dans une citation de la page en `ltr`, au milieu d'un article arabe.
+    const nested = sanitizeArticleBody('<p>هذا نص تجريبي باللغة العربية</p><div dir="ltr"><p><img src="https://example.com/a.jpg"></p></div>', 2);
+    expect(dirs(nested.html)).toEqual(['auto', 'auto']);
+  });
+  // Le `dir="auto"` d'une citation ne lit pas ses paragraphes (ils portent un
+  // `dir`) : sans rien d'autre, une citation arabe partait de gauche à droite,
+  // sa barre (`border-inline-start`) du mauvais côté.
+  it('citation ou élément de liste faits de paragraphes : le sens de leurs lettres', () => {
+    const ar = sanitizeArticleBody('<blockquote><p>هذا نص تجريبي باللغة العربية</p><p>نص ثان</p></blockquote><ul><li><p>عنصر أول من القائمة</p></li></ul>', 2);
+    expect(dirs(ar.html)).toEqual(['rtl', 'auto', 'auto', 'rtl', 'auto']);
+    const en = sanitizeArticleBody('<blockquote><p>An English quote here</p></blockquote><ul><li><p>First item</p></li></ul>', 2);
+    expect(dirs(en.html)).toEqual(['auto', 'auto', 'auto', 'auto']);
+  });
+  it('seul le début d’un bloc (1000 caractères) est compté', () => {
+    const { html } = sanitizeArticleBody('<p>' + 'كلمة '.repeat(900) + '</p><p>Meta ' + 'كلمة '.repeat(250) + ' word'.repeat(400) + '</p>', 2);
+    expect(dirs(html)).toEqual(['auto', 'rtl']);
+  });
+  it('après un code profondément imbriqué, le texte qui suit compte de nouveau comme prose', () => {
+    const deep = '<div>'.repeat(300) + '<code>aaaa bbbb cccc</code>' + '</div>'.repeat(300);
+    const { html } = sanitizeArticleBody(`<blockquote>${deep}<p>هذا نص تجريبي</p></blockquote>`, 2);
+    expect(dirs(html, 'blockquote')).toEqual(['rtl']);
+  });
+  it('un `dir` posé par la page est gardé, et ne trompe pas le sens du corps', () => {
+    const { html, dir } = sanitizeArticleBody('<p dir="ltr">Meta تطلق Muse Wonder في الأسواق</p><p dir="rtl">هذا نص تجريبي</p><p dir="auto">Hello world, this is English</p><p>نص عربي آخر طويل نسبيا للاختبار</p>', 2);
+    expect(dirs(html)).toEqual(['ltr', 'rtl', 'auto', 'auto']);
+    expect(dir).toBe('rtl');
+  });
+  it('le code ne compte pas et reste de gauche à droite', () => {
+    const code = '<code>const value = computeSomethingLong(input, options, callback);\nreturn value.map(double);</code>';
+    const { html, dir } = sanitizeArticleBody(`<p>Python لغة برمجة سهلة التعلم</p><pre>${code}</pre><p>نكتب الدالة ثم نستدعيها</p>`, 2);
+    expect(html).toContain(code);
+    expect(dirs(html, 'pre, code')).toEqual(['ltr', null]);
+    expect(dir).toBe('rtl');
+  });
+  it('corps vide, ou fait d’un seul paragraphe arabe qui s’ouvre en latin', () => {
+    expect(sanitizeArticleBody('', 2)).toEqual({ html: '', dir: 'auto' });
+    expect(bodyHtml('<p>Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p>', 2)).toBe('<p dir="rtl">Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p>');
+  });
+  it('le sens se compte sur le texte assaini, pas sur un script retiré', () => {
+    const { html } = sanitizeArticleBody('<p>هذا نص <script>var aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = 1;</script>عربي</p>', 2);
+    expect(dirs(html)).toEqual(['auto']);
+  });
+});
+
+// Relecture de REG-446 : aucun bloc qui s'affichait bien ne change de sens.
+describe('un sens juste ne change pas (REG-446)', () => {
+  const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+  const dirs = (html: string, sel = 'p, h1, h2, h3, li, blockquote, figcaption') => [...doc(html).querySelectorAll(sel)].map((e) => e.getAttribute('dir'));
+  // Phrase réelle (tech-wd.com) : majorité de lettres latines, mais arabe.
+  const BRANDS = '4 ترقيات رئيسية في Huawei FreeBuds SE 5 Max تجعلها أفضل من FreeBuds SE 4 ANC';
+  const AR = '<p>أعلنت الشركة اليوم عن هاتفها الجديد في الأسواق العربية، وقالت إن السعر سيكون مناسبا للجميع.</p>';
+  const EN = '<p>The minister spoke on Tuesday in front of the parliament, and the whole room listened to him for an hour.</p>';
+
+  it('phrase arabe pleine de marques : reste de droite à gauche (p, li, titre)', () => {
+    const { html, dir } = sanitizeArticleBody(`${AR}<h2>${BRANDS}</h2><p>${BRANDS}</p><ul><li>${BRANDS}</li><li><p>المعالج: Qualcomm Snapdragon 8 Elite Gen 5.</p></li></ul>`, 2);
+    expect(dirs(html, 'h2, p, ul > li:first-child')).toEqual(['auto', 'auto', 'auto', 'auto', 'auto']);
+    expect(dir).toBe('rtl');
+  });
+  it('la même, seule dans un flux court dont la majorité des lettres est latine', () => {
+    const { html, dir } = sanitizeArticleBody(`<p>${BRANDS}</p><ul><li>المعالج: Qualcomm Snapdragon 8 Elite</li></ul>`, 2);
+    expect(dirs(html)).toEqual(['auto', 'auto']);
+    expect(dir).toBe('auto');
+    // Hors d'un bloc, `auto` lit l'arabe : le corps ne passe pas en `ltr`.
+    expect(sanitizeArticleBody(`<div>${BRANDS}</div>`, 2).dir).toBe('auto');
+  });
+  it('sous un élément de liste latin d’un article arabe : reste de droite à gauche', () => {
+    const { html } = sanitizeArticleBody(`${AR}<ul><li>Samsung Galaxy S26 Ultra<ul><li>المعالج: Qualcomm Snapdragon 8 Elite</li></ul></li></ul>`, 2);
+    expect(dirs(html, 'li')).toEqual(['auto', 'auto']);
+  });
+  it('phrase anglaise ou française qui cite un long passage arabe : reste de gauche à droite', () => {
+    const { html, dir } = sanitizeArticleBody(`${EN}<p>He said: «هذا نص تجريبي باللغة العربية من اليمين إلى اليسار» (twice).</p><p>Le proverbe « الصبر مفتاح الفرج والعلم نور والجهل ظلام » est connu.</p><blockquote><p>He said: «هذا نص تجريبي باللغة العربية من اليمين إلى اليسار».</p></blockquote>`, 2);
+    expect(dirs(html)).toEqual(['auto', 'auto', 'auto', 'auto', 'auto']);
+    expect(dir).toBe('auto');
+  });
+  it('« Meta تطلق… » : rtl dans un article arabe, comme avant dans un article latin', () => {
+    const meta = '<p>Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p>';
+    expect(dirs(sanitizeArticleBody(AR + meta, 2).html)).toEqual(['auto', 'rtl']);
+    expect(dirs(sanitizeArticleBody(meta, 2).html)).toEqual(['rtl']);
+    expect(dirs(sanitizeArticleBody(EN + meta, 2).html)).toEqual(['auto', 'auto']);
+  });
+  it('dans une citation, le sens vient de la citation, pas du corps', () => {
+    const ar = sanitizeArticleBody(`${EN}<blockquote><p>قال الوزير: سنعمل معا.</p><p>Meta تطلق نظارات جديدة في الأسواق</p></blockquote>`, 2);
+    expect(dirs(ar.html)).toEqual(['auto', 'auto', 'auto', 'auto']);
+    const en = sanitizeArticleBody(`${AR}<blockquote><p>The club won.</p><p>And again.</p><p>He said: «هذا نص تجريبي».</p></blockquote>`, 2);
+    expect(dirs(en.html)).toEqual(['auto', 'auto', 'auto', 'auto', 'auto']);
+  });
+  // Fiches techniques : des noms de produits ne prouvent pas un texte latin.
+  it('fiche imbriquée sous un nom de produit, fiche courte : restent de droite à gauche', () => {
+    const nested = sanitizeArticleBody(`${AR}<ul><li>Samsung Galaxy S26 Ultra<ul><li>Snapdragon 8 Elite Gen 5</li><li>الشاشة: 6.8-inch Dynamic AMOLED 2X, 120 Hz.</li><li>One UI 9</li></ul></li></ul>`, 2);
+    expect(dirs(nested.html, 'li')).toEqual(['auto', 'auto', 'auto', 'auto']);
+    const sheet = '<h3>Samsung Galaxy S26 Ultra</h3><p>المعالج: Qualcomm Snapdragon 8 Elite Gen 5.</p>';
+    const feed = sanitizeArticleBody(sheet + sheet, 2);
+    expect(dirs(feed.html)).toEqual(['auto', 'auto', 'auto', 'auto']);
+    expect(feed.dir).toBe('auto');
+  });
+  it('élément de liste latin qui contient une liste arabe : jugé sur son propre texte', () => {
+    const { html } = sanitizeArticleBody(`${AR}<ul><li>Samsung Galaxy S26+<ul><li>وتصل النظارات إلى السعودية</li><li>Meta تطلق نظارات جديدة</li></ul></li><li>+41 22<ul><li>هاتف</li></ul></li></ul>`, 2);
+    expect(dirs(html, 'li')).toEqual(['auto', 'auto', 'auto', 'auto', 'auto']);
+  });
+  it('nom de produit puis tableau arabe : le corps n’est jamais ltr', () => {
+    expect(sanitizeArticleBody('<p>Samsung Galaxy S26 Ultra</p><table><tbody><tr><td>المعالج</td><td>Qualcomm Snapdragon 8 Elite Gen 5</td></tr><tr><td>الشاشة</td><td>Dynamic AMOLED 2X</td></tr></tbody></table>', 2).dir).toBe('auto');
+  });
+  it('`div` de texte latin dans un corps arabe : isolé, comme une cellule ; pas une carte de lien', () => {
+    const { html } = sanitizeArticleBody(`${AR}<div>Galaxy S26+</div><div><div>+41 22</div></div><div>هاتف S26+</div><a href="https://example.com/"><div><div>Title</div><div><img src="https://example.com/i.png"><span>Site</span></div></div></a>`, 2);
+    expect(html.match(/<bdi dir="ltr">/g)).toHaveLength(2);
+    expect(html).toContain('<div><bdi dir="ltr">Galaxy S26+</bdi></div><div><div><bdi dir="ltr">+41 22</bdi></div></div>');
+  });
+  it('`<pre>` : le code en ltr, un texte arabe garde le sens du corps', () => {
+    const pres = (html: string) => dirs(sanitizeArticleBody(html, 2).html, 'pre');
+    expect(pres(`${AR}<pre>قفا نبك من ذكرى حبيب ومنزل</pre>`)).toEqual([null]);
+    // Seul : le `auto` du corps lit le `pre`, il est déjà de droite à gauche.
+    expect(sanitizeArticleBody('<pre>قفا نبك من ذكرى حبيب ومنزل</pre>', 2)).toEqual({ html: '<pre>قفا نبك من ذكرى حبيب ومنزل</pre>', dir: 'auto' });
+    expect(pres(`${AR}<pre>npm install;</pre><pre>1 + 2;</pre><pre><code>// تعليق عربي طويل\nf(x);</code></pre>`)).toEqual(['ltr', 'ltr', 'ltr']);
+    expect(pres(`${AR}<pre>+--+\n|  |</pre>`)).toEqual(['ltr']);
+    expect(pres(`${AR}<pre>المعالج: Qualcomm Snapdragon 8 Elite Gen 5</pre>`)).toEqual([null]);
+    expect(pres(`${EN}<pre>npm install;</pre>`)).toEqual([null]);
+    expect(pres(`${AR}<pre dir="rtl">npm</pre>`)).toEqual(['rtl']);
+  });
+  it('numéros, calculs, plages : jamais réordonnés', () => {
+    const { html } = sanitizeArticleBody(`${AR}<p>+41 22 123 45 67</p><p>5 + 3 = 8</p><p>10:30 – 12:45</p>`, 2);
+    expect(dirs(html)).toEqual(['auto', 'auto', 'auto', 'auto']);
+  });
+  it('cellules latines d’un article arabe : lues de gauche à droite, le tableau reste rtl', () => {
+    const table = '<table><tbody><tr><th>الجهاز</th><td>Galaxy <b>S26</b>+</td><td>+41 22</td><td dir="ltr">A+</td><td><p>B+</p></td><td></td></tr></tbody></table>';
+    const { html } = sanitizeArticleBody(AR + table, 2);
+    expect([...doc(html).querySelectorAll('th, td')].map((c) => c.innerHTML)).toEqual([
+      'الجهاز', '<bdi dir="ltr">Galaxy <b>S26</b>+</bdi>', '<bdi dir="ltr">+41 22</bdi>', 'A+', '<p dir="auto">B+</p>', '',
+    ]);
+    expect(dirs(html, 'table, th, td')).toEqual([null, null, null, null, 'ltr', null, null]);
+    expect(sanitizeArticleBody(EN + table, 2).html).not.toContain('<bdi');
+  });
+  it('traduction : le `dir` de la page d’origine ne vaut plus pour le texte traduit', () => {
+    const page = '<div dir="rtl"><p dir="rtl">Meta lance ses lunettes.</p><p>Texte français.</p></div>';
+    const tr = sanitizeArticleBody(page, 2, { translated: true });
+    expect(dirs(tr.html, 'div, p')).toEqual(['auto', 'auto', 'auto']);
+    expect(dirs(sanitizeArticleBody('<div dir="ltr"><p dir="ltr">هذا نص تجريبي</p></div>', 2, { translated: true }).html, 'div, p')).toEqual(['rtl', 'auto']);
+    expect(dirs(sanitizeArticleBody(page, 2).html, 'div, p')).toEqual(['rtl', 'rtl', 'auto']);
   });
 });

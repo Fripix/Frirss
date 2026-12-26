@@ -3962,6 +3962,52 @@ l'article le quitte, comme Échap ; sans article malgré tout, le volet vide
 offre un bouton « Quitter le mode Focus » (sinon, sur iPad en paysage, aucune
 sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
 
+- **Sens d'écriture du corps** (1.12.0, `needsRtl` de
+  `src/lib/textDirection.ts`, appliqué par `sanitizeArticleBody`) :
+  `dir="auto"` suit le premier caractère fort, et un paragraphe arabe qui
+  commence par « Meta » ou « Huawei » partait de gauche à droite (vu dans un
+  flux tech arabe). Deux règles du navigateur comptent aussi, relevées dans
+  Chromium 159 et conformes à la norme HTML : le `dir="auto"` d'un élément
+  **ignore ses descendants qui portent un `dir`** (`auto` compris), et sans
+  caractère fort il donne `ltr`. Le conteneur du corps, `dir="auto"` sur des
+  blocs qui ont tous le leur, restait donc de gauche à droite pour un article
+  arabe (listes, tableaux, images). Désormais `rtl` est posé là où il manque,
+  et **jamais `ltr` sur le corps ni sur un bloc** : des noms de produits
+  latins ne prouvent pas qu'un texte n'est pas arabe.
+  - **Le conteneur** reçoit `rtl` quand la majorité des lettres du corps
+    affiché l'est (4 000 premiers caractères, code exclu), sinon `auto`.
+    Calculé avec le HTML du corps (`buildArticleBody`, mémoïsé) : flux,
+    article complet ou traduction affichée ; le fantôme du balayage fait de
+    même.
+  - **Un bloc** (`p`, `h1`–`h6`, `li`, `blockquote`, `figcaption` sans `dir`
+    de la page) reçoit `rtl` quand trois conditions sont réunies : ce qui
+    l'entoure est de droite à gauche (le bloc parent, sinon le corps), son
+    `auto` donnerait `ltr`, et la majorité de ses lettres est arabe (1 000
+    premiers caractères, hors code et hors blocs imbriqués ; une citation
+    faite de paragraphes se juge sur eux). Un bloc sans lettre ni chiffre
+    (une image) suit aussi ce qui l'entoure ; avec des chiffres il reste en
+    `auto` : « +41 22 » se lirait « 22 41+ ».
+  - **Dans un corps `rtl`**, un `pre` qui contient un `code`, ou sans aucun
+    caractère arabe, reçoit `ltr` (un poème arabe garde son sens) ; le texte
+    sans caractère arabe d'une cellule ou d'un `div` simple (sans bloc
+    dedans, hors d'un lien) est isolé dans un `<bdi dir="ltr">`
+    (« Galaxy S26+ » se lisait « +Galaxy S26 »), la cellule et le tableau
+    restent `rtl`.
+  - **Dans une traduction** (`translated`), le `dir` de la page d'origine ne
+    compte plus : il valait pour l'autre langue.
+  Limites : dans un article latin, un paragraphe arabe qui commence par un mot
+  latin reste de gauche à droite, une citation arabe faite de paragraphes garde
+  sa barre à gauche, et un paragraphe anglais qui commence par un nom arabe
+  reste de droite à gauche, comme avant. Dans un article surtout arabe, une
+  phrase anglaise qui cite un passage arabe plus long qu'elle passe de droite à
+  gauche (rien ne la distingue de « Meta تطلق… ») ; un article anglais écrit
+  sans paragraphes (`div`) qui cite un long texte arabe aussi.
+  Écritures de droite à gauche : hébreu, arabe (persan, ourdou…), syriaque,
+  thâna, n'ko, samaritain, mandéen, adlam, rohingya, par plages de code.
+  Titres de la liste, cartes, titre du volet et résumé IA ne changent pas
+  (un premier essai qui posait `rtl` partout a été retiré : le corps arabe
+  passait de gauche à droite).
+
 - **Où** : `src/components/ReadingPane/ReadingPane.tsx`, `src/utils/sanitizeHtml.ts`,
   `src/lib/articleBody.ts` (fabrication du corps), `src/lib/readingBody.ts`
   (ce qui est montré, et quand), `src/lib/imageAspect.ts` (réservation de la
@@ -4140,7 +4186,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `innerHTML`) : chargement différé, `dir="auto"` (sur `p`, `h1`–`h6`, `li`,
   `blockquote`, `figcaption` sans `dir`) et `aspect-ratio` dans le hook
   `afterSanitizeAttributes`, actif le temps de cet appel seulement ; puis
-  retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
+  le sens de chaque bloc et du corps sur l'arbre assaini (voir *Sens
+  d'écriture du corps*) ; puis retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
   blancs de tête ; enfin chaque tableau extérieur passe dans un
   `<div class="article-scroll-x">` (`wrapTables`, second round — voir
   *Tableaux larges et code* ci-dessous). **Plus aucun motif sur le HTML
@@ -4168,9 +4215,9 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   sur les moteurs à l'ancienne règle (jsdom, Safari et Chrome anciens) —
   l'exception remontait jusqu'à la seule frontière d'erreur de l'application,
   un article de flux la faisait tomber. Le fantôme de balayage
-  (`ReadingPane`) prend la même passe avec `eagerImages: Infinity` et
-  `blockDir: false` : format réservé et paragraphes vides, sans chargement
-  différé ni `dir`, comme avant. Un corps sans aucune balise sort désormais
+  (`ReadingPane`) prend la même passe avec `eagerImages: Infinity` :
+  format réservé, paragraphes vides et sens par bloc, sans chargement
+  différé. Un corps sans aucune balise sort désormais
   sérialisé (`&` → `&amp;`), au lieu d'être rendu tel quel ; le rendu est le
   même. Pièges corrigés en 1.7.0 : c'étaient des motifs sur le HTML sérialisé.
   Ceux de `dir`/`loading` n'avaient pas de borne après le nom de balise —
@@ -4256,7 +4303,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   **pas** la vitesse : ce geste écrit, un coup de doigt involontaire ne doit
   rien déclencher.
   **Le fantôme montre ce que le rendu montrera** (`swipeGhost.tsx`, 1.10.0) :
-  `dir="auto"` sur le titre, le corps et chaque bloc, mêmes marges que
+  `dir="auto"` sur le titre, le sens du corps et de chaque bloc comme dans
+  l'article (*Sens d'écriture du corps*), mêmes marges que
   l'`<article>`, colonne de lecture limitée de l'appareil, et la boîte
   « Résumé IA » quand le rendu l'aura (panneau toujours là pour ce flux, ou
   résumé automatique qui partira — alors en cours), rendue par le vrai
@@ -5934,7 +5982,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     rien ; une couleur que le modèle ajouterait s'en va. Les façades vidéo
     sont posées après, par `buildArticleBody`, leur bouton reste), puis
     **repasse par `buildArticleBody`** comme
-    l'original : façades vidéo, sanitiseur, images différées, `dir="auto"`. Le
+    l'original : façades vidéo, sanitiseur, images différées, sens des blocs
+    et du corps (celui de la traduction, pas de la source). Le
     corps affiché est `showing === 'translation' ? traduit : source`, dans le
     même `bodyProp` mémoïsé (identité stable) ; le `<h1>` montre le titre
     traduit (rendu en texte). La pastille « x min » reste celle de la source.
@@ -11987,7 +12036,8 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
   à un lecteur polonais dès le premier écran. Les lecteurs d'écran choisissent
   voix et prononciation sur cet attribut. Pas de `dir` : les dix langues
   d'interface vont de gauche à droite, le chinois simplifié compris ; le sens d'écriture ne concerne que le
-  **contenu** des articles, porté bloc par bloc par `dir="auto"`, et le texte
+  **contenu** des articles, porté bloc par bloc et par le corps
+  (*Sens d'écriture du corps*), et le texte
   du panneau « Résumé IA », dont la langue est connue : `lang` et `dir`
   explicites sur chaque paragraphe (voir « Corps » du panneau).
 - ⚠️ **Ce que la parité NE voit pas.** Le script du `CLAUDE.md` compare les

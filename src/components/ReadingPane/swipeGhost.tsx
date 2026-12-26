@@ -57,6 +57,8 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
   const adjDate = formatArticleDate(adj.published);
   const adjKind = readingBodyKind({ rssHtml: adj.content, extractedHtml: o.extractedHtml, autoExtract: o.autoExtract });
   const adjHtml = adjKind === 'skeleton' ? '' : displayedHtml(adj.content, o.extractedHtml);
+  // Corps et sens calculés ensemble, comme le rendu (`buildArticleBody`).
+  const adjBody = adjKind === 'skeleton' ? null : sanitizeArticleBody(adjHtml, Infinity);
   // Durée de lecture du contenu réellement montré, comme dans le rendu.
   const wc = adjHtml.replace(/<[^<>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const rt = readingMinutes(wc);
@@ -97,9 +99,9 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
       (adjKind === 'skeleton'
         ? o.skeletonHtml
         // Même passe sur l'arbre que le rendu (format réservé, paragraphes
-        // vides, `dir="auto"` par bloc), sans chargement différé.
-        : '<div dir="auto" class="article-content leading-relaxed" style="color:var(--reading-text);font-size:var(--fs-reading-body)">' +
-            sanitizeArticleBody(adjHtml, Infinity) +
+        // vides, sens par bloc et du corps), sans chargement différé.
+        : '<div dir="' + (adjBody?.dir ?? 'auto') + '" class="article-content leading-relaxed" style="color:var(--reading-text);font-size:var(--fs-reading-body)">' +
+            (adjBody?.html ?? '') +
           '</div>') +
     '</div>';
 

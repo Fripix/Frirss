@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sanitizeArticleBody } from './sanitizeHtml';
 
+/** Le HTML seul du corps assaini. */
+const bodyHtml = (...args: Parameters<typeof sanitizeArticleBody>): string => sanitizeArticleBody(...args).html;
+
 /*
  * Carte de lien Ghost de selfh.st dans l'article complet (campagne 1.11.5-r2,
  * N1) : Readability retire les classes `kg-bookmark-*`, l'icône du site gardait
@@ -13,7 +16,7 @@ import { sanitizeArticleBody } from './sanitizeHtml';
  */
 const body = (html: string) => {
   const box = document.createElement('div');
-  box.innerHTML = sanitizeArticleBody(html, Infinity);
+  box.innerHTML = bodyHtml(html, Infinity);
   return box;
 };
 const cards = (html: string) => body(html).querySelectorAll('figure.link-card');

@@ -7,6 +7,9 @@ import { sanitizeExtracted } from '../utils/extractContent';
 import { segmentArticle } from './articleSegments';
 import { plainText } from '../components/ReadingPane/useArticleTranslation';
 
+/** Le HTML seul du corps assaini. */
+const bodyHtml = (...args: Parameters<typeof sanitizeArticleBody>): string => sanitizeArticleBody(...args).html;
+
 /*
  * Chrome garde en mémoire tout document analysé (DOMParser, DOMPurify) qui
  * contient une `<video>` ou une `<picture><source media>` : leurs « activités
@@ -80,7 +83,7 @@ describe('purifyToString', () => {
 describe('chaque analyse de HTML de l’app vide son document', () => {
   for (const [label, run] of [
     ['sanitizeHtml', () => sanitizeHtml(MEDIA)],
-    ['sanitizeArticleBody', () => sanitizeArticleBody(MEDIA, 1)],
+    ['sanitizeArticleBody', () => bodyHtml(MEDIA, 1)],
     ['sanitizeExtracted', () => sanitizeExtracted(MEDIA)],
   ] as const) {
     it(label, () => {

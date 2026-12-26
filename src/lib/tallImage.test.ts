@@ -14,6 +14,9 @@ import { rememberImageSize, forgetMeasuredSizes } from './imageAspect';
 import { sanitizeArticleBody } from '../utils/sanitizeHtml';
 import { buildArticleBody } from './articleBody';
 
+/** Le HTML seul du corps assaini. */
+const bodyHtml = (...args: Parameters<typeof sanitizeArticleBody>): string => sanitizeArticleBody(...args).html;
+
 /*
  * Issue #46 : une image très haute (une infographie de 300 × 5000) se
  * réduisait, sous le plafond `max-height: 80vh`, à une bande de quelques
@@ -24,7 +27,7 @@ import { buildArticleBody } from './articleBody';
 
 const body = (html: string) => {
   const box = document.createElement('div');
-  box.innerHTML = sanitizeArticleBody(html, Infinity);
+  box.innerHTML = bodyHtml(html, Infinity);
   return box;
 };
 const tall = (el: Element | null) => !!el?.classList.contains(TALL_IMAGE_CLASS);
@@ -170,7 +173,7 @@ describe('avant le chargement : d’après les attributs, puis la mesure du réc
   });
   it('le même article donne toujours la même chaîne (contrat de stabilité)', () => {
     const html = '<p>x</p><img src="https://x.test/info.png" width="300" height="5000">';
-    expect(sanitizeArticleBody(html, 2)).toBe(sanitizeArticleBody(html, 2));
+    expect(bodyHtml(html, 2)).toBe(bodyHtml(html, 2));
   });
 });
 

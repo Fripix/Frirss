@@ -82,6 +82,13 @@ la release publiée.
   déjà bloqué avec la 1.11.x doit effacer une fois les données du site pour
   recevoir la mise à jour.
 
+- **Articles en arabe, persan ou hébreu** : dans un article écrit de droite à
+  gauche, un paragraphe qui commence par un mot latin (« Meta », « iPhone »)
+  s'affiche maintenant de droite à gauche, et les listes, les citations et les
+  images seules se placent à droite ; le code et les noms latins des tableaux
+  se lisent de gauche à droite. La traduction en français d'un article arabe
+  s'affiche de gauche à droite. Les titres de la liste ne changent pas.
+
 - **« Marquer lu au défilement » fiable** : l'option ne marquait plus rien
   après être passé à une vue du même nombre d'articles ou après un changement
   d'ordre. À l'inverse, passer en Grille marquait lus, sans rien dire, tous les

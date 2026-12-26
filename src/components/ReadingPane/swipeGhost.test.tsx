@@ -50,10 +50,23 @@ describe('fantôme du balayage — même rendu que l’article', () => {
     expect(el.querySelector('h1')?.getAttribute('dir')).toBe('auto');
     // Titre équilibré comme dans l'article : sinon il se recoupe à la fin du geste.
     expect(el.querySelector('h1')?.classList.contains('reading-title')).toBe(true);
-    expect(el.querySelector('.article-content')?.getAttribute('dir')).toBe('auto');
+    // Corps surtout arabe : `rtl`, comme dans l'article (REG-446 : le
+    // `dir="auto"` du conteneur ignore les blocs, qui portent tous un `dir`).
+    expect(el.querySelector('.article-content')?.getAttribute('dir')).toBe('rtl');
     const paragraphs = [...el.querySelectorAll('.article-content p')];
     expect(paragraphs.length).toBe(2);
     for (const p of paragraphs) expect(p.getAttribute('dir')).toBe('auto');
+  });
+
+  it('un corps latin garde `auto`, ses paragraphes aussi ; dans un corps arabe, « Meta تطلق… » part de droite à gauche', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    fillSwipeGhost(el, { ...adj, content: '<p>Plain English text.</p><p>Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p><p>And more English text here to keep the majority.</p>' }, base);
+    expect(el.querySelector('.article-content')?.getAttribute('dir')).toBe('auto');
+    expect([...el.querySelectorAll('.article-content p')].map((p) => p.getAttribute('dir'))).toEqual(['auto', 'auto', 'auto']);
+    fillSwipeGhost(el, { ...adj, content: '<p>Meta تطلق نظارات Muse الجديدة في الأسواق العربية</p>' }, base);
+    expect(el.querySelector('.article-content')?.getAttribute('dir')).toBe('rtl');
+    expect(el.querySelector('.article-content p')?.getAttribute('dir')).toBe('rtl');
   });
 
   it('prend la colonne limitée de l’appareil, avec sa largeur', () => {

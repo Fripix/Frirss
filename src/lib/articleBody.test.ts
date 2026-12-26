@@ -303,6 +303,18 @@ describe('buildArticleBody', () => {
       .toBe('<p dir="auto">a</p><h2 dir="auto">b</h2><li dir="auto">c</li>');
   });
 
+  // REG-446 : le sens du corps entier, pour son conteneur (`dir="auto"` y
+  // ignore les blocs, qui portent tous un `dir`). Il suit ce qui est AFFICHÉ :
+  // l'article complet quand il remplace le flux.
+  it('donne le sens du corps affiché', () => {
+    expect(build('<p>هذا نص تجريبي باللغة العربية</p>').dir).toBe('rtl');
+    expect(build('<p>Plain English text</p>').dir).toBe('auto');
+    expect(build('').dir).toBe('auto');
+    const arabicPage = '<p>' + 'هذا نص تجريبي باللغة العربية من اليمين إلى اليسار '.repeat(4) + '</p>';
+    expect(build('<p>هذا نص</p>', arabicPage).dir).toBe('rtl');
+    expect(build('<p>هذا نص</p>', '<p>' + 'The full article is written in English here. '.repeat(4) + '</p>').dir).toBe('auto');
+  });
+
   it('ne double pas un dir déjà présent', () => {
     expect(build('<p dir="rtl">a</p>').html).toBe('<p dir="rtl">a</p>');
   });

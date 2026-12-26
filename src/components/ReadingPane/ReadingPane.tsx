@@ -1391,6 +1391,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     () => (articleTranslation.html === null ? null : buildArticleBody({
       rssHtml: articleTranslation.html,
       extractedHtml: null,
+      translated: true,
       inlineVideos,
       // Le corps traduit porte la langue de la traduction (`lang`) ; les
       // libellés de la façade, eux, sont dans celle de l'interface.
@@ -1426,6 +1427,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     };
   }, [aiUsable, online, selectedArticle, showTranslatedBody, translateQueued, articleCanTranslate, articleTranslationState, translateWhenReady]);
   const shownBodyHtml = showTranslatedBody ? translatedBody.html : body.html;
+  // Le sens du texte AFFICHÉ (REG-446) : une traduction française d'un article
+  // arabe est de gauche à droite.
+  const shownBodyDir = showTranslatedBody ? translatedBody.dir : body.dir;
   const bodyProp = useMemo(() => ({ __html: shownBodyHtml }), [shownBodyHtml]);
   // Image très haute (issue #46) : classée à son arrivée, d'après ses
   // dimensions naturelles (`tallImage.ts`). L'écoute vit avec le nœud du corps
@@ -2475,7 +2479,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             <div dangerouslySetInnerHTML={SKELETON_PROP} />
           ) : (
             <div
-              dir="auto"
+              dir={shownBodyDir}
               lang={shownBodyLang}
               /* `reading-body-enter` ne joue qu'au MONTAGE de cet élément.
                  Changer d'article réutilise le même nœud, et la bascule
