@@ -10,10 +10,11 @@ import { useAndroidBack } from './hooks/useAndroidBack';
 import { fixedBackLayers } from './lib/historyLayers';
 import { useAndroidViewportHeight } from './hooks/useAndroidViewportHeight';
 import { useDrawerOffDesktop } from './hooks/useDrawerOffDesktop';
+import { useServerReload } from './hooks/useServerReload';
 import { hydrateExtractCache } from './lib/extractCache';
 import { hydratePrefs, refreshPrefs, stopSync } from './lib/prefsSync';
 import { installPrefsRefreshTriggers } from './lib/prefsRefreshTriggers';
-import { saveLastView, loadLastView } from './lib/lastView';
+import { loadLastView } from './lib/lastView';
 import { startupAction } from './lib/startupView';
 import { completeOidcReturn } from './lib/oidcReturn';
 import { readOidcFragment, oidcErrorTarget } from './lib/oidcFragment';
@@ -55,7 +56,6 @@ export default function App() {
   const setBackendAuth = useAuthStore((s) => s.setBackendAuth);
   const activeServerId = useAuthStore((s) => s.activeServerId);
   const loadSubscriptions = useFeedStore((s) => s.loadSubscriptions);
-  const resetAndReload = useFeedStore((s) => s.resetAndReload);
   const selectedArticle = useFeedStore((s) => s.selectedArticle);
   const selectedFeedId = useFeedStore((s) => s.selectedFeed?.id);
   const filter = useFeedStore((s) => s.filter);
@@ -351,31 +351,9 @@ export default function App() {
     }
   }, [backendToken]);
 
-  // ── Persist the current view (feed/label + filter) for resume-on-open ──
-  // Device-local, keyed by active server. The open article is not tracked.
-  useEffect(() => {
-    return useFeedStore.subscribe((s, p) => {
-      if (s.selectedFeed !== p.selectedFeed || s.filter !== p.filter) {
-        saveLastView(useAuthStore.getState().activeServerId, {
-          feed: s.selectedFeed,
-          filter: s.filter,
-        });
-      }
-    });
-  }, []);
-
-  // ── Reload everything when the active FreshRSS server changes ──
-  const prevServerRef = useRef(activeServerId);
-  useEffect(() => {
-    if (!isAuthenticated) {
-      prevServerRef.current = activeServerId;
-      return;
-    }
-    if (prevServerRef.current !== activeServerId) {
-      prevServerRef.current = activeServerId;
-      resetAndReload();
-    }
-  }, [activeServerId, isAuthenticated, resetAndReload]);
+  // ── Persist the current view for resume-on-open, and reload everything
+  // when the active FreshRSS server changes ──
+  useServerReload();
 
   // ── L'adresse suit l'article ouvert (après le changement de serveur) ──
   useArticleLink();

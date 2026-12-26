@@ -915,7 +915,10 @@ filtre Non lus à chaque ouverture.
   les deux entrées de la barre latérale, pour que l'état d'accueil
   (`homeEntry`, surlignage) soit le même qu'après un clic.
 - **La dernière vue reste enregistrée** quel que soit le réglage : repasser à
-  « Dernière vue » rouvre bien la vue quittée.
+  « Dernière vue » rouvre bien la vue quittée. **Une bascule de serveur la
+  note aussi** (`useServerReload`) : l'accueil du nouveau serveur s'affiche, et
+  c'est lui qu'un rechargement rouvre, plus le dernier flux lu autrefois sur ce
+  serveur (1.12.0). Se connecter ne la touche pas.
 - Favoris et À lire plus tard ne sont pas proposés : non demandés, faciles à
   ajouter.
 
