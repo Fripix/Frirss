@@ -7272,7 +7272,10 @@ serveur de développement en 1.4.4.)*
   `aria-hidden` qui porte des paragraphes (copie d'un carrousel, fenêtre
   fermée) et un court texte sans phrase (une icône) restent dehors —, ni un contrôle ou son libellé ; et **jamais remis, preuve ou pas** : la signature de
   l'auteur (`BYLINE_SIGNALS`), les commentaires (classe ou id `comment(s)`,
-  `commentaire(s)`, `disqus`, `respond`, schema.org `Comment`), ce que la
+  `commentaire(s)`, `disqus`, `respond`, schema.org `Comment` ; pas un
+  intertitre dont l'id reprend le texte — « Comment obtenir un numéro
+  virtuel ? », `h-comment-obtenir-son-numero-virtuel` : Frandroid, Les
+  Numériques et LinuxFr y perdaient leurs intertitres, 1.12.0), ce que la
   page soustrait aux extraits des moteurs (`[data-nosnippet]` : l'encart
   Numerama+, les appels de Frandroid, REG-237), un panneau
   de réglages (un bloc qui porte un champ ou une liste de choix et moins de
@@ -7319,16 +7322,21 @@ serveur de développement en 1.4.4.)*
      leur `<h1>` du titre revenait en tête de l'article ;
   3. **trou** — il est entre le premier et le dernier bloc lu (un corps coupé
      par une publicité, un encart, une image). Un **intertitre** du trou que le
-     résultat n'a ni à sa place ni tel quel ailleurs revient même si ses mots
-     se lisent dans un paragraphe, quand il titre des phrases que le résultat
+     résultat n'a ni à sa place ni comme intertitre ailleurs revient, court ou
+     long, même si ses mots se lisent dans un paragraphe ou dans le sommaire
+     de l'article (« Proxy header risks » du blog de L. Koskela, CSS-Tricks,
+     1.12.0), quand il titre des phrases que le résultat
      a à leur place : Tailscale cite « the “Slack Signals RSS” skill » sous
      l'intertitre « Slack Signals “RSS” », que Readability écarte (« rss »
      dans son id), et la section se lisait comme la suite de la précédente ;
-     la plupart des titres des mises à jour d'un direct de Frandroid, cités
-     par leur texte (une vingtaine sur 151 manquent encore : leur bloc suivant
-     n'est pas une phrase à sa place), et « Executive Sponsors » de selfh.st
+     les titres des mises à jour d'un direct de Frandroid, cités par leur
+     texte, et « Executive Sponsors » de selfh.st
      reviennent de même
-     (1.12.0-r2). Le libellé d'une vidéo (« Watch the film ») ou le nom d'un
+     (1.12.0-r2). Des phrases remises reviennent avec l'intertitre qui les
+     titre, même quand le résultat en lit les mots dans une phrase
+     (« Conclusion », « Docker Scout » du blog de Docker, 1.12.0). Limite : un
+     intertitre que ne suit aucune phrase (une liste de liens, une image)
+     reste dehors. Le libellé d'une vidéo (« Watch the film ») ou le nom d'un
      produit suivi de son prix en lien, non ;
   4. **suite** — il suit le dernier bloc lu avec le **même gabarit** qu'un
      des trois derniers blocs lus : même parent, ou un parent de même balise

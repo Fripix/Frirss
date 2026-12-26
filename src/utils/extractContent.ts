@@ -1728,10 +1728,26 @@ function isByline(el: Element): boolean {
 /** Mots d'une classe ou d'un id qui désignent les commentaires (jamais remis). */
 const COMMENT_TOKENS = new Set(['comment', 'comments', 'commentaire', 'commentaires', 'disqus', 'respond']);
 
+/**
+ * L'id d'un intertitre qui reprend son texte (« Comment obtenir un numéro
+ * virtuel ? », `h-comment-obtenir-son-numero-virtuel`) : plus de la moitié de
+ * ses mots s'y lisent, « comment » compris, et il ne finit pas par lui
+ * (`leave-a-comment`). Frandroid, Les Numériques et LinuxFr y perdaient leurs
+ * intertitres, pris pour des commentaires (campagne 1.12.0-r3).
+ */
+function namesItself(heading: Element): boolean {
+  const words = (text: string) => text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const id = words(heading.getAttribute('id') || '');
+  if (!id.includes('comment') || id[id.length - 1] === 'comment') return false;
+  const own = new Set(words(heading.textContent || ''));
+  return own.has('comment') && id.filter((word) => own.has(word)).length * 2 > id.length;
+}
+
 /** Les commentaires d'un billet, ou leur compteur : par leur nom, ou par schema.org. */
 function isComments(el: Element): boolean {
-  const tokens = `${el.getAttribute('class') || ''} ${el.getAttribute('id') || ''}`.toLowerCase().split(/[^a-z0-9]+/);
-  if (tokens.some((token) => COMMENT_TOKENS.has(token))) return true;
+  const named = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).some((token) => COMMENT_TOKENS.has(token));
+  if (named(el.getAttribute('class') || '')) return true;
+  if (named(el.getAttribute('id') || '') && !(/^h[1-6]$/i.test(el.tagName) && namesItself(el))) return true;
   return /comment/i.test(el.getAttribute('itemtype') || '') || /(?:^|\s)comments?(?:\s|$)/i.test(el.getAttribute('itemprop') || '');
 }
 
@@ -3050,18 +3066,26 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   const captions = new Set<number>();
   /** Parmi eux, les blocs d'une section : une copie de mise en page (mobile, bureau) ne revient qu'une fois. */
   const sectionBlocks = new Set<number>();
+  /** Les intertitres du résultat, puis ceux que la garde y remet. */
+  const shownHeadings = new Set((Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6')) as Element[]).map((heading) => normalized(blocksOf(heading).join(' '))));
   /**
-   * Un intertitre que le résultat ne porte ni à sa place ni tel quel ailleurs,
-   * et qui titre un bloc de phrases que le résultat a, lui, à sa place : le
+   * Un intertitre que le résultat ne porte ni à sa place ni comme intertitre
+   * ailleurs — le sommaire qui le cite n'en est pas un (« Proxy header
+   * risks », CSS-Tricks, campagne 1.12.0-r3) —, et qui titre un bloc de phrases que le résultat a, lui, à sa place : le
    * libellé d'une vidéo (« Watch the film », blog de Google Research), le nom
    * d'un produit suivi de son prix en lien, non.
    */
   const lostHeading = (i: number) => {
     const own = units[i].norm.trim();
     const next = units[i + 1];
-    return SECTION_HEADING.test(units[i].el.tagName) && !!own && !units[i].tracked.length && !located.has(i) && !kept.blocks.has(own) && !reads(title, own)
+    return SECTION_HEADING.test(units[i].el.tagName) && !!own && !located.has(i) && !shownHeadings.has(own) && !reads(title, own)
       && !!next && located.has(i + 1) && next.tracked.length > 0 && !SECTION_HEADING.test(next.el.tagName) && !mostlyLinks(next.el, base);
   };
+  // Un intertitre n'est lu que comme intertitre : « Conclusion » dans une
+  // phrase ne titre rien (blog de Docker, campagne 1.12.0-r3).
+  const titles = (unit: Unit) => SECTION_HEADING.test(unit.el.tagName) && !!unit.norm.trim() && !mostlyLinks(unit.el, base);
+  /** Le dernier intertitre laissé parce que ses mots se lisent ailleurs. */
+  let untitled = -2;
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (unit.excluded || isTitle(unit, title)) continue;
@@ -3091,8 +3115,13 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
       // la page le montre deux fois.
       const heading = wanted[wanted.length - 1] === i - 1 && HEADING_TAG.test(units[i - 1].el.tagName);
       if (heading && !located.has(i) && !HEADING_TAG.test(unit.el.tagName)) { wanted.push(i); whole.add(i); }
+      else if (titles(unit) && !located.has(i) && !shownHeadings.has(unit.norm.trim()) && !reads(title, unit.norm.trim())) untitled = i;
       continue;
     }
+    // Et des phrases remises reviennent avec leur intertitre, dont le résultat
+    // ne lit les mots que dans une phrase (« Docker Scout », « Conclusion »,
+    // blog de Docker, campagne 1.12.0-r3).
+    if (untitled === i - 1 && unit.tracked.length && !SECTION_HEADING.test(unit.el.tagName) && !mostlyLinks(unit.el, base)) wanted.push(i - 1);
     wanted.push(i);
   }
   // Un intertitre d'en-tête qui ne titre que des liens absents ne revient pas (voir le serveur :
@@ -3148,7 +3177,8 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   if (!wanted.length || scan.left <= 0) return pass.article;
 
   const picked: Array<{ el: Element; place: number; source: Element }> = [];
-  const read = fullyRead(kept);
+  const readAnywhere = fullyRead(kept);
+  const read = (unit: Unit) => (titles(unit) ? (shownHeadings.has(unit.norm.trim()) || reads(title, unit.norm.trim())) && imagesRead(kept, unit) : readAnywhere(unit));
   const remittedSections = new Set<string>();
   for (const i of wanted) {
     // Une légende n'est entière que remise juste après sa photo ; sinon,
@@ -3168,6 +3198,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     }
     for (const s of left.tracked) kept.sentences.add(s);
     kept.blocks.add(left.norm.trim());
+    if (SECTION_HEADING.test(left.el.tagName)) shownHeadings.add(left.norm.trim());
     for (const addresses of left.images) for (const address of addresses) kept.images.add(sameImage(address));
     kept.text.append(left.norm.trim(), splitText(copy));
     picked.push({ el: copy, place: i, source: units[i].el });

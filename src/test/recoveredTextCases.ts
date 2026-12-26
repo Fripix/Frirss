@@ -186,4 +186,97 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(remitted('<p>Notre avis sur ce produit <span aria-hidden="true">★★★★☆</span><span class="sr-only">4 sur 5</span></p>')).toBe('Notre avis sur ce produit');
     });
   });
+
+  // ── Des intertitres de l'article que Readability écarte sur leur nom ──
+  // L'id d'un intertitre reprend souvent son texte. « Comment obtenir un
+  // numéro virtuel ? » (`h-comment-obtenir-…`, Frandroid, Les Numériques,
+  // LinuxFr) passait pour un bloc de commentaires ; « Proxy header risks »
+  // (`proxy-header-risks`, blog de L. Koskela, CSS-Tricks, selfh.st) pour un
+  // en-tête de page, et la garde le tenait pour lu dans le sommaire, comme
+  // « Conclusion » (Docker) dans une phrase.
+  describe(`${prefix}garde de non-perte — un intertitre écarté sur son id revient à sa place`, () => {
+    const h2 = (id: string, text: string, cls = '') => `<h2 id="${id}"${cls ? ` class="${cls}"` : ''}>${text}</h2>`;
+    const order = (html: string, ...texts: string[]) => {
+      const text = textOf(html);
+      const at = texts.map((one) => text.indexOf(one));
+      expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    };
+
+    for (const [site, id, title] of [
+      ['Frandroid', 'h-comment-obtenir-son-numero-virtuel', 'Comment obtenir un numéro virtuel ? Fournisseurs et applications'],
+      ['Frandroid', 'h-comment-lier-son-numero-virtuel-a-son-compte-whatsapp-ou-viber', 'Comment utiliser son numéro virtuel sur WhatsApp, Viber ou Signal ?'],
+      ['Frandroid', 'h-les-numeros-virtuels-c-est-quoi-et-comment-ca-fonctionne', 'Numéro virtuel : c’est quoi et comment ça fonctionne ?'],
+      ['Les Numériques', 'comment-supprimer-l-acces-de-google-aux-applications', 'Comment supprimer l’accès de Google aux applications'],
+      ['LinuxFr', 'toc-comment-ça-marche', 'Comment ça marche ?'],
+      ['en anglais', 'how-to-comment-your-code', 'How to comment your code'],
+    ]) {
+      it(`« ${title} » (${site}) s’affiche une fois, entre les deux paragraphes qui l’entourent`, () => {
+        const html = extract(post(`${paragraphs(1, 3)}${h2(id, title, 'wp-block-heading')}${paragraphs(4, 3)}`));
+        expect(headings(html)).toEqual([title]);
+        order(html, sentence(3, 'Paragraphe'), title, sentence(4, 'Paragraphe'));
+      });
+    }
+
+    it('un intertitre que le sommaire de l’article cite aussi revient, court ou long (L. Koskela, CSS-Tricks)', () => {
+      const short = 'Proxy header risks';
+      const long = 'How to build a scrollspy with modern CSS';
+      const toc = `<ul><li><a href="#proxy-header-risks">${short}</a></li><li><a href="#how-to-build-a-scrollspy">${long}</a></li></ul>`;
+      const html = extract(post(`${paragraphs(1, 2)}${toc}${paragraphs(3, 2)}${h2('proxy-header-risks', short)}${paragraphs(5, 2)}${h2('how-to-build-a-scrollspy', long, 'wp-block-heading')}${paragraphs(7, 2)}`));
+      expect(headings(html)).toEqual([short, long]);
+      order(html, sentence(4, 'Paragraphe'), sentence(5, 'Paragraphe'), sentence(7, 'Paragraphe'));
+    });
+
+    it('garde seule : un long intertitre qu’une phrase cite, écarté par « header » dans son id, revient (selfh.st)', () => {
+      const title = '2026 Self-Host User Survey';
+      const intro = `<p>${sentence(30, 'Phrase')} This week we publish the 2026 Self-Host User Survey for everyone to read.</p>`;
+      expect(headings(guard(`${intro}${paragraphs(1, 3)}${h2('newsletter-highlights-header', title)}${paragraphs(4, 3)}`, `${intro}${paragraphs(1, 3)}${paragraphs(4, 3)}`))).toEqual([title]);
+    });
+
+    it('garde seule : « Conclusion » revient avec la suite remise, même quand une phrase dit « conclusion » (Docker)', () => {
+      const kept = `${paragraphs(1, 3)}<p>${sentence(20, 'Phrase')} La conclusion est simple, et elle vient plus loin.</p>`;
+      const html = guard(`${kept}${h2('', 'Conclusion', 'wp-block-heading')}${paragraphs(7, 2)}`, kept);
+      expect(headings(html)).toEqual(['Conclusion']);
+      order(html, 'elle vient plus loin.', 'Conclusion', sentence(7, 'Paragraphe'));
+    });
+
+    // Formes qui pourraient casser : les vrais commentaires, et ce qui n'est pas un intertitre du texte.
+    it('les intertitres des commentaires restent dehors, par leur classe ou par leur id', () => {
+      const talk = `<p>${sentence(70, 'Lecteur')} ${sentence(71, 'Lecteur')}</p>`;
+      for (const heading of [
+        '<h3 id="comments">Comments</h3>', '<h2 id="comments-title">3 Comments</h2>', '<h3 class="comments-title">Comments on this post</h3>',
+        '<h3 id="reply-title" class="comment-reply-title">Leave a comment</h3>', '<h3 id="leave-a-comment">Leave a comment</h3>',
+        '<h2 id="commentaires">Commentaires</h2>', '<h3 class="comments-open-header">Comment on this post</h3>', '<h2 id="comment">Comment</h2>',
+        '<h2 id="comment-form-12">Votre avis nous intéresse</h2>',
+      ]) {
+        const html = guard(`${paragraphs(1, 3)}${heading}${talk}`, `${paragraphs(1, 3)}${talk}`);
+        expect(headings(html), heading).toEqual([]);
+      }
+    });
+
+    it('un commentaire de lecteur dont l’id est `comment-12` reste dehors', () => {
+      const thread = `<div id="comment-12"><h4 id="comment-12-title">Jean, comment 12</h4><p>${sentence(70, 'Lecteur')}</p></div>`;
+      const html = guard(`${paragraphs(1, 6)}${thread}`, paragraphs(1, 6));
+      expect(textOf(html)).not.toContain('Lecteur');
+      expect(headings(html)).toEqual([]);
+    });
+
+    it('le libellé d’une vidéo, l’intertitre lié d’une carte et le nom d’un produit suivi d’un lien restent dehors', () => {
+      for (const extra of [
+        '<h3 class="video-header">Watch the film</h3><a href="https://video.example/1">La vidéo</a>',
+        '<div class="card"><h3><a href="/autre">Un autre article du site, au titre long</a></h3></div>',
+        '<h3 class="product-header">Le casque X100</h3><p><a href="https://shop.example/x100">Voir l’offre à 199 €</a></p>',
+      ]) {
+        // Ses mots se lisent déjà dans une phrase : l'intertitre seul n'apporte rien.
+        const said = `<p>${sentence(30, 'Phrase')} Watch the film, ou lisez l’essai : le casque X100 y passe une semaine.</p>`;
+        const html = guard(`${said}${paragraphs(1, 3)}${extra}${paragraphs(4, 3)}`, `${said}${paragraphs(1, 3)}${paragraphs(4, 3)}`);
+        expect(headings(html), extra).toEqual([]);
+      }
+    });
+
+    it('un intertitre déjà affiché à sa place ne se double pas, même répété dans deux sections', () => {
+      const body = `${paragraphs(1, 2)}<h2>Le premier casque</h2><h3>Verdict</h3>${paragraphs(3, 2)}<h2>Le second casque</h2><h3>Verdict</h3>${paragraphs(5, 2)}`;
+      expect(headings(guard(body, body))).toEqual(['Le premier casque', 'Verdict', 'Le second casque', 'Verdict']);
+    });
+  });
 }
