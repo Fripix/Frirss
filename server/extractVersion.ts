@@ -128,5 +128,9 @@
  * 22 : 1.12.0 (vérification de la campagne r2) — l'encart « READ MORE » de
  *     The Register (articles de la même rubrique) ne s'affiche plus avant le
  *     texte : les extraits v21, servis à l'instance de test, sont refaits.
+ * 23 : 1.12.0 (campagne r3) — un chapeau en intertitre suivi seulement de liens
+ *     reste, comme le texte d'un lien dont la version visible est
+ *     `aria-hidden` ; les prix écrits deux fois de Frandroid se lisent : les
+ *     extraits v22 sont refaits.
  */
-export const EXTRACT_VERSION = 22;
+export const EXTRACT_VERSION = 23;

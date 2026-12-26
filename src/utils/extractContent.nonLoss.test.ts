@@ -7,6 +7,7 @@ import { defineContainerGuardCases } from '../test/containerGuardCases';
 import { defineMediaCases } from '../test/mediaGuardCases';
 import { defineImageAddressCases } from '../test/imageAddressCases';
 import { defineFidelityCases } from '../test/fidelityCases';
+import { defineRecoveredTextCases } from '../test/recoveredTextCases';
 
 // Copie, pour le repli du navigateur, de `server/test/extractNonLoss.test.ts` :
 // mêmes pages, mêmes formes, mêmes attentes (la garde est copiée à l'identique).
@@ -413,6 +414,15 @@ describe('repli local — doublons : relecture (RD-01 à RD-07)', () => {
 // L'article complet rend ce que la page montre (campagne 1.11.5-r3) : cas
 // partagés avec la route serveur (`src/test/fidelityCases.ts`).
 defineFidelityCases({
+  prefix: 'repli local — ',
+  extractArticle,
+  guardForTests,
+  resolveLazyImages,
+  parse: (html) => new DOMParser().parseFromString(html, 'text/html'),
+});
+
+// Le texte perdu ou montré en trop (campagne 1.12.0-r3) : mêmes cas des deux côtés.
+defineRecoveredTextCases({
   prefix: 'repli local — ',
   extractArticle,
   guardForTests,

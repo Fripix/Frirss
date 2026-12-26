@@ -67,7 +67,7 @@ export interface ExtractedArticle {
  * 44). Avec trois places par compte, deux comptes en tiennent au plus quatre
  * dans tout ordre (3 + 1 : le second ne prend pas la dernière), et la
  * cinquième reste au premier compte sans place. Un compte seul passe de
- * quatre à trois analyses à la fois : ses boucles de préparation en lancent
+ * cinq (1.11.4) à trois analyses à la fois : ses boucles de préparation en lancent
  * une à la fois, seul un lecteur qui ouvre beaucoup d'articles complets en
  * même temps attend un peu plus. Trois comptes et plus peuvent encore remplir
  * la file (3 + 1 + 1) : c'est la file partagée.
@@ -1838,6 +1838,21 @@ function placeholderImage(src: string | null): boolean {
 }
 
 /**
+ * Un texte écrit deux fois : l'un visible, `aria-hidden`, l'autre, `el`, à
+ * côté, réservé aux lecteurs d'écran (« 949 € » puis « 949,00 € », les prix de
+ * Frandroid). Readability retire le premier et garde le second ; la copie
+ * remise fait de même — elle ôtait les deux : le prix disparaissait, et un
+ * paragraphe déjà rendu revenait une seconde fois, troué (campagne 1.12.0-r3).
+ * Seulement en ligne, et à côté d'un texte que la page montre : ni une flèche,
+ * ni un élément masqué autrement.
+ */
+function readAloudInstead(el: Element): boolean {
+  if (BLOCKS.has(el.tagName.toLowerCase()) || !readerOnly(el) || hiddenForReadability(el)) return false;
+  return [el.previousElementSibling, el.nextElementSibling]
+    .some((near) => near?.getAttribute('aria-hidden') === 'true' && !notShown(near) && /[\p{L}\p{N}]/u.test(near.textContent || ''));
+}
+
+/**
  * La copie d'un bloc de la page, nettoyée comme Readability nettoie le sien :
  * sans script, contrôle ni voile, sans ce que la page masque, sans classe ni
  * style (une classe de masquage de la page masquerait le texte dans le
@@ -1848,13 +1863,14 @@ function remittable(el: Element, base: string): Element {
   // Un paragraphe `aria-hidden` que la page montre revient lisible par un lecteur d'écran (relecture, campagne 1.12.0).
   if (shownProse(el)) copy.removeAttribute('aria-hidden');
   const inside = copy.firstElementChild ? Array.from(copy.querySelectorAll('*')) as Element[] : [];
-  for (const inner of inside) {
+  // Jugés d'abord, retirés ensuite : `readAloudInstead` regarde les voisins.
+  const gone = inside.filter((inner) =>
     // Ni un contrôle, un script, un voile ; ni ce que la page masque, ni un
     // compteur de commentaires glissé dans le bloc, ni ce que la page soustrait
     // aux extraits des moteurs (RC-10).
-    if (NOT_REMITTED_TAGS.has(inner.tagName.toLowerCase()) || inner.hasAttribute(VEIL_ATTR)
-      || hiddenOnPage(inner) || isComments(inner) || inner.hasAttribute('data-nosnippet')) inner.remove();
-  }
+    NOT_REMITTED_TAGS.has(inner.tagName.toLowerCase()) || inner.hasAttribute(VEIL_ATTR)
+      || (hiddenOnPage(inner) && !readAloudInstead(inner)) || isComments(inner) || inner.hasAttribute('data-nosnippet'));
+  for (const inner of gone) inner.remove();
   for (const node of [copy, ...inside.filter((inner) => copy.contains(inner))]) {
     // Le repli d'un média ne se montre pas (« CodePen Embed Fallback », « Your
     // browser does not support the audio element ») : seules ses sources restent.
@@ -2492,7 +2508,9 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   // Un intertitre d'en-tête qui ne titre, dans son bloc, que des liens que le
   // résultat n'a pas (ni remis, ni à leur place) ne revient pas : l'encart
   // « Email Newsletter » de Smashing Magazine, dont le formulaire sort,
-  // laissait son intertitre seul avant le chapeau (campagne 1.12.0-r2).
+  // laissait son intertitre seul avant le chapeau (campagne 1.12.0-r2). Un
+  // intertitre qui porte une phrase suivie est un chapeau : il reste, même
+  // suivi seulement de l'auteur ou d'une rubrique en lien (campagne 1.12.0-r3).
   const titled = new Set(wanted);
   const titlesOnlyLinks = (i: number) => {
     const holder = units[i].el.parentElement;
@@ -2507,7 +2525,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   };
   for (let k = wanted.length - 1; k >= 0; k--) {
     const i = wanted[k];
-    if (i < first && SECTION_HEADING.test(units[i].el.tagName) && !proven.has(i) && titlesOnlyLinks(i)) wanted.splice(k, 1);
+    if (i < first && SECTION_HEADING.test(units[i].el.tagName) && !proven.has(i) && !units[i].tracked.length && titlesOnlyLinks(i)) wanted.splice(k, 1);
   }
   // La question d'un `<details>` (son `<summary>`) va avec sa réponse, et
   // seulement avec elle (REG-239) : remise quand un bloc de la réponse est
@@ -3399,6 +3417,11 @@ export function decodeProtectedEmails(root: Element): void {
 /** Les liens `aria-hidden` d'un intertitre. */
 /** Classes du texte réservé aux lecteurs d'écran. */
 const SCREEN_READER_ONLY = ['sr-only', 'visually-hidden', 'screen-reader-text'];
+/** Un texte réservé aux lecteurs d'écran, qu'aucune taille d'écran ne re-montre. */
+function readerOnly(el: Element): boolean {
+  const tokens = classTokens(el);
+  return tokens.some((token) => SCREEN_READER_ONLY.includes(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
+}
 /** Une classe Tailwind qui ne montre l'élément qu'au survol de son groupe : `group-hover:visible`, `group-hover/heading:visible`. */
 const SHOWN_ON_HOVER = /^group-hover(?:\/[\w-]+)?:visible$/;
 
@@ -3416,11 +3439,10 @@ const SHOWN_ON_HOVER = /^group-hover(?:\/[\w-]+)?:visible$/;
  *   لینک » (« Copier le lien ») de Zoomit, avant chaque intertitre.
  */
 function dropUnshownTexts(root: Element): void {
-  const tokensOf = (el: Element) => (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
-  const readerOnly = (el: Element) => {
-    const tokens = tokensOf(el);
-    return tokens.some((token) => SCREEN_READER_ONLY.includes(token)) && !tokens.some((token) => SHOWN_AT_SOME_SIZE.test(token));
-  };
+  // Ce que Readability retirera, ou qui ne s'affiche pas, n'est pas un texte que
+  // le lien montre : sa version réservée est alors la seule qui se lira
+  // (campagne 1.12.0-r3).
+  const goesUnread = (el: Element) => hiddenForReadability(el) || /^(?:title|desc)$/i.test(el.tagName);
   // Chaque lien jugé une fois (son texte montré lu une fois), et chaque parent
   // une fois : un lien de milliers de textes réservés, ou des milliers
   // d'infobulles sœurs, coûtaient le carré (relecture, campagne 1.12.0-r2).
@@ -3436,7 +3458,7 @@ function dropUnshownTexts(root: Element): void {
       while (stack.length) {
         const node = stack.pop()!;
         if (node.nodeType === 3) { text += node.textContent || ''; continue; }
-        if (node.nodeType !== 1 || (node !== link && readerOnly(node as Element))) continue;
+        if (node.nodeType !== 1 || (node !== link && (readerOnly(node as Element) || goesUnread(node as Element)))) continue;
         for (let child = node.lastChild; child; child = child.previousSibling) stack.push(child);
       }
       shownText.set(link, shows = /[\p{L}\p{N}]/u.test(text));
@@ -3445,7 +3467,7 @@ function dropUnshownTexts(root: Element): void {
   }
   const besideHeading = new Map<Element, boolean>();
   for (const el of Array.from(root.querySelectorAll('[class*="group-hover"]')) as Element[]) {
-    if (!tokensOf(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
+    if (!classTokens(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
     const parent = el.parentElement;
     if (!parent) continue;
     let heading = besideHeading.get(parent);

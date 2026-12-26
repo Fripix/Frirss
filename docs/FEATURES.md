@@ -7311,7 +7311,10 @@ serveur de développement en 1.4.4.)*
      links » de Google Research, « Livres blancs » du Monde Informatique,
      « READ MORE » de The Register (1.12.0-r2) ; un lien dans la page
      (« Play visual tour » d'OpenAI) ou une ligne d'auteur et de date ne
-     compte pas comme tel. Le titre de la page se lit avec ses entités
+     compte pas comme tel, et un intertitre qui porte une phrase (25
+     caractères) est un **chapeau** : il reste, même suivi seulement de
+     l'auteur ou d'une rubrique en lien (1.12.0). Limite : un chapeau de moins
+     de 25 caractères, dans ce cas, reste dehors. Le titre de la page se lit avec ses entités
      (`l&rsquo;iPhone` du `headline` JSON-LD de Numerama et Frandroid) :
      leur `<h1>` du titre revenait en tête de l'article ;
   3. **trou** — il est entre le premier et le dernier bloc lu (un corps coupé
@@ -7428,7 +7431,10 @@ serveur de développement en 1.4.4.)*
   que Readability, en retirant les classes, rendait visibles sortent : le
   texte réservé aux lecteurs d'écran (`sr-only`, `visually-hidden`,
   `screen-reader-text`) **dans un lien qui montre aussi le sien** — « (opens
-  in a new window) » dix fois chez OpenAI —, et, à côté d'un intertitre, ce
+  in a new window) » dix fois chez OpenAI (ce que Readability retirera, ou que
+  la page ne montre pas — `aria-hidden`, `hidden`, titre d'un SVG —, n'est pas
+  un texte que le lien montre : `<span aria-hidden>$20bn</span>` à côté de
+  « twenty billion dollars » réservé garde le second, 1.12.0) —, et, à côté d'un intertitre, ce
   qui ne se montre qu'au survol (`group-hover:visible`) sans porter de
   phrase — l'infobulle « کپی لینک » (« Copier le lien ») de Zoomit. Le seul
   nom d'un lien (une icône et son texte réservé), un texte réservé hors d'un
@@ -7478,7 +7484,10 @@ serveur de développement en 1.4.4.)*
   masqués, compteurs de commentaires, `[data-nosnippet]`, repli des médias
   retirés ; ni classe
   ni style — une classe de masquage de la page masquerait le texte dans le
-  lecteur ; adresses rendues absolues ; image paresseuse résolue), **sans
+  lecteur ; adresses rendues absolues ; image paresseuse résolue ; un texte
+  écrit deux fois, l'un visible et `aria-hidden`, l'autre à côté pour les
+  lecteurs d'écran — « 949 € » puis « 949,00 € », les prix de Frandroid —
+  garde le second, comme Readability, 1.12.0), **sans
   ce que le résultat lit déjà TEL QUEL** — entrées et sous-entrées de liste,
   légendes, texte propre d'un bloc mêlé (« Les alliés : » avant la légende
   en paragraphes), images qu'il montre déjà (`withoutWhatIsRead`) : une
