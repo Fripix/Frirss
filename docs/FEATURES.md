@@ -6924,14 +6924,15 @@ serveur de développement en 1.4.4.)*
   go.dev) n'est pas touché, ni une image liée à une autre page de Google.
   **Encart de liens sponsorisés** (`dropSponsoredBoxes`, 1.12.0) : les
   « Livres blancs » du Monde Informatique, un intertitre et au moins deux
-  liens `a.title.sponsor` sans autre texte, moins de 1000 caractères et moins
-  de la moitié de l'article. Un lien sponsorisé dans une phrase, un bloc qui
+  liens `a.title.sponsor` sans autre texte ni image, moins de 1000 caractères ;
+  tous ces encarts ensemble font moins de la moitié de l'article. Un lien sponsorisé dans une phrase, un bloc qui
   mêle d'autres liens ou du texte, un lien `rel="sponsored"` restent.
   **Libellé d'emplacement publicitaire** (`dropAdNotices`, 1.12.0, sur le
   résultat) : un bloc dont tout le texte est « Publicité, votre contenu
   continue ci-dessous » (Les Numériques), avec l'étiquette « Publicité » du même
-  emplacement ; la phrase citée dans un paragraphe, une citation, une légende,
-  un intertitre, une liste ou du code reste.
+  emplacement ; la phrase citée dans un paragraphe, une citation, une légende (image
+  ou tableau), un intertitre, une liste, un tableau, un `<summary>` ou du code
+  reste.
   **Le code n'est jamais jugé** (REG-219, tests « blocs de code (REG-219) »
   des deux côtés, sur `src/test/codeBlockPageFixture.ts`) : rien n'est retiré
   d'un `<pre>` ni d'un `<code>`, ni eux-mêmes — boutons, `span` et liens
@@ -7411,7 +7412,8 @@ serveur de développement en 1.4.4.)*
      résultat porte déjà toute la section telle quelle (Readability a gardé
      l'autre exemplaire, 1.12.0-r2), sauf si la section d'avant revient : dans
      un comparatif, le « Prix » du second téléphone, égal à celui du premier,
-     n'est pas une copie (1.12.0) — un seul bloc qui manque, ou qui ne se
+     n'est pas une copie, si les intertitres de la page portent une classe
+     (1.12.0 ; sans classe, cette seconde section reste perdue) — un seul bloc qui manque, ou qui ne se
      lit qu'à l'intérieur d'un autre, et elle revient entière. Ne revient pas : un
      « More posts » du gabarit du corps qui ne titre que des cartes ou des
      liens (ni lui, ni ses cartes), un intertitre d'un autre gabarit, les
@@ -7522,7 +7524,10 @@ serveur de développement en 1.4.4.)*
   en paragraphes), images qu'il montre déjà (`withoutWhatIsRead`) : une
   entrée ne sort que si ses phrases sont des phrases du résultat, ou chacun
   de ses blocs un bloc du résultat (REG-235 : « 4 GB » lu dans « 4 GB of
-  RAM », l'entrée d'un avis lue dans son résumé, sortaient). **Jamais une
+  RAM », l'entrée d'un avis lue dans son résumé, sortaient). Limite acceptée : une
+  ligne d'offre répétée à l'identique, prix compris, sous un second produit
+  passe pour déjà lue et manque à cette seconde liste (« O2Feel JIM »,
+  comparatif de vélos de Frandroid, 1.12.0). **Jamais une
   case courte seule** (une étiquette, une valeur sans phrase) : sa ligne sort
   entière si chaque case est lue, sinon elle reste — l'avis AVI-1751 du
   CERT-FR perdait l'étiquette « Référence », lue en tête de son tableau
@@ -7561,24 +7566,34 @@ serveur de développement en 1.4.4.)*
   Clubic dans la dernière réponse de sa FAQ ; la fin d'une réponse remise
   reste dans sa réponse (1.12.0). Le résultat n'est **jamais remplacé**.
 - **Notes de bas de page** (`notesOf`, `withNotes`, 1.12.0) : un appel court
-  (« 1 », « [12] », « * ») en exposant, ou dont l'ancre porte un nom de note
-  (`fn1`, `footnote-1`, `cite_note-3`), que le résultat ou le titre de la page
+  (« 1 », « [12] », « * ») dont l'ancre porte un nom de note (`fn1`, `footnote-1`,
+  `cite_note-3`), ou en exposant si l'ancre porte son numéro (`_ftn1`, Word)
+  ou s'il est un astérisque, que le résultat ou le titre de la page
   porte, et dont la note manque au résultat : la note revient à la fin de
   l'article, avec son ancre, dans l'ordre de la page ; une entrée de liste
-  garde son numéro. Le blog de Google (le prix après la période de lancement)
+  garde son numéro. Des notes qui partagent un bloc (une ancre vide devant
+  chacune, un `<br>` entre elles) ou qui tiennent l'une dans l'autre : ce bloc
+  ne revient qu'une fois, avec toutes ses ancres, sans les paragraphes que
+  l'article porte déjà. Une note dans un `<footer>`, une liste de définitions
+  ou une ligne de tableau revient aussi. Le blog de Google (le prix après la période de lancement)
   et OpenAI les perdaient. Ni un commentaire, ni un bloc masqué, ni une cible
-  de plus de 3000 caractères, ni une note déjà lue ailleurs (en marge). Limite :
-  un appel en chiffre nu, sans exposant ni nom de note, ne ramène rien — c'est
-  aussi la forme d'une pagination ou d'onglets. Avant Readability, un appel en
-  exposant est protégé (`keepNoteCalls`) : elle écartait
+  de plus de 3000 caractères par note, ni un bloc qui porte les appels de ses
+  propres notes (c'est le texte), ni une note déjà lue ailleurs (en marge). Un
+  compteur de commentaires en exposant (« 12 » vers `#kommentare`) n'est pas un
+  appel. Limites : un appel en chiffre nu, sans exposant ni nom de note, ne
+  ramène rien — c'est aussi la forme d'une pagination ou d'onglets ; ni une
+  note dont l'ancre est un exposant (`<sup id="fn1">1</sup>`) ou une case de
+  tableau qui ne porte que le numéro. Avant Readability, un appel en exposant dont l'ancre porte un nom
+  de note est protégé (`keepNoteCalls`) : elle écartait
   `cite_ref-socialmobility_564-0` (« social »), et le paragraphe de Wikipédia
   s'affichait deux fois.
 - **Titre répété hors de l'alphabet latin** (`ArticleReader`, 1.12.0) :
   Readability retire le `<h1>` ou le `<h2>` qui répète le titre, mais n'y lisait
   aucun mot arabe, russe, grec ou japonais ; l'article s'ouvrait sur son titre.
-  La même règle (75 % du texte) lit les vraies lettres, pour ces seuls
-  intertitres, s'ils font au moins la moitié du titre : un intertitre fait de
-  quelques mots du titre reste.
+  La règle lit les vraies lettres, pour ces seuls intertitres, en tête du
+  texte, s'ils disent presque tout le titre (90 % dans les deux sens, nom du
+  site mis à part) : un extrait du titre, même long, et un intertitre placé
+  après un paragraphe restent.
   ⚠️ **Ce qu'elle ne rattrape pas** : une page sans conteneur (pages de
   liste) ; un bloc après le corps dans un autre gabarit ; une ligne faite de
   liens sans preuve (une ligne de produit d'un bon plan, « Start at

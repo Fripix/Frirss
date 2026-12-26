@@ -700,10 +700,12 @@ function extractWith(url: string, html: string): Pass | null {
   const document = load();
   if (!document) return null;
   assertTreeBounded(document);
+  // Avant le nettoyage, qui retire un `<footer class="footnotes">`.
+  const notes = notesOf(document, url);
   clean(document);
   // Mesurés AVANT Readability, qui modifie le document qu'il lit.
   const mainLength = mainContainerTextLength(document);
-  const frame = frameOf(document, url);
+  const frame = frameOf(document, url, notes);
   const parsed = new ArticleReader(document as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
   if (!parsed?.content) return null;
 
@@ -1281,13 +1283,13 @@ function withItsTitle(doc: ParsedDocument, container: Element): Element {
  * document) : une copie, ses blocs, et les phrases que la page certifie.
  * `null` sans conteneur, ou s'il est masqué.
  */
-function frameOf(doc: ParsedDocument, base: string): Frame | null {
+function frameOf(doc: ParsedDocument, base: string, notes = notesOf(doc, base)): Frame | null {
   const found = articleContainer(doc);
   if (!found || insideHidden(found, new Map(), hiddenOnPage)) return null;
   const root = withItsTitle(doc, found);
   const units = unitsOf(root, base, true);
   if (!units.length) return null;
-  return { root, units, evidence: evidenceOf(doc), notes: notesOf(doc, base) };
+  return { root, units, evidence: evidenceOf(doc), notes };
 }
 
 // ── Les notes de bas de page (campagne 1.12.0-r3) ────────────────────
@@ -1296,8 +1298,9 @@ function frameOf(doc: ParsedDocument, base: string): Frame | null {
 // perdaient. L'appel dit ce qu'est sa cible : elle revient, à la fin, quand le
 // résultat (ou le titre de la page) porte l'appel et pas la note.
 
-/** Une note de la page : son ancre, son bloc (une copie), son numéro, et si le titre l'appelle. */
-interface Note { id: string; el: Element; label: string; titled: boolean }
+/** Un bloc de notes de la page (une copie), et ses notes dans l'ordre : ancre, numéro, si le titre l'appelle. */
+interface Note { el: Element; marks: NoteMark[]; /** Une seule note, dont l'ancre est le bloc lui-même. */ own: boolean }
+interface NoteMark { id: string; label: string; titled: boolean }
 
 /** Le texte d'un appel : « 1 », « [12] », « (3) », « * », « † ». */
 const NOTE_CALL = /^[[(]?(?:\d{1,3}|[*†‡]{1,3})[\])]?$/;
@@ -1326,39 +1329,94 @@ function idInPage(link: Element, base: string): string | null {
   }
 }
 
-/** Les notes que la page appelle, dans son ordre : ni un commentaire, ni un bloc masqué, ni une section. */
+/**
+ * Un lien court appelle-t-il une note ? Oui si l'ancre porte un nom de note ;
+ * sinon, en exposant, si elle porte son numéro (`_ftn1`), ou s'il est un
+ * astérisque. « 12 » vers `#kommentare` est un compteur (relecture).
+ */
+function callsNote(link: Element, id: string, label: string): boolean {
+  if (id.toLowerCase().split(/[^a-z0-9]+/).some((token) => COMMENT_TOKENS.has(token))) return false;
+  if (NOTE_NAME.test(id)) return true;
+  if (!link.closest('sup') && !link.querySelector('sup')) return false;
+  const number = label.replace(/\D/g, '');
+  return !number || id.split(/\D+/).some((part) => part !== '' && Number(part) === Number(number));
+}
+
+/**
+ * Les notes que la page appelle, dans son ordre : ni un commentaire, ni un bloc
+ * masqué, ni une section. Des notes peuvent partager un bloc (une ancre vide
+ * devant chacune) ou tenir l'une dans l'autre : ce bloc ne se prend et ne se
+ * lit qu'une fois, avec toutes leurs ancres.
+ */
 function notesOf(doc: ParsedDocument, base: string): Note[] {
-  const calls = new Map<string, { label: string; titled: boolean }>();
-  for (const link of Array.from(doc.querySelectorAll('a[href*="#"]')) as unknown as Element[]) {
-    const label = (link.textContent || '').trim();
+  const calls = new Map<string, { label: string; titled: boolean; links: Element[] }>();
+  // Le rang de chaque lien et de chaque ancre dans la page.
+  const rank = new Map<Element, number>();
+  const anchors = Array.from(doc.querySelectorAll('a[href*="#"], [id], a[name]')) as unknown as Element[];
+  for (const link of anchors) {
+    rank.set(link, rank.size);
+    const label = link.hasAttribute('href') ? (link.textContent || '').trim() : '';
     if (!NOTE_CALL.test(label)) continue;
     const id = idInPage(link, base);
-    if (!id || !(link.closest('sup') || link.querySelector('sup') || NOTE_NAME.test(id))) continue;
+    if (!id || !callsNote(link, id, label)) continue;
     const titled = !!link.closest('h1');
     const known = calls.get(id);
-    if (!known) calls.set(id, { label: label.replace(/[[\]()]/g, ''), titled });
-    else if (titled) known.titled = true;
+    if (!known) calls.set(id, { label: label.replace(/[[\]()]/g, ''), titled, links: [link] });
+    else { known.links.push(link); if (titled) known.titled = true; }
   }
   if (!calls.size) return [];
-  const notes: Note[] = [];
-  const hidden = new Map<Element, boolean>();
-  for (const target of Array.from(doc.querySelectorAll('[id], a[name]')) as unknown as Element[]) {
+  // Le bloc de chaque note. Une ancre vide, ou un simple numéro, marque celui qui la porte.
+  const blocks = new Map<Element, Array<NoteMark & { target: Element; links: Element[] }>>();
+  for (const target of anchors) {
     const id = [target.getAttribute('id'), target.getAttribute('name')].find((name) => name && calls.has(name));
-    if (!id) continue;
-    // Une ancre vide, ou un simple numéro, marque le paragraphe qui la porte.
-    const el = BLOCKS.has(target.tagName.toLowerCase()) ? target : target.closest('p, li, dd, div, aside');
-    const text = normalizedLength(el?.textContent || '');
-    if (!el || !text || text > NOTE_MAX || target.closest('sup, h1, h2, h3, h4, h5, h6')) continue;
-    // Le paragraphe d'un appel n'est pas une note (une cible qui contient son propre appel).
-    if ((Array.from(el.querySelectorAll('a[href*="#"]')) as Element[]).some((link) => idInPage(link, base) === id)) continue;
+    if (!id || target.closest('sup, h1, h2, h3, h4, h5, h6')) continue;
+    let el = BLOCKS.has(target.tagName.toLowerCase()) ? target : target.closest('p, li, dt, dd, div, aside');
+    // « 1 » en terme, la note en définition.
+    if (el?.tagName.toLowerCase() === 'dt' && el.nextElementSibling?.tagName.toLowerCase() === 'dd') el = el.nextElementSibling;
+    if (!el) continue;
+    const mark = { id, target, ...calls.get(id)! };
+    const marks = blocks.get(el);
+    if (marks) marks.push(mark);
+    else blocks.set(el, [mark]);
+  }
+  const hidden = new Map<Element, boolean>();
+  const taken = new Map<Element, NoteMark[]>();
+  const found = new Set<string>();
+  for (const [el, all] of blocks) {
+    const marks = all.filter(({ id }) => !found.has(id));
+    if (!marks.length) continue;
+    const room = NOTE_MAX * marks.length;
+    if (visibleTextLength(el, room + 1) > room || !(el.textContent || '').trim()) continue;
+    // Un bloc qui porte ses propres appels est du texte ; le renvoi d'une note à une autre, non.
+    const first = rank.get(marks[0].target)!;
+    let outside = false;
+    let text = false;
+    for (const { target, links } of marks) for (const link of links) {
+      if (!el.contains(link)) outside = true;
+      else if (target === el || rank.get(link)! < first) text = true;
+    }
+    if (text || !outside) continue;
+    if (!marks.some(({ id }) => NOTE_NAME.test(id)) && el.querySelector('h1, h2, h3, h4, h5, h6')) continue;
     let up: Element | null = el;
     while (up && !isComments(up)) up = up.parentElement;
     if (up || insideHidden(el, hidden, hiddenOnPage)) continue;
-    const { label, titled } = calls.get(id)!;
-    calls.delete(id);
-    notes.push({ id, el: el.cloneNode(true) as Element, label, titled });
+    for (const { id } of marks) found.add(id);
+    taken.set(el, marks);
   }
-  return notes;
+  // Une note dans une autre revient avec elle.
+  const notes = new Map<Element, NoteMark[]>();
+  for (const [el, marks] of taken) {
+    let outer = el;
+    for (let up = el.parentElement; up; up = up.parentElement) if (taken.has(up)) outer = up;
+    const known = notes.get(outer);
+    if (known) known.push(...marks);
+    else notes.set(outer, [...marks]);
+  }
+  return Array.from(notes, ([el, marks]) => ({
+    el: el.cloneNode(true) as Element,
+    marks: marks.map(({ id, label, titled }) => ({ id, label, titled })),
+    own: marks.length === 1 && blocks.get(el)![0].target === el,
+  }));
 }
 
 /**
@@ -1369,7 +1427,9 @@ function notesOf(doc: ParsedDocument, base: string): Note[] {
  */
 function keepNoteCalls(root: Element): void {
   for (const sup of Array.from(root.querySelectorAll('sup')) as Element[]) {
-    if (!NOTE_CALL.test((sup.textContent || '').trim()) || !sup.querySelector('a[href*="#"]')) continue;
+    if (!NOTE_CALL.test((sup.textContent || '').trim())) continue;
+    const id = (sup.querySelector('a[href*="#"]')?.getAttribute('href') || '').split('#').pop()!;
+    if (!NOTE_NAME.test(id)) continue;
     sup.setAttribute('class', `${sup.getAttribute('class') || ''} content`.trim());
   }
 }
@@ -1380,7 +1440,7 @@ function withNotes(article: ExtractedArticle, notes: Note[], parse: (html: strin
   const root = parse(article.content);
   const called = new Set((Array.from(root.querySelectorAll('a[href*="#"]')) as Element[]).map((link) => idInPage(link, base)));
   const ids = new Set((Array.from(root.querySelectorAll('[id], a[name]')) as Element[]).flatMap((el) => [el.getAttribute('id'), el.getAttribute('name')]));
-  const missing = notes.filter(({ id, titled }) => (titled || called.has(id)) && !ids.has(id));
+  const missing = notes.filter(({ marks }) => marks.some(({ id, titled }) => (titled || called.has(id)) && !ids.has(id)));
   if (!missing.length) return article;
   const kept = keptOf(root, base);
   const scan: Scan = { left: SCAN_FACTOR * normalizedLength(root.textContent || '') + SCAN_FLOOR };
@@ -1389,21 +1449,34 @@ function withNotes(article: ExtractedArticle, notes: Note[], parse: (html: strin
   /** La liste en cours, et le numéro de sa prochaine note. */
   let list: { el: Element; next: number } | null = null;
   let added = false;
-  for (const { id, el, label } of missing) {
+  const read = (unit: Unit) => (unit.tracked.length ? unit.tracked.every((s) => kept.sentences.has(s)) : unit.parts.every((part) => kept.blocks.has(part)));
+  for (const { el, marks, own: itself } of missing) {
     const copy = remittable(el, base);
+    // Un bloc commun peut porter un paragraphe de l'article, ou une note déjà lue : il revient sans eux.
+    if (!itself) withoutWhatIsRead(copy, base, read, kept.images);
     const unit = unitOf(copy, base, false);
     const own = unit.norm.trim();
     // Rien à lire, ou déjà lue ailleurs, son numéro mis à part (une note en marge).
+    const [{ id, label }] = marks;
     const bare = (s: string) => (s.startsWith(`${label} `) ? s.slice(label.length + 1) : s);
     if (!/\p{L}/u.test(own) || (unit.tracked.length ? unit.tracked.every((s) => holds(kept, bare(s), scan)) : kept.blocks.has(bare(own)))) continue;
     // Une entrée d'une liste numérotée garde son numéro, sauf si son texte le porte.
     const number = Number(label);
     const entry = el.tagName.toLowerCase() === 'li' && number > 0 && !own.startsWith(`${label} `) && !new RegExp(`^\\s*${label}\\D`).test(copy.textContent || '');
     const note = make(entry ? 'li' : 'div');
-    note.setAttribute('id', id);
-    if (id !== copy.getAttribute('id')) for (const twin of Array.from(copy.querySelectorAll('[id], a[name]')) as Element[]) {
-      if (twin.getAttribute('id') === id) twin.removeAttribute('id');
-      if (twin.getAttribute('name') === id) twin.removeAttribute('name');
+    // Seule, la note porte l'ancre ; à plusieurs, chaque ancre reste à sa place.
+    const lone = marks.length === 1 ? id : copy.getAttribute('id');
+    if (lone && !ids.has(lone)) note.setAttribute('id', lone);
+    for (const twin of Array.from(copy.querySelectorAll('[id], a[name]')) as Element[]) {
+      for (const name of ['id', 'name']) {
+        const value = twin.getAttribute(name);
+        if (value && (value === lone || ids.has(value))) twin.removeAttribute(name);
+      }
+    }
+    // Une ligne de tableau revient en texte : ses cases ne se collent pas.
+    if (copy.tagName.toLowerCase() === 'tr') for (const cell of Array.from(copy.children)) {
+      while (cell.firstChild) copy.insertBefore(cell.firstChild, cell);
+      copy.replaceChild(root.ownerDocument!.createTextNode(' '), cell);
     }
     while (copy.firstChild) note.appendChild(copy.firstChild);
     if (!entry) list = null;
@@ -1996,7 +2069,7 @@ function placeholderImage(src: string | null): boolean {
 function readAloudInstead(el: Element): boolean {
   if (BLOCKS.has(el.tagName.toLowerCase()) || !readerOnly(el) || hiddenForReadability(el)) return false;
   return [el.previousElementSibling, el.nextElementSibling]
-    .some((near) => near?.getAttribute('aria-hidden') === 'true' && !notShown(near) && /[\p{L}\p{N}]/u.test(near.textContent || ''));
+    .some((near) => near?.getAttribute('aria-hidden') === 'true' && !notShown(near) && /[\p{L}\p{N}★☆⭐]/u.test(near.textContent || ''));
 }
 
 /**
@@ -3208,17 +3281,23 @@ function onlyAList(content: string): OnlyList | null {
   return { html: best.outerHTML, text: best.textContent || '', first: squeezed(items[0].textContent), items: items.length };
 }
 
+/** Un paragraphe de cette longueur est du texte, pas une date ou une rubrique au-dessus du titre. */
+const TITLE_PASSED_MIN = 80;
 /** Une lettre hors de l'alphabet latin. */
 const OTHER_SCRIPT = /[^\P{L}\p{Script=Latin}]/u;
 
 /**
  * Readability retire l'intertitre qui répète le titre, mais découpe les mots
  * avec `/\W+/` : hors de l'alphabet latin il n'en trouve aucun, et l'article
- * s'ouvrait sur son titre. Même règle, mêmes 75 %, avec les vraies lettres,
- * pour ces intertitres seulement ; et il doit faire la moitié du titre au
- * moins : quelques-uns de ses mots titrent une partie (campagne 1.12.0-r3).
+ * s'ouvrait sur son titre. Même règle, avec les vraies lettres, pour ces
+ * intertitres seulement, en tête du texte, et dans les deux sens :
+ * l'intertitre doit dire presque tout le titre (90 %). Un extrait du titre
+ * titre une partie de l'article (campagne 1.12.0-r3).
  */
 class ArticleReader extends Readability {
+  /** Un intertitre au texte du titre suivait un paragraphe : les suivants aussi. */
+  private titlePassed = false;
+
   _headerDuplicatesTitle(node: Element): boolean {
     const reader = this as unknown as { _articleTitle: string };
     const heading = (node.textContent || '').trim();
@@ -3227,11 +3306,25 @@ class ArticleReader extends Readability {
     }
     if (!/^h[12]$/i.test(node.tagName)) return false;
     const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
-    const title = words(reader._articleTitle || '');
+    const full = (reader._articleTitle || '').trim();
+    // Sans espace entre les mots, Readability laisse le nom du site au bout du titre.
+    const alone = full.replace(/\s[|\-–—\\/>»]\s[^|\-–—\\/>»]*$/, '');
     const own = words(heading);
-    const known = new Set(title);
-    const length = own.join(' ').length;
-    return length * 2 >= title.join(' ').length && own.filter((word) => !known.has(word)).join(' ').length < length * 0.25;
+    const missing = (from: string[], others: string[]) => {
+      const there = new Set(others);
+      return from.filter((word) => !there.has(word)).join(' ').length > from.join(' ').length * 0.1;
+    };
+    const titles = [full, alone.length * 2 >= full.length ? alone : full].map(words);
+    if (!titles.some((title) => title.length && !missing(title, own) && !missing(own, title))) return false;
+    // Après un paragraphe, l'intertitre titre une partie, même au texte du titre.
+    if (this.titlePassed) return false;
+    for (let at: Element | null = node; at; at = at.parentElement) {
+      for (let near = at.previousElementSibling; near; near = near.previousElementSibling) {
+        const paragraphs = near.tagName.toLowerCase() === 'p' ? [near] : Array.from(near.querySelectorAll('p')) as Element[];
+        if (paragraphs.some((p) => normalizedLength(p.textContent || '') >= TITLE_PASSED_MIN)) return !(this.titlePassed = true);
+      }
+    }
+    return true;
   }
 }
 
@@ -4229,22 +4322,32 @@ const LINK_ATTRS = ['href', 'data-a-link', 'data-href', 'data-url', 'data-link']
  * garde : ôté de la page, il changeait le bloc choisi (campagne 1.12.0-r3).
  */
 const AD_NOTICE = 'Publicité, votre contenu continue ci-dessous';
-const QUOTES_NOTICE = 'pre, code, h1, h2, h3, h4, h5, h6, figcaption, blockquote, q, li, td, th';
+const QUOTES_NOTICE = 'pre, code, h1, h2, h3, h4, h5, h6, figcaption, caption, blockquote, q, li, dt, dd, td, th, summary';
 
 function dropAdNotices(root: Element): boolean {
   const said = (el: Element) => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  // Chaque englobant se juge une fois : des centaines d'emplacements relisaient le même.
+  const wholes = new Map<Element, boolean>();
+  const whole = (el: Element) => {
+    let known = wholes.get(el);
+    if (known === undefined) wholes.set(el, known = [AD_NOTICE, `${AD_NOTICE} Publicité`, `${AD_NOTICE}Publicité`].includes(said(el)) && !el.querySelector('img, picture, video, audio, iframe'));
+    return known;
+  };
+  const loose = new Map<Element, boolean>();
+  const besideText = (parent: Element) => {
+    let known = loose.get(parent);
+    if (known === undefined) loose.set(parent, known = Array.from(parent.childNodes).some((node) => node.nodeType === 3 && !!(node.textContent || '').trim()));
+    return known;
+  };
   let dropped = false;
   for (const el of Array.from(root.querySelectorAll('span, div, p')) as Element[]) {
     if (el.firstElementChild || said(el) !== AD_NOTICE || el.closest(QUOTES_NOTICE)) continue;
     // L'emplacement entier : le libellé, son étiquette, et rien d'autre.
     let slot = el;
-    for (let up = el.parentElement; up && up !== root && !up.querySelector('img, picture, video, audio, iframe'); up = up.parentElement) {
-      if (![AD_NOTICE, `${AD_NOTICE} Publicité`, `${AD_NOTICE}Publicité`].includes(said(up))) break;
-      slot = up;
-    }
+    for (let up = el.parentElement; up && up !== root && whole(up); up = up.parentElement) slot = up;
     // Un `<span>` au fil d'une phrase appartient à la phrase.
     if (slot.tagName.toLowerCase() === 'span' && slot.closest('p')) continue;
-    if (Array.from(slot.parentElement?.childNodes ?? []).some((node) => node.nodeType === 3 && (node.textContent || '').trim())) continue;
+    if (slot.parentElement && besideText(slot.parentElement)) continue;
     slot.remove();
     dropped = true;
   }
@@ -4257,27 +4360,41 @@ const SPONSORED_BOX_MAX = 1000;
 /**
  * L'encart « Livres blancs » du Monde Informatique : un intertitre et des liens
  * `a.title.sponsor`, rien d'autre, dans le corps. Il sort avec son intertitre,
- * sauf s'il fait la moitié de l'article ou plus : ce serait l'article
- * (campagne 1.12.0-r3).
+ * sauf si ces encarts font la moitié de l'article ou plus : ce serait
+ * l'article (campagne 1.12.0-r3).
  */
 function dropSponsoredBoxes(root: Element): void {
   const judged = new Set<Element>();
+  // Jugés sur la page intacte, retirés à la fin : chaque bloc et chaque article ne se lit qu'une fois.
+  const titled = new Map<Element, boolean>();
+  const carriesTitle = (el: Element) => {
+    let known = titled.get(el);
+    if (known === undefined) titled.set(el, known = !!el.querySelector('h2, h3, h4, h5, h6'));
+    return known;
+  };
+  const posts = new Map<Element, { length: number; boxes: number }>();
+  const gone: Element[] = [];
   for (const link of Array.from(root.querySelectorAll('a.title.sponsor')) as Element[]) {
     let box = link.parentElement;
-    for (let depth = 0; box && box !== root && depth < 4 && !box.querySelector('h2, h3, h4, h5, h6'); depth++) box = box.parentElement;
+    for (let depth = 0; box && box !== root && depth < 4 && !carriesTitle(box); depth++) box = box.parentElement;
     if (!box || box === root || judged.has(box) || !root.contains(box)) continue;
     judged.add(box);
     const length = visibleTextLength(box, SPONSORED_BOX_MAX + 1);
     if (length > SPONSORED_BOX_MAX) continue;
     const links = Array.from(box.querySelectorAll('a')) as Element[];
-    if (links.length < 2 || !links.every((one) => ['title', 'sponsor'].every((name) => classTokens(one).includes(name)))) continue;
+    if (links.length < 2 || box.querySelector('img, picture, video, audio, iframe') || !links.every((one) => ['title', 'sponsor'].every((name) => classTokens(one).includes(name)))) continue;
     const letters = (one: Element) => (one.textContent || '').replace(/\s+/g, '').length;
     const said = (els: Element[]) => els.reduce((sum, one) => sum + letters(one), 0);
     const titles = (Array.from(box.querySelectorAll('h2, h3, h4, h5, h6')) as Element[]).filter((title) => !title.querySelector('a') && !title.closest('a'));
     if (said(links) + said(titles) < letters(box)) continue;
     const post = box.closest('article, main, [role="main"]') ?? root;
-    if (length * 2 < visibleTextLength(post, length * 2 + 1)) box.remove();
+    let known = posts.get(post);
+    if (!known) posts.set(post, known = { length: visibleTextLength(post), boxes: 0 });
+    if ((known.boxes + length) * 2 >= known.length) continue;
+    known.boxes += length;
+    gone.push(box);
   }
+  for (const box of gone) box.remove();
 }
 
 function dropPreferredSourceLogos(root: Element): void {

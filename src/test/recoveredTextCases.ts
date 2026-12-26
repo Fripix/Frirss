@@ -185,8 +185,11 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(remitted(`<blockquote>${twins}<p>${sentence(61, 'Citation')}</p></blockquote>`)).toBe(sentence(61, 'Citation'));
     });
 
-    it('des étoiles et leur note : la note réservée ne revient pas à côté d’un dessin sans lettre ni chiffre', () => {
-      expect(remitted('<p>Notre avis sur ce produit <span aria-hidden="true">★★★★☆</span><span class="sr-only">4 sur 5</span></p>')).toBe('Notre avis sur ce produit');
+    it('des étoiles et leur note : la note se lit, et le paragraphe ne revient pas troué', () => {
+      expect(remitted(`<p>Notre avis sur ce produit ${pair('★★★★☆', '4 étoiles sur 5')}</p>`)).toBe('Notre avis sur ce produit 4 étoiles sur 5');
+      const text = textOf(extract(post(`${paragraphs(1, 3)}<p>${sentence(20, 'Avis')} La note : ${pair('★★★★☆', '4 étoiles sur 5')} pour ce modèle, le meilleur du lot cette année.</p>${paragraphs(4, 3)}`)));
+      expect(occurrences(text, sentence(20, 'Avis'))).toBe(1);
+      expect(text).toContain('La note : 4 étoiles sur 5 pour ce modèle');
     });
   });
 
@@ -382,6 +385,128 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       };
       expect(work(600)).toBeLessThan(work(300) * 3);
     }, 60000);
+
+    // Des notes qui partagent un bloc : le bloc revient une fois, avec les ancres de toutes ses notes.
+    const note = (n: number) => `Auteur ${n}, Ouvrage inventé numéro ${n}, éditions du Bout du Monde, page ${n + 40}.`;
+    const numbers = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+    const allCalls = (count: number) => body(numbers(count).map((n) => call(`fn${n}`, String(n))).join(' '));
+    const shared: Array<[string, (count: number) => string]> = [
+      ['une ancre vide avant chaque paragraphe', (count) => `<div class="refs"><div>${numbers(count).map((n) => `<a id="fn${n}"></a><p>${n}. ${note(n)}</p>`).join('')}</div></div>`],
+      ['des ancres et des retours à la ligne dans un paragraphe', (count) => `<div class="refs"><p>${numbers(count).map((n) => `<a name="fn${n}"></a>${n}. ${note(n)}<br>`).join('')}</p></div>`],
+      ['des ancres et des retours à la ligne dans une boîte', (count) => `<div class="refs">${numbers(count).map((n) => `<a name="fn${n}"></a>${n}. ${note(n)}<br>`).join('')}</div>`],
+      ['un numéro porteur de l’ancre, dans un paragraphe', (count) => `<div class="refs"><p>${numbers(count).map((n) => `<span id="fn${n}">${n}</span> ${note(n)}`).join(' ')}</p></div>`],
+      ['un numéro lié au texte', (count) => `<div class="refs"><p>${numbers(count).map((n) => `<a id="fn${n}" href="#source-fn${n}">${n}</a> ${note(n)}`).join('<br>')}</p></div>`],
+      ['des ancres dans un encadré', (count) => `<aside>${numbers(count).map((n) => `<a id="fn${n}"></a><p>${n}. ${note(n)}</p>`).join('')}</aside>`],
+    ];
+    for (const [name, notes] of shared) {
+      it(`${name} : 3 ou 40 notes s’affichent une fois chacune, dans l’ordre, et chaque appel y mène`, () => {
+        for (const [count, whole] of [[3, true], [3, false], [40, true], [40, false]] as const) {
+          // L'extraction entière, puis la garde seule : Readability n'a gardé que le corps.
+          const html = whole ? extract(page(allCalls(count), notes(count))) : withNotes(allCalls(count), notes(count));
+          const text = textOf(html);
+          expect(numbers(count).map((n) => occurrences(text, note(n))), `${count} notes`).toEqual(numbers(count).map(() => 1));
+          const places = numbers(count).map((n) => text.indexOf(note(n)));
+          expect(places).toEqual([...places].sort((a, b) => a - b));
+          if (!whole) for (const n of numbers(count)) {
+            expect(all(html, `[id="fn${n}"], a[name="fn${n}"]`).length, `ancre ${n}`).toBe(1);
+            expect(all(html, `a[href="#fn${n}"]`).length, `appel ${n}`).toBe(1);
+          }
+        }
+      });
+    }
+
+    it('une note dans une autre s’affiche une fois', () => {
+      const nested = `<div class="after"><ol><li id="fn1">${note(1)}<ol><li id="fn2">${note(2)}</li><li id="fn3">${note(3)}</li></ol></li><li id="fn4">${note(4)}</li></ol></div>`;
+      const html = withNotes(allCalls(4), nested);
+      for (const n of numbers(4)) {
+        expect(occurrences(textOf(html), note(n)), `note ${n}`).toBe(1);
+        expect(all(html, `[id="fn${n}"]`).length, `ancre ${n}`).toBe(1);
+      }
+    });
+
+    it('une seule note appelée d’un bloc commun le ramène une fois ; le renvoi d’une note à une autre ne l’écarte pas', () => {
+      const [, notes] = shared[0];
+      const one = withNotes(body(call('fn2', '2')), notes(3));
+      expect(occurrences(textOf(one), note(2))).toBe(1);
+      const cross = notes(3).replace(note(1), `${note(1)} Voir la note <a href="#fn3">3</a>.`);
+      const html = withNotes(allCalls(3), cross);
+      expect(numbers(3).map((n) => occurrences(textOf(html), note(n)))).toEqual([1, 1, 1]);
+    });
+
+    it('un bloc de notes qui porte l’article, ou une partie de l’article, ne double rien', () => {
+      const title = `${TITLE}<sup><a href="#fn1">1</a></sup>`;
+      const marks = `<a id="fn1"></a><p>1. ${note(1)}</p><a id="fn2"></a><p>2. ${note(2)}</p>`;
+      const article = paragraphs(1, 6);
+      const seen = (html: string) => numbers(6).map((n) => occurrences(textOf(html), sentence(n, 'Paragraphe')));
+      // Le conteneur de tout l'article, que seul le titre appelle.
+      const whole = guardForTests({ page: doc(`<article><h1>${title}</h1><div class="post">${article}${marks}</div></article>`), result: result(article), title: TITLE, base: URL_ }).content;
+      expect(seen(whole)).toEqual([1, 1, 1, 1, 1, 1]);
+      expect(occurrences(textOf(whole), note(1))).toBeLessThanOrEqual(1);
+      // Le même, les appels dans le texte.
+      const calls = allCalls(2);
+      const inText = extract(doc(`<article><h1>${TITLE}</h1><div class="post">${calls}${marks}</div></article>`));
+      expect(occurrences(textOf(inText), sentence(1, 'Paragraphe'))).toBe(1);
+      expect(occurrences(textOf(inText), note(1))).toBe(1);
+      // Une partie de l'article devant les notes.
+      const part = withNotes(allCalls(2), `<div class="end"><p>${sentence(1, 'Paragraphe')}</p>${marks}</div>`);
+      expect(occurrences(textOf(part), sentence(1, 'Paragraphe'))).toBe(1);
+      expect([1, 2].map((n) => occurrences(textOf(part), note(n)))).toEqual([1, 1]);
+      // Une partie de l'article après les notes.
+      const tail = withNotes(allCalls(2), `<div class="end">${marks}<p>${sentence(1, 'Paragraphe')}</p></div>`);
+      expect(occurrences(textOf(tail), sentence(1, 'Paragraphe'))).toBe(1);
+    });
+
+    it('des centaines de notes dans un bloc, ou d’ancres vides dans un paragraphe, ne coûtent pas le carré', () => {
+      const cost = (count: number, notes: string) => {
+        const calls = numbers(count).map((n) => `<p>${sentence(n, 'Appel')}${call(`fn${n}`, String(n % 900))}</p>`).join('');
+        const html = page(calls, notes);
+        return domWork(() => { extractArticle(URL_, html); });
+      };
+      for (const [name, notes] of [...shared, ['des ancres vides', (count: number) => `<div class="refs"><p>${numbers(count).map((n) => `<a id="fn${n}"></a>`).join('')}${note(1)}</p></div>`] as const]) {
+        expect(cost(600, notes(600)), name).toBeLessThan(cost(300, notes(300)) * 3);
+      }
+    }, 120000);
+
+    it('une note dans un `<footer>`, une liste de définitions ou une ligne de tableau revient ; le pied de la page ne vient pas avec elle', () => {
+      for (const after of [
+        `<footer class="footnotes"><ol><li id="fn1">${noteText}</li></ol></footer>`,
+        `<footer><p>Suivez-nous sur nos réseaux.</p><p id="fn1">1. ${noteText}</p></footer>`,
+        `<dl><dt id="fn1">1</dt><dd>${noteText}</dd></dl>`,
+        `<dl><dt><a id="fn1"></a>1</dt><dd>${noteText}</dd></dl>`,
+        `<table><tr id="fn1"><td>1</td><td>${noteText}</td></tr></table>`,
+      ]) {
+        const html = extract(page(body(call('fn1')), after));
+        expect(occurrences(textOf(html), noteText), after).toBe(1);
+        expect(textOf(html), after).not.toContain(`1${noteText}`);
+        expect(textOf(html), after).not.toContain('Suivez-nous');
+        expect(all(html, '[id="fn1"]').length, after).toBe(1);
+        expect(all(html, 'a[href="#fn1"]').length, after).toBe(1);
+      }
+      const comments = `<footer class="comments"><p id="fn1">${noteText}</p></footer>`;
+      expect(textOf(extract(page(body(call('fn1')), comments)))).not.toContain(noteText);
+    });
+
+    // Un compteur de commentaires en exposant n'est pas un appel de note.
+    it('un compteur de commentaires en exposant ne ramène pas les commentaires et ne s’affiche pas seul', () => {
+      const reader = 'Marcel dit qu’il n’est pas du tout d’accord avec cet article, écrit trop vite à son goût.';
+      for (const [id, title] of [['kommentare', 'Kommentare'], ['discussion', 'Discussion'], ['comentarios', 'Comentarios'], ['reacties', ''], ['kommentare-12', 'Kommentare (12)']]) {
+        const section = `<section id="${id}">${title && `<h2>${title}</h2>`}<div><p>${reader}</p></div></section>`;
+        const counter = `<sup><a href="#${id}">12</a></sup>`;
+        expect(textOf(withNotes(paragraphs(1, 6), section, `${TITLE} ${counter}`)), `${id}, titre`).not.toContain('Marcel');
+        expect(textOf(withNotes(body(counter), section)), `${id}, texte`).not.toContain('Marcel');
+      }
+      for (const sup of ['<sup class="comment-count"><a href="#comments">34</a></sup>', '<sup class="comment-count"><a href="#comment-34">34</a></sup>', '<sup class="social-count"><a href="#partages">34</a></sup>']) {
+        const html = extract(post(`<div class="tools">${sup}</div>${paragraphs(1, 6)}`));
+        expect(textOf(html), sup).not.toMatch(/(?:^|\s)34(?:\s|$)/);
+      }
+    });
+
+    it('un appel en exposant dont l’ancre n’a pas un nom de note, mais porte son numéro, ramène sa note (Word, LibreOffice)', () => {
+      for (const [id, text] of [['_ftn1', '[1]'], ['sdfootnote1sym', '1'], ['bib7', '7'], ['etoile', '*']]) {
+        const html = withNotes(body(`<sup><a href="#${id}">${text}</a></sup>`), `<div class="after"><div id="${id}"><p>${noteText}</p></div></div>`);
+        expect(occurrences(textOf(html), noteText), id).toBe(1);
+      }
+    });
   });
 
   // ── Le titre lié d'un produit classé ─────────────────────────────────
@@ -592,12 +717,24 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
         `<h2>${notice}</h2>`,
         `<pre><code>&lt;b&gt;<span>${notice}</span>&lt;/b&gt;</code></pre>`,
         `<ul><li><span>${notice}</span></li><li>${sentence(21, 'Entrée')}</li></ul>`,
+        `<table><caption><span>${notice}</span></caption><tr><td>${sentence(21, 'Case')}</td><td>${sentence(22, 'Case')}</td></tr></table>`,
+        `<dl><dt>Le libellé</dt><dd><span>${notice}</span></dd></dl>`,
+        `<details><summary><span>${notice}</span></summary><p>${sentence(21, 'Repli')}</p></details>`,
       ]) expect(inBody(inner), inner).toContain(notice);
     });
 
     it('un bloc qui dit autre chose, même proche, reste', () => {
       for (const other of ['La publicité, votre contenu continue ci-dessous, vue par les lecteurs', 'Votre contenu continue ci-dessous']) expect(inBody(`<p>${other}</p>`)).toContain(other);
     });
+
+    it('des centaines d’emplacements ne coûtent pas le carré', () => {
+      const cost = (count: number) => {
+        const slots = Array.from({ length: count }, (_, n) => `<div class="slot"><span>${notice}</span><span>Publicité</span></div>${n % 10 ? '' : paragraph(n + 200)}`).join('');
+        const html = post(`${paragraphs(1, 6)}${slots}`);
+        return domWork(() => { extractArticle(URL_, html); });
+      };
+      expect(cost(600)).toBeLessThan(cost(300) * 3);
+    }, 120000);
   });
 
   // ── L'encart « Livres blancs » du Monde Informatique ─────────────────
@@ -620,6 +757,8 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(inBody(`<p>${sentence(20, 'Essai')} Voir ${link(7)}.</p>`)).toContain('Livre blanc inventé numéro 7');
       expect(inBody(`<div class="box"><h3>À lire</h3><ul><li>${link(1)}</li><li>${link(2, 'title')}</li></ul><p>${sentence(22, 'Mêlé')}</p></div>`)).toContain('Livre blanc inventé numéro 2');
       expect(inBody(`<div class="box"><h3>Nos choix</h3><p>${sentence(23, 'Avis')}</p><ul><li>${link(1)}</li><li>${link(2)}</li></ul></div>`)).toContain(sentence(23, 'Avis'));
+      const shown = extract(post(`${paragraphs(1, 3)}<div class="box"><h3>Livres blancs</h3><img src="https://example.com/schema.jpg" width="800" height="500"><ul><li>${link(1)}</li><li>${link(2)}</li></ul></div>${paragraphs(4, 3)}`));
+      expect(all(shown, 'img').length).toBe(1);
       const offers = `<ul>${[1, 2].map((n) => `<li><a rel="sponsored" href="https://shop.example/${n}">Offre ${n}</a> : ${sentence(30 + n, 'Offre')}</li>`).join('')}</ul>`;
       expect(inBody(offers)).toContain(sentence(31, 'Offre'));
     });
@@ -629,6 +768,19 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       const page = doc(`<article><h1>${TITLE}</h1><div class="post-content"><p>${sentence(1, 'Paragraphe')}</p><h3>Les livres blancs du mois</h3><ul>${items}</ul></div></article>`);
       expect(textOf(extract(page))).toContain('Livre blanc inventé numéro 11');
     });
+
+    it('plusieurs encarts dans un court article ne le vident pas ; des centaines de liens, avec ou sans intertitre, ne coûtent pas le carré', () => {
+      const boxes = (count: number) => Array.from({ length: count }, (_, n) => `<div class="box"><h3>Livres blancs</h3><ul><li>${link(2 * n)}</li><li>${link(2 * n + 1)}</li></ul></div>`).join('');
+      const short = textOf(extract(doc(`<article><h1>${TITLE}</h1><div class="post-content"><p>${sentence(1, 'Paragraphe')}</p>${boxes(6)}</div></article>`)));
+      expect(short).toContain(sentence(1, 'Paragraphe'));
+      expect(short).toContain('Livre blanc inventé numéro 11');
+      const cost = (inner: string) => {
+        const html = post(`${paragraphs(1, 6)}${inner}`);
+        return domWork(() => { extractArticle(URL_, html); });
+      };
+      const bare = (count: number) => Array.from({ length: count }, (_, n) => `<div>${link(n)}</div>`).join('');
+      for (const many of [boxes, bare]) expect(cost(many(600))).toBeLessThan(cost(many(300)) * 3);
+    }, 120000);
   });
 
   // ── Deux sections égales par hasard ──────────────────────────────────
@@ -704,6 +856,27 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       const russian = 'Новый телефон получил большую батарею и яркий экран';
       expect(headings(extract(page(russian, '', '<h2>Большую батарею хвалят</h2>')))).toEqual(['Большую батарею хвалят']);
       expect(headings(extract(page('新しいスマートフォンは大きな電池を備えています', '', '<h2>大きな電池</h2>')))).toEqual(['大きな電池']);
+    });
+
+    it('un intertitre qui n’est qu’un extrait du titre reste, même long, avec ou sans `<h1>`', () => {
+      for (const [title, part] of [
+        ['アップル、折りたたみスマートフォンを発表 価格は30万円', '折りたたみスマートフォンを発表'],
+        ['苹果发布新款折叠屏手机，售价一万元起', '苹果发布新款折叠屏手机'],
+        ['Новый телефон получил большую батарею и яркий экран', 'Новый телефон получил большую батарею'],
+        ['ميتا تطلق وكيل الذكاء الاصطناعي الجديد في السعودية والإمارات', 'ميتا تطلق وكيل الذكاء الاصطناعي الجديد'],
+        ['애플, 접이식 스마트폰 공개 가격은 이백만 원부터', '애플, 접이식 스마트폰 공개'],
+      ]) {
+        for (const h1 of ['', `<h1>${title}</h1>`]) expect(headings(extract(page(title, h1, `<h2>${part}</h2>`))), part).toEqual([part]);
+      }
+    });
+
+    it('un extrait en tête du texte reste, et l’intertitre au texte du titre reste au milieu', () => {
+      const title = 'アップル、折りたたみスマートフォンを発表 価格は30万円';
+      expect(headings(extract(page(title, '<h2>折りたたみスマートフォンを発表</h2>')))).toEqual(['折りたたみスマートフォンを発表']);
+      // Readability coupe un titre à son dernier « : » ou « - » : la partie gardée n'est pas tout le titre.
+      for (const [whole, part] of [['苹果公司 - 新款折叠屏手机的完整评测与价格', '苹果公司'], ['Обзор: Новый телефон получил большую батарею', 'Новый телефон получил большую батарею']]) {
+        expect(headings(extract(page(whole, '', `<h2>${part}</h2>`, ''))), whole).toEqual([part]);
+      }
     });
 
     it('un intertitre dont seuls les mots latins sont dans le titre reste (« iPhone 17 »)', () => {
