@@ -6,7 +6,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
 import { formatArticleLink, parseArticleLink, takeStashedArticleLink, type ArticleLink } from '../lib/articleLink';
 import { createAddressWriter } from '../lib/addressWrites';
-import { afterBackLayers, backClosedLayer, releaseBackLayers } from './useAndroidBack';
+import { afterBackLayers, holdBackLayers, lastBack, releaseBackLayers } from './useAndroidBack';
 import type { ServerConnection } from '../types';
 
 // Un lien reçu à l'ouverture ne se lit qu'une fois par chargement de page
@@ -193,8 +193,8 @@ function replaceAddress(url: string): void {
  * copier ou la mettre en favori. On remplace l'entrée courante sans jamais en
  * ajouter, et on garde `history.state` tel quel : le geste « retour »
  * d'Android y lit sa profondeur (`frirssDepth`). Une fois le lien réglé (ou
- * sans lien), les entrées trouvées au démarrage et reprises par rien sont
- * rendues (`releaseBackLayers`).
+ * sans lien), les entrées gardées pour lui (`holdBackLayers`, ou trouvées au
+ * démarrage) et reprises par rien sont rendues (`releaseBackLayers`).
  */
 export function useArticleLink(): void {
   const articleId = useFeedStore((s) => s.selectedArticle?.id ?? null);
@@ -212,8 +212,9 @@ export function useArticleLink(): void {
     // Toujours vidé : le lien gardé ne sert qu'une fois.
     const stashed = takeStashedArticleLink();
     const link = parseArticleLink(location.search) ?? (stashed === null ? null : parseArticleLink(stashed));
-    if (link === null) { releaseBackLayers(); return; }
+    if (link === null) return;
     pending = true;
+    holdBackLayers();
     linkInAddress = parseArticleLink(location.search) !== null;
     linkSearch = linkInAddress ? location.search : (stashed ?? '');
     const run = ++linkRun;
@@ -274,7 +275,9 @@ export function useArticleLink(): void {
   // Sur Android, l'adresse attend l'entrée de l'article : écrite avant, elle
   // restait sur celle de la liste, et Retour après un arrêt de Chrome
   // rechargeait l'article au lieu de la liste.
-  useEffect(() => { if (linkSettled > 0) releaseBackLayers(); }, [linkSettled]);
+  // Après une session expirée, `linkRead` est retombé : les entrées attendent
+  // la reconnexion, où l'article reprendra la sienne.
+  useEffect(() => { if (linkRead && !pending) releaseBackLayers(); }, [isAuthenticated, linkSettled]);
   useEffect(() => { afterBackLayers(syncAddress); }, [articleId, activeServerId, serverCount, isAuthenticated, linkSettled]);
 
   // Android : un article fermé dans l'app (bouton, glissé, Échap) rend son
@@ -288,9 +291,12 @@ export function useArticleLink(): void {
     if (!isAuthenticated) return;
     const onPop = () => {
       // Retour pressé avant que l'article du lien soit ouvert : l'entrée
-      // courante est celle de la liste, le lecteur ne le veut plus. Un retour
-      // qui a fermé une feuille n'est pas pour lui.
-      if (pending && linkInAddress && !backClosedLayer() && parseArticleLink(location.search) === null) {
+      // courante est celle de la liste, le lecteur ne le veut plus. Son
+      // adresse le dit, ou la dernière entrée quittée (`out`) : celle de la
+      // liste garde l'adresse d'un article venu d'un lien. Un retour qui a
+      // fermé une feuille, ou que l'app a demandé, n'est pas pour lui.
+      const last = lastBack();
+      if (pending && linkInAddress && (last === 'out' || (last === 'none' && parseArticleLink(location.search) === null))) {
         abandonOpenById();
         giveWay?.();
       }

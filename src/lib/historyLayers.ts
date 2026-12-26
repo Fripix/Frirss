@@ -112,7 +112,11 @@ export class HistoryLayers {
   private scheduled = false;
   private seq = 0;
   private cancelWait: (() => void) | null = null;
-  private held: boolean;      // entries found at start: not given back yet
+  private held: boolean;      // entries kept for the article of the address: not given back yet
+  /** The last pop, for whoever waits for a back of the reader: `app`, one the
+   * app asked for; `layer`, it found a layer open to close; `out`, it left our
+   * last entry with nothing open on it; `none`, anything else. */
+  lastPop: 'app' | 'layer' | 'out' | 'none' = 'none';
 
   /**
    * `stored`: how many of our entries lie under the current one at start (the
@@ -128,7 +132,14 @@ export class HistoryLayers {
     this.held = stored > 0;
   }
 
-  /** What the page reopens at start is known: give back the entries left over. */
+  /** The article of the address is about to be opened again (start, or a new
+   * session after an expired one): keep the entries, it takes its own back.
+   * Given back and pushed again without a gesture, Chrome would skip it. */
+  hold(): void {
+    if (this.depth > 0) this.held = true;
+  }
+
+  /** What the page reopens is known: give back the entries left over. */
   release(): void {
     if (!this.held) return;
     this.held = false;
@@ -163,7 +174,7 @@ export class HistoryLayers {
 
   /** Call on `popstate`, with the depth recorded in the entry now current
    * (`event.state?.frirssDepth`, missing = the page's own entry). True when
-   * the back found a layer open to close. */
+   * the back found a layer open to close. `lastPop` says more. */
   onPop(stateDepth: number | undefined): boolean {
     this.cancelWait?.(); this.cancelWait = null;
     const landed = Math.max(0, (stateDepth ?? 0) - this.base);
@@ -172,8 +183,9 @@ export class HistoryLayers {
     this.inFlight = null;
     this.depth = landed;
     // Our own back: layers opened meanwhile are not pushed yet, nothing closes.
-    if (ours) { this.reconcile(); return false; }
+    if (ours) { this.lastPop = 'app'; this.reconcile(); return false; }
     const covered = this.open.size > this.depth;
+    this.lastPop = covered ? 'layer' : left > 0 && landed === 0 ? 'out' : 'none';
     // Close from the top until what is open fits in the entries left.
     while (this.open.size > this.depth) {
       const [key, top] = [...this.open.entries()].reduce((a, b) => (b[1].rank > a[1].rank ? b : a));

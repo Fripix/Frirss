@@ -1001,7 +1001,8 @@ autre application. Issue #45.
   app porte encore l'adresse de l'article. À chaque `popstate`, l'adresse est
   recalée sur l'état des stores (une microtâche après le `popstate` des
   couches).
-- **Retour avant l'arrivée de l'article** (Android, page rechargée) : la liste
+- **Retour avant l'arrivée de l'article** (Android, page rechargée, article
+  venu d'un lien compris) : la liste
   s'affiche et le lien est abandonné sans message (`abandonOpenById` : une
   réponse en vol n'ouvre plus rien). Un retour qui ferme une feuille ouverte
   pendant l'attente ne ferme qu'elle : le lien suit son cours.
@@ -1452,6 +1453,9 @@ d'adopter la disposition mobile.
   ne reprend (Préférences, feuille, Focus, article introuvable ou hors ligne)
   sont rendues d'un seul `history.go`, une fois le lien réglé
   (`releaseBackLayers`, donc après la reconnexion si la session a expiré).
+  **Session expirée, article ouvert** : son entrée est gardée pour lui
+  (`holdBackLayers`) pendant que l'app recharge tout ; il la reprend en
+  revenant, sans rien écrire dans l'historique.
   Poussée au démarrage, sans geste, l'entrée était sautée par Chrome et un
   seul retour quittait l'app ; sinon, chaque rechargement ajoutait un retour
   sans effet (1.12.0). Une entrée seule dans son onglet n'a rien à reprendre :

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, cleanup } from '@testing-library/react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 vi.mock('../api/backend', () => ({ getServers: vi.fn() }));
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
@@ -9,6 +9,7 @@ vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 import { getServers } from '../api/backend';
 import { useArticleLink, markPrefsApplied, markStartupViewReady, resetArticleLinkForTests } from './useArticleLink';
 import { stashArticleLink } from '../lib/articleLink';
+import { useServerReload } from './useServerReload';
 import { resetBackLayers, useAndroidBack, useBackLayer } from './useAndroidBack';
 import { useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
@@ -50,11 +51,7 @@ function Shell() {
     prefs: () => setPrefs(false),
   });
   useBackLayer(sheet, () => setSheet(false));
-  const server = useAuthStore((s) => s.activeServerId);
-  const prev = useRef(server);
-  useEffect(() => {
-    if (prev.current !== server) { prev.current = server; useFeedStore.setState({ selectedArticle: null, selectedFeed: null }); }
-  }, [server]);
+  useServerReload();
   useArticleLink();
   return <output>{JSON.stringify({ prefs, drawer, sheet })}</output>;
 }
@@ -107,6 +104,7 @@ beforeEach(async () => {
   history.pushState({ page: 'liste' }, '', '/');
   useAuthStore.setState({ isAuthenticated: true, activeServerId: '1', servers: [srv(1)], sessionEnded: false, backendToken: 'jeton' });
   serveArticles('opened');
+  useFeedStore.setState({ resetAndReload: () => useFeedStore.setState({ selectedArticle: null, selectedFeed: null }) });
   answer = null;
   boot();
   await settle();
@@ -335,6 +333,233 @@ describe('Android : Retour après une page reconstruite', () => {
   });
 });
 
+/** Un 401 : `logoutBackend('session_ended')`. L'app reste montée, l'écran de connexion la recouvre. */
+const expire = async () => {
+  act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: true, backendToken: null, activeServerId: null }));
+  await settle();
+  await settle();
+};
+/** Le compte se reconnecte, puis App pose sa vue de départ et ses préférences. */
+const signIn = async (token = 'neuf') => {
+  act(() => useAuthStore.setState({ isAuthenticated: true, sessionEnded: false, backendToken: token, activeServerId: '1' }));
+  act(() => { markStartupViewReady(); markPrefsApplied(); });
+  await settle();
+  await settle();
+};
+/** L'article est ouvert sur son entrée ; un Retour mène à la liste, sans rien laisser. */
+const oneBackToTheList = async () => {
+  expect(opened()).toBe(ID);
+  expect(url()).toBe('/?article=' + ID);
+  expect(depth()).toBe(1);
+  await back();
+  expect(opened()).toBeNull();
+  expect(history.state).toEqual({ page: 'liste' });
+  expect(url()).toBe('/');
+};
+
+/*
+ * Le vrai démarrage après une nuit : l'app se croit connectée, lit le lien,
+ * puis reçoit un 401. L'article doit revenir une fois reconnecté.
+ */
+describe('Android : session expirée, l’article revient après la reconnexion', () => {
+  it('jeton refusé au rechargement', async () => {
+    await openArticle(ID);
+    serveArticles('wait');
+    await reload({ prefsReady: false });
+    await expire();
+    expect(url()).toBe('/?article=' + ID);
+    expect(depth()).toBe(1);
+    serveArticles('opened');
+    await signIn();
+    await oneBackToTheList();
+  });
+
+  it('jeton refusé en cours de lecture : aucune entrée rendue ni poussée', async () => {
+    await openArticle(ID);
+    const push = vi.spyOn(history, 'pushState');
+    const go = vi.spyOn(history, 'go');
+    await expire();
+    await signIn();
+    // Poussée sans geste, l'entrée serait sautée par Chrome.
+    expect(push).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+    await oneBackToTheList();
+  });
+
+  // L'app ferme elle-même l'article de l'ancienne session : ce n'est pas le
+  // lecteur qui revient en arrière.
+  it('jeton refusé en cours de lecture, réponse lente : l’article arrive quand même', async () => {
+    await openArticle(ID);
+    await expire();
+    serveArticles('wait');
+    await signIn();
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/?article=' + ID);
+    act(() => answer!('opened'));
+    await settle();
+    await oneBackToTheList();
+  });
+
+  it('en cours de lecture avec une feuille ouverte et le mode Focus', async () => {
+    await openArticle(ID);
+    act(() => useUiStore.setState({ readingFocus: true }));
+    await settle();
+    act(() => ui.setSheet(true));
+    await settle();
+    await expire();
+    act(() => { ui.setSheet(false); useUiStore.setState({ readingFocus: false }); });
+    await settle();
+    await signIn();
+    await oneBackToTheList();
+  });
+
+  it.each(['au rechargement', 'en cours de lecture'])('un autre compte, %s : article introuvable, le message et la liste', async (when) => {
+    await openArticle(ID);
+    if (when === 'au rechargement') { serveArticles('wait'); await reload({ prefsReady: false }); }
+    await expire();
+    serveArticles('notFound');
+    await signIn('autre compte');
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/');
+    expect(history.state).toEqual({ page: 'liste' });
+    expect(useUiStore.getState().toasts).toHaveLength(1);
+  });
+
+  it('expirée deux fois de suite, la seconde avant que l’article soit revenu', async () => {
+    await openArticle(ID);
+    await expire();
+    serveArticles('wait');
+    await signIn();
+    expect(opened()).toBeNull();
+    await expire();
+    expect(url()).toBe('/?article=' + ID);
+    serveArticles('opened');
+    await signIn('encore');
+    await oneBackToTheList();
+  });
+
+  it('expirée deux fois, l’article revenu entre-temps', async () => {
+    await openArticle(ID);
+    for (let i = 0; i < 2; i++) { await expire(); await signIn(`jeton ${i}`); }
+    await oneBackToTheList();
+  });
+
+  it.each(['au rechargement', 'en cours de lecture'])('Retour pressé sur l’écran de connexion, %s : la liste, sans article ni message', async (when) => {
+    await openArticle(ID);
+    if (when === 'au rechargement') { serveArticles('wait'); await reload({ prefsReady: false }); }
+    await expire();
+    await back();
+    expect(history.state).toEqual({ page: 'liste' });
+    serveArticles('opened');
+    await signIn();
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/');
+    expect(useUiStore.getState().toasts).toEqual([]);
+    await openArticle(OTHER);
+    expect(depth()).toBe(1);
+    await back();
+    expect(opened()).toBeNull();
+    expect(history.state).toEqual({ page: 'liste' });
+  });
+
+  it('Retour pressé après la reconnexion, avant que l’article revienne : la liste', async () => {
+    await openArticle(ID);
+    await expire();
+    serveArticles('wait');
+    await signIn();
+    await back();
+    await settle();
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/');
+    expect(history.state).toEqual({ page: 'liste' });
+  });
+
+  it('déconnexion voulue pendant le chargement, puis reconnexion : une surface fermée rend bien son entrée', async () => {
+    await openArticle(ID);
+    serveArticles('wait');
+    await reload();
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: false, backendToken: null, activeServerId: null }));
+    await settle();
+    await signIn();
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/');
+    act(() => ui.setSheet(true));
+    await settle();
+    act(() => ui.setSheet(false));
+    await settle();
+    expect(history.state).toEqual({ page: 'liste' });
+  });
+});
+
+/*
+ * Un article ouvert par un lien : l'entrée de la liste porte elle aussi son
+ * adresse. Le Retour pendant le chargement n'était pas reconnu, et l'article
+ * s'affichait après coup.
+ */
+describe('Android : Retour pendant le chargement d’un article venu d’un lien', () => {
+  const coldLink = async () => {
+    history.replaceState({ page: 'liste' }, '', '/?article=' + ID);
+    await reload();
+    expect(opened()).toBe(ID);
+    serveArticles('wait');
+    await reload();
+    expect(opened()).toBeNull();
+  };
+
+  it('la liste reste, son adresse oublie l’article', async () => {
+    await coldLink();
+    await back();
+    await settle();
+    act(() => answer?.('notFound'));
+    await settle();
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/');
+    expect(useUiStore.getState().toasts).toEqual([]);
+  });
+
+  it('une feuille fermée au doigt pendant l’attente : l’article s’ouvre quand même', async () => {
+    await coldLink();
+    act(() => ui.setSheet(true));
+    await settle();
+    act(() => ui.setSheet(false));
+    await settle();
+    act(() => answer!('opened'));
+    await settle();
+    expect(opened()).toBe(ID);
+  });
+
+  it('premier chargement du lien, une feuille fermée au doigt : l’article s’ouvre quand même', async () => {
+    history.replaceState({ page: 'liste' }, '', '/?article=' + ID);
+    serveArticles('wait');
+    await reload();
+    act(() => ui.setSheet(true));
+    await settle();
+    act(() => ui.setSheet(false));
+    await settle();
+    act(() => answer!('opened'));
+    await settle();
+    expect(opened()).toBe(ID);
+  });
+
+  it('rechargé avec les Préférences par-dessus : un Retour laisse l’article arriver, un second l’abandonne', async () => {
+    history.replaceState({ page: 'liste' }, '', '/?article=' + ID);
+    await reload();
+    act(() => ui.setPrefs(true));
+    await settle();
+    serveArticles('wait');
+    await reload();
+    expect(depth()).toBe(2);
+    await back();
+    expect(url()).toBe('/?article=' + ID);
+    act(() => answer!('opened'));
+    await settle();
+    expect(opened()).toBe(ID);
+    await back();
+    expect(opened()).toBeNull();
+    expect(url()).toBe('/');
+  });
+});
+
 describe('Ailleurs qu’Android, rien ne change', () => {
   it("iPhone : aucune entrée poussée ni rendue, l'adresse s'écrit dans l'instant et l'article se rouvre", async () => {
     cleanup();
@@ -352,5 +577,24 @@ describe('Ailleurs qu’Android, rien ne change', () => {
     expect(push).not.toHaveBeenCalled();
     expect(go).not.toHaveBeenCalled();
     expect(history.state).toEqual({ frirssDepth: 2 });
+  });
+
+  it.each(['iPhone', 'ordinateur'])('%s, session expirée en cours de lecture : l’article revient, sans un seul mouvement d’historique', async (where) => {
+    cleanup();
+    ua = where === 'iPhone' ? IPHONE : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/145.0 Safari/537.36';
+    boot();
+    await settle();
+    const push = vi.spyOn(history, 'pushState');
+    const go = vi.spyOn(history, 'go');
+    await openArticle(ID);
+    await expire();
+    await signIn();
+    expect(opened()).toBe(ID);
+    expect(url()).toBe('/?article=' + ID);
+    await expire();
+    await signIn();
+    expect(opened()).toBe(ID);
+    expect(push).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
   });
 });

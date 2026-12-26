@@ -511,4 +511,41 @@ describe('HistoryLayers — entrées trouvées au démarrage', () => {
     t.h.release(); t.tick();
     expect(t.log).toEqual([]);
   });
+
+  it('gardées pour l’article qui va revenir : le fermer puis le rouvrir n’écrit rien', () => {
+    const t = restarted(0);
+    t.h.sync({ ...none, article: true }); t.tick();
+    t.log.length = 0;
+    t.h.hold();
+    t.h.sync(none); t.tick();
+    t.h.sync({ ...none, article: true }); t.tick();
+    t.h.release(); t.tick();
+    expect(t.log).toEqual([]);
+  });
+
+  it('`hold` sans entrée ne retient rien : une surface fermée ensuite rend la sienne', () => {
+    const t = restarted(0);
+    t.h.hold();
+    const sheet = t.h.openOverlay(() => {}); t.tick();
+    t.h.closeOverlay(sheet); t.tick();
+    expect(t.log).toEqual(['push:1', 'go:-1']);
+  });
+
+  it('`lastPop` distingue le retour de l’app, celui qui ferme une couche et celui qui quitte la dernière entrée', () => {
+    const t = restarted(1);
+    t.h.sync({ ...none, article: true }); t.tick();
+    const sheet = t.h.openOverlay(() => {}); t.tick();
+    t.h.release();
+    t.h.closeOverlay(sheet); t.tick();
+    t.h.onPop(1);
+    expect(t.h.lastPop).toBe('app');
+    t.h.onPop(undefined);
+    expect(t.h.lastPop).toBe('layer');
+
+    const waiting = restarted(2);
+    waiting.h.onPop(1);
+    expect(waiting.h.lastPop).toBe('none');
+    waiting.h.onPop(undefined);
+    expect(waiting.h.lastPop).toBe('out');
+  });
 });

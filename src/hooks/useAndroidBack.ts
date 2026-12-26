@@ -12,7 +12,6 @@ import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from
 
 let layers: HistoryLayers | null = null;
 let onPop: ((e: PopStateEvent) => void) | null = null;
-let popClosed = false;
 let closeFixed: Record<Layer, () => void> | null = null;
 
 function depthOf(state: unknown): number | undefined {
@@ -36,21 +35,27 @@ function registry(): HistoryLayers | null {
     wait: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
     depthNow: () => depthOf(window.history.state),
   }, found - stored, stored);
-  onPop = (e) => { popClosed = created.onPop(depthOf(e.state)); };
+  onPop = (e) => { created.onPop(depthOf(e.state)); };
   window.addEventListener('popstate', onPop);
   layers = created;
   return created;
 }
 
-/** At start, once the article of the address is open (or will not be): the
- * entries found under the page and taken over by nothing are given back. */
+/** An article link is about to be followed: the entries already there wait for it. */
+export function holdBackLayers(): void {
+  registry()?.hold();
+}
+
+/** Once the article of the address is open (or will not be): the entries kept
+ * for it and taken over by nothing are given back. */
 export function releaseBackLayers(): void {
   registry()?.release();
 }
 
-/** Did the last back close a layer? For a `popstate` listener added after ours. */
-export function backClosedLayer(): boolean {
-  return popClosed;
+/** What the last back was (`HistoryLayers.lastPop`), for a `popstate` listener
+ * added after ours. Off Android there is no registry: always `none`. */
+export function lastBack(): HistoryLayers['lastPop'] {
+  return layers?.lastPop ?? 'none';
 }
 
 /**
@@ -67,7 +72,7 @@ export function afterBackLayers(fn: () => void): void {
 /** Tests only: forget the registry and its listener. */
 export function resetBackLayers(): void {
   if (onPop) window.removeEventListener('popstate', onPop);
-  layers = null; onPop = null; closeFixed = null; popClosed = false;
+  layers = null; onPop = null; closeFixed = null;
 }
 
 /** The fixed layers: the article, Reading Focus, the feed drawer, the preferences (`fixedBackLayers`). */
