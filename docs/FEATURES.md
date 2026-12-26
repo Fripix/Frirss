@@ -584,8 +584,11 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   demande par adresse même si plusieurs endroits la montrent, **quatre
   demandes à la fois au plus** (en HTTP/1.1, le navigateur n'ouvre que six
   connexions : il en reste pour « marquer lu ») ; une panne (réseau, 503 ou
-  autre erreur) est réessayée au prochain affichage passé 30 s, un 404 vaut
-  pour la session. En attendant la réponse, sa place reste vide à sa
+  autre erreur) est réessayée au prochain affichage passé 30 s ; une icône
+  restée à l'écran l'est au retour dans l'app passé 30 s, et dès le retour du
+  réseau (après plus de deux semaines hors ligne, le service worker ne les a
+  plus : les lettres restaient jusqu'au rechargement ; ce qui est affiché reste
+  jusqu'à la réponse, rien ne clignote). Un 404 vaut pour la session. En attendant la réponse, sa place reste vide à sa
   taille (une pastille-lettre y
   clignoterait à chaque rechargement). Mesuré à 1000 flux (2026-12-01) :
   premier chargement, 1050 icônes affichées en 3 s, 1000 demandes à FreshRSS ;

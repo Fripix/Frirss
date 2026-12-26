@@ -175,6 +175,115 @@ describe('FeedFavicon — panne passagère du serveur', () => {
   });
 });
 
+/* Après plus de deux semaines hors ligne, le service worker n'a plus les icônes :
+ * l'app montre des lettres, et elles restaient au retour du réseau, jusqu'au
+ * rechargement. Une icône en panne est redemandée au retour du réseau, et au
+ * retour dans l'app (certains navigateurs n'annoncent pas le réseau revenu
+ * après un lancement hors ligne). */
+describe('FeedFavicon — le réseau revient', () => {
+  const online = () => act(async () => { window.dispatchEvent(new Event('online')); });
+  const foreground = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  /** Ouverte hors ligne : ni le serveur ni FreshRSS ne répondent, la lettre s'affiche. */
+  async function offline(url = URL_) {
+    fetchFeedIcon.mockRejectedValue(failure());
+    const r = render(<FeedFavicon iconUrl={url} title="Clubic" />);
+    await waitFor(() => expect(img(r.container)).not.toBeNull());
+    fireEvent.error(img(r.container)!);
+    expect(r.container.textContent).toBe('C');
+    return r;
+  }
+  // Une demande sans réponse occuperait une des quatre places des tests suivants.
+  const waiting: Array<() => void> = [];
+  const noAnswerYet = () => new Promise<Blob>((r) => { waiting.push(() => r(imageBlob())); });
+  afterEach(async () => {
+    fetchFeedIcon.mockReset().mockResolvedValue(imageBlob());
+    await act(async () => { waiting.splice(0).forEach((end) => end()); });
+    vi.useRealTimers();
+  });
+
+  it('la lettre laisse la place à l’icône, sans rechargement', async () => {
+    const { container } = await offline();
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    await online();
+    await waitFor(() => expect(img(container)?.getAttribute('src')).toBe('blob:icon-1'));
+  });
+
+  it('sans signal du navigateur : au retour dans l’app, passé 30 s, pas avant', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { container } = await offline();
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    await foreground();
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 31_000);
+    await foreground();
+    await waitFor(() => expect(img(container)?.getAttribute('src')).toBe('blob:icon-1'));
+  });
+
+  it('la lettre reste affichée pendant la demande : rien ne clignote', async () => {
+    const { container } = await offline();
+    fetchFeedIcon.mockImplementation(noAnswerYet);
+    await online();
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toBe('C');
+  });
+
+  it('signal arrivé trop tôt, le réseau ne marche pas encore : la lettre reste, et le signal suivant la remplace', async () => {
+    const { container } = await offline();
+    await online();
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toBe('C');
+    expect(img(container)).toBeNull();
+    fetchFeedIcon.mockResolvedValue(imageBlob());
+    await online();
+    await waitFor(() => expect(img(container)).not.toBeNull());
+  });
+
+  it('réseau qui va et vient : une seule demande en route par icône', async () => {
+    await offline();
+    fetchFeedIcon.mockImplementation(noAnswerYet);
+    for (let i = 0; i < 5; i++) await online();
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(2);
+  });
+
+  it('un flux sans icône (404), une icône déjà reçue, un flux sans adresse : rien n’est redemandé', async () => {
+    fetchFeedIcon.mockRejectedValueOnce(failure(404)).mockResolvedValue(imageBlob());
+    const none = render(<FeedFavicon iconUrl={URL_} title="A" />);
+    await waitFor(() => expect(img(none.container)).not.toBeNull());
+    fireEvent.error(img(none.container)!);
+    const got = render(<FeedFavicon iconUrl={`${URL_}2`} title="B" />);
+    await waitFor(() => expect(img(got.container)?.getAttribute('src')).toBe('blob:icon-1'));
+    render(<FeedFavicon title="D" />);
+    await online();
+    await foreground();
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(2);
+    expect(none.container.textContent).toBe('A');
+    expect(img(got.container)?.getAttribute('src')).toBe('blob:icon-1');
+  });
+
+  it('des centaines d’icônes redemandées : toujours quatre à la fois', async () => {
+    fetchFeedIcon.mockRejectedValue(failure());
+    const { container } = render(<>{Array.from({ length: 200 }, (_, i) => <FeedFavicon key={i} iconUrl={`${URL_}${i}`} title="A" />)}</>);
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(200));
+    fetchFeedIcon.mockReset().mockImplementation(noAnswerYet);
+    await online();
+    expect(fetchFeedIcon).toHaveBeenCalledTimes(4);
+  });
+
+  it('changement de serveur pendant l’attente : l’icône est demandée sous le serveur affiché, et la ligne partie n’écrit rien', async () => {
+    const first = await offline();
+    let answer!: (b: Blob) => void;
+    fetchFeedIcon.mockReset().mockReturnValueOnce(new Promise<Blob>((r) => { answer = r; })).mockResolvedValue(imageBlob());
+    await online();
+    first.unmount();
+    act(() => useAuthStore.setState({ activeServerId: '8' }));
+    const second = render(<FeedFavicon iconUrl={URL_} title="B" />);
+    await waitFor(() => expect(img(second.container)?.getAttribute('src')).toBe('blob:icon-1'));
+    expect(fetchFeedIcon.mock.calls.map((c) => c[0])).toEqual(['7', '8']);
+    await act(async () => { answer(imageBlob()); });
+    expect(img(second.container)?.getAttribute('src')).toBe('blob:icon-1');
+  });
+});
+
 /* Campagne 1.11.2, m7 : sur un nouvel appareil avec des centaines de flux, en
  * HTTP/1.1 (six connexions), les demandes d'icônes passaient avant « marquer
  * lu ». Quatre à la fois au plus : il reste de la place pour le reste. */

@@ -88,6 +88,32 @@ export default function FeedFavicon({ iconUrl, title, size = 14 }: { iconUrl?: s
     return () => { cancelled = true; };
   }, [iconUrl]);
 
+  // Après une panne (lettre, ou adresse de FreshRSS) : l'icône est redemandée au
+  // retour du réseau, et au retour dans l'app — une icône restée à l'écran ne
+  // l'était jamais. Ce qui est affiché reste en place jusqu'à la réponse.
+  const lacking = !!iconUrl && (shown === 'letter' || shown === 'direct');
+  useEffect(() => {
+    if (!iconUrl || !lacking) return;
+    let cancelled = false;
+    const again = () => {
+      if (document.visibilityState === 'hidden') return;
+      // Sans icône côté serveur (404), ou en panne depuis moins de 30 s : rien.
+      if (knownFeedIcon(iconUrl) !== undefined) return;
+      void loadFeedIcon(iconUrl).then((got) => {
+        if (cancelled || !got) return;
+        setSrc(got);
+        setShown('server');
+      });
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [iconUrl, lacking]);
+
   if (shown === 'letter' || !iconUrl) return <LetterAvatar title={title} size={size} />;
   // En attendant le serveur : la place de l'icône, vide. Une pastille-lettre
   // ici clignoterait à chaque rechargement, le temps de lire le cache.

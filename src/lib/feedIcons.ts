@@ -17,11 +17,15 @@ const known = new Map<string, string | null>();
 const pending = new Map<string, Promise<string | null>>();
 /**
  * Panne passagère (réseau, erreur du serveur) : l'icône est redemandée au
- * prochain affichage, passé ce délai. Un 404 (« pas d'icône ») vaut pour la
+ * prochain affichage ou au retour dans l'app, passé ce délai, et au retour du
+ * réseau. Un 404 (« pas d'icône ») vaut pour la
  * session.
  */
 export const FEED_ICON_RETRY_MS = 30_000;
 const failedAt = new Map<string, number>();
+// Le réseau revient : une panne d'avant ne fait plus attendre. Posé au
+// chargement du module, donc avant les écouteurs des icônes affichées.
+if (typeof window !== 'undefined') window.addEventListener('online', () => failedAt.clear());
 
 /**
  * Quatre demandes à la fois au plus. En HTTP/1.1, le navigateur n'ouvre que
