@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 const ALICE = 1;
+const RECORD = 'frirss_prefsSync_1';
 const OWN = { appTitle: 'Titre d’Alice', labelOrder: ['a', 'b'], viewMode: 'compact', articleOrder: 'oldest' };
 const PORTAL = '<!doctype html><html><body>Sign in</body></html>';
 const b64url = (v: string) => btoa(v).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -82,7 +83,7 @@ describe('une réponse 200 sans préférences n’est pas un compte vide', () =>
       await later(1000);
       expect(page.ui.getState().appTitle, last).toBe(OWN.appTitle);
       expect(stored('frirss_prefsLastAccount')).toBe(Number(last));
-      expect(stored('frirss_prefsDirty')).toBeNull();
+      expect(stored(RECORD)).toBeNull();
       onRead = null;
       onWrite = null;
       await later(6000);
@@ -120,10 +121,11 @@ describe('une réponse 200 sans préférences n’est pas un compte vide', () =>
   it.each(UNREADABLE)('%s, à la relecture au premier plan : la copie connue du serveur reste', async (_name, body) => {
     const page = await openPage();
     await page.sync.hydratePrefs();
-    const known = stored('frirss_prefsKnown');
+    const known = stored(RECORD);
+    expect(known).toMatchObject({ known: OWN, unsent: {} });
     onRead = body;
     await page.sync.refreshPrefs();
-    expect(stored('frirss_prefsKnown')).toEqual(known);
+    expect(stored(RECORD)).toEqual(known);
     expect(page.ui.getState()).toMatchObject(OWN);
   });
 });
@@ -134,9 +136,9 @@ it.each([PORTAL, '', '{}'])('un envoi qui répond 200 sans confirmer (%s) n’es
   onWrite = body;
   page.ui.getState().setAppTitle('Titre neuf');
   await later(1000);
-  expect(stored('frirss_prefsDirty')).toEqual(['appTitle']);
+  expect(stored(RECORD)).toMatchObject({ known: OWN, unsent: { appTitle: 'Titre neuf' } });
   onWrite = null;
   await later(6000);
   expect(server.appTitle).toBe('Titre neuf');
-  expect(stored('frirss_prefsDirty')).toEqual([]);
+  expect(stored(RECORD)).toMatchObject({ known: { appTitle: 'Titre neuf' }, unsent: {} });
 });

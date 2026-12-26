@@ -11677,14 +11677,12 @@ les clés modifiées sur l'appareil.
 - **Suivi dès la première lecture** (1.8.0) : les abonnements aux stores sont
   posés dès le premier `hydratePrefs`, réussi ou non. Une modification faite
   pendant une lecture en échec (PWA ouverte hors ligne) n'est pas envoyée
-  avant une lecture réussie, mais elle est **persistée** si ce navigateur
-  connaît déjà ce compte (`frirss_prefsOwner`) : une PWA tuée avant le retour
-  du réseau la retrouve au démarrage suivant. Sous un compte pas encore
-  confirmé ici, elle reste en mémoire. Puis elle gagne sur le serveur et part.
+  avant une lecture réussie, mais elle est **gardée** dans le dossier du
+  compte (ci-dessous) : une PWA tuée avant le retour du réseau la retrouve au
+  démarrage suivant. Puis elle gagne sur le serveur et part.
   Avant la première lecture réussie, le retour du réseau (`online`) relit
   tout de suite au lieu d'attendre le réessai (jusqu'à 60 s). Avant, personne ne la suivait et la lecture finalement
-  réussie la recouvrait. `dirtyOwner` garde le compte de ces clés pendant les
-  réessais (`owner` n'est fixé qu'au succès : chaque réessai les aurait vidées).
+  réussie la recouvrait.
 - **Où** : `server/routes/preferences.ts`
 - **Bornes** : clé ≤ 128 caractères, valeur ≤ 1 Mio, 200 clés par requête,
   500 clés et **4 Mio au total par compte** (`MAX_TOTAL_BYTES`, 1.8.0, somme des
@@ -11723,7 +11721,7 @@ les clés modifiées sur l'appareil.
   dernière valeur connue du serveur pour chaque clé (posée à la lecture et
   après chaque envoi réussi) et la liste des clés modifiées sur l'appareil et
   pas encore reçues (« sales »). L'envoi différé (800 ms) ne porte que les
-  clés sales dont la valeur diffère encore de la valeur connue (comparaison
+  clés en attente dont la valeur diffère encore de la valeur connue (comparaison
   JSON aux clés triées, `src/lib/prefsDiff.ts`). Avant, chaque changement
   poussait l'instantané complet et le serveur n'était relu qu'au démarrage :
   un appareil resté ouvert réécrivait toutes ses vieilles valeurs au premier
@@ -11755,10 +11753,18 @@ les clés modifiées sur l'appareil.
   l'ordre de la liste affichée change (`articleOrder`, l'ordre du flux
   ouvert ou le critère de tri), la liste est rechargée ; `aiStore.load()` n'est relancé que si une
   clé `ai*` a changé.
-- **Aucune modification perdue — tant que la session dure** : les valeurs
-  connues (`frirss_prefsKnown`) et les clés sales (`frirss_prefsDirty`) sont
-  dans le localStorage. Au démarrage, `hydratePrefs()` applique le serveur,
-  puis réapplique par-dessus les clés sales locales, qui repartent. **Si
+- **Aucune modification perdue : un dossier par compte** (1.12.0,
+  `frirss_prefsSync_<numéro>` dans le localStorage) : ce qui a été changé dans
+  ce navigateur et attend son envoi (`unsent`, avec les valeurs), ce que le
+  serveur a refusé sans en avoir de valeur (`refused`) et sa dernière valeur
+  connue (`known`). Au démarrage, `hydratePrefs()` applique le serveur, puis
+  par-dessus ce qui attend, qui repart. Tous les onglets du compte lisent le
+  même dossier : ce que l'un a fait recevoir n'est plus renvoyé, plus vieux,
+  par l'autre, et ce qu'un onglet fermé laissait en attente part d'un autre.
+  Il remplace trois clés communes à tous les comptes (`frirss_prefsOwner`,
+  `frirss_prefsDirty`, `frirss_prefsKnown`), reprises une fois puis retirées.
+  Stockage plein : le dossier reste en mémoire, l'envoi continue, seule la
+  reprise après un rechargement est perdue. **Si
   l'ordre ou le critère de tri de la liste affichée en sort changé** (réglé
   sur un autre appareil), la liste est rechargée comme à la relecture
   (`reloadIfOrderChanged`, `reloadForSort` pour le critère), mais seulement
@@ -11767,30 +11773,26 @@ les clés modifiées sur l'appareil.
   l'ancien réglage était jugée périmée et personne ne relevait ses drapeaux :
   squelette sans fin, ou liste restée dans l'ancien ordre
   (`prefsSync.startupOrder.test.ts`). Un envoi
-  en échec garde ses clés sales et est retenté au retour du réseau
+  en échec garde ses clés en attente et est retenté au retour du réseau
   (`online`), au retour au premier plan et par attente croissante (5 s,
-  doublée jusqu'à 60 s). `stopSync()` (déconnexion) efface les deux : se
-  déconnecter abandonne les modifications pas encore envoyées, **y compris
-  quand c'est un envoi qui reçoit le 401** d'une session expirée
-  (l'intercepteur déconnecte, l'envoi n'est pas retenté).
-- **Liées au compte** (`frirss_prefsOwner`) : les deux sont étiquetées de
-  l'id utilisateur lu dans le jeton de session (`userId`, sans vérification
-  de signature : une étiquette, pas une preuve — `src/lib/jwtUserId.ts`),
-  connu dès le retour OIDC alors que `backendUser` est encore nul. L'état
-  persisté n'est repris que si l'étiquette est celle de la session en cours ;
-  sans id lisible, rien n'est repris. Un retour OIDC pose le jeton de B
-  par-dessus celui de A encore stocké, sans passer par la déconnexion : sans
-  l'étiquette, `hydratePrefs()` relisait les clés sales de A et poussait ses
-  réglages sur le compte de B. Un changement de compte dans la même page
-  annule aussi l'envoi différé ou le réessai en attente de A, et ses clés
-  sales en mémoire, **dès l'entrée** dans `hydratePrefs()` : avant la 1.8.0
-  ce tri attendait la réponse du serveur, et l'envoi différé de A (800 ms),
-  son réessai ou un retour du réseau pouvaient partir pendant la lecture,
-  avec le jeton de B déjà posé. Un jeton
-  renouvelé du **même** compte garde les clés sales.
+  doublée jusqu'à 60 s). **À la déconnexion**, voulue ou sur un 401, le dossier
+  ne garde que ce que le serveur n'a pas : ces modifications partent au retour
+  du compte (elles étaient abandonnées avant la 1.12.0). Rien ne reste si tout
+  était enregistré. Si un autre compte est passé, ou après une déconnexion,
+  une modification en attente **cède** à une valeur changée depuis sur un
+  autre appareil ; dans une session restée ouverte, elle l'emporte
+  (`stillUnsent`).
+- **À quel compte** : le numéro (`userId`) lu dans le jeton de session, sans
+  vérification de signature (une étiquette, pas une preuve —
+  `src/lib/jwtUserId.ts`), connu dès le retour OIDC alors que `backendUser` est
+  encore nul. Sans numéro lisible, le dossier reste en mémoire. Un retour OIDC
+  pose le jeton de B par-dessus celui de A, sans passer par la déconnexion :
+  l'envoi différé ou le réessai de A est annulé **dès l'entrée** dans
+  `hydratePrefs()`, avant la réponse du serveur, et son dossier l'attend.
+  Un jeton renouvelé du **même** compte ne change rien.
 - **Clé refusée** : un `400` qui nomme une clé la sort du lot ; elle reprend la
   valeur connue du serveur (ou garde la valeur locale si le serveur ne l'a
-  jamais eue, sans être renvoyée), et les autres repartent aussitôt. Une clé
+  jamais eue, sans être renvoyée tant qu'elle ne change pas), et les autres repartent aussitôt. Une clé
   invalide ne bloque jamais les valides.
 - **Non couvert, assumé** : le dernier écrivain gagne **pour toute la clé**
   (`server/routes/preferences.ts` remplace la valeur entière). Deux appareils
@@ -11816,49 +11818,58 @@ les clés modifiées sur l'appareil.
   navigateur** (1.12.0) : jusque-là, un compte neuf voyait puis enregistrait
   sous son nom les étiquettes, les catégories de favoris, le titre et le logo
   de l'autre, et un compte existant voyait ceux dont il n'avait pas de valeur.
-  Le navigateur garde le numéro du dernier compte passé
-  (`frirss_prefsLastAccount`, **pas effacé à la déconnexion**). Si un autre
-  arrive, `hydratePrefs` remet d'abord les clés synchronisées, et elles seules,
-  à leur valeur d'usine (`resetSyncedUiPrefs`, `resetSyncedThemePrefs` : clés
-  retirées du stockage puis relues comme au premier lancement, donc un seul
-  endroit pour les défauts), puis applique le serveur avec ses défauts de
-  compte ancien.
-  - **Le même compte qui revient** (déconnexion, session expirée, jeton
-    renouvelé) garde ses réglages, même si un autre est passé entre-temps :
-    ceux que le serveur n'a pas (jamais reçus, ou refusés, comme un logo trop
-    lourd) sont gardés à son numéro (`frirss_prefsKept_<n>`), et appliqués
-    avant ceux du serveur, qui l'emportent. Rien n'est gardé pour un compte
-    dont le serveur a tout. Seule perte, d'avant la 1.12.0 : un réglage que
-    le serveur a déjà, changé dans la seconde qui précède la déconnexion ou
-    hors ligne, reprend la valeur du serveur. Les réglages de l'appareil
-    (langue, largeurs, disposition, hors ligne) ne bougent jamais.
+  Les réglages affichés vivent dans des clés communes à tous les comptes. Deux
+  repères disent à qui ils sont : `loadedFor` pour ce que la page a en mémoire,
+  `frirss_prefsLastAccount` pour le stockage (**pas effacé à la
+  déconnexion**). Il faut les deux : un autre onglet peut avoir noté Bob
+  pendant que cette page affiche encore Alice. Si l'un des deux n'est pas le
+  compte qui arrive, `showAccount` remet d'abord les clés synchronisées, et
+  elles seules, à leur valeur d'usine (`resetSyncedUiPrefs`,
+  `resetSyncedThemePrefs` : clés retirées du stockage puis relues comme au
+  premier lancement, donc un seul endroit pour les défauts), puis applique le
+  serveur avec ses défauts de compte ancien, puis le dossier du compte.
+  - **Le même compte qui revient** garde tout tant qu'aucun autre n'est passé.
+    Après un autre, il retrouve le serveur et son dossier. **Un réglage
+    d'avant la synchronisation, jamais changé depuis et absent du serveur,
+    revient alors à l'usine** (accepté). Les réglages de l'appareil (langue,
+    largeurs, disposition, hors ligne) ne bougent jamais.
   - **Seulement après une lecture réussie** : tant que le serveur ne répond
-    pas, les réglages du compte précédent restent à l'écran, rien n'est
-    enregistré. Ce que le nouveau change pendant cette attente tient s'il
-    s'agit d'une valeur simple ou d'un thème livré aux couleurs intactes. Une
-    collection (catégories, réglages par flux…) ou un thème retouché mêlerait
-    ses entrées à celles de l'autre : le changement est abandonné, sans
-    message (`ownChoices`).
-  - **Premier passage à cette version** : aucun numéro gardé, donc l'ancien
-    amorçage, une dernière fois.
+    pas, l'affichage du compte précédent reste, titre et logo compris, et rien
+    n'est enregistré. Ce que le nouveau change pendant cette attente tient
+    s'il s'agit d'une valeur simple ou d'un thème livré aux couleurs intactes.
+    Une collection (catégories, réglages par flux…) ou un thème retouché
+    mêlerait ses entrées à celles de l'autre : le changement est abandonné,
+    sans message (`ownChoices`). Exception : un compte que ce navigateur
+    connaît déjà et qui ne s'est pas déconnecté retrouve hors ligne ses
+    propres réglages, depuis son dossier.
+  - **Compte neuf dont l'amorçage n'a pas été reçu** : les valeurs d'usine
+    cèdent à ce qui a été réglé entre-temps sur un autre appareil. Ouvert dans
+    deux onglets, il n'est amorcé qu'une fois.
+  - **Premier passage à cette version** : aucun numéro noté, donc l'ancien
+    amorçage, une dernière fois. Ce mélange n'entre pas dans le dossier.
   - **Deux onglets sur deux comptes** : l'arrivée de l'un ne change rien à
-    l'écran de l'autre. Si l'onglet resté sur l'ancien compte écrit encore un
-    réglage dans le stockage commun (une session qui y expire suffit : elle
-    remet les choix d'IA à zéro), le numéro passe à 0 (« à personne »,
-    `noteLocalWrite`) et le chargement suivant repart de l'usine et du serveur.
-    Une modification pas encore envoyée n'est pas perdue : elle est reprise de
-    la copie gardée au numéro du compte, puis envoyée.
-  - **Après une restauration**, le même numéro peut être quelqu'un d'autre : il
-    passe à 0 dans le navigateur qui restaure, et ce qui était gardé à un numéro
-    y est effacé (`forgetPrefsAccount`, `RestoreFlow.tsx`). Les autres navigateurs ne le savent pas.
+    l'écran de l'autre. Si l'onglet resté sur l'autre compte écrit encore dans
+    le stockage commun (une session qui y expire suffit : elle remet les choix
+    d'IA à zéro), le repère passe à 0 (« à personne », `noteWrite`) et le
+    chargement suivant repart de l'usine, du serveur et du dossier.
+  - **Après une restauration**, le même numéro peut être quelqu'un d'autre : le
+    repère passe à 0 et les dossiers sont effacés dans le navigateur qui
+    restaure (`forgetPrefsAccount`, `RestoreFlow.tsx`). **Les autres
+    navigateurs ne le savent pas** : un nouveau titulaire du même numéro y
+    recevrait l'affichage et ce qui attendait encore.
   - **Limite** : les réglages du compte parti restent lisibles dans le
-    stockage du navigateur jusqu'à l'arrivée d'un autre compte, et au-delà pour
-    ceux que le serveur n'a pas (gardés à son numéro, jamais affichés ni
-    enregistrés ailleurs). Ses recherches
-    récentes et sa dernière vue y restent aussi, rangées par serveur, donc
-    jamais proposées à un autre compte.
+    stockage du navigateur jusqu'à l'arrivée d'un autre compte ; son dossier
+    au-delà : entier s'il a été remplacé sans déconnexion (SSO), réduit à ce
+    que le serveur n'a pas sinon. Jamais affiché ni enregistré ailleurs. Ses
+    recherches récentes et sa dernière vue y restent aussi, rangées par
+    serveur, donc jamais proposées à un autre compte.
+  - **Limite** : la réponse d'un envoi perdue en route (onglet tué, ou autre
+    compte ouvert à cet instant) puis la même clé changée de nouveau : cette
+    seconde modification peut céder au retour du compte.
   Tests : `src/lib/prefsSync.newAccount.test.ts`, dont le témoin (les mêmes
   réglages que dans un navigateur vierge, clé par clé),
+  `src/lib/prefsSync.random.test.ts` (suites de gestes au hasard, graine fixe :
+  deux comptes, plusieurs onglets, pannes, téléphone),
   `RestoreFlow.account.test.tsx`.
 - **Piège — une lecture en échec n'est PAS un compte vide** (1.7.0). Jusqu'à la
   1.6.1, une erreur réseau ou un 5xx retombait sur `{}`, donc sur l'amorçage :

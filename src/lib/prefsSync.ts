@@ -10,39 +10,31 @@
 //   • write-through   — debounced push of the keys changed HERE, and only those
 //   • refreshPrefs()  — re-read the server on return to the foreground
 //
-// Clés modifiées seulement : le client garde la dernière valeur connue du
-// serveur (`known`, posée à la lecture et après chaque envoi réussi) et la
-// liste des clés modifiées ici et pas encore reçues (`dirty`). Un envoi ne
-// porte que ces clés : un appareil resté ouvert ne réécrit plus, avec ses
-// vieilles valeurs, ce qu'un autre a changé entre-temps (reproduit le
-// 2026-10-27 : le panneau IA replié sur Android, rouvert par Oya qui repliait
-// une catégorie). Au-delà, le dernier écrivain gagne au niveau de la clé :
-// pour une clé qui range plusieurs entrées (`feedSettings`,
+// Clés modifiées seulement : un envoi ne porte que ce qui a changé ICI depuis
+// la dernière valeur connue du serveur. Un appareil resté ouvert ne réécrit
+// plus, avec ses vieilles valeurs, ce qu'un autre a changé entre-temps
+// (reproduit le 2026-10-27 : le panneau IA replié sur Android, rouvert par Oya
+// qui repliait une catégorie). Au-delà, le dernier écrivain gagne au niveau de
+// la clé : pour une clé qui range plusieurs entrées (`feedSettings`,
 // `collapsedCategories`…, liste dans docs/FEATURES.md, « Non couvert,
 // assumé »), deux appareils qui en changent deux entrées dans la même minute
 // perdent la première.
 //
-// Aucune modification perdue : `known` et `dirty` sont persistés
-// (localStorage) — un rechargement, l'app iOS tuée ou un envoi hors ligne
-// les retrouvent, et au démarrage une clé sale l'emporte sur le serveur et
-// repart. Ils sont liés au compte (`frirss_prefsOwner`, l'id utilisateur lu
-// dans le jeton) : un retour OIDC qui pose le jeton de B par-dessus celui de
-// A, sans déconnexion, ne pousse pas les réglages de A sur le compte de B.
-// Un jeton renouvelé du même compte les garde. Exception assumée : un 401
-// sur un envoi déconnecte, et la déconnexion (`stopSync`) efface les clés pas
-// encore envoyées. Un envoi en échec est retenté au retour du réseau (`online`), au
-// retour au premier plan (`refreshPrefs`) et par attente croissante. Une clé
-// refusée par le serveur (400 qui la nomme) sort du lot, reprend la valeur
-// connue du serveur, et les autres repartent.
+// Un DOSSIER par compte dans le localStorage (`frirss_prefsSync_<n>`, voir
+// `AccountRecord`) : ce qui attend d'être envoyé y est avec sa valeur. Un
+// rechargement, l'app iOS tuée ou un envoi hors ligne le retrouvent ; il
+// l'emporte sur le serveur et repart. Tous les onglets du compte y lisent la
+// même chose, et aucun autre compte n'y touche. Un envoi en échec est retenté
+// au retour du réseau (`online`), au retour au premier plan (`refreshPrefs`) et
+// par attente croissante. Une clé refusée par le serveur (400 qui la nomme)
+// sort du lot, reprend la valeur connue du serveur, et les autres repartent.
 //
-// Un autre compte que le dernier passé ici (`frirss_prefsLastAccount`, gardé
-// après la déconnexion) : les réglages synchronisés de ce navigateur sont ceux
-// du précédent. Ils reviennent à l'usine avant d'appliquer le serveur — un
-// compte neuf recevait sinon, et enregistrait sous son nom, les étiquettes,
-// catégories, titre et logo de l'autre. Seulement après une lecture réussie.
-// Ce qu'un compte a de propre ici et que le serveur n'a pas (modification en
-// attente, réglage refusé) est gardé à son numéro (`frirss_prefsKept_<n>`) :
-// il le retrouve à son retour.
+// Les réglages AFFICHÉS, eux, sont dans des clés communes à tous les comptes
+// (`frirss_<clé>`). Deux repères disent à qui ils sont : `loadedFor` pour cette
+// page, `frirss_prefsLastAccount` pour le stockage. Si l'un des deux n'est pas
+// le compte qui se connecte, rien n'est gardé de l'affichage : usine, puis
+// serveur, puis dossier du compte. Un compte recevait sinon, et enregistrait
+// sous son nom, les étiquettes, catégories, titre et logo d'un autre.
 //
 // A `hydrating` guard prevents the hydration writes from re-triggering a push.
 //
@@ -80,35 +72,28 @@ let inFlight: Promise<void> | null = null;
 let generation = 0;
 // Relectures au premier plan : seule la dernière lancée applique sa réponse.
 let refreshSeq = 0;
-// Le compte auquel appartiennent `known` et `dirty` en mémoire.
-let owner: number | null = null;
-// Le compte des clés retenues en mémoire PENDANT une lecture pas encore
-// réussie : `owner` n'est fixé qu'au succès, et chaque réessai aurait sinon
-// vidé ce qui avait été modifié entre-temps.
-let dirtyOwner: number | null = null;
-
-// Dernière valeur connue du serveur, clé par clé, et clés modifiées ici.
+// Le compte que cette page suit, dès sa première lecture demandée : `null` sans
+// compte identifiable, `undefined` quand rien n'est suivi.
+let account: number | null | undefined;
+// Dernière valeur du serveur que cette page a reçue, clé par clé.
 let known: PrefsSnapshot = {};
-let dirty = new Set<string>();
 
-const KNOWN_STORAGE = 'frirss_prefsKnown';
-const DIRTY_STORAGE = 'frirss_prefsDirty';
-const OWNER_STORAGE = 'frirss_prefsOwner';
-
-// Le dernier compte dont les réglages synchronisés ont été appliqués ici. Pas
-// effacé à la déconnexion : c'est au compte SUIVANT qu'il sert. Absent (version
-// antérieure) : rien n'est remis à zéro, une dernière fois.
+// À qui sont les réglages synchronisés du stockage. Pas effacé à la
+// déconnexion : c'est au compte SUIVANT qu'il sert.
 const LAST_ACCOUNT_STORAGE = 'frirss_prefsLastAccount';
-// Aucun compte sûr (les numéros commencent à 1) : le prochain, quel qu'il
-// soit, part de l'usine et du serveur.
+// Aucun compte sûr (les numéros commencent à 1).
 const NO_ACCOUNT = 0;
-// Suivi du numéro du compte : ses réglages que le serveur n'a pas.
-const KEPT_STORAGE = 'frirss_prefsKept_';
+// À qui sont les réglages que cette PAGE a en mémoire : un autre onglet peut
+// avoir changé le repère du stockage depuis qu'elle les a lus. `null` des deux
+// côtés : version antérieure ou navigateur vierge, l'affichage est gardé.
+let loadedFor = readStored<number>(LAST_ACCOUNT_STORAGE);
 
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 
 const SYNCED_KEYS: readonly string[] = [...UI_SYNC_KEYS, ...THEME_SYNC_KEYS];
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+const isEmpty = (o: object) => Object.keys(o).length === 0;
 
 function clearRetry(): void {
   if (retryTimer) clearTimeout(retryTimer);
@@ -149,64 +134,113 @@ function currentOwner(): number | null {
   return jwtUserId(auth.backendToken) ?? auth.backendUser?.id ?? null;
 }
 
+// ── Dossier d'un compte ─────────────────────────────────────────────
+interface AccountRecord {
+  /** Dernière valeur connue du serveur. À la déconnexion, réduite aux clés de `unsent`. */
+  known: PrefsSnapshot;
+  /** Changé dans ce navigateur, pas encore reçu par le serveur. */
+  unsent: PrefsSnapshot;
+  /** Refusé par le serveur, qui n'en a aucune valeur : gardé ici, pas renvoyé. */
+  refused: PrefsSnapshot;
+  /** Le compte s'est déconnecté depuis (voir `stillUnsent`). */
+  left?: boolean;
+}
+const RECORD_STORAGE = 'frirss_prefsSync_';
+// Sans compte identifiable, ou quand le stockage refuse d'écrire : en mémoire.
+const inMemory = new Map<number | null, string>();
+
+function readRecord(id: number | null): AccountRecord {
+  const kept = inMemory.get(id);
+  const stored = kept ? (JSON.parse(kept) as AccountRecord)
+    : id === null ? null : readStored<Partial<AccountRecord>>(RECORD_STORAGE + id);
+  const part = (v: unknown) => (v && typeof v === 'object' ? pickKeys(v as PrefsSnapshot, SYNCED_KEYS) : {});
+  return { known: part(stored?.known), unsent: part(stored?.unsent), refused: part(stored?.refused), ...(stored?.left && { left: true }) };
+}
+
+function writeRecord(id: number | null, record: AccountRecord): void {
+  const empty = isEmpty(record.known) && isEmpty(record.unsent) && isEmpty(record.refused);
+  const json = JSON.stringify(record);
+  if (id !== null && !empty && writeLocal(RECORD_STORAGE + id, json)) {
+    inMemory.delete(id);
+    return;
+  }
+  // Une copie périmée restée dans un stockage plein partirait à la place de celle-ci.
+  if (id !== null) localStorage.removeItem(RECORD_STORAGE + id);
+  if (empty) inMemory.delete(id);
+  else inMemory.set(id, json);
+}
+
+const hasUnsent = () => account !== undefined && !isEmpty(readRecord(account).unsent);
+
 /**
- * Le stockage est commun aux onglets : un onglet resté sur un autre compte que
- * le dernier arrivé vient d'y écrire un réglage. Ce qui s'y trouve n'est plus
- * à personne de sûr.
+ * Jusqu'à la 1.11.4, un seul jeu de clés pour tous les comptes. Repris une fois,
+ * s'il est à ce compte et si l'affichage, où sont les valeurs, l'est encore.
  */
-function noteLocalWrite(account: number | null): void {
+function adoptOldKeys(id: number | null): void {
+  if (id === null) return;
+  const owner = readStored<number>('frirss_prefsOwner');
+  if (owner === null) return;
+  const keys = readStored<string[]>('frirss_prefsDirty');
+  if (owner === id && !isForeign(id) && localStorage.getItem(RECORD_STORAGE + id) === null) {
+    const old = readStored<PrefsSnapshot>('frirss_prefsKnown');
+    writeRecord(id, {
+      known: old && typeof old === 'object' ? pickKeys(old, SYNCED_KEYS) : {},
+      unsent: pickKeys(collectPrefs(), Array.isArray(keys) ? keys : []),
+      refused: {},
+    });
+  }
+  for (const k of ['Owner', 'Dirty', 'Known']) localStorage.removeItem(`frirss_prefs${k}`);
+}
+
+// ── À qui sont les réglages affichés ────────────────────────────────
+/** Ce que cette page a en mémoire est-il à un autre compte que `id` ? */
+const holdsAnother = (id: number | null) =>
+  id !== null && loadedFor !== id && !(loadedFor === null && readStored<number>(LAST_ACCOUNT_STORAGE) === null);
+
+/** … ou le stockage commun, où un autre onglet a pu écrire. */
+const isForeign = (id: number | null) =>
+  holdsAnother(id) || (id !== null && (readStored<number>(LAST_ACCOUNT_STORAGE) ?? loadedFor ?? id) !== id);
+
+/**
+ * `id` écrit dans l'affichage. Si cette page ou le stockage a encore celui d'un
+ * autre, les deux sont mêlés : à personne de sûr, jusqu'à la prochaine lecture.
+ */
+function noteWrite(id: number | null | undefined): void {
+  if (id == null) return;
   const last = readStored<number>(LAST_ACCOUNT_STORAGE);
-  if (account !== null && last !== null && last !== account) writeStored(LAST_ACCOUNT_STORAGE, NO_ACCOUNT);
+  if (last === null && loadedFor === null) {
+    loadedFor = id;
+    writeStored(LAST_ACCOUNT_STORAGE, id);
+    return;
+  }
+  if (loadedFor !== id) loadedFor = NO_ACCOUNT;
+  if (last !== id || loadedFor !== id) writeStored(LAST_ACCOUNT_STORAGE, NO_ACCOUNT);
 }
 
 /**
  * Une restauration vient de remplacer les comptes : le même numéro peut
  * désigner quelqu'un d'autre. La session est morte avec eux : plus rien n'est
- * suivi ni envoyé, et rien ne reste gardé à un numéro.
+ * suivi ni envoyé, et aucun dossier ne reste.
  */
 export function forgetPrefsAccount(): void {
   stopSync();
-  for (const k of Object.keys(localStorage)) if (k.startsWith(KEPT_STORAGE)) localStorage.removeItem(k);
+  inMemory.clear();
+  for (const k of Object.keys(localStorage)) if (k.startsWith(RECORD_STORAGE)) localStorage.removeItem(k);
   writeStored(LAST_ACCOUNT_STORAGE, NO_ACCOUNT);
+  loadedFor = NO_ACCOUNT;
 }
-
-/** `values` : les réglages que le serveur n'a pas ; `unsent` : ceux qui attendent leur envoi. */
-interface Kept { values: PrefsSnapshot; unsent: string[] }
-
-function readKept(account: number): Kept {
-  const kept = readStored<Partial<Kept>>(KEPT_STORAGE + account);
-  return {
-    values: kept?.values && typeof kept.values === 'object' ? pickKeys(kept.values, SYNCED_KEYS) : {},
-    unsent: Array.isArray(kept?.unsent) ? kept.unsent : [],
-  };
-}
-
-/** Rien pour un compte dont le serveur a tout : aucune copie ne traîne. */
-function writeKept(account: number, { values, unsent }: Kept): void {
-  if (Object.keys(values).length) writeStored(KEPT_STORAGE + account, { values, unsent });
-  else localStorage.removeItem(KEPT_STORAGE + account);
-}
-
-const missingOnServer = () => SYNCED_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(known, k));
 
 /**
- * Ce qu'un compte nouveau ici a changé pendant l'attente de sa première
- * lecture, sur les réglages encore affichés du précédent. Une valeur simple ou
- * un thème livré, couleurs intactes, est son choix ; une collection
- * (catégories, réglages par flux…) ou un thème retouché mêle ses entrées à
- * celles de l'autre : abandonné.
+ * Ce qu'un compte change pendant que l'affichage est encore celui d'un autre.
+ * Une valeur simple ou un thème livré, couleurs intactes, est son choix ; une
+ * collection (catégories, réglages par flux…) ou un thème retouché mêle ses
+ * entrées à celles de l'autre : abandonné.
  */
 function ownChoices(prefs: PrefsSnapshot): PrefsSnapshot {
   return Object.fromEntries(Object.entries(prefs).filter(([k, v]) =>
     v === null || typeof v !== 'object'
     || (k === 'theme' && SHIPPED_THEMES.some(({ name, colors }) =>
       changedKeys({ name, colors }, v as PrefsSnapshot).length === 0))));
-}
-
-const persistKnown = () => writeStored(KNOWN_STORAGE, known);
-function persistDirty(): void {
-  writeStored(DIRTY_STORAGE, [...dirty]);
-  if (owner !== null) writeKept(owner, { values: pickKeys(collectPrefs(), [...missingOnServer(), ...dirty]), unsent: [...dirty] });
 }
 
 // Build the full set of synced prefs from the current store state.
@@ -229,7 +263,7 @@ function applyQuietly(prefs: PrefsSnapshot, opts?: { onlyPresent?: boolean }): v
   } finally {
     hydrating = false;
   }
-  noteLocalWrite(owner);
+  noteWrite(account);
 }
 
 /** Les réglages synchronisés à l'usine, sans que rien passe pour modifié ici. */
@@ -274,6 +308,24 @@ function reloadIfOrderChanged(orderBefore: string, sortChanged: boolean, opts?: 
   else void feed.loadArticles();
 }
 
+/**
+ * Afficher les réglages d'un compte : ceux du serveur (avec ses défauts de
+ * compte ancien), puis les siens que le serveur n'a pas. À partir de l'usine
+ * si l'affichage était à un autre.
+ */
+function showAccount(id: number | null, server: PrefsSnapshot, own: PrefsSnapshot): void {
+  const orderBefore = shownOrder();
+  const sortBefore = useUiStore.getState().articleSort;
+  if (isForeign(id)) resetQuietly();
+  if (id !== null) {
+    writeStored(LAST_ACCOUNT_STORAGE, id);
+    loadedFor = id;
+  }
+  if (!isEmpty(server)) applyQuietly(server);
+  if (!isEmpty(own)) applyQuietly(own, { onlyPresent: true });
+  reloadIfOrderChanged(orderBefore, useUiStore.getState().articleSort !== sortBefore, { onlyShown: true });
+}
+
 // ── Envoi ───────────────────────────────────────────────────────────
 function armPushRetry(): void {
   clearPushRetry();
@@ -287,12 +339,12 @@ function armPushRetry(): void {
 // Clé refusée : elle sort du lot et reprend la dernière valeur connue du
 // serveur. Sans valeur connue (jamais reçue), elle garde la valeur locale
 // mais n'est plus renvoyée tant qu'elle ne change pas.
-function dropRefused(key: string): void {
-  dirty.delete(key);
-  persistDirty();
-  if (Object.prototype.hasOwnProperty.call(known, key)) {
-    applyQuietly({ [key]: known[key] }, { onlyPresent: true });
-  }
+function dropRefused(key: string, value: unknown): void {
+  const record = readRecord(account!);
+  delete record.unsent[key];
+  if (!has(known, key)) record.refused[key] = value;
+  writeRecord(account!, record);
+  if (has(known, key)) applyQuietly({ [key]: known[key] }, { onlyPresent: true });
 }
 
 /**
@@ -303,18 +355,21 @@ function dropRefused(key: string): void {
 let refusedBatch: string | null = null;
 
 async function doPush(): Promise<void> {
+  if (account === undefined) return;
   const gen = generation;
-  const local = collectPrefs();
-  const keys = changedKeys(pickKeys(local, [...dirty]), known);
+  const id = account;
+  // Le dossier dit ce qui attend, pour tous les onglets du compte : une clé
+  // qu'un autre a fait recevoir n'y est plus, et ne repart pas d'ici plus vieille.
+  const record = readRecord(id);
+  const keys = changedKeys(record.unsent, known);
+  const batch = pickKeys(record.unsent, keys);
   // Une clé revenue à la valeur du serveur n'a plus rien à envoyer.
-  for (const k of [...dirty]) if (!keys.includes(k)) dirty.delete(k);
-  persistDirty();
+  if (keys.length < Object.keys(record.unsent).length) writeRecord(id, { ...record, unsent: batch });
   if (!keys.length) {
     pushRetryDelay = 0;
     refusedBatch = null;
     return;
   }
-  const batch = pickKeys(local, keys);
   const signature = JSON.stringify(batch);
   if (signature === refusedBatch) return;
   try {
@@ -339,23 +394,31 @@ async function doPush(): Promise<void> {
     if (typeof refusedKey === 'string' && keys.includes(refusedKey)) {
       // Le serveur valide tout avant d'écrire : rien n'est passé, les autres
       // clés repartent tout de suite, sans la fautive.
-      dropRefused(refusedKey);
+      dropRefused(refusedKey, batch[refusedKey]);
       return doPush();
     }
     armPushRetry();
     return;
   }
+  // Reçu : noté au dossier du compte qui l'a envoyé, même s'il est parti entre-
+  // temps — sa valeur passerait sinon, à son retour, pour celle d'un autre appareil.
+  const after = readRecord(id);
+  for (const k of keys) {
+    after.known[k] = batch[k];
+    // Modifiée de nouveau pendant l'envoi : elle attend le suivant.
+    if (has(after.unsent, k) && !changedKeys({ [k]: batch[k] }, after.unsent).length) delete after.unsent[k];
+  }
+  if (after.left) after.known = pickKeys(after.known, Object.keys(after.unsent));
+  writeRecord(id, after);
   if (gen !== generation) return;
   pushRetryDelay = 0;
   refusedBatch = null;
   const now = collectPrefs();
   for (const k of keys) {
-    known[k] = batch[k];
-    // Modifiée de nouveau pendant l'envoi : elle reste sale pour le suivant.
-    if (!changedKeys({ [k]: now[k] }, { [k]: batch[k] }).length) dirty.delete(k);
+    // Changée dans un autre onglet du compte et envoyée d'ici : pas encore à
+    // l'écran, la prochaine relecture l'y mettra.
+    if (has(after.unsent, k) || !changedKeys({ [k]: batch[k] }, now).length) known[k] = batch[k];
   }
-  persistKnown();
-  persistDirty();
 }
 
 // Envoyer maintenant les clés sales (annule l'envoi différé en attente). Un
@@ -366,8 +429,8 @@ function pushNow(): Promise<void> {
     timer = null;
   }
   clearPushRetry();
-  if (inFlight) return inFlight.then(() => (started && dirty.size ? pushNow() : undefined));
-  if (!dirty.size) return Promise.resolve();
+  if (inFlight) return inFlight.then(() => (started && hasUnsent() ? pushNow() : undefined));
+  if (!hasUnsent()) return Promise.resolve();
   const p: Promise<void> = doPush().finally(() => {
     if (inFlight === p) inFlight = null;
   });
@@ -386,50 +449,34 @@ function schedulePush(): void {
 }
 
 function onOnline(): void {
-  if (started && dirty.size) void pushNow();
+  if (started && hasUnsent()) void pushNow();
 }
 
-// Marquer comme modifiées ici les clés synchronisées qui ont changé de référence.
+// Noter dans le dossier du compte les clés synchronisées qui ont changé de référence.
 function track(keys: readonly string[], state: unknown, prev: unknown): void {
-  if (hydrating) return;
+  if (hydrating || account === undefined) return;
   const s = state as Record<string, unknown>;
   const p = prev as Record<string, unknown>;
   const changed = keys.filter((k) => s[k] !== p[k]);
   if (!changed.length) return;
-  noteLocalWrite(started ? owner : currentOwner());
+  const me = currentOwner();
+  const mixed = holdsAnother(me);
+  noteWrite(me ?? (started ? account : null));
   // Session déjà passée à un autre compte (ou fermée) et pas encore relue :
-  // ce qui change maintenant n'est pas un réglage du compte synchronisé. C'est
+  // ce qui change maintenant n'est pas un réglage du compte suivi. C'est
   // l'effacement que déclenche le départ du compte (`onSessionLeft` : choix IA)
-  // — noté ici, il resterait en attente au nom du compte parti et lui serait
-  // renvoyé à sa prochaine connexion, ou partirait sous le jeton du suivant.
-  if (started && currentOwner() !== owner) return;
-  for (const k of changed) dirty.add(k);
+  // — noté ici, il lui serait renvoyé à sa prochaine connexion.
+  if (me !== account) return;
+  const values = pickKeys(s, changed);
+  const record = readRecord(me);
+  Object.assign(record.unsent, mixed ? ownChoices(values) : values);
+  for (const k of changed) delete record.refused[k];
+  delete record.left;
+  writeRecord(me, record);
   // Avant la première lecture réussie, rien ne part (aucune valeur connue du
-  // serveur ne dit encore ce qui a changé). Mais la clé est persistée si ce
-  // navigateur connaît déjà ce compte — sinon une PWA tuée avant le retour du
-  // réseau (courant sur iOS) la perdait, et la lecture du démarrage suivant
-  // recouvrait la valeur locale. Sous un compte pas encore confirmé ici, elle
-  // reste en mémoire : rien ne s'écrit au nom d'un compte inconnu.
-  if (started) {
-    persistDirty();
-    schedulePush();
-  } else {
-    // Fusionnée avec la liste déjà stockée : une session précédente a pu
-    // laisser des clés en attente, que celle-ci ne connaît pas encore — les
-    // écraser rendait leur valeur au serveur à la lecture suivante.
-    const me = currentOwner();
-    if (me !== null && readStored<number>(OWNER_STORAGE) === me) {
-      const pending = readStored<string[]>(DIRTY_STORAGE);
-      writeStored(DIRTY_STORAGE, [...new Set([...(Array.isArray(pending) ? pending : []), ...dirty])]);
-      if (readStored<number>(LAST_ACCOUNT_STORAGE) === me) {
-        const kept = readKept(me);
-        writeKept(me, {
-          values: { ...kept.values, ...pickKeys(collectPrefs(), [...dirty]) },
-          unsent: [...new Set([...kept.unsent, ...dirty])],
-        });
-      }
-    }
-  }
+  // serveur ne dit encore ce qui a changé), mais rien ne se perd non plus :
+  // une PWA tuée avant le retour du réseau (courant sur iOS) le retrouve.
+  if (started) schedulePush();
 }
 
 // Avant la première lecture réussie, le retour du réseau relit tout de suite,
@@ -449,6 +496,11 @@ function startTracking(): void {
   unsubTheme = useThemeStore.subscribe((state, prev) => track(THEME_SYNC_KEYS, state, prev));
 }
 
+function stopWriting(): void {
+  started = false;
+  if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
+}
+
 // Write-through : à partir de la première lecture réussie.
 function startSync(): void {
   startTracking();
@@ -457,30 +509,45 @@ function startSync(): void {
   if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
 }
 
+/**
+ * Ce qui attend encore, une fois le serveur lu. Une clé revenue à la valeur
+ * alors connue n'a plus rien à dire. Et si le compte s'est absenté de ce
+ * navigateur (`away`), une vieille modification n'écrase pas une valeur changée
+ * depuis sur un autre appareil — sauf faite pendant cette lecture (`before`).
+ */
+function stillUnsent(record: AccountRecord, before: AccountRecord, server: PrefsSnapshot, away: boolean): PrefsSnapshot {
+  return pickKeys(record.unsent, changedKeys(record.unsent, record.known).filter((k) => {
+    const old = !changedKeys({ [k]: record.unsent[k] }, before.unsent).length;
+    const changedElsewhere = has(server, k) && has(record.known, k) && changedKeys({ [k]: server[k] }, record.known).length > 0;
+    return !(away && old && changedElsewhere);
+  }));
+}
+
 // Pull preferences from the server and apply them; then start write-through.
 // On a brand-new account (the server answered, with nothing stored), seed the
 // server with whatever is currently local so future devices inherit it —
-// unless what is local belongs to another account (`resetQuietly`).
+// unless what is local belongs to another account (`showAccount`).
 export async function hydratePrefs(): Promise<void> {
   clearRetry();
   const gen = ++generation;
 
-  // Un autre compte que celui de l'état en mémoire (jeton remplacé sans
-  // déconnexion) : son envoi en attente ne part pas sous ce compte-ci, ni
-  // pendant la lecture (le jeton de B est déjà posé), ni après. Les clés
-  // sales persistées restent à leur compte ; celles de ce compte-ci sont
-  // relues du stockage une fois la lecture faite.
+  // Un autre compte que celui de cette page (jeton remplacé sans déconnexion) :
+  // son envoi en attente ne part pas sous ce compte-ci, ni pendant la lecture
+  // (le jeton de B est déjà posé), ni après. Son dossier l'attend.
   const me = currentOwner();
-  if (me !== owner && me !== dirtyOwner) {
+  if (me !== account) {
     if (timer) {
       clearTimeout(timer);
       timer = null;
     }
     clearPushRetry();
     pushRetryDelay = 0;
-    dirty = new Set();
+    stopWriting();
+    known = {};
+    account = me;
   }
-  dirtyOwner = me;
+  adoptOldKeys(me);
+  const before = readRecord(me);
 
   startTracking();
 
@@ -491,6 +558,12 @@ export async function hydratePrefs(): Promise<void> {
     if (gen !== generation) return;
     // A 401 has already logged the user out (backend interceptor): no retry.
     if ((err as { response?: { status?: number } })?.response?.status === 401) return;
+    // Hors ligne sur l'affichage d'un autre : ce navigateur connaît déjà les
+    // réglages de ce compte, les siens valent mieux que ceux de l'autre.
+    if (isForeign(me) && !isEmpty(before.known) && !before.left) {
+      const { known: last, unsent, refused } = readRecord(me);
+      showAccount(me, last, { ...refused, ...unsent });
+    }
     retryDelay = retryDelay ? Math.min(retryDelay * 2, RETRY_MAX_MS) : RETRY_FIRST_MS;
     retryTimer = setTimeout(() => {
       retryTimer = null;
@@ -500,71 +573,37 @@ export async function hydratePrefs(): Promise<void> {
   }
   if (gen !== generation) return;
   retryDelay = 0;
-  // Les réglages d'ici sont-ils ceux d'un autre compte ? Pas ceux que cette
-  // page affiche déjà pour ce compte-ci (jeton renouvelé).
-  const last = readStored<number>(LAST_ACCOUNT_STORAGE);
-  const arriving = me !== null && me !== owner;
-  const newcomer = arriving && last !== null && last !== me;
-  owner = me;
-  // L'état persisté n'est repris que s'il est prouvé de ce compte ; sans
-  // compte identifiable, rien n'est repris.
-  const mine = me !== null && readStored<number>(OWNER_STORAGE) === me;
-  writeStored(OWNER_STORAGE, me);
 
-  const server = serverPrefs && typeof serverPrefs === 'object' ? pickKeys(serverPrefs, SYNCED_KEYS) : {};
-  const hasAny = Object.keys(server).length > 0;
+  const record = readRecord(me);
+  let server = pickKeys(serverPrefs ?? {}, SYNCED_KEYS);
+  // Reçu par le serveur depuis un autre onglet pendant la lecture : plus récent
+  // qu'elle. Compte neuf amorcé ainsi : l'amorcer d'ici aussi écraserait ce qui
+  // y a été réglé depuis, la lecture est refaite.
+  const received = changedKeys(record.known, before.known);
+  if (isEmpty(server) && received.length) return hydratePrefs();
+  server = { ...server, ...pickKeys(record.known, received) };
 
-  // Clés modifiées ici lors d'une session précédente et jamais reçues par le
-  // serveur. Une clé revenue depuis à la valeur alors connue n'a plus rien à dire.
-  const local = collectPrefs();
-  const storedKnown = mine ? readStored<PrefsSnapshot>(KNOWN_STORAGE) : null;
-  // (Un onglet d'un autre compte y a écrit depuis : ces valeurs ne sont plus
-  // sûres, celles gardées au numéro de ce compte les remplacent.)
-  const storedDirty = mine && !newcomer ? readStored<string[]>(DIRTY_STORAGE) : null;
-  // Les clés touchées ICI pendant l'attente de cette lecture (même compte :
-  // `dirty` a été vidé plus haut si le compte a changé) s'y ajoutent.
-  const meanwhile = dirty;
-  dirty = new Set([
-    ...(Array.isArray(storedDirty) ? storedDirty : []).filter((k) =>
-      SYNCED_KEYS.includes(k) && (!storedKnown || changedKeys({ [k]: local[k] }, storedKnown).length > 0)),
-    ...meanwhile,
-  ]);
-  let pending = pickKeys(local, [...dirty]);
-  const kept = newcomer ? readKept(me) : null;
-  if (kept) {
-    // En attente seulement si aucun autre compte n'a été lu ici depuis : une
-    // vieille modification écraserait sinon celle d'un autre appareil.
-    pending = { ...pickKeys(kept.values, mine ? kept.unsent : []), ...ownChoices(pending) };
-    dirty = new Set(Object.keys(pending));
-  }
-
-  const orderBefore = shownOrder();
-  const sortBefore = useUiStore.getState().articleSort;
-  if (kept) {
-    resetQuietly();
-    applyQuietly(kept.values, { onlyPresent: true });
-  }
-  if (arriving) writeStored(LAST_ACCOUNT_STORAGE, me);
-  if (hasAny) applyQuietly(serverPrefs);
-  // Le serveur d'abord (avec ses défauts de compte ancien), puis les clés
-  // sales locales par-dessus : elles l'emportent, et repartent.
-  if (dirty.size) applyQuietly(pending, { onlyPresent: true });
-  reloadIfOrderChanged(orderBefore, useUiStore.getState().articleSort !== sortBefore, { onlyShown: true });
-
+  let unsent = stillUnsent(record, before, server, isForeign(me) || record.left === true);
+  const refused = pickKeys(record.refused, Object.keys(record.refused).filter((k) => !has(server, k) && !has(unsent, k)));
+  showAccount(me, server, { ...refused, ...unsent });
   known = server;
-  persistKnown();
-  if (!hasAny) {
-    // Seed the server from local state (migration on first login) — the
-    // factory settings when another account was here before.
-    for (const k of SYNCED_KEYS) dirty.add(k);
+  if (isEmpty(server)) {
+    // Seed the server from local state (migration on first login) — the factory
+    // settings when another account was here before. Notées aussi comme connues,
+    // sauf ce que le compte a changé : non reçues, elles céderont à ce qu'un
+    // autre appareil aura réglé entre-temps.
+    const all = collectPrefs();
+    writeRecord(me, { known: pickKeys(all, SYNCED_KEYS.filter((k) => !has(unsent, k))), unsent: all, refused: {} });
+    unsent = all;
+  } else {
+    writeRecord(me, { known, unsent, refused });
   }
-  persistDirty();
 
   startSync();
   void useAiStore.getState().load();
   void useInstapaperStore.getState().load();
 
-  if (dirty.size) void pushNow();
+  if (!isEmpty(unsent)) void pushNow();
 }
 
 /**
@@ -580,10 +619,11 @@ export async function refreshPrefs(): Promise<void> {
   await pushNow();
   if (gen !== generation || seq !== refreshSeq) return;
 
-  // Un envoi peut aboutir pendant la lecture, lue côté serveur AVANT lui : la
-  // réponse porterait l'ancienne valeur d'une clé qui n'est déjà plus sale.
-  // Les clés dont la valeur connue a bougé entre-temps sont donc écartées.
-  const knownBefore = { ...known };
+  // Un envoi peut aboutir pendant la lecture, lue côté serveur AVANT lui, d'ici
+  // ou d'un autre onglet : la réponse porterait l'ancienne valeur d'une clé qui
+  // n'attend déjà plus. Les clés dont la valeur connue a bougé entre-temps sont
+  // donc écartées.
+  const knownBefore = readRecord(account ?? null).known;
   let serverPrefs: Record<string, unknown>;
   try {
     serverPrefs = await getPreferences();
@@ -596,17 +636,21 @@ export async function refreshPrefs(): Promise<void> {
   if (gen !== generation || seq !== refreshSeq || !serverPrefs || typeof serverPrefs !== 'object') return;
 
   const server = pickKeys(serverPrefs, SYNCED_KEYS);
-  const pushedMeanwhile = Object.keys(known).filter((k) =>
-    !Object.prototype.hasOwnProperty.call(knownBefore, k) || changedKeys({ [k]: known[k] }, knownBefore).length > 0);
-  // `dirty` est lu APRÈS la lecture : une modification faite pendant qu'elle
+  // Le dossier est lu APRÈS la lecture : une modification faite pendant qu'elle
   // était en route est protégée elle aussi, envoyée ou non.
-  const incoming = mergeForRelecture(server, new Set([...dirty, ...pushedMeanwhile]));
+  const record = readRecord(account ?? null);
+  const pushedMeanwhile = changedKeys(record.known, knownBefore);
+  const incoming = mergeForRelecture(server, new Set([...Object.keys(record.unsent), ...pushedMeanwhile]));
   const changes = pickKeys(incoming, changedKeys(incoming, known));
   const orderBefore = shownOrder();
   if (Object.keys(changes).length) applyQuietly(changes, { onlyPresent: true });
-  // La valeur envoyée pendant la lecture est plus récente que celle lue.
-  known = { ...server, ...pickKeys(known, pushedMeanwhile) };
-  persistKnown();
+  // La valeur envoyée pendant la lecture est plus récente que celle lue. Envoyée
+  // d'un autre onglet, elle n'est pas à l'écran ici : cette page ne la connaît
+  // pas encore, la relecture suivante l'appliquera.
+  known = { ...mergeForRelecture(server, new Set(pushedMeanwhile)), ...pickKeys(known, pushedMeanwhile) };
+  writeRecord(account ?? null, {
+    known: { ...server, ...pickKeys(record.known, pushedMeanwhile) }, unsent: record.unsent, refused: record.refused,
+  });
 
   // Changer l'ordre ne recharge que là où l'interface le fait (Préférences,
   // menu du flux) : un ordre arrivé d'ailleurs doit recharger la liste aussi.
@@ -622,11 +666,9 @@ export function stopSync(): void {
   unsubUi = null;
   unsubTheme = null;
   if (typeof window !== 'undefined') {
-    window.removeEventListener('online', onOnline);
     window.removeEventListener('online', onOnlineBeforeSync);
   }
-  const wasStarted = started;
-  started = false;
+  stopWriting();
   generation++;
   clearRetry();
   retryDelay = 0;
@@ -637,26 +679,14 @@ export function stopSync(): void {
     clearTimeout(timer);
     timer = null;
   }
-  // Le compte suivant sur ce navigateur n'hérite ni des clés sales ni des
-  // valeurs connues du serveur de celui-ci.
-  // Seulement si ce qui est stocké est à ce compte : un onglet resté sur un
-  // ancien compte effaçait les réglages en attente du compte d'un autre onglet.
-  const stored = readStored<number>(OWNER_STORAGE);
-  const mine = stored == null || stored === owner;
-  // Les envois en attente sont abandonnés ; ce que le serveur n'a jamais eu reste gardé.
-  if (wasStarted && owner !== null && readStored<number>(LAST_ACCOUNT_STORAGE) === owner) {
-    writeKept(owner, { values: pickKeys(collectPrefs(), missingOnServer()), unsent: [] });
+  // Le dossier ne garde que ce que le serveur n'a pas : le compte le retrouve à
+  // son retour, ou dans un autre onglet encore ouvert. `known` en est réduit
+  // d'autant (voir `stillUnsent`) : pas de copie complète après un départ.
+  if (account != null) {
+    const record = readRecord(account);
+    writeRecord(account, { ...record, known: pickKeys(record.known, Object.keys(record.unsent)), left: true });
   }
+  inMemory.delete(null);
+  account = undefined;
   known = {};
-  dirty = new Set();
-  owner = null;
-  dirtyOwner = null;
-  if (!mine) return;
-  try {
-    localStorage.removeItem(KNOWN_STORAGE);
-    localStorage.removeItem(DIRTY_STORAGE);
-    localStorage.removeItem(OWNER_STORAGE);
-  } catch {
-    /* rien à effacer */
-  }
 }

@@ -39,6 +39,7 @@ const http = (status: number) => Object.assign(new Error(`HTTP ${status}`), { re
 describe('hydratePrefs — lecture en échec', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.clear(); // un envoi refusé attend dans le dossier du compte
     get.mockReset();
     save.mockReset().mockResolvedValue(undefined);
     useUiStore.setState({ showFavicons: true });
@@ -219,6 +220,9 @@ function fakeServer(initial: Record<string, unknown>) {
   save.mockReset().mockImplementation(async (p) => { Object.assign(state, structuredClone(p)); });
   return state;
 }
+
+/** Le dossier du compte dans ce navigateur. */
+const record = (id: number) => JSON.parse(localStorage.getItem(`frirss_prefsSync_${id}`) ?? 'null') as Record<string, unknown>;
 
 const refused = (key: string) =>
   Object.assign(new Error('HTTP 400'), { response: { status: 400, data: { code: 'value_too_large', key } } });
@@ -443,7 +447,7 @@ describe('prefsSync — clés modifiées seulement', () => {
     expect(useUiStore.getState().aiAutoSummary).toBe(false);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(save).not.toHaveBeenCalled();
-    expect(localStorage.getItem('frirss_prefsDirty') ?? '').not.toContain('aiAutoSummary');
+    expect(record(1).unsent).toEqual({});
     expect(serverA.aiAutoSummary).toBe(true);
   });
 
@@ -453,7 +457,7 @@ describe('prefsSync — clés modifiées seulement', () => {
     save.mockRejectedValue(new Error('Network Error'));
     useUiStore.getState().setViewMode('compact'); // A, hors ligne
     await vi.advanceTimersByTimeAsync(1000);
-    expect(localStorage.getItem('frirss_prefsDirty')).toContain('viewMode');
+    expect(record(1).unsent).toEqual({ viewMode: 'compact' });
 
     // Rechargement sur le retour OIDC de B : la page d'avant meurt avec ses
     // minuteurs (le réessai d'envoi de A).
@@ -545,16 +549,22 @@ describe('prefsSync — clés modifiées seulement', () => {
     expect(save).toHaveBeenCalledWith({ viewMode: 'compact' });
   });
 
-  it('logging out forgets dirty keys and the known server values', async () => {
-    fakeServer({ viewMode: 'normal' });
+  // La déconnexion peut venir d'un 401 sur l'envoi lui-même, ou d'un autre
+  // onglet : ce qui attend reste dans le dossier du compte, et lui seul le relit.
+  it('logging out keeps the unsent change for that account, and no copy of the rest', async () => {
+    fakeServer({ viewMode: 'normal', appTitle: 'Privé' });
     await hydratePrefs();
     save.mockRejectedValue(new Error('Network Error'));
     useUiStore.getState().setViewMode('compact');
     await vi.advanceTimersByTimeAsync(1000);
-    expect(localStorage.getItem('frirss_prefsDirty')).not.toBeNull();
     stopSync();
-    expect(localStorage.getItem('frirss_prefsDirty')).toBeNull();
-    expect(localStorage.getItem('frirss_prefsKnown')).toBeNull();
+    expect(record(1)).toEqual({ known: { viewMode: 'normal' }, unsent: { viewMode: 'compact' }, refused: {}, left: true });
+    const server = fakeServer({ viewMode: 'normal', appTitle: 'Privé' });
+    await hydratePrefs();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server.viewMode).toBe('compact');
+    stopSync();
+    expect(localStorage.getItem('frirss_prefsSync_1')).toBeNull();
   });
 
   // Deux onglets : celui resté sur l'ancien compte se déconnecte (un 401)
@@ -563,11 +573,10 @@ describe('prefsSync — clés modifiées seulement', () => {
   it('logging out leaves another account’s pending keys alone', async () => {
     fakeServer({ viewMode: 'normal' });
     await hydratePrefs();
-    localStorage.setItem('frirss_prefsOwner', '999');
-    localStorage.setItem('frirss_prefsDirty', '["showFavicons"]');
+    const other = '{"known":{},"unsent":{"showFavicons":false},"refused":{}}';
+    localStorage.setItem('frirss_prefsSync_999', other);
     stopSync();
-    expect(localStorage.getItem('frirss_prefsDirty')).toBe('["showFavicons"]');
-    expect(localStorage.getItem('frirss_prefsOwner')).toBe('999');
+    expect(localStorage.getItem('frirss_prefsSync_999')).toBe(other);
   });
 
   it('a refused key leaves the batch', async () => {

@@ -309,16 +309,58 @@ describe('un compte existant après un autre', () => {
   });
 });
 
-it('premier passage à cette version : le compte n’était pas encore noté, l’amorçage d’avant vaut une dernière fois', async () => {
-  const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
-  const page = await aliceWasHere(server);
-  localStorage.removeItem('frirss_prefsLastAccount'); // laissé par une version antérieure
-  await page.signIn(BOB);
-  expect(server[BOB].appTitle).toBe('Journal d’Alice');
-  page.signOut();
-  // Bob est noté : le suivant part de l'usine.
-  await page.signIn(3);
-  expect(server[3].appTitle).toBe('FriRSS');
+describe('premier passage à cette version : aucun compte noté, l’affichage d’avant vaut une dernière fois', () => {
+  async function afterOldVersion(server: Server) {
+    (await aliceWasHere(server)).close();
+    localStorage.removeItem('frirss_prefsLastAccount');
+    localStorage.removeItem('frirss_prefsSync_1');
+    return openPage(server);
+  }
+
+  it('un compte neuf est amorcé avec lui ; le suivant part de l’usine', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+    const page = await afterOldVersion(server);
+    await page.signIn(BOB);
+    expect(server[BOB].appTitle).toBe('Journal d’Alice');
+    page.signOut();
+    await page.signIn(3);
+    expect(server[3].appTitle).toBe('FriRSS');
+  });
+
+  it('un compte existant le voit là où il n’a pas de valeur, sans l’enregistrer ; il ne revient pas ensuite', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { viewMode: 'magazine' } };
+    const page = await afterOldVersion(server);
+    await page.signIn(BOB);
+    expect(page.shown().appTitle).toBe('Journal d’Alice');
+    page.signOut();
+    await page.signIn(ALICE);
+    page.signOut();
+    await page.signIn(BOB);
+    expect(JSON.stringify(page.shown())).not.toMatch(PRIVATE);
+    expect(server[BOB]).toEqual({ viewMode: 'magazine' });
+  });
+
+  it('une modification laissée en attente par l’ancienne version part, une seule fois', async () => {
+    const server: Server = { [ALICE]: { ...structuredClone(ALICE_PREFS), appTitle: 'Avant' } };
+    localStorage.setItem('frirss_backendToken', jwtFor(ALICE));
+    localStorage.setItem('frirss_appTitle', 'En attente');
+    localStorage.setItem('frirss_prefsOwner', '1');
+    localStorage.setItem('frirss_prefsDirty', '["appTitle"]');
+    localStorage.setItem('frirss_prefsKnown', '{"appTitle":"Avant"}');
+    const page = await openPageAndRead(server);
+    expect(server[ALICE].appTitle).toBe('En attente');
+    expect(page.save).toHaveBeenCalledTimes(1);
+    expect(Object.keys(localStorage).filter((k) => /prefs(Owner|Dirty|Known)/.test(k))).toEqual([]);
+  });
+
+  it('… mais pas chez un autre compte', async () => {
+    const server: Server = { [BOB]: { viewMode: 'magazine' } };
+    localStorage.setItem('frirss_appTitle', 'Journal d’Alice');
+    localStorage.setItem('frirss_prefsOwner', '1');
+    localStorage.setItem('frirss_prefsDirty', '["appTitle"]');
+    await (await openPage(server)).signIn(BOB);
+    expect(server[BOB]).toEqual({ viewMode: 'magazine' });
+  });
 });
 
 it('les réglages propres à l’appareil ne bougent pas', async () => {
@@ -375,6 +417,200 @@ describe('deux onglets, deux comptes', () => {
   });
 });
 
+// Une page garde en mémoire ce qu'elle a chargé : un autre onglet peut entre-
+// temps avoir noté dans le stockage le compte qui arrive ici.
+describe('une page qui a encore les réglages d’Alice ne les donne jamais à Bob', () => {
+  const bobs: Array<[string, Prefs]> = [['neuf', {}], ['existant, clés absentes', { viewMode: 'magazine' }]];
+  const clean = (server: Server, ...shown: Prefs[]) => {
+    expect(JSON.stringify([shown, server[BOB]])).not.toMatch(PRIVATE);
+    expect(localStorage.getItem('frirss_prefsSync_2') ?? '').not.toMatch(PRIVATE);
+  };
+  const addsCategory = async (page: Awaited<ReturnType<typeof openPage>>, server: Server) => {
+    page.ui.getState().addSavedCategory('starred', 'Vélo');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server[BOB].savedCategoryNames).toEqual({ starred: ['Vélo'] });
+  };
+
+  it.each(bobs)('Bob (%s) passé dans l’onglet 2, puis connecté dans l’onglet 1, resté sur l’écran de connexion', async (_name, prefs) => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: structuredClone(prefs) };
+    const first = await aliceWasHere(server);
+    const second = await openPage(server);
+    await second.signIn(BOB);
+    await first.signIn(BOB);
+    clean(server, first.shown(), second.shown());
+    await addsCategory(first, server);
+  });
+
+  it.each(bobs)('retour SSO de Bob (%s) dans l’ancien onglet, Alice encore connectée', async (_name, prefs) => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: structuredClone(prefs) };
+    const first = await openPage(server);
+    await first.signIn(ALICE);
+    await (await openPage(server)).signIn(BOB);
+    await first.signIn(BOB);
+    clean(server, first.shown());
+    await addsCategory(first, server);
+    expect(server[ALICE]).toEqual(ALICE_PREFS);
+  });
+
+  it.each(bobs)('Bob (%s) ouvre un second onglet pendant la première lecture', async (_name, prefs) => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: structuredClone(prefs) };
+    await aliceWasHere(server);
+    const answers: Array<(p: Prefs) => void> = [];
+    const slow = () => new Promise<Prefs>((r) => answers.push(r));
+    const first = await openPage(server);
+    first.get.mockImplementationOnce(slow);
+    first.auth.getState().setBackendAuth(jwtFor(BOB), null);
+    const reading = [first.sync.hydratePrefs()];
+    const second = await openPage(server);
+    second.get.mockImplementationOnce(slow);
+    reading.push(second.sync.hydratePrefs());
+    answers[0](structuredClone(prefs));
+    await reading[0];
+    await vi.advanceTimersByTimeAsync(1000);
+    first.ui.getState().setAppTitle('Chez Bob'); // reçu avant la réponse de l'autre onglet
+    await vi.advanceTimersByTimeAsync(1000);
+    answers[1](structuredClone(prefs));
+    await reading[1];
+    await vi.advanceTimersByTimeAsync(1000);
+    clean(server, first.shown(), second.shown());
+    expect(server[BOB].appTitle).toBe('Chez Bob');
+    await addsCategory(second, server);
+  });
+
+  it.each(bobs)('Bob (%s), deux onglets, premières lectures en échec, puis le réseau', async (_name, prefs) => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: structuredClone(prefs) };
+    await aliceWasHere(server);
+    const first = await openPage(server);
+    first.get.mockRejectedValueOnce(new Error('Network Error'));
+    first.auth.getState().setBackendAuth(jwtFor(BOB), null);
+    await first.sync.hydratePrefs();
+    const second = await openPage(server);
+    second.get.mockRejectedValueOnce(new Error('Network Error'));
+    await second.sync.hydratePrefs();
+    await vi.advanceTimersByTimeAsync(9000);
+    clean(server, first.shown(), second.shown());
+  });
+
+  it('page chargée avant toute connexion : ni les restes d’avant, ni Alice passée ailleurs', async () => {
+    localStorage.setItem('frirss_appTitle', 'Pension'); // laissé là, à personne de connu
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { viewMode: 'magazine' } };
+    const early = await openPage(server);
+    const other = await openPage(server);
+    await other.signIn(ALICE);
+    other.signOut();
+    await other.signIn(BOB);
+    await early.signIn(BOB);
+    clean(server, early.shown());
+  });
+
+  // L'ancien onglet, pas encore lu, écrit une collection mêlée dans le stockage
+  // que l'autre vient de nettoyer.
+  it('Bob change une collection dans l’ancien onglet hors ligne : le prochain chargement n’en hérite pas', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { viewMode: 'magazine' } };
+    const first = await aliceWasHere(server);
+    first.get.mockRejectedValue(new Error('Network Error'));
+    first.auth.getState().setBackendAuth(jwtFor(BOB), null);
+    await first.sync.hydratePrefs();
+    await openPageAndRead(server);
+    first.ui.getState().addSavedCategory('starred', 'Vélo');
+    const again = await openPageAndRead(server);
+    clean(server, again.shown());
+    await addsCategory(again, server);
+  });
+
+  it('Alice revient dans l’ancien onglet : ses réglages, et rien de Bob', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { appTitle: 'Chez Bob', savedCategoryNames: { starred: ['Vélo'] } } };
+    const first = await aliceWasHere(server);
+    const second = await openPage(server);
+    await second.signIn(BOB);
+    await first.signIn(ALICE);
+    expect(first.shown()).toMatchObject({ appTitle: 'Journal d’Alice', savedCategoryNames: { starred: ['Pension'] } });
+    expect(server[ALICE]).toEqual(ALICE_PREFS);
+    // Le stockage aussi est redevenu le sien, en entier.
+    const again = await openPageAndRead(server);
+    expect(again.shown()).toMatchObject({ appTitle: 'Journal d’Alice', savedCategoryNames: { starred: ['Pension'] } });
+    expect(second.shown().appTitle).toBe('Chez Bob');
+  });
+});
+
+describe('amorçage d’un compte neuf resté sans réponse', () => {
+  it('l’usine cède à ce qui a été réglé entre-temps sur un autre appareil ; un choix fait ici repart', async () => {
+    const server: Server = {};
+    const page = await openPage(server);
+    page.save.mockRejectedValue(new Error('Network Error'));
+    await page.signIn(BOB);
+    page.ui.getState().setViewMode('magazine');
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.clearAllTimers();
+    server[BOB] = { appTitle: 'Depuis le téléphone', viewMode: 'compact' };
+    const again = await openPageAndRead(server);
+    expect(again.shown()).toMatchObject({ appTitle: 'Depuis le téléphone', viewMode: 'magazine' });
+    expect(server[BOB]).toEqual({ appTitle: 'Depuis le téléphone', viewMode: 'magazine' });
+  });
+});
+
+describe('un même compte dans deux onglets', () => {
+  it('une modification reçue depuis un onglet n’est pas reprise plus vieille par l’autre', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+    const first = await openPage(server);
+    await first.signIn(ALICE);
+    first.save.mockRejectedValue(new Error('Network Error'));
+    first.ui.getState().setAppTitle('Un');
+    await vi.advanceTimersByTimeAsync(1000);
+    const second = await openPageAndRead(server); // reprend « Un », et l'envoie
+    second.ui.getState().setAppTitle('Deux');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server[ALICE].appTitle).toBe('Deux');
+    const saving = first.save.mockImplementation(async (p) => { Object.assign(server[ALICE], structuredClone(p)); });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(saving.mock.calls.filter(([p]) => p.appTitle === 'Un').length).toBeLessThanOrEqual(1); // l'échec du début
+    expect(server[ALICE].appTitle).toBe('Deux');
+    await first.sync.refreshPrefs();
+    expect(first.shown().appTitle).toBe('Deux');
+  });
+
+  it('stockage plein : la modification part quand même, et une plus ancienne ne repart pas à sa place', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+    const page = await openPage(server);
+    await page.signIn(ALICE);
+    page.save.mockRejectedValue(new Error('Network Error'));
+    page.ui.getState().setAppTitle('Un');
+    await vi.advanceTimersByTimeAsync(1000);
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k.startsWith('frirss_prefsSync_')) throw new DOMException('plein', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    try {
+      page.ui.getState().setAppTitle('Deux');
+      expect(localStorage.getItem('frirss_prefsSync_1')).toBeNull();
+      page.save.mockImplementation(async (p) => { Object.assign(server[ALICE], structuredClone(p)); });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(server[ALICE].appTitle).toBe('Deux');
+    } finally {
+      vi.mocked(Storage.prototype.setItem).mockRestore();
+    }
+  });
+
+  it('un onglet tué ou déconnecté ne perd pas l’attente de l’autre', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+    const first = await openPage(server);
+    await first.signIn(ALICE);
+    const second = await openPageAndRead(server);
+    first.save.mockRejectedValue(new Error('Network Error'));
+    second.save.mockRejectedValue(new Error('Network Error'));
+    first.ui.getState().setAppTitle('Du premier');
+    second.ui.getState().addSavedCategory('starred', 'Du second');
+    await vi.advanceTimersByTimeAsync(1000);
+    second.signOut();
+    vi.clearAllTimers();
+    localStorage.setItem('frirss_backendToken', jwtFor(ALICE));
+    const again = await openPageAndRead(server);
+    expect(again.shown()).toMatchObject({ appTitle: 'Du premier', savedCategoryNames: { starred: ['Pension', 'Du second'] } });
+    expect(server[ALICE]).toMatchObject({ appTitle: 'Du premier', savedCategoryNames: { starred: ['Pension', 'Du second'] } });
+  });
+});
+
 describe('un compte garde ses propres réglages, même après un autre', () => {
   // Bob a un envoi en échec ; l'onglet d'Alice, resté ouvert, écrit dans le
   // stockage commun ; Bob recharge.
@@ -418,6 +654,31 @@ describe('un compte garde ses propres réglages, même après un autre', () => {
     vi.clearAllTimers();
     const again = await openPageAndRead(server);
     expect(again.shown().savedCategoryNames).toEqual({ starred: ['Vélo'] });
+    expect(JSON.stringify(server[BOB])).not.toMatch(PRIVATE);
+  });
+
+  // La marque du stockage n'est déjà plus à Bob quand son app s'ouvre hors ligne.
+  it('ouverte hors ligne après l’expiration de l’autre onglet, puis tuée : ses réglages à l’écran, sa modification repart', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { viewMode: 'magazine', appTitle: 'Bob', savedCategoryNames: { starred: ['Vélo'] } } };
+    const alice = await openPage(server);
+    await alice.signIn(ALICE);
+    await (await openPage(server)).signIn(BOB);
+    alice.ui.getState().addSavedCategory('starred', 'Alice secret');
+    alice.auth.getState().logoutBackend('session_ended');
+    alice.sync.stopSync();
+    localStorage.setItem('frirss_backendToken', jwtFor(BOB));
+    expect(localStorage.getItem('frirss_prefsLastAccount')).toBe('0');
+    vi.clearAllTimers();
+    const offline = await openPage(server);
+    offline.get.mockRejectedValue(new Error('Network Error'));
+    await offline.sync.hydratePrefs();
+    expect(offline.shown()).toMatchObject({ appTitle: 'Bob', savedCategoryNames: { starred: ['Vélo'] } });
+    expect(JSON.stringify(offline.shown())).not.toMatch(PRIVATE);
+    offline.ui.getState().setAppTitle('Titre hors ligne');
+    offline.ui.getState().addSavedCategory('starred', 'Lecture');
+    vi.clearAllTimers();
+    await openPageAndRead(server);
+    expect(server[BOB]).toMatchObject({ appTitle: 'Titre hors ligne', savedCategoryNames: { starred: ['Vélo', 'Lecture'] } });
     expect(JSON.stringify(server[BOB])).not.toMatch(PRIVATE);
   });
 
@@ -469,7 +730,7 @@ describe('un compte garde ses propres réglages, même après un autre', () => {
     expect(server[ALICE].appTitle).toBe('Depuis le téléphone');
   });
 
-  it('compte dont le serveur a tout : aucun nom ne reste dans le navigateur une fois Bob arrivé', async () => {
+  it('rien en attente : aucun nom ne reste dans le navigateur une fois Bob arrivé', async () => {
     const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
     const page = await aliceWasHere(server);
     await page.signIn(BOB);
