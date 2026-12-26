@@ -605,7 +605,7 @@ function strictPass(url: string, html: string): Pass | null {
   // coûte déjà le carré de sa profondeur, Readability le cube.
   const tooComplex = markupTooComplex(html, { maxDepth: EXTRACT_MAX_DEPTH, maxElements: EXTRACT_MAX_ELEMENTS });
   if (tooComplex) throw new PageTooComplexError(tooComplex);
-  return extractWith(url, html, { bound: true, frame: true });
+  return extractWith(url, html);
 }
 
 /**
@@ -661,14 +661,7 @@ function parseFragment(html: string): Element {
  */
 interface Pass { article: ExtractedArticle; textContent: string; frame: Frame | null }
 
-interface PassOptions {
-  /** Vérifier les bornes de l'arbre (M-01). */
-  bound?: boolean;
-  /** Mesurer le conteneur de l'article (`frameOf`), avant Readability. */
-  frame?: boolean;
-}
-
-function extractWith(url: string, html: string, options: PassOptions): Pass | null {
+function extractWith(url: string, html: string): Pass | null {
   const load = () => {
     const { document } = parsePage(html);
     // Rien à lire sans élément ; et Readability veut un document entier (C-03).
@@ -704,11 +697,11 @@ function extractWith(url: string, html: string, options: PassOptions): Pass | nu
 
   const document = load();
   if (!document) return null;
-  if (options.bound) assertTreeBounded(document);
+  assertTreeBounded(document);
   clean(document);
   // Mesurés AVANT Readability, qui modifie le document qu'il lit.
   const mainLength = mainContainerTextLength(document);
-  const frame = options.frame ? frameOf(document, url) : null;
+  const frame = frameOf(document, url);
   const parsed = new Readability(document as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
   if (!parsed?.content) return null;
 

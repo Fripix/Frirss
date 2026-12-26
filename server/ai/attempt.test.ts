@@ -100,14 +100,14 @@ describe('runWithFallback', () => {
     expect(call).not.toHaveBeenCalled();
   });
   it('throws the first error when fallback is off', async () => {
-    const call = vi.fn().mockRejectedValue(new AiError('auth', 'HTTP 401', 401));
+    const call = vi.fn().mockRejectedValue(new AiError('auth', 'HTTP 401'));
     await expect(runWithFallback(attempt({ call, fallback: false }))).rejects.toMatchObject({ kind: 'auth', message: 'HTTP 401', ownKey: false });
     expect(call).toHaveBeenCalledTimes(1);
   });
   it('names the last provider tried on the final error, and the first when there is no fallback', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const call = vi.fn().mockRejectedValueOnce(new AiError('technical', 'down')).mockRejectedValueOnce(new AiError('auth', 'HTTP 401', 401));
+      const call = vi.fn().mockRejectedValueOnce(new AiError('technical', 'down')).mockRejectedValueOnce(new AiError('auth', 'HTTP 401'));
       await expect(runWithFallback(attempt({ call }))).rejects.toMatchObject({ kind: 'auth', provider: { id: 2, name: 'Two' } });
       const solo = vi.fn().mockRejectedValue(new AiError('technical', 'down'));
       await expect(runWithFallback(attempt({ call: solo, fallback: false }))).rejects.toMatchObject({ provider: { id: 1, name: 'One' } });

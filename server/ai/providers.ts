@@ -9,7 +9,7 @@ export interface AiCall {
   /** Délai de CET appel ; `summarize` le réduit à ce qui reste de son échéance. */
   timeoutMs?: number;
 }
-export interface AiResult { text: string; model: string; inputTokens: number; outputTokens: number; durationMs: number }
+export interface AiResult { text: string; model: string; durationMs: number }
 
 export const TIMEOUT_MS = 60_000;      // un modèle local sur un long article dépasse les 30 s du proxy
 const DEFAULT_MAX_TOKENS = 4096;
@@ -48,7 +48,7 @@ export async function callProvider(provider: AiProvider, key: string | null, cal
   if (!resp.ok) {
     // Masquer AVANT de couper : une coupe au milieu de la clé en laisserait un morceau que `split` ne reconnaît plus.
     const detail = redact(errorDetail(await inTime(resp.text()).catch(() => '')), key).slice(0, 300);
-    throw new AiError(classifyStatus(resp.status), `${provider.name}: HTTP ${resp.status} ${detail}`, resp.status);
+    throw new AiError(classifyStatus(resp.status), `${provider.name}: HTTP ${resp.status} ${detail}`);
   }
   let json: unknown;
   try { json = await inTime(resp.json()); } catch (err) {
@@ -58,7 +58,7 @@ export async function callProvider(provider: AiProvider, key: string | null, cal
   const parsed = provider.type === 'anthropic' ? parseAnthropic(json) : parseOpenai(json);
   if (parsed.refused) throw new AiError('refused', `${provider.name} declined the content`);
   if (!parsed.text.trim()) throw new AiError('technical', `${provider.name}: empty answer`);
-  return { text: parsed.text, model: parsed.model || provider.model, inputTokens: parsed.inputTokens, outputTokens: parsed.outputTokens, durationMs: Date.now() - started };
+  return { text: parsed.text, model: parsed.model || provider.model, durationMs: Date.now() - started };
 }
 
 /** Ce qu'il faut pour interroger un fournisseur avant qu'il soit enregistré. */
@@ -134,7 +134,7 @@ async function getJson(url: string, headers: Record<string, string>, host: strin
   }
   if (!resp.ok) {
     const detail = redact(errorDetail(await resp.text().catch(() => '')), key).slice(0, 300);
-    throw new AiError(classifyStatus(resp.status), `models: HTTP ${resp.status} ${detail}`, resp.status);
+    throw new AiError(classifyStatus(resp.status), `models: HTTP ${resp.status} ${detail}`);
   }
   try { return await resp.json(); } catch { throw new AiError('technical', 'models: non-JSON response'); }
 }
@@ -224,14 +224,14 @@ function openaiRequest(p: AiProvider, key: string | null, c: AiCall): Req {
   };
 }
 
-interface Parsed { text: string; model: string; inputTokens: number; outputTokens: number; refused: boolean }
+interface Parsed { text: string; model: string; refused: boolean }
 function parseAnthropic(j: unknown): Parsed {
-  const o = j as { model?: string; content?: { type: string; text?: string }[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
+  const o = j as { model?: string; content?: { type: string; text?: string }[]; stop_reason?: string };
   const text = (o.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n');
-  return { text, model: o.model ?? '', inputTokens: o.usage?.input_tokens ?? 0, outputTokens: o.usage?.output_tokens ?? 0, refused: o.stop_reason === 'refusal' };
+  return { text, model: o.model ?? '', refused: o.stop_reason === 'refusal' };
 }
 function parseOpenai(j: unknown): Parsed {
-  const o = j as { model?: string; choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  const o = j as { model?: string; choices?: { message?: { content?: string }; finish_reason?: string }[] };
   const choice = o.choices?.[0];
-  return { text: choice?.message?.content ?? '', model: o.model ?? '', inputTokens: o.usage?.prompt_tokens ?? 0, outputTokens: o.usage?.completion_tokens ?? 0, refused: choice?.finish_reason === 'content_filter' };
+  return { text: choice?.message?.content ?? '', model: o.model ?? '', refused: choice?.finish_reason === 'content_filter' };
 }

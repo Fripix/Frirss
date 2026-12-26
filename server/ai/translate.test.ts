@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { aiCacheKey, aiCacheSet, usageToday } from './store.js';
 import { translate, translateDeadlineMs, TRANSLATE_DEADLINE_MAX_MS } from './translate.js';
 import { inflightSize } from './inflight.js';
-import { SUMMARY_DEADLINE_MS } from './summarize.js';
+import { SUMMARY_DEADLINE_MS } from './attempt.js';
 import { AiError } from './errors.js';
 import type { Availability } from './resolve.js';
 import type { AiProvider, ProviderType } from './store.js';
@@ -13,7 +13,7 @@ import type { AiProvider, ProviderType } from './store.js';
 const P = (id: number, name: string, type: ProviderType = 'openai'): AiProvider => ({ id, name, type, baseUrl: 'https://x', model: 'm', hasAdminKey: false, shared: false, position: id });
 const A = (id: number, name: string, paidByAdmin = false, type: ProviderType = 'openai'): Availability => ({ provider: P(id, name, type), key: paidByAdmin ? 'admin' : null, paidByAdmin, own: false });
 const base = { userId: 44, articleId: 'tr-1', scope: 'article' as const, targetLang: 'fr' as const, segments: ['Hello'], resolution: { adminDefault: 1 }, fallback: true };
-const answer = (text: string) => ({ text, model: 'm', inputTokens: 1, outputTokens: 1, durationMs: 1 });
+const answer = (text: string) => ({ text, model: 'm', durationMs: 1 });
 const ok = () => vi.fn().mockResolvedValue(answer('lang: en\n<seg n="0">Bonjour</seg>'));
 
 beforeEach(() => {

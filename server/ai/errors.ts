@@ -27,7 +27,7 @@ export class AiError extends Error {
    * dépensée avant tout appel). La route le met dans les corps 502 et 422.
    */
   provider?: { id: number; name: string };
-  constructor(public readonly kind: AiErrorKind, message: string, public readonly status?: number) {
+  constructor(public readonly kind: AiErrorKind, message: string) {
     super(message);
     this.name = 'AiError';
   }

@@ -29,7 +29,8 @@ vi.mock('dns', () => {
   return { default: { lookup, promises }, lookup, promises };
 });
 
-const { default: extractRoutes, EXTRACT_USER_AGENT } = await import('../routes/extract.js');
+const { default: extractRoutes } = await import('../routes/extract.js');
+const { EXTRACT_USER_AGENT } = await import('../userAgent.js');
 
 const app = express();
 app.use('/api/extract', extractRoutes);

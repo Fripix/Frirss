@@ -27,10 +27,6 @@ function loggableTarget(url: string): string {
   try { return new URL(url).origin; } catch { return '<url invalide>'; }
 }
 
-// L'agent annoncé au site : voir `../userAgent.ts` (le repli du navigateur,
-// par `/api/proxy`, l'envoie aussi).
-export { EXTRACT_USER_AGENT };
-
 /**
  * Taille maximale du corps téléchargé avant analyse.
  *

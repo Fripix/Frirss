@@ -10,10 +10,9 @@ describe('classifyStatus', () => {
     expect(classifyStatus(500)).toBe('technical');
     expect(classifyStatus(302)).toBe('technical');
   });
-  it('AiError carries kind and status', () => {
-    const e = new AiError('quota', 'rate limited', 429);
+  it('AiError carries kind', () => {
+    const e = new AiError('quota', 'rate limited');
     expect(e).toBeInstanceOf(Error);
     expect(e.kind).toBe('quota');
-    expect(e.status).toBe(429);
   });
 });

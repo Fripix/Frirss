@@ -10,7 +10,6 @@ import { runWithFallback, SUMMARY_DEADLINE_MS } from './attempt.js';
 import { shareInflight, inflightKey } from './inflight.js';
 import { plausibleLang } from './script.js';
 
-export { SUMMARY_DEADLINE_MS };
 export const MIN_WORDS = 40;
 
 export interface SummaryRequest {
