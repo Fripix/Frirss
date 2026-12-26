@@ -20,6 +20,7 @@ import {
   RATE_LIMIT_MAX_WAIT_MS,
   SERVER_EXTRACT_TIMEOUT_MS,
 } from './extractContent';
+import { noteProxyAnswer, __resetUpstreamMarkForTests } from '../lib/upstreamMark';
 import { advisoryPageHtml, ADVISORY_BODY_MARKER } from '../test/advisoryPageFixture';
 import { CODE_SAMPLES, codeArticleHtml, codeBlockPageHtml, COPY_LABEL } from '../test/codeBlockPageFixture';
 import { CONSENT_VEIL_MARKER, EMBEDDED_TWEETS, embeddedTweetsPageHtml } from '../test/embedConsentFixture';
@@ -1305,5 +1306,58 @@ describe('extractFullContent — mémoire des échecs (L-03)', () => {
     }));
     const out = await extractFullContent('https://example.com/site-lent');
     expect(out.content).toContain('paragraphe');
+  });
+});
+
+// La page de connexion d'un portail d'accès devant FriRSS, rendue en 200 ou
+// après une redirection sur la même adresse. Lue comme la page de l'article,
+// elle s'affichait à sa place et était gardée des jours, hors ligne compris.
+describe('un portail d’accès répond à la place de FriRSS', () => {
+  const terms = 'Merci de vous connecter pour accéder à ce service, réservé aux membres. Votre session a expiré, saisissez de nouveau vos identifiants pour continuer.';
+  const portal = `<!DOCTYPE html><html><head><title>Connexion au portail</title></head><body><main><h1>Connexion</h1>${`<p>${terms}</p>`.repeat(6)}</main></body></html>`;
+  const calls = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((c) => String(c[0]).split('?')[0]);
+  beforeEach(() => { localStorage.clear(); __resetUpstreamMarkForTests(); });
+
+  it('sa page de connexion n’est jamais rendue comme l’article, et la page n’est pas en cause', async () => {
+    const spy = vi.fn(async () => htmlPage(portal));
+    vi.stubGlobal('fetch', spy);
+    await expect(extractFullContent('https://example.com/portail-1')).rejects.toThrow();
+    expect(calls(spy)).toEqual(['/api/extract']); // le repli recevrait la même
+    // Pas retenue comme un échec : elle repart une fois le portail passé.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(serverAnswer), { status: 200 })));
+    expect((await extractFullContent('https://example.com/portail-1')).content).toContain('corps serveur');
+  });
+
+  it('repli seul touché (route coupée, puis portail) : refusé aussi, sans la marque de FriRSS', async () => {
+    noteProxyAnswer({ status: 200, headers: { 'x-frirss-upstream': '1' } });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).startsWith('/api/extract')) throw new TypeError('Failed to fetch');
+      return htmlPage(portal);
+    }));
+    await expect(extractFullContent('https://example.com/portail-2')).rejects.toThrow();
+  });
+
+  it('redirection vers un autre hôte (appel bloqué) : un échec réseau, rien n’est retenu', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await expect(extractFullContent('https://example.com/portail-3')).rejects.toThrow('Failed to fetch');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(serverAnswer), { status: 200 })));
+    expect((await extractFullContent('https://example.com/portail-3')).title).toBe('Titre serveur');
+  });
+
+  // Formes voisines qui doivent toujours se replier et rendre l'article.
+  it.each([
+    ['repli marqué par FriRSS', { 'X-FriRSS-Upstream': '0' }, true],
+    ['serveur plus ancien ou proxy inverse qui retire la marque', {}, false],
+  ])('%s : la page de l’article passe', async (_name, headers, known) => {
+    if (known) noteProxyAnswer({ status: 200, headers: { 'x-frirss-upstream': '1' } });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (String(input).startsWith('/api/extract')
+      ? new Response('', { status: 404 })
+      : new Response(pageHtml, { status: 200, headers: { 'Content-Type': 'text/html', ...headers } }))));
+    expect((await extractFullContent(`https://example.com/marque-${known}`)).content).toContain('Un paragraphe assez long');
+  });
+
+  it('article qui parle de connexion, extrait par le serveur : gardé', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...serverAnswer, content: `<html><p>${terms}</p>` }), { status: 200 })));
+    expect((await extractFullContent('https://example.com/portail-4')).content).toContain('réservé aux membres');
   });
 });

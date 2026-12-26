@@ -6665,7 +6665,7 @@ serveur de développement en 1.4.4.)*
   **Le repli — l'extraction locale décrite ci-dessous — ne joue que quand le
   serveur n'a pas pu essayer** (décision de la vérification 1.9.0) :
   route absente (404 d'un serveur plus ancien, toute réponse inattendue — 500,
-  corps illisible, 200 sans `content`), FriRSS injoignable ou muet (erreur
+  corps illisible autre qu'une page, 200 sans `content`), FriRSS injoignable ou muet (erreur
   réseau, délai du client `SERVER_EXTRACT_TIMEOUT_MS`), page que le serveur
   n'a pas pu joindre (502 sans `upstreamStatus` ni `crashed`, 504 sans
   `timedOut`, 503 `Target host unresolved` de son résolveur). Page récupérée par `/api/proxy`
@@ -6697,6 +6697,12 @@ serveur de développement en 1.4.4.)*
   - **502 portant `upstreamStatus`** (1.9.0 : le site a répondu, et refusé la
     page au serveur ; le repli irait se faire refuser par le même site —
     `UpstreamRefusedError`) ;
+  - **une page HTML à la place des données** (1.12.0, `PortalPageError`) : la
+    connexion d'un portail d'accès placé devant FriRSS, rendue en 200. Le repli
+    recevait la même et la lisait comme l'article : elle s'affichait à sa place
+    et restait gardée, même une fois le portail passé. Échec passager, pas
+    retenu. Le repli, lui, attend une page : une réponse sans la marque
+    `X-FriRSS-Upstream` y est refusée quand ce serveur marque les siennes ;
   - **429**, question de cadence et non de capacité : voir plus bas.
   **Ce que le lecteur voit** sur ces refus : le message ordinaire d'échec —
   bandeau `readingPane.extractError` pour une extraction demandée, ligne
@@ -9018,7 +9024,8 @@ images consultés restent lisibles sans réseau.
     un 204 sans marque restent acceptés. Une page marquée
     `X-FriRSS-Upstream` vient de l'adresse de FreshRSS (maintenance) : une
     panne passagère, trois essais comme pour un 5xx. Test :
-    `portalPage.test.ts`.
+    `portalPage.test.ts`. **Article complet** : cette page n'est jamais lue
+    comme celle de l'article (voir *Extraction du contenu complet*).
   - **De qui vient un refus** (1.12.0, `src/lib/upstreamMark.ts`,
     `server/routes/proxy.ts`). `/api/proxy` relaie le statut de FreshRSS tel
     quel, et le portail répond 401 à la même adresse : au second refus, l'app

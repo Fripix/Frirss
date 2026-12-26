@@ -83,7 +83,8 @@ la release publiée.
   recevoir la mise à jour. Quand le portail répond par sa page de connexion ou
   renvoie vers un autre site, les gestes faits hors ligne ne sont plus perdus :
   ils attendent la reconnexion. L'application s'ouvre au lieu d'afficher un
-  écran d'erreur.
+  écran d'erreur, et la page du portail ne prend plus la place d'un article
+  complet.
 
 - **Articles en arabe, persan ou hébreu** : dans un article écrit de droite à
   gauche, un paragraphe qui commence par un mot latin (« Meta », « iPhone »)

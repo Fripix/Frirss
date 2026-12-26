@@ -6,6 +6,8 @@ import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { markupTooComplex } from '../lib/markupBounds';
 import { imageIdentity } from '../lib/imageIdentity';
 import { languageTag } from '../lib/languageTag';
+import { isHtmlPage, PortalPageError } from '../lib/outerAuth';
+import { cameFromOutside } from '../lib/upstreamMark';
 import {
   extractFailedBefore, forgetExtractFailure, isExtractableUrl, isPageRefusal, rememberExtractFailure,
 } from '../lib/extractFailures';
@@ -4090,7 +4092,12 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
       return null;
     }
     if (!served.ok) return null;
-    const data = (await served.json()) as Partial<ExtractedContent>;
+    // Une page au lieu de nos données : la connexion d'un portail d'accès. Le
+    // repli recevrait la même, et la lisait comme la page de l'article : elle
+    // s'affichait à sa place, gardée ensuite pour le hors ligne.
+    const body = await served.text();
+    if (isHtmlPage(body)) throw new PortalPageError();
+    const data = JSON.parse(body) as Partial<ExtractedContent>;
     // Champ par champ, exactement comme le chemin local plus bas. Un
     // `{ ...data }` recopierait dans IndexedDB (`putExtract`) toute clé que
     // la route viendrait à ajouter, et laisserait passer un `title` absent —
@@ -4139,7 +4146,7 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
   } catch (err) {
     if (err instanceof NotAPageError || err instanceof UpstreamRefusedError || err instanceof PageTooComplexError
       || err instanceof ExtractTimeoutError || err instanceof ExtractorBusyError || err instanceof ExtractorCrashedError
-      || err instanceof NoContentError) throw err;
+      || err instanceof NoContentError || err instanceof PortalPageError) throw err;
     /* repli */
   }
 
@@ -4163,6 +4170,8 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
       signal,
     });
     if (!response.ok) throw new FallbackHttpError(response.status);
+    // Ici une page est attendue : seule la marque de FriRSS la départage.
+    if (cameFromOutside(response)) throw new PortalPageError();
     // Le corps est lu SOUS le signal : sans cela le minuteur retomberait à
     // l'arrivée des en-têtes, et une page distillée octet par octet tiendrait
     // encore la file.
