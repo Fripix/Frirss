@@ -592,7 +592,8 @@ function onceEach(article: ExtractedArticle, base: string): ExtractedArticle {
     const root = parseFragment(article.content);
     const repeated = withoutRepeats(root, base);
     // Les ancres internes, ensuite : une seule relecture du résultat (campagne 1.12.0-r2).
-    if (!keepAnchorsInPage(root, base) && !repeated) return article;
+    const noticed = dropAdNotices(root);
+    if (!keepAnchorsInPage(root, base) && !repeated && !noticed) return article;
     return { ...article, content: root.innerHTML, length: (root.textContent || '').length };
   } catch {
     return article;
@@ -2253,6 +2254,31 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   return out;
 }
 
+/**
+ * Les sections (`starts`, leur premier bloc) écrites deux fois de suite, pour
+ * deux mises en page (mobile, bureau) : une seule revient. Même texte, et rien
+ * entre les deux qui ne soit écrit deux fois aussi — le « Prix : 49 euros » de
+ * deux téléphones, chacun sous le sien, n'est pas une copie (campagne
+ * 1.12.0-r3).
+ */
+function sectionsWrittenTwice(units: Unit[], starts: number[], sectionOf: Map<number, number>): Set<number> {
+  const blocks = new Map<number, string[]>(starts.map((start) => [start, []]));
+  for (const [i, start] of sectionOf) blocks.get(start)!.push(`${units[i].norm.trim()}\u0000${units[i].images.map((variants) => variants[0]).join(' ')}`);
+  const keys = starts.map((start) => blocks.get(start)!.join('\u0001'));
+  const count = new Map<string, number>();
+  for (const key of keys) count.set(key, (count.get(key) ?? 0) + 1);
+  const twice = new Set<number>();
+  const seen = new Map<string, number>();
+  /** Combien de sections écrites une seule fois avant celle-ci. */
+  let once = 0;
+  keys.forEach((key, n) => {
+    if (count.get(key) === 1) { once++; return; }
+    if (seen.get(key) === once) twice.add(starts[n]);
+    seen.set(key, once);
+  });
+  return twice;
+}
+
 /** Une marge à droite (`mr-2`, `mx-3`, `me-2`, `pr-1`), à gauche (`ml-3`, `ms-2`), un écart entre enfants (`gap-2`, `space-x-1`). */
 const MARGIN_RIGHT = /^(?:[\w-]+:)*-?(?:mr|mx|me|pr|px|pe)-/;
 const MARGIN_LEFT = /^(?:[\w-]+:)*-?(?:ml|mx|ms|pl|px|ps)-/;
@@ -2372,6 +2398,9 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
 const RETOUCH_WORDS = 5;
 /** Ce que Readability peut ôter du milieu d'une phrase retouchée (un appel de note) ; au-delà, elle est perdue. */
 const RETOUCH_SLACK = 40;
+
+/** Nœuds sans texte admis avant un intertitre qui ouvre son bloc (coût). */
+const ANCHOR_BLANKS = 12;
 
 /** Les premiers mots du titre qui reconnaissent son `<h1>`. */
 const TITLE_WORDS = 5;
@@ -2609,6 +2638,12 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   const copyRead = (unit: Unit) => imagesRead(kept, unit) && unit.tracked.every((s) => kept.sentences.has(s)) && unit.parts.every((part) => kept.blocks.has(part) || reads(title, part));
   const copiedSections = new Set<number>(sectionOf.values());
   for (const [i, start] of sectionOf) if (!copyRead(units[i])) copiedSections.delete(start);
+  // Une section égale à une autre par hasard n'est pas une copie : celle qui la
+  // précède revient, elle aussi (« Téléphone B », puis son « Prix » égal à
+  // celui du A, campagne 1.12.0-r3). Une mise en page copie de suite.
+  const starts = [...new Set(sectionOf.values())].sort((a, b) => a - b);
+  starts.forEach((start, n) => { if (n > 0 && !copiedSections.has(starts[n - 1])) copiedSections.delete(start); });
+  const writtenTwice = sectionsWrittenTwice(units, starts, sectionOf);
   // Une liste du corps (trou ou suite) dont chaque entrée porte du texte hors
   // lien (« au lieu de 149 € »), ou qui suit un intertitre remis, est du corps
   // même faite de liens (RC-03 : les vingt offres d'un bon plan de Clubic).
@@ -2621,8 +2656,6 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   const whole = new Set<number>();
   /** Parmi eux, les légendes : entières seulement juste après leur photo. */
   const captions = new Set<number>();
-  /** Parmi eux, les blocs d'une section : une copie de mise en page (mobile, bureau) ne revient qu'une fois. */
-  const sectionBlocks = new Set<number>();
   /** Les intertitres du résultat, puis ceux que la garde y remet. */
   const shownHeadings = new Set((Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6')) as Element[]).map((heading) => normalized(blocksOf(heading).join(' '))));
   /**
@@ -2663,8 +2696,8 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     // l'intertitre « Documentation » (le mot se lit dans « cf. section
     // Documentation »), la référence que « Source(s) » reprend, et la case
     // de l'historique que le résumé reprend (campagne 1.12.0).
-    if (sections.has(i) && copiedSections.has(sectionOf.get(i)!)) continue;
-    if (sections.has(i) && !located.has(i)) { wanted.push(i); whole.add(i); sectionBlocks.add(i); continue; }
+    if (sections.has(i) && (copiedSections.has(sectionOf.get(i)!) || writtenTwice.has(sectionOf.get(i)!))) continue;
+    if (sections.has(i) && !located.has(i)) { wanted.push(i); whole.add(i); continue; }
     // Un intertitre du corps lu (dans le trou) que le résultat n'a pas à sa
     // place, ni nulle part tel quel, revient entier, même si ses mots se
     // lisent dans un paragraphe : Tailscale cite « the “Slack Signals RSS”
@@ -2745,9 +2778,36 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   if (!wanted.length || scan.left <= 0) return pass.article;
 
   const picked: Array<{ el: Element; place: number; source: Element }> = [];
+  /** Les ancres que visent des liens de l'article et que le résultat n'a pas ; relevées au premier intertitre remis. */
+  let wantedIds: Set<string> | null = null;
+  // Un intertitre remis porte l'ancre du bloc qu'il ouvre (`<div id="41-…">`
+  // autour de son `<h4>`, OpenAI) : 36 liens sur 37 d'un article quittaient le
+  // lecteur pour la page du site (campagne 1.12.0-r3).
+  const carryAnchors = (copy: Element, source: Element) => {
+    if (!wantedIds) {
+      wantedIds = new Set((Array.from(frame.root.querySelectorAll('a[href*="#"]')) as Element[]).map((link) => idInPage(link, base) ?? ''));
+      for (const el of Array.from(root.querySelectorAll('[id]')) as Element[]) wantedIds.delete(el.getAttribute('id')!);
+    }
+    for (let el = source; el !== frame.root && el.parentElement; el = el.parentElement) {
+      const id = el.getAttribute('id');
+      if (id && copy.getAttribute('id') !== id && wantedIds.has(id)) {
+        if (!copy.hasAttribute('id')) {
+          copy.setAttribute('id', id);
+        } else {
+          const mark = copy.ownerDocument!.createElement('span');
+          mark.setAttribute('id', id);
+          copy.insertBefore(mark, copy.firstChild);
+        }
+        wantedIds.delete(id);
+      }
+      // Le bloc du dessus ne s'ouvre sur lui que si rien ne se lit avant.
+      let before = el.previousSibling;
+      for (let n = 0; before && n < ANCHOR_BLANKS && !(before.textContent || '').trim(); n++) before = before.previousSibling;
+      if (before) return;
+    }
+  };
   const readAnywhere = fullyRead(kept);
   const read = (unit: Unit) => (titles(unit) ? (shownHeadings.has(unit.norm.trim()) || reads(title, unit.norm.trim())) && imagesRead(kept, unit) : readAnywhere(unit));
-  const remittedSections = new Set<string>();
   for (const i of wanted) {
     // Une légende n'est entière que remise juste après sa photo ; sinon,
     // la règle commune (une photo déjà lue garde la légende qui la suit).
@@ -2758,12 +2818,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     if (!entire) withoutWhatIsRead(copy, base, asIs, kept.images);
     const left = unitOf(copy, base, false);
     if ((!left.norm.trim() && !left.images.length) || (!entire && read(left))) continue;
-    if (sectionBlocks.has(i)) {
-      // Entier, il échappe à « déjà lu » : son double exact remis plus haut le rend lu.
-      const key = `${left.norm.trim()}\u0000${left.images.map((variants) => variants[0]).join(' ')}`;
-      if (remittedSections.has(key)) continue;
-      remittedSections.add(key);
-    }
+    if (SECTION_HEADING.test(copy.tagName)) carryAnchors(copy, units[i].el);
     for (const s of left.tracked) kept.sentences.add(s);
     kept.blocks.add(left.norm.trim());
     if (SECTION_HEADING.test(left.el.tagName)) shownHeadings.add(left.norm.trim());
@@ -4124,6 +4179,66 @@ function visibleTextLength(root: Element, stopAt = Infinity): number {
 const PREFERRED_SOURCE = /^(?:https?:)?\/\/(?:www\.)?google\.[a-z.]+\/preferences\/(?:source|favorites)(?:[/?#]|$)/i;
 const LINK_ATTRS = ['href', 'data-a-link', 'data-href', 'data-url', 'data-link'];
 
+/**
+ * Le libellé d'un emplacement publicitaire des Numériques, que l'article
+ * gardait au milieu du texte. Seul un élément dont c'est TOUT le texte sort :
+ * la phrase citée dans un paragraphe, une citation, une légende, un intertitre,
+ * une liste, un tableau ou du code reste. L'étiquette « Publicité » qui ferme
+ * le même emplacement sort avec lui. Sur le résultat, après Readability et la
+ * garde : ôté de la page, il changeait le bloc choisi (campagne 1.12.0-r3).
+ */
+const AD_NOTICE = 'Publicité, votre contenu continue ci-dessous';
+const QUOTES_NOTICE = 'pre, code, h1, h2, h3, h4, h5, h6, figcaption, blockquote, q, li, td, th';
+
+function dropAdNotices(root: Element): boolean {
+  const said = (el: Element) => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  let dropped = false;
+  for (const el of Array.from(root.querySelectorAll('span, div, p')) as Element[]) {
+    if (el.firstElementChild || said(el) !== AD_NOTICE || el.closest(QUOTES_NOTICE)) continue;
+    // L'emplacement entier : le libellé, son étiquette, et rien d'autre.
+    let slot = el;
+    for (let up = el.parentElement; up && up !== root && !up.querySelector('img, picture, video, audio, iframe'); up = up.parentElement) {
+      if (![AD_NOTICE, `${AD_NOTICE} Publicité`, `${AD_NOTICE}Publicité`].includes(said(up))) break;
+      slot = up;
+    }
+    // Un `<span>` au fil d'une phrase appartient à la phrase.
+    if (slot.tagName.toLowerCase() === 'span' && slot.closest('p')) continue;
+    if (Array.from(slot.parentElement?.childNodes ?? []).some((node) => node.nodeType === 3 && (node.textContent || '').trim())) continue;
+    slot.remove();
+    dropped = true;
+  }
+  return dropped;
+}
+
+/** Au-delà de ce texte, un bloc de liens sponsorisés n'est plus un encart. */
+const SPONSORED_BOX_MAX = 1000;
+
+/**
+ * L'encart « Livres blancs » du Monde Informatique : un intertitre et des liens
+ * `a.title.sponsor`, rien d'autre, dans le corps. Il sort avec son intertitre,
+ * sauf s'il fait la moitié de l'article ou plus : ce serait l'article
+ * (campagne 1.12.0-r3).
+ */
+function dropSponsoredBoxes(root: Element): void {
+  const judged = new Set<Element>();
+  for (const link of Array.from(root.querySelectorAll('a.title.sponsor')) as Element[]) {
+    let box = link.parentElement;
+    for (let depth = 0; box && box !== root && depth < 4 && !box.querySelector('h2, h3, h4, h5, h6'); depth++) box = box.parentElement;
+    if (!box || box === root || judged.has(box) || !root.contains(box)) continue;
+    judged.add(box);
+    const length = visibleTextLength(box, SPONSORED_BOX_MAX + 1);
+    if (length > SPONSORED_BOX_MAX) continue;
+    const links = Array.from(box.querySelectorAll('a')) as Element[];
+    if (links.length < 2 || !links.every((one) => ['title', 'sponsor'].every((name) => classTokens(one).includes(name)))) continue;
+    const letters = (one: Element) => (one.textContent || '').replace(/\s+/g, '').length;
+    const said = (els: Element[]) => els.reduce((sum, one) => sum + letters(one), 0);
+    const titles = (Array.from(box.querySelectorAll('h2, h3, h4, h5, h6')) as Element[]).filter((title) => !title.querySelector('a') && !title.closest('a'));
+    if (said(links) + said(titles) < letters(box)) continue;
+    const post = box.closest('article, main, [role="main"]') ?? root;
+    if (length * 2 < visibleTextLength(post, length * 2 + 1)) box.remove();
+  }
+}
+
 function dropPreferredSourceLogos(root: Element): void {
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
     for (let up = img.parentElement, depth = 0; up && up !== root && depth < 4; up = up.parentElement, depth++) {
@@ -4141,6 +4256,7 @@ export function stripBoilerplate(root: Element): void {
   root.removeAttribute(VEIL_ATTR);
   for (const el of Array.from(root.querySelectorAll(`[${VEIL_ATTR}]`)) as Element[]) el.removeAttribute(VEIL_ATTR);
   dropPreferredSourceLogos(root);
+  dropSponsoredBoxes(root);
   const total = visibleTextLength(root);
   // Texte des billets déjà mesurés (B-02), tenu à jour à chaque retrait :
   // un billet se mesure tel qu'il reste, comme quand chaque bloc le relisait.

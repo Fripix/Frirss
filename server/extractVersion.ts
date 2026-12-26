@@ -132,6 +132,7 @@
  *     reste, comme le texte d'un lien dont la version visible est
  *     `aria-hidden` ; les prix écrits deux fois de Frandroid se lisent ;
  *     des intertitres et des notes de bas de page reviennent ; rien ne tombe
- *     plus dans un sommaire replié : les extraits v22 sont refaits.
+ *     plus dans un sommaire replié ; l'encart « Livres blancs » et le libellé
+ *     « Publicité, votre contenu continue ci-dessous » sortent : les extraits v22 sont refaits.
  */
 export const EXTRACT_VERSION = 23;

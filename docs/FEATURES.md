@@ -3946,7 +3946,9 @@ Tailscale ouvrait la source dans un nouvel onglet), sinon `<page>#id`, qui
 ouvre la source à cette ancre ; l'ancre d'un intertitre vers lui-même est
 déroulée, son texte reste sans lien et sa cible (`id`, `name`) reste dans la
 page — le sommaire de Home Assistant garde ses 47 cibles (1.12.0-r2,
-`keepAnchorsInPage`). Toucher ou cliquer un lien `#…` fait défiler le volet
+`keepAnchorsInPage`) ; un intertitre que la garde de non-perte remet porte
+aussi l'ancre visée du bloc qu'il ouvre (`<div id="41-…">` autour de son
+`<h4>` : 37 liens sur 38 d'un article d'OpenAI ouvraient la source, 1.12.0). Toucher ou cliquer un lien `#…` fait défiler le volet
 jusqu'à la cible cherchée dans le corps de l'article seul (pas un élément de
 l'app), sans entrée d'historique : sur Android, la couche de l'article ne se
 ferme plus (le saut de fragment du navigateur émettait un `popstate`) ; sans
@@ -6920,6 +6922,16 @@ serveur de développement en 1.4.4.)*
   toute la largeur du volet, entre deux exemplaires de la photo d'en-tête.
   Un logo `.svg` légitime (une marque dont parle l'article, un schéma de
   go.dev) n'est pas touché, ni une image liée à une autre page de Google.
+  **Encart de liens sponsorisés** (`dropSponsoredBoxes`, 1.12.0) : les
+  « Livres blancs » du Monde Informatique, un intertitre et au moins deux
+  liens `a.title.sponsor` sans autre texte, moins de 1000 caractères et moins
+  de la moitié de l'article. Un lien sponsorisé dans une phrase, un bloc qui
+  mêle d'autres liens ou du texte, un lien `rel="sponsored"` restent.
+  **Libellé d'emplacement publicitaire** (`dropAdNotices`, 1.12.0, sur le
+  résultat) : un bloc dont tout le texte est « Publicité, votre contenu
+  continue ci-dessous » (Les Numériques), avec l'étiquette « Publicité » du même
+  emplacement ; la phrase citée dans un paragraphe, une citation, une légende,
+  un intertitre, une liste ou du code reste.
   **Le code n'est jamais jugé** (REG-219, tests « blocs de code (REG-219) »
   des deux côtés, sur `src/test/codeBlockPageFixture.ts`) : rien n'est retiré
   d'un `<pre>` ni d'un `<code>`, ni eux-mêmes — boutons, `span` et liens
@@ -7394,9 +7406,12 @@ serveur de développement en 1.4.4.)*
      Documentation »), la référence que « Source(s) » reprend, la case de
      l'historique que le résumé reprend ; la liste des enseignes de
      Frandroid en montrait 2 sur 5 (1.12.0). Une section écrite deux fois
-     (copie de mise en page) ne revient qu'une fois ; et pas du tout quand le
+     (copie de mise en page) ne revient qu'une fois, si rien entre les deux
+     exemplaires n'est écrit une seule fois ; et pas du tout quand le
      résultat porte déjà toute la section telle quelle (Readability a gardé
-     l'autre exemplaire, 1.12.0-r2) — un seul bloc qui manque, ou qui ne se
+     l'autre exemplaire, 1.12.0-r2), sauf si la section d'avant revient : dans
+     un comparatif, le « Prix » du second téléphone, égal à celui du premier,
+     n'est pas une copie (1.12.0) — un seul bloc qui manque, ou qui ne se
      lit qu'à l'intérieur d'un autre, et elle revient entière. Ne revient pas : un
      « More posts » du gabarit du corps qui ne titre que des cartes ou des
      liens (ni lui, ni ses cartes), un intertitre d'un autre gabarit, les

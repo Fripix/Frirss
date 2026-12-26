@@ -488,4 +488,185 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(norm(all(html, 'details')[0].textContent)).toContain(sentence(60, 'Perdu'));
     });
   });
+
+  // ── Un sommaire qui vise le bloc d'une partie, pas son intertitre ────
+  // OpenAI (EIM-1) : `<div id="41-a-closer-look">…<h4>2.4.1 A closer look
+  // …</h4></div>`. Readability écarte le bloc, la garde remettait l'intertitre
+  // sans l'ancre : 36 liens sur 37 quittaient l'article pour la page du site.
+  describe(`${prefix}un lien interne vers une partie dont le bloc portait l’ancre reste dans l’article (OpenAI)`, () => {
+    const part = (id: string, title: string, from: number, attrs = '') =>
+      `<div class="page-header" id="${id}"><div class="col"><div class="wrap"><h2${attrs}><span>${title}</span></h2></div></div></div><div class="col">${paragraphs(from, 2)}</div>`;
+    const page = (inner: string) => doc(`<article><h1>${TITLE}</h1><div class="post-content">${inner}</div></article>`);
+    const see = (id: string, text = 'cette partie') => `<p>${sentence(90, 'Renvoi')} Voir <a href="#${id}">${text}</a> plus loin.</p>`;
+    const link = (html: string, text = 'cette partie') => all(html, 'a').find((a) => norm(a.textContent) === text)?.getAttribute('href');
+    /** L'intertitre où mène l'ancre (elle peut être un repère vide posé dedans), ou le bloc visé. */
+    const target = (html: string, id: string) => {
+      const el = all(html, `[id="${id}"]`)[0];
+      return norm((el?.closest('h1, h2, h3, h4, h5, h6') ?? el)?.textContent);
+    };
+
+    it('le lien mène à l’intertitre de la partie, dans l’article', () => {
+      const html = extract(page(`${see('41-premiere')}${part('41-premiere', 'Une première partie', 1)}${part('42-seconde', 'Une seconde partie', 3)}`));
+      expect(link(html)).toBe('#41-premiere');
+      expect(target(html, '41-premiere')).toContain('Une première partie');
+      expect(headings(html)).toEqual(['Une première partie', 'Une seconde partie']);
+    });
+
+    it('un intertitre qui a déjà son ancre la garde, et le lien y mène', () => {
+      const html = extract(page(`${see('partie-1')}${part('partie-1', 'Une première partie', 1, ' id="titre-1"')}${part('p2', 'Une seconde partie', 3)}`));
+      const href = link(html)!;
+      expect(href.startsWith('#')).toBe(true);
+      expect(target(html, href.slice(1))).toContain('Une première partie');
+    });
+
+    it('un bloc visé dans un bloc visé, et une partie qui s’ouvre sur une image, mènent à leur intertitre', () => {
+      const nested = `<div class="page-header" id="dehors"><div class="page-header" id="dedans"><h2>Une première partie</h2></div></div>${paragraphs(1, 2)}`;
+      const html = extract(page(`${see('dehors')}${see('dedans', 'ce bloc')}${nested}${paragraphs(3, 3)}`));
+      for (const href of [link(html), link(html, 'ce bloc')]) {
+        expect(href?.startsWith('#')).toBe(true);
+        expect(target(html, href!.slice(1))).toContain('Une première partie');
+      }
+      const image = `<div class="page-header" id="image"><img src="https://example.com/a.jpg" width="800" height="500"><h2>Une première partie</h2></div>${paragraphs(1, 2)}`;
+      expect(link(extract(page(`${see('image')}${image}${paragraphs(3, 3)}`)))).toBe('#image');
+    });
+
+    // Formes qui pourraient casser : ne jamais mener au mauvais endroit.
+    it('deux parties au même intertitre gardent chacune la leur ; un bloc qui ne s’ouvre pas sur son intertitre, ou absent, ne trompe pas', () => {
+      const twice = extract(page(`${see('v2')}${part('v1', 'Verdict', 1)}${part('v2', 'Verdict', 3)}`));
+      expect(headings(twice)).toEqual(['Verdict', 'Verdict']);
+      expect(link(twice)).toBe('#v2');
+      expect(all(twice, 'h2').map((h) => h.getAttribute('id'))).toEqual([null, 'v2']);
+      const text = `<div class="page-header" id="bloc"><div><p>${sentence(70, 'Avant')}</p></div><h2>Une première partie</h2></div>${paragraphs(1, 2)}`;
+      const html = extract(page(`${see('bloc')}${text}${paragraphs(3, 3)}`));
+      expect(['#bloc', `${URL_}#bloc`]).toContain(link(html));
+      if (link(html) === '#bloc') expect(target(html, 'bloc')).toContain(sentence(70, 'Avant'));
+      expect(link(extract(page(`${see('absente')}${paragraphs(1, 6)}`)))).toBe(`${URL_}#absente`);
+    });
+
+    it('un intertitre qui porte l’ancre de sa partie, et un lien vers une autre page, ne changent pas', () => {
+      const own = extract(page(`${see('ici')}<h2 id="ici">Une première partie</h2>${paragraphs(1, 6)}`));
+      expect(link(own)).toBe('#ici');
+      expect(target(own, 'ici')).toBe('Une première partie');
+      const away = extract(page(`<p>${sentence(90, 'Renvoi')} Voir <a href="https://example.com/autre#p1">cette partie</a>.</p>${part('p1', 'Une première partie', 1)}${paragraphs(5, 3)}`));
+      expect(link(away)).toBe('https://example.com/autre#p1');
+    });
+
+    it('des milliers de parties visées ne coûtent pas le carré', () => {
+      const html = (n: number) => page(`<ul>${Array.from({ length: n }, (_, i) => `<li><a href="#p${i}">Partie ${i}</a></li>`).join('')}</ul>${Array.from({ length: n }, (_, i) => `<div class="page-header" id="p${i}"><div><h2>Partie numéro ${i}</h2></div></div>${paragraph(i)}`).join('')}`);
+      const work = (n: number) => { const source = html(n); return domWork(() => { extractArticle(URL_, source); }); };
+      expect(work(400)).toBeLessThan(work(200) * 3);
+    }, 60000);
+  });
+
+  // ── « Publicité, votre contenu continue ci-dessous » (Les Numériques) ─
+  // Le libellé d'un emplacement publicitaire vide, au milieu du texte. Seul un
+  // bloc dont c'est TOUT le texte sort, avec l'étiquette « Publicité » qui
+  // ferme le même emplacement.
+  describe(`${prefix}le libellé « Publicité, votre contenu continue ci-dessous » sort, rien d’autre (Les Numériques)`, () => {
+    const notice = 'Publicité, votre contenu continue ci-dessous';
+    const slot = (text = notice) => `<div data-ad="300_atf" class="ln__a-dp"> <span class="ln__a-dc__lbl">${text}</span> <div class="ln__a-dc__cntnt" id="300_atf"></div></div>`;
+    const inBody = (inner: string) => textOf(extract(post(`${paragraphs(1, 3)}${inner}${paragraphs(4, 3)}`)));
+
+    it('le libellé ne s’affiche plus, le texte autour reste', () => {
+      for (const inner of [slot(), slot(` ${notice.replace(' ci', '&nbsp;ci')}\n`), `<p class="ad-label">${notice}</p>`]) {
+        const text = inBody(inner);
+        expect(text, inner).not.toContain('votre contenu continue');
+        for (let n = 1; n <= 6; n++) expect(text).toContain(sentence(n, 'Paragraphe'));
+      }
+    });
+
+    it('l’étiquette « Publicité » du même emplacement sort avec lui, un « Publicité » d’ailleurs reste', () => {
+      const closed = `<div data-ad="300_atf"><span class="ln__a-dc__lbl">${notice}</span> <div id="300_atf"></div> <span class="ln__a-dc__lbl" id="ad-label">Publicité</span></div>`;
+      expect(inBody(closed)).not.toContain('Publicité');
+      const text = inBody(`${closed}<h2>Publicité</h2><p>${sentence(25, 'Marché')}</p>`);
+      expect(occurrences(text, 'Publicité')).toBe(1);
+    });
+
+    // Formes qui pourraient casser : la phrase citée, ou collée à un texte de l'article.
+    it('la phrase citée dans un paragraphe, une citation, une légende, un intertitre, du code ou une liste reste', () => {
+      for (const inner of [
+        `<p>${sentence(20, 'Essai')} Le site affiche « ${notice} » entre deux paragraphes.</p>`,
+        `<p>Le site affiche <span>${notice}</span> entre deux paragraphes, et c’est tout ce qu’on y voit.</p>`,
+        `<blockquote><p>${notice}</p></blockquote>`,
+        `<figure><img src="https://example.com/a.jpg" width="800" height="500"><figcaption>${notice}</figcaption></figure>`,
+        `<h2>${notice}</h2>`,
+        `<pre><code>&lt;b&gt;<span>${notice}</span>&lt;/b&gt;</code></pre>`,
+        `<ul><li><span>${notice}</span></li><li>${sentence(21, 'Entrée')}</li></ul>`,
+      ]) expect(inBody(inner), inner).toContain(notice);
+    });
+
+    it('un bloc qui dit autre chose, même proche, reste', () => {
+      for (const other of ['La publicité, votre contenu continue ci-dessous, vue par les lecteurs', 'Votre contenu continue ci-dessous']) expect(inBody(`<p>${other}</p>`)).toContain(other);
+    });
+  });
+
+  // ── L'encart « Livres blancs » du Monde Informatique ─────────────────
+  // `div.bloc-container` > `h3` et une liste de liens `a.title.sponsor`, dans
+  // le corps : Readability le gardait au milieu de l'article.
+  describe(`${prefix}un encart fait seulement de liens sponsorisés sort de l’article (Le Monde Informatique)`, () => {
+    const link = (n: number, cls = 'title sponsor') => `<a class="${cls}" href="https://example.com/livre-blanc/${n}">Livre blanc inventé numéro ${n}, pour les entreprises</a>`;
+    const box = (cls?: string) => `<div class="bloc-border-top">\n\t<div class="border"></div>\n\t<div class="bloc-container">\n\t\t<h3>Livres blancs</h3>\n\t\t<ul>${[1, 2, 3].map((n) => `\n\t\t\t<li>${link(n, cls)}</li>`).join('')}\n\t\t</ul>\n\t</div>\n</div>`;
+    const inBody = (inner: string) => textOf(extract(post(`${paragraphs(1, 3)}${inner}${paragraphs(4, 3)}`)));
+
+    it('l’encart et son intertitre sortent, le texte autour reste', () => {
+      const text = inBody(box());
+      expect(text).not.toContain('Livre blanc inventé');
+      expect(text).not.toContain('Livres blancs');
+      for (let n = 1; n <= 6; n++) expect(text).toContain(sentence(n, 'Paragraphe'));
+    });
+
+    // Formes qui pourraient casser : un lien sponsorisé dans l'article, une liste qui est l'article.
+    it('un lien sponsorisé dans une phrase, un bloc qui mêle d’autres liens ou du texte, des liens `rel="sponsored"` restent', () => {
+      expect(inBody(`<p>${sentence(20, 'Essai')} Voir ${link(7)}.</p>`)).toContain('Livre blanc inventé numéro 7');
+      expect(inBody(`<div class="box"><h3>À lire</h3><ul><li>${link(1)}</li><li>${link(2, 'title')}</li></ul><p>${sentence(22, 'Mêlé')}</p></div>`)).toContain('Livre blanc inventé numéro 2');
+      expect(inBody(`<div class="box"><h3>Nos choix</h3><p>${sentence(23, 'Avis')}</p><ul><li>${link(1)}</li><li>${link(2)}</li></ul></div>`)).toContain(sentence(23, 'Avis'));
+      const offers = `<ul>${[1, 2].map((n) => `<li><a rel="sponsored" href="https://shop.example/${n}">Offre ${n}</a> : ${sentence(30 + n, 'Offre')}</li>`).join('')}</ul>`;
+      expect(inBody(offers)).toContain(sentence(31, 'Offre'));
+    });
+
+    it('un article qui est cette liste de liens la garde', () => {
+      const items = Array.from({ length: 12 }, (_, n) => `<li>${link(n)}</li>`).join('');
+      const page = doc(`<article><h1>${TITLE}</h1><div class="post-content"><p>${sentence(1, 'Paragraphe')}</p><h3>Les livres blancs du mois</h3><ul>${items}</ul></div></article>`);
+      expect(textOf(extract(page))).toContain('Livre blanc inventé numéro 11');
+    });
+  });
+
+  // ── Deux sections égales par hasard ──────────────────────────────────
+  // Un comparatif : « Téléphone A », « Prix : 49 euros », « Téléphone B »,
+  // « Prix : 49 euros ». La seconde section « Prix », égale à la première,
+  // passait pour une copie de mise en page : le téléphone B perdait son prix.
+  describe(`${prefix}garde de non-perte — une section égale à une autre par hasard revient quand celle d’avant ne l’est pas`, () => {
+    const sec = (title: string, inner: string) => `<h2 class="s">${title}</h2>${inner}`;
+    const intro = sec('Présentation', paragraphs(1, 3));
+    const phone = (name: string, price = '49') => `<div class="fiche ${name}">${sec(`Téléphone ${name}`, `<p>${sentence(60, `Modèle ${name}`)}</p>`)}${sec('Prix', `<p><b>${price}</b> euros</p>`)}</div>`;
+    const plain = (html: string) => html.replace(/ class="[^"]*"/g, '');
+
+    it('le prix du second téléphone revient, égal à celui du premier', () => {
+      const html = guard(`${intro}${phone('A')}${phone('B')}`, plain(`${intro}${phone('A')}`));
+      expect(headings(html)).toEqual(['Présentation', 'Téléphone A', 'Prix', 'Téléphone B', 'Prix']);
+      expect(occurrences(textOf(html), '49 euros')).toBe(2);
+    });
+
+    it('trois téléphones au même prix, dont deux perdus : chacun garde le sien', () => {
+      const html = guard(`${intro}${phone('A')}${phone('B')}${phone('C')}`, plain(`${intro}${phone('A')}`));
+      expect(headings(html).filter((h) => h === 'Prix')).toHaveLength(3);
+      expect(occurrences(textOf(html), '49 euros')).toBe(3);
+    });
+
+    // Formes qui pourraient casser : les vraies copies de mise en page restent uniques.
+    it('deux sections de suite, copiées entières pour le bureau, ne reviennent pas une seconde fois', () => {
+      const pair = `${sec('Fiche', `<p>${sentence(70, 'Fiche')}</p>`)}${sec('Prix', '<p><b>49</b> euros</p>')}`;
+      const kept = guard(`${intro}<div class="m">${pair}</div><div class="d">${pair}</div>`, plain(`${intro}${pair}`));
+      expect(headings(kept)).toEqual(['Présentation', 'Fiche', 'Prix']);
+      const lost = guard(`${intro}<div class="m">${pair}</div><div class="d">${pair}</div>`, plain(intro));
+      expect(headings(lost)).toEqual(['Présentation', 'Fiche', 'Prix']);
+    });
+
+    it('un prix différent revient, et une page sans rien de perdu ne change pas', () => {
+      const other = guard(`${intro}${phone('A')}${phone('B', '59')}`, plain(`${intro}${phone('A')}`));
+      expect(textOf(other)).toContain('59 euros');
+      const whole = plain(`${intro}${phone('A')}${phone('B')}`);
+      expect(headings(guard(`${intro}${phone('A')}${phone('B')}`, whole))).toEqual(['Présentation', 'Téléphone A', 'Prix', 'Téléphone B', 'Prix']);
+    });
+  });
 }
