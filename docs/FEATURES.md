@@ -10207,6 +10207,12 @@ réglage clair/sombre du système.
   Deux déclencheurs : l'événement `change` de `matchMedia`, et le retour au
   premier plan (`visibilitychange`) — le système bascule souvent pendant que
   l'onglet est masqué, ce qui est le cas courant d'une PWA laissée ouverte.
+    Le thème **actif** passe aussi par ces migrations, au démarrage et à
+    l'arrivée du serveur. S'il porte le nom d'un thème livré, une couleur
+    égale à celle de ce thème est laissée telle quelle : le violet « À lire
+    plus tard » de Night (`#a78bfa`) est aussi un ancien défaut, et il
+    s'assombrissait en `#8b5cf6` à chaque ouverture
+    (`themeStore.shippedReload.test.ts`, tous les thèmes livrés).
   Un thème visé qui n'existe plus ne déclenche rien : mieux vaut laisser le
   thème courant que basculer vers ce que personne n'a choisi.
 - **Les surfaces de lecture sont NEUTRES.** Décision prise à l'essai, après

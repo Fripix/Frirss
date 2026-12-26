@@ -99,11 +99,18 @@ const COLOR_DEFAULT_MIGRATIONS: Record<string, [string[], string]> = {
   'ai-border': [['#bfe9d8'], '#a9e0cb'],
 };
 
-function migrateColors(colors: Record<string, string>): Record<string, string> {
+/**
+ * `name` : la couleur actuelle du thème livré de ce nom n'est pas un ancien
+ * défaut, même si elle en a la valeur. Le violet « À lire plus tard » de
+ * « Night » est l'ancien violet du thème par défaut : il s'assombrissait à
+ * chaque ouverture.
+ */
+function migrateColors(colors: Record<string, string>, name?: string): Record<string, string> {
+  const own = SHIPPED_THEMES.find((t) => t.name === name)?.colors;
   const out = { ...colors };
   for (const key in COLOR_DEFAULT_MIGRATIONS) {
     const [oldValues, newVal] = COLOR_DEFAULT_MIGRATIONS[key];
-    if (oldValues.includes(out[key])) out[key] = newVal;
+    if (oldValues.includes(out[key]) && out[key] !== own?.[key]) out[key] = newVal;
   }
   return out;
 }
@@ -533,7 +540,7 @@ function loadTheme(): Theme {
       return {
         ...defaultTheme,
         ...parsed,
-        colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(parsed.colors, parsed.name) }),
+        colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(parsed.colors, parsed.name) }, parsed.name),
         fontSizes: { ...defaultTheme.fontSizes, ...parsed.fontSizes },
       };
     }
@@ -1208,7 +1215,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
         const merged: Theme = {
           ...defaultTheme,
           ...pt,
-          colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(pt.colors, pt.name) }),
+          colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(pt.colors, pt.name) }, pt.name),
           fontSizes: { ...defaultTheme.fontSizes, ...pt.fontSizes },
         };
         writeLocal('frirss_theme', JSON.stringify(merged));
