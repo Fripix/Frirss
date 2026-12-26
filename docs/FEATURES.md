@@ -2408,7 +2408,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     `feedStore.serverRefused`, et l'état vide dit `emptyState.serverRefused`
     avec où changer le mot de passe (Préférences › Serveurs). Une liste hors
     ligne affichée à la place n'empêche pas de le dire : un message, une
-    fois. Retombé au premier chargement réussi.
+    fois. Retombé au premier chargement réussi. Le 401 d'un portail d'accès
+    placé devant FriRSS n'en est pas un (1.12.0, voir « De qui vient un
+    refus ») : c'est un échec ordinaire.
     Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`,
     `ArticleList.serverRefused.test.tsx`.
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
@@ -8933,6 +8935,22 @@ images consultés restent lisibles sans réseau.
     dans le navigateur concerné : la page de connexion du portail apparaît, la
     version corrigée s'installe et prend le relais aux expirations suivantes.
     Une fenêtre privée permet de lire, mais ne répare pas le profil habituel.
+  - **De qui vient un refus** (1.12.0, `src/lib/upstreamMark.ts`,
+    `server/routes/proxy.ts`). `/api/proxy` relaie le statut de FreshRSS tel
+    quel, et le portail répond 401 à la même adresse : au second refus, l'app
+    disait « Article introuvable » et conseillait de changer le mot de passe
+    d'API, qui était bon. Le serveur marque donc chaque réponse de `/api/proxy`
+    avec `X-FriRSS-Upstream` : `1`, réponse de FreshRSS (celle du serveur
+    enregistré, pas d'un site tiers relayé) ; `0`, FriRSS lui-même (session,
+    cible refusée, panne, copie du cache). Seul un 401 marqué `1` vaut un refus
+    du mot de passe d'API, pour la liste, le tirage au hasard et le rejeu de la
+    file. Un 401 du portail est un échec ordinaire : la file reste entière, sans
+    tentative consommée, et un lien d'article dit qu'il n'a pas pu être ouvert.
+    **Serveur plus ancien, ou proxy inverse qui retire l'en-tête : comme
+    avant.** L'app ne se fie à l'absence de marque que si ce serveur en a déjà
+    envoyé une (`frirss_upstreamMark` dans `localStorage`, oubliée à la
+    première réponse réussie sans marque). Tests : `proxyUpstreamMark.test.ts`,
+    `upstreamMark.test.ts`, `feedStore.portalRefusal.test.ts`.
 - **Le bandeau dit quand FreshRSS refuse la file** (`OfflineBanner`,
   `connection.refusedByServer`, état `replayRefusedByServer` du
   `feedStore`) : « FreshRSS refuse l'authentification pour les actions en
@@ -9472,7 +9490,9 @@ mises en file et rejouées au retour.
   Traité comme un refus (premier tour de la relecture), ce 401 jetait TOUTE la
   file en un rejeu — chaque action recevait le même : 50 gestes hors ligne,
   50 abandons, et rien à renvoyer une fois le mot de passe corrigé. Gardé sans
-  rien dire (avant), il bloquait la file pour toujours sans explication.
+  rien dire (avant), il bloquait la file pour toujours sans explication. Le 401
+  d'un portail d'accès arrête aussi le rejeu et garde tout, mais n'accuse pas
+  FreshRSS (1.12.0, voir « De qui vient un refus »).
 - **Le retour de la portée relance le rejeu** (abonnement à `authStore` en fin
   de `feedStore.ts`) : connexion, retour SSO, changement de serveur. Un rejeu
   encore en cours pour l'ancienne portée est attendu (il s'arrête seul), puis

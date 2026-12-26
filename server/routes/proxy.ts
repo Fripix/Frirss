@@ -178,6 +178,13 @@ export function proxyRateLimit(env: NodeJS.ProcessEnv = process.env): number {
 // toute route, donc avant l'authentification (un JSON malformé sans jeton
 // répond 400, pas 401) — et un POST JSON relayé ici arrive vide à la cible ;
 // greader n'envoie que des formulaires.
+//
+// De qui vient la réponse (`src/lib/upstreamMark.ts`) : `0`, FriRSS lui-même,
+// jusqu'à ce que la route relaie celle de FreshRSS (`1`). Posé avant
+// l'authentification, pour que ses 401 portent la marque aussi : un 401 sans
+// elle vient d'un portail placé devant FriRSS.
+const UPSTREAM_MARK = 'X-FriRSS-Upstream';
+router.use((_req, res, next) => { res.set(UPSTREAM_MARK, '0'); next(); });
 router.use(requireAuth);
 
 // Ensuite seulement la cadence : la clé est l'identifiant de l'utilisateur, pas
@@ -931,6 +938,7 @@ router.all('/', async (req, res) => {
       });
   } catch (err) {
     if (err instanceof WriteTokenRefusedError) {
+      res.set(UPSTREAM_MARK, '1'); // son statut est celui de FreshRSS
       return res.status(err.status).json({ error: 'FreshRSS refused the write token request' });
     }
     return finishError(res, err, rawTarget);
@@ -991,6 +999,7 @@ router.all('/', async (req, res) => {
     // Le client n'a besoin que de l'échec : le corps d'une page d'erreur
     // (parfois la même vidéo) n'est pas relayé, il serait gardé en mémoire.
     upstream.body?.cancel().catch(() => {});
+    if (ownServerTarget) res.set(UPSTREAM_MARK, '1');
     return res.status(upstream.status).end();
   }
   if (image) {
@@ -1014,6 +1023,7 @@ router.all('/', async (req, res) => {
       return finishError(res, err, rawTarget);
     }
     claim.done(Buffer.byteLength(text));
+    res.set(UPSTREAM_MARK, '1'); // `cacheable` : c'est le serveur enregistré
     res.status(upstream.status).send(text);
     if (key) {
       // Une page devenue trop grosse retire l'ancienne : elle restait servie
@@ -1028,6 +1038,7 @@ router.all('/', async (req, res) => {
   }
 
   // Non-cacheable → stream through (faster first byte, no buffering).
+  if (ownServerTarget) res.set(UPSTREAM_MARK, '1');
   res.status(upstream.status);
   if (!upstream.body) { res.end(); return; }
   const stream = Readable.fromWeb(upstream.body as Parameters<typeof Readable.fromWeb>[0]);

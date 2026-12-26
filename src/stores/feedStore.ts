@@ -43,6 +43,7 @@ import { labelUnreadFromServer, afterLabelMembershipChange } from '../lib/labelU
 import { useAuthStore } from './authStore';
 import { jwtUserId } from '../lib/jwtUserId';
 import { isBackendAuthFailure } from '../lib/loginErrors';
+import { isFreshrssRefusal, isOuterRefusal } from '../lib/upstreamMark';
 import { useUiStore, isUnreadOnly } from './uiStore';
 import { effectiveOrder, effectiveListOrder, type ListOrder } from '../lib/effectiveOrder';
 import { effectiveAutoExtract } from '../lib/effectiveAutoExtract';
@@ -1967,7 +1968,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     } catch (err) {
       // Un refus du serveur (hors réseau et 5xx) veut dire : cet article n'existe pas pour nous.
       if (snap().some((v, i) => v !== before[i])) return 'abandoned';
-      return isNetworkFailure(err) ? 'failed' : 'notFound';
+      // Un portail devant FriRSS a répondu à sa place : FreshRSS n'a rien dit de l'article.
+      return isNetworkFailure(err) || isOuterRefusal(err) ? 'failed' : 'notFound';
     }
     if (snap().some((v, i) => v !== before[i])) return 'abandoned';
     // Seul l'article demandé s'ouvre : une autre réponse du serveur ne compte pas.
@@ -2665,9 +2667,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       });
     } catch (err) {
       if (!sameView()) return;
-      // FreshRSS a refusé (401 de lui, pas de notre middleware) : le mot de
+      // FreshRSS a refusé (401 de lui, ni de FriRSS ni d'un portail) : le mot de
       // passe d'API a sans doute changé (campagne 1.11.2, m3).
-      const refused = (err as { response?: { status?: number } })?.response?.status === 401 && !isBackendAuthFailure(err);
+      const refused = isFreshrssRefusal(err);
       // Offline fallback: serve the persisted list so reading still works.
       const served = await offlineList(viewAddress(selectedFeed, filter));
       if (!sameView()) return;
@@ -4849,7 +4851,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // de tentative, et le bandeau le dit (`replayRefusedByServer`).
         if ((err as { response?: { status?: number } })?.response?.status === 401) {
           stopped = true;
-          refused = true;
+          // Le 401 d'un portail placé devant FriRSS arrête aussi, sans accuser FreshRSS.
+          refused = isFreshrssRefusal(err);
           remaining.push(action);
           continue;
         }
@@ -5309,7 +5312,7 @@ async function drawRandomList(): Promise<void> {
       return;
     }
     // Le refus se dit d'après CETTE réponse : un 500 n'est pas un mot de passe refusé.
-    const refused = status === 401 && !isBackendAuthFailure(err);
+    const refused = isFreshrssRefusal(err);
     useFeedStore.setState({ loading: false, revalidating: false, listFailed: true, serverRefused: refused });
   }
 }

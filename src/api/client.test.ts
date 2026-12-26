@@ -15,6 +15,7 @@ vi.mock('../stores/authStore', () => ({
 
 import { BACKEND_AUTH_MARKERS } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
+import { isFreshrssRefusal, __resetUpstreamMarkForTests } from '../lib/upstreamMark';
 import client from './client';
 
 /**
@@ -113,5 +114,29 @@ describe('client — un 401 ne ferme que la session à laquelle il répond', () 
     backendToken = 'B';
     await reject(sentWith('A', 'Invalid token'));
     expect(logout).not.toHaveBeenCalled();
+  });
+});
+
+// La marque de `/api/proxy` se retient au passage de chaque réponse ; une
+// requête partie hors du proxy (sans serveur) ne dit rien de lui.
+describe('client — retient si le serveur marque ses réponses', () => {
+  const fulfilled = (client.interceptors.response as unknown as {
+    handlers: { fulfilled: (r: unknown) => unknown }[];
+  }).handlers[0].fulfilled;
+  const portal = { response: { status: 401, headers: {}, data: '' } };
+
+  it('réponse réussie, puis échec, puis réponse d’ailleurs', async () => {
+    __resetUpstreamMarkForTests();
+    expect(isFreshrssRefusal(portal)).toBe(true);
+    const marked = { status: 200, headers: { 'x-frirss-upstream': '1' }, config: { url: '/api/proxy' } };
+    expect(fulfilled(marked)).toBe(marked);
+    expect(isFreshrssRefusal(portal)).toBe(false);
+    fulfilled({ status: 200, headers: {}, config: { url: '/ailleurs' } });
+    expect(isFreshrssRefusal(portal)).toBe(false);
+    fulfilled({ status: 200, headers: {}, config: { url: '/api/proxy' } });
+    expect(isFreshrssRefusal(portal)).toBe(true);
+    await reject({ config: { url: '/api/proxy' }, response: { status: 502, headers: { 'x-frirss-upstream': '0' }, data: '' } });
+    expect(isFreshrssRefusal(portal)).toBe(false);
+    __resetUpstreamMarkForTests();
   });
 });

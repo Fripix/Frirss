@@ -2,6 +2,7 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
+import { noteProxyAnswer } from '../lib/upstreamMark';
 import { XHR_HEADERS } from '../lib/outerAuth';
 import { outerAuthGuard } from './outerAuthGuard';
 
@@ -55,8 +56,12 @@ client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // rejeté normalement, sans toucher à la session. Et un 401 reçu pour un jeton
 // remplacé depuis ne ferme pas la session suivante (`endsCurrentSession`).
 client.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config?.url === '/api/proxy') noteProxyAnswer(response);
+    return response;
+  },
   (error) => {
+    if (error?.config?.url === '/api/proxy') noteProxyAnswer(error.response);
     const auth = useAuthStore.getState();
     if (endsCurrentSession(error, auth.backendToken)) {
       auth.logout('session_ended');
