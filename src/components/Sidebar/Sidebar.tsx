@@ -45,6 +45,16 @@ type DragItem =
 const specialUnreadTurnedOn = createTurnOnDetector(useUiStore.getState().showSpecialUnread);
 const specialTotalsTurnedOn = createTurnOnDetector(useUiStore.getState().showSpecialTotals);
 
+/**
+ * Choisir une vue ferme le tiroir, même celle déjà affichée : `App` ne le
+ * ferme que si la vue change. Sur ordinateur, la barre latérale n'est pas un
+ * tiroir : elle reste.
+ */
+function closeDrawer(): void {
+  const { sidebarIsPreference, setSidebarVisible } = useUiStore.getState();
+  if (!sidebarIsPreference) setSidebarVisible(false);
+}
+
 export default function Sidebar() {
   const { t } = useTranslation();
   // Les chevrons de catégorie se nomment « Replier » + le nom de leur
@@ -606,7 +616,7 @@ export default function Sidebar() {
           label={t('sidebar.allFeeds')}
           active={homeEntryActive('all', { hasFeed: !!selectedFeed, filter, scope: unreadOnlyScope, homeEntry })}
           count={totalUnread}
-          onClick={() => selectHomeAll()}
+          onClick={() => { selectHomeAll(); closeDrawer(); }}
         />
         <FilterItem
           icon={
@@ -618,7 +628,7 @@ export default function Sidebar() {
           label={t('sidebar.unread')}
           active={homeEntryActive('unread', { hasFeed: !!selectedFeed, filter, scope: unreadOnlyScope, homeEntry })}
           count={totalUnread}
-          onClick={() => selectView(null, 'unread')}
+          onClick={() => { selectView(null, 'unread'); closeDrawer(); }}
         />
         <FilterItem
           icon={
@@ -631,7 +641,7 @@ export default function Sidebar() {
           count={starredRow.count}
           badge={starredRow.badge}
           badgeColor="var(--sidebar-star)"
-          onClick={() => selectView(null, 'starred')}
+          onClick={() => { selectView(null, 'starred'); closeDrawer(); }}
           onArticleDrop={(article) => {
             if (!article.starred) toggleStar(article);
           }}
@@ -652,7 +662,7 @@ export default function Sidebar() {
           count={readLaterRow.count}
           badge={readLaterRow.badge}
           badgeColor="var(--sidebar-readlater)"
-          onClick={() => selectView(null, 'readlater')}
+          onClick={() => { selectView(null, 'readlater'); closeDrawer(); }}
           onArticleDrop={(article) => {
             if (!article.labels?.includes(READ_LATER_LABEL)) toggleReadLater(article);
           }}
@@ -670,9 +680,9 @@ export default function Sidebar() {
             <LabelSection
               labels={labels}
               selectedFeed={selectedFeed}
-              selectLabel={(label) => selectView(label)}
+              selectLabel={(label) => { selectView(label); closeDrawer(); }}
               allSelected={selectedFeed?.id === ALL_LABELS_STREAM}
-              onViewAll={() => selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription)}
+              onViewAll={() => { selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription); closeDrawer(); }}
               onArticleDrop={(article, labelId) => {
                 if (!article.labels?.includes(labelId)) {
                   toggleArticleLabel(article, labelId);
@@ -742,7 +752,7 @@ export default function Sidebar() {
                 <button
                   id={nameId}
                   data-view-id={cat.id}
-                  onClick={organizeMode ? undefined : () => selectCategory({ id: cat.id, label: cat.label })}
+                  onClick={organizeMode ? undefined : () => { selectCategory({ id: cat.id, label: cat.label }); closeDrawer(); }}
                   dir="auto"
                   className="truncate flex-1 text-left uppercase tracking-widest"
                 >
@@ -761,7 +771,7 @@ export default function Sidebar() {
                     unreadCount={unreadCounts[feed.id] || 0}
                     showFavicons={showFavicons}
                     organizeMode={organizeMode}
-                    onSelect={() => selectView(feed)}
+                    onSelect={() => { selectView(feed); closeDrawer(); }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setContextMenu({ feed, x: e.clientX, y: e.clientY });
@@ -1481,7 +1491,7 @@ export function SavedCategoryList({ prefix, adding: forcedAdding, onAddingDone }
               }
               label={cat.name}
               active={selectedFeed?.id === cat.id}
-              onClick={() => selectView({ id: cat.id, title: cat.name } as Subscription)}
+              onClick={() => { selectView({ id: cat.id, title: cat.name } as Subscription); closeDrawer(); }}
               // Dropping an article files it here — FilterItem already handles it.
               onArticleDrop={(article) => { toggleArticleLabel(article, cat.id); }}
             />

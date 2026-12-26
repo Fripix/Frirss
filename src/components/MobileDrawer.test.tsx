@@ -125,3 +125,65 @@ describe('MobileDrawer — fermer d’un coup de doigt', () => {
     expect(drawer.style.transition).toContain('transform 0.28s var(--ease-drawer)');
   });
 });
+
+/*
+ * Fermé, le tiroir est poussé contre le bord gauche de l'écran : son ombre,
+ * elle, débordait sur la liste, une bande grise d'une cinquantaine de pixels.
+ */
+describe('MobileDrawer — ombre', () => {
+  const drawerOf = () => screen.getByText('Flux').parentElement as HTMLElement;
+  const hasShadow = () => drawerOf().classList.contains('shadow-2xl');
+  const ui = (open: boolean, width?: number) => <MobileDrawer open={open} onClose={() => {}} width={width}><button>Flux</button></MobileDrawer>;
+  /** Le délai après lequel l'ombre suit son nouvel état. */
+  const shadowDelay = () => /box-shadow 0s linear ([\d.]+)s/.exec(drawerOf().style.transition)?.[1];
+  afterEach(() => vi.restoreAllMocks());
+
+  it('fermé, il n’en a pas', () => {
+    render(ui(false));
+    expect(hasShadow()).toBe(false);
+  });
+
+  it('ouvert, il l’a tout de suite, sur téléphone comme sur tablette', () => {
+    const { rerender } = render(ui(true));
+    expect(hasShadow()).toBe(true);
+    expect(shadowDelay()).toBe('0');
+    rerender(ui(true, 300));
+    expect(hasShadow()).toBe(true);
+  });
+
+  it('en se fermant, il la garde le temps de glisser hors de l’écran', () => {
+    const { rerender } = render(ui(true));
+    rerender(ui(false));
+    expect(shadowDelay()).toBe('0.28');
+    expect(drawerOf().style.transition).toContain('transform 0.28s');
+  });
+
+  it('rouvert pendant qu’il se ferme : l’ombre reste, sans attendre', () => {
+    const { rerender } = render(ui(true));
+    rerender(ui(false));
+    rerender(ui(true));
+    expect(hasShadow()).toBe(true);
+    expect(shadowDelay()).toBe('0');
+  });
+
+  it('tiré au doigt, il la garde', () => {
+    render(ui(true));
+    const at = (x: number) => ({ touches: [{ clientX: x, clientY: 100 }] });
+    fireEvent.touchStart(drawerOf(), at(250));
+    for (const x of [240, 220, 200]) fireEvent.touchMove(drawerOf(), at(x));
+    expect(drawerOf().style.transform).toBe('translateX(-40px)');
+    expect(hasShadow()).toBe(true);
+  });
+
+  it('mouvement réduit : pas d’animation, donc pas d’ombre qui traîne', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { rerender } = render(ui(true));
+      rerender(ui(false));
+      expect(hasShadow()).toBe(false);
+      expect(drawerOf().style.transition).toBe('none');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

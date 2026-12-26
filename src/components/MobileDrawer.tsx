@@ -138,6 +138,9 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
   const transition = dragging || reduced
     ? 'none'
     : 'transform 0.28s var(--ease-drawer), opacity 0.28s ease';
+  // L'ombre part une fois le tiroir hors de l'écran : fermé, elle débordait
+  // sur la liste.
+  const drawerTransition = transition === 'none' ? transition : `${transition}, box-shadow 0s linear ${open ? '0s' : '0.28s'}`;
 
   return (
     <>
@@ -156,13 +159,13 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
           son contenu (en-tête, boutons du bas) était hors de toute région. */}
       <aside
         ref={drawerRef}
-        className="fixed top-0 left-0 h-full z-50 shadow-2xl overflow-hidden"
+        className={`fixed top-0 left-0 h-full z-50 overflow-hidden${open ? ' shadow-2xl' : ''}`}
         style={{
           width,
           transform: open
             ? `translateX(${dragging ? dragX : 0}px)`
             : `translateX(-${width}px)`,
-          transition,
+          transition: drawerTransition,
           pointerEvents: open ? 'auto' : 'none',
         }}
         onTouchStart={handleTouchStart}

@@ -1456,6 +1456,10 @@ d'adopter la disposition mobile.
   vrai, ce que `useDrawerOffDesktop` pose sur le bureau seulement. Avant, un
   tiroir fermé sur tablette masquait la barre latérale au retour sur
   ordinateur (iPad qu'on tourne, fenêtre redimensionnée).
+  **Toucher une vue dans le tiroir le ferme**, même celle déjà affichée
+  (flux, catégorie, étiquette, Favoris et leurs catégories…) : il ne se
+  fermait que si la vue changeait (1.12.0). Chevrons, appui long et mode
+  réorganisation le laissent ouvert.
   Fermer depuis l'app (croix, doigt sur le fond, Échap, bouton retour en bas à
   gauche, démontage) reprend l'entrée par un retour synthétique : l'app
   reconnaît son `popstate` à la profondeur où il arrive, et il ne ferme rien.
@@ -4338,7 +4342,9 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
     voulu), et un second doigt annule le balayage en cours ;
   - **mouvement réduit** : l'article change sans glisser.
   Le tiroir (`MobileDrawer`) se ferme de même d'un coup de doigt (ou tiré d'un
-  tiers), sans saut, et se relâche en 280 ms. La ligne balayée
+  tiers), sans saut, et se relâche en 280 ms. Fermé, il n'a pas d'ombre (elle
+  débordait en bande grise au bord gauche de la liste) ; en se fermant, il la
+  garde jusqu'à sa sortie. La ligne balayée
   (`SwipeableArticleRow`) revient en 250 ms et **marque le seuil** : passé
   80 px, l'icône de l'action fait un petit sursaut (`data-armed`). Elle ne lit
   **pas** la vitesse : ce geste écrit, un coup de doigt involontaire ne doit
