@@ -7,32 +7,6 @@ import tseslint from 'typescript-eslint';
 export default [
   { ignores: ['dist', 'node_modules', 'data', 'server-dist'] },
 
-  // ── Frontend (React, browser) ──────────────────────────────────────
-  {
-    files: ['src/**/*.{js,jsx}'],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'module',
-      globals: globals.browser,
-      parserOptions: {
-        ecmaFeatures: { jsx: true },
-      },
-    },
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    rules: {
-      ...js.configs.recommended.rules,
-      ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      // `^_` seulement : `^[A-Z_]` exemptait toute constante en majuscules, et
-      // une table morte (`RANGE_DIRECTION`) y a survécu sans un avertissement.
-      'no-unused-vars': ['warn', { varsIgnorePattern: '^_', argsIgnorePattern: '^_' }],
-      'no-empty': ['warn', { allowEmptyCatch: true }],
-    },
-  },
-
   // ── Frontend TypeScript (React, browser) ───────────────────────────
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -58,22 +32,10 @@ export default [
       // TS rule supersedes the core one (handles types, enums, etc.)
       'no-unused-vars': 'off',
       'no-undef': 'off', // TypeScript resolves identifiers/types itself
+      // `^_` seulement : `^[A-Z_]` exemptait toute constante en majuscules, et
+      // une table morte (`RANGE_DIRECTION`) y a survécu sans un avertissement.
       '@typescript-eslint/no-unused-vars': ['warn', { varsIgnorePattern: '^_', argsIgnorePattern: '^_' }],
       'no-empty': ['warn', { allowEmptyCatch: true }],
-    },
-  },
-
-  // ── Backend (Node, Express) ────────────────────────────────────────
-  {
-    files: ['server/**/*.js'],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'module',
-      globals: globals.node,
-    },
-    rules: {
-      ...js.configs.recommended.rules,
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_|^req$|^res$|^next$' }],
     },
   },
 
