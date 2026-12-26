@@ -325,6 +325,21 @@ describe('sens des blocs et du corps (REG-446)', () => {
     const en = sanitizeArticleBody('<blockquote><p>An English quote here</p></blockquote><ul><li><p>First item</p></li></ul>', 2);
     expect(dirs(en.html)).toEqual(['auto', 'auto', 'auto', 'auto']);
   });
+  // Une citation qui s'ouvre en arabe mais où les noms latins l'emportent
+  // (21 lettres contre 22) gardait sa barre à gauche, ses paragraphes à droite.
+  it('citation ou liste faites de blocs, ouvertes en arabe, à majorité latine : de droite à gauche', () => {
+    const ar = '<p>أعلنت الشركة اليوم عن منتج جديد في السوق العربية وسوف يصل إلى المتاجر خلال الشهر القادم</p>';
+    const quote = (inner: string, before = ar) => dirs(sanitizeArticleBody(`${before}<blockquote>${inner}</blockquote>`, 2).html).slice(1);
+    expect(quote('<p>قال الوزير إن Galaxy Unpacked Berlin Event انتهى</p>')).toEqual(['rtl', 'auto']);
+    expect(quote('<p>قال الوزير:</p><p>The meeting went well for everyone.</p>')).toEqual(['rtl', 'auto', 'auto']);
+    expect(dirs(sanitizeArticleBody(`${ar}<ul><li><p>هاتف Samsung Galaxy S26 Ultra</p></li></ul>`, 2).html, 'li')).toEqual(['rtl']);
+    // Ce qui ne bouge pas : citation latine, ou ouverte par un nom latin ; citation
+    // dans un article latin ; texte posé sans paragraphe (son `auto` le lit).
+    expect(quote('<p>The minister said: «نعم».</p>')).toEqual(['auto', 'auto']);
+    expect(quote('<p>Samsung Galaxy Unpacked Berlin من جديد</p>')).toEqual(['auto', 'auto']);
+    expect(quote('<p>قال الوزير إن Galaxy Unpacked Berlin Event انتهى</p>', '<p>The minister spoke on Tuesday, and the rest of the article is in English.</p>')).toEqual(['auto', 'auto']);
+    expect(quote('قال الوزير إن Galaxy Unpacked Berlin Event انتهى')).toEqual(['auto']);
+  });
   it('seul le début d’un bloc (1000 caractères) est compté', () => {
     const { html } = sanitizeArticleBody('<p>' + 'كلمة '.repeat(900) + '</p><p>Meta ' + 'كلمة '.repeat(250) + ' word'.repeat(400) + '</p>', 2);
     expect(dirs(html)).toEqual(['auto', 'rtl']);

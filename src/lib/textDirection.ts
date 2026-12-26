@@ -48,7 +48,8 @@ export interface DirTexts { prose: string; ownProse: string; seen: string }
  * Un bloc a-t-il besoin d'un `rtl` explicite ? Entouré de droite à gauche
  * (`around`), `auto` donnerait `ltr`, et il est surtout arabe ou sans lettre ni
  * chiffre (une image ; « +41 22 » en `rtl` se lirait « 22 41+ »). Il se juge sur
- * son propre texte, ou sur ses blocs s'il n'en a pas (une citation).
+ * son propre texte, ou sur ses blocs s'il n'en a pas (une citation) : s'ouvrir en arabe
+ * suffit alors, comme pour un `auto` qui les lirait.
  */
 export const needsRtl = ({ prose, ownProse, seen }: DirTexts, around: boolean): boolean =>
-  around && !opensRtl(seen) && (LETTER_OR_DIGIT.test(seen) ? mostlyRtl(ownProse) : mostlyRtl(prose) || !LETTER_OR_DIGIT.test(prose));
+  around && !opensRtl(seen) && (LETTER_OR_DIGIT.test(seen) ? mostlyRtl(ownProse) : opensRtl(prose) || mostlyRtl(prose) || !LETTER_OR_DIGIT.test(prose));

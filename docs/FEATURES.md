@@ -3987,7 +3987,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
     l'entoure est de droite à gauche (le bloc parent, sinon le corps), son
     `auto` donnerait `ltr`, et la majorité de ses lettres est arabe (1 000
     premiers caractères, hors code et hors blocs imbriqués ; une citation
-    faite de paragraphes se juge sur eux). Un bloc sans lettre ni chiffre
+    faite de paragraphes se juge sur eux, et s'ouvrir en arabe lui suffit,
+    même si les noms latins y sont plus longs). Un bloc sans lettre ni chiffre
     (une image) suit aussi ce qui l'entoure ; avec des chiffres il reste en
     `auto` : « +41 22 » se lirait « 22 41+ ».
   - **Dans un corps `rtl`**, un `pre` qui contient un `code`, ou sans aucun
