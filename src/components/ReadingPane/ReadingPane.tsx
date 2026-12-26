@@ -13,6 +13,7 @@ import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
 import { autoExtractComing, declaredLanguageContradicted, extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
 import { displayAuthor } from '../../lib/articleAuthor';
 import { readProgressPercent } from '../../lib/readProgress';
+import { restoreReadingSpot, trackReadingSpot } from '../../lib/readingSpot';
 import type { Article } from '../../types';
 import { articleTitle } from '../../lib/articleTitle';
 import type { ExtractedContent } from '../../utils/extractContent';
@@ -425,10 +426,20 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     setExtractAskedFor(extractingId.current === id ? id : null);
   }, [selectedArticle?.id]);
 
+  // Appareil qu'on tourne : le volet est recréé, la lecture reprend où elle en
+  // était (`lib/readingSpot.ts`).
+  useEffect(() => {
+    const id = selectedArticle?.id;
+    const box = scrollContainerRef.current;
+    if (!id || !box) return;
+    return trackReadingSpot(box, id, () => useFeedStore.getState().selectedArticle?.id === id);
+  }, [selectedArticle?.id]);
+
   // Article change — fade animation on tap, no animation on swipe
   const prevArticleIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedArticle?.id) return;
+    let releaseSpot: (() => void) | undefined;
     setReadProgress(0);
     if (!slideDirRef.current) {
       // Tap: trigger fade-in animation + scroll to top
@@ -447,10 +458,14 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         void el.offsetWidth; // force reflow to re-trigger animation
         el.classList.add('article-enter');
       }
-      if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+        releaseSpot = restoreReadingSpot(scrollContainerRef.current, selectedArticle.id);
+      }
     }
     prevArticleIdRef.current = selectedArticle.id;
     // Swipe: scroll + animation handled by the swipe handler
+    return releaseSpot;
   }, [selectedArticle?.id]);
 
   // Auto-extract for feeds with autoExtract enabled

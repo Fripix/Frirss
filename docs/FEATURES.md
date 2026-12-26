@@ -859,6 +859,15 @@ les listes (deux colonnes et côte à côte) ; la grille a ses propres réglages
 - Tests : `listThumbnail.test.ts` (bornes et règle CSS),
   `AppearanceTab.listThumb.test.tsx`, `uiStore.test.ts`,
   `ArticleRow.compact.test.tsx`, `ArticleList.toolbar.test.tsx`.
+### L'endroit de lecture quand l'appareil tourne
+Tourner le téléphone ou la tablette pendant la lecture garde le paragraphe lu
+en haut du volet (1.12.0) ; l'article repartait du début, chaque disposition
+ayant son propre volet, recréé au passage. Le repère est un bloc du texte et la
+part déjà lue de ce bloc, noté pendant le défilement, puis tenu 3 s après la
+rotation (article complet ou image qui arrive au-dessus) ou jusqu'au premier
+geste. En mémoire seulement, pour l'article resté ouvert : fermé et rouvert, ou
+en passant au suivant, on part du haut. Code : `src/lib/readingSpot.ts`,
+`ReadingPane.tsx` ; tests : `ReadingPane.rotate.test.tsx`.
 ### Colonne de lecture limitée
 Un réglage dans **Préférences › Mise en page**, sous-partie « Colonne de
 lecture », valable sur tous les écrans (dans Apparence › Tailles avant la
