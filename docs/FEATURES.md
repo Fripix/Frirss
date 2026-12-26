@@ -9649,7 +9649,11 @@ mises en file et rejouées au retour.
   - **Limite** : une action toujours sans réponse après la reprise laisse
     remonter le compteur d'autant, comme toute action gardée ; l'actualisation
     des flux et une réouverture affichent, elles, le compte du serveur sans
-    attendre.
+    attendre. Si FreshRSS répond aux lectures mais que les écritures
+    restent muettes jusqu'au délai du navigateur, compteurs et pastille ne
+    bougent plus tant que la reprise dure (quatre minutes pour trois envois).
+    Rare : le proxy de FriRSS répond 504 bien avant, et un 504 ne déclenche pas
+    de reprise.
 - **Le retour de la portée relance le rejeu** (abonnement à `authStore` en fin
   de `feedStore.ts`) : connexion, retour SSO, changement de serveur. Un rejeu
   encore en cours pour l'ancienne portée est attendu (il s'arrête seul), puis
