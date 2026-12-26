@@ -1169,7 +1169,9 @@ export interface FeedState {
   removeFeed: (feedId: string) => Promise<boolean>;
   selectNextArticle: () => void;
   selectPrevArticle: () => void;
-  syncCounts: () => Promise<void>;
+  /** Relève les compteurs, et reprend un rejeu resté sans réponse (`resumeReplay`)
+   *  sans l'attendre. `resume: false` : le relevé seul. */
+  syncCounts: (opts?: { resume?: boolean }) => Promise<void>;
   silentRefresh: () => Promise<void>;
   /** Remet `newInView` à zéro et recharge la liste. */
   loadNewArticles: () => Promise<void>;
@@ -1214,7 +1216,8 @@ export interface FeedState {
    *  active scope has nothing pending (`pendingPatch`). Set only if the
    *  replay's session is still the active one. */
   replayRefusedByServer: boolean;
-  replayQueue: () => Promise<void>;
+  /** `resume` : sans les actions qui ont déjà reçu une erreur du serveur. */
+  replayQueue: (opts?: { resume?: boolean }) => Promise<void>;
 }
 
 /** Le lecteur ne veut plus de l'article demandé par `openArticleById` (Retour
@@ -1230,18 +1233,45 @@ let queueLoaded = false;
 /**
  * Rejeu en cours, s'il y en a un.
  *
- * `replayQueue` est déclenché au montage de l'application ET à chaque événement
- * `online` (`App.tsx`). Deux passes pouvaient donc se chevaucher : elles
- * lisaient la même file, envoyaient chaque action deux fois, et la plus lente
- * réécrivait ensuite la file de la plus rapide — ressuscitant au passage des
- * actions déjà traitées. Les appelants concurrents attendent désormais la
- * même exécution.
+ * `replayQueue` est déclenché au montage de l'application, à chaque événement
+ * `online` (`App.tsx`), au changement de portée (fin de fichier) et par un
+ * relevé qui aboutit (`resumeReplay`). Deux passes pouvaient donc se
+ * chevaucher : elles lisaient la même file, envoyaient chaque action deux fois,
+ * et la plus lente réécrivait ensuite la file de la plus rapide — ressuscitant
+ * au passage des actions déjà traitées. Les appelants concurrents attendent
+ * désormais la même exécution.
  */
 let replayInFlight: Promise<void> | null = null;
 /** Incrémentée à chaque changement de portée (abonnement en fin de fichier) :
  *  le rejeu la compare, pour qu'un aller-retour de serveur ne passe pas pour
  *  « rien n'a changé ». */
 let scopeGeneration = 0;
+/** Actions que FreshRSS a prises en rejeu : dit si un rejeu a livré quelque chose. */
+let deliveries = 0;
+/** La génération de portée dont une reprise est en vol, `null` sinon. */
+let resumingFor: number | null = null;
+
+/**
+ * Un relevé vient d'aboutir : FreshRSS répond. Des actions restées SANS RÉPONSE
+ * repartent (réseau annoncé revenu trop tôt, geste perdu sans qu'aucun `online`
+ * ne suive) ; rien d'autre ne les renvoyait tant que l'app restait ouverte.
+ *
+ * Rend la reprise, ou `null` s'il n'y a rien à reprendre. L'état est lu dans la
+ * file elle-même : il suit la portée, et disparaît avec la dernière action. Un
+ * rejeu qui n'atteint personne s'arrête à trois envois ; pas pendant une
+ * actualisation, dont le sondage relève les compteurs toutes les 3 s.
+ */
+function resumeReplay(): Promise<void> | null {
+  const scope = offlineScope();
+  const { refreshPhase, replayQueue } = useFeedStore.getState();
+  if (replayInFlight || refreshPhase === 'running') return null;
+  if (!actionQueue.some((a) => a.scope === scope && a.unanswered)) return null;
+  const generation = scopeGeneration;
+  resumingFor = generation;
+  return replayQueue({ resume: true }).catch(() => {}).finally(() => {
+    if (resumingFor === generation) resumingFor = null;
+  });
+}
 
 /**
  * Les actions d'avant 1.8.0, sans portée, prennent `scope`. Une action de la
@@ -1647,6 +1677,7 @@ async function enqueueAction(
   article: Pick<Article, 'id' | 'sourceId'>,
   type: QueuedActionType,
   value: boolean,
+  err: unknown,
   labelId?: string,
 ): Promise<void> {
   // Posé EN PREMIER, avant tout `await` (dernier contrôle, 2026-09-17) : le
@@ -1660,9 +1691,8 @@ async function enqueueAction(
   // relevé-là écrase le compte local par celui du serveur (`syncCounts`
   // applique toujours `next`), donc à partir du suivant les deux compteurs
   // sont d'accord et une vraie arrivée redevient détectable — inutile
-  // d'attendre que la file entière soit rejouée (`replayQueue` ne tourne
-  // qu'au montage et sur l'événement `online` : une action encore en attente
-  // aurait sinon masqué la pastille pour toute une session).
+  // d'attendre que la file entière soit rejouée : une action toujours en
+  // attente aurait sinon masqué la pastille pour toute une session.
   skipNextArrivals = true;
   const { scope } = g;
   const articleId = article.id;
@@ -1679,6 +1709,7 @@ async function enqueueAction(
   actionQueue = mergeAction(actionQueue, {
     key, articleId, type, value, labelId, at: Date.now(), attempts: 0, scope, seq: g.seq, sourceId: article.sourceId,
     ...(g.offline ? { unsent: true } : {}),
+    ...(hadNoAnswer(err) ? { unanswered: 1 } : {}), // le prochain relevé la reprend
   });
   unsettledGestures.delete(g); // c'est la file qui le porte
   // La valeur que la file a gardée : un ancien geste qui échoue tard n'y écrase
@@ -2027,7 +2058,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     inOrder(g, article.id, 'read', () => markAsRead(article.id)).then(() => { settleAction(set, g, article, 'read', true).catch(() => {}); }).catch((err) => {
       // No network: keep it read and replay later. Only a refusal is reverted.
       if (isNetworkFailure(err)) {
-        enqueueAction(set, g, article, 'read', true);
+        enqueueAction(set, g, article, 'read', true, err);
         return;
       }
       unsettledGestures.delete(g);
@@ -3008,7 +3039,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // de temps. C'est le symptôme exact de l'issue #10, par le seul chemin
         // qui ne purgeait pas.
         if (leaving) memRemoveFromViews(article.id, 'unread');
-        await enqueueAction(set, g, article, 'read', newRead);
+        await enqueueAction(set, g, article, 'read', newRead, err);
         // La ligne reste partie alors que RIEN n'a été écrit. Hors ligne, le
         // bandeau global suffit ; en ligne — un 5xx de FreshRSS, une requête
         // restée sans réponse — plus rien ne le signalait. Un geste dont le
@@ -3115,7 +3146,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // No network: keep the optimistic state and replay it later. Only a
       // server refusal is rolled back.
       if (isNetworkFailure(err)) {
-        await enqueueAction(set, g, article, 'star', newStarred);
+        await enqueueAction(set, g, article, 'star', newStarred, err);
         return;
       }
       // Rollback on failure — un simple `.map()` suffit désormais : plus rien
@@ -3951,7 +3982,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // No network: keep the optimistic state and replay it later. Only a
       // server refusal is rolled back.
       if (isNetworkFailure(err)) {
-        await enqueueAction(set, g, article, 'readLater', !hasLabel);
+        await enqueueAction(set, g, article, 'readLater', !hasLabel, err);
         return;
       }
       // Rollback on failure
@@ -4012,7 +4043,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // No network: keep the optimistic state and replay it later. Only a
       // server refusal is rolled back.
       if (isNetworkFailure(err)) {
-        await enqueueAction(set, g, article, 'label', !hasLabel, labelId);
+        await enqueueAction(set, g, article, 'label', !hasLabel, err, labelId);
         return;
       }
       console.error('[FriRSS] toggleArticleLabel failed:', err);
@@ -4351,7 +4382,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   // Lightweight sync — just refresh counters from server (no article reload)
   // Used for background polling & cross-device sync
-  syncCounts: async () => {
+  syncCounts: async (opts) => {
+    // Une reprise est en vol ici : elle rend les compteurs elle-même à la fin.
+    // Un relevé lu maintenant compterait une partie seulement de ses envois.
+    if (resumingFor === scopeGeneration) return;
     // Pris AVANT l'attente réseau : comparés à leur valeur après, ils disent
     // si l'app a écrit `unreadCounts` (ou changé de serveur) pendant le vol —
     // voir la garde en tête de fichier.
@@ -4375,6 +4409,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         skipNextArrivals = false;
         return;
       }
+      if (resumingFor === scopeGeneration) return; // partie pendant l'attente
       const countMap: Record<string, number> = {};
       counts.forEach((c) => { countMap[c.id] = c.count; });
       serverCountIds = new Set(Object.keys(countMap));
@@ -4400,26 +4435,47 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // relevé précédent (`skipNextArrivals`, consommée ici). Ces gardes
       // vivent dans `arrivalsInView`, partagé avec `loadSubscriptions`.
       //
-      // `pendingActions > 0` a été RETIRÉ : `replayQueue` ne tourne qu'au
-      // montage de l'app et sur l'événement `online` (`App.tsx`), donc une
-      // seule action mise en file (un 5xx transitoire, par exemple) aurait
-      // masqué la pastille pour toute la session — bien après que ce relevé
-      // ait déjà écrasé le compte local par celui du serveur. Seul LE relevé
-      // qui suit la mise en file doit l'ignorer ; `skipNextArrivals` (posé
-      // par `enqueueAction`) le fait déjà et se consomme en un seul coup.
+      // `pendingActions > 0` a été RETIRÉ : une action peut rester en file
+      // longtemps (un 5xx n'est renvoyé qu'au montage de l'app, sur `online` ou
+      // au changement de portée) et aurait masqué la pastille pour toute la
+      // session — bien après que ce relevé ait déjà écrasé le compte local par
+      // celui du serveur. Seul LE relevé qui suit la mise en file doit
+      // l'ignorer ; `skipNextArrivals` (posé par `enqueueAction`) le fait déjà
+      // et se consomme en un seul coup.
       const arrived = arrivalsInView(reading, unreadCounts, next, feedIds, refreshPhase);
-      set((s) => ({
-        unreadCounts: next,
-        labelUnreadServer: labelUnreadFromServer(serverCountIds, s.labels),
-        newInView: s.randomView ? 0 : s.newInView + arrived,
-      }));
+      set((s) => ({ newInView: s.randomView ? 0 : s.newInView + arrived }));
+      const show = () => {
+        set((s) => ({ unreadCounts: next, labelUnreadServer: labelUnreadFromServer(serverCountIds, s.labels) }));
+        // Also refresh starred & read-later counts
+        get().loadSpecialCounts();
+      };
       keepCounts(next);
+      const scope = offlineScope();
+      const at = { generation: scopeGeneration, epoch: countsEpoch, readings: keptUnread.readings(scope), deliveries };
+      const resumed = opts?.resume === false ? null : resumeReplay();
+      // Ce relevé ignore les actions qui repartent : affiché tout de suite, il
+      // faisait remonter le compteur, puis redescendre une fois celles-ci
+      // reçues. Il attend donc la fin de la reprise — pas l'appelant : la liste
+      // d'un retour d'onglet n'a rien à y gagner. Sans compteur à l'écran, il
+      // n'y a rien à protéger.
+      if (!resumed || !Object.keys(unreadCounts).length) show();
+      void resumed?.then(() => {
+        if (at.generation !== scopeGeneration) return;
+        if (at.deliveries !== deliveries) {
+          // Un seul relevé de plus, qui ne reprend rien. Les arrivées ont déjà été
+          // comptées plus haut, et la liste a pu être relue depuis.
+          skipNextArrivals = true;
+          return get().syncCounts({ resume: false });
+        }
+        if (at.readings !== keptUnread.readings(scope)) return; // un plus récent est à l'écran
+        // Un geste entre-temps : ce relevé l'ignore, le suivant le comptera.
+        if (at.epoch !== countsEpoch) { skipNextArrivals = true; return; }
+        show();
+      });
       // La dernière lecture des étiquettes a échoué (429 au démarrage, réseau
       // coupé) : le serveur répond de nouveau, on la refait. Pas à chaque
       // relevé : une requête de plus par minute pour rien.
       if (labelsReadFailed) void get().loadLabels({ newCountsOnly: true });
-      // Also refresh starred & read-later counts
-      get().loadSpecialCounts();
     } catch { /* ignore */ }
   },
 
@@ -4728,7 +4784,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     set({ refreshResult: { totalNew, newByFeed }, refreshPhase: phase });
   },
 
-  replayQueue: async () => {
+  replayQueue: async (opts) => {
     if (replayInFlight) return replayInFlight;
     const run = (async () => {
     // Hors ligne, rien ne part, mais la file est LUE : c'est ce qui fait
@@ -4774,7 +4830,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // microseconde — une collision d'un serveur à l'autre est très
     // improbable, alors que ne plus la rejouer la perdait sans un mot.
     await adoptUnscopedActions(scope);
-    const mine = replayOrder(actionQueue.filter((a) => a.scope === scope));
+    // Une reprise laisse celles qui ont reçu une erreur (5xx) : un essai par
+    // minute, et une panne de trois minutes les jetait.
+    const mine = replayOrder(actionQueue.filter((a) => a.scope === scope
+      && !(opts?.resume && a.attempts > 0 && !a.unanswered)));
     // Rien en attente ici : un avertissement « FreshRSS refuse » ne décrit
     // plus rien (`pendingPatch`).
     if (!mine.length) { if (memeContexte()) set(pendingPatch(scope)); return; }
@@ -4844,6 +4903,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         if (!memeContexte()) { stopped = true; remaining.push({ ...action, unsent: undefined }); }
         else {
           delivered = true;
+          deliveries++;
           if (change) taken.push({ change, readings });
           // La file se videra en fin de rejeu, et une lecture partie avant cet envoi
           // n'en saura rien : le registre prend le relais d'`applyQueued`.
@@ -4877,26 +4937,21 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           remaining.push(action);
           continue;
         }
-        // La page de connexion d'un portail, rendue en 200 : rien n'a atteint
-        // FreshRSS, et les suivantes la recevraient aussi. Même arrêt, tout reste.
-        if (err instanceof PortalPageError) {
-          stopped = true;
-          remaining.push(action);
-          continue;
-        }
         // Aucune réponse (réseau, portail qui renvoie vers un autre hôte, serveur
         // muet) : rien ne dit que l'action y soit pour quelque chose. Gardée sans
-        // compter d'essai, elle passera après les autres. Trois de suite : personne
-        // ne répond, inutile d'envoyer les suivantes dans le vide.
+        // compter d'essai, elle passera après les autres, au prochain relevé qui
+        // aboutit (`resumeReplay`) au plus tard. Trois de suite : personne ne
+        // répond, inutile d'envoyer les suivantes dans le vide. Dès la première si
+        // c'est la page de connexion d'un portail : toutes la recevraient.
         if (hadNoAnswer(err)) {
           remaining.push({ ...action, unanswered: (action.unanswered ?? 0) + 1, unsent: undefined });
-          if (++unansweredInARow >= MAX_UNANSWERED_IN_A_ROW) stopped = true;
+          if (++unansweredInARow >= MAX_UNANSWERED_IN_A_ROW || err instanceof PortalPageError) stopped = true;
           continue;
         }
         unansweredInARow = 0;
         const attempts = action.attempts + 1;
         // A refusal will never succeed; only keep what is worth retrying.
-        if (isNetworkFailure(err) && shouldRetry(attempts)) remaining.push({ ...action, attempts, unsent: undefined });
+        if (isNetworkFailure(err) && shouldRetry(attempts)) remaining.push({ ...action, attempts, unanswered: undefined, unsent: undefined });
         else {
           failed++;
           // Le geste était sur les listes gardées, et le serveur ne l'aura pas.
@@ -4934,7 +4989,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     }
     set({
       ...pendingPatch(),
-      failedActions: failed,
+      // Une reprise n'efface pas l'abandon déjà annoncé : personne ne l'a demandée.
+      failedActions: failed + (opts?.resume ? get().failedActions : 0),
       // Refusé : l'avertissement reste jusqu'à un rejeu qui fait passer une
       // action, ou jusqu'à ce que la portée n'ait plus rien en attente. Posé
       // seulement si la session d'entrée est encore là : après une bascule

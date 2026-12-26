@@ -34,9 +34,11 @@ export interface QueuedAction {
    *  only, like `seq`: dropped when the queue is read back from storage,
    *  which is written only once a replay ends (an app killed mid-send). */
   unsent?: boolean;
-  /** Replays in which it got no answer at all (`hadNoAnswer`). Not an attempt
-   *  against it: it only sends the action behind the others (`replayOrder`).
-   *  Stored, because the queue is read back sorted by key. Absent = none. */
+  /** Times it got no answer at all (`hadNoAnswer`), the gesture itself
+   *  included. Not an attempt against it: it sends the action behind the others
+   *  (`replayOrder`), and back out as soon as FreshRSS answers a counters
+   *  reading (`resumeReplay`). Stored, because the queue is read back sorted by
+   *  key. Absent = none, or the last try got an answer. */
   unanswered?: number;
 }
 

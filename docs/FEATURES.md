@@ -3312,11 +3312,13 @@ mieux qu'avant mais encore trop discrète).
   retenu. **Une arrivée manquée par ces gardes se voit au prochain
   rechargement** (elle finit dans les compteurs, jamais perdue) — c'est le
   compromis assumé : un faux bandeau est pire qu'un bandeau en retard.
-  `pendingActions > 0` (des actions en attente) a été essayé puis RETIRÉ : la
-  relève hors-ligne ne tourne qu'au montage de l'app et sur l'événement
-  `online`, donc une seule action mise en file (un 5xx transitoire, par
-  exemple) aurait masqué le bandeau pour toute la session — bien après que
-  le relevé suivant ait déjà écrasé le compte local par celui du serveur.
+  `pendingActions > 0` (des actions en attente) a été essayé puis RETIRÉ : une
+  action peut rester longtemps en file (un 5xx n'est pas renvoyé par les
+  relevés), et une seule aurait masqué le bandeau pour toute la session — bien
+  après que le relevé suivant ait déjà écrasé le compte local par celui du
+  serveur. Un relevé qui reprend des actions en attente compte ses arrivées
+  aussitôt, mais n'affiche ses compteurs qu'ensuite (voir *File d'actions
+  hors-ligne*).
 - **Vues** : un flux, une catégorie (ses flux), l'accueil en `all` ou
   `unread`. Pas d'étiquette, de Favoris, d'À lire plus tard ni de recherche —
   une recherche en cours masque aussi le bandeau déjà affiché (le compte
@@ -9024,7 +9026,13 @@ images consultés restent lisibles sans réseau.
     un 204 sans marque restent acceptés. Une page marquée
     `X-FriRSS-Upstream` vient de l'adresse de FreshRSS (maintenance) : une
     panne passagère, trois essais comme pour un 5xx. Test :
-    `portalPage.test.ts`. **Article complet** : cette page n'est jamais lue
+    `portalPage.test.ts`. **Limite** : un proxy inverse qui sert sa propre page de
+    maintenance en 200 est pris pour un portail, sans qu'aucun portail
+    n'existe, car rien ne distingue les deux pages. L'app se recharge une fois par
+    `/api/reauth` (la page de maintenance s'affiche), puis, rouverte, montre ses
+    copies avec le message sur la session du portail ; rien n'est perdu, et tout
+    repart quand la page disparaît. Servie en 502 ou 503, comme il se doit, elle
+    ne provoque ni navigation ni ce message. **Article complet** : cette page n'est jamais lue
     comme celle de l'article (voir *Extraction du contenu complet*).
   - **De qui vient un refus** (1.12.0, `src/lib/upstreamMark.ts`,
     `server/routes/proxy.ts`). `/api/proxy` relaie le statut de FreshRSS tel
@@ -9485,8 +9493,11 @@ Les actions faites sans réseau (lu, favori, à lire plus tard, étiquettes) son
 mises en file et rejouées au retour.
 
 - **Où** : `src/lib/actionQueue.ts`
-- **Piège** : `replayQueue()` est déclenché au montage **et** à chaque événement
-  `online`. Sans garde, deux passes se chevauchaient, envoyaient chaque action
+- **Ce qui lance un rejeu** : l'ouverture de l'app, l'événement `online`, le
+  retour de la portée (connexion, changement de serveur), la réparation du mot
+  de passe d'API, et, pour les actions **restées sans réponse** seulement, tout
+  relevé des compteurs qui aboutit (voir *Un relevé qui aboutit reprend*).
+- **Piège** : ces départs peuvent tomber ensemble. Sans garde, deux passes se chevauchaient, envoyaient chaque action
   deux fois, et la plus lente réécrivait la file de la plus rapide. Les appels
   concurrents attendent maintenant la même exécution (`replayInFlight`).
 - **Un aller-retour hors ligne ne laisse rien en file** (`mergeAction`,
@@ -9612,6 +9623,33 @@ mises en file et rejouées au retour.
   l'action est abandonnée et le bandeau le dit, car elle peut être la cause de
   l'erreur. Un FriRSS arrêté derrière un proxy inverse qui répond 502 en
   relève aussi. Test : `feedStore.replayUnanswered.test.ts`.
+- **Un relevé qui aboutit reprend ce qui est resté sans réponse** (1.12.0,
+  `resumeReplay`, appelé par `syncCounts`) : le relevé de chaque minute, le
+  retour sur l'onglet, tirer la liste. Le réseau est souvent annoncé revenu un
+  instant trop tôt (sortie de tunnel), et un geste peut rester sans réponse
+  sans qu'aucun `online` ne suive : l'action attendait alors une réouverture,
+  même seule en file. L'état est lu dans la file (`unanswered`, posé aussi sur
+  un geste direct sans réponse) : rien à effacer à la déconnexion ni au
+  changement de compte ou de serveur.
+  - **Le compteur ne remonte pas entre le relevé et la reprise** : ce relevé
+    ignore les actions qui repartent, il n'est donc affiché qu'une fois la
+    reprise finie, et seulement si elle n'a rien livré. Si elle a livré, **un**
+    relevé de plus le remplace, qui ne reprend rien lui-même. Un relevé demandé
+    pendant une reprise ne part pas. La liste d'un retour d'onglet n'attend pas
+    la reprise. Les arrivées sont comptées au premier relevé, pas au second.
+  - **Une action qui a reçu une erreur (5xx) n'est pas reprise** : un essai par
+    minute la jetterait en trois minutes de panne. Elle attend un autre départ
+    de la liste ci-dessus, comme avant.
+  - **Coût** : au plus trois envois par relevé quand personne ne répond aux
+    écritures. Une action bloquée pour toujours (extension du navigateur)
+    coûte un envoi par minute, et la question au portail que tout appel sans
+    réponse déclenche (`/api/auth/status`) : 120 demandes par heure tant que
+    l'app est ouverte, sans relevé de plus. Pas de reprise pendant une actualisation des flux, qui
+    relève les compteurs toutes les 3 s.
+  - **Limite** : une action toujours sans réponse après la reprise laisse
+    remonter le compteur d'autant, comme toute action gardée ; l'actualisation
+    des flux et une réouverture affichent, elles, le compte du serveur sans
+    attendre.
 - **Le retour de la portée relance le rejeu** (abonnement à `authStore` en fin
   de `feedStore.ts`) : connexion, retour SSO, changement de serveur. Un rejeu
   encore en cours pour l'ancienne portée est attendu (il s'arrête seul), puis

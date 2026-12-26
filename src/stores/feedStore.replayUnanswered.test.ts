@@ -193,3 +193,327 @@ describe('rejeu : une vraie réponse compte toujours', () => {
     expect(idb.queue).toEqual([]);
   });
 });
+
+/*
+ * Le réseau annoncé revenu un instant trop tôt : le rejeu s'arrêtait sur trois
+ * demandes sans réponse, et rien ne le relançait tant que l'app restait
+ * ouverte. Le relevé des compteurs (toutes les minutes, au retour sur l'onglet,
+ * en tirant la liste) prouve que FreshRSS répond de nouveau : il le reprend.
+ */
+describe('reprise : le relevé qui aboutit relance ce qui est resté sans réponse', () => {
+  const OUT = { backendToken: null, backendUser: null, activeServerId: null, isAuthenticated: false } as never;
+  /**
+   * Un FreshRSS imité : 30 non-lus, moins ce qu'il a reçu ; `up`, ce qui répond.
+   * Un nombre : autant de gestes faits ici, puis le rejeu d'un `online` venu trop
+   * tôt. Une file : celle d'une session précédente, l'app rouverte (compteurs du
+   * serveur à l'écran).
+   */
+  async function world(pending: number | Record<string, unknown>[]) {
+    idb.queue = typeof pending === 'number' ? [] : pending;
+    const server = { read: new Set<string>(), total: 30, up: { counts: true, writes: false } };
+    const run = await open((a) => { if (!server.up.writes) return Promise.reject(blocked()); server.read.add(a); return Promise.resolve(); });
+    const { api, useFeedStore } = run;
+    vi.mocked(api.getUnreadCounts).mockImplementation(async () => {
+      if (!server.up.counts) throw blocked();
+      return [{ id: 'feed/1', count: server.total - server.read.size, newestItemTimestampUsec: '0' }] as never;
+    });
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null } as never);
+    useFeedStore.setState({
+      selectedFeed: { id: 'feed/1', title: 'x' } as never, subscriptions: [{ id: 'feed/1', title: 'x' }] as never,
+      unreadCounts: { 'feed/1': 30 }, newInView: 0,
+    });
+    if (typeof pending === 'number') {
+      for (let i = 0; i < pending; i++) await useFeedStore.getState().toggleRead(article(i));
+      await useFeedStore.getState().replayQueue();
+      expect(useFeedStore.getState().unreadCounts['feed/1']).toBe(30 - pending);
+    }
+    const shown: number[] = [];
+    useFeedStore.subscribe((s, p) => { if (s.unreadCounts !== p.unreadCounts) shown.push(s.unreadCounts['feed/1']); });
+    const poll = async () => { await useFeedStore.getState().syncCounts(); await flush(); };
+    const readings = () => vi.mocked(api.getUnreadCounts).mock.calls.length;
+    run.sent.length = 0;
+    return { ...run, server, shown, poll, readings };
+  }
+  const many = (n: number) => Array.from({ length: n }, (_, i) => act(i));
+
+  it.each([1, 2, 3, 20])('%i geste(s) : reçus au premier relevé qui aboutit, sans que le compteur remonte', async (n) => {
+    const w = await world(n);
+    w.server.up.writes = true;
+    await w.poll();
+    expect(w.server.read.size).toBe(n);
+    expect(w.useFeedStore.getState().pendingActions).toBe(0);
+    expect(idb.queue).toEqual([]);
+    expect(w.shown.every((c) => c === 30 - n)).toBe(true);
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(30 - n);
+    expect(w.useFeedStore.getState().newInView).toBe(0);
+    expect(w.readings()).toBe(2); // le relevé, puis un seul de plus
+    await w.poll();
+    expect(w.readings()).toBe(3); // plus rien en attente : un relevé ordinaire
+    expect(w.sent).toHaveLength(n);
+  });
+
+  it('500 gestes : tous partent en une reprise, une fois chacun', async () => {
+    const w = await world(many(500));
+    w.server.up.writes = true;
+    await w.poll();
+    expect(w.sent).toHaveLength(500);
+    expect(new Set(w.sent).size).toBe(500);
+    expect(w.readings()).toBe(2);
+    expect(w.useFeedStore.getState().pendingActions).toBe(0);
+  });
+
+  it('relevé en échec : rien ne part', async () => {
+    const w = await world(many(40));
+    w.server.up = { counts: false, writes: true };
+    await w.poll();
+    expect(w.sent).toEqual([]);
+    expect(w.useFeedStore.getState().pendingActions).toBe(40);
+  });
+
+  it('les compteurs répondent, les écritures jamais : trois envois par relevé, aucun relevé de plus, rien de jeté', async () => {
+    const w = await world(many(40));
+    for (let i = 1; i <= 10; i++) {
+      await w.poll();
+      expect(w.sent).toHaveLength(3 * i);
+      expect(w.readings()).toBe(i);
+    }
+    expect(idb.queue).toHaveLength(40);
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+    expect(w.useFeedStore.getState().failedActions).toBe(0);
+  });
+
+  it('une action bloquée pour toujours : un envoi par relevé, et les vraies arrivées sont annoncées', async () => {
+    const w = await world(many(1));
+    await w.poll();
+    w.useFeedStore.setState({ newInView: 0 });
+    for (let i = 1; i <= 5; i++) {
+      w.server.total += 2;
+      await w.poll();
+      expect(w.useFeedStore.getState().newInView).toBe(2 * i); // chacune comptée une fois
+      expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(30 + 2 * i);
+    }
+    expect(w.sent).toHaveLength(6);
+    expect(w.readings()).toBe(6);
+  });
+
+  it('une bloquée, une nouvelle à chaque relevé : un seul relevé de plus, sans boucle', async () => {
+    const w = await world(many(2));
+    vi.mocked(w.api.markAsRead).mockImplementation((a) => { w.sent.push(String(a)); return String(a) === id(0) ? Promise.reject(blocked()) : Promise.resolve(); });
+    await w.poll();
+    expect(w.sent).toEqual([id(0), id(1)]);
+    expect(w.readings()).toBe(2);
+    expect(kept()).toEqual([id(0)]);
+  });
+
+  // Une réponse (5xx) compte un essai : trois minutes de reprises jetteraient l'action.
+  it('une action qui reçoit un 503 n’est pas reprise à chaque relevé, même si une autre reste sans réponse', async () => {
+    const w = await world([act(0), act(1)]);
+    vi.mocked(w.api.markAsRead).mockImplementation((a) => { w.sent.push(String(a)); return Promise.reject(String(a) === id(0) ? blocked() : status(503)); });
+    for (let i = 0; i < 6; i++) await w.poll();
+    expect(w.sent.filter((a) => a === id(1))).toHaveLength(1);
+    expect(kept()).toEqual([id(0), id(1)]);
+    // Le retour du réseau ou une ouverture la renvoie, comme avant.
+    await w.useFeedStore.getState().replayQueue();
+    expect(w.sent.filter((a) => a === id(1))).toHaveLength(2);
+  });
+
+  it('seulement des 5xx : les relevés ne relancent rien', async () => {
+    idb.queue = [act(1)];
+    const { api, sent, useFeedStore } = await open(() => Promise.reject(status(503)));
+    vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+    for (let i = 0; i < 5; i++) { await useFeedStore.getState().syncCounts(); await flush(); }
+    expect(sent).toHaveLength(1);
+    expect(kept()).toEqual([id(1)]);
+  });
+
+  it('déconnexion : le relevé suivant ne relance rien, et la file attend ce compte', async () => {
+    const w = await world(many(2));
+    w.server.up.writes = true;
+    w.useAuthStore.setState(OUT);
+    await w.poll();
+    expect(w.sent).toEqual([]);
+    expect(kept()).toEqual([id(0), id(1)]);
+  });
+
+  it.each([
+    ['autre serveur', { activeServerId: '2' }],
+    ['autre compte', { backendUser: { id: 8 } }],
+  ])('%s : les relevés n’y reprennent rien ; au retour, tout part une fois', async (_name, change) => {
+    const w = await world(many(2));
+    w.server.up.writes = true;
+    w.useAuthStore.setState(change as never);
+    await flush();
+    await w.poll();
+    expect(w.sent).toEqual([]);
+    expect(w.readings()).toBe(1);
+    w.useAuthStore.setState(SESSION);
+    await flush();
+    await w.poll();
+    expect(w.sent.sort()).toEqual([id(0), id(1)]);
+  });
+
+  it('serveur changé pendant la reprise : le suivant garde ses propres compteurs, relevés sans attendre', async () => {
+    const w = await world(many(2));
+    let fail!: (e: unknown) => void;
+    vi.mocked(w.api.markAsRead).mockImplementation((a) => { w.sent.push(String(a)); return new Promise((_, no) => { fail = no; }); });
+    await w.poll();
+    w.useAuthStore.setState({ activeServerId: '2' } as never);
+    w.useFeedStore.setState({ unreadCounts: {} });
+    vi.mocked(w.api.getUnreadCounts).mockResolvedValue([{ id: 'feed/1', count: 4 }] as never);
+    await w.poll();
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(4);
+    fail(blocked());
+    await flush();
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(4);
+    expect(w.sent).toHaveLength(1);
+    expect(kept()).toEqual([id(0), id(1)]);
+  });
+
+  it('le retour du réseau et le relevé au même moment : chaque action part une fois', async () => {
+    const w = await world(many(5));
+    w.server.up.writes = true;
+    const { syncCounts, replayQueue } = w.useFeedStore.getState();
+    await Promise.all([replayQueue(), syncCounts(), replayQueue(), syncCounts()]);
+    await flush();
+    expect(w.sent.sort()).toEqual(many(5).map((a) => a.articleId));
+  });
+
+  it('deux relevés au même moment (minuterie et retour sur l’onglet) : une reprise, le compteur ne remonte pas', async () => {
+    const w = await world(3);
+    w.server.up.writes = true;
+    await Promise.all([w.poll(), w.poll()]);
+    expect(w.sent).toHaveLength(3);
+    expect(w.shown.every((c) => c === 27)).toBe(true);
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(27);
+    expect(w.useFeedStore.getState().newInView).toBe(0);
+  });
+
+  it('relevés pendant une reprise longue : ni second envoi, ni remontée du compteur', async () => {
+    const w = await world(3);
+    const go: (() => void)[] = [];
+    vi.mocked(w.api.markAsRead).mockImplementation((a) => { w.sent.push(String(a)); return new Promise((ok) => { go.push(() => { w.server.read.add(String(a)); ok(); }); }); });
+    await w.poll();
+    await w.poll();
+    expect(w.sent).toHaveLength(1);
+    for (let i = 0; i < 3; i++) { go[i](); await flush(); }
+    expect(w.shown.every((c) => c === 27)).toBe(true);
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(27);
+    expect(w.useFeedStore.getState().pendingActions).toBe(0);
+  });
+
+  it('FreshRSS muet aux écritures, trois minutes d’attente : les arrivées de ces minutes sont annoncées, une fois', async () => {
+    const w = await world(many(1));
+    await w.poll();
+    let fail!: (e: unknown) => void;
+    vi.mocked(w.api.markAsRead).mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    await w.poll();
+    for (let i = 0; i < 3; i++) { w.server.total += 1; await w.poll(); }
+    fail(new AxiosError('timeout', 'ECONNABORTED'));
+    await flush();
+    await w.poll();
+    await w.poll();
+    expect(w.useFeedStore.getState().newInView).toBe(3);
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(33);
+  });
+
+  it('geste fait pendant la reprise : son compteur ne revient pas en arrière, et il part au relevé suivant', async () => {
+    const w = await world(1);
+    let fail!: (e: unknown) => void;
+    vi.mocked(w.api.markAsRead).mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    await w.poll();
+    await w.useFeedStore.getState().toggleRead(article(9)); // sans réponse non plus : en file
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(28);
+    fail(blocked());
+    await flush();
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(28);
+    expect(kept()).toEqual([id(0), id(9)]);
+    w.server.up.writes = true;
+    await w.poll();
+    expect(kept()).toEqual([]);
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(28);
+    expect(w.useFeedStore.getState().newInView).toBe(0);
+  });
+
+  // Le navigateur se dit en ligne tout du long : aucun `online`, aucun rejeu.
+  it('un seul geste direct sans réponse, sans aucun rejeu depuis : le relevé suivant l’envoie', async () => {
+    const w = await world([]);
+    await w.useFeedStore.getState().toggleRead(article(9));
+    expect(kept()).toEqual([id(9)]);
+    w.server.up.writes = true;
+    await w.poll();
+    expect(w.server.read.has(id(9))).toBe(true);
+    expect(w.useFeedStore.getState().pendingActions).toBe(0);
+  });
+
+  it('portail passé dans un autre onglet : la reprise repart d’ici', async () => {
+    idb.queue = many(2);
+    let page = true;
+    const { api, sent, useFeedStore } = await open(async () => { if (page) throw new (await import('../lib/outerAuth')).PortalPageError(); });
+    expect(sent).toHaveLength(1); // une page : inutile d'essayer la suivante
+    page = false;
+    vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+    await useFeedStore.getState().syncCounts();
+    await flush();
+    expect(kept()).toEqual([]);
+  });
+
+  it('retour sur l’onglet, tirer la liste : la liste n’attend pas la reprise', async () => {
+    const w = await world(many(1));
+    let fail!: (e: unknown) => void;
+    vi.mocked(w.api.markAsRead).mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    await w.useFeedStore.getState().silentRefresh();
+    expect(w.api.getStreamContents).toHaveBeenCalled();
+    fail(blocked());
+    await flush();
+    expect(kept()).toEqual([id(0)]);
+  });
+
+  it('articles arrivés que la liste relue montre déjà : pas annoncés après la reprise', async () => {
+    const w = await world(2);
+    w.server.up.writes = true;
+    w.server.total += 3;
+    await w.useFeedStore.getState().silentRefresh();
+    await flush();
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(31);
+    expect(w.useFeedStore.getState().newInView).toBe(0);
+  });
+
+  it('vue tirée au hasard : la reprise a lieu, la liste et la pastille ne bougent pas', async () => {
+    const w = await world(many(2));
+    w.server.up.writes = true;
+    const articles = [article(20)];
+    w.useFeedStore.setState({ randomView: true, articles });
+    await w.poll();
+    expect(kept()).toEqual([]);
+    expect(w.useFeedStore.getState().articles).toBe(articles);
+    expect(w.useFeedStore.getState().newInView).toBe(0);
+  });
+
+  it('actualisation des flux en cours (un relevé toutes les 3 s) : pas de reprise à ce rythme', async () => {
+    const w = await world(many(1));
+    w.useFeedStore.setState({ refreshPhase: 'running' });
+    for (let i = 0; i < 5; i++) await w.poll();
+    expect(w.sent).toEqual([]);
+    w.useFeedStore.setState({ refreshPhase: 'idle' });
+    await w.poll();
+    expect(w.sent).toHaveLength(1);
+  });
+
+  it('un abandon déjà annoncé le reste : la reprise ne l’efface pas', async () => {
+    idb.queue = [act(1), act(2)];
+    const { api, useFeedStore } = await open((a) => Promise.reject(a === id(1) ? status(400) : blocked()));
+    expect(useFeedStore.getState().failedActions).toBe(1);
+    vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+    await useFeedStore.getState().syncCounts();
+    await flush();
+    expect(useFeedStore.getState().failedActions).toBe(1);
+  });
+
+  it('compteurs encore inconnus : affichés tout de suite, sans attendre la reprise', async () => {
+    const w = await world(many(1));
+    w.useFeedStore.setState({ unreadCounts: {} });
+    vi.mocked(w.api.markAsRead).mockImplementationOnce(() => new Promise(() => {}));
+    await w.poll();
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(30);
+  });
+});

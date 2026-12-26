@@ -171,7 +171,9 @@ la release publiée.
   tard » (ou lu, favori, étiquette) hors ligne ne renvoie plus rien au retour
   du réseau : avant, ce geste annulé pouvait effacer ce qu'un autre appareil
   avait posé entre-temps. Les étiquettes de la barre latérale restent aussi
-  affichées hors ligne.
+  affichées hors ligne. Des actions restées en attente parce que le réseau
+  avait été annoncé revenu trop tôt repartent d'elles-mêmes dans la minute,
+  sans rouvrir l'application.
 
 - **Titres démesurés** : un titre de 2 000 caractères n'était coupé nulle part
   et débordait de l'écran, dans la liste, les cartes et le menu d'article du
