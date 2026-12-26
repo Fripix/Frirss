@@ -76,6 +76,7 @@ import { startActualize, getActualizeStatus, type ActualizeJob } from '../api/ba
 import { fromFreshrssTitle, fromFreshrssName } from '../lib/freshrssText';
 import { canRandomView, drawIds, inDrawOrder, randomCutoffUsec, randomViewKey, RANDOM_MAX_IDS } from '../lib/randomDraw';
 import { createLocalWrites, applyField, type WriteField } from '../lib/localWrites';
+import { createKeptCounts } from '../lib/keptCounts';
 import { mergeRefreshedPage, appendPage, keepOpenRow, nothingBeyondTail, duplicatePageLimit, dropGoneRows } from '../lib/refreshMerge';
 import { arrivalSec, decodePublishedCursor } from '../lib/publishedOrder';
 import { isValidTime } from '../utils/exactDate';
@@ -1323,9 +1324,83 @@ interface Gesture {
   /** Le navigateur se disait hors ligne au moment de l'envoi (`inOrder`) :
    *  la requête n'est jamais partie. Absent : elle a pu atteindre FreshRSS. */
   offline?: boolean;
+  /** Ce que le geste change aux compteurs, et les relevés déjà reçus à son
+   *  départ : voir `countsAfterGesture` et `keepSettled`. */
+  change: CountChange;
+  readings: number;
 }
 let gestureSeq = 0;
-const gesture = (): Gesture => ({ scope: offlineScope(), seq: ++gestureSeq });
+function gesture(article: CountChange['article'], type: QueuedActionType, value: boolean, labelId?: string): Gesture {
+  const scope = offlineScope();
+  const change = { article, type, value, labelId };
+  const g = { scope, seq: ++gestureSeq, change, readings: readingsFor(scope, change) };
+  unsettledGestures.add(g);
+  return g;
+}
+
+// ── Compteurs gardés pour une relance hors ligne ───────────────────────────
+// Deux copies, rangées près des abonnements et effacées avec eux à la
+// déconnexion : les non-lus (`unread-count`) et les totaux de Favoris et d'« À
+// lire plus tard ». Relancée sans réseau, l'app n'affichait plus aucun
+// compteur. Voir `src/lib/keptCounts.ts` pour ce qu'elles comptent.
+const keptIn = (name: string) => createKeptCounts(
+  (scope) => countsGet(`${scope}|${name}`),
+  (scope, counts) => { try { countsPut(`${scope}|${name}`, counts).catch(() => {}); } catch { /* stockage indisponible */ } },
+);
+const keptUnread = keptIn('unreadCounts');
+const keptTotals = keptIn('specialTotals');
+
+/** La portée dont les compteurs affichés viennent du serveur ou de la copie :
+ *  un geste seul y crée aussi des clés, elles ne disent pas qu'on les connaît. */
+let unreadShownFor: string | null = null;
+let totalsShownFor: string | null = null;
+
+/** Ce qu'un geste sur un article change aux compteurs. */
+interface CountChange {
+  article: Pick<Article, 'sourceId'> & Partial<Pick<Article, 'labels' | 'read'>>;
+  type: QueuedActionType;
+  value: boolean;
+  labelId?: string;
+}
+/** Les gestes partis dont le sort n'est pas connu : ni confirmés, ni en file. */
+const unsettledGestures = new Set<Gesture>();
+const isTotal = (type: QueuedActionType) => type === 'star' || type === 'readLater';
+const keptFor = (c: CountChange) => (isTotal(c.type) ? keptTotals : keptUnread);
+const readingsFor = (scope: string, c: CountChange) => keptFor(c).readings(scope);
+
+function countsAfterGesture(counts: Record<string, number>, { article, type, value, labelId }: CountChange): Record<string, number> {
+  if (type === 'read') return updateCount(counts, { sourceId: article.sourceId, labels: article.labels ?? [] }, value ? -1 : 1);
+  if (type === 'label') {
+    return labelId ? afterLabelMembershipChange(counts, { read: article.read ?? true }, labelId, value) : counts;
+  }
+  const key = type === 'star' ? 'starred' : 'readLater';
+  // Total jamais relevé (réglage éteint) : un geste ne l'invente pas.
+  if (typeof counts[key] !== 'number') return counts;
+  return { ...counts, [key]: Math.max(0, counts[key] + (value ? 1 : -1)) };
+}
+
+/** Une action de la file, vue de FreshRSS : `null` si elle ne change rien pour
+ *  lui (lu puis non lu). Ses étiquettes n'y sont pas gardées. */
+function queuedChange(a: QueuedAction): CountChange | null {
+  if (!a.sourceId || a.type === 'label' || (a.before ?? !a.value) === a.value) return null;
+  return { article: { sourceId: a.sourceId, labels: [] }, type: a.type, value: a.value };
+}
+
+/**
+ * Le geste est confirmé : la copie gardée en tient compte. Sauf si un relevé
+ * est arrivé pendant son envoi (rien ne dit s'il y était déjà : la copie garde
+ * ce que l'écran montre), ou s'il ne fait que revenir à l'état que FreshRSS
+ * avait gardé (`replaced`, l'action en attente qu'il remplace).
+ */
+function keepSettled(g: Gesture, replaced: QueuedAction | undefined): void {
+  const { change } = g;
+  const moot = replaced && (replaced.before ?? !replaced.value) === change.value;
+  if (moot || readingsFor(g.scope, change) !== g.readings) { unsettledGestures.delete(g); return; }
+  void keptFor(change).patch(g.scope, (counts) => {
+    unsettledGestures.delete(g); // au même instant : compté une seule fois à la relance
+    return countsAfterGesture(counts, change);
+  }).then(() => { unsettledGestures.delete(g); });
+}
 /** Clé d'action → numéro du dernier geste confirmé en direct par le serveur. */
 const settledGestures = new Map<string, number>();
 /**
@@ -1433,6 +1508,8 @@ async function settleAction(
   // intention — le retirer laissait le serveur sur « lu » et l'écran sur
   // « non lu », sans rien à rejouer.
   const stale = (a: QueuedAction) => a.key === key && (a.seq ?? 0) < g.seq;
+  if (outrun) unsettledGestures.delete(g);
+  else keepSettled(g, actionQueue.find(stale));
   if (!actionQueue.some(stale)) return;
   actionQueue = actionQueue.filter((a) => !stale(a));
   await queuePut(actionQueue);
@@ -1489,15 +1566,11 @@ function reportRangeRead(scope: string, sourceIds: ReadonlySet<string>, inRange:
   void listsPatch(feedListKeys(scope, sourceIds), change);
 }
 
-/**
- * Les compteurs d'un relevé du serveur, gardés pour une relance hors ligne
- * (sous la portée active : les relevés d'un serveur quitté n'arrivent pas
- * jusqu'ici). Relancée sans réseau, l'app n'affichait plus aucun compteur.
- */
+/** Un relevé du serveur vient de s'afficher (sous la portée active : ceux d'un
+ *  serveur quitté n'arrivent pas jusqu'ici). */
 function keepCounts(counts: Record<string, number>): void {
-  try {
-    countsPut(storedKey('unreadCounts'), counts).catch(() => {});
-  } catch { /* stockage indisponible */ }
+  unreadShownFor = offlineScope();
+  keptUnread.fresh(unreadShownFor, counts);
 }
 
 /**
@@ -1518,31 +1591,37 @@ function keepLabels(state: Pick<FeedState, 'labels' | 'folderIds' | 'labelUnread
  * appliquée comme sur les listes (`applyQueued`) — un article lu hors ligne
  * avant la relance ne compte plus. Une action nette nulle (lu puis non lu)
  * ne bouge rien ; les étiquettes de l'article, que l'action ne porte pas,
- * restent comme le serveur les a comptées. Le premier relevé en ligne ne
+ * restent comme le serveur les a comptées. S'y ajoutent les gestes encore en
+ * route : sur un réseau muet, on lit pendant plus d'une minute avant que la
+ * lecture des abonnements échoue, et les clés créées par ces gestes ne sont
+ * pas des compteurs (`unreadShownFor`). Le premier relevé en ligne ne
  * compte pas d'arrivées : comme au premier chargement, la différence avec ces
  * vieux compteurs n'en est pas.
  */
-async function restoreKeptCounts(
-  set: (partial: Partial<FeedState>) => void,
-  get: () => FeedState,
-): Promise<void> {
-  if (Object.keys(get().unreadCounts).length) return;
+async function restoreKeptCounts(set: (partial: Partial<FeedState>) => void): Promise<void> {
   const scope = offlineScope();
-  let kept: Record<string, number> | undefined;
-  try {
-    kept = await countsGet(`${scope}|unreadCounts`);
-  } catch { return; }
-  if (!kept || !Object.keys(kept).length) return;
   await loadQueue().catch(() => {});
-  let counts = kept;
-  for (const a of actionQueue) {
-    if (a.type !== 'read' || !a.sourceId || (a.scope && a.scope !== scope)) continue;
-    if ((a.before ?? !a.value) === a.value) continue;
-    counts = updateCount(counts, { sourceId: a.sourceId, labels: [] }, a.value ? -1 : 1);
+  const [unread, totals] = [await keptUnread.get(scope), await keptTotals.get(scope)];
+  if (offlineScope() !== scope) return;
+  const changes = [
+    ...actionQueue.filter((a) => !a.scope || a.scope === scope).map(queuedChange),
+    ...[...unsettledGestures].filter((g) => g.scope === scope).map((g) => g.change),
+  ].filter((c) => c !== null);
+  const apply = (counts: Record<string, number>, total: boolean) =>
+    changes.filter((c) => isTotal(c.type) === total).reduce(countsAfterGesture, counts);
+  if (unread && unreadShownFor !== scope) {
+    unreadShownFor = scope;
+    skipNextArrivals = true;
+    set({ unreadCounts: apply(unread, false) });
   }
-  if (offlineScope() !== scope || Object.keys(get().unreadCounts).length) return;
-  skipNextArrivals = true;
-  set({ unreadCounts: counts });
+  if (totals && totalsShownFor !== scope) {
+    totalsShownFor = scope;
+    const { starred, readLater } = apply(totals, true);
+    set({
+      ...(typeof starred === 'number' ? { starredCount: starred } : {}),
+      ...(typeof readLater === 'number' ? { readLaterCount: readLater } : {}),
+    });
+  }
 }
 
 /**
@@ -1578,16 +1657,17 @@ async function enqueueAction(
   const field = writeFieldOf(type, labelId);
   // Un geste plus récent sur le même article a déjà été confirmé : celui-ci,
   // resté en vol jusqu'au délai d'attente, est dépassé.
-  if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); return; }
+  if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); unsettledGestures.delete(g); return; }
   await loadQueue();
   // Revu après l'attente : les écritures d'un article partant en série
   // (M-12), le geste suivant part dès que celle-ci a échoué, et il a pu être
   // confirmé pendant la lecture de la file.
-  if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); return; }
+  if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); unsettledGestures.delete(g); return; }
   actionQueue = mergeAction(actionQueue, {
     key, articleId, type, value, labelId, at: Date.now(), attempts: 0, scope, seq: g.seq, sourceId: article.sourceId,
     ...(g.offline ? { unsent: true } : {}),
   });
+  unsettledGestures.delete(g); // c'est la file qui le porte
   // La valeur que la file a gardée : un ancien geste qui échoue tard n'y écrase
   // pas un plus récent, et il ne doit pas l'écraser sur les listes non plus.
   // Plus d'action : un aller-retour jamais parti (`mergeAction`), les listes
@@ -1899,7 +1979,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // NOTE: reading an article goes through here, NOT through toggleRead —
     // this is the path that must survive being offline.
     readWritesInFlight++; // Important 1 — voir la garde en tête de fichier
-    const g = gesture();
+    const g = gesture(article, 'read', true);
     // Le règlement de la file ne doit jamais passer pour un échec de l'écriture.
     inOrder(g, article.id, 'read', () => markAsRead(article.id)).then(() => { settleAction(set, g, article, 'read', true).catch(() => {}); }).catch((err) => {
       // No network: keep it read and replay later. Only a refusal is reverted.
@@ -1907,6 +1987,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         enqueueAction(set, g, article, 'read', true);
         return;
       }
+      unsettledGestures.delete(g);
       localWrites.rollback(g.scope, article.id, 'read', false);
       set((state) => ({
         articles: state.articles.map((a) =>
@@ -2023,7 +2104,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         });
         set({ subscriptions: persisted, categoryIds: catIds });
         get().loadLabels();
-        await restoreKeptCounts(set, get);
+        await restoreKeptCounts(set);
       }
     } finally {
       // L'indicateur appartient au chargement du serveur actif : celui d'un
@@ -2061,6 +2142,16 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         starredCount: typeof starred === 'number' ? starred : st.starredCount,
         readLaterCount: typeof readLater === 'number' ? readLater : st.readLaterCount,
       }));
+      if (starred !== null || readLater !== null) {
+        totalsShownFor = scope;
+        // Un des deux en échec garde sa valeur dans la copie, comme à l'écran.
+        const kept = await keptTotals.get(scope);
+        if (offlineScope() === scope) {
+          keptTotals.fresh(scope, {
+            ...kept, ...(starred !== null ? { starred } : {}), ...(readLater !== null ? { readLater } : {}),
+          });
+        }
+      }
     }
     await unreadTask;
   },
@@ -2777,7 +2868,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   toggleRead: async (article, opts) => {
     const newRead = !article.read;
-    const g = gesture(); // portée du geste, pas celle de l'échec — voir `Gesture`
+    const g = gesture(article, 'read', newRead); // portée du geste, pas celle de l'échec — voir `Gesture`
     // Une seule page de rattrapage, décidée au moment du retrait et exécutée
     // APRÈS le `try` : un geste ⇒ au plus une requête, sans effet React pour
     // la relancer (voir `src/lib/listTopUp.ts` pour les deux emballements que
@@ -2896,6 +2987,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             previousId: removedPreviousId,
           })
         : null;
+      unsettledGestures.delete(g);
       localWrites.rollback(g.scope, article.id, 'read', !newRead);
       set((state) => {
         const articles = plan?.insert
@@ -2965,7 +3057,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     persistCurrentView(get);
     // Le corpus gardé suit l'optimisme, comme sur `toggleRead`.
     patchSearchCorpus(article.id, { starred: newStarred });
-    const g = gesture();
+    const g = gesture(article, 'star', newStarred);
     try {
       specialWritesInFlight++;
       try {
@@ -2985,6 +3077,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }
       // Rollback on failure — un simple `.map()` suffit désormais : plus rien
       // n'est retiré de la liste, il n'y a donc jamais de ligne à réinsérer.
+      unsettledGestures.delete(g);
       localWrites.rollback(g.scope, article.id, 'starred', !newStarred);
       set((state) => ({
         articles: state.articles.map((a) =>
@@ -3245,8 +3338,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Une lecture encore en vol rapporte ces lignes comme non lues.
       if (vueActive) for (const a of get().articles) noteConfirmed(offlineScope(), a.id, 'read', true);
       // Update local state
-      set((state) => {
-        const newCounts = { ...state.unreadCounts };
+      const emptyCounts = (counts: Record<string, number>) => {
+        const newCounts = { ...counts };
         if (selectedFeed) {
           newCounts[selectedFeed.id] = 0;
           // Une catégorie : ses flux aussi, ceux qu'elle montre. Seule sa clé
@@ -3261,6 +3354,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // the poll reconciles them within the minute.
           for (const id of mainStreamFeedIds(subscriptions)) newCounts[id] = 0;
         }
+        return newCounts;
+      };
+      void keptUnread.patch(scopeDemandee, emptyCounts); // et la copie du hors ligne
+      set((state) => {
+        const newCounts = emptyCounts(state.unreadCounts);
         if (!vueActive) return { unreadCounts: newCounts };
         const updated = emptied ? [] : state.articles.map((a) => ({ ...a, read: true }));
         return {
@@ -3773,7 +3871,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Le corpus gardé suit l'optimisme, comme sur `toggleRead` — calculé sur
     // l'entrée courante, comme le rollback ci-dessous.
     patchSearchCorpus(article.id, (a) => ({ labels: withLabel(a.labels, READ_LATER_LABEL, !removing) }));
-    const g = gesture();
+    const g = gesture(article, 'readLater', !hasLabel);
     try {
       specialWritesInFlight++;
       try {
@@ -3807,6 +3905,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         return;
       }
       // Rollback on failure
+      unsettledGestures.delete(g);
       localWrites.rollback(g.scope, article.id, labelField(READ_LATER_LABEL), !!removing);
       set((state) => {
         const update = (a: Article): Article => {
@@ -3851,7 +3950,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Le corpus gardé suit l'optimisme, comme sur `toggleReadLater` : sans
     // ce relais, la recherche suivante ressortait l'article sans l'étiquette.
     patchSearchCorpus(article.id, (a) => ({ labels: withLabel(a.labels, labelId, !hasLabel) }));
-    const g = gesture();
+    const g = gesture(article, 'label', !hasLabel, labelId);
     try {
       // En série par article ET par étiquette (relecture R2), comme « À lire
       // plus tard » : une autre étiquette du même article n'attend pas.
@@ -3875,6 +3974,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           : (a.labels || []).filter((l) => l !== labelId);
         return { ...a, labels };
       };
+      unsettledGestures.delete(g);
       localWrites.rollback(g.scope, article.id, labelField(labelId), !!hasLabel);
       set((state) => ({
         articles: state.articles.map(rollbackLabels),
@@ -4613,6 +4713,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     let failed = 0;
     let stopped = false;
     let delivered = false;
+    // Ce que FreshRSS a pris, à reporter sur les compteurs gardés, avec les
+    // relevés déjà reçus au départ de chaque envoi (voir `keepSettled`).
+    const taken: { change: CountChange; readings: number }[] = [];
     let refused = false;
     for (const action of mine) {
       if (!stopped && !memeContexte()) stopped = true;
@@ -4632,6 +4735,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // règlement) ou remplacé en file.
         let outdated = false;
         let moved = false;
+        const change = queuedChange(action);
+        const readings = change ? readingsFor(scope, change) : 0;
         await writeSerial(serialKey(scope, action.articleId, action.type, action.labelId), async () => {
           // Le contexte est revu AVANT l'envoi (R3-02, troisième round) :
           // l'attente derrière une borne peut couvrir une bascule, et
@@ -4667,6 +4772,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         if (!memeContexte()) { stopped = true; remaining.push({ ...action, unsent: undefined }); }
         else {
           delivered = true;
+          if (change) taken.push({ change, readings });
           // La file se videra en fin de rejeu, et une lecture partie avant cet envoi
           // n'en saura rien : le registre prend le relais d'`applyQueued`.
           noteConfirmed(scope, action.articleId, writeFieldOf(action.type, action.labelId), action.value);
@@ -4731,6 +4837,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       return again ? [again] : [];
     });
     await queuePut(actionQueue);
+    // Après la file, pas avant : l'app fermée entre les deux relirait sinon des
+    // actions déjà comptées.
+    for (const { change, readings } of taken) {
+      if (readingsFor(scope, change) === readings) void keptFor(change).patch(scope, (counts) => countsAfterGesture(counts, change));
+    }
     set({
       ...pendingPatch(),
       failedActions: failed,
@@ -4767,6 +4878,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     zeroFloorJustExpired.clear();
     skipNextArrivals = false;
     specialUnreadKnown = false; // remis au 0 d'attente plus bas
+    unreadShownFor = null; // les compteurs repartent vides, à relire
+    totalsShownFor = null;
     specialRedo = null;
     // Le corpus balayé décrit un autre monde une fois le serveur changé —
     // même garde que ci-dessus, pour la recherche.
@@ -5326,6 +5439,8 @@ useAuthStore.subscribe((state, prev) => {
   // Les vues de CE compte seulement, tous serveurs confondus (`7@…|`) : la
   // base est commune à tous les onglets, et un onglet resté sur un ancien
   // compte effaçait, en se déconnectant, celles du compte ouvert à côté.
+  keptUnread.forget(`${accountOf(prev)}@`);
+  keptTotals.forget(`${accountOf(prev)}@`);
   void clearOfflineViews(`${accountOf(prev)}@`);
   void dropUnscopedActions();
 });

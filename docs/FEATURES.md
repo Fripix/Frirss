@@ -9377,6 +9377,23 @@ mises en file et rejouées au retour.
   plus ; ses étiquettes, que l'action ne porte pas, restent comptées comme le
   serveur les a vues), et le premier relevé en ligne n'annonce pas
   d'arrivées, comme au premier chargement (`feedStore.offlineCounts.test.ts`).
+  **La copie suit aussi les gestes confirmés depuis ce relevé**
+  (`src/lib/keptCounts.ts`, `feedStore.keptCounts.test.ts`) : article lu ou
+  remis non lu, « Tout lu », étiquette posée, file partie au retour du réseau.
+  Trois articles lus en ligne puis l'app fermée avant le relevé suivant
+  (60 s au plus) comptaient encore à la relance hors ligne. Un geste en
+  attente n'y entre pas : la file s'applique par-dessus, il compterait deux
+  fois. Si un relevé arrive pendant l'envoi d'un geste, la copie garde ce que
+  l'écran montre. **Réseau présent mais muet au lancement** : la lecture des
+  abonnements peut mettre plus d'une minute à échouer, et un article ouvert
+  entre-temps ne fait plus perdre les compteurs gardés (il créait une clé à
+  0, prise pour un vrai compteur) ; les gestes encore en route sont comptés.
+- **Les totaux de Favoris et d'« À lire plus tard » aussi** (copie
+  `specialTotals`, mêmes règles) : relancée sans réseau, l'app les montrait à
+  0, et une étoile posée affichait « 1 » au lieu de 6. Un total en échec garde
+  sa dernière valeur. Réglage des totaux éteint : rien n'est demandé, la copie
+  reste celle du dernier relevé. Leurs non-lus (`showSpecialUnread`) ne sont
+  pas gardés.
 - **La liste des étiquettes aussi** (`keepLabels`, `labelsGet`/`labelsPut`,
   même magasin et même portée, effacée avec les abonnements à la
   déconnexion) : chaque lecture réussie de `tag/list` la range, une
