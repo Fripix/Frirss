@@ -8965,8 +8965,9 @@ images consultés restent lisibles sans réseau.
   - **Sonde** : sur un échec `/api` qui n'est pas notre 401 (erreur réseau sans
     réponse alors que le navigateur se dit en ligne, ou 401 sans les marqueurs
     de `BACKEND_AUTH_MARKERS`), `GET /api/auth/status` en `redirect: 'manual'`.
-    FriRSS n'y répond jamais 401 ni 302 : un 401 ou une redirection opaque veut
-    dire que le portail refuse. 2xx, 403, 5xx ou pas de réponse : rien. Une
+    FriRSS n'y répond jamais 401 ni 302, ni par une page : un 401, une
+    redirection opaque ou une page HTML en 200 veut dire que le portail refuse.
+    Autre 2xx, 403, 5xx ou pas de réponse : rien. Une
     sonde à la fois, au plus une par 30 s (`PROBE_COOLDOWN_MS`). Notre propre
     401 garde son chemin (écran de connexion FriRSS, sans sonde) ; le 401 de
     FreshRSS relayé, un mauvais mot de passe : la sonde répond 200, rien ne
@@ -8983,8 +8984,8 @@ images consultés restent lisibles sans réseau.
   - **Jamais de boucle** : une seule navigation automatique par onglet tant
     qu'aucune sonde n'a réussi (marque `frirss_outerAuthReauth` dans
     `sessionStorage`, relue au démarrage par `outerAuthGuard.resume()` après le
-    chargement de la langue, effacée seulement quand une sonde reçoit un 2xx ;
-    un 403 ou un 5xx la laisse en place). Si le portail refuse encore, ou sans
+    chargement de la langue, effacée seulement quand une sonde reçoit un 2xx de
+    FriRSS ; un 403, un 5xx ou une page la laisse en place). Si le portail refuse encore, ou sans
     `sessionStorage`, un message `connection.outerAuthExpired` (« La session du
     portail qui protège FriRSS a expiré. Reconnectez-vous pour continuer. »,
     dix langues) avec le bouton `login.login`, qui relance la connexion.
@@ -9007,6 +9008,17 @@ images consultés restent lisibles sans réseau.
     dans le navigateur concerné : la page de connexion du portail apparaît, la
     version corrigée s'installe et prend le relais aux expirations suivantes.
     Une fenêtre privée permet de lire, mais ne répare pas le profil habituel.
+  - **Portail qui répond 200 avec sa page de connexion** (ou y redirige sur la
+    même adresse, ou Wi-Fi d'hôtel ; `isHtmlPage`, `PortalPageError`) : aucune
+    route n'attend une page, elle n'est donc jamais prise pour une réponse. Pour
+    un geste comme pour une lecture, c'est un échec sans réponse : copies hors
+    ligne lisibles, gestes gardés en attente, rejeu arrêté au premier sans
+    tentative consommée, reconnexion par la sonde. Seul le corps compte : PHP
+    annonce le « OK » de FreshRSS en `text/html`, et un « OK », un 200 vide ou
+    un 204 sans marque restent acceptés. Une page marquée
+    `X-FriRSS-Upstream` vient de l'adresse de FreshRSS (maintenance) : une
+    panne passagère, trois essais comme pour un 5xx. Test :
+    `portalPage.test.ts`.
   - **De qui vient un refus** (1.12.0, `src/lib/upstreamMark.ts`,
     `server/routes/proxy.ts`). `/api/proxy` relaie le statut de FreshRSS tel
     quel, et le portail répond 401 à la même adresse : au second refus, l'app

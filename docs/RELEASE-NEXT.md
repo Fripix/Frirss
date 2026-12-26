@@ -80,7 +80,9 @@ la release publiée.
   gardé) ; s'il refuse encore, un message propose de se reconnecter. L'adresse
   de retour du portail n'est plus interceptée par l'application. Un navigateur
   déjà bloqué avec la 1.11.x doit effacer une fois les données du site pour
-  recevoir la mise à jour.
+  recevoir la mise à jour. Quand le portail répond par sa page de connexion au
+  lieu de refuser, les gestes faits hors ligne ne sont plus perdus et
+  l'application s'ouvre au lieu d'afficher un écran d'erreur.
 
 - **Articles en arabe, persan ou hébreu** : dans un article écrit de droite à
   gauche, un paragraphe qui commence par un mot latin (« Meta », « iPhone »)
@@ -354,7 +356,7 @@ la release publiée.
 
 - **Plusieurs comptes dans le même navigateur** : un compte pouvait recevoir,
   et enregistrer sous son nom, les réglages du compte précédent (titre, logo,
-  ordre des catégories et des étiquettes, recherches enregistrées). Chaque
+  ordre des catégories et des étiquettes, catégories de favoris). Chaque
   compte garde maintenant les siens, même avec deux onglets, et un compte neuf
   part des réglages d'origine. Un réglage changé hors ligne juste avant une
   déconnexion part à la connexion suivante au lieu d'être perdu.

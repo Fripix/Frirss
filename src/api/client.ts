@@ -2,8 +2,8 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
-import { noteProxyAnswer } from '../lib/upstreamMark';
-import { XHR_HEADERS } from '../lib/outerAuth';
+import { hasUpstreamMark, noteProxyAnswer } from '../lib/upstreamMark';
+import { isHtmlPage, PortalPageError, XHR_HEADERS } from '../lib/outerAuth';
 import { outerAuthGuard } from './outerAuthGuard';
 
 // Borné au-dessus de l'échéance totale du proxy (`src/lib/requestTimeouts.ts`) :
@@ -58,6 +58,16 @@ client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 client.interceptors.response.use(
   (response) => {
     if (response.config?.url === '/api/proxy') noteProxyAnswer(response);
+    // Aucun appel de ce client n'attend une page. Prise pour une réponse, elle
+    // valait « reçu » pour une écriture : la file hors ligne se vidait sans que
+    // FreshRSS ait rien eu. Marquée, elle vient de l'adresse de FreshRSS
+    // (maintenance) : une panne passagère, comme un 5xx. Sans marque : le portail.
+    if (isHtmlPage(response.data)) {
+      if (hasUpstreamMark(response)) return Promise.reject(new Error('FreshRSS answered with a page'));
+      const error = new PortalPageError(response.config);
+      void outerAuthGuard.noteFailure(error);
+      return Promise.reject(error);
+    }
     return response;
   },
   (error) => {

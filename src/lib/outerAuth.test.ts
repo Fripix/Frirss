@@ -3,6 +3,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import {
   createOuterAuthGuard,
   probeVerdict,
+  readProbe,
   suspectsOuterAuth,
   PROBE_COOLDOWN_MS,
   REAUTH_PATH,
@@ -74,6 +75,21 @@ describe('probeVerdict — ce que dit `GET /api/auth/status`', () => {
     for (const status of [403, 500, 502, 503, 504]) {
       expect(probeVerdict({ type: 'basic', status }), String(status)).toBe('ok');
     }
+  });
+
+  // Certains portails rendent leur page de connexion en 200 : FriRSS, lui, ne
+  // répond jamais par une page à cette route.
+  it('200 qui porte une page : le portail demande une connexion', async () => {
+    const page = await readProbe(new Response('<!DOCTYPE html><html></html>', { status: 200 }));
+    expect(page).toMatchObject({ status: 200, page: true });
+    expect(probeVerdict(page)).toBe('outer');
+  });
+
+  it('200 de FriRSS, page d’erreur 502 du proxy inverse : pas le portail', async () => {
+    const ok = await readProbe(new Response(JSON.stringify({ hasUsers: true, loginAnimation: '<html>' }), { status: 200 }));
+    expect(probeVerdict(ok)).toBe('ok');
+    const down = await readProbe(new Response('<html><h1>502 Bad Gateway</h1></html>', { status: 502 }));
+    expect(probeVerdict(down)).toBe('ok');
   });
 
   it('pas de réponse (hors ligne) : injoignable', () => {
@@ -197,6 +213,21 @@ describe('createOuterAuthGuard — la reconnexion au proxy, une fois', () => {
     h.tick(PROBE_COOLDOWN_MS + 1);
     await h.guard.noteFailure(foreign401());
     expect(h.probe).toHaveBeenCalledTimes(2);
+  });
+
+  // Une page en 200 est un refus, pas une réponse saine : effacer la marque à
+  // ce moment rouvrait une navigation à chaque chargement, sans fin.
+  it('page de connexion en 200 : une navigation, puis le message, jamais de boucle', async () => {
+    const h = harness({ probe: { type: 'basic', status: 200, page: true } });
+    await h.guard.noteFailure(new AxiosError('x', 'ERR_NETWORK', { headers: new AxiosHeaders() }));
+    expect(h.navigate).toHaveBeenCalledTimes(1);
+    for (let load = 0; load < 3; load++) {
+      const again = createOuterAuthGuard({ ...depsOf(h), navigate: h.navigate, notify: h.notify });
+      await again.resume();
+      await again.noteFailure(foreign401());
+    }
+    expect(h.navigate).toHaveBeenCalledTimes(1);
+    expect(h.notify).toHaveBeenCalledTimes(3); // une fois par chargement
   });
 
   // Forme 6 : un proxy qui refuse encore après la connexion ne doit JAMAIS

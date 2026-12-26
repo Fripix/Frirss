@@ -44,6 +44,7 @@ import { useAuthStore } from './authStore';
 import { jwtUserId } from '../lib/jwtUserId';
 import { isBackendAuthFailure } from '../lib/loginErrors';
 import { isFreshrssRefusal, isOuterRefusal } from '../lib/upstreamMark';
+import { PortalPageError } from '../lib/outerAuth';
 import { useUiStore, isUnreadOnly } from './uiStore';
 import { effectiveOrder, effectiveListOrder, type ListOrder } from '../lib/effectiveOrder';
 import { effectiveAutoExtract } from '../lib/effectiveAutoExtract';
@@ -4871,6 +4872,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           stopped = true;
           // Le 401 d'un portail placé devant FriRSS arrête aussi, sans accuser FreshRSS.
           refused = isFreshrssRefusal(err);
+          remaining.push(action);
+          continue;
+        }
+        // La page de connexion d'un portail, rendue en 200 : rien n'a atteint
+        // FreshRSS, et les suivantes la recevraient aussi. Même arrêt, tout reste.
+        if (err instanceof PortalPageError) {
+          stopped = true;
           remaining.push(action);
           continue;
         }

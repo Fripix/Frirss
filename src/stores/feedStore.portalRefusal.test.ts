@@ -50,6 +50,7 @@ import { useAuthStore } from './authStore';
 import { useUiStore } from './uiStore';
 import { listGet, queuePut } from '../lib/offlineStore';
 import { noteProxyAnswer, __resetUpstreamMarkForTests } from '../lib/upstreamMark';
+import { PortalPageError } from '../lib/outerAuth';
 
 // Flux propre au fichier : le cache mémoire du store survit d'un test à l'autre.
 const feed = { id: 'feed/91', title: 'Panne' } as Subscription;
@@ -152,5 +153,80 @@ describe('un portail devant FriRSS refuse : ce n’est pas le mot de passe d’A
     await useFeedStore.getState().replayQueue();
     expect(useFeedStore.getState().pendingActions).toBe(2);
     expect(useFeedStore.getState().replayRefusedByServer).toBe(true);
+  });
+});
+
+// Le même portail, quand il rend sa page de connexion en 200 (`PortalPageError`,
+// levée par `api/client.ts`) : la file passait de 3 à 0 sans que FreshRSS ait rien reçu.
+describe('un portail répond par sa page de connexion en 200', () => {
+  const session = () => useAuthStore.setState({ backendToken: 'jwt', backendUser: { id: 7 }, activeServerId: '1', serverUrl: 'https://a.example', isAuthenticated: true } as never);
+  const art = (id: string) => ({ id, read: false, starred: false, labels: [], sourceId: feed.id }) as never;
+  const kept = () => vi.mocked(queuePut).mock.calls.at(-1)![0];
+  const empty = async () => {
+    for (const f of [api.markAsRead, api.markAsStarred, api.setArticleLabel]) vi.mocked(f).mockResolvedValue(undefined);
+    await useFeedStore.getState().replayQueue();
+    expect(useFeedStore.getState().pendingActions).toBe(0);
+  };
+
+  it('500 gestes en attente : un seul essai par rejeu, aucune tentative consommée, tout part ensuite', async () => {
+    session();
+    await quiet();
+    await empty();
+    vi.mocked(api.markAsRead).mockRejectedValue(new Error('Network Error'));
+    vi.mocked(api.markAsStarred).mockRejectedValue(new Error('Network Error'));
+    for (let i = 0; i < 499; i++) await useFeedStore.getState().toggleRead(art(`p${i}`));
+    await useFeedStore.getState().toggleStar(art('p0'));
+    expect(useFeedStore.getState().pendingActions).toBe(500);
+    vi.mocked(api.markAsRead).mockClear();
+    vi.mocked(api.markAsStarred).mockClear();
+    vi.mocked(api.markAsRead).mockRejectedValue(new PortalPageError());
+    for (let i = 0; i < 5; i++) await useFeedStore.getState().replayQueue(); // au-delà de MAX_ATTEMPTS
+    expect(api.markAsRead).toHaveBeenCalledTimes(5);
+    expect(api.markAsStarred).not.toHaveBeenCalled();
+    expect(useFeedStore.getState().pendingActions).toBe(500);
+    expect(useFeedStore.getState().failedActions).toBe(0);
+    expect(useFeedStore.getState().replayRefusedByServer).toBe(false);
+    expect(new Set(kept().map((a) => a.attempts))).toEqual(new Set([0]));
+    vi.mocked(api.markAsRead).mockClear();
+    await empty();
+    expect(api.markAsRead).toHaveBeenCalledTimes(499);
+    expect(api.markAsStarred).toHaveBeenCalledTimes(1);
+  });
+
+  it('au milieu du rejeu : ce qui est passé sort de la file, le reste attend', async () => {
+    session();
+    await quiet();
+    await empty();
+    vi.mocked(api.markAsRead).mockRejectedValue(new Error('Network Error'));
+    for (const id of ['m1', 'm2', 'm3']) await useFeedStore.getState().toggleRead(art(id));
+    vi.mocked(api.markAsRead).mockReset();
+    vi.mocked(api.markAsRead).mockResolvedValueOnce(undefined).mockRejectedValue(new PortalPageError());
+    await useFeedStore.getState().replayQueue();
+    expect(kept().map((a) => a.articleId)).toEqual(['m2', 'm3']);
+    await empty();
+  });
+
+  it('geste direct : gardé à l’écran et mis en attente, pas défait', async () => {
+    session();
+    await quiet();
+    await empty();
+    useFeedStore.setState({ articles: [art('d1')] });
+    vi.mocked(api.markAsStarred).mockRejectedValue(new PortalPageError());
+    await useFeedStore.getState().toggleStar(art('d1'));
+    expect(useFeedStore.getState().articles[0].starred).toBe(true);
+    expect(useFeedStore.getState().pendingActions).toBe(1);
+    await empty();
+  });
+
+  // Une vraie panne garde sa règle : trois essais, puis l'échec se dit.
+  it('FreshRSS en panne (502) : les tentatives comptent toujours', async () => {
+    session();
+    await quiet();
+    await empty();
+    vi.mocked(api.markAsRead).mockRejectedValue(Object.assign(new Error('502'), { response: { status: 502 } }));
+    await useFeedStore.getState().toggleRead(art('q1'));
+    for (let i = 0; i < 3; i++) await useFeedStore.getState().replayQueue();
+    expect(useFeedStore.getState().pendingActions).toBe(0);
+    expect(useFeedStore.getState().failedActions).toBe(1);
   });
 });

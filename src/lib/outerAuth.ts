@@ -1,3 +1,4 @@
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { isBackendAuthFailure } from './loginErrors';
 
 /**
@@ -13,7 +14,8 @@ import { isBackendAuthFailure } from './loginErrors';
  * route publique que FriRSS ne refuse ni ne redirige jamais (et que l'écran de
  * connexion appelle déjà : un portail ne l'exempte pas, contrairement à
  * `/api/health` qu'on laisse souvent ouvert aux sondes de supervision). Si
- * elle reçoit un 401 ou une redirection, c'est le proxy : on quitte la coque
+ * elle reçoit un 401, une redirection ou une page (certains portails rendent
+ * leur connexion en 200), c'est le proxy : on quitte la coque
  * par une navigation de premier niveau vers `/api/reauth` (hors service
  * worker, et sous `/api/` pour passer par le proxy même s'il ne garde que
  * l'API), qui ramène dans l'app après la connexion.
@@ -33,6 +35,29 @@ export const PROBE_COOLDOWN_MS = 30_000;
 export const REAUTH_MARK_KEY = 'frirss_outerAuthReauth';
 
 /**
+ * Une page là où l'app attend des données ou le « OK » de FreshRSS ? Le corps
+ * seul le dit : PHP annonce son « OK » en `text/html`. `<br` ouvre un
+ * avertissement PHP affiché avant une vraie réponse, pas une page.
+ */
+export function isHtmlPage(data: unknown): boolean {
+  if (typeof Blob !== 'undefined' && data instanceof Blob) return /^text\/html\b/i.test(data.type);
+  return typeof data === 'string' && /^\uFEFF?\s*<(?!br\b)/i.test(data);
+}
+
+/**
+ * Un 2xx d'`/api` qui porte une page : la connexion d'un portail, FriRSS n'a
+ * rien reçu. La même forme que la redirection bloquée d'un portail (échec
+ * réseau sans réponse) : le garde sonde, les copies hors ligne servent, un
+ * geste reste en attente.
+ */
+export class PortalPageError extends AxiosError {
+  constructor(config?: InternalAxiosRequestConfig) {
+    super('A sign-in page answered instead of FriRSS', AxiosError.ERR_NETWORK, config);
+    this.name = 'PortalPageError';
+  }
+}
+
+/**
  * Cet échec d'appel `/api` peut-il venir d'un proxy placé devant FriRSS ?
  * Une erreur réseau sans réponse (redirection bloquée par la CSP ou CORS) ou
  * un 401 qui n'est pas celui de notre middleware. Notre propre 401 mène à
@@ -46,13 +71,21 @@ export function suspectsOuterAuth(err: unknown): boolean {
 }
 
 /** Ce que la sonde a reçu : `null` quand `fetch` a échoué (hors ligne, hôte injoignable). */
-export type ProbeResult = { type: string; status: number } | null;
+/** `page` : un 2xx qui porte une page, pas l'état de FriRSS. */
+export type ProbeResult = { type: string; status: number; page?: boolean } | null;
 export type ProbeVerdict = 'outer' | 'ok' | 'unreachable';
 
-/** 401 ou redirection = le proxy demande une connexion ; tout le reste n'en relève pas. */
+const isSuccess = (status: number): boolean => status >= 200 && status < 300;
+
+/** Ce que la réponse à la sonde dit du portail. */
+export async function readProbe(res: Response): Promise<ProbeResult> {
+  return { type: res.type, status: res.status, page: isSuccess(res.status) && isHtmlPage(await res.text()) };
+}
+
+/** 401, redirection ou page = le proxy demande une connexion ; tout le reste n'en relève pas. */
 export function probeVerdict(res: ProbeResult): ProbeVerdict {
   if (!res) return 'unreachable';
-  if (res.type === 'opaqueredirect' || res.status === 401) return 'outer';
+  if (res.type === 'opaqueredirect' || res.status === 401 || res.page) return 'outer';
   return 'ok';
 }
 
@@ -131,9 +164,9 @@ export function createOuterAuthGuard(deps: OuterAuthDeps): OuterAuthGuard {
     try { res = await deps.probe(); } catch { res = null; }
     const verdict = probeVerdict(res);
     // La garde anti-boucle ne tombe que sur une réponse RÉUSSIE de FriRSS :
-    // un 403 ou un 5xx du bord du portail entre deux refus ne rouvre pas une
+    // un 403, un 5xx ou une page du portail entre deux refus ne rouvre pas une
     // navigation automatique.
-    if (res && res.status >= 200 && res.status < 300) {
+    if (res && verdict === 'ok' && isSuccess(res.status)) {
       clearMark();
       kept = '';
     }

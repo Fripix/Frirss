@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
-import { XHR_HEADERS } from '../lib/outerAuth';
+import { isHtmlPage, XHR_HEADERS } from '../lib/outerAuth';
 
 /**
  * FreshRSS ClientLogin — échange identifiants → token greader.
@@ -29,7 +29,8 @@ export async function login(
     },
   });
 
-  const match = String(response.data).match(/Auth=(.+)/);
+  // La page de connexion d'un portail peut porter « Auth= » dans un lien.
+  const match = isHtmlPage(response.data) ? null : String(response.data).match(/Auth=(.+)/);
   if (!match) {
     throw new Error('Token not found in response');
   }

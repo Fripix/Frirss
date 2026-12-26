@@ -41,6 +41,9 @@ function markOf(answer: Answer | undefined): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
+/** Cette réponse de `/api/proxy` est-elle passée par FriRSS ? Faux sans marque : on n'en sait rien. */
+export const hasUpstreamMark = (answer: Answer | undefined): boolean => markOf(answer) !== null;
+
 /** Du JSON, qu'axios a déjà lu : ni une page HTML, ni un texte. */
 const isData = (answer: Answer): boolean => typeof answer.data === 'object' && answer.data !== null && !(answer.data instanceof Blob) && !(answer.data instanceof ArrayBuffer);
 

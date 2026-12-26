@@ -1,4 +1,4 @@
-import { createOuterAuthGuard, PROBE_PATH, XHR_HEADERS, type OuterAuthStorage } from '../lib/outerAuth';
+import { createOuterAuthGuard, readProbe, PROBE_PATH, XHR_HEADERS, type OuterAuthStorage } from '../lib/outerAuth';
 
 /**
  * Le garde du proxy d'accès placé devant FriRSS (issue #47), câblé sur le
@@ -20,15 +20,12 @@ export function sessionStore(): OuterAuthStorage | null {
 export const outerAuthGuard = createOuterAuthGuard({
   // `redirect: 'manual'` : une redirection vers l'hôte de connexion n'est pas
   // suivie (la CSP la bloquerait), elle se lit comme `opaqueredirect`.
-  probe: async () => {
-    const res = await fetch(PROBE_PATH, {
-      redirect: 'manual',
-      cache: 'no-store',
-      credentials: 'same-origin',
-      headers: { ...XHR_HEADERS },
-    });
-    return { type: res.type, status: res.status };
-  },
+  probe: async () => readProbe(await fetch(PROBE_PATH, {
+    redirect: 'manual',
+    cache: 'no-store',
+    credentials: 'same-origin',
+    headers: { ...XHR_HEADERS },
+  })),
   navigate: (url) => window.location.assign(url),
   // Chargés à la demande : les clients axios, importés partout, n'entraînent
   // ainsi ni le store d'interface ni i18n (ni leurs effets au chargement).

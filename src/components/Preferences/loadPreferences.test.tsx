@@ -26,7 +26,8 @@ let reload: ReturnType<typeof vi.fn<() => void>>;
 let fetched: ReturnType<typeof vi.fn>;
 let online = true;
 
-const answer = (over: { status?: number; type?: string } = {}) => fetched.mockResolvedValue({ status: 200, type: 'basic', ...over });
+const answer = ({ body = '{"hasUsers":true}', ...over }: { status?: number; type?: string; body?: string } = {}) =>
+  fetched.mockResolvedValue({ status: 200, type: 'basic', text: async () => body, ...over });
 const toasts = () => useUiStore.getState().toasts;
 
 function App({ load }: { load: () => Promise<{ default: () => React.JSX.Element }> }) {
@@ -152,6 +153,7 @@ describe('Préférences introuvables : quand la page ne se recharge pas', () => 
   it.each([
     ['redirection vers la connexion', { status: 0, type: 'opaqueredirect' }],
     ['refus 401', { status: 401 }],
+    ['page de connexion en 200', { body: '<!DOCTYPE html><html></html>' }],
   ])('portail d’accès expiré (%s) : son garde prend la suite', async (_name, res) => {
     answer(res);
     await openPrefs();

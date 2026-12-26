@@ -27,7 +27,7 @@ let clock = 0;
 
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue({ type: 'basic', status: 200 });
+  fetchMock.mockResolvedValue({ type: 'basic', status: 200, text: async () => '{}' });
   vi.stubGlobal('fetch', fetchMock);
   // Chaque test hors de la pause entre deux sondes.
   clock += 10 * 60_000;

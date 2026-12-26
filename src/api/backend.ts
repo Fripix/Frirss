@@ -4,7 +4,7 @@ import type { AiLanguage } from '../lib/aiLanguages';
 import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS, TIMEOUT_AI_MS, TIMEOUT_BACKUP_MS } from '../lib/requestTimeouts';
 import { stashArticleLink } from '../lib/articleLink';
-import { XHR_HEADERS } from '../lib/outerAuth';
+import { isHtmlPage, PortalPageError, XHR_HEADERS } from '../lib/outerAuth';
 import { outerAuthGuard } from './outerAuthGuard';
 import type {
   User,
@@ -44,7 +44,14 @@ backend.interceptors.request.use((config) => {
 // session. Et seulement pour la session en place : un 401 reçu pour un jeton
 // remplacé depuis ne ferme pas la suivante (`endsCurrentSession`).
 backend.interceptors.response.use(
-  (r) => r,
+  (r) => {
+    // FriRSS ne répond jamais par une page ici : c'est la connexion d'un portail,
+    // rendue en 200. Lue comme une liste de serveurs, elle menait à l'écran d'erreur.
+    if (!isHtmlPage(r.data)) return r;
+    const error = new PortalPageError(r.config);
+    void outerAuthGuard.noteFailure(error);
+    return Promise.reject(error);
+  },
   (error) => {
     const auth = useAuthStore.getState();
     if (endsCurrentSession(error, auth.backendToken)) {
