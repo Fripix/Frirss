@@ -137,7 +137,7 @@
     "randomOffline": "Random: unavailable offline",
     "randomAgain": "New draw",
     "randomEmpty": "No articles in this draw.",
-    "randomEmptyHint": "Make a new draw, or change the maximum age in Preferences › General."
+    "randomEmptyHint": "Make a new draw, or change the maximum age in Preferences › Reading › Random."
   },
   "articleRow": {
     "markRead": "Mark as read",
@@ -176,7 +176,7 @@
     "loadFailed": "Couldn't load the articles",
     "loadFailedHint": "The server didn't answer or refused the request.",
     "serverRefused": "FreshRSS refused the connection",
-    "serverRefusedHint": "The API password may have changed. Update it in Preferences › Servers.",
+    "serverRefusedHint": "The API password may have changed. Update it in Preferences › Feeds › Servers.",
     "loadFailedAction": "Try again"
   },
   "readingPane": {
@@ -760,7 +760,7 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "emailPlaceholder": "name@example.com",
-    "errorSsoLinkRequired": "A FriRSS account already uses this email address. Log in with its password, then link it to SSO in Preferences › General › Account.",
+    "errorSsoLinkRequired": "A FriRSS account already uses this email address. Log in with its password, then link it to SSO in Preferences › Account.",
     "sessionEnded": "Your session was closed by the server. Log in again to continue."
   },
   "admin": {

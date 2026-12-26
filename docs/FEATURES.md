@@ -11185,7 +11185,7 @@ qu'elle rend (voir *Extraction du contenu complet*).
   en 45 s) ; puis deux comptes à quatre places la tenaient encore (4 + 1,
   0 article sur 44). Avec trois places, deux comptes en tiennent ensemble au
   plus quatre, dans tout ordre, et la cinquième reste au premier compte sans
-  place. Revers assumé : un compte seul passe de **quatre à trois** analyses
+  place. Revers assumé : un compte seul passe de **cinq** (1.11.4) **à trois** analyses
   à la fois (ses boucles de préparation en lancent une à la fois ; seul un
   lecteur qui ouvre beaucoup d'articles complets d'un coup attend un peu
   plus). Trois comptes et plus peuvent encore remplir la file (3 + 1 + 1) :
@@ -12218,10 +12218,13 @@ les suit :
 
 Le chinois simplifié est arrivé par contribution externe (PR #12, zhhbinn,
 2026-09-07). Sa terminologie suit l'interface chinoise de FreshRSS.
-⚠️ **Piège de vocabulaire relevé à cette occasion** : la section de réglages des
-icônes de ligne s'appelle 操作图标 et **non** 布局 — ce dernier nomme déjà quatre
-réglages de disposition (`sidebar.layoutDesktop`, `layoutMobile`,
-`feedLayoutThisFeed`, `layoutOverridden`). La densité
+⚠️ **Piège de vocabulaire relevé à cette occasion** : la section « Mise en
+page » s'appelle 界面布局 (« disposition de l'interface ») et **non** 布局 seul,
+qui nomme déjà quatre réglages de disposition (`sidebar.layoutDesktop`,
+`layoutMobile`, `feedLayoutThisFeed`, `layoutOverridden`). Jusqu'à la 1.11.4
+elle s'appelait 操作图标 (« icônes d'action »), le nom de sa sous-partie
+(`preferences.navShort.actionIcons`), alors qu'elle contient aussi les barres
+et la colonne de lecture. La densité
 (`articleList.displayMode`) le portait aussi, à tort : elle s'appelle 显示密度
 depuis 1.9.0. Vérifier
 qu'un terme n'est pas déjà pris avant de le réutiliser.
@@ -12229,6 +12232,12 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 - **Où** : `src/locales/*.json`, `src/i18n.ts`
 - **Règle** : toute chaîne visible va dans **les dix** fichiers. Vérifier la
   parité avec la commande du `CLAUDE.md` avant de livrer.
+- **Un message qui envoie dans les Préférences cite les noms exacts de
+  l'interface** (`preferences.sections`, puis la sous-partie) : trois messages
+  citaient « Général », section disparue, ou « Serveurs », qui est un
+  sous-titre de Flux. `src/lib/preferencesPaths.test.ts` compare le premier
+  niveau cité aux sections, dans les dix langues ; il refuse aussi le
+  tutoiement en allemand, qui vouvoie partout.
 - **`zh` n'a que `other` en CLDR**, mais `i18nCoverage.test.ts` exige la paire
   `_one`/`_other` pour toute locale hors `pl`/`uk` : tous les `_one` chinois
   sont du poids mort **assumé**, pas un oubli à corriger.

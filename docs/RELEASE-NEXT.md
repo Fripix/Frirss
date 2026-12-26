@@ -205,7 +205,7 @@ la release publiée.
   ouvrait beaucoup d'articles complets à la fois pouvait occuper toute la file
   d'analyse du serveur, et les autres comptes recevaient « occupé ». Un compte
   garde maintenant au plus trois des cinq places (un utilisateur seul lance
-  donc trois analyses à la fois, au lieu de quatre), et la dernière place
+  donc trois analyses à la fois, au lieu de cinq), et la dernière place
   libre n'est donnée qu'à un compte qui n'en tient aucune : deux comptes ne
   peuvent plus, ensemble, bloquer tous les autres.
 

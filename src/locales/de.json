@@ -137,7 +137,7 @@
     "randomOffline": "Zufällig: offline nicht verfügbar",
     "randomAgain": "Neue Auswahl",
     "randomEmpty": "Keine Artikel in dieser Auswahl.",
-    "randomEmptyHint": "Starten Sie eine neue Auswahl oder ändern Sie das maximale Alter unter Einstellungen › Allgemein."
+    "randomEmptyHint": "Starten Sie eine neue Auswahl oder ändern Sie das maximale Alter unter Einstellungen › Lesen › Zufällig."
   },
   "articleRow": {
     "markRead": "Als gelesen markieren",
@@ -176,7 +176,7 @@
     "loadFailed": "Artikel konnten nicht geladen werden",
     "loadFailedHint": "Der Server hat nicht geantwortet oder die Anfrage abgelehnt.",
     "serverRefused": "FreshRSS verweigert die Verbindung",
-    "serverRefusedHint": "Das API-Passwort hat sich vielleicht geändert. Aktualisieren Sie es unter Einstellungen › Server.",
+    "serverRefusedHint": "Das API-Passwort hat sich vielleicht geändert. Aktualisieren Sie es unter Einstellungen › Feeds › Server.",
     "loadFailedAction": "Erneut versuchen"
   },
   "readingPane": {
@@ -607,7 +607,7 @@
     "prefsNav": {
       "title": "Einstellungsbereich",
       "autoCollapse": "Andere Bereiche einklappen",
-      "autoCollapseHint": "Beim Öffnen eines Bereichs werden die aufgeklappten eingeklappt. Ausgeschaltet bleibt jeder aufgeklappt, bis du ihn anklickst."
+      "autoCollapseHint": "Beim Öffnen eines Bereichs werden die aufgeklappten eingeklappt. Ausgeschaltet bleibt jeder aufgeklappt, bis Sie ihn anklicken."
     },
     "navShort": {
       "actionIcons": "Aktionssymbole",
@@ -726,7 +726,7 @@
     "backToLogin": "Anmelden",
     "registrationDisabled": "Registrierungen sind deaktiviert.",
     "errorLogin": "Ungültige Anmeldedaten.",
-    "errorDisabled": "Dieses Konto ist deaktiviert. Wende dich an den Administrator.",
+    "errorDisabled": "Dieses Konto ist deaktiviert. Wenden Sie sich an den Administrator.",
     "errorRegister": "Fehler beim Erstellen des Kontos.",
     "errorUsernameShort": "Der Benutzername muss mindestens 3 Zeichen lang sein.",
     "errorRegistrationClosed": "Die Registrierung ist auf dieser Instanz geschlossen.",
@@ -760,7 +760,7 @@
     "showPassword": "Passwort anzeigen",
     "hidePassword": "Passwort verbergen",
     "emailPlaceholder": "name@example.com",
-    "errorSsoLinkRequired": "Ein FriRSS-Konto verwendet diese E-Mail-Adresse bereits. Melden Sie sich mit seinem Passwort an und verknüpfen Sie es dann unter Einstellungen › Allgemein › Konto mit SSO.",
+    "errorSsoLinkRequired": "Ein FriRSS-Konto verwendet diese E-Mail-Adresse bereits. Melden Sie sich mit seinem Passwort an und verknüpfen Sie es dann unter Einstellungen › Konto mit SSO.",
     "sessionEnded": "Ihre Sitzung wurde vom Server beendet. Melden Sie sich erneut an, um fortzufahren."
   },
   "admin": {

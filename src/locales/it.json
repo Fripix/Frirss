@@ -137,7 +137,7 @@
     "randomOffline": "Casuale: non disponibile offline",
     "randomAgain": "Nuova estrazione",
     "randomEmpty": "Nessun articolo in questa estrazione.",
-    "randomEmptyHint": "Fai una nuova estrazione o modifica l’età massima in Preferenze › Generale."
+    "randomEmptyHint": "Fai una nuova estrazione o modifica l’età massima in Preferenze › Lettura › Casuale."
   },
   "articleRow": {
     "markRead": "Segna come letto",
@@ -176,7 +176,7 @@
     "loadFailed": "Impossibile caricare gli articoli",
     "loadFailedHint": "Il server non ha risposto o ha rifiutato la richiesta.",
     "serverRefused": "FreshRSS rifiuta la connessione",
-    "serverRefusedHint": "La password API potrebbe essere cambiata. Aggiornala in Preferenze › Server.",
+    "serverRefusedHint": "La password API potrebbe essere cambiata. Aggiornala in Preferenze › Feed › Server.",
     "loadFailedAction": "Riprova"
   },
   "readingPane": {
@@ -760,7 +760,7 @@
     "showPassword": "Mostra la password",
     "hidePassword": "Nascondi la password",
     "emailPlaceholder": "nome@example.com",
-    "errorSsoLinkRequired": "Un account FriRSS usa già questo indirizzo email. Accedi con la sua password, poi collegalo al SSO in Preferenze › Generale › Account.",
+    "errorSsoLinkRequired": "Un account FriRSS usa già questo indirizzo email. Accedi con la sua password, poi collegalo al SSO in Preferenze › Account.",
     "sessionEnded": "Il server ha chiuso la tua sessione. Accedi di nuovo per continuare."
   },
   "admin": {

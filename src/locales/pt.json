@@ -137,7 +137,7 @@
     "randomOffline": "Aleatório: indisponível offline",
     "randomAgain": "Nova seleção",
     "randomEmpty": "Sem artigos nesta seleção.",
-    "randomEmptyHint": "Faça uma nova seleção ou altere a idade máxima em Preferências › Geral."
+    "randomEmptyHint": "Faça uma nova seleção ou altere a idade máxima em Preferências › Leitura › Aleatório."
   },
   "articleRow": {
     "markRead": "Marcar como lido",
@@ -176,7 +176,7 @@
     "loadFailed": "Não foi possível carregar os artigos",
     "loadFailedHint": "O servidor não respondeu ou recusou o pedido.",
     "serverRefused": "O FreshRSS recusa a ligação",
-    "serverRefusedHint": "A palavra-passe da API pode ter mudado. Atualize-a em Preferências › Servidores.",
+    "serverRefusedHint": "A palavra-passe da API pode ter mudado. Atualize-a em Preferências › Feeds › Servidores.",
     "loadFailedAction": "Tentar novamente"
   },
   "readingPane": {
@@ -760,7 +760,7 @@
     "showPassword": "Mostrar a palavra-passe",
     "hidePassword": "Ocultar a palavra-passe",
     "emailPlaceholder": "nome@example.com",
-    "errorSsoLinkRequired": "Uma conta FriRSS já usa este endereço de email. Inicie sessão com a respetiva palavra-passe e associe-a ao SSO em Preferências › Geral › Conta.",
+    "errorSsoLinkRequired": "Uma conta FriRSS já usa este endereço de email. Inicie sessão com a respetiva palavra-passe e associe-a ao SSO em Preferências › Conta.",
     "sessionEnded": "O servidor encerrou a sua sessão. Inicie sessão novamente para continuar."
   },
   "admin": {

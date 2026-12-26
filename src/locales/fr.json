@@ -137,7 +137,7 @@
     "randomOffline": "Aléatoire : indisponible hors ligne",
     "randomAgain": "Nouveau tirage",
     "randomEmpty": "Aucun article dans ce tirage.",
-    "randomEmptyHint": "Faites un nouveau tirage, ou modifiez l’ancienneté maximale dans Préférences › Général."
+    "randomEmptyHint": "Faites un nouveau tirage, ou modifiez l’ancienneté maximale dans Préférences › Lecture › Aléatoire."
   },
   "articleRow": {
     "markRead": "Marquer lu",
@@ -176,7 +176,7 @@
     "loadFailed": "Impossible de charger les articles",
     "loadFailedHint": "Le serveur n’a pas répondu ou a refusé la demande.",
     "serverRefused": "FreshRSS refuse la connexion",
-    "serverRefusedHint": "Le mot de passe d’API a peut-être changé. Mettez-le à jour dans Préférences › Serveurs.",
+    "serverRefusedHint": "Le mot de passe d’API a peut-être changé. Mettez-le à jour dans Préférences › Flux › Serveurs.",
     "loadFailedAction": "Réessayer"
   },
   "readingPane": {
@@ -760,7 +760,7 @@
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
     "emailPlaceholder": "nom@example.com",
-    "errorSsoLinkRequired": "Un compte FriRSS utilise déjà cette adresse e-mail. Connectez-vous avec son mot de passe, puis liez-le au SSO dans Préférences › Général › Compte.",
+    "errorSsoLinkRequired": "Un compte FriRSS utilise déjà cette adresse e-mail. Connectez-vous avec son mot de passe, puis liez-le au SSO dans Préférences › Compte.",
     "sessionEnded": "Votre session a été fermée par le serveur. Reconnectez-vous pour continuer."
   },
   "admin": {

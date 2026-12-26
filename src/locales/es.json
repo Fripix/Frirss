@@ -137,7 +137,7 @@
     "randomOffline": "Aleatorio: no disponible sin conexión",
     "randomAgain": "Nueva selección",
     "randomEmpty": "No hay artículos en esta selección.",
-    "randomEmptyHint": "Haz una nueva selección o cambia la antigüedad máxima en Preferencias › General."
+    "randomEmptyHint": "Haz una nueva selección o cambia la antigüedad máxima en Preferencias › Lectura › Aleatorio."
   },
   "articleRow": {
     "markRead": "Marcar como leído",
@@ -176,7 +176,7 @@
     "loadFailed": "No se pudieron cargar los artículos",
     "loadFailedHint": "El servidor no respondió o rechazó la solicitud.",
     "serverRefused": "FreshRSS rechaza la conexión",
-    "serverRefusedHint": "Puede que la contraseña de la API haya cambiado. Actualízala en Preferencias › Servidores.",
+    "serverRefusedHint": "Puede que la contraseña de la API haya cambiado. Actualízala en Preferencias › Fuentes › Servidores.",
     "loadFailedAction": "Reintentar"
   },
   "readingPane": {
@@ -760,7 +760,7 @@
     "showPassword": "Mostrar la contraseña",
     "hidePassword": "Ocultar la contraseña",
     "emailPlaceholder": "nombre@example.com",
-    "errorSsoLinkRequired": "Una cuenta de FriRSS ya usa esta dirección de correo. Inicia sesión con su contraseña y vincúlala al SSO en Preferencias › General › Cuenta.",
+    "errorSsoLinkRequired": "Una cuenta de FriRSS ya usa esta dirección de correo. Inicia sesión con su contraseña y vincúlala al SSO en Preferencias › Cuenta.",
     "sessionEnded": "El servidor ha cerrado tu sesión. Vuelve a iniciar sesión para continuar."
   },
   "admin": {

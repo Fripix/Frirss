@@ -145,7 +145,7 @@
     "randomOffline": "Losowo: niedostępne offline",
     "randomAgain": "Nowe losowanie",
     "randomEmpty": "Brak artykułów w tym losowaniu.",
-    "randomEmptyHint": "Wykonaj nowe losowanie lub zmień maksymalny wiek w Preferencje › Ogólne."
+    "randomEmptyHint": "Wykonaj nowe losowanie lub zmień maksymalny wiek w Preferencje › Czytanie › Losowo."
   },
   "articleRow": {
     "markRead": "Oznacz jako przeczytane",
@@ -184,7 +184,7 @@
     "loadFailed": "Nie udało się wczytać artykułów",
     "loadFailedHint": "Serwer nie odpowiedział lub odrzucił żądanie.",
     "serverRefused": "FreshRSS odrzuca połączenie",
-    "serverRefusedHint": "Hasło API mogło się zmienić. Zaktualizuj je w Preferencje › Serwery.",
+    "serverRefusedHint": "Hasło API mogło się zmienić. Zaktualizuj je w Preferencje › Kanały › Serwery.",
     "loadFailedAction": "Spróbuj ponownie"
   },
   "readingPane": {
@@ -790,7 +790,7 @@
     "showPassword": "Pokaż hasło",
     "hidePassword": "Ukryj hasło",
     "emailPlaceholder": "nazwa@example.com",
-    "errorSsoLinkRequired": "Konto FriRSS już używa tego adresu e-mail. Zaloguj się jego hasłem, a następnie połącz je z SSO w Preferencje › Ogólne › Konto.",
+    "errorSsoLinkRequired": "Konto FriRSS już używa tego adresu e-mail. Zaloguj się jego hasłem, a następnie połącz je z SSO w Preferencje › Konto.",
     "sessionEnded": "Serwer zakończył Twoją sesję. Zaloguj się ponownie, aby kontynuować."
   },
   "admin": {
