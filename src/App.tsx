@@ -579,7 +579,7 @@ export default function App() {
 
   return (
     <>
-      <div className="h-screen flex flex-col overflow-hidden">
+      <div className="app-shell flex flex-col overflow-hidden">
         <OfflineBanner />
         {topbarVisible && <ServerSwitcher />}
         <div className="flex-1 flex overflow-hidden min-h-0">

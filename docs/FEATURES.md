@@ -1515,6 +1515,15 @@ d'adopter la disposition mobile.
   où `dvh` en app installée a déjà laissé une bande blanche (commentaire de
   `index.css`). La variable n'existe pas hors Android, donc les replis
   s'appliquent tels quels.
+- **La même coque pour les trois dispositions** (`.app-shell`) : la hauteur
+  visible (`100dvh`) dans un navigateur, `100vh` en app installée. La
+  disposition « ordinateur » restait calée sur `100vh`, qui compte la barre du
+  navigateur comme repliée : sur une tablette Android à l'horizontale dans
+  Chrome (96 px) et sur un iPad Pro 13" vertical dans Safari (29 px), le bas de
+  la barre latérale et la dernière ligne de l'article étaient hors d'atteinte
+  (1.12.0). Un navigateur sans `dvh` (Chrome avant 108, Safari avant 15.4)
+  garde `100vh` par un `@supports`. `shellHeight.test.ts` refuse tout écran
+  calé sur `h-screen` ou `100vh` en dur.
 
 ### Raccourcis clavier
 Navigation et actions au clavier, chaque raccourci réassignable. Gestes intégrés

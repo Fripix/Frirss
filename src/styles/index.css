@@ -67,6 +67,13 @@ body {
 .app-shell { height: var(--app-height, 100dvh); }
 /* Same rule for the full-screen pages outside the shell (login, error). */
 .screen-min-height { min-height: var(--app-height, 100dvh); }
+/* Browsers without `dvh` (Chrome < 108, Safari < 15.4): an unknown unit behind
+   `var()` makes the height `auto`, not the previous declaration. */
+@supports not (height: 100dvh) {
+  .app-shell { height: var(--app-height, 100vh); }
+  .screen-min-height { min-height: var(--app-height, 100vh); }
+  body { min-height: var(--app-height, 100vh); }
+}
 @media (display-mode: standalone) {
   .app-shell { height: var(--app-height, 100vh); }
   .screen-min-height { min-height: var(--app-height, 100vh); }
