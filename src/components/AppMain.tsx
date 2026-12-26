@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useUiStore } from '../stores/uiStore';
 
 /**
@@ -13,10 +13,10 @@ import { useUiStore } from '../stores/uiStore';
  * page flex) ; le nom visible de la barre latérale n'est plus un titre, pour
  * ne pas l'annoncer deux fois.
  */
-export default function AppMain({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
+export default function AppMain({ className, children }: { className?: string; children: ReactNode }) {
   const appTitle = useUiStore((s) => s.appTitle);
   return (
-    <main className={className} style={style}>
+    <main className={className}>
       <h1 className="sr-only">{appTitle}</h1>
       {children}
     </main>

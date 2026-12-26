@@ -1181,7 +1181,7 @@ export interface FeedState {
   // Feedback after a manual refresh: how many new articles arrived and where.
   // Drives the "X new articles" banner + the per-feed pulse; cleared after a
   // few seconds by the banner.
-  refreshResult: { totalNew: number; newByFeed: Record<string, number>; at: number } | null;
+  refreshResult: { totalNew: number; newByFeed: Record<string, number> } | null;
   /** Articles arrivés dans la vue affichée depuis son chargement (bandeau, discussion #14). */
   newInView: number;
   /**
@@ -4477,7 +4477,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       await get().loadSubscriptions({ countArrivals: false });
       await get().loadArticles();
       const { totalNew, newByFeed } = computeRefreshDelta(before, get().unreadCounts);
-      set({ refreshResult: { totalNew, newByFeed, at: Date.now() } });
+      set({ refreshResult: { totalNew, newByFeed } });
       return;
     }
 
@@ -4501,7 +4501,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       await get().loadSubscriptions({ countArrivals: false });
       await get().loadArticles();
       const { totalNew, newByFeed } = computeRefreshDelta(before, get().unreadCounts);
-      set({ refreshResult: { totalNew, newByFeed, at: Date.now() } });
+      set({ refreshResult: { totalNew, newByFeed } });
       return;
     }
 
@@ -4546,10 +4546,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       phase = nextPhase(status === null ? null : status?.status, startedAt, Date.now(), !!status?.continuing);
       set({
         refreshPhase: phase,
-        refreshResult: {
-          ...computeRefreshDelta(before, get().unreadCounts),
-          at: Date.now(),
-        },
+        refreshResult: computeRefreshDelta(before, get().unreadCounts),
       });
     }
 
@@ -4558,7 +4555,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     await get().loadArticles();
     if (!stillActive()) return;
     const { totalNew, newByFeed } = computeRefreshDelta(before, get().unreadCounts);
-    set({ refreshResult: { totalNew, newByFeed, at: Date.now() }, refreshPhase: phase });
+    set({ refreshResult: { totalNew, newByFeed }, refreshPhase: phase });
   },
 
   replayQueue: async () => {

@@ -823,9 +823,8 @@ function GridCardsSection() {
   );
 }
 
-/** Une ligne à curseur (libellé, curseur, valeur en px). Aussi dans Mise en page,
- *  où les libellés prennent la couleur des interrupteurs voisins (`labelColor`). */
-export function FontRow({ label, value, min, max, step, onChange, labelColor = 'var(--reading-text)' }: { label: string; value: string; min: number; max: number; step?: number; onChange: (value: string) => void; labelColor?: string }) {
+/** Une ligne à curseur (libellé, curseur, valeur en px). Aussi dans Mise en page. */
+export function FontRow({ label, value, min, max, step, onChange }: { label: string; value: string; min: number; max: number; step?: number; onChange: (value: string) => void }) {
   const id = useId();
   return (
     // Le libellé passe à la ligne plutôt que d'être coupé : à 320 px,
@@ -833,7 +832,7 @@ export function FontRow({ label, value, min, max, step, onChange, labelColor = '
     // fin (idée de la campagne 1.9.2). La valeur ne se coupe jamais : « 1200px »
     // tenait à 0,4 px près dans ses 40 px.
     <div className="flex items-center gap-3">
-      <label htmlFor={id} className="text-[13px] leading-snug flex-1 min-w-0 break-words" style={{ color: labelColor }}>
+      <label htmlFor={id} className="text-[13px] leading-snug flex-1 min-w-0 break-words" style={{ color: 'var(--reading-text)' }}>
         {label}
       </label>
       <input

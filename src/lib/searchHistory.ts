@@ -34,12 +34,11 @@ function normalize(query: string): string {
 export function addToHistory(
   list: string[],
   query: string,
-  max = MAX_SEARCH_HISTORY
 ): string[] {
   const value = query.trim();
   if (!value) return list;
   const key = normalize(value);
-  return [value, ...list.filter((q) => normalize(q) !== key)].slice(0, max);
+  return [value, ...list.filter((q) => normalize(q) !== key)].slice(0, MAX_SEARCH_HISTORY);
 }
 
 export function loadSearchHistory(serverId: ServerId): string[] {

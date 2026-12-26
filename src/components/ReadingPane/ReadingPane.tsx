@@ -1859,10 +1859,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           </button>
         )}
 
-        {/* Desktop: full inline action toolbar. Mobile: actions move to a
-            bottom bar (see below) — keep only Back up here. */}
-        {!isMobileOrTablet && (
-          <>
+        {/* Desktop: full inline action toolbar. Mobile has its own bottom bar
+            (see below). */}
         {/* Mark read / unread */}
         {showReadBtn && <ActionBtn
           icon={article.read ? (
@@ -2128,8 +2126,6 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             </svg>
           </button>
         </div>}
-          </>
-        )}
 
         {/* Reading progress bar — overlays bottom border */}
         {readProgress > 0 && (

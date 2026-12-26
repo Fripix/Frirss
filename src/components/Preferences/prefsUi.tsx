@@ -48,17 +48,17 @@ export function PrefHeading({ children, navLabel, action, tag, id }: {
   );
 }
 
-export function PrefGroupTitle({ children, id, className = '' }: { children: ReactNode; id?: string; className?: string }) {
+export function PrefGroupTitle({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <h4 id={id} className={`prefs-h4 ${className}`}>
+    <h4 id={id} className="prefs-h4">
       {children}
     </h4>
   );
 }
 
 /** Le texte d'aide d'une sous-partie, sous son titre. */
-export function PrefIntro({ children, id }: { children: ReactNode; id?: string }) {
-  return <p id={id} className="prefs-intro">{children}</p>;
+export function PrefIntro({ children }: { children: ReactNode }) {
+  return <p className="prefs-intro">{children}</p>;
 }
 
 /**

@@ -24,13 +24,10 @@ interface HighlightRect { top: number; left: number; width: number; height: numb
 
 type SectionId = 'reading' | 'appearance' | 'layout' | 'keyboard' | 'feeds' | 'labels' | 'offline' | 'ai' | 'account' | 'admin';
 
-/** « Général » a été scindé en Lecture, Clavier et Compte : un ancien lien y mène encore. */
-const LEGACY_SECTIONS: Record<string, SectionId> = { general: 'reading' };
 const ALL_SECTIONS: readonly SectionId[] = ['reading', 'appearance', 'layout', 'keyboard', 'feeds', 'labels', 'offline', 'ai', 'account', 'admin'];
 
 function sectionOf(tab: string | null | undefined): SectionId {
   if (!tab) return 'reading';
-  if (LEGACY_SECTIONS[tab]) return LEGACY_SECTIONS[tab];
   return (ALL_SECTIONS as readonly string[]).includes(tab) ? (tab as SectionId) : 'reading';
 }
 

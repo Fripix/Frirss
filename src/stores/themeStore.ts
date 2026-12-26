@@ -912,7 +912,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     savedThemes: initialSaved,
     labelColors: loadLabelColors(),
     preferencesOpen: false,
-    preferencesTab: null, // null = default ('general'), or force a specific tab on open
+    preferencesTab: null, // null = default ('reading'), or force a specific tab on open
     preferencesIntent: null, // null = just open the section
     preferencesOpenId: 0,  // increments each open — forces useEffect to re-fire
 

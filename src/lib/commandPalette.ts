@@ -11,7 +11,6 @@
 // Casse et accents repliés (« securite » atteint « Sécurité ») : la même
 // fonction que la recherche, pas une copie.
 import { normalizeForSearch } from './searchMatch';
-export { normalizeForSearch };
 
 export interface Command {
   id: string;

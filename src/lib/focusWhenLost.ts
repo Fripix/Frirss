@@ -12,9 +12,9 @@
  */
 
 /** Le focus est perdu : nulle part, sur `<body>`, ou sur un élément sorti de la page. */
-export function focusIsLost(doc: Document = document): boolean {
-  const active = doc.activeElement;
-  return !active || active === doc.body || !active.isConnected;
+export function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body || !active.isConnected;
 }
 
 /** Focalise le premier candidat présent et non désactivé, si le focus est perdu. */

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeForSearch, matchScore, rankCommands, paletteOptionId, type Command } from './commandPalette';
+import { normalizeForSearch } from './searchMatch';
+import { matchScore, rankCommands, paletteOptionId, type Command } from './commandPalette';
 
 const cmd = (id: string, label: string, group = 'feeds'): Command =>
   ({ id, label, group, run: () => {} });

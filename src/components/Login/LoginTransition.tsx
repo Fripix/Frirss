@@ -93,7 +93,7 @@ export default function LoginTransition({ variant = 'portal', onDone }: LoginTra
     }
 
     // Paint the masking layer (opaque bg + accelerating rain)
-    function paintRain(speedMul: number, brightness: number) {
+    function paintRain(speedMul: number) {
       // Trailing fade keeps the rain readable while staying opaque enough to mask
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = bg;
@@ -106,7 +106,7 @@ export default function LoginTransition({ variant = 'portal', onDone }: LoginTra
         const x = i * fontSize;
         const y = drops[i] * fontSize;
         ctx.fillStyle = Math.random() > 0.96 ? '#ffffff' : accent;
-        ctx.globalAlpha = brightness;
+        ctx.globalAlpha = 1;
         ctx.fillText(randomGlyph(), x, y);
         if (y > height && Math.random() > 0.92) drops[i] = 0;
         drops[i] += speeds[i] * speedMul;
@@ -131,7 +131,7 @@ export default function LoginTransition({ variant = 'portal', onDone }: LoginTra
       }
 
       if (variant === 'portal') {
-        paintRain(1 + eased * 2, 1);
+        paintRain(1 + eased * 2);
         // Punch an expanding hole from the centre to reveal the app behind
         const maxR = Math.hypot(width, height) / 2;
         const r = eased * maxR * 1.05;
@@ -157,7 +157,7 @@ export default function LoginTransition({ variant = 'portal', onDone }: LoginTra
       else { // 'scanline'
         // A glowing horizontal line sweeps top→bottom. Above it the code is wiped
         // away to reveal the interface; below it the rain keeps falling.
-        paintRain(1 + eased * 1.5, 1);
+        paintRain(1 + eased * 1.5);
         const sweepY = eased * height;
         // Reveal everything above the sweep line
         ctx.globalCompositeOperation = 'destination-out';

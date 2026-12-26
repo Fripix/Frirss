@@ -1282,7 +1282,7 @@ export default function ArticleList() {
       void markAllAsRead();
       return;
     }
-    if (markAllReadAction(confirmMarkAllRead, false) === 'ask') {
+    if (markAllReadAction(confirmMarkAllRead) === 'ask') {
       // Le relevé des non-lus part MAINTENANT, pendant que la question est
       // lue : il coûte une requête par millier d'articles, et ce temps ne doit
       // pas s'ajouter après la validation. Annuler l'abandonne, il n'a rien
@@ -1486,7 +1486,7 @@ export default function ArticleList() {
           onMarkRange={(direction) => {
             // Le menu se ferme derrière ce clic : l'article est capturé ici,
             // il ne sera plus atteignable par `menuArticle` ensuite.
-            if (markAllReadAction(confirmMarkAllRead, false) === 'ask') {
+            if (markAllReadAction(confirmMarkAllRead) === 'ask') {
               setAsk({ kind: direction, article: menuArticle });
               return;
             }
@@ -1530,10 +1530,10 @@ export default function ArticleList() {
             <div className="flex-1 flex items-center">
               <ToolbarBtn flex1 iconOnly icon={<SearchIcon />} label={t('articleList.search')} onClick={() => setSearchOpen(true)} />
               <ToolbarBtn flex1 iconOnly icon={<MarkUnreadIcon />} label={t('articleList.unread')} active={filter === 'unread'} pressed={filter === 'unread'}
-                onClick={() => useFeedStore.getState().setUnreadFilter(filter !== 'unread')} />
+                onClick={toggleUnreadFilter} />
               {randomButton && <ToolbarBtn flex1 iconOnly {...randomButton} />}
               <ToolbarBtn flex1 iconOnly icon={<StarIcon filled={filter === 'starred'} />} label={t('articleList.starred')} active={filter === 'starred'} pressed={filter === 'starred'}
-                onClick={() => useFeedStore.getState().setFilter(filter === 'starred' ? 'all' : 'starred')} />
+                onClick={toggleStarredFilter} />
               {canMarkAll && (
                 <ToolbarBtn flex1 iconOnly icon={<MarkAllReadIcon />} label={t('articleList.markAllRead')} onClick={handleMarkAllRead} />
               )}

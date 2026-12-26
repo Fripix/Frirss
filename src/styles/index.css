@@ -725,8 +725,7 @@ html {
   white-space: nowrap;
 }
 
-/* Preferences: highlight overlay animation.
-   `highlight-pulse` vivait ici sans qu'aucun composant ne la nomme — retirée. */
+/* Preferences: highlight overlay animation. */
 @keyframes highlight-glow {
   0%, 100% { box-shadow: 0 0 8px 2px rgba(59, 130, 246, 0.45), inset 0 0 12px rgba(59, 130, 246, 0.05); }
   50% { box-shadow: 0 0 24px 6px rgba(59, 130, 246, 0.7), inset 0 0 30px rgba(59, 130, 246, 0.1); }
@@ -1845,9 +1844,6 @@ html {
   position: relative;
   z-index: 2;
 }
-@media (prefers-reduced-motion: reduce) {
-  .preview-zone { transition: none; }
-}
 
 /* Panneau Préférences — forme, zones sûres et cibles tactiles suivent la même
    décision. `Preferences.tsx` choisit sa forme avec useBreakpoint(), qui honore
@@ -2620,9 +2616,6 @@ summary:focus-visible,
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-}
-
 /* ── Feuille du bas (menus du format mobile) ──────────────────────── */
 .bottom-sheet-root {
   position: fixed;
@@ -2899,8 +2892,7 @@ summary:focus-visible,
   background: var(--badge-bg);
 }
 
-.palette__empty,
-.palette__foot {
+.palette__empty {
   padding: 14px 18px;
   font-size: 12px;
   color: var(--list-summary);
@@ -2915,9 +2907,6 @@ summary:focus-visible,
   color: var(--list-time);
   border-top: 1px solid var(--panel-border);
   background: var(--panel-header-bg);
-}
-
-@media (prefers-reduced-motion: reduce) {
 }
 
 /* ── Repère du tirage aléatoire (bouton Aléatoire masqué) ─────────── */

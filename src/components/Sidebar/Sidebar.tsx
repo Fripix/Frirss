@@ -2082,7 +2082,6 @@ interface LabelDropItemProps {
   isSelected: boolean;
   onClick: () => void;
   onArticleDrop: (article: Article, labelId: string) => void;
-  isParentEntry?: boolean;
   labelColor: string | null;
   isChild?: boolean;
   /** Total de l'étiquette, lus compris (pastille grise). */
@@ -2106,7 +2105,7 @@ function LabelCounts({ unread, count }: { unread?: number; count?: number }) {
   );
 }
 
-function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, isParentEntry, labelColor, isChild, count, unread }: LabelDropItemProps) {
+function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, labelColor, isChild, count, unread }: LabelDropItemProps) {
   const [dragOver, setDragOver] = useState(false);
 
   function handleDragOver(e: ReactDragEvent) {
@@ -2126,7 +2125,7 @@ function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, isPa
     e.preventDefault();
     setDragOver(false);
     const json = e.dataTransfer.getData('application/frirss-article-json');
-    if (json && onArticleDrop) {
+    if (json) {
       try {
         onArticleDrop(JSON.parse(json), labelId);
       } catch { /* ignore */ }
@@ -2151,16 +2150,12 @@ function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, isPa
         margin: dragOver ? '2px 6px' : '0',
         boxShadow: dragOver ? '0 0 12px color-mix(in srgb, var(--accent) 50%, transparent)' : undefined,
         fontSize: 'var(--fs-sidebar-feed)',
-        fontStyle: isParentEntry ? 'italic' : undefined,
-        opacity: isParentEntry ? 0.7 : undefined,
       }}
     >
       <LabelTagIcon
         style={dragOver
           ? { color: 'var(--on-accent)', opacity: 1 }
-          : isParentEntry
-            ? { color: labelColor || 'var(--accent)', opacity: 0.5 }
-            : { color: iconColor, opacity: labelColor ? 0.7 : 0.45 }
+          : { color: iconColor, opacity: labelColor ? 0.7 : 0.45 }
         }
       />
       <span dir="auto" className="truncate flex-1 text-left">{name}</span>

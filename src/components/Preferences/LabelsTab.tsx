@@ -5,87 +5,18 @@ import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useFeedStore } from '../../stores/feedStore';
 import ToggleSwitch from '../ToggleSwitch';
-import type { Tag } from '../../types';
 import { TabResetButton } from './TabResetButton';
 import ConfirmDialog from '../ConfirmDialog';
 import { useBackLayer } from '../../hooks/useAndroidBack';
 import { swatchPopoverWidth, isCoarsePointer } from '../../lib/swatchPopover';
 import { nameOwners, takenBy, type NameOwners } from '../../lib/labelNames';
 import NameRefusal from '../NameRefusal';
+import { groupLabels } from '../../utils/labels';
 import { byData, focusFirstIfLost } from '../../lib/focusWhenLost';
 import { PrefCard, PrefIntro, PrefRow } from './prefsUi';
 
-// Label grouping item (Preferences labels tab)
-interface PrefLabelChild { tag: Tag; leafName: string }
-interface PrefLabelItem { type: 'single' | 'parent' | 'group'; tag?: Tag; name: string; children?: PrefLabelChild[] }
-
 type DropPosition = 'before' | 'after' | 'onto';
 interface DropTarget { id: string; position: DropPosition }
-
-/**
- * Group labels by prefix (same logic as Sidebar) for hierarchical display.
- */
-function groupLabelsForPrefs(labels: Tag[], labelOrder: string[] = [], sortAlpha = true): PrefLabelItem[] {
-  const childrenByPrefix: Record<string, PrefLabelChild[]> = {};
-  const flatByName: Record<string, { tag: Tag; name: string }> = {};
-
-  labels.forEach((tag) => {
-    const fullName = tag.id.split('/label/').pop();
-    if (!fullName) return;
-    const slashIdx = fullName.indexOf('/');
-    if (slashIdx > 0) {
-      const prefix = fullName.substring(0, slashIdx);
-      if (!childrenByPrefix[prefix]) childrenByPrefix[prefix] = [];
-      childrenByPrefix[prefix].push({ tag, leafName: fullName.substring(slashIdx + 1) });
-    } else {
-      flatByName[fullName] = { tag, name: fullName };
-    }
-  });
-
-  const result: PrefLabelItem[] = [];
-  const allNames = new Set([...Object.keys(flatByName), ...Object.keys(childrenByPrefix)]);
-  const sorted = [...allNames].sort();
-
-  sorted.forEach((name) => {
-    const flat = flatByName[name];
-    const children = childrenByPrefix[name];
-    if (flat && children) {
-      result.push({ type: 'parent', tag: flat.tag, name: flat.name, children });
-    } else if (children) {
-      result.push({ type: 'group', name, children });
-    } else if (flat) {
-      result.push({ type: 'single', tag: flat.tag, name: flat.name });
-    }
-  });
-
-  // Apply custom order
-  if (!sortAlpha && labelOrder.length > 0) {
-    result.sort((a, b) => {
-      const aId = a.tag?.id || a.children?.[0]?.tag.id || '';
-      const bId = b.tag?.id || b.children?.[0]?.tag.id || '';
-      const ai = labelOrder.indexOf(aId);
-      const bi = labelOrder.indexOf(bId);
-      if (ai === -1 && bi === -1) return 0;
-      if (ai === -1) return 1;
-      if (bi === -1) return -1;
-      return ai - bi;
-    });
-    result.forEach((item) => {
-      if (item.children) {
-        item.children.sort((a, b) => {
-          const ai = labelOrder.indexOf(a.tag.id);
-          const bi = labelOrder.indexOf(b.tag.id);
-          if (ai === -1 && bi === -1) return 0;
-          if (ai === -1) return 1;
-          if (bi === -1) return -1;
-          return ai - bi;
-        });
-      }
-    });
-  }
-
-  return result;
-}
 
 export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () => void }) {
   const { t } = useTranslation();
@@ -118,7 +49,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   }, [focusAfter]);
   const focusRow = (labelId: string, action: 'rename' | 'move') => setFocusAfter({ labelId, action });
 
-  const grouped = groupLabelsForPrefs(labels, labelOrder, labelSortAlpha);
+  const grouped = groupLabels(labels, labelOrder, labelSortAlpha);
 
   // Build flat list of all label IDs for drag-reorder
   const allLabelIds = labels.map((l) => l.id);
@@ -722,7 +653,7 @@ function LabelRow({
           e.dataTransfer.effectAllowed = 'move';
           setDragId(labelId);
         }}
-        onDragEnd={() => { if (onDragCleanup) onDragCleanup(); else { setDragId(null); setDropTarget(null); } }}
+        onDragEnd={onDragCleanup}
       >
         {/* Drag handle */}
         {draggable && (

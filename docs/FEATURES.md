@@ -10150,8 +10150,8 @@ administrateurs. La langue se choisit par son **nom dans sa propre langue**
 téléphone et trois au-delà ; avant, des codes (« FR », « UK », « ZH »). Dans
 Étiquettes, le tri s'appelle « Trier par ordre alphabétique »
 (`preferences.labels.sortAlpha`), plus « A→Z » écrit en dur. « Général », un bloc de onze réglages sans ordre, a été
-réparti entre Lecture, Clavier et Compte ; `openPreferences('general')` mène
-encore à Lecture.
+réparti entre Lecture, Clavier et Compte ; un nom de section inconnu ouvre
+Lecture.
 
 **Échap ferme le panneau même quand le focus est retombé sur la page**
 (1.8.0) : la touche est écoutée sur le panneau (`onKeyDown`) ET sur le

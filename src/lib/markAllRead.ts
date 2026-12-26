@@ -20,12 +20,10 @@ export const UNDO_PAGES = 25;
 export const UNDO_CAP = UNDO_PAGE * UNDO_PAGES;
 
 // Decide what a "Mark all as read" click should do:
-//  - confirmation disabled           → mark immediately
-//  - confirmation enabled, first tap  → ask (show the "Confirm?" state)
-//  - confirmation enabled, confirming → mark
-export function markAllReadAction(confirmEnabled: boolean, isConfirming: boolean): MarkAllAction {
-  if (!confirmEnabled) return 'mark';
-  return isConfirming ? 'mark' : 'ask';
+//  - confirmation disabled → mark immediately
+//  - confirmation enabled  → ask (the confirmation dialog then marks by itself)
+export function markAllReadAction(confirmEnabled: boolean): MarkAllAction {
+  return confirmEnabled ? 'ask' : 'mark';
 }
 
 /**

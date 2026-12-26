@@ -118,11 +118,11 @@ const SNIPPET_LENGTH = 200;
  * texte ne correspond pas. La correspondance tombe au DÉBUT, pour rester
  * visible là où la ligne coupe.
  */
-export function snippet(text: string, terms: readonly string[], lead = SNIPPET_LEAD): string | null {
+export function snippet(text: string, terms: readonly string[]): string | null {
   const ranges = terms.length ? hitRanges(text, terms) : [];
   if (!ranges.length) return null;
   const [start] = ranges[0];
-  const from = Math.max(0, start - lead);
+  const from = Math.max(0, start - SNIPPET_LEAD);
   const to = Math.min(text.length, from + SNIPPET_LENGTH);
   return `${from > 0 ? '…' : ''}${text.slice(from, to).trim()}${to < text.length ? '…' : ''}`;
 }
