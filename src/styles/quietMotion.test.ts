@@ -77,3 +77,42 @@ describe('mouvement sobre', () => {
     for (const r of rules((s) => s === '.sidebar-feed-edit-btn')) expect(decls(r, 'opacity')).not.toContain('0');
   });
 });
+
+/*
+ * Une ligne de liste qui garde l'état final de son entrée (`both`,
+ * `forwards`) garde un `transform` après l'animation, et Chrome ne s'appuie
+ * pas sur elle quand des articles arrivent au-dessus : au retour sur l'onglet,
+ * la ligne qu'on lisait glissait. L'état final est le style normal : rien à
+ * garder.
+ */
+describe('entrée des premières lignes de la liste', () => {
+  const frames = css.match(/@keyframes rowSettle\s*\{([\s\S]*?\})\s*\}/)?.[1] ?? '';
+  const entry = rules((s) => s === '.article-row[data-stagger]').flatMap((r) => decls(r, 'animation'));
+
+  it('ne garde pas son état final une fois jouée', () => {
+    const played = entry.filter((v) => v !== 'none');
+    expect(played).toHaveLength(1);
+    expect(played[0]).toMatch(/^rowSettle /);
+    expect(played[0]).not.toMatch(/\b(both|forwards)\b/);
+  });
+
+  // Les retards de 25 ms par ligne : sans l'état de départ, la ligne
+  // paraîtrait, disparaîtrait puis entrerait.
+  it('tient l’état de départ pendant son retard', () => {
+    expect(entry[0]).toMatch(/\bbackwards\b/);
+    expect(frames).toMatch(/from\s*\{\s*opacity:\s*0;\s*transform:\s*translateY\(4px\)/);
+  });
+
+  // Sinon la fin de l'animation ferait un saut.
+  it('finit exactement sur le style normal d’une ligne : ni opacité ni translation à elle', () => {
+    expect(frames).toMatch(/to\s*\{\s*opacity:\s*1;\s*transform:\s*translateY\(0\)/);
+    for (const r of rules((s) => /^\.article-row(\.article-row-active|\[data-unread\])?$/.test(s))) {
+      expect(decls(r, 'opacity'), r.selector).toEqual([]);
+      expect(decls(r, 'transform'), r.selector).toEqual([]);
+    }
+  });
+
+  it('mouvement réduit : aucune entrée', () => {
+    expect(entry).toContain('none');
+  });
+});

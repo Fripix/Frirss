@@ -948,9 +948,13 @@ html {
    article dans la vue, et seulement s'il y entre dans les dix premières lignes
    (`src/lib/rowStagger.ts`). Une ligne déjà rendue ne le reprend jamais — sans
    quoi tout retrait, qui fait remonter les suivantes d'un cran, ferait rejouer
-   l'animation à une ligne qui n'a pas quitté l'écran. */
+   l'animation à une ligne qui n'a pas quitté l'écran.
+   `backwards`, pas `both` : l'état final est le style normal, et le garder
+   laisse un `transform` sur la ligne. Chrome ne s'appuie alors pas sur elle
+   quand des articles arrivent au-dessus, et la ligne qu'on lisait glissait au
+   retour sur l'onglet. */
 .article-row[data-stagger] {
-  animation: rowSettle 0.24s var(--ease-out) both;
+  animation: rowSettle 0.24s var(--ease-out) backwards;
 }
 
 @keyframes rowSettle {

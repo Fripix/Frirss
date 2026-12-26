@@ -2162,6 +2162,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   Le suivi des identifiants vus est mis à jour dans un effet, **jamais pendant
   le rendu** : un double rendu (StrictMode) verrait sinon toutes les lignes
   comme déjà vues dès la première peinture, et plus rien ne s'animerait.
+  L'animation **ne garde pas son état final** (`backwards`, pas `both`) : le
+  `transform` gardé sur ces lignes empêchait Chrome de s'y appuyer quand des
+  articles arrivaient au-dessus, et la ligne qu'on lisait glissait au retour
+  sur l'onglet (1.12.0).
   **Second piège, même symptôme** : la clé de rendu d'une bande de date valait
   `${label}-${index}`. Vider une bande — marquer lu le dernier article
   d'« Aujourd'hui » — décalait l'index de toutes les suivantes, donc leur clé :
