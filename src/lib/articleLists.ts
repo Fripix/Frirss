@@ -42,7 +42,7 @@ function readItem(el: Element): Item {
     const n = walker.currentNode;
     if (link && !link.contains(n)) link = null;
     if (n instanceof Element) {
-      const page = n.tagName === 'A' ? /^\s*([^#]*)#(.+)/.exec(n.getAttribute('href') ?? '') : null;
+      const page = n.tagName === 'A' ? /^([^#]*)#(.+)/.exec(n.getAttribute('href') ?? '') : null;
       if (page) {
         link = n;
         item.anchors?.push([page[1], page[2]]);
@@ -126,9 +126,13 @@ export function markLists(body: Element): void {
     const items = entries.map(readItem);
     const shown = items.filter((i) => !i.blank);
     const every = (test: (i: Item) => boolean) => shown.every(test);
+    // « • Jay Peters », « • Share: » (The Verge) : une seule entrée visible, les
+    // boutons d'à côté ont été vidés. Une entrée qui porte une sous-liste n'est
+    // pas vide.
+    const alone = shown.length === 1 && items.length > 1 && items.every((i) => !i.blank || !i.el.querySelector('ul, ol'));
     const bare = menus.has(list)
       || (shown.length > 0 && numbered(shown))
-      || (!ordered && (isContents(shown, hasTarget) || every((i) => i.media) || every((i) => TYPED_BULLET.test(i.text))));
+      || (!ordered && (alone || isContents(shown, hasTarget) || every((i) => i.media) || every((i) => TYPED_BULLET.test(i.text))));
     if (bare) list.classList.add('no-marker');
     else if (!ordered) for (const i of items) if (i.blank || i.checkbox) i.el.classList.add('no-marker');
   }

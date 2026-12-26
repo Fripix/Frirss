@@ -4380,7 +4380,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   - des numéros déjà tapés qui se suivent, une puce, un tiret ou un émoji déjà
     tapé en tête de chaque entrée ;
   - dans une liste à puces, une entrée vide, une case à cocher, une entrée qui
-    n'est qu'une sous-liste.
+    n'est qu'une sous-liste ; et la seule entrée visible quand les autres sont
+    vides (« Jay Peters » ou « Share: » chez The Verge, boutons vidés).
   Une liste de liens vers d'autres pages prend des puces : choix du mainteneur.
   Une entrée écrite dans l'autre sens que sa liste (« iPhone 17 Pro » dans un
   article arabe) a sa marque de son côté, dans la colonne (`:dir()`). Même

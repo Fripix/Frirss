@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sanitizeArticleBody, sanitizeTranslation } from '../utils/sanitizeHtml';
 import { segmentArticle } from './articleSegments';
+import { expectLinearCpu } from '../../server/test/workMeasures';
 
 /*
  * Les listes d'un article n'avaient ni puce ni numéro : la remise à zéro de
@@ -48,6 +49,12 @@ describe('listes qui gardent leurs puces ou leurs numéros', () => {
     ['une seule entrée tapée d’une puce', ul('• Un', 'Deux'), [true]],
     ['arabe', ul('بطارية كبيرة', 'كاميرا قوية'), [true]],
     ['une seule entrée', ul('Une remarque'), [true]],
+    ['une seule entrée, à lien', ul('<a href="https://example.com/1">Lire aussi : le test</a>'), [true]],
+    ['deux entrées visibles et des vides', ul('Un', '', 'Deux', ''), [true]],
+    ['une étape seule, suivie de vides, à partir de 4', '<ol start="4"><li>Relancer</li><li></li></ol>', [true]],
+    ['une entrée et une autre qui n’est qu’une sous-liste', ul('Un', ul('Sous-liste', 'Suite')), [true, true]],
+    ['une entrée et une image pas encore chargée', ul('Un', '<img data-src="https://example.com/a.png" alt="">'), [true]],
+    ['une entrée et une vidéo', ul('Un', '<video src="https://example.com/a.mp4"></video>'), [true]],
   ])('%s', (_name, html, expected) => {
     expect(marked(html)).toEqual(expected);
   });
@@ -68,7 +75,12 @@ describe('listes sans marque : elle ferait double emploi', () => {
     ['puces déjà tapées', ul('• Un', '• Deux'), [false]],
     ['tirets déjà tapés', ul('– Un', '- Deux'), [false]],
     ['émojis en guise de puces', ul('✅ Un', '🚀 Deux', '3️⃣ Trois', '🇨🇭 Quatre'), [false]],
+    ['une sous-liste dans une entrée sans texte, seule', ul(ul('Un', 'Deux')), [false, true]],
     ['entrées toutes vides', ul('', '<br>'), [false]],
+    ['nom de l’auteur, boutons de suivi vidés (The Verge)', ul('Jay Peters', '', '<span> </span>'), [false]],
+    ['« Share: », boutons de partage vidés', ul('', 'Share:', '<a href="https://example.com/share"></a>'), [false]],
+    ['une image seule, le reste vide', ul(IMG, ''), [false]],
+    ['une vidéo seule, le reste vide', ul('<video src="https://example.com/a.mp4"></video>', ''), [false]],
   ])('%s', (_name, html, expected) => {
     expect(marked(html)).toEqual(expected);
   });
@@ -137,6 +149,14 @@ describe('traduction et volet', () => {
     expect(el.querySelector('ol > li')!.getAttribute('type')).toBe('a');
     expect(el.querySelector('ul')!.className).toBe('no-marker');
     expect(el.querySelector('.fixed')).toBeNull();
+  });
+
+  it.each([
+    ['blancs en tête d’une adresse', (n: number) => ul(`<a href="${'&nbsp;'.repeat(n / 6)}x">Un</a>`)],
+    ['blancs et crochets en tête d’une entrée', (n: number) => ul(`${'( ['.repeat(n / 3)}x`)],
+    ['chevrons sans fin', (n: number) => ul('&lt;p '.repeat(n / 6))],
+  ])('texte piégé lu en temps linéaire : %s', (_name, make) => {
+    expectLinearCpu((html) => sanitizeArticleBody(html, 2), make, 240_000);
   });
 
   it('beaucoup d’entrées très imbriquées : chaque nœud n’est lu que par sa liste', () => {
