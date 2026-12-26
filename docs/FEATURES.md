@@ -11809,7 +11809,8 @@ les clés modifiées sur l'appareil.
   une catégorie repliée sur l'ordinateur se rouvre une minute plus tard, parce
   que le téléphone en a replié une autre entre-temps. Rare, et refait d'un
   geste ; une fusion par entrée reste une idée.
-- **Amorçage** : un `200` sans aucune clé synchronisée = compte neuf ; toutes
+- **Amorçage** : un `200` dont l'objet `preferences` ne porte aucune clé
+  synchronisée = compte neuf ; toutes
   les clés synchronisées sont marquées sales et partent, depuis l'état local.
   **Un compte ne reçoit pas les réglages du compte précédent du même
   navigateur** (1.12.0) : jusque-là, un compte neuf voyait puis enregistrait
@@ -11852,7 +11853,11 @@ les clés modifiées sur l'appareil.
   1.6.1, une erreur réseau ou un 5xx retombait sur `{}`, donc sur l'amorçage :
   l'état local de ce navigateur — souvent des valeurs par défaut, remises par
   une déconnexion — écrasait toutes les préférences du compte, sur tous les
-  appareils. Désormais un échec n'applique rien, n'écrit rien et **ne démarre
+  appareils. Un `200` sans objet `preferences` est un échec aussi (1.12.0) :
+  un portail placé devant FriRSS peut répondre ainsi sa page de connexion, et
+  le compte était remis à l'usine jusque sur le serveur. De même, un envoi
+  auquel FriRSS n'a pas répondu `ok` n'est pas reçu : il repart
+  (`src/api/backend.ts`, `prefsSync.unreadable.test.ts`). Un échec n'applique rien, n'écrit rien et **ne démarre
   pas** l'écriture différée (sans lecture réussie, aucune valeur connue : rien
   ne dit ce qui a vraiment changé ici). La lecture est retentée (5 s, puis
   doublée jusqu'à 60 s) et la première réussie décide ; un changement fait

@@ -233,11 +233,18 @@ export async function getActualizeStatus(
 // ── Preferences ─────────────────────────────────────────────────────
 export async function getPreferences(): Promise<Record<string, unknown>> {
   const { data } = await backend.get<{ preferences: Record<string, unknown> }>('/preferences');
+  const prefs: unknown = data?.preferences;
+  // Un portail placé devant FriRSS peut répondre sa page de connexion avec un
+  // 200. Ce n'est pas un compte vide (`{}`) : pris pour tel, ses réglages
+  // étaient remplacés sur le serveur. C'est une lecture en échec.
+  if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) throw new Error('unreadable preferences');
   return data.preferences;
 }
 
 export async function savePreferences(prefs: Record<string, unknown>): Promise<void> {
-  await backend.put('/preferences', prefs);
+  const { data } = await backend.put<{ ok?: boolean }>('/preferences', prefs);
+  // Même portail : sans la réponse de FriRSS, rien n'a été enregistré.
+  if (data?.ok !== true) throw new Error('preferences not saved');
 }
 
 
