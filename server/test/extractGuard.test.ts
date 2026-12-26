@@ -93,7 +93,7 @@ describe('extractInWorker — l’analyse hors de la boucle principale', () => {
   it('pendant une analyse piégée, la boucle principale continue de tourner et le délai l’arrête', async () => {
     const terminated = vi.spyOn(Worker.prototype, 'terminate');
     try {
-      const err = await extractInWorker('https://example.com/large', wideAndDeep(), 1500).catch((e: unknown) => e);
+      const err = await extractInWorker('https://example.com/large', wideAndDeep(), 200).catch((e: unknown) => e);
       // Un délai n'est pas une page piégée (relecture 1.9.0) : un serveur
       // chargé peut le dépasser sur une page ordinaire. Cette erreur-là n'est
       // rendue que par le minuteur de la boucle principale : elle tournait, et

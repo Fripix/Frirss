@@ -11223,7 +11223,8 @@ divergentes).
   module (`server/ai/*.test.ts`, `server/backup.test.ts`… — 24 fichiers), que
   l'image publiait dans `server-dist/`. Ils sont supprimés juste après
   `npm run build` dans l'étape de construction (`find server-dist -name
-  '*.test.js' -delete`). Pas exclus de `server/tsconfig.json` : c'est lui que
+  '*.test.js' -delete`), avec `server-dist/test/`, l'aide aux tests qu'ils
+  importent (`server/test/workMeasures.ts`). Pas exclus de `server/tsconfig.json` : c'est lui que
   `npm run typecheck` vérifie, et ces tests y perdraient leur contrôle de
   types. Garde-fou : `server/test/imageContents.test.ts`.
 - **Adresse et schéma du client réel** (1.8.0) : `set_real_ip_from` sur les

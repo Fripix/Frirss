@@ -48,10 +48,10 @@ const htmlResponse = (html: string) => ({
 
 const nested = (depth: number) => `<html><body>${'<div>'.repeat(depth)}<p>court</p>${'</div>'.repeat(depth)}</body></html>`;
 
-/** Sous les seuils du refus rapide, mais ~1 s d'analyse (20 chaînes de 200 niveaux). */
+/** Sous les seuils du refus rapide, mais lente à analyser (5 chaînes de 200 niveaux). */
 const costly = () => {
   const chain = `${'<div>'.repeat(200)}<p>court</p>${'</div>'.repeat(200)}`;
-  return `<html><body>${chain.repeat(20)}</body></html>`;
+  return `<html><body>${chain.repeat(5)}</body></html>`;
 };
 
 describe('/api/extract — page piégée', () => {

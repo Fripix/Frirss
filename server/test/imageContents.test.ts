@@ -11,7 +11,9 @@ import path from 'path';
  * l'image les publiait (campagne 1.9.0, troisième round). On ne les exclut
  * pas de `tsconfig.json` : c'est lui que `npm run typecheck` vérifie, et ces
  * tests y perdraient leur contrôle de types. Ils sont retirés de
- * `server-dist/` dans l'étape de construction, après la compilation.
+ * `server-dist/` dans l'étape de construction, après la compilation, avec
+ * `server-dist/test/` : l'aide de `server/test/` que ces tests importent
+ * (`workMeasures.ts`) est compilée avec eux.
  */
 const dockerfile = fs.readFileSync(path.join(process.cwd(), 'Dockerfile'), 'utf8');
 /** L'étape de construction : de son `FROM` au `FROM` de l'étape suivante. */
@@ -41,5 +43,6 @@ describe('image Docker — serveur compilé', () => {
     const purge = builder.search(/find server-dist\b[^\n]*-name '\*\.test\.js'[^\n]*-delete/);
     expect(build).toBeGreaterThan(-1);
     expect(purge).toBeGreaterThan(build);
+    expect(builder).toMatch(/npm run build[^\n]*&& rm -rf server-dist\/test\b/);
   });
 });
