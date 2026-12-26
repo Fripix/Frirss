@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create, type StateCreator } from 'zustand';
 import { normalizeArticleOrder, normalizeArticleSort, type ArticleOrder, type ArticleSort } from '../lib/effectiveOrder';
 import { serverViewKey } from '../lib/feedOverride';
 import { useAuthStore } from './authStore';
@@ -607,7 +607,7 @@ export function withoutAiFeedOverrides(settings: Record<string, FeedSetting>): R
   return next;
 }
 
-export const useUiStore = create<UiState>()((set, get) => ({
+const createUiState: StateCreator<UiState> = (set, get) => ({
   // Article list view mode
   viewMode: localStorage.getItem('frirss_viewMode') || 'preview',
   setViewMode: (mode) => {
@@ -1359,9 +1359,10 @@ export const useUiStore = create<UiState>()((set, get) => ({
     // réglés (la langue cible et le repli, sans coût propre, ne sont pas triés). Les réglages de
     // flux arrivent d'un bloc : si le serveur les porte, sa valeur l'emporte
     // entièrement (boucle plus bas) ; sinon seuls leurs réglages IA tombent.
-    // Un compte NEUF (préférences vides) garde l'état local et le pousse au
-    // serveur : ce qui le protège, c'est la remise à zéro de la déconnexion
-    // (`forgetAiAccountChoices`, appelée par aiStore), pas ce tri.
+    // Un compte NEUF (préférences vides) pousse l'état local au serveur : ce
+    // qui le protège, c'est la remise à zéro de la déconnexion
+    // (`forgetAiAccountChoices`, appelée par aiStore) et celle de `prefsSync`
+    // après un autre compte (`resetSyncedUiPrefs`), pas ce tri.
     if (legacyRules) {
       for (const k of ['aiCategoryAutoTranslate', 'aiCategoryAutoSummary', 'aiCategoryProviders', 'aiCategoryPanel', 'aiCategoryAutoSummaryTranslate'] as const) {
         if (!has(k)) {
@@ -1472,7 +1473,9 @@ export const useUiStore = create<UiState>()((set, get) => ({
 
     if (Object.keys(next).length) set(next as Partial<UiState>);
   },
-}));
+});
+
+export const useUiStore = create<UiState>()(createUiState);
 
 /**
  * Vrai si la vue de clé `key` (id du flux ou de l'étiquette, '' pour l'accueil)
@@ -1501,6 +1504,18 @@ export const UI_SYNC_KEYS = [
   'aiAutoTranslateConfirmed', 'aiAutoSummaryConfirmed', 'aiPanelAlways', 'aiCategoryPanel',
   'aiAutoSummaryTranslate', 'aiCategoryAutoSummaryTranslate',
 ];
+
+/**
+ * Remet les réglages synchronisés à leur valeur d'usine, et eux seuls : ils
+ * quittent le stockage, puis sont relus comme au premier lancement (un seul
+ * endroit pour les défauts). Ceux de l'appareil restent. Pour un autre compte
+ * sur ce navigateur (`prefsSync.ts`).
+ */
+export function resetSyncedUiPrefs(): void {
+  for (const k of UI_SYNC_KEYS) localStorage.removeItem(`frirss_${k}`);
+  const fresh = createUiState(useUiStore.setState, useUiStore.getState, useUiStore) as unknown as Record<string, unknown>;
+  useUiStore.setState(Object.fromEntries(UI_SYNC_KEYS.map((k) => [k, fresh[k]])) as Partial<UiState>);
+}
 
 // Keys into preferences.shortcuts.* in the locale files
 export const shortcutActions = [

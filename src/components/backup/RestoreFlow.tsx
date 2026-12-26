@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { previewRestore, applyRestore } from '../../api/backend';
 import { backupErrorKey } from '../../lib/backupErrors';
+import { forgetPrefsAccount } from '../../lib/prefsSync';
 import { formatBackupDate } from '../../lib/backupDate';
 import { dateLocale } from '../../utils/dates';
 import type { RestoreSummary } from '../../types';
@@ -68,6 +69,7 @@ export default function RestoreFlow({ setup, onRestored }: RestoreFlowProps) {
     setError('');
     try {
       await applyRestore(envelope, passphrase, setup);
+      forgetPrefsAccount();
       setPhase('done');
       // La phrase de passe et le contenu déchiffré n'ont plus lieu d'être en
       // mémoire du composant pendant la seconde et demie qui précède la

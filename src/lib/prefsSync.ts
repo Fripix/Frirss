@@ -35,6 +35,12 @@
 // refusée par le serveur (400 qui la nomme) sort du lot, reprend la valeur
 // connue du serveur, et les autres repartent.
 //
+// Un autre compte que le dernier passé ici (`frirss_prefsLastAccount`, gardé
+// après la déconnexion) : les réglages synchronisés de ce navigateur sont ceux
+// du précédent. Ils reviennent à l'usine avant d'appliquer le serveur — un
+// compte neuf recevait sinon, et enregistrait sous son nom, les étiquettes,
+// catégories, titre et logo de l'autre. Seulement après une lecture réussie.
+//
 // A `hydrating` guard prevents the hydration writes from re-triggering a push.
 //
 // A failed read is NOT an empty account: on any error the stores are left
@@ -44,8 +50,8 @@
 // ═══════════════════════════════════════════════════════════════════════
 import { getPreferences, savePreferences } from '../api/backend';
 import i18next from 'i18next';
-import { useUiStore, UI_SYNC_KEYS } from '../stores/uiStore';
-import { useThemeStore, THEME_SYNC_KEYS } from '../stores/themeStore';
+import { useUiStore, UI_SYNC_KEYS, resetSyncedUiPrefs } from '../stores/uiStore';
+import { useThemeStore, SHIPPED_THEMES, THEME_SYNC_KEYS, resetSyncedThemePrefs } from '../stores/themeStore';
 import { useAiStore } from '../stores/aiStore';
 import { useInstapaperStore } from '../stores/instapaperStore';
 import { useFeedStore } from '../stores/feedStore';
@@ -84,6 +90,14 @@ let dirty = new Set<string>();
 const KNOWN_STORAGE = 'frirss_prefsKnown';
 const DIRTY_STORAGE = 'frirss_prefsDirty';
 const OWNER_STORAGE = 'frirss_prefsOwner';
+
+// Le dernier compte dont les réglages synchronisés ont été appliqués ici. Pas
+// effacé à la déconnexion : c'est au compte SUIVANT qu'il sert. Absent (version
+// antérieure) : rien n'est remis à zéro, une dernière fois.
+const LAST_ACCOUNT_STORAGE = 'frirss_prefsLastAccount';
+// Aucun compte sûr (les numéros commencent à 1) : le prochain, quel qu'il
+// soit, part de l'usine et du serveur.
+const NO_ACCOUNT = 0;
 
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
@@ -129,6 +143,36 @@ function currentOwner(): number | null {
   return jwtUserId(auth.backendToken) ?? auth.backendUser?.id ?? null;
 }
 
+/**
+ * Le stockage est commun aux onglets : un onglet resté sur un autre compte que
+ * le dernier arrivé vient d'y écrire un réglage. Ce qui s'y trouve n'est plus
+ * à personne de sûr.
+ */
+function noteLocalWrite(account: number | null): void {
+  const last = readStored<number>(LAST_ACCOUNT_STORAGE);
+  if (account !== null && last !== null && last !== account) writeStored(LAST_ACCOUNT_STORAGE, NO_ACCOUNT);
+}
+
+/**
+ * Une restauration vient de remplacer les comptes : le même numéro peut
+ * désigner quelqu'un d'autre.
+ */
+export function forgetPrefsAccount(): void {
+  writeStored(LAST_ACCOUNT_STORAGE, NO_ACCOUNT);
+}
+
+/**
+ * Ce qu'un compte nouveau ici a changé pendant l'attente de sa première
+ * lecture, sur les réglages encore affichés du précédent. Une valeur simple ou
+ * un thème livré est son choix ; une collection (catégories, réglages par
+ * flux…) mêle ses entrées à celles de l'autre : elle est abandonnée.
+ */
+function ownChoices(prefs: PrefsSnapshot): PrefsSnapshot {
+  return Object.fromEntries(Object.entries(prefs).filter(([k, v]) =>
+    v === null || typeof v !== 'object'
+    || (k === 'theme' && SHIPPED_THEMES.some((t) => t.name === (v as { name?: unknown }).name))));
+}
+
 const persistKnown = () => writeStored(KNOWN_STORAGE, known);
 const persistDirty = () => writeStored(DIRTY_STORAGE, [...dirty]);
 
@@ -149,6 +193,18 @@ function applyQuietly(prefs: PrefsSnapshot, opts?: { onlyPresent?: boolean }): v
   try {
     useUiStore.getState().applyServerPrefs(prefs, opts);
     useThemeStore.getState().applyServerPrefs(prefs, opts);
+  } finally {
+    hydrating = false;
+  }
+  noteLocalWrite(owner);
+}
+
+/** Les réglages synchronisés à l'usine, sans que rien passe pour modifié ici. */
+function resetQuietly(): void {
+  hydrating = true;
+  try {
+    resetSyncedUiPrefs();
+    resetSyncedThemePrefs();
   } finally {
     hydrating = false;
   }
@@ -303,22 +359,18 @@ function onOnline(): void {
 // Marquer comme modifiées ici les clés synchronisées qui ont changé de référence.
 function track(keys: readonly string[], state: unknown, prev: unknown): void {
   if (hydrating) return;
+  const s = state as Record<string, unknown>;
+  const p = prev as Record<string, unknown>;
+  const changed = keys.filter((k) => s[k] !== p[k]);
+  if (!changed.length) return;
+  noteLocalWrite(started ? owner : currentOwner());
   // Session déjà passée à un autre compte (ou fermée) et pas encore relue :
   // ce qui change maintenant n'est pas un réglage du compte synchronisé. C'est
   // l'effacement que déclenche le départ du compte (`onSessionLeft` : choix IA)
   // — noté ici, il resterait en attente au nom du compte parti et lui serait
   // renvoyé à sa prochaine connexion, ou partirait sous le jeton du suivant.
   if (started && currentOwner() !== owner) return;
-  const s = state as Record<string, unknown>;
-  const p = prev as Record<string, unknown>;
-  let touched = false;
-  for (const k of keys) {
-    if (s[k] !== p[k]) {
-      dirty.add(k);
-      touched = true;
-    }
-  }
-  if (!touched) return;
+  for (const k of changed) dirty.add(k);
   // Avant la première lecture réussie, rien ne part (aucune valeur connue du
   // serveur ne dit encore ce qui a changé). Mais la clé est persistée si ce
   // navigateur connaît déjà ce compte — sinon une PWA tuée avant le retour du
@@ -367,7 +419,8 @@ function startSync(): void {
 
 // Pull preferences from the server and apply them; then start write-through.
 // On a brand-new account (the server answered, with nothing stored), seed the
-// server with whatever is currently local so future devices inherit it.
+// server with whatever is currently local so future devices inherit it —
+// unless what is local belongs to another account (`resetQuietly`).
 export async function hydratePrefs(): Promise<void> {
   clearRetry();
   const gen = ++generation;
@@ -407,6 +460,11 @@ export async function hydratePrefs(): Promise<void> {
   }
   if (gen !== generation) return;
   retryDelay = 0;
+  // Les réglages d'ici sont-ils ceux d'un autre compte ? Pas ceux que cette
+  // page affiche déjà pour ce compte-ci (jeton renouvelé).
+  const last = readStored<number>(LAST_ACCOUNT_STORAGE);
+  const arriving = me !== null && me !== owner;
+  const newcomer = arriving && last !== null && last !== me;
   owner = me;
   // L'état persisté n'est repris que s'il est prouvé de ce compte ; sans
   // compte identifiable, rien n'est repris.
@@ -420,7 +478,8 @@ export async function hydratePrefs(): Promise<void> {
   // serveur. Une clé revenue depuis à la valeur alors connue n'a plus rien à dire.
   const local = collectPrefs();
   const storedKnown = mine ? readStored<PrefsSnapshot>(KNOWN_STORAGE) : null;
-  const storedDirty = mine ? readStored<string[]>(DIRTY_STORAGE) : null;
+  // (Un onglet d'un autre compte y a écrit depuis : ces valeurs ne sont plus sûres.)
+  const storedDirty = mine && !newcomer ? readStored<string[]>(DIRTY_STORAGE) : null;
   // Les clés touchées ICI pendant l'attente de cette lecture (même compte :
   // `dirty` a été vidé plus haut si le compte a changé) s'y ajoutent.
   const meanwhile = dirty;
@@ -429,10 +488,16 @@ export async function hydratePrefs(): Promise<void> {
       SYNCED_KEYS.includes(k) && (!storedKnown || changedKeys({ [k]: local[k] }, storedKnown).length > 0)),
     ...meanwhile,
   ]);
-  const pending = pickKeys(local, [...dirty]);
+  let pending = pickKeys(local, [...dirty]);
+  if (newcomer) {
+    pending = ownChoices(pending);
+    dirty = new Set(Object.keys(pending));
+  }
 
   const orderBefore = shownOrder();
   const sortBefore = useUiStore.getState().articleSort;
+  if (newcomer) resetQuietly();
+  if (arriving) writeStored(LAST_ACCOUNT_STORAGE, me);
   if (hasAny) applyQuietly(serverPrefs);
   // Le serveur d'abord (avec ses défauts de compte ancien), puis les clés
   // sales locales par-dessus : elles l'emportent, et repartent.
@@ -442,7 +507,8 @@ export async function hydratePrefs(): Promise<void> {
   known = server;
   persistKnown();
   if (!hasAny) {
-    // Seed the server from local state (migration on first login).
+    // Seed the server from local state (migration on first login) — the
+    // factory settings when another account was here before.
     for (const k of SYNCED_KEYS) dirty.add(k);
   }
   persistDirty();

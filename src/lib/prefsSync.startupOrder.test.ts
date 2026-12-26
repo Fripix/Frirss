@@ -114,6 +114,23 @@ describe('démarrage : réglages d’un autre appareil appliqués pendant la lec
     expect(shown()).toEqual(['T1', 'T2']);
   });
 
+  // Le compte précédent de ce navigateur lisait du plus ancien au plus récent.
+  it('compte neuf après un autre : la liste ouverte dans l’ordre du précédent est relue dans l’ordre d’usine', async () => {
+    const feed = nextFeed();
+    localStorage.setItem('frirss_prefsLastAccount', '9');
+    useUiStore.setState({ articleOrder: 'oldest' });
+    openView(feed);
+    live[0].resolve(pageFor(feed, 'oldest'));
+    await flush();
+    serverSays({});
+    await hydratePrefs();
+    await flush();
+    live[1].resolve(pageFor(feed, 'newest'));
+    await flush();
+    expect(live.map((l) => l.order)).toEqual(['oldest', 'newest']);
+    expect(shown()).toEqual(['T2', 'T1']);
+  });
+
   it('critère de tri changé : la liste repart comme depuis les Préférences, avec le nouveau critère', async () => {
     const feed = nextFeed();
     openView(feed);

@@ -77,8 +77,9 @@ export const useAiStore = create<AiState>()((set, get) => ({
 // fournisseur — globaux, par catégorie et par flux — s'effacent
 // (`forgetAiAccountChoices` ; la langue cible et le repli restent) : ils vivent
 // dans le localStorage, et le compte suivant en hériterait sans avoir vu
-// l'avertissement de coût (un compte neuf pousse même ses réglages locaux au
-// serveur, et `applyServerPrefs` ne trie que les comptes déjà enregistrés). Le compte qui part ne le
+// l'avertissement de coût (`applyServerPrefs` ne trie que les comptes déjà
+// enregistrés, et `prefsSync` ne remet le reste à l'usine qu'à l'arrivée d'un
+// autre compte, une fois le serveur lu). Le compte qui part ne le
 // perd pas : son jeton est déjà nul, et `stopSync()` (App, à la déconnexion)
 // annule l'envoi différé avant qu'il ne parte — sa valeur serveur reste, et
 // revient à sa prochaine connexion. uiStore n'importe rien qui mène ici.

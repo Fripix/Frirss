@@ -1277,6 +1277,18 @@ export const THEME_SYNC_KEYS = [
   'followSystem', 'lightThemeName', 'darkThemeName',
 ];
 
+/** Le pendant de `resetSyncedUiPrefs` (uiStore) pour le thème et les couleurs d'étiquettes. */
+export function resetSyncedThemePrefs(): void {
+  for (const k of THEME_SYNC_KEYS) localStorage.removeItem(`frirss_${k}`);
+  const theme = loadTheme();
+  const savedThemes = loadSavedThemes();
+  applyThemeToDOM(theme);
+  useThemeStore.setState({
+    theme, savedThemes, baseTheme: resolveBaseTheme(theme, savedThemes), labelColors: loadLabelColors(),
+    followSystem: false, lightThemeName: DEFAULT_THEME_NAME, darkThemeName: NIGHT_THEME_NAME,
+  });
+}
+
 /* Le système change d'avis (coucher du soleil, bascule manuelle de macOS) :
  * on rejoue la décision. Un seul écouteur pour toute l'application, posé au
  * chargement du module — `matchMedia` peut ne pas exister (jsdom), auquel cas

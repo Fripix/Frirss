@@ -5343,9 +5343,10 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   par catégorie et retire les clés IA de chaque flux — les autres réglages du
   flux restent, une entrée vidée disparaît : `withoutAiFeedOverrides`) ; le
   compte qui part garde ses valeurs serveur, car le jeton est déjà nul et
-  `stopSync()` annule l'envoi différé. C'est **la seule garde d'un compte
-  neuf** : avec des préférences serveur vides, il garde l'état local et le
-  pousse au serveur. Et **`applyServerPrefs` les force à éteint** quand des
+  `stopSync()` annule l'envoi différé. Un **compte neuf** (préférences serveur
+  vides) pousse l'état local au serveur : cette remise à zéro le protège, et
+  depuis la 1.12.0 le retour de tous les réglages à l'usine après un autre
+  compte (« Amorçage », *Préférences serveur*). Et **`applyServerPrefs` les force à éteint** quand des
   préférences serveur non vides n'ont pas la clé (compte qui ne l'a jamais
   réglée ; même tri que `confirmMarkAllRead`) : `aiAutoSummary`,
   `aiAutoSummaryTranslate` et les confirmations à faux, les deux fournisseurs
@@ -5407,7 +5408,6 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     au bouton « ⋯ »**, y compris après un déplacement (un nœud déplacé dans le
     DOM perd le focus : un `useLayoutEffect` sur la liste le lui rend). Le
     menu d'un fournisseur supprimé ne reste pas ouvert.
-    ⚠️ **Le menu, la feuille et la confirmation vivent sous `<body>` mais les
   - **Après une suppression, le focus** va au « ⋯ » de la ligne qui prend la
     place, de la précédente si c'était la dernière, au bouton « Ajouter »
     s'il n'en reste aucune (à « Fermer » si l'éditeur est ouvert), seulement
@@ -5415,6 +5415,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     Tab repartait du choix du thème. **« Champs obligatoires »** disparaît dès
     la saisie ; un échec d'enregistrement reste affiché, lui, jusqu'à la
     prochaine action. `ai/AdminProviders.focus.test.tsx`.
+    ⚠️ **Le menu, la feuille et la confirmation vivent sous `<body>` mais les
     événements React remontent à travers les portails** : la fermeture de
     Préférences au clic dehors ne se déclenche donc que si la cible est le
     **fond lui-même** (`e.target === e.currentTarget`), jamais sur « toute cible
@@ -10206,6 +10207,12 @@ réglage clair/sombre du système.
     teinte livrée (`#eefaf5` / `#bfe9d8`, du 15 au 22 octobre 2026) était
     trop pâle pour distinguer le résumé de l'article, elle suit le nouveau
     défaut (`#e6f7ef` / `#a9e0cb`).
+    Le thème **actif** passe aussi par ces migrations, au démarrage et à
+    l'arrivée du serveur. S'il porte le nom d'un thème livré, une couleur
+    égale à celle de ce thème est laissée telle quelle : le violet « À lire
+    plus tard » de Night (`#a78bfa`) est aussi un ancien défaut, et il
+    s'assombrissait en `#8b5cf6` à chaque ouverture
+    (`themeStore.shippedReload.test.ts`, tous les thèmes livrés).
   - **Règle de hiérarchie** : la barre latérale reste *plus sombre* que les
     panneaux. En thème sombre elle descend sous eux (`#151410` contre
     `#201f1b`) ; l'inverse la fait flotter.
@@ -10217,12 +10224,6 @@ réglage clair/sombre du système.
   Deux déclencheurs : l'événement `change` de `matchMedia`, et le retour au
   premier plan (`visibilitychange`) — le système bascule souvent pendant que
   l'onglet est masqué, ce qui est le cas courant d'une PWA laissée ouverte.
-    Le thème **actif** passe aussi par ces migrations, au démarrage et à
-    l'arrivée du serveur. S'il porte le nom d'un thème livré, une couleur
-    égale à celle de ce thème est laissée telle quelle : le violet « À lire
-    plus tard » de Night (`#a78bfa`) est aussi un ancien défaut, et il
-    s'assombrissait en `#8b5cf6` à chaque ouverture
-    (`themeStore.shippedReload.test.ts`, tous les thèmes livrés).
   Un thème visé qui n'existe plus ne déclenche rien : mieux vaut laisser le
   thème courant que basculer vers ce que personne n'a choisi.
 - **Les surfaces de lecture sont NEUTRES.** Décision prise à l'essai, après
@@ -11810,6 +11811,43 @@ les clés modifiées sur l'appareil.
   geste ; une fusion par entrée reste une idée.
 - **Amorçage** : un `200` sans aucune clé synchronisée = compte neuf ; toutes
   les clés synchronisées sont marquées sales et partent, depuis l'état local.
+  **Un compte ne reçoit pas les réglages du compte précédent du même
+  navigateur** (1.12.0) : jusque-là, un compte neuf voyait puis enregistrait
+  sous son nom les étiquettes, les catégories de favoris, le titre et le logo
+  de l'autre, et un compte existant voyait ceux dont il n'avait pas de valeur.
+  Le navigateur garde le numéro du dernier compte passé
+  (`frirss_prefsLastAccount`, **pas effacé à la déconnexion**). Si un autre
+  arrive, `hydratePrefs` remet d'abord les clés synchronisées, et elles seules,
+  à leur valeur d'usine (`resetSyncedUiPrefs`, `resetSyncedThemePrefs` : clés
+  retirées du stockage puis relues comme au premier lancement, donc un seul
+  endroit pour les défauts), puis applique le serveur avec ses défauts de
+  compte ancien.
+  - **Le même compte qui revient** (déconnexion, session expirée, jeton
+    renouvelé) garde tout. Les réglages de l'appareil (langue, largeurs,
+    disposition, hors ligne) ne bougent jamais.
+  - **Seulement après une lecture réussie** : tant que le serveur ne répond
+    pas, les réglages du compte précédent restent à l'écran, rien n'est
+    enregistré. Ce que le nouveau change pendant cette attente tient s'il
+    s'agit d'une valeur simple ou d'un thème livré ; une collection
+    (catégories, réglages par flux…) mêlerait ses entrées à celles de
+    l'autre : elle est abandonnée (`ownChoices`).
+  - **Premier passage à cette version** : aucun numéro gardé, donc l'ancien
+    amorçage, une dernière fois.
+  - **Deux onglets sur deux comptes** : l'arrivée de l'un ne change rien à
+    l'écran de l'autre. Si l'onglet resté sur l'ancien compte écrit encore un
+    réglage dans le stockage commun, le numéro passe à 0 (« à personne »,
+    `noteLocalWrite`) et le chargement suivant repart de l'usine et du serveur ;
+    une modification pas encore envoyée est alors perdue.
+  - **Après une restauration**, le même numéro peut être quelqu'un d'autre : il
+    passe à 0 dans le navigateur qui restaure (`forgetPrefsAccount`,
+    `RestoreFlow.tsx`). Les autres navigateurs ne le savent pas.
+  - **Limite** : les réglages du compte parti restent lisibles dans le
+    stockage du navigateur jusqu'à l'arrivée d'un autre compte. Ses recherches
+    récentes et sa dernière vue y restent aussi, rangées par serveur, donc
+    jamais proposées à un autre compte.
+  Tests : `src/lib/prefsSync.newAccount.test.ts`, dont le témoin (les mêmes
+  réglages que dans un navigateur vierge, clé par clé),
+  `RestoreFlow.account.test.tsx`.
 - **Piège — une lecture en échec n'est PAS un compte vide** (1.7.0). Jusqu'à la
   1.6.1, une erreur réseau ou un 5xx retombait sur `{}`, donc sur l'amorçage :
   l'état local de ce navigateur — souvent des valeurs par défaut, remises par
