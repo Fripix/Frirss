@@ -88,6 +88,21 @@ describe('Préférences introuvables après une mise à jour', () => {
     expect(toasts()[0].action?.label).toBe('app.errorReload');
   });
 
+  it('plusieurs clics de suite : un seul message, le dernier', async () => {
+    await openPrefs();
+    await openPrefs();
+    const first = toasts()[0].id;
+    for (let i = 0; i < 2; i++) {
+      await act(async () => { useThemeStore.getState().openPreferences(); await new Promise((res) => setTimeout(res, 10)); });
+    }
+    expect(toasts().map((t) => t.message)).toEqual(['app.errorBody']);
+    expect(toasts()[0].id).not.toBe(first);
+    // Un autre message en cours n'est pas emporté.
+    act(() => { useUiStore.getState().pushToast('autre'); });
+    await act(async () => { useThemeStore.getState().openPreferences(); await new Promise((res) => setTimeout(res, 10)); });
+    expect(toasts().map((t) => t.message)).toEqual(['autre', 'app.errorBody']);
+  });
+
   it('revenues : la marque tombe, la mise à jour suivante recharge de nouveau', async () => {
     await openPrefs();
     await openPrefs(present);

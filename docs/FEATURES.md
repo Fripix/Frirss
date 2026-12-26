@@ -9029,7 +9029,8 @@ images consultés restent lisibles sans réseau.
   dès que le fichier vient), et seulement si FriRSS répond sainement. Hors
   ligne, serveur en panne, texte en cours de saisie, rechargement déjà tenté ou
   stockage de session absent : rien ne se recharge, un message le dit (avec un
-  bouton « Recharger » en ligne) et l'app reste utilisable. Portail d'accès
+  bouton « Recharger » en ligne ; un seul à la fois, même après plusieurs clics)
+  et l'app reste utilisable. Portail d'accès
   expiré : c'est `outerAuthGuard` qui prend la suite. Limite : seules les
   Préférences ont ce repli.
 - **Le bandeau dit quand FreshRSS refuse la file** (`OfflineBanner`,
