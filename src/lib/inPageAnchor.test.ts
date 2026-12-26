@@ -97,8 +97,8 @@ describe('followInPageAnchor — un lien `#…` du corps de l’article', () => 
   });
 
   // Formes qui pourraient casser : ce qui reste au navigateur.
-  it('un lien vers une autre page, un clic avec une touche de modification ou du bouton du milieu, un `#` seul restent au navigateur', () => {
-    pane('<p><a href="https://example.org/x" target="_blank">Ailleurs</a> <a href="#suite">Suite</a> <a href="#">Haut</a></p><h2 id="suite">La suite</h2>');
+  it('un lien vers une autre page, un clic avec une touche de modification ou du bouton du milieu restent au navigateur', () => {
+    pane('<p><a href="https://example.org/x" target="_blank">Ailleurs</a> <a href="#suite">Suite</a></p><h2 id="suite">La suite</h2>');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const away = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
     document.querySelector('a[target]')!.addEventListener('click', (e) => e.preventDefault(), { once: true });
@@ -108,10 +108,50 @@ describe('followInPageAnchor — un lien `#…` du corps de l’article', () => 
       Object.defineProperty(event, 'target', { value: document.querySelector('a[href="#suite"]') });
       expect(followInPageAnchor(event, body, scroller, 'https://example.com/billet'), JSON.stringify(init)).toBe(false);
     }
-    const bare = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-    Object.defineProperty(bare, 'target', { value: document.querySelector('a[href="#"]') });
-    expect(followInPageAnchor(bare, body, scroller, 'https://example.com/billet')).toBe(false);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  // `<a href="">` rechargeait FriRSS (article complet et position perdus) ;
+  // `<a href="#">` fermait l'article sur Android, comme `#ancre` avant lui.
+  it.each(['', '#', ' ', ' # '])('un lien vide (« %s ») ne fait rien : ni rechargement, ni saut, ni défilement', (href) => {
+    pane(`<p><a href="${href}" id="vide"><span>Haut</span></a></p>`);
+    scroller.scrollTop = 300;
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const event = click('#vide span');
+    expect(event.defaultPrevented).toBe(true);
+    expect(scroller.scrollTop).toBe(300);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('un lien vide laisse la suite du clic : une vidéo posée dedans se lance encore', () => {
+    pane('<a href="#"><button class="yt-facade">Lire</button></a>');
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    Object.defineProperty(event, 'target', { value: document.querySelector('button') });
+    expect(followInPageAnchor(event, body, scroller, 'https://example.com/billet')).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('un lien vide avec une touche de modification, une ancre sans `href` : au navigateur', () => {
+    pane('<p><a href="#" class="vide">Haut</a> <a name="ici">Ici</a></p>');
+    for (const [sel, init] of [['.vide', { ctrlKey: true }], ['a[name]', {}]] as const) {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+      Object.defineProperty(event, 'target', { value: document.querySelector(sel) });
+      expect(followInPageAnchor(event, body, scroller, 'https://example.com/billet')).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+    }
+  });
+
+  it('une zone d’image (`<area>`) suit la même règle : ancre interne, lien vide, autre page', () => {
+    pane('<map name="m"><area id="z1" href="#suite"><area id="z2" href="#"><area id="z3" href="https://example.org/x" target="_blank"></map><h2 id="suite">La suite</h2>');
+    (document.getElementById('suite') as HTMLElement).getBoundingClientRect = () => ({ top: 700 } as DOMRect);
+    expect(click('#z2').defaultPrevented).toBe(true);
+    expect(scroller.scrollTop).toBe(0);
+    expect(click('#z1').defaultPrevented).toBe(true);
+    expect(scroller.scrollTop).toBe(700 - 100 - 12);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    Object.defineProperty(event, 'target', { value: document.querySelector('#z3') });
+    expect(followInPageAnchor(event, body, scroller, 'https://example.com/billet')).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('un lien hors du corps de l’article n’est pas pris en charge', () => {

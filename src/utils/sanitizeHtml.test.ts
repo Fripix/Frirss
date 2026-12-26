@@ -150,6 +150,30 @@ describe('sanitizeArticleBody — liens (issue #24)', () => {
     const out = bodyHtml('<p><a href="#notes">notes</a></p>', 0);
     expect(out).not.toContain('target=');
   });
+  // Une zone d'image (`<area>`) est un lien : touchée, elle remplaçait FriRSS
+  // par la page, ou l'ouvrait dans un onglet nommé qui gardait `opener`.
+  it('une image à zones ouvre ses liens dans un nouvel onglet, comme un lien', () => {
+    const area = (attrs: string) => {
+      const el = document.createElement('div');
+      el.innerHTML = sanitizeArticleBody(`<img src="https://e.org/a.png" usemap="#m"><map name="m"><area shape="rect" coords="0,0,9,9" ${attrs}></map>`, 2).html;
+      expect(el.querySelector('img')!.getAttribute('usemap')).toBe('#m');
+      return el.querySelector('area')!;
+    };
+    for (const attrs of ['href="https://e.org/x"', 'href="https://e.org/x" target="nomme"', 'href="https://e.org/x" target="_self" rel="opener"']) {
+      expect(area(attrs).getAttribute('target'), attrs).toBe('_blank');
+      expect(area(attrs).getAttribute('rel'), attrs).toBe('noopener noreferrer');
+      expect(area(attrs).getAttribute('coords')).toBe('0,0,9,9');
+    }
+    // Une zone vers la page même, ou sans lien : pas de nouvel onglet.
+    expect(area('href="#suite"').hasAttribute('target')).toBe(false);
+    expect(area('nohref').hasAttribute('target')).toBe(false);
+    expect(area('href="javascript:alert(1)"').hasAttribute('href')).toBe(false);
+  });
+
+  it('hors corps d’article, une zone à `target` est durcie elle aussi', () => {
+    expect(sanitizeHtml('<map name="m"><area href="https://e.org/x" target="nomme"></map>')).toContain('rel="noopener noreferrer"');
+  });
+
   it('ne touche pas aux liens hors corps d\'article', () => {
     const out = sanitizeHtml('<a href="https://example.com">x</a>');
     expect(out).not.toContain('target=');

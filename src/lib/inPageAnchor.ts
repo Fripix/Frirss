@@ -13,17 +13,23 @@ import { openExternal } from './openExternal';
  * aussi défiler la coquille de l'app sur iOS —, sans écrire l'historique ni
  * l'adresse. Sans cible dans l'article, la source s'ouvre à cette ancre dans
  * un nouvel onglet, comme les autres liens du corps. Un clic avec une touche
- * de modification, ou d'un autre bouton, reste au navigateur.
+ * de modification, ou d'un autre bouton, reste au navigateur. Une zone d'image
+ * (`<area>`) est un lien comme un autre.
+ *
+ * Un lien vide (`href=""` ou `#`) ne mène nulle part : le navigateur rechargeait
+ * FriRSS, ou faisait le même saut de fragment. Annulé, sans prendre la suite du
+ * clic (`false`) : une vidéo posée dans un tel lien doit encore se lancer.
  *
  * Rend `true` quand le clic a été pris en charge.
  */
 export function followInPageAnchor(event: MouseEvent, body: Element, scroller: HTMLElement | null, pageUrl: string | null | undefined): boolean {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
-  const link = (event.target as Element | null)?.closest?.('a[href]');
+  const link = (event.target as Element | null)?.closest?.('a[href], area[href]');
   if (!link || !body.contains(link)) return false;
   const href = (link.getAttribute('href') || '').trim();
-  if (href.length < 2 || href[0] !== '#') return false;
+  if (href && href[0] !== '#') return false;
   event.preventDefault();
+  if (href.length < 2) return false;
   let id = href.slice(1);
   try {
     id = decodeURIComponent(id);

@@ -32,8 +32,10 @@ function withoutAutoSizes(node: Element): void {
 // Registered once at module load (DOMPurify hooks are global).
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (!(node instanceof Element)) return;
+  // Une zone d'image (`<area>`) est un lien comme un autre.
+  const isLink = node.tagName === 'A' || node.tagName === 'AREA';
   // Harden links opened in a new tab against reverse-tabnabbing.
-  if (node.tagName === 'A' && node.getAttribute('target')) {
+  if (isLink && node.getAttribute('target')) {
     node.setAttribute('rel', 'noopener noreferrer');
   }
   if (!bodyPass) return;
@@ -46,7 +48,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   // Un lien du corps s'ouvre dans un nouvel onglet (issue #24) : cliqué dans
   // la page, il remplaçait FriRSS — et en app installée, il n'y avait plus de
   // barre d'adresse pour revenir. Une ancre interne (`#…`) reste dans la page.
-  if (node.tagName === 'A') {
+  if (isLink) {
     const href = node.getAttribute('href');
     if (href && !href.startsWith('#')) {
       node.setAttribute('target', '_blank');

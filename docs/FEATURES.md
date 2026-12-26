@@ -3938,7 +3938,7 @@ catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
 Titre, méta (source, auteur, date ; l'auteur isolé dans un `<bdi>` : écrit de droite à gauche, il coupait la date en deux sur téléphone, 1.11.0). Sans auteur donné par FreshRSS, l'en-tête prend celui de l'article complet affiché (`byline` de Readability, qui le retire du corps ; blancs réduits, 80 caractères au plus ; `src/lib/articleAuthor.ts`, 1.11.2 : sur worksinprogress.co, « Words by » restait seul). Sur ordinateur, quand la ligne manque de place, c'est l'auteur qui se coupe d'abord (`flex-shrink: 1000`), la source ensuite ; à poids égal, une colonne de 480 px réduisait la source à « CLO… » (campagne 1.9.2, corrigé en 1.11.1). La source porte son nom complet en infobulle et, devant elle, l'**icône du flux** (`FeedFavicon`, 14 px, la même que dans la barre latérale et la liste, pastille-lettre à défaut ; sur ordinateur et sur téléphone, issue #38, 1.11.3 ; masquée avec les icônes de la liste, `showListFavicons`), étiquettes en pastilles, corps HTML
 **assaini**, liens en accent — chaque lien du corps s'ouvre dans un **nouvel
 onglet** (`target="_blank" rel="noopener noreferrer"`, posé par
-`sanitizeArticleBody` ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
+`sanitizeArticleBody`, zones d'image `<area>` comprises, 1.12.0 ; issue #24 : cliqué dans la page, il remplaçait FriRSS,
 sans barre d'adresse pour revenir en app installée ; une ancre interne `#…`
 reste dans la page : l'article complet la rend `#id` quand sa cible y est
 (Readability écrivait `<page>#id`, et un intertitre de JFrog, Node.js ou
@@ -3953,7 +3953,8 @@ jusqu'à la cible cherchée dans le corps de l'article seul (pas un élément de
 l'app), sans entrée d'historique : sur Android, la couche de l'article ne se
 ferme plus (le saut de fragment du navigateur émettait un `popstate`) ; sans
 cible dans l'article, la source s'ouvre à cette ancre dans un nouvel onglet
-(`src/lib/inPageAnchor.ts`). Un clic avec une touche de modification garde le
+(`src/lib/inPageAnchor.ts`). Un lien vide (`href=""` ou `#`) ne fait rien :
+il rechargeait FriRSS, ou fermait l'article sur Android (1.12.0). Un clic avec une touche de modification garde le
 comportement du navigateur) —, blocs de code et citations stylés. Mode Focus
 (article seul : il masque la barre latérale et la liste, sans plein écran du
 navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
