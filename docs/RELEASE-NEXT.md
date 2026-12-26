@@ -330,7 +330,7 @@ la release publiée.
 - **Listes d'un article** : elles retrouvent leurs puces et leurs numéros.
 
 - **Flux Reddit** : la photo d'une publication s'affiche en grand, au-dessus du
-  texte, et un bloc de code garde ses retours à la ligne.
+  texte.
 
 - **Dans l'article** : une image à zones cliquables s'ouvre dans un nouvel
   onglet, un lien vide ne recharge plus FriRSS, un nom de fichier n'est plus
