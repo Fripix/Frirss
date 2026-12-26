@@ -12,6 +12,9 @@ import RestoreFlow from './RestoreFlow';
 
 const LAST = 'frirss_prefsLastAccount';
 beforeEach(() => {
+  // Appelé dans un `requestAnimationFrame` ; jsdom ne l'a pas : l'erreur, hors
+  // de tout test, faisait échouer la suite de temps en temps.
+  Element.prototype.scrollIntoView = vi.fn();
   localStorage.setItem(LAST, '1');
   vi.mocked(previewRestore).mockResolvedValue({ createdAt: '', appVersion: '', summary: { users: 1, servers: 1, environment: {} } } as never);
 });
