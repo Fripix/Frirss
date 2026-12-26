@@ -316,3 +316,63 @@ la release publiée.
   restauration d'une sauvegarde, par exemple), la liste affichée n'est plus
   laissée dans le stockage hors ligne du navigateur, et revenir sur l'onglet
   ou tirer pour rafraîchir ne lance plus de lecture vouée à l'échec.
+
+- **Article complet, textes qui manquaient** : les notes de bas de page
+  s'affichent à la fin de l'article, les prix des guides d'achat de Frandroid
+  et les noms des produits numérotés des Numériques reviennent, comme les
+  intertitres qui commencent par « Comment… ». Un chapeau suivi du seul nom de
+  l'auteur, ou un montant écrit dans un lien, ne disparaît plus. La mention
+  publicitaire des Numériques et l'encart « Livres blancs » du Monde
+  Informatique ne coupent plus le texte, un paragraphe de Wikipédia ne
+  s'affiche plus deux fois, et le titre ne se répète plus en tête des articles
+  en arabe, en russe ou en japonais.
+
+- **Listes d'un article** : elles retrouvent leurs puces et leurs numéros.
+
+- **Flux Reddit** : la photo d'une publication s'affiche en grand, au-dessus du
+  texte, et un bloc de code garde ses retours à la ligne.
+
+- **Dans l'article** : une image à zones cliquables s'ouvre dans un nouvel
+  onglet, un lien vide ne recharge plus FriRSS, un nom de fichier n'est plus
+  affiché comme auteur, et la barre d'une citation arabe est du bon côté. En
+  balayant, l'article suivant montre tout de suite ses étiquettes. Au clavier,
+  ← et → font défiler un tableau large au lieu de changer d'article. Dans la
+  liste, l'aperçu ne colle plus deux paragraphes.
+
+- **Noms d'étiquettes et de catégories** : une étiquette ou une catégorie
+  nommée « constructor » ou « toString » remplaçait toute l'application par un
+  message d'erreur. Tous les noms sont maintenant acceptés.
+
+- **Étiquettes supprimées ou renommées** : une étiquette supprimée ne
+  réapparaît plus, une étiquette renommée garde sa place dans votre ordre, et
+  un renommage fait sur un autre appareil se voit aussi dans l'article ouvert.
+
+- **Compteurs hors ligne** : relancée sans réseau, l'application tient compte
+  de tout ce qui a été lu avant de la fermer, et garde les totaux de Favoris et
+  d'« À lire plus tard ». Les compteurs se mettent aussi à jour dès un
+  désabonnement.
+
+- **Plusieurs comptes dans le même navigateur** : un compte pouvait recevoir,
+  et enregistrer sous son nom, les réglages du compte précédent (titre, logo,
+  ordre des catégories et des étiquettes, recherches enregistrées). Chaque
+  compte garde maintenant les siens, même avec deux onglets, et un compte neuf
+  part des réglages d'origine. Un réglage changé hors ligne juste avant une
+  déconnexion part à la connexion suivante au lieu d'être perdu.
+
+- **Réglages derrière un portail** : quand le portail répondait par sa page de
+  connexion, les réglages du compte pouvaient être remplacés sur le serveur.
+  Et l'application n'accuse plus le mot de passe FreshRSS quand c'est la
+  session du portail qui a expiré.
+
+- **Thème Night** : il garde son violet « À lire plus tard » après un
+  rechargement.
+
+- **Icônes des flux** : après une longue coupure, elles reviennent
+  d'elles-mêmes dès que le réseau est rétabli.
+
+- **Fournisseurs d'IA** : après une suppression, le clavier reste à sa place,
+  et le message « Champs obligatoires » disparaît dès la saisie.
+
+- **Textes** : trois messages citaient des onglets de Préférences qui
+  n'existent plus (dix langues) ; un nom de section est corrigé en chinois et
+  deux phrases en allemand.

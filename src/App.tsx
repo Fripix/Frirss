@@ -190,7 +190,7 @@ export default function App() {
     const error = fragment?.kind === 'error' ? fragment.error : null;
 
     if (fragment?.kind === 'linked') {
-      // Retour d'un rattachement lancé depuis Préférences › Général › Compte :
+      // Retour d'un rattachement lancé depuis Préférences › Compte :
       // la session n'a pas changé, l'utilisateur relu dit qu'il est lié.
       useUiStore.getState().pushToast(i18n.t('preferences.account.ssoLinkDone'));
       getMe().then((user) => {

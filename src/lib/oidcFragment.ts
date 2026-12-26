@@ -7,7 +7,7 @@
  * - `oidc_error` : connexion refusée (`link_required` : un compte local porte
  *   cette adresse, il se rattache depuis ses Préférences) ;
  * - `oidc_linked` / `oidc_link_error` : issue d'un rattachement lancé depuis
- *   Préférences › Général › Compte, session inchangée ;
+ *   Préférences › Compte, session inchangée ;
  * - `oidc_link_ticket` : retour d'un rattachement, à valider depuis la session
  *   qui l'a lancé (`completeOidcLink`) — le retour seul ne rattache rien.
  */

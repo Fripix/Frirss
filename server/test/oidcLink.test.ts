@@ -29,7 +29,7 @@ import db, { setSetting } from '../db.js';
  * portait la même adresse e-mail — sans exiger qu'elle soit vérifiée : un
  * utilisateur du fournisseur qui inscrivait l'adresse de l'admin dans son
  * profil recevait une session admin. Le rattachement se fait désormais
- * seulement depuis le compte, connecté (Préférences › Général › Compte) :
+ * seulement depuis le compte, connecté (Préférences › Compte) :
  * il prouve qu'on tient les deux à la fois.
  *
  * Seconde relecture : (1) une session volée suffisait à rattacher l'identité

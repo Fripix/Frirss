@@ -588,7 +588,7 @@ router.get('/oidc/callback', oidcCallbackLimiter, async (req, res) => {
     // fournisseur ne la garantit pas (Authentik envoie email_verified=false par
     // défaut), et la prendre pour preuve donnait le compte — admin compris — à
     // qui l'inscrivait dans son profil. Un compte local qui porte cette adresse
-    // se rattache depuis Préférences › Général › Compte ; on ne crée pas de
+    // se rattache depuis Préférences › Compte ; on ne crée pas de
     // doublon à côté de lui.
     if (!user && info.email) {
       const existing = db
