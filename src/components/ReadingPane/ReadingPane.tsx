@@ -36,7 +36,7 @@ import SavedCategoryPicker from '../ArticleList/SavedCategoryPicker';
 import BottomSheet from '../BottomSheet';
 import FeedFavicon from '../FeedFavicon';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
-import { fillSwipeGhost, removeSwipeGhost, type GhostAi } from './swipeGhost';
+import { fillSwipeGhost, removeSwipeGhost, type GhostAi, type GhostLabel } from './swipeGhost';
 import { expandOnFirstSummary } from './aiPanelExpand';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { requestAiSummary, requestAiTranslation, saveToInstapaper, instapaperErrorCode, type AiSummaryResult, type AiProviderView } from '../../api/backend';
@@ -700,6 +700,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               extractedHtml: peekExtract(adj.id)?.content ?? null,
               columnWidth: uiNow.limitReadingColumn ? uiNow.readingColumnWidth : null,
               ai: ghostAiRef.current(adj),
+              labels: userLabelsOf(adj, state.categoryIds, state.folderIds).map((l) => labelPill(l, useThemeStore.getState().getLabelColor(l))),
               t: (k, o) => i18n.t(k, o),
               skeletonHtml: SKELETON_HTML,
             });
@@ -2305,16 +2306,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               <div className="flex flex-wrap gap-1.5 mb-5">
                 {/* User labels as pills with theme colors */}
                 {userLabels.map((label) => {
-                  const fullName = label.split('/label/').pop() ?? label;
-                  const displayName = fullName.includes('/') ? fullName.split('/').pop() : fullName;
-                  // The pill is filled with the label's own colour, which the
-                  // user picks — so the ink has to be measured against it. A
-                  // pale label (yellow, beige) used to write its own name in
-                  // white on itself. No colour set = the accent, whose ink is
-                  // already published as a variable.
-                  const ownColor = getLabelColor(label);
-                  const color = ownColor || 'var(--accent)';
-                  const ink = ownColor ? readableTextOn(ownColor) : 'var(--on-accent)';
+                  const { name, color, ink } = labelPill(label, getLabelColor(label));
                   return (
                     <span
                       key={label}
@@ -2328,7 +2320,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                       <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
                       </svg>
-                      {displayName}
+                      {name}
                     </span>
                   );
                 })}
@@ -2946,6 +2938,22 @@ function userLabelsOf(article: Article, categoryIds: string[], folderIds: string
   return (article.labels || []).filter(
     (l) => l !== READ_LATER_LABEL && !categoryIds.includes(l) && !folderIds.includes(l),
   );
+}
+
+/**
+ * La pastille d'une étiquette, pour le volet et pour l'aperçu du balayage : nom
+ * court (« Groupe/Nom »), couleurs. The pill is filled with the label's own
+ * colour, which the user picks — so the ink has to be measured against it. A
+ * pale label (yellow, beige) used to write its own name in white on itself. No
+ * colour set = the accent, whose ink is already published as a variable.
+ */
+function labelPill(label: string, ownColor: string | null): GhostLabel {
+  const fullName = label.split('/label/').pop() ?? label;
+  return {
+    name: fullName.split('/').pop() ?? fullName,
+    color: ownColor || 'var(--accent)',
+    ink: ownColor ? readableTextOn(ownColor) : 'var(--on-accent)',
+  };
 }
 
 export function LabelMenu({ article, variant }: LabelMenuProps) {

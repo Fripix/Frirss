@@ -41,6 +41,8 @@ vi.mock('../../i18n', () => ({ default: { t: (k: string) => k } }));
 import ReadingPane from './ReadingPane';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useThemeStore } from '../../stores/themeStore';
+import { READ_LATER_LABEL } from '../../stores/feedStore';
 
 
 const base = {
@@ -211,6 +213,75 @@ describe('ReadingPane — glisser d’un article à l’autre', () => {
  * permettait de le remettre non lu : il fallait revenir à la liste et
  * retrouver sa ligne.
  */
+/*
+ * L'aperçu du balayage ne lisait que les étiquettes du flux : celles du lecteur
+ * surgissaient au lâcher, et le texte descendait de 45 px. L'aperçu est comparé
+ * au rendu du même article, pastilles et corps.
+ */
+describe('ReadingPane — l’aperçu du balayage a les pastilles et le corps du rendu', () => {
+  const L = (name: string) => `user/-/label/${name}`;
+  const pills = (root: Element) => [...(root.querySelector('.flex-wrap.mb-5')?.children ?? [])].map((p) => ({
+    text: p.textContent, cls: p.className, icon: !!p.querySelector('svg path'),
+    style: ['background', 'color', 'border'].map((k) => (p as HTMLElement).style.getPropertyValue(k)),
+  }));
+  /** Le corps, sans ce qui n'est pas de la mise en page : le chargement différé. */
+  const body = (root: Element) => root.querySelector('.article-content')!.innerHTML.replace(/ loading="lazy"/g, '');
+
+  async function both(next: Partial<Article>) {
+    const target = { ...A[1], ...next } as Article;
+    useFeedStore.setState({ selectedArticle: A[0], articles: [A[0], target], categoryIds: [L('Presse')], folderIds: [L('Vide')] } as never);
+    const swiped = render(<ReadingPane />);
+    await act(async () => { await Promise.resolve(); });
+    drag(swiped.container.querySelector<HTMLElement>('.article-content p')!, [[200, 0], [186, 20], [150, 40]]);
+    const ghost = swiped.container.querySelector('.swipe-ghost')!;
+    const seen = { pills: pills(ghost), body: body(ghost) };
+    cleanup();
+    useFeedStore.setState({ selectedArticle: target } as never);
+    const real = render(<ReadingPane />);
+    await act(async () => { await Promise.resolve(); });
+    const article = real.container.querySelector('article')!;
+    return { ghost: seen, real: { pills: pills(article), body: body(article) } };
+  }
+
+  beforeEach(() => { useThemeStore.setState({ labelColors: {} } as never); });
+
+  it('étiquettes du lecteur puis du flux : nom court, couleur choisie, encre lisible, icône', async () => {
+    useThemeStore.setState({ labelColors: { [L('Pâle')]: { color: '#ffffcc' }, [L('Groupe')]: { color: '#102030' } } } as never);
+    const { ghost, real } = await both({ labels: [L('Pâle'), L('Groupe/Enfant'), L('Sans couleur')], tags: ['du flux'] } as never);
+    expect(ghost.pills).toEqual(real.pills);
+    expect(ghost.pills.map((p) => p.text)).toEqual(['Pâle', 'Enfant', 'Sans couleur', 'du flux']);
+  });
+
+  it('un nom fait de balisage reste du texte', async () => {
+    const { ghost, real } = await both({ labels: [L('<img src=x> "A&B"')] } as never);
+    expect(ghost.pills).toEqual(real.pills);
+    expect(ghost.pills[0].text).toBe('<img src=x> "A&B"');
+  });
+
+  it('« À lire plus tard », une catégorie, un dossier vide ou rien : pas de rangée', async () => {
+    for (const labels of [[READ_LATER_LABEL, L('Presse'), L('Vide')], []]) {
+      const { ghost, real } = await both({ labels } as never);
+      expect(ghost.pills).toEqual([]);
+      expect(real.pills).toEqual([]);
+    }
+  });
+
+  it('beaucoup d’étiquettes, noms arabes compris : les mêmes, dans le même ordre', async () => {
+    const { ghost, real } = await both({ labels: Array.from({ length: 12 }, (_, i) => L(`تقنية ${i}`)) } as never);
+    expect(ghost.pills).toHaveLength(12);
+    expect(ghost.pills).toEqual(real.pills);
+  });
+
+  it('listes et publication de Reddit : le même corps', async () => {
+    const reddit = '<table><tr><td><a href="https://www.reddit.com/r/x"><img src="https://preview.redd.it/a.jpeg"></a></td><td><div class="md"><p>Texte</p></div> submitted by <a href="https://www.reddit.com/user/x">/u/x</a></td></tr></table>';
+    const { ghost, real } = await both({ content: `${reddit}<ul><li><a href="#a">Un</a></li></ul><ol type="a" start="120"><li>Un</li></ol><ul><li>Texte</li></ul>` } as never);
+    expect(ghost.body).toBe(real.body);
+    expect(ghost.body).toContain('photo-table');
+    expect(ghost.body).toContain('no-marker');
+    expect(ghost.body).toContain('data-digits="3"');
+  });
+});
+
 describe('ReadingPane — téléphone : lu / non lu depuis l’article', () => {
   it('la feuille « Plus » propose de remettre l’article non lu, et se ferme', async () => {
     const toggleRead = vi.fn(async () => {});

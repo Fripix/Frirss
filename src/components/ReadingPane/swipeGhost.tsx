@@ -31,6 +31,13 @@ export interface GhostAi {
   loading: boolean;
 }
 
+/** Une étiquette du lecteur, telle que le rendu la montre (`labelPill`). */
+export interface GhostLabel {
+  name: string;
+  color: string;
+  ink: string;
+}
+
 export interface GhostOptions {
   /** Contenu : la même décision que le rendu (`readingBodyKind`). */
   autoExtract: boolean;
@@ -39,6 +46,8 @@ export interface GhostOptions {
   columnWidth: number | null;
   /** La boîte « Résumé IA » telle que le rendu l'affichera, ou `null`. */
   ai: GhostAi | null;
+  /** Les étiquettes du lecteur, avant celles du flux. */
+  labels: GhostLabel[];
   t: (key: string, opts?: Record<string, unknown>) => string;
   skeletonHtml: string;
 }
@@ -49,7 +58,7 @@ const roots = new WeakMap<Element, Root>();
 
 function esc(s: string | null | undefined): string {
   if (!s) return '';
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 /** Le contenu du fantôme ; le conteneur (position, décalage) reste à l'appelant. */
@@ -63,8 +72,14 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
   const wc = adjHtml.replace(/<[^<>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const rt = readingMinutes(wc);
   const tags = adj.tags || [];
-  const tagsHtml = tags.length > 0
+  const tagsHtml = tags.length + o.labels.length > 0
     ? '<div class="flex flex-wrap gap-1.5 mb-5">' +
+        o.labels.map((l) =>
+          '<span class="inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold" style="background:' + esc(l.color) + ';color:' + esc(l.ink) + '">' +
+            '<svg class="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/></svg>' +
+            esc(l.name) +
+          '</span>',
+        ).join('') +
         tags.map((tag) =>
           '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium" style="background:var(--list-active);color:var(--reading-meta);border:1px solid var(--panel-border)">' + esc(tag) + '</span>',
         ).join('') +

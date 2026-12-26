@@ -27,7 +27,7 @@ const providers: AiProviderView[] = [
 ];
 
 const base: GhostOptions = {
-  autoExtract: false, extractedHtml: null, columnWidth: null, ai: null,
+  autoExtract: false, extractedHtml: null, columnWidth: null, ai: null, labels: [],
   t: (k) => k, skeletonHtml: '<div class="reading-skeleton"></div>',
 };
 

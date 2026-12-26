@@ -4315,7 +4315,9 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   résumé automatique qui partira — alors en cours), rendue par le vrai
   `AiSummary` dans une racine React à part, inerte, démontée avec le fantôme
   (`removeSwipeGhost`). Sur iPhone, un texte arabe ne se calait à droite
-  qu'après le geste et la boîte surgissait à l'arrivée (REG-254).
+  qu'après le geste et la boîte surgissait à l'arrivée (REG-254). Les étiquettes
+  du lecteur y sont aussi (1.12.0, `labelPill`, la même pastille que le volet) :
+  elles surgissaient au lâcher et le texte descendait de 45 px.
   **Un geste né dans un bloc qui défile de côté lui revient** (second round,
   `src/lib/horizontalScroller.ts`) : tableau enveloppé, `<pre>`, tout
   élément entre le doigt et le volet dont `overflow-x` est `auto`/`scroll` et
