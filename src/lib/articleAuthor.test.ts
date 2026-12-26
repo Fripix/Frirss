@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { expectLinearCpu } from '../../server/test/workMeasures';
 import { displayAuthor } from './articleAuthor';
 
 /*
@@ -41,6 +42,24 @@ describe('displayAuthor — l’auteur de l’en-tête', () => {
     for (const byline of ['Drapescarf/costume.py', ' src/lib/index.TSX ', './a/b/main.rs', 'About The Author', 'about the authors:']) {
       expect(displayAuthor(undefined, byline, true), byline).toBe('');
     }
+  });
+
+  // `extractArticle` rend la signature entière, et l'en-tête la relit à chaque
+  // rendu : une page au nom d'auteur fait de barres figeait l'onglet.
+  it.each([
+    ['des barres', (n: number) => '/'.repeat(n)],
+    ['un chemin sans extension', (n: number) => 'a/'.repeat(n / 2)],
+    ['des points après une barre', (n: number) => `a/${'.'.repeat(n)}`],
+    ['des extensions sans fin de texte', (n: number) => `${'a/b.py'.repeat(n / 6)}!`],
+    ['des blancs', (n: number) => `a${' '.repeat(n)}b`],
+  ])('une signature démesurée se lit en temps linéaire : %s', (_name, make) => {
+    expectLinearCpu((text) => displayAuthor(undefined, text, true), make, 40_000);
+  });
+
+  it('un chemin est refusé jusqu’à la longueur d’un nom ; au-delà, coupé comme une biographie', () => {
+    const file = (length: number) => `src/${'a'.repeat(length - 7)}.py`;
+    expect(displayAuthor(undefined, file(80), true)).toBe('');
+    expect(displayAuthor(undefined, file(81), true)).toBe(`${file(81).slice(0, 80)}…`);
   });
 
   it('un vrai nom qui y ressemble reste', () => {
