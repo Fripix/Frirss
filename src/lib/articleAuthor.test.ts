@@ -35,6 +35,24 @@ describe('displayAuthor — l’auteur de l’en-tête', () => {
     expect(out.endsWith('…')).toBe(true);
   });
 
+  // OpenAI, « Animating worlds » : la légende d'un extrait de code, prise pour
+  // l'auteur. Smashing Magazine : le titre de l'encart de l'auteur.
+  it('un chemin de fichier ou « About the author » n’est pas un auteur', () => {
+    for (const byline of ['Drapescarf/costume.py', ' src/lib/index.TSX ', './a/b/main.rs', 'About The Author', 'about the authors:']) {
+      expect(displayAuthor(undefined, byline, true), byline).toBe('');
+    }
+  });
+
+  it('un vrai nom qui y ressemble reste', () => {
+    for (const byline of ['AFP/Reuters', 'Jane Doe / The Verge', 'will.i.am', 'jane.doe@example.com', 'Équipe Node.js', 'Node.js', 'AFP/Reuters.com', 'Jane Doe, About the Author', 'J. Doe / main.py', 'مریم/احمدی']) {
+      expect(displayAuthor(undefined, byline, true), byline).toBe(byline);
+    }
+  });
+
+  it('l’auteur du flux n’est jamais refusé', () => {
+    expect(displayAuthor('Drapescarf/costume.py', undefined, true)).toBe('Drapescarf/costume.py');
+  });
+
   it('écrit de droite à gauche : rendu tel quel', () => {
     expect(displayAuthor(undefined, 'مریم احمدی', true)).toBe('مریم احمدی');
   });
