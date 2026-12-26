@@ -4352,6 +4352,18 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   défilement et 4 lignes ; avec `nowrap` en cellule, l'enveloppe défile
   (400 px dans 288) et le code tient sur une ligne. Un petit tableau ne
   défile pas, et le code d'un paragraphe reste dans la colonne.
+  Un bloc `<pre><code>` dans une cellule garde ses retours à la ligne (1.12.0 :
+  le `nowrap` de la cellule mettait toutes ses lignes bout à bout).
+- **Publications de Reddit** (1.12.0, `markPhotoTables`, `.photo-table`) : le
+  flux met la photo et le texte dans les deux cases d'un tableau d'une ligne.
+  L'image, bornée en %, ne réservait aucune largeur : 0 px à côté d'une longue
+  adresse ou de code, un timbre sinon, à toutes les largeurs. Ce tableau précis
+  (une ligne, deux `td`, une seule image liée et rien d'autre dans la première,
+  du texte dans la seconde) s'empile : la photo au-dessus, à la largeur de la
+  colonne (358 px à 390, contre 0 à 187), le texte dessous. Il n'a pas
+  d'enveloppe qui défile ; un tableau de données du texte garde la sienne. Une
+  icône liée à côté d'un texte passe aussi au-dessus. Pas touchés : tableaux à
+  plusieurs lignes, image non liée, galerie d'une ligne.
 - **Quand le fantôme s'efface** : câblé dans `ReadingPane.tsx`. On regarde les
   **trois premières** images du corps ; si elles sont déjà `complete` — ou si
   l'article venait du cache d'extraits — le fondu part tout de suite, sinon on

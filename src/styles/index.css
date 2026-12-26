@@ -724,6 +724,28 @@ html {
 .article-content th code {
   white-space: nowrap;
 }
+/* Pas un bloc de code : `nowrap` mettait toutes ses lignes bout à bout. */
+.article-content :is(td, th) pre code {
+  white-space: inherit;
+}
+
+/* Publication de Reddit (`markPhotoTables`, `sanitizeHtml.ts`) : la photo
+   au-dessus, à la largeur de la colonne, le texte dessous. Côte à côte, la
+   photo se refermait jusqu'à 0 px. Son code en ligne se coupe comme dans un
+   paragraphe, sauf dans un tableau de données du texte. */
+.article-content .photo-table,
+.article-content .photo-table > tbody,
+.article-content .photo-table > tbody > tr,
+.article-content .photo-table > tbody > tr > td {
+  display: block;
+}
+.article-content .photo-table > tbody > tr > td {
+  border: 0;
+  padding: 0;
+}
+.article-content .photo-table > tbody > tr > td code:not(.photo-table table code, pre code) {
+  white-space: normal;
+}
 
 /* Preferences: highlight overlay animation. */
 @keyframes highlight-glow {

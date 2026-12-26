@@ -155,15 +155,37 @@ function dropBlankLead(body: Element): void {
 }
 
 /**
+ * Publication de Reddit : un tableau d'une ligne et deux cases, la première ne
+ * portant qu'une photo liée, la seconde le texte. Côte à côte, l'image bornée
+ * en % ne réserve aucune largeur : 0 px dès qu'une adresse ou du code élargit
+ * le texte, un timbre sinon. Marqué `photo-table` (`index.css`), la photo passe
+ * au-dessus du texte.
+ */
+function markPhotoTables(body: Element): void {
+  for (const table of Array.from(body.querySelectorAll('table'))) {
+    if (table.rows.length !== 1 || table.caption || table.rows[0].parentElement?.tagName !== 'TBODY') continue;
+    const cells = Array.from(table.rows[0].cells);
+    if (cells.length !== 2 || cells.some((c) => c.tagName !== 'TD')) continue;
+    const [photo, text] = cells;
+    const link = photo.querySelector('a[href]');
+    if (photo.querySelectorAll('img').length !== 1 || !link?.querySelector('img')) continue;
+    if (/\S/.test(photo.textContent ?? '') || !/\S/.test(text.textContent ?? '')) continue;
+    table.classList.add('photo-table');
+  }
+}
+
+/**
  * Chaque tableau (le plus extérieur seulement) dans un bloc qui défile de
  * côté (`.article-scroll-x`, `index.css`) : un tableau plus large que la
  * colonne était coupé à droite, sans défilement (M-11). Le tableau garde sa
  * largeur naturelle ; c'est l'enveloppe qui défile, et le balayage du volet
- * lui laisse le geste (`horizontalScroller.ts`).
+ * lui laisse le geste (`horizontalScroller.ts`). Une publication de Reddit
+ * empilée (`markPhotoTables`, avant) n'est plus un tableau à l'écran : pas
+ * d'enveloppe, et un tableau de son texte a la sienne.
  */
 function wrapTables(body: Element): void {
-  for (const table of Array.from(body.querySelectorAll('table'))) {
-    if (table.parentElement?.closest('table')) continue;
+  for (const table of Array.from(body.querySelectorAll('table:not(.photo-table)'))) {
+    if (table.parentElement?.closest('table:not(.photo-table)')) continue;
     const box = body.ownerDocument.createElement('div');
     box.className = 'article-scroll-x';
     table.replaceWith(box);
@@ -280,6 +302,8 @@ function applyDirections(body: Element, blocks: Element[]): BodyDir {
  * - `aspect-ratio` réservé dans le `style` des images aux dimensions connues
  *   (`reserveImgAspect`, `imageAspect.ts`) ;
  * - paragraphes vides et blancs de tête retirés ;
+ * - chaque publication de Reddit (photo et texte en tableau) marquée
+ *   `photo-table` (`markPhotoTables`) ;
  * - chaque tableau extérieur enveloppé d'un bloc qui défile de côté
  *   (`wrapTables`, M-11) ;
  * - chaque carte de lien sans classes marquée `link-card` (`markLinkCards`) ;
@@ -309,6 +333,7 @@ export function sanitizeArticleBody(
     try {
       const dir = applyDirections(body, bodyPass.blocks);
       dropBlankLead(body);
+      markPhotoTables(body);
       wrapTables(body);
       markLinkCards(body);
       markTallImages(body);
