@@ -6,6 +6,8 @@ import { useAiStore, aiUsable } from '../stores/aiStore';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { commandKeyLabel } from '../lib/platformKeys';
 import { keyLabel } from '../lib/keyLabel';
+import { effectiveLayout } from '../lib/effectiveLayout';
+import { useAuthStore } from '../stores/authStore';
 
 
 export default function ShortcutBar() {
@@ -13,6 +15,9 @@ export default function ShortcutBar() {
   const shortcuts = useUiStore((s) => s.shortcuts);
   const readingFocus = useUiStore((s) => s.readingFocus);
   const panelLayout = useUiStore((s) => s.panelLayout);
+  const feedSettings = useUiStore((s) => s.feedSettings);
+  const selectedFeedId = useFeedStore((s) => s.selectedFeed?.id);
+  const activeServerId = useAuthStore((s) => s.activeServerId);
   const selectedArticle = useFeedStore((s) => s.selectedArticle);
   const aiAvailable = useAiStore(aiUsable);
   const instapaperOn = useInstapaperStore(instapaperConnected);
@@ -37,7 +42,8 @@ export default function ShortcutBar() {
   // it exits Focus mode / returns from an open card to the grid.
   const escLabel = readingFocus
     ? t('preferences.shortcuts.escExitFocus')
-    : panelLayout === 'grid' && selectedArticle
+    // La disposition du flux s'il a la sienne : c'est elle qu'Échap suit (`useKeyboardNav`).
+    : effectiveLayout(panelLayout, feedSettings, selectedFeedId, activeServerId) === 'grid' && selectedArticle
       ? t('preferences.shortcuts.escBackToGrid')
       : null;
 

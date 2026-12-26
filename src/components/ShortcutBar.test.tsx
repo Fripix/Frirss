@@ -5,6 +5,8 @@ import ShortcutBar from './ShortcutBar';
 import { useUiStore } from '../stores/uiStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore } from '../stores/aiStore';
+import { useAuthStore } from '../stores/authStore';
+import { serverViewKey } from '../lib/feedOverride';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 // Desktop-only bar — force the breakpoint.
@@ -43,6 +45,53 @@ describe('ShortcutBar — Escape hint', () => {
     useUiStore.setState({ panelLayout: 'grid' });
     const { queryByText } = render(<ShortcutBar />);
     expect(queryByText('preferences.shortcuts.escBackToGrid')).toBeNull();
+  });
+});
+
+/*
+ * Un flux peut avoir sa propre disposition (son menu, dans la barre latérale),
+ * et Échap la suit. La mention lisait la disposition générale : affichée quand
+ * Échap ne faisait rien, absente quand il fermait l'article.
+ */
+describe('ShortcutBar — « Retour à la grille » suit la disposition du flux', () => {
+  const GRID_HINT = 'preferences.shortcuts.escBackToGrid';
+  const hint = (general: string, feed: { id: string } | null, own: Record<string, string>, extra: Record<string, unknown> = {}) => {
+    useAuthStore.setState({ activeServerId: 1 });
+    useUiStore.setState({
+      panelLayout: general,
+      feedSettings: Object.fromEntries(Object.entries(own).map(([k, layout]) => [k, { layout }])),
+      ...extra,
+    } as never);
+    useFeedStore.setState({ selectedArticle: article, selectedFeed: feed } as never);
+    return render(<ShortcutBar />).queryByText(GRID_HINT) !== null;
+  };
+  const F = { id: 'feed/1' };
+  const key = (server: number) => serverViewKey(server, F.id);
+  afterEach(() => {
+    useUiStore.setState({ feedSettings: {}, panelLayout: '3', readingFocus: false });
+    useFeedStore.setState({ selectedFeed: null });
+    useAuthStore.setState({ activeServerId: null });
+  });
+
+  it('général côte à côte, flux en grille : affichée', () => {
+    expect(hint('3', F, { [key(1)]: 'grid' })).toBe(true);
+  });
+  it('général en grille, flux côte à côte : absente', () => {
+    expect(hint('grid', F, { [key(1)]: '3' })).toBe(false);
+  });
+  it('flux sans disposition propre : celle de l’app', () => {
+    expect(hint('grid', F, {})).toBe(true);
+    cleanup();
+    expect(hint('3', F, {})).toBe(false);
+  });
+  it('accueil (aucun flux choisi) : celle de l’app, même si un flux a la sienne', () => {
+    expect(hint('grid', null, { [key(1)]: '3' })).toBe(true);
+  });
+  it('le même flux réglé sur un autre serveur ne compte pas', () => {
+    expect(hint('3', F, { [key(2)]: 'grid' })).toBe(false);
+  });
+  it('en mode Focus, Échap quitte d’abord le Focus : c’est ce qui est dit', () => {
+    expect(hint('3', F, { [key(1)]: 'grid' }, { readingFocus: true })).toBe(false);
   });
 });
 

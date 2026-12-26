@@ -1541,6 +1541,9 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   français dans toutes les langues, l'aide-mémoire « Esc » quand les
   Préférences disaient « Échap » ; et l'infobulle « Masquer la barre
   latérale » écrivait « (B) » en dur, faux après une réassignation.
+- **« Échap : Retour à la grille »** suit la disposition du flux affiché s'il a
+  la sienne (`effectiveLayout`), comme la touche elle-même ; la mention lisait
+  la disposition générale (1.12.0).
 - **Masquable** (1.9.0) depuis Préférences → Mise en page → Barre des raccourcis,
   d'un seul interrupteur (voir « Barres personnalisables sur desktop »).
 - **Barre du bas** : les deux entrées globales — palette (⌘K / Ctrl+K) et
