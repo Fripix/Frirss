@@ -8350,6 +8350,11 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   (`IDBKeyRange.bound(prefix, prefix + '\uffff')`) : il parcourait toute la
   table, toutes portées confondues, dans une transaction en écriture qui
   retenait les lectures hors ligne (`offlineStore.range.test.ts`).
+  **Les nombres affichés sont relus tout de suite** (1.12.0,
+  `feedStore.removeFeedCounts.test.ts`) : non-lus d'étiquette, non-lus et
+  totaux de Favoris et d'« À lire plus tard » comptaient encore les articles
+  du flux jusqu'au relevé suivant. Un relevé part après le désabonnement,
+  seulement si l'un de ces nombres est affiché ; en échec, les derniers restent.
   **La suite de la liste affichée est recalée** (`continuationAfterRemoval`,
   `src/lib/removedFeedContinuation.ts`) : elle désigne le dernier article
   envoyé, et FreshRSS jette toujours le premier article de la page suivante.
@@ -8475,6 +8480,19 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   rendent au même bouton de la ligne. Un glisser-déposer ne déplace pas le
   focus. Seulement si le focus est perdu (`src/lib/focusWhenLost.ts`). Test :
   `LabelsTab.focus.test.tsx`.
+- **Renommée ou déplacée, une étiquette garde sa place dans l'ordre
+  personnalisé** (1.12.0, `followRename`) : l'ordre retenait l'ancien
+  identifiant, et elle partait en bas de la liste. Le nouveau prend sa place,
+  comme pour la couleur, dans l'ordre tel qu'il est après l'envoi. Rien n'est
+  écrit si l'étiquette n'était pas dans l'ordre, ou si le renommage est
+  refusé. Un renommage fait dans FreshRSS même n'est pas suivi : rien ne dit
+  à FriRSS quel nom en a remplacé un autre. Test :
+  `LabelsTab.renameOrder.test.tsx`.
+- **Un nom quelconque est accepté** (1.12.0) : une étiquette ou une catégorie
+  nommée comme une propriété de JavaScript (« constructor », « toString »)
+  remplaçait toute l'application par un message d'erreur. Tests :
+  `labels.test.ts`, `LabelSection.oddNames.test.tsx`,
+  `uiStore.oddCategoryNames.test.ts`.
 - **Dans la barre latérale** (`SavedCategoryList`, `FilterItem` de
   `Sidebar.tsx`) : la croix qui supprime une catégorie est révélée au survol
   et **n'existe pas au toucher** (`[@media(hover:none)]:hidden`, 1.8.0) :
@@ -8655,7 +8673,9 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    **La dernière lecture partie gagne** (`labelsReadSeq`) : la lecture de
    l'ouverture, lente, répondait après celle d'une création faite depuis le
    menu et retirait la nouvelle étiquette de la liste ; une réponse dépassée
-   n'écrit plus rien, ni la liste ni le drapeau d'échec.
+   n'écrit plus rien, ni la liste ni le drapeau d'échec. **Une suppression
+   faite ici périme aussi les lectures en route** (1.12.0) : lue avant, la
+   liste ramenait l'étiquette supprimée ; elle est relue au relevé suivant.
    **Une lecture des étiquettes en échec est refaite au relevé suivant**
    (`labelsReadFailed`, `feedStore.labelsRetry.test.ts`) : un démarrage freiné
    (429 du proxy sur `tag/list`) laissait la barre latérale sans étiquettes
@@ -8665,8 +8685,14 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    (`loadSubscriptions` le fait à la fin du relevé). Le tirer-pour-rafraîchir
    mobile, qui passe par le même chemin, relit aussi. Une vue ouverte sur une
    étiquette renommée ailleurs ne suit pas le nouveau nom (seul un renommage
-   fait ici la suit, `followRenamedView`). La liste ne se recharge jamais
-   d'elle-même.
+   fait ici la suit, `followRenamedView`). **Les articles affichés, si**
+   (1.12.0, `dropGoneLabels`, `feedStore.labelsGone.test.ts`) : une étiquette
+   connue que la liste relue ne porte plus quitte l'article ouvert et les
+   lignes de la liste, où un appui sur l'ancien nom le recréait sur FreshRSS.
+   Le nouveau nom vient à la réouverture de l'article. Rien n'est retiré sur
+   une réponse vide ou en échec, pour un nom devenu celui d'une catégorie, ni
+   pour une étiquette posée ici et pas encore reçue par FreshRSS.
+   La liste ne se recharge jamais d'elle-même.
    Depuis la relecture du second round (`feedStore.silentStructure.test.ts`) :
    **la première page n'attend que les compteurs**, plus les deux requêtes de
    structure en série — elles tournent à côté, et `silentRefresh` ne rend la

@@ -98,16 +98,26 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
     }
     const ok = await renameLabel(labelId, newName);
     // Migrate label color entry to new ID — seulement si le nom a vraiment changé.
-    if (ok) renameLabelColor(labelId, newLabelId);
+    if (ok) followRename(labelId, newLabelId);
     else pushToast(t('preferences.labels.renameFailed'), { tone: 'error' });
     if (fromMenu) focusRow(ok ? newLabelId : labelId, 'move');
   }
 
+  // La couleur et la place dans l'ordre personnalisé suivent le nouvel
+  // identifiant : l'étiquette renommée partait en bas de la liste. L'ordre est
+  // relu ici, après l'envoi : un autre appareil a pu l'écrire entre-temps.
+  function followRename(oldId: string, newId: string) {
+    renameLabelColor(oldId, newId);
+    const order = useUiStore.getState().labelOrder;
+    if (oldId === newId || !order.includes(oldId)) return;
+    setLabelOrder(order.filter((id) => id !== newId).map((id) => (id === oldId ? newId : id)));
+  }
+
   // Rename label + migrate color entry
   async function renameLabelWithColor(oldLabelId: string, newName: string) {
-    const newLabelId = `user/-/label/${newName}`;
+    const newLabelId = `user/-/label/${newName.trim()}`;
     const ok = await renameLabel(oldLabelId, newName);
-    if (ok) renameLabelColor(oldLabelId, newLabelId);
+    if (ok) followRename(oldLabelId, newLabelId);
     focusRow(ok ? newLabelId : oldLabelId, 'rename');
     return ok;
   }

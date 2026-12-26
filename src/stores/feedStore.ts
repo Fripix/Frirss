@@ -753,6 +753,8 @@ let skipNextArrivals = false;
 let labelsReadFailed = false;
 /** Numéro de la dernière lecture de `tag/list` partie (`loadLabels`). */
 let labelsReadSeq = 0;
+/** Lectures des étiquettes en route : une suppression les périme toutes (`deleteLabel`). */
+let labelsReadsInFlight = 0;
 
 // Contrôle du 2026-09-17 (Important 1) : `countsEpoch` est incrémenté au
 // moment de l'écriture LOCALE optimiste (juste avant l'appel réseau), pas à
@@ -1712,6 +1714,34 @@ function closeSearch(set: (partial: Partial<FeedState>) => void): void {
   const state = useFeedStore.getState();
   if (state.searchQuery) set({ randomView: viewOpensRandom(state) });
   set({ searchQuery: '', searchResults: [], searchVisible: PAGE_SIZE, searchScan: { ...IDLE_SCAN } });
+}
+
+/**
+ * Les étiquettes connues que la liste relue ne porte plus (renommées ou
+ * supprimées sur un autre appareil) quittent l'article ouvert et les lignes
+ * affichées : `silentRefresh` ne relit que la première page de la vue, et
+ * l'article ouvert depuis une étiquette renommée n'y est plus. Il gardait
+ * l'ancien nom, qu'un appui recréait.
+ *
+ * Rien n'est retiré sur une réponse vide (douteuse : FreshRSS y met toujours
+ * les favoris), pour un nom qui est devenu une catégorie, ni pour une étiquette
+ * posée ici que FreshRSS n'a pas encore reçue : son envoi la recréera.
+ */
+function dropGoneLabels(before: readonly Tag[], tags: readonly Tag[]): void {
+  if (!tags.length || !queueLoaded) return;
+  const listed = new Set(tags.map((t) => t.id));
+  const gone = new Set(before.map((l) => l.id).filter((id) => !listed.has(id)));
+  for (const a of actionQueue) if (a.type === 'label' && a.value && a.labelId) gone.delete(a.labelId);
+  for (const { change } of unsettledGestures) {
+    if (change.type === 'label' && change.value && change.labelId) gone.delete(change.labelId);
+  }
+  if (!gone.size) return;
+  const strip = (a: Article): Article =>
+    (a.labels?.some((l) => gone.has(l)) ? { ...a, labels: a.labels.filter((l) => !gone.has(l)) } : a);
+  useFeedStore.setState((state) => ({
+    articles: state.articles.some((a) => strip(a) !== a) ? state.articles.map(strip) : state.articles,
+    selectedArticle: state.selectedArticle && strip(state.selectedArticle),
+  }));
 }
 
 /**
@@ -3781,7 +3811,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // le menu et retirait la nouvelle étiquette de la liste.
     const mine = ++labelsReadSeq;
     try {
-      const tags = await getTagList();
+      labelsReadsInFlight++;
+      let tags: Tag[];
+      try { tags = await getTagList(); } finally { labelsReadsInFlight--; }
       if (mine !== labelsReadSeq || offlineScope() !== scope || opts?.stale?.()) return;
       const { subscriptions } = get();
       // Collect all category IDs used by subscriptions
@@ -3796,6 +3828,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const labels = userLabels(tags, [...categoryIds], READ_LATER_LABEL);
       const folderIds = tags.filter((t) => t.type === 'folder' && t.id).map((t) => t.id);
       const known = get().labelCounts;
+      // Relecture de fond (retour sur l'onglet, menu « Étiquettes ») : une
+      // étiquette partie d'ailleurs quitte aussi les articles affichés. Un
+      // renommage fait ici relit la liste avant de renommer sur ses articles :
+      // pas là.
+      if (opts?.newCountsOnly) dropGoneLabels(get().labels, tags);
       set({ labels, folderIds, labelUnreadServer: labelUnreadFromServer(serverCountIds, labels) });
       keepLabels(get());
       // Article counts per label (background, only if the user shows them).
@@ -4034,9 +4071,16 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   },
 
   deleteLabel: async (labelId) => {
+    const scope = offlineScope();
     try {
       await deleteTag(labelId);
       structureChanged(); // une relecture en vol ne l'écrase pas (R2-4)
+      // Serveur changé pendant l'envoi : la liste affichée n'est plus la sienne.
+      if (offlineScope() !== scope) return true;
+      // Une lecture de la liste partie avant la suppression la ramenait. Elle
+      // est écartée, et refaite au prochain relevé : elle portait peut-être
+      // autre chose (une étiquette créée ailleurs).
+      if (labelsReadsInFlight > 0) { labelsReadSeq++; labelsReadFailed = true; }
       // Remove from all articles locally
       set((state) => {
         const removeLabel = (a: Article): Article => {
@@ -4251,6 +4295,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // les comptaient encore, jusqu'au rechargement (ils ne se relèvent qu'avec
       // la liste complète des étiquettes, jamais au relevé périodique).
       if (useUiStore.getState().showLabelCounts) void get().loadLabelCounts();
+      // Pareil pour les non-lus d'étiquette et les nombres de Favoris et d'« À
+      // lire plus tard », faux jusqu'au relevé suivant (une minute au plus).
+      // Seulement s'ils sont affichés : rien de plus n'est demandé sinon.
+      const { showLabelUnread, showSpecialTotals, showSpecialUnread } = useUiStore.getState();
+      if ((showLabelUnread && get().labelUnreadServer) || showSpecialTotals || showSpecialUnread) void get().syncCounts();
       if (wasOpen || ('reload' in next && !get().searchQuery && !get().randomView)) void get().loadArticles();
       return true;
     } catch {
