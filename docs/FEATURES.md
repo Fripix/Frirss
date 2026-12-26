@@ -7337,7 +7337,13 @@ serveur de développement en 1.4.4.)*
      (« Conclusion », « Docker Scout » du blog de Docker, 1.12.0). Limite : un
      intertitre que ne suit aucune phrase (une liste de liens, une image)
      reste dehors. Le libellé d'une vidéo (« Watch the film ») ou le nom d'un
-     produit suivi de son prix en lien, non ;
+     produit suivi de son prix en lien, non. Un intertitre fait d'un lien est
+     celui d'une carte et reste dehors, sauf si son texte hors du lien n'est
+     que son rang (« 1/ », « N° 3 : ») et qu'il titre des phrases lues à leur
+     place : les produits classés des bons plans des Numériques
+     (`rankedTitle`, 1.12.0). Limite : le nom d'un produit écrit en lien sans
+     numéro (Zoomit, où c'est un `<span>` dans le lien, et Frandroid) reste
+     perdu — rien ne le distingue du titre d'une carte ;
   4. **suite** — il suit le dernier bloc lu avec le **même gabarit** qu'un
      des trois derniers blocs lus : même parent, ou un parent de même balise
      et de même classe (`div.slate-content` de Clubic) ; ce qui suit dans un
@@ -7534,7 +7540,21 @@ serveur de développement en 1.4.4.)*
   Tailscale (`span.mx-3`, `span.ml-3`) et le prix, l'ancien prix et la
   remise de The Verge (« $1600 $1900 16% off ») restent séparés. Un bloc remis compte aussitôt
   comme lu : un chapeau écrit pour deux mises en page ne revient qu'une
-  fois. Le résultat n'est **jamais remplacé**.
+  fois. Un bloc remis n'entre pas dans une **boîte repliée** (`<details>`) ou
+  un sommaire (`<nav>`) où la page ne le met pas : le chapeau, la date et la
+  photo de tech-wd tombaient dans son sommaire fermé, et la conclusion de
+  Clubic dans la dernière réponse de sa FAQ ; la fin d'une réponse remise
+  reste dans sa réponse (1.12.0). Le résultat n'est **jamais remplacé**.
+- **Notes de bas de page** (`notesOf`, `withNotes`, 1.12.0) : un appel court
+  (« 1 », « [12] », « * ») en exposant, ou dont l'ancre porte un nom de note
+  (`fn1`, `footnote-1`, `cite_note-3`), que le résultat ou le titre de la page
+  porte, et dont la note manque au résultat : la note revient à la fin de
+  l'article, avec son ancre, dans l'ordre de la page ; une entrée de liste
+  garde son numéro. Le blog de Google (le prix après la période de lancement)
+  et OpenAI les perdaient. Ni un commentaire, ni un bloc masqué, ni une cible
+  de plus de 3000 caractères, ni une note déjà lue ailleurs (en marge). Limite :
+  un appel en chiffre nu, sans exposant ni nom de note, ne ramène rien — c'est
+  aussi la forme d'une pagination ou d'onglets.
   ⚠️ **Ce qu'elle ne rattrape pas** : une page sans conteneur (pages de
   liste) ; un bloc après le corps dans un autre gabarit ; une ligne faite de
   liens sans preuve (une ligne de produit d'un bon plan, « Start at

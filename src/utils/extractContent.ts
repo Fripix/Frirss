@@ -1549,7 +1549,7 @@ class Unit {
 }
 
 /** Le conteneur de l'article, découpé en blocs, et les phrases que la page certifie. */
-interface Frame { root: Element; units: Unit[]; evidence: string[] }
+interface Frame { root: Element; units: Unit[]; evidence: string[]; notes: Note[] }
 
 /** Éléments lus comme un seul bloc. */
 const UNIT_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'dl', 'blockquote', 'pre', 'table', 'figure', 'picture', 'img', 'video', 'audio', 'iframe']);
@@ -1943,7 +1943,123 @@ function frameOf(doc: Document, base: string): Frame | null {
   const root = withItsTitle(doc, found);
   const units = unitsOf(root, base, true);
   if (!units.length) return null;
-  return { root, units, evidence: evidenceOf(doc) };
+  return { root, units, evidence: evidenceOf(doc), notes: notesOf(doc, base) };
+}
+
+// ── Les notes de bas de page (campagne 1.12.0-r3) ────────────────────
+// Le texte garde l'appel « 1 », la note est hors du gabarit du corps : le blog
+// de Google (`uni-footnotes`) et OpenAI (un `<ol>` après l'auteur) la
+// perdaient. L'appel dit ce qu'est sa cible : elle revient, à la fin, quand le
+// résultat (ou le titre de la page) porte l'appel et pas la note.
+
+/** Une note de la page : son ancre, son bloc (une copie), son numéro, et si le titre l'appelle. */
+interface Note { id: string; el: Element; label: string; titled: boolean }
+
+/** Le texte d'un appel : « 1 », « [12] », « (3) », « * », « † ». */
+const NOTE_CALL = /^[[(]?(?:\d{1,3}|[*†‡]{1,3})[\])]?$/;
+/** Un nom d'ancre de note (`fn1`, `footnote-1`, `citation-bottom-1`, `cite_note-3`). */
+const NOTE_NAME = /(?:^|[^a-z])(?:fn|foot|(?:foot|end|side)?notes?|refs?|cite|citation)(?![a-z])/i;
+/** Au-delà, la cible d'un appel est une section, pas une note. */
+const NOTE_MAX = 3000;
+
+/** L'id que vise un lien dans la page `base` ; `null` s'il mène ailleurs. */
+function idInPage(link: Element, base: string): string | null {
+  const href = (link.getAttribute('href') || '').trim();
+  const at = href.indexOf('#');
+  if (at < 0 || at === href.length - 1) return null;
+  if (at > 0) {
+    try {
+      const [target, page] = [new URL(href, base), new URL(base)];
+      if (target.origin !== page.origin || target.pathname !== page.pathname || target.search !== page.search) return null;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return decodeURIComponent(href.slice(at + 1));
+  } catch {
+    return href.slice(at + 1);
+  }
+}
+
+/** Les notes que la page appelle, dans son ordre : ni un commentaire, ni un bloc masqué, ni une section. */
+function notesOf(doc: Document, base: string): Note[] {
+  const calls = new Map<string, { label: string; titled: boolean }>();
+  for (const link of Array.from(doc.querySelectorAll('a[href*="#"]')) as unknown as Element[]) {
+    const label = (link.textContent || '').trim();
+    if (!NOTE_CALL.test(label)) continue;
+    const id = idInPage(link, base);
+    if (!id || !(link.closest('sup') || link.querySelector('sup') || NOTE_NAME.test(id))) continue;
+    const titled = !!link.closest('h1');
+    const known = calls.get(id);
+    if (!known) calls.set(id, { label: label.replace(/[[\]()]/g, ''), titled });
+    else if (titled) known.titled = true;
+  }
+  if (!calls.size) return [];
+  const notes: Note[] = [];
+  const hidden = new Map<Element, boolean>();
+  for (const target of Array.from(doc.querySelectorAll('[id], a[name]')) as unknown as Element[]) {
+    const id = [target.getAttribute('id'), target.getAttribute('name')].find((name) => name && calls.has(name));
+    if (!id) continue;
+    // Une ancre vide, ou un simple numéro, marque le paragraphe qui la porte.
+    const el = BLOCKS.has(target.tagName.toLowerCase()) ? target : target.closest('p, li, dd, div, aside');
+    const text = normalizedLength(el?.textContent || '');
+    if (!el || !text || text > NOTE_MAX || target.closest('sup, h1, h2, h3, h4, h5, h6')) continue;
+    // Le paragraphe d'un appel n'est pas une note (une cible qui contient son propre appel).
+    if ((Array.from(el.querySelectorAll('a[href*="#"]')) as Element[]).some((link) => idInPage(link, base) === id)) continue;
+    let up: Element | null = el;
+    while (up && !isComments(up)) up = up.parentElement;
+    if (up || insideHidden(el, hidden, hiddenOnPage)) continue;
+    const { label, titled } = calls.get(id)!;
+    calls.delete(id);
+    notes.push({ id, el: el.cloneNode(true) as Element, label, titled });
+  }
+  return notes;
+}
+
+/** L'article, avec à sa fin les notes qu'il appelle et ne porte pas. */
+function withNotes(article: ExtractedContent, notes: Note[], parse: (html: string) => Element, base: string): ExtractedContent {
+  if (!notes.length) return article;
+  const root = parse(article.content);
+  const called = new Set((Array.from(root.querySelectorAll('a[href*="#"]')) as Element[]).map((link) => idInPage(link, base)));
+  const ids = new Set((Array.from(root.querySelectorAll('[id], a[name]')) as Element[]).flatMap((el) => [el.getAttribute('id'), el.getAttribute('name')]));
+  const missing = notes.filter(({ id, titled }) => (titled || called.has(id)) && !ids.has(id));
+  if (!missing.length) return article;
+  const kept = keptOf(root, base);
+  const scan: Scan = { left: SCAN_FACTOR * normalizedLength(root.textContent || '') + SCAN_FLOOR };
+  const page = resultPage(root);
+  const make = (tag: string) => root.ownerDocument!.createElement(tag);
+  /** La liste en cours, et le numéro de sa prochaine note. */
+  let list: { el: Element; next: number } | null = null;
+  let added = false;
+  for (const { id, el, label } of missing) {
+    const copy = remittable(el, base);
+    const unit = unitOf(copy, base, false);
+    const own = unit.norm.trim();
+    // Rien à lire, ou déjà lue ailleurs, son numéro mis à part (une note en marge).
+    const bare = (s: string) => (s.startsWith(`${label} `) ? s.slice(label.length + 1) : s);
+    if (!/\p{L}/u.test(own) || (unit.tracked.length ? unit.tracked.every((s) => holds(kept, bare(s), scan)) : kept.blocks.has(bare(own)))) continue;
+    // Une entrée d'une liste numérotée garde son numéro, sauf si son texte le porte.
+    const number = Number(label);
+    const entry = el.tagName.toLowerCase() === 'li' && number > 0 && !own.startsWith(`${label} `) && !new RegExp(`^\\s*${label}\\D`).test(copy.textContent || '');
+    const note = make(entry ? 'li' : 'div');
+    note.setAttribute('id', id);
+    if (id !== copy.getAttribute('id')) for (const twin of Array.from(copy.querySelectorAll('[id], a[name]')) as Element[]) {
+      if (twin.getAttribute('id') === id) twin.removeAttribute('id');
+      if (twin.getAttribute('name') === id) twin.removeAttribute('name');
+    }
+    while (copy.firstChild) note.appendChild(copy.firstChild);
+    if (!entry) list = null;
+    else if (!list || list.next !== number) {
+      list = { el: make('ol'), next: number };
+      if (number !== 1) list.el.setAttribute('start', String(number));
+      page.appendChild(list.el);
+    }
+    (list?.el ?? page).appendChild(note);
+    if (list) list.next = number + 1;
+    added = true;
+  }
+  return added ? { ...article, content: root.innerHTML, length: (root.textContent || '').length } : article;
 }
 
 // ── Les preuves : ce que la page certifie être l'article ─────────────
@@ -2617,6 +2733,9 @@ const PLACE_CANDIDATES = 16;
 /** Un bloc du résultat et le bloc du conteneur où il se situe (-1 : introuvable). */
 interface Placed { el: Element; place: number }
 
+/** Une boîte repliée, ou un sommaire : ce qu'elle porte ne se lit pas avec ce qui l'entoure. */
+const BOXES = 'details, nav';
+
 /** Le bloc qui porte le résultat de Readability (`div.page`), ou la racine. */
 const resultPage = (root: Element) => (root.children.length === 1 ? root.firstElementChild! : root);
 
@@ -2681,6 +2800,20 @@ function spacedApart(left: Element, right: Element): boolean {
 
 /** Un intertitre d'une section (`h2` à `h6` ; `<h1>`, le titre, n'en ouvre pas). */
 const SECTION_HEADING = /^h[2-6]$/i;
+/**
+ * Le titre lié d'un produit classé : hors de son lien, seulement son rang
+ * (« 1/ <a>La centrale vapeur … à 299 €</a> », Les Numériques, campagne
+ * 1.12.0-r3). Un titre lié sans rang est celui d'une carte.
+ */
+function rankedTitle(el: Element): boolean {
+  let beside = '';
+  const visit = (node: Node) => {
+    if (node.nodeType === 3) beside += node.textContent || '';
+    else if (node.nodeType === 1 && (node as Element).tagName.toLowerCase() !== 'a') node.childNodes.forEach(visit);
+  };
+  visit(el);
+  return /^h[2-4]$/i.test(el.tagName) && !!el.querySelector('a[href]') && /^(?:n[°º]\s*|#\s*)?\d{1,3}\s*[/.):–—-]$/i.test(beside.trim());
+}
 /** Un lien vers une autre page posé dans un intertitre : une carte, ou une liste de cartes. */
 function leadsElsewhere(el: Element): boolean {
   return (Array.from(el.querySelectorAll(CARD_HEADING)) as Element[])
@@ -2763,7 +2896,13 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   return out;
 }
 
-function placeInResult(root: Element, picked: Array<{ el: Element; place: number; source: Element }>, placed: Placed[]): void {
+/**
+ * Chaque bloc remis à sa place dans l'ordre de la page. Un bloc remis n'entre
+ * pas dans une boîte (`BOXES`) où la page ne le met pas : le chapeau et la
+ * photo de tech-wd tombaient dans son sommaire replié, la conclusion de Clubic
+ * dans la dernière réponse de sa FAQ (campagne 1.12.0-r3).
+ */
+function placeInResult(root: Element, picked: Array<{ el: Element; place: number; source: Element }>, placed: Placed[], units: Unit[]): void {
   const page = resultPage(root);
   // Les blocs situés, chacun avec ce qui le précède et le suit d'introuvable :
   // on insère avant le premier, ou après le dernier.
@@ -2794,6 +2933,17 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
     }
     return lo;
   };
+  /** `at`, un bloc du résultat situé à `place`, ou la plus grande boîte autour de lui où la page ne met pas `source`. */
+  const outOfBox = (at: Element, place: number, source: Element): Element => {
+    let ref = at;
+    let twin = units[place].el.closest(BOXES);
+    for (let box = at.closest(BOXES); box && page.contains(box); box = box.parentElement?.closest(BOXES) ?? null) {
+      while (twin && twin.tagName !== box.tagName) twin = twin.parentElement?.closest(BOXES) ?? null;
+      if (twin ? !twin.contains(source) : !source.closest(box.tagName.toLowerCase())) ref = box;
+      twin = twin?.parentElement?.closest(BOXES) ?? null;
+    }
+    return ref;
+  };
   /** Le dernier bloc versé après un bloc du résultat (ou en tête) : le suivant va après lui. */
   let tail: { after: Element | null; inserted: Element } | null = null;
   // Un élément en ligne remis est entouré d'espaces, sauf entre deux remis
@@ -2801,14 +2951,21 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
   const inline = (n: number) => !BLOCKS.has(picked[n].el.tagName.toLowerCase());
   const glued = (n: number) => n > 0 && inline(n - 1) && inline(n) && !spacedApart(picked[n - 1].source, picked[n].source);
   for (let n = 0; n < picked.length; n++) {
-    const { el, place } = picked[n];
+    const { el, place, source } = picked[n];
     const html = !inline(n) ? el.outerHTML : `${glued(n) ? '' : ' '}${el.outerHTML}${n + 1 < picked.length && glued(n + 1) ? '' : ' '}`;
     const k = boundary(place);
-    if (k < sorted.length) {
-      own[firstAfter[k]].lead.insertAdjacentHTML('beforebegin', html);
+    const next = k < sorted.length ? own[firstAfter[k]] : null;
+    const before = k > 0 ? own[lastUpTo[k - 1]] : null;
+    const previous = before ? outOfBox(before.trail, before.place, source) : null;
+    // La fin d'une boîte (une réponse de FAQ) suit ce qui la précède dans la
+    // boîte, plutôt que de précéder ce qui la suit dehors.
+    const box = source.closest(BOXES);
+    const endsBox = !!box && !!before && !!next && box.contains(units[before.place].el) && !box.contains(units[next.place].el)
+      && !!previous!.parentElement?.closest(box.tagName.toLowerCase());
+    if (next && !endsBox) {
+      outOfBox(next.lead, next.place, source).insertAdjacentHTML('beforebegin', html);
       continue;
     }
-    const previous = k > 0 ? own[lastUpTo[k - 1]].trail : null;
     const ref: Element | null = tail && tail.after === previous ? tail.inserted : previous;
     if (ref) {
       ref.insertAdjacentHTML('afterend', html);
@@ -3093,7 +3250,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
       if (first < 0) continue;
       const suite = inSuite(i) || enclosed.has(i) || sections.has(i);
       const placed = (i < first ? inHeader(i) : i <= last) || suite;
-      if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i) && !bookmarkCard(unit.el))) continue;
+      if (!placed || (mostlyLinks(unit.el, base) && !bodyList(i) && !bookmarkCard(unit.el) && !(first < i && i < last && !card(i) && rankedTitle(unit.el) && lostHeading(i)))) continue;
     }
     // La légende d'une photo remise revient avec elle, entière, même un
     // crédit que le résultat lit déjà ailleurs ou qu'une légende remise
@@ -3204,7 +3361,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     picked.push({ el: copy, place: i, source: units[i].el });
   }
   if (!picked.length || scan.left <= 0) return pass.article;
-  placeInResult(root, picked, placedInResult);
+  placeInResult(root, picked, placedInResult, units);
   return { ...pass.article, content: root.innerHTML, length: (root.textContent || '').length };
 }
 
@@ -3699,7 +3856,7 @@ export function extractFromPage(url: string, html: string, guard = true): Extrac
   // échouer une extraction (voir le serveur).
   let article: ExtractedContent;
   try {
-    article = withFragments((parse) => withoutLoss(strict, parse, url));
+    article = withFragments((parse) => withNotes(withoutLoss(strict, parse, url), strict.frame?.notes ?? [], parse, url));
   } catch {
     article = strict.article;
   } finally {
@@ -3858,7 +4015,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
         textContent: root.textContent || '',
         frame,
       };
-      return { content: withoutLoss(pass, parse, base).content };
+      return { content: withNotes(withoutLoss(pass, parse, base), pass.frame?.notes ?? [], parse, base).content };
     } finally {
       frame?.root.replaceChildren();
       releaseDocument(page);

@@ -130,7 +130,8 @@
  *     texte : les extraits v21, servis à l'instance de test, sont refaits.
  * 23 : 1.12.0 (campagne r3) — un chapeau en intertitre suivi seulement de liens
  *     reste, comme le texte d'un lien dont la version visible est
- *     `aria-hidden` ; les prix écrits deux fois de Frandroid se lisent : les
- *     extraits v22 sont refaits.
+ *     `aria-hidden` ; les prix écrits deux fois de Frandroid se lisent ;
+ *     des intertitres et des notes de bas de page reviennent ; rien ne tombe
+ *     plus dans un sommaire replié : les extraits v22 sont refaits.
  */
 export const EXTRACT_VERSION = 23;

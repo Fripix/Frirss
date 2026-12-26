@@ -10,6 +10,7 @@
  * (`docs/TESTING.md`).
  */
 import { describe, it, expect } from 'vitest';
+import { domWork as countDomWork } from './domWork';
 import type { FidelityApi } from './fidelityCases';
 
 const URL_ = 'https://example.com/page';
@@ -30,6 +31,8 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
   const textOf = (html: string) => norm(bodyOf(html).textContent);
   const all = (html: string, selector: string) => Array.from(bodyOf(html).querySelectorAll(selector)) as Element[];
   const headings = (html: string) => all(html, 'h1, h2, h3, h4, h5, h6').map((h) => norm(h.textContent));
+  /** Le travail fait sur le document (`domWork.ts`), sur le DOM du côté testé. */
+  const domWork = (run: () => void) => countDomWork(parse('<p>x</p>'), run);
   const occurrences = (text: string, needle: string) => text.split(needle).length - 1;
   const extract = (page: string) => extractArticle(URL_, page)!.content;
   /** La garde seule : `kept` est ce que Readability a gardé du corps `inner`. */
@@ -277,6 +280,212 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
     it('un intertitre déjà affiché à sa place ne se double pas, même répété dans deux sections', () => {
       const body = `${paragraphs(1, 2)}<h2>Le premier casque</h2><h3>Verdict</h3>${paragraphs(3, 2)}<h2>Le second casque</h2><h3>Verdict</h3>${paragraphs(5, 2)}`;
       expect(headings(guard(body, body))).toEqual(['Le premier casque', 'Verdict', 'Le second casque', 'Verdict']);
+    });
+  });
+
+  // ── Les notes de bas de page ─────────────────────────────────────────
+  // Le blog de Google range ses notes hors du gabarit du corps
+  // (`uni-footnotes`), OpenAI dans un `<ol>` après l'auteur : l'appel « 1 »
+  // restait dans le texte, la note non — le prix qui change après la période
+  // de lancement ne se lisait nulle part.
+  describe(`${prefix}garde de non-perte — la note de bas de page que le texte appelle s’affiche à la fin (blog de Google, OpenAI)`, () => {
+    const noteText = 'Après la période de lancement, le prix de 4 $ par million de jetons s’appliquera à tous.';
+    const call = (id: string, text = '1') => `<a class="superscript" href="#${id}" id="source-${id}"><sup>${text}</sup></a>`;
+    const body = (calls: string) => `${paragraphs(1, 3)}<p>${sentence(20, 'Appel')} Le même prix de lancement${calls} que le modèle précédent.</p>${paragraphs(4, 3)}`;
+    const page = (inBody: string, after: string, title = TITLE) =>
+      doc(`<article><div class="hero"><h1>${title}</h1></div><div class="post-content">${inBody}</div>${after}</article>`);
+    const google = (id: string, text: string, n = '1') => `<div id="${id}" class="uni-footnotes__text"><a class="uni-footnotes__index" title="Jump up" href="#source-${id}"><span>${n}</span></a><div><div class="rich-text"><p><i>${text}</i></p></div></div></div>`;
+    const notesBox = (inner: string) => `<uni-footnotes><div class="uni-footnotes__slot">${inner}</div></uni-footnotes>`;
+    const kept = (inBody: string) => result(inBody);
+    const withNotes = (inBody: string, after: string, title?: string) =>
+      guardForTests({ page: page(inBody, after, title), result: kept(inBody), title: TITLE, base: URL_ }).content;
+
+    it('la note s’affiche une fois, après le texte, et l’appel y mène (blog de Google)', () => {
+      const html = extract(page(body(call('footnote-1')), notesBox(google('footnote-1', noteText))));
+      const text = textOf(html);
+      expect(occurrences(text, noteText)).toBe(1);
+      expect(text.indexOf(noteText)).toBeGreaterThan(text.indexOf(sentence(106, 'Paragraphe')));
+      const link = all(html, 'a').find((a) => norm(a.textContent) === '1' && a.getAttribute('href') === '#footnote-1');
+      expect(link).toBeTruthy();
+      expect(norm(all(html, '[id="footnote-1"]')[0]?.textContent)).toContain(noteText);
+    });
+
+    it('des notes en liste numérotée gardent leur numéro, dans l’ordre, une courte comprise', () => {
+      const list = `<div class="after"><h2>Notes</h2><ol><li id="fn1">${noteText} <a href="#source-fn1">↩</a></li><li id="fn2">Ibid. <a href="#source-fn2">↩</a></li></ol></div>`;
+      const html = withNotes(body(call('fn1') + call('fn2', '[2]')), list);
+      expect(all(html, 'li').map((li) => [li.id, norm(li.textContent)])).toEqual([['fn1', `${noteText} ↩`], ['fn2', 'Ibid. ↩']]);
+      const lists = all(html, 'ol');
+      expect(lists.length).toBe(1);
+      expect(lists[0].getAttribute('start') ?? '1').toBe('1');
+    });
+
+    it('la seule note 2 d’une liste garde le numéro 2 ; une note dont le texte porte son numéro ne l’affiche pas deux fois (OpenAI)', () => {
+      const two = withNotes(body(call('fn2', '2')), `<div class="after"><ol><li id="fn1">Une note que rien n’appelle, laissée.</li><li id="fn2">${noteText}</li></ol></div>`);
+      expect(all(two, 'ol').map((ol) => ol.getAttribute('start'))).toEqual(['2']);
+      expect(textOf(two)).not.toContain('Une note que rien n’appelle');
+      const own = withNotes(body(call('citation-bottom-2', '2')), `<div class="after"><ol><li id="citation-bottom-2"><span>2</span><div><p>${noteText}</p></div></li></ol></div>`);
+      expect(all(own, 'ol, li').length).toBe(0);
+      expect(occurrences(textOf(own), noteText)).toBe(1);
+    });
+
+    it('la note que le titre de l’article appelle s’affiche aussi (OpenAI, EIM-1)', () => {
+      const title = `${TITLE}<sup><span id="citation-top-1"><a href="#citation-bottom-1">1</a></span></sup>`;
+      const html = withNotes(paragraphs(1, 6), `<div class="after"><ol><li id="citation-bottom-1"><span>1</span><p>${noteText}</p></li></ol></div>`, title);
+      expect(occurrences(textOf(html), noteText)).toBe(1);
+    });
+
+    it('une note marquée par une ancre vide revient avec son paragraphe', () => {
+      expect(textOf(withNotes(body(call('fn9', '9')), `<div class="after"><p class="foot"><a name="fn9"></a>9. ${noteText}</p></div>`))).toContain(`9. ${noteText}`);
+      expect(textOf(withNotes(body(call('fn9', '*')), `<div class="after"><p class="foot"><span id="fn9">*</span> ${noteText}</p></div>`))).toContain(noteText);
+    });
+
+    // Formes qui pourraient casser : une note déjà lue, un lien numéroté qui n'appelle pas de note, une note masquée.
+    it('une note déjà dans l’article, avec ou sans son ancre, ne se double pas', () => {
+      const inside = `${body(call('fn1'))}<p id="fn1">${noteText}</p>`;
+      expect(occurrences(textOf(withNotes(inside, '')), noteText)).toBe(1);
+      const bare = `${body(call('fn1'))}<p>${noteText}</p>`;
+      const html = guardForTests({ page: page(body(call('fn1')), `<aside class="sidenote" id="fn1"><sup>1</sup> <span>${noteText}</span></aside><p>${noteText}</p>`), result: result(bare), title: TITLE, base: URL_ }).content;
+      expect(occurrences(textOf(html), noteText)).toBe(1);
+    });
+
+    it('une pagination, des onglets numérotés, un compteur de commentaires ne font rien revenir', () => {
+      const panel = `<div class="after"><div id="tab-2" class="panel"><p>${noteText}</p></div></div>`;
+      expect(textOf(withNotes(body('<a href="#tab-2">2</a>'), panel))).not.toContain(noteText);
+      const talk = `<div class="after"><div id="comments"><p>${noteText}</p></div><ol class="comments"><li id="fn1">${noteText}</li></ol></div>`;
+      expect(textOf(withNotes(body('<sup><a href="#comments">12</a></sup>'), talk))).not.toContain(noteText);
+      expect(textOf(withNotes(body(call('fn1')), talk))).not.toContain(noteText);
+    });
+
+    it('un appel absent du texte rendu, une note masquée, une cible qui contient son appel ne font rien revenir', () => {
+      const after = notesBox(google('footnote-1', noteText));
+      const lost = guardForTests({ page: page(`${paragraphs(1, 6)}`, `<div class="promo"><p>Une réclame${call('footnote-1')}</p></div>${after}`), result: result(paragraphs(1, 6)), title: TITLE, base: URL_ }).content;
+      expect(textOf(lost)).not.toContain(noteText);
+      expect(textOf(withNotes(body(call('fn1')), `<div class="after" hidden><p id="fn1">${noteText}</p></div>`))).not.toContain(noteText);
+      const self = extract(page(`<div id="note-self">${body('<sup><a href="#note-self">1</a></sup>')}</div>`, ''));
+      expect(occurrences(textOf(self), sentence(1, 'Paragraphe'))).toBe(1);
+    });
+
+    it('le lien de retour « ↩ » ne ramène pas le paragraphe qui appelle, et un lien vers la note d’une autre page ne change rien', () => {
+      const inBody = body(call('footnote-1'));
+      const html = withNotes(inBody, notesBox(google('footnote-1', noteText)));
+      expect(occurrences(textOf(html), sentence(20, 'Appel'))).toBe(1);
+      const other = withNotes(body('<sup><a href="https://autre.example/page#fn1">1</a></sup>'), `<div class="after"><p id="fn1">${noteText}</p></div>`);
+      expect(textOf(other)).not.toContain(noteText);
+    });
+
+    it('des milliers de notes ne coûtent pas le carré', () => {
+      const work = (n: number) => {
+        const calls = Array.from({ length: n }, (_, i) => `<p>${sentence(i, 'Appel')}${call(`fn${i}`, String(i % 900))}</p>`).join('');
+        const notes = `<div class="after"><ol>${Array.from({ length: n }, (_, i) => `<li id="fn${i}">${sentence(i, 'Note')}</li>`).join('')}</ol></div>`;
+        const html = page(calls, notes);
+        return domWork(() => { extractArticle(URL_, html); });
+      };
+      expect(work(600)).toBeLessThan(work(300) * 3);
+    }, 60000);
+  });
+
+  // ── Le titre lié d'un produit classé ─────────────────────────────────
+  // « 1/ <a>La centrale vapeur … à 299,00 € (-29 %)</a> » puis son texte
+  // (Les Numériques) : un intertitre fait de liens passait pour une carte, et
+  // les quatre textes se suivaient sans dire de quel produit ils parlent.
+  describe(`${prefix}garde de non-perte — le titre lié d’un produit numéroté revient avec son texte (Les Numériques)`, () => {
+    const text = (n: number) => paragraphs(n, 1, 'Produit');
+    const lost = (heading: string, after = text(4)) => guard(`${paragraphs(1, 3)}${heading}${after}${paragraphs(5, 2)}`, `${paragraphs(1, 3)}${after}${paragraphs(5, 2)}`);
+
+    it('« 1/ » puis le nom du produit en lien : le titre s’affiche au-dessus de son texte', () => {
+      const html = lost('<h2 class="ed__a-t">1/ <a href="https://example.com/bon-plan-centrale">La centrale vapeur inventée à 299,00 € (-29 %)</a></h2>');
+      expect(headings(html)).toEqual(['1/ La centrale vapeur inventée à 299,00 € (-29 %)']);
+      expect(textOf(html).indexOf('1/ La centrale')).toBeLessThan(textOf(html).indexOf(sentence(4, 'Produit')));
+      for (const rank of ['2.', 'N° 3 :', '#4 –', '5)']) expect(headings(lost(`<h3>${rank} <a href="/p">Un casque inventé</a></h3>`)), rank).toEqual([`${rank} Un casque inventé`]);
+    });
+
+    // Formes qui pourraient casser : tout autre intertitre lié reste dehors.
+    it('« À lire : », un intertitre lié sans numéro, une icône, une date, un renvoi (The Verge) restent dehors', () => {
+      for (const heading of [
+        '<h3>À lire : <a href="/autre">Un autre article du site, au titre long</a></h3>',
+        '<h2><a href="/autre">Un autre article du site, au titre long</a></h2>',
+        '<h2><a href="/autre">1/ Un autre article du site, au titre long</a></h2>',
+        '<h3>★ <a href="/autre">Un autre article du site, au titre long</a></h3>',
+        '<h3>12/11/2026 <a href="/autre">Un autre article du site, au titre long</a></h3>',
+        '<h3>Read our <a href="/autre">full review of this very product</a></h3>',
+      ]) expect(headings(lost(heading)), heading).toEqual([]);
+    });
+
+    it('un titre numéroté dans une carte, suivi d’un lien ou placé après le corps reste dehors', () => {
+      expect(headings(lost('<article class="card"><h3>1/ <a href="/autre">Un autre article du site, au titre long</a></h3></article>'))).toEqual([]);
+      const top = '<div class="top"><h3>1/ <a href="/a">Un premier article du site</a></h3><h3>2/ <a href="/b">Un deuxième article du site</a></h3><p><a href="/tous">Tous les articles les plus lus</a></p></div>';
+      expect(headings(guard(`${paragraphs(1, 6)}${top}`, paragraphs(1, 6)))).toEqual([]);
+      expect(headings(lost(top, ''))).toEqual([]);
+    });
+  });
+
+  // ── Un bloc remis à côté d'une boîte repliée ─────────────────────────
+  // tech-wd : le sommaire est un `<nav><details>` replié en tête du corps, et
+  // le chapeau, la date et la photo remis avant lui y entraient : l'article
+  // s'ouvrait sur un sommaire fermé qui les cachait. Clubic : la conclusion
+  // après la FAQ entrait dans la dernière réponse.
+  describe(`${prefix}garde de non-perte — un bloc remis ne tombe pas dans une boîte repliée qui n’est pas la sienne (tech-wd, Clubic)`, () => {
+    const lede = `<p class="lede">${sentence(80, 'Chapeau')}</p>`;
+    const photo = '<figure><img src="https://example.com/une.jpg" width="1200" height="675"></figure>';
+    const toc = (box = 'nav') => `<${box}><details><summary id="toc-title">Dans cet article</summary><ol><li><a href="#a">Une première partie de l’article</a></li><li><a href="#b">Une deuxième partie de l’article</a></li></ol></details></${box}>`;
+    const faq = (n: number, answer = `<p>${sentence(n, 'Réponse')}</p>`) => `<details><summary>${sentence(n, 'Question')}</summary>${answer}</details>`;
+    const boxed = (html: string, needle: string) => all(html, 'details, nav').some((box) => norm(box.textContent).includes(needle));
+
+    it('le chapeau et la photo remis avant un sommaire replié restent devant lui', () => {
+      const inBody = `${toc()}${paragraphs(1, 6)}`;
+      const html = guardForTests({ page: doc(`<article><h1>${TITLE}</h1>${lede}${photo}<div class="post-content">${inBody}</div></article>`), result: result(inBody), title: TITLE, base: URL_ }).content;
+      expect(textOf(html).startsWith(sentence(80, 'Chapeau'))).toBe(true);
+      expect(boxed(html, sentence(80, 'Chapeau'))).toBe(false);
+      expect(all(html, 'details img, nav img').length).toBe(0);
+      expect(all(html, 'img').length).toBe(1);
+    });
+
+    it('un sommaire `<nav>` sans `<details>` ne prend pas non plus le chapeau', () => {
+      const nav = '<nav class="toc"><p>Dans cet article, deux parties à lire ce matin</p><ol><li>Une première partie de l’article</li></ol></nav>';
+      const inBody = `${nav}${paragraphs(1, 6)}`;
+      const html = guardForTests({ page: doc(`<article><h1>${TITLE}</h1>${lede}<div class="post-content">${inBody}</div></article>`), result: result(inBody), title: TITLE, base: URL_ }).content;
+      expect(textOf(html).startsWith(sentence(80, 'Chapeau'))).toBe(true);
+      expect(boxed(html, sentence(80, 'Chapeau'))).toBe(false);
+    });
+
+    it('la conclusion remise après une FAQ reste hors de la dernière réponse, dans l’ordre (Clubic)', () => {
+      const inBody = `${paragraphs(1, 5)}${faq(31)}`;
+      const html = guard(`${inBody}${paragraphs(40, 2, 'Conclusion')}`, inBody);
+      for (const n of [40, 41]) {
+        expect(occurrences(textOf(html), sentence(n, 'Conclusion'))).toBe(1);
+        expect(boxed(html, sentence(n, 'Conclusion'))).toBe(false);
+      }
+      const text = textOf(html);
+      expect(text.indexOf(sentence(40, 'Conclusion'))).toBeLessThan(text.indexOf(sentence(41, 'Conclusion')));
+    });
+
+    // Formes qui pourraient casser : ce qui appartient à la boîte y reste.
+    it('la question et la réponse perdues d’une FAQ reviennent dans leur propre boîte', () => {
+      const page = `${paragraphs(1, 4)}${faq(30)}${faq(31, `<p>${sentence(31, 'Réponse')}</p><p>${sentence(32, 'Réponse')}</p>`)}${faq(33)}${paragraphs(5, 2)}`;
+      const noQuestion = page.replace(`<summary>${sentence(30, 'Question')}</summary>`, '');
+      const noAnswer = page.replace(`<p>${sentence(32, 'Réponse')}</p>`, '');
+      for (const [kept, back, home] of [[noQuestion, sentence(30, 'Question'), sentence(30, 'Réponse')], [noAnswer, sentence(32, 'Réponse'), sentence(31, 'Réponse')]]) {
+        const html = guard(page, kept);
+        const box = all(html, 'details').filter((d) => norm(d.textContent).includes(back));
+        expect(box.length, back).toBe(1);
+        expect(norm(box[0].textContent)).toContain(home);
+        expect(all(html, 'details').length).toBe(3);
+      }
+    });
+
+    it('un bloc remis dans une boîte emboîtée y reste ; un bloc de la boîte du dehors reste hors de celle du dedans', () => {
+      const inner = `<details><summary>${sentence(51, 'Question')}</summary><p>${sentence(51, 'Réponse')}</p></details>`;
+      const page = `${paragraphs(1, 3)}<details><summary>${sentence(50, 'Question')}</summary><p>${sentence(50, 'Réponse')}</p>${inner}<p>${sentence(52, 'Réponse')}</p></details>${paragraphs(4, 3)}`;
+      const html = guard(page, page.replace(`<p>${sentence(52, 'Réponse')}</p>`, ''));
+      const [outer, nested] = all(html, 'details');
+      expect(norm(outer.textContent)).toContain(sentence(52, 'Réponse'));
+      expect(norm(nested.textContent)).not.toContain(sentence(52, 'Réponse'));
+    });
+
+    it('un article entier dans un `<details>` y garde le bloc remis', () => {
+      const wrap = (inner: string) => `<details open><summary>Lire l’article</summary>${inner}</details>`;
+      const html = guard(wrap(`${paragraphs(1, 3)}<p class="lost">${sentence(60, 'Perdu')}</p>${paragraphs(4, 3)}`), wrap(`${paragraphs(1, 3)}${paragraphs(4, 3)}`));
+      expect(norm(all(html, 'details')[0].textContent)).toContain(sentence(60, 'Perdu'));
     });
   });
 }
