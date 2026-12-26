@@ -10,6 +10,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { registerPageHtml } from './boilerplatePageFixtures';
+import { charsRead as countCharsRead, domWork as countDomWork, elementReads as countElementReads } from './domWork';
 
 interface Extracted { title: string; content: string }
 export interface FidelityApi {
@@ -43,57 +44,9 @@ export function defineFidelityCases(api: FidelityApi): void {
   const textOf = (html: string) => norm(parse(`<!doctype html><html><body>${html}</body></html>`).body.textContent);
   const all = (html: string, selector: string) => Array.from(parse(`<!doctype html><html><body>${html}</body></html>`).querySelectorAll(selector)) as Element[];
   const occurrences = (text: string, needle: string) => text.split(needle).length - 1;
-  /** Les caractères de texte lus (`textContent`) pendant `run`, sur les nœuds de l’analyseur de ce côté : une mesure du travail que la charge de la machine ne fausse pas. */
-  /**
-   * Le travail fait sur le document pendant `run`, compté sur les nœuds de l’analyseur de ce côté : caractères de texte
-   * lus, pas vers un voisin ou un parent, sélecteurs évalués. Une mesure que la charge de la machine ne fausse pas.
-   */
-  const domWork = (run: () => void): number => {
-    const d = parse('<!doctype html><html><body><p>x</p></body></html>');
-    const probes: object[] = [d.body.firstElementChild as object, (d.body.firstElementChild as Element).firstChild as object];
-    const getters = ['textContent', 'nextElementSibling', 'previousElementSibling', 'nextSibling', 'previousSibling', 'parentElement', 'parentNode', 'children', 'childNodes'];
-    const methods = ['querySelectorAll', 'querySelector', 'closest', 'matches', 'contains', 'cloneNode', 'getElementsByTagName'];
-    // Une chaîne compte sa longueur, une collection (enfants, résultats d’une recherche) son nombre d’éléments : c’est ce qu’on parcourt.
-    const cost = (v: unknown) => (typeof v === 'string' ? v.length : v && typeof (v as { length?: unknown }).length === 'number' ? (v as { length: number }).length + 1 : 1);
-    const patched: Array<[object, string, PropertyDescriptor]> = [];
-    let total = 0;
-    for (const probe of probes) {
-      for (let proto = Object.getPrototypeOf(probe); proto; proto = Object.getPrototypeOf(proto)) {
-        for (const name of [...getters, ...methods]) {
-          const desc = Object.getOwnPropertyDescriptor(proto, name);
-          if (!desc || patched.some(([p, n]) => p === proto && n === name)) continue;
-          if (desc.get) {
-            const get = desc.get;
-            patched.push([proto, name, desc]);
-            Object.defineProperty(proto, name, { ...desc, get(this: unknown) { const v = get.call(this); total += cost(v); return v; } });
-          } else if (typeof desc.value === 'function') {
-            const fn = desc.value as (...a: unknown[]) => unknown;
-            patched.push([proto, name, desc]);
-            Object.defineProperty(proto, name, { ...desc, value(this: unknown, ...a: unknown[]) { const v = fn.apply(this, a); total += cost(v); return v; } });
-          }
-        }
-      }
-    }
-    try { run(); } finally { for (const [proto, name, desc] of patched.reverse()) Object.defineProperty(proto, name, desc); }
-    return total;
-  };
-  const charsRead = (run: () => void): number => {
-    const d = parse('<!doctype html><html><body><p>x</p></body></html>');
-    const probes: object[] = [d.body.firstElementChild as object, (d.body.firstElementChild as Element).firstChild as object];
-    const patched: Array<[object, PropertyDescriptor]> = [];
-    let total = 0;
-    for (const probe of probes) {
-      for (let proto = Object.getPrototypeOf(probe); proto; proto = Object.getPrototypeOf(proto)) {
-        const desc = Object.getOwnPropertyDescriptor(proto, 'textContent');
-        if (!desc?.get || patched.some(([p]) => p === proto)) continue;
-        const get = desc.get;
-        patched.push([proto, desc]);
-        Object.defineProperty(proto, 'textContent', { ...desc, get(this: unknown) { const v = get.call(this) as string | null; total += v ? v.length : 0; return v; } });
-      }
-    }
-    try { run(); } finally { for (const [proto, desc] of patched) Object.defineProperty(proto, 'textContent', desc); }
-    return total;
-  };
+  /** Le travail fait sur le document pendant `run`, et le texte qu’il lit, sur les nœuds de l’analyseur de ce côté (`domWork.ts`). */
+  const domWork = (run: () => void): number => countDomWork(parse('<p>x</p>'), run);
+  const charsRead = (run: () => void): number => countCharsRead(parse('<p>x</p>'), run);
   const resolved = (html: string) => {
     const d = parse(`<!doctype html><html><body>${html}</body></html>`);
     resolveLazyImages(d.documentElement as unknown as Element);
@@ -1107,18 +1060,13 @@ export function defineFidelityCases(api: FidelityApi): void {
     const work = (inner: string) => { const html = page(inner); return domWork(() => { extractArticle(URL_, html); }); };
 
     it('mille paires paragraphe / citation `aria-hidden` ne coûtent pas le carré', () => {
-      // Ce coût-là ne passe pas par les accès au document que `domWork` compte : on compare des durées entre elles,
-      // jamais à une borne fixe. Quatre fois plus de paires : au carré, seize fois plus long (mesuré ×13 côté serveur, ×73 côté navigateur) ; linéaire, ×4 environ (×7 vu sur une CI chargée).
       const pairs = (n: number) => Array.from({ length: n }, (_, i) => `<p aria-hidden="true">x${i}</p><blockquote aria-hidden="true">${sentence(i, 'Citation')}</blockquote>`).join('');
-      const fastest = (inner: string) => {
-        const html = page(inner);
-        let best = Infinity;
-        for (let k = 0; k < 3; k++) { const started = performance.now(); extractArticle(URL_, html); best = Math.min(best, performance.now() - started); }
-        return best;
-      };
-      const small = fastest(`${paragraphs(1, 3)}${pairs(250)}${paragraphs(4, 3)}`);
-      const big = fastest(`${paragraphs(1, 3)}${pairs(1000)}${paragraphs(4, 3)}`);
-      expect(big).toBeLessThan(small * 10 + 100);
+      // Compté en lectures d’attributs et de noms de balise : au carré, chaque citation rejugeait tous ses frères.
+      const judged = (n: number) => { const html = page(`${paragraphs(1, 3)}${pairs(n)}${paragraphs(4, 3)}`); return countElementReads(parse('<p>x</p>'), () => { extractArticle(URL_, html); }); };
+      const small = judged(500);
+      const big = judged(1000);
+      expect(small).toBeGreaterThan(0);
+      expect(big).toBeLessThan(small * 3);
     }, 60000);
 
     it('un lien de milliers de textes réservés aux lecteurs d’écran, et des milliers d’infobulles sœurs, ne coûtent pas le carré', () => {

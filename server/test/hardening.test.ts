@@ -6,6 +6,7 @@ import { isPrivateIp, targetAllowedLiteral } from '../routes/proxy.js';
 import { sniffCharset } from '../charset.js';
 import { parseTranslation } from '../ai/prompts.js';
 import { getRedirectUri } from '../oidc.js';
+import { expectLinearCpu } from './workMeasures.js';
 
 // Durcissements de la relecture de sécurité 1.8.0 : chaque test échouait
 // avant son correctif.
@@ -35,20 +36,14 @@ describe('isPrivateIp — IPv4 mappées sous leur forme hexadécimale', () => {
 
 describe('expressions sans retour arrière quadratique', () => {
   it('lit le jeu de caractères d’un en-tête démesuré en temps linéaire', () => {
-    const header = 'text/html; charset=' + ' '.repeat(15_000);
-    const t0 = performance.now();
-    sniffCharset(header, new Uint8Array());
-    expect(performance.now() - t0).toBeLessThan(50);
+    expectLinearCpu((header) => sniffCharset(header, new Uint8Array()), (n) => 'text/html; charset=' + ' '.repeat(n), 60_000);
     expect(sniffCharset('text/html; charset=" iso-8859-1"', new Uint8Array())).toBe('windows-1252');
-  });
+  }, 120_000);
 
   it('retire la clôture de code finale sans s’étrangler sur une rafale de retours à la ligne', () => {
-    const text = '<seg n="0">Bonjour</seg>' + '\n'.repeat(40_000) + 'x';
-    const t0 = performance.now();
-    parseTranslation(text, 1);
-    expect(performance.now() - t0).toBeLessThan(100);
+    expectLinearCpu((text) => parseTranslation(text, 1), (n) => '<seg n="0">Bonjour</seg>' + '\n'.repeat(n) + 'x', 40_000);
     expect(parseTranslation('```\nlang: fr\n<seg n="0">Salut</seg>\n```', 1).segments).toEqual(['Salut']);
-  });
+  }, 120_000);
 });
 
 describe('getRedirectUri — l’hôte ne vient pas d’un en-tête du client', () => {

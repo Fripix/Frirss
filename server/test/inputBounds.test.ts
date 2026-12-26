@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../index.js';
 import { isPrivateIp } from '../routes/proxy.js';
 import { sniffCharset } from '../charset.js';
+import { expectLinearCpu } from './workMeasures.js';
 
 /*
  * Seconde relecture de sécurité 1.8.0 : des valeurs venues du client qui
@@ -20,19 +21,26 @@ beforeAll(async () => {
   adminId = res.body.user.id;
 });
 
-const quick = async <T>(p: Promise<T>, ms = 500): Promise<T> => {
-  const t0 = performance.now();
-  const r = await p;
-  expect(performance.now() - t0).toBeLessThan(ms);
+/**
+ * La requête entière, en temps de processeur et non à l'horloge : quelques
+ * dizaines de ms attendues, plus d'une minute avant les correctifs. Une borne
+ * fixe et large, parce que le coût de la requête elle-même cacherait la
+ * croissance ; le caractère linéaire se mesure dans `validate.test.ts`.
+ */
+const quick = async <T>(send: () => PromiseLike<T>, ms = 5_000): Promise<T> => {
+  const start = process.cpuUsage();
+  const r = await send();
+  const { user, system } = process.cpuUsage(start);
+  expect((user + system) / 1000).toBeLessThan(ms);
   return r;
 };
 
 describe('inscription — adresse piégée', () => {
   it('répond tout de suite, sans compte, à une adresse faite de points', async () => {
-    const res = await quick(request(app).post('/api/auth/register')
+    const res = await quick(() => request(app).post('/api/auth/register')
       .send({ username: 'mallory', password: 'secret123', email: `a@${'.'.repeat(300_000)} ` }));
     expect([400, 403]).toContain(res.status);
-  });
+  }, 30_000);
 });
 
 describe('serveurs — URL', () => {
@@ -40,9 +48,9 @@ describe('serveurs — URL', () => {
     .set('Authorization', `Bearer ${admin}`).send({ url, freshrssUser: 'u', freshrssToken: 't' });
 
   it('répond tout de suite à une rafale de barres, et la refuse', async () => {
-    const res = await quick(add(`https://rss.example.com/${'/'.repeat(300_000)}x`));
+    const res = await quick(() => add(`https://rss.example.com/${'/'.repeat(300_000)}x`));
     expect(res.status).toBe(400);
-  });
+  }, 30_000);
 
   it('refuse ce qui n’est pas une URL http(s)', async () => {
     for (const url of ['pas une url', 'ftp://rss.example.com', 'javascript:alert(1)', 42]) {
@@ -81,10 +89,9 @@ describe('jeu de caractères — balise meta piégée', () => {
   // Le motif `["']?\s*` corrigé sur l'en-tête restait dans META_CHARSET :
   // ~230 ms par extraction pour 2 Ko de début de page, hors de la file.
   it('lit le début de page en temps linéaire', () => {
-    const head = new TextEncoder().encode('<meta'.repeat(100) + ' charset=' + ' '.repeat(1400));
-    const t0 = performance.now();
-    sniffCharset('text/html', head);
-    expect(performance.now() - t0).toBeLessThan(30);
+    // Seuls les 2 048 premiers octets sont lus : le début de page piégé tient dedans.
+    const head = (n: number) => '<meta'.repeat(n / 20) + ' charset=' + ' '.repeat(n * 0.7);
+    expectLinearCpu((s) => sniffCharset('text/html', new TextEncoder().encode(s)), head, 2_000);
     expect(sniffCharset('text/html', new TextEncoder().encode('<meta charset="iso-8859-1">'))).toBe('windows-1252');
     expect(sniffCharset('text/html', new TextEncoder().encode('<meta http-equiv="Content-Type" content="text/html; charset=utf-8">'))).toBe('utf-8');
   });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { expectLinearCpu } from '../../../server/test/workMeasures.js';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }) }));
@@ -801,26 +802,19 @@ describe('useArticleTranslation: the translated HTML stays inside the article', 
 });
 
 describe('hasReadableText', () => {
-  const timed = (html: string) => {
-    const start = performance.now();
-    const value = hasReadableText(html);
-    return { value, ms: performance.now() - start };
-  };
   it('stays linear on malformed input: 100 KB of « < »', () => {
-    const r = timed('<'.repeat(100_000));
-    expect(r.value).toBe(false);
-    expect(r.ms).toBeLessThan(200);
-  });
+    expect(hasReadableText('<'.repeat(100_000))).toBe(false);
+    expectLinearCpu(hasReadableText, (n) => '<'.repeat(n), 100_000);
+  }, 120_000);
   it('stays linear on malformed input: 160 KB of unclosed « <script »', () => {
-    const r = timed('<script '.repeat(20_000));
-    expect(r.value).toBe(false);
-    expect(r.ms).toBeLessThan(200);
-  });
+    expect(hasReadableText('<script '.repeat(20_000))).toBe(false);
+    expectLinearCpu(hasReadableText, (n) => '<script '.repeat(n / 8), 160_000);
+  }, 120_000);
   it('finds the one paragraph of text in a 1 MB body', () => {
-    const r = timed(`<div>${' '.repeat(1_000_000)}<p>Hello</p></div>`);
-    expect(r.value).toBe(true);
-    expect(r.ms).toBeLessThan(200);
-  });
+    const body = (n: number) => `<div>${' '.repeat(n)}<p>Hello</p></div>`;
+    expect(hasReadableText(body(1_000_000))).toBe(true);
+    expectLinearCpu(hasReadableText, body, 1_000_000);
+  }, 120_000);
   it('keeps the semantics: tags, scripts, styles and entities are not text; a letter in a text node is', () => {
     expect(hasReadableText('<p>42 &nbsp; &#233; &amp;</p><img alt="photo" src="a.png">')).toBe(false);
     expect(hasReadableText('<SCRIPT>var x;</SCRIPT><style>p{color:red}</style><noscript>No</noscript><template>T</template>')).toBe(false);

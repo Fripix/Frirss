@@ -15,9 +15,10 @@ ARG FRIRSS_DEV_VERSION=""
 ENV FRIRSS_DEV_VERSION=$FRIRSS_DEV_VERSION
 # Builds the frontend (Vite → dist/) AND compiles the TypeScript server
 # (tsc → server-dist/, runnable Node ESM). tsc also compiles the tests kept
-# next to their module (server/ai/*.test.ts…): they are dropped here rather
-# than excluded from server/tsconfig.json, which `npm run typecheck` uses.
-RUN npm run build && find server-dist -name '*.test.js' -delete
+# next to their module (server/ai/*.test.ts…) and the test helper they share
+# (server/test/): they are dropped here rather than excluded from
+# server/tsconfig.json, which `npm run typecheck` uses.
+RUN npm run build && find server-dist -name '*.test.js' -delete && rm -rf server-dist/test
 # Drop dev dependencies — keeps the compiled better-sqlite3 binary
 RUN npm prune --omit=dev
 

@@ -29,11 +29,22 @@ describe('syncUser — corps bornés', () => {
   it('abandonne une réponse qui ne finit jamais, et passe à la suite', async () => {
     let cancelled = 0;
     fetchUpstream.mockImplementation(async () => new Response(new ReadableStream({ pull() { /* jamais rien */ }, cancel() { cancelled++; } }), { status: 200 }));
-    const started = Date.now();
-    await syncUser(row(), 50);
-    expect(Date.now() - started).toBeLessThan(5_000);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let finished = false;
+      void syncUser(row(), 50).then(() => { finished = true; });
+      await vi.advanceTimersByTimeAsync(49);
+      expect(cancelled).toBe(0);
+      // Chaque réponse est abandonnée à son échéance, puis la suivante demandée.
+      await vi.advanceTimersByTimeAsync(1);
+      expect(cancelled).toBe(1);
+      await vi.advanceTimersByTimeAsync(4 * 50);
+      expect(cancelled).toBe(5);
+      expect(finished).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(cacheSet).not.toHaveBeenCalled();
-    expect(cancelled).toBeGreaterThan(0);
   });
 
   it('coupe une réponse sans fin au plafond', async () => {

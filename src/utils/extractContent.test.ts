@@ -25,6 +25,7 @@ import { CODE_SAMPLES, codeArticleHtml, codeBlockPageHtml, COPY_LABEL } from '..
 import { CONSENT_VEIL_MARKER, EMBEDDED_TWEETS, embeddedTweetsPageHtml } from '../test/embedConsentFixture';
 import { blogPageHtml, BLOG_BODY_MARKER, newsPageHtml, pressPageHtml, shortPostPageHtml } from '../test/boilerplatePageFixtures';
 import { INLINE_IMAGE, LAZY_IMAGES, lazyImagePageHtml } from '../test/lazyImagePageFixture';
+import { countDomReads, startDomReads } from '../test/domWork';
 import { splitBodyAcrossEmbedPageHtml, splitBodyAcrossHeadingsPageHtml, splitBodyAcrossImagesPageHtml, splitBodyPageHtml, splitBodyWithBioPageHtml } from '../test/splitBodyPageFixtures';
 
 const serverAnswer = {
@@ -44,39 +45,6 @@ const htmlPage = (body: string) => new Response(body, { status: 200, headers: { 
 // d'une session neuve, sinon un échec d'un test priverait le suivant de réseau.
 beforeEach(() => { vi.restoreAllMocks(); forgetExtractFailures(); });
 
-/**
- * Pendant `run`, compte les requêtes de sélecteur et les lectures de
- * `textContent`, sur les prototypes de jsdom qui les portent — une mesure du
- * travail fait, que la charge de la machine ne fausse pas (REG-209).
- */
-function countDomReads(doc: Document, run: () => void): { queries: number; textReads: number } {
-  const ownerOf = (obj: object, name: string): Record<string, unknown> => {
-    let proto: object = obj;
-    while (!Object.prototype.hasOwnProperty.call(proto, name)) proto = Object.getPrototypeOf(proto);
-    return proto as Record<string, unknown>;
-  };
-  const counts = { queries: 0, textReads: 0 };
-  const restores: Array<() => void> = [];
-  for (const name of ['querySelectorAll', 'querySelector']) {
-    const proto = ownerOf(doc.documentElement, name);
-    const original = proto[name] as (...args: unknown[]) => unknown;
-    proto[name] = function (this: unknown, ...args: unknown[]) { counts.queries++; return original.apply(this, args); };
-    restores.push(() => { proto[name] = original; });
-  }
-  const textProto = ownerOf(doc.createTextNode(''), 'textContent');
-  const descriptor = Object.getOwnPropertyDescriptor(textProto, 'textContent')!;
-  Object.defineProperty(textProto, 'textContent', {
-    ...descriptor,
-    get(this: Node) { if (this.nodeType === 3) counts.textReads++; return descriptor.get!.call(this); },
-  });
-  restores.push(() => Object.defineProperty(textProto, 'textContent', descriptor));
-  try {
-    run();
-  } finally {
-    for (const restore of restores) restore();
-  }
-  return counts;
-}
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('extractFullContent', () => {
@@ -416,9 +384,10 @@ describe('extractFullContent — repli local : blocs étrangers (M-04)', () => {
       proxyCalls();
       return htmlPage(`<html><body>${'<div>'.repeat(2000)}<p>court</p>${'</div>'.repeat(2000)}</body></html>`);
     }));
-    const started = performance.now();
+    // Refusée sur son texte : aucun document n'en est fait, ce qui coûtait déjà le carré de la profondeur.
+    const parsed = vi.spyOn(DOMParser.prototype, 'parseFromString');
     await expect(extractFullContent('https://example.com/piege-repli')).rejects.toBeInstanceOf(PageTooComplexError);
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(parsed).not.toHaveBeenCalled();
     await expect(extractFullContent('https://example.com/piege-repli')).rejects.toBeInstanceOf(NotExtractableError);
     expect(proxyCalls).toHaveBeenCalledTimes(1);
   });
@@ -526,13 +495,14 @@ describe('extractFullContent — repli local : blocs étrangers (M-04)', () => {
 
   // B-02 (quatrième round) : chaque formulaire de lettre d'information
   // relisait tout le texte de son billet (voir le serveur) : 3,4 s ici dans
-  // jsdom, 0,23 s depuis — Readability compris.
+  // jsdom, 0,23 s depuis — Readability compris. Compté en lectures de texte.
   it('ne relit pas tout le billet pour chaque formulaire de lettre d’information', async () => {
     const paragraph = `<p>${'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(40)}</p>`;
     fallbackOn(`<html><head><title>Article</title></head><body><article><h1>Article</h1>${paragraph.repeat(200)}${'<div class="newsletter"><input></div>'.repeat(2000)}</article></body></html>`);
-    const started = performance.now();
-    const { content } = await extractFullContent('https://example.com/formulaires');
-    expect(performance.now() - started).toBeLessThan(1500);
+    const reads = startDomReads(document);
+    const { content } = await extractFullContent('https://example.com/formulaires').finally(reads.stop);
+    expect(reads.counts.textReads).toBeGreaterThan(0);
+    expect(reads.counts.textReads).toBeLessThan(100_000);
     expect(content).toContain('Lorem ipsum');
     expect(content).not.toContain('<input');
   });

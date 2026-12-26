@@ -1,6 +1,7 @@
 // server/ai/script.test.ts
 import { describe, it, expect } from 'vitest';
 import { textFitsLanguage, plausibleLang } from './script.js';
+import { expectLinearCpu } from '../test/workMeasures.js';
 
 const PERSIAN = 'این مقاله دربارهٔ آینده‌ی هوش مصنوعی در ایران است و چند نکتهٔ مهم را بررسی می‌کند.';
 const FRENCH = 'Cet article parle de l’avenir de l’intelligence artificielle et de ses enjeux.';
@@ -65,11 +66,9 @@ describe('textFitsLanguage', () => {
     expect(textFitsLanguage('Данас је у Београду представљена нова технологија.', 'sr-Latn')).toBe(false);
   });
   it('stays linear on a large hostile input', () => {
-    const big = '<'.repeat(100_000) + 'a'.repeat(100_000) + '&'.repeat(50_000);
-    const t0 = performance.now();
-    textFitsLanguage(big, 'fr');
-    expect(performance.now() - t0).toBeLessThan(500);
-  });
+    const hostile = (n: number) => '<'.repeat(n * 0.4) + 'a'.repeat(n * 0.4) + '&'.repeat(n * 0.2);
+    expectLinearCpu((s) => textFitsLanguage(s, 'fr'), hostile, 250_000);
+  }, 120_000);
 });
 
 describe('plausibleLang', () => {

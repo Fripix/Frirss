@@ -188,8 +188,18 @@ describe('cacheableEntry, imbrication extrême', () => {
   it('rend null vite, sans analyser : la réponse est déjà partie', () => {
     const deep = `${'['.repeat(4_000_000)}${']'.repeat(4_000_000)}`;
     const body = `{"items":[${Array(60).fill('1').join(',')}],"x":${deep}}`;
-    const t = performance.now();
-    expect(cacheableEntry(body)).toBeNull();
-    expect(performance.now() - t).toBeLessThan(500);
+    const parse = vi.spyOn(JSON, 'parse');
+    const stringify = vi.spyOn(JSON, 'stringify');
+    let calls: number[];
+    let entry: string | null;
+    try {
+      entry = cacheableEntry(body);
+    } finally {
+      calls = [parse.mock.calls.length, stringify.mock.calls.length];
+      parse.mockRestore();
+      stringify.mockRestore();
+    }
+    expect(entry).toBeNull();
+    expect(calls).toEqual([0, 0]);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { expectLinearCpu } from '../../server/test/workMeasures.js';
 import { stripSummaryMarkdown } from './summaryMarkdown';
 
 describe('stripSummaryMarkdown', () => {
@@ -27,8 +28,6 @@ describe('stripSummaryMarkdown', () => {
     expect(stripSummaryMarkdown('Premier.\n\nSecond.')).toBe('Premier.\n\nSecond.');
   });
   it('reste linéaire sur une entrée hostile', () => {
-    const t0 = performance.now();
-    stripSummaryMarkdown('**a*'.repeat(50_000) + '\n' + '#'.repeat(100_000) + '\n' + ' '.repeat(100_000) + '-');
-    expect(performance.now() - t0).toBeLessThan(500);
-  });
+    expectLinearCpu(stripSummaryMarkdown, (n) => '**a*'.repeat(n / 8) + '\n' + '#'.repeat(n / 4) + '\n' + ' '.repeat(n / 4) + '-', 400_000);
+  }, 120_000);
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import db, { setSetting } from '../db.js';
 import {
   SUMMARY_PROFILES_KEY, SUMMARY_PROFILE_LIMITS, SummaryProfileError,
@@ -7,7 +7,15 @@ import {
   assignSummaryProfile, forgetSummaryProfileOf, summaryStyleFor,
 } from './summaryProfiles.js';
 
+// Le vrai nettoyage, dont on note la longueur de chaque texte reçu.
+const cleaned = vi.hoisted((): number[] => []);
+vi.mock('./prompts.js', async (importActual) => {
+  const actual = await importActual<typeof import('./prompts.js')>();
+  return { ...actual, cleanSummaryStyle: (raw: string) => { cleaned.push(raw.length); return actual.cleanSummaryStyle(raw); } };
+});
+
 beforeEach(() => {
+  cleaned.length = 0;
   db.prepare('DELETE FROM settings WHERE key = ?').run(SUMMARY_PROFILES_KEY);
   db.prepare("INSERT OR IGNORE INTO users (id, username, role) VALUES (41, 'profile-user', 'user')").run();
   db.prepare("INSERT OR IGNORE INTO users (id, username, role) VALUES (42, 'profile-other', 'user')").run();
@@ -185,9 +193,8 @@ describe('consignes de résumé — rangement', () => {
     // Le compteur de l'éditeur compte le texte tapé : au-delà de 2 000, Enregistrer est grisé.
     expect(codeOf(() => createSummaryProfile({ name: 'N', text: '<style>' + 'x'.repeat(1995) }))).toBe('invalid_text');
     // Une consigne géante ne coûte rien : refusée avant tout nettoyage (avant : 3,7 s de serveur gelé pour 100 000 espaces).
-    const t0 = performance.now();
     expect(codeOf(() => createSummaryProfile({ name: 'N', text: '<' + ' '.repeat(100_000) + 'x' }))).toBe('invalid_text');
-    expect(performance.now() - t0).toBeLessThan(200);
+    expect(cleaned).toEqual([]);
     expect(readSummaryProfiles().profiles).toHaveLength(0);
     // Exactement 2 000 caractères tapés, balises, `<` de prose, emoji et RTL compris : accepté, nettoyé.
     const typed = ('a < b <3 👍 مرحبا <style>' + 'x'.repeat(2000)).slice(0, 2000);
@@ -200,11 +207,13 @@ describe('consignes de résumé — rangement', () => {
     const huge = '<' + ' '.repeat(100_000) + 'x';
     for (const text of [huge, 'x'.repeat(2001)]) {
       setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'big', name: 'A', text }, { id: 'ok', name: 'B', text: 'Résume.' }], assignments: { 41: 'big', 42: 'ok' } }));
-      const t0 = performance.now();
+      cleaned.length = 0;
       expect(summaryStyleFor(41)).toBeNull();
       expect(readSummaryProfiles()).toEqual({ profiles: [{ id: 'ok', name: 'B', text: 'Résume.' }], assignments: { 42: 'ok' } });
-      expect(performance.now() - t0).toBeLessThan(200);
       expect(summaryStyleFor(42)?.text).toBe('Résume.');
+      // Seul le texte dans les bornes est nettoyé, jamais le trop long.
+      expect(cleaned.length).toBeGreaterThan(0);
+      expect(Math.max(...cleaned)).toBe('Résume.'.length);
     }
     // 2 000 caractères tout juste : lu comme avant.
     setSetting(SUMMARY_PROFILES_KEY, JSON.stringify({ profiles: [{ id: 'max', name: 'A', text: 'y'.repeat(2000) }], assignments: { 41: 'max' } }));

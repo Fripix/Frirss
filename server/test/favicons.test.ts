@@ -408,11 +408,18 @@ describe('/api/favicon — une source lente ne bloque pas les autres', () => {
 
   it('la lecture du corps a un délai : un corps sans fin rend `null` à l’échéance', async () => {
     const stop = { done: false };
-    const started = Date.now();
-    const body = await readBounded(new Response(trickle(stop)), FAVICON_MAX_BYTES, 80);
-    stop.done = true;
-    expect(body).toBeNull();
-    expect(Date.now() - started).toBeLessThan(1000);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let body: Buffer | null | undefined;
+      void readBounded(new Response(trickle(stop)), FAVICON_MAX_BYTES, 80).then((b) => { body = b; });
+      await vi.advanceTimersByTimeAsync(79);
+      expect(body).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(body).toBeNull();
+    } finally {
+      stop.done = true;
+      vi.useRealTimers();
+    }
   });
 
   it('un corps lent qui finit avant l’échéance est lu en entier', async () => {

@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { segmentArticle, batchSegments, wordCount, strikeToDel, BLOCK_SELECTOR } from './articleSegments';
 import { segmentWordCount } from '../../server/ai/text.js';
+import { expectLinearCpu } from '../../server/test/workMeasures.js';
 
 describe('segmentArticle', () => {
   it('segments leaf blocks, keeps inline markup, skips blocks without letters and pre', () => {
@@ -192,18 +193,16 @@ describe('strikeToDel', () => {
   });
 
   it('stays linear on hostile input', () => {
-    const t = Date.now();
-    strikeToDel('<s' + ' '.repeat(100_000) + 'x'.repeat(100_000));
-    strikeToDel('</s' + ' '.repeat(100_000));
-    expect(Date.now() - t).toBeLessThan(500);
-  });
+    expectLinearCpu(strikeToDel, (n) => '<s' + ' '.repeat(n / 2) + 'x'.repeat(n / 2), 200_000);
+    expectLinearCpu(strikeToDel, (n) => '</s' + ' '.repeat(n), 100_000);
+    expectLinearCpu(strikeToDel, (n) => '<s '.repeat(n / 3), 200_000);
+  }, 120_000);
 });
 
 describe('wordCount — linear time on hostile input', () => {
   it('counts a long run of « < » without a « > » quickly, like the server copy', () => {
     const hostile = '<'.repeat(200_000);
-    const t = performance.now();
     expect(wordCount(hostile)).toBe(segmentWordCount(hostile));
-    expect(performance.now() - t).toBeLessThan(300);
-  });
+    expectLinearCpu(wordCount, (n) => '<'.repeat(n), 200_000);
+  }, 120_000);
 });

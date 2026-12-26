@@ -4,6 +4,7 @@ import { markupTooComplex as serverCheck } from '../markupBounds.js';
 import { markupTooComplex as clientCheck } from '../../src/lib/markupBounds.js';
 import { advisoryPageHtml } from '../../src/test/advisoryPageFixture.js';
 import { blogPageHtml, newsPageHtml } from '../../src/test/boilerplatePageFixtures.js';
+import { countedText } from './workMeasures.js';
 
 // ── Relecture 1.9.0 (R1-3) : un refus rapide qui l'est vraiment ──────
 // Le refus de M-01 se mesurait APRÈS `parseHTML`, or linkedom est lui-même
@@ -83,10 +84,13 @@ const STRANGE_FORMS = [
 for (const [name, check] of [['serveur', serverCheck], ['navigateur', clientCheck]] as const) {
   describe(`markupTooComplex (${name})`, () => {
     it('refuse en quelques millisecondes 50 000 niveaux, et 390 000 `<div>` jamais fermés', () => {
-      const started = performance.now();
-      expect(check(page(`${'<div>'.repeat(50_000)}x${'</div>'.repeat(50_000)}`), LIMITS)).toBe('depth');
-      expect(check(`<html><body>${'<div>'.repeat(390_000)}</body></html>`, LIMITS)).toBe('depth');
-      expect(performance.now() - started).toBeLessThan(200);
+      // Compté en caractères lus, pas en millisecondes : le balayage s'arrête à
+      // la limite, une vingtaine de lectures par niveau, quelle que soit la suite.
+      for (const html of [page(`${'<div>'.repeat(50_000)}x${'</div>'.repeat(50_000)}`), `<html><body>${'<div>'.repeat(390_000)}</body></html>`]) {
+        const counted = countedText(html);
+        expect(check(counted.text, LIMITS)).toBe('depth');
+        expect(counted.read()).toBeLessThan(LIMITS.maxDepth * 50);
+      }
     });
 
     it('refuse une page qui dépasse le nombre d’éléments, même plate', () => {
@@ -159,18 +163,27 @@ for (const [name, check] of [['serveur', serverCheck], ['navigateur', clientChec
     });
 
     it('reste linéaire sur une entrée hostile', () => {
-      const started = performance.now();
-      check('<'.repeat(1_000_000), LIMITS);
-      check('<a title="'.repeat(200_000), LIMITS);
-      check('<!--'.repeat(300_000), LIMITS);
-      check('<script>'.repeat(200_000), LIMITS);
-      check(`<div>${'</span>'.repeat(200_000)}`, LIMITS);
-      check('<div =" '.repeat(200_000), LIMITS);
-      check('<!>'.repeat(300_000), LIMITS);
-      check(`<title>${'<\x1c/titl'.repeat(150_000)}`, LIMITS);
-      check(`<script>${'</scrip'.repeat(150_000)}`, LIMITS);
-      check('</ '.repeat(300_000), LIMITS);
-      expect(performance.now() - started).toBeLessThan(1000);
+      const HOSTILE: Array<(n: number) => string> = [
+        (n) => '<'.repeat(n),
+        (n) => '<a title="'.repeat(n),
+        (n) => '<!--'.repeat(n),
+        (n) => '<script>'.repeat(n),
+        (n) => `<div>${'</span>'.repeat(n)}`,
+        (n) => '<div =" '.repeat(n),
+        (n) => '<!>'.repeat(n),
+        (n) => `<title>${'<\x1c/titl'.repeat(n)}`,
+        (n) => `<script>${'</scrip'.repeat(n)}`,
+        (n) => '</ '.repeat(n),
+      ];
+      // Compté en caractères lus : chacun l'est un petit nombre de fois. Relire
+      // la suite depuis chaque `<` en lirait des milliers de fois plus.
+      for (const make of HOSTILE) {
+        const html = make(5_000);
+        const counted = countedText(html);
+        check(counted.text, LIMITS);
+        expect(counted.read(), make(1)).toBeGreaterThan(0);
+        expect(counted.read() / html.length, make(1)).toBeLessThan(10);
+      }
     });
   });
 }

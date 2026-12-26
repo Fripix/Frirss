@@ -1,4 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { Worker } from 'node:worker_threads';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Readability } from '@mozilla/readability';
+import { parseHTML } from 'linkedom';
 import {
   extractArticle, extractInWorker, EXTRACT_MAX_DEPTH, EXTRACT_MAX_ELEMENTS, ExtractTimeoutError, PageTooComplexError,
 } from '../extract.js';
@@ -8,6 +11,16 @@ import {
 // Node 17,8 s — `/api/health` muet, tous les comptes figés —, et 5000 niveaux
 // plus de quatre minutes. Le coût de linkedom + Readability croît comme le
 // cube de la profondeur : c'est la FORME qui coûte, pas la taille.
+//
+// Le travail se compte en appels à l'analyseur et à Readability sur CE fil,
+// pas en millisecondes : une borne de temps échouait sur une CI chargée. Le
+// worker, lui, a ses propres modules : ses appels ne se comptent pas ici.
+vi.mock('linkedom', async (importActual) => {
+  const actual = await importActual<typeof import('linkedom')>();
+  return { ...actual, parseHTML: vi.fn(actual.parseHTML) };
+});
+const readability = vi.spyOn(Readability.prototype, 'parse');
+beforeEach(() => { vi.mocked(parseHTML).mockClear(); readability.mockClear(); });
 
 /** `depth` `<div>` imbriqués autour d'un texte court (sous le seuil de Readability). */
 const nested = (depth: number) => `<html><body>${'<div>'.repeat(depth)}<p>court</p>${'</div>'.repeat(depth)}</body></html>`;
@@ -30,20 +43,23 @@ const article = `<!doctype html><html><head><title>Titre de la page</title></hea
 
 describe('extractArticle — refus rapide d’une page trop complexe', () => {
   it('refuse vite une page imbriquée sur 1000 niveaux, avant toute passe Readability', () => {
-    const started = performance.now();
     expect(() => extractArticle('https://example.com/piege', nested(1000))).toThrow(PageTooComplexError);
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(readability).not.toHaveBeenCalled();
+    // Les compteurs comptent bien : une page ordinaire passe par les deux.
+    extractArticle('https://example.com/a', article);
+    expect(readability).toHaveBeenCalled();
+    expect(parseHTML).toHaveBeenCalled();
   });
 
   // Relecture 1.9.0 (R1-3) : le refus se mesurait APRÈS `parseHTML`, lui-même
   // quadratique en profondeur — 390 000 `<div>` jamais fermés (2 Mo) coûtaient
   // 42 s avant le refus, 50 000 niveaux 1,2 s.
   it('refuse sans même l’analyser une page de 390 000 `<div>` jamais fermés, et 50 000 niveaux', () => {
-    const started = performance.now();
     const unclosed = `<html><body>${'<div>'.repeat(390_000)}</body></html>`;
     expect(() => extractArticle('https://example.com/piege', unclosed)).toThrow(PageTooComplexError);
     expect(() => extractArticle('https://example.com/piege', nested(50_000))).toThrow(PageTooComplexError);
-    expect(performance.now() - started).toBeLessThan(300);
+    // Le balayage du texte qui les refuse est lui-même borné (`markupBounds.test.ts`).
+    expect(parseHTML).not.toHaveBeenCalled();
   });
 
   it('refuse une page qui dépasse le nombre d’éléments, même plate', () => {
@@ -75,24 +91,20 @@ describe('extractInWorker — l’analyse hors de la boucle principale', () => {
   });
 
   it('pendant une analyse piégée, la boucle principale continue de tourner et le délai l’arrête', async () => {
-    let ticks = 0;
-    const timer = setInterval(() => { ticks++; }, 10);
-    const started = performance.now();
+    const terminated = vi.spyOn(Worker.prototype, 'terminate');
     try {
       const err = await extractInWorker('https://example.com/large', wideAndDeep(), 1500).catch((e: unknown) => e);
-      const elapsed = performance.now() - started;
       // Un délai n'est pas une page piégée (relecture 1.9.0) : un serveur
-      // chargé peut le dépasser sur une page ordinaire.
+      // chargé peut le dépasser sur une page ordinaire. Cette erreur-là n'est
+      // rendue que par le minuteur de la boucle principale : elle tournait, et
+      // n'a pas attendu la fin de l'analyse, qui aurait rendu un article.
       expect(err).toBeInstanceOf(ExtractTimeoutError);
-      // Le délai tient, démarrage du worker compris : bien avant les ~2 s
-      // d'analyse, et sans attendre qu'elle finisse.
-      expect(elapsed).toBeLessThan(2500);
-      // ~150 tours possibles en 1,5 s, dont plus d'une seconde d'analyse réelle
-      // dans le worker. Une analyse sur la boucle principale n'en laisserait
-      // passer aucun.
-      expect(ticks).toBeGreaterThan(60);
+      expect(terminated).toHaveBeenCalledTimes(1);
+      // Rien n'a été analysé sur la boucle principale.
+      expect(parseHTML).not.toHaveBeenCalled();
+      expect(readability).not.toHaveBeenCalled();
     } finally {
-      clearInterval(timer);
+      terminated.mockRestore();
     }
-  });
+  }, 30_000);
 });

@@ -24,6 +24,14 @@ vi.mock('dns', () => {
   return { default: { lookup, promises }, lookup, promises };
 });
 
+// Les analyses faites sur la boucle principale : le worker a ses propres
+// modules, ses appels ne se comptent pas ici.
+vi.mock('linkedom', async (importActual) => {
+  const actual = await importActual<typeof import('linkedom')>();
+  return { ...actual, parseHTML: vi.fn(actual.parseHTML) };
+});
+const { parseHTML } = await import('linkedom');
+
 const extractModule = await import('../routes/extract.js');
 const extractRoutes = extractModule.default;
 
@@ -50,19 +58,22 @@ describe('/api/extract — page piégée', () => {
   beforeEach(() => {
     dnsLookup.mockReset().mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
     extractModule.forgetExtractFailuresForTests();
+    vi.mocked(parseHTML).mockClear();
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it('refuse vite une page imbriquée sur 1000 niveaux, d’un refus que le client sait définitif', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(htmlResponse(nested(1000))));
-    const started = performance.now();
 
     const res = await request(app).get('/api/extract').query({ url: 'https://news.example.com/piege' });
 
     expect(res.status).toBe(422);
+    // Le refus lui-même : une analyse menée au bout rendrait un article, et une
+    // analyse coupée au délai une autre erreur. `extractGuard.test.ts` vérifie
+    // qu'il tombe avant toute analyse.
     expect(res.body).toEqual({ error: 'Page too complex', tooComplex: true });
-    expect(performance.now() - started).toBeLessThan(3000);
-  });
+    expect(parseHTML).not.toHaveBeenCalled();
+  }, 30_000);
 
   it('garde l’échec : la page piégée n’est ni retéléchargée ni réanalysée à l’ouverture suivante', async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(htmlResponse(nested(1000))));
@@ -79,21 +90,13 @@ describe('/api/extract — page piégée', () => {
 
   it('pendant une analyse coûteuse, la boucle principale continue de servir', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(htmlResponse(costly())));
-    let ticks = 0;
-    const timer = setInterval(() => { ticks++; }, 10);
-    try {
-      const started = performance.now();
-      const res = await request(app).get('/api/extract').query({ url: 'https://news.example.com/couteuse' });
-      const elapsed = performance.now() - started;
-      // Au moins la moitié des tours possibles pendant la requête : sur la
-      // boucle principale, l'analyse (~1 s) n'en laissait passer presque aucun.
-      expect(ticks).toBeGreaterThan((elapsed / 10) * 0.5);
-      // Et la page a bien été analysée jusqu'au bout, sans refus.
-      expect(res.status).toBe(200);
-    } finally {
-      clearInterval(timer);
-    }
-  });
+    const res = await request(app).get('/api/extract').query({ url: 'https://news.example.com/couteuse' });
+    // La page a bien été analysée jusqu'au bout, sans refus…
+    expect(res.status).toBe(200);
+    // … et rien n'en a été analysé sur la boucle principale. Compter ses tours
+    // pendant la requête dépendait de la charge de la machine.
+    expect(parseHTML).not.toHaveBeenCalled();
+  }, 30_000);
 
   it('ne garde pas un échec réseau : la page est redemandée', async () => {
     const fetchMock = vi.fn()

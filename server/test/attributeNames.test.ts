@@ -50,39 +50,62 @@ describe('lowercaseAttributeNames (REG-343)', () => {
     expect(names(div)).toEqual(['@click=go', ':isopen=true']);
   });
 
+  /**
+   * Les attributs que linkedom parcourt pendant `run`. Il les range en liste
+   * chaînée et la suit en lisant le `nodeType` de chaque nœud, une propriété
+   * posée par le constructeur : un accesseur sur leur prototype la reçoit.
+   */
+  const attributesWalked = (html: string, run: (document: Document) => void): number => {
+    const proto = Object.getPrototypeOf(parseHTML('<p a="1">x</p>').document.querySelector('p')!.attributes[0]) as object;
+    const type = Symbol('nodeType');
+    let walked = 0;
+    Object.defineProperty(proto, 'nodeType', {
+      configurable: true,
+      get(this: Record<symbol, number>) { walked++; return this[type]; },
+      set(this: Record<symbol, number>, value: number) { this[type] = value; },
+    });
+    try {
+      const { document } = parseHTML(html);
+      walked = 0;
+      run(document as unknown as Document);
+      return walked;
+    } finally {
+      delete (proto as { nodeType?: number }).nodeType;
+    }
+  };
+
   // Campagne 1.11.5-r2 (#6) : retirer puis reposer chaque attribut relisait
   // la liste entière à chaque fois (linkedom) — 40 000 attributs coûtaient
   // de 3 à 7 s, et l'extraction de la page tout le délai du worker. La mise
   // en minuscules est linéaire, et rend exactement ce qu'elle rendait.
   it('40 000 attributs en casse mixte sur un élément : mis en minuscules en temps linéaire', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => `A${i}="${i}"`).join(' ');
-    const time = (n: number) => {
-      const { document } = parseHTML(`<!doctype html><html><head></head><body><p ${many(n)}>x</p></body></html>`);
-      const started = performance.now();
-      lowercaseAttributeNames(document.documentElement as unknown as Element);
-      const ms = performance.now() - started;
+    const walk = (n: number) => attributesWalked(`<!doctype html><html><head></head><body><p ${many(n)}>x</p></body></html>`, (document) => {
+      lowercaseAttributeNames(document.documentElement);
       const p = document.querySelector('p')!;
       expect(p.attributes.length).toBe(n);
       expect(p.getAttribute(`a${n - 1}`)).toBe(String(n - 1));
       expect(p.attributes[0].name).toBe('a0');
-      return ms;
-    };
-    // Un seuil large (la machine peut être chargée) : le quadratique y passait 20 fois.
-    expect(time(40_000)).toBeLessThan(1_000);
+    });
+    // Compté, pas chronométré : chaque attribut est lu quelques fois, vérifications comprises.
+    const walked = walk(40_000);
+    expect(walked).toBeGreaterThan(40_000);
+    expect(walked).toBeLessThan(40_000 * 10);
   });
 
   it('des milliers d’attributs répétés en casse différente : linéaire aussi, la première valeur gardée', () => {
     const n = 20_000;
     const attrs = [...Array.from({ length: n }, (_, i) => `a${i}="first-${i}"`), ...Array.from({ length: n }, (_, i) => `A${i}="second-${i}"`)].join(' ');
-    const { document } = parseHTML(`<!doctype html><html><head></head><body><p ${attrs}>x</p></body></html>`);
-    const started = performance.now();
-    lowercaseAttributeNames(document.documentElement as unknown as Element);
-    expect(performance.now() - started).toBeLessThan(1_000);
-    const p = document.querySelector('p')!;
-    expect(p.attributes.length).toBe(n);
-    expect(p.getAttribute('a0')).toBe('first-0');
-    expect(p.getAttribute(`a${n - 1}`)).toBe(`first-${n - 1}`);
-    expect(p.attributes[n - 1].name).toBe(`a${n - 1}`);
+    const walked = attributesWalked(`<!doctype html><html><head></head><body><p ${attrs}>x</p></body></html>`, (document) => {
+      lowercaseAttributeNames(document.documentElement);
+      const p = document.querySelector('p')!;
+      expect(p.attributes.length).toBe(n);
+      expect(p.getAttribute('a0')).toBe('first-0');
+      expect(p.getAttribute(`a${n - 1}`)).toBe(`first-${n - 1}`);
+      expect(p.attributes[n - 1].name).toBe(`a${n - 1}`);
+    });
+    expect(walked).toBeGreaterThan(2 * n);
+    expect(walked).toBeLessThan(2 * n * 10);
   });
 
   it('`class` et `style` en casse mixte : la classe et le style se relisent comme écrits', () => {

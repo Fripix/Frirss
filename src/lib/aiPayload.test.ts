@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { stripMediaForSummary, fitSummaryPayload, MAX_SUMMARY_HTML_BYTES } from './aiPayload';
+import { expectLinearCpu } from '../../server/test/workMeasures.js';
 
 describe('stripMediaForSummary', () => {
   it('drops images and media blocks, keeps the text around them', () => {
@@ -29,10 +30,8 @@ describe('stripMediaForSummary', () => {
     expect(stripMediaForSummary(html)).toBe(html);
   });
   it('stays linear on many unclosed openings', () => {
-    const t = performance.now();
-    stripMediaForSummary('<svg>'.repeat(40_000) + '<video '.repeat(30_000));
-    expect(performance.now() - t).toBeLessThan(250);
-  });
+    expectLinearCpu(stripMediaForSummary, (n) => '<svg>'.repeat(n / 10) + '<video '.repeat(n / 14), 400_000);
+  }, 120_000);
 });
 
 describe('fitSummaryPayload', () => {

@@ -42,6 +42,17 @@ Pendant le cycle 1.9.0, presque chaque lot de correctifs relu a produit ses prop
 4. **Vérifier en direct tout changement de l'extraction.** Avant le commit, `frt corpus` sur le corpus capturé, comparé à la dernière release et au commit précédent. Après le déploiement sur l'instance de test, l'article complet est ouvert dans le navigateur distant sur les sites touchés et sur une dizaine d'autres. Ces vérifications ont trouvé ce que les tests et la relecture ne voyaient pas : un site tronqué, des tweets perdus.
 5. **Une seule relecture par correctif, avant son intégration.** Un relecteur sans contexte lit chaque correctif avec la liste des entrées qui cassent. Ce qu'il trouve est corrigé, couvert par un test, puis vérifié par le corpus, sans nouveau tour de relecture. Si la correction d'un mineur fait naître un nouveau défaut, on retire la correction plutôt que de la reprendre.
 
+## Tester un coût sans horloge
+
+Une borne en millisecondes (`expect(performance.now() - début).toBeLessThan(1000)`) échoue sur une CI chargée sans que le code ait changé. Un test de coût mesure du travail, dans cet ordre de préférence :
+
+1. **Compter les appels** de ce qui coûte (l'analyseur, Readability, scrypt, `JSON.parse`) : un refus rapide n'en fait aucun.
+2. **Compter les accès** : au document avec `src/test/domWork.ts`, aux caractères d'un texte avec `countedText` (`server/test/workMeasures.ts`). Comparer deux tailles : linéaire, le double de page coûte environ le double.
+3. **Faux minuteurs** quand le test porte sur un délai.
+4. **En dernier recours, `expectLinearCpu`** (`server/test/workMeasures.ts`), pour les expressions régulières, dont les retours en arrière ne se comptent pas : le temps de processeur d'un grand texte, comparé à celui du même volume en 32 morceaux.
+
+Remettre l'ancien code et voir le test échouer, avant de le garder.
+
 ## Gravité
 
 | Niveau | Définition | Effet |

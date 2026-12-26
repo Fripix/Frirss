@@ -26,12 +26,20 @@ describe('jsonTooDeep', () => {
   });
 
   it('répond vite sur 8 Mo, et s’arrête dès la limite franchie', () => {
+    // Compté en caractères lus : une durée échoue sur une machine chargée.
+    const proto = String.prototype as { charCodeAt: (i: number) => number };
+    const { charCodeAt } = proto;
+    const reads = (json: string, tooDeep: boolean) => {
+      let read = 0;
+      let answer: boolean;
+      proto.charCodeAt = function (this: string, i: number) { read++; return charCodeAt.call(this, i); };
+      try { answer = jsonTooDeep(json); } finally { proto.charCodeAt = charCodeAt; }
+      expect(answer).toBe(tooDeep);
+      return read;
+    };
     const flat = '[' + Array(1_600_000).fill('"abc"').join(',') + ']';
-    let t = performance.now();
-    expect(jsonTooDeep(flat)).toBe(false);
-    expect(performance.now() - t).toBeLessThan(500);
-    t = performance.now();
-    expect(jsonTooDeep(nest(4_000_000))).toBe(true);
-    expect(performance.now() - t).toBeLessThan(50);
+    // Chaque caractère lu une fois.
+    expect(reads(flat, false)).toBe(flat.length);
+    expect(reads(nest(4_000_000), true)).toBe(MAX_JSON_DEPTH + 1);
   });
 });

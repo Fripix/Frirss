@@ -4964,9 +4964,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   `<a` bloquaient la boucle d'événements 16 à 21 s avec les premiers motifs
   (`[^>]*` rebalayait la fin du texte depuis chaque `<`). Les balises s'arrêtent
   à `[^<>]`, `<script>` / `<style>` / `<noscript>` sont retirés par un balayage
-  qui ne cherche qu'une fois une fermante absente ; des tests chronométrés
-  (< 250 ms sur 200 Ko) le gardent. Moins de **40 mots** (`article_too_short`) → 400
-  avant tout appel. Le comptage utilise `Intl.Segmenter` (mots réels,
+  qui ne cherche qu'une fois une fermante absente ; des tests le gardent, qui
+  comparent le coût de 200 Ko d'un coup à celui du même volume en 32 morceaux.
+  Moins de **40 mots** (`article_too_short`) → 400 avant tout appel. Le comptage utilise `Intl.Segmenter` (mots réels,
   `isWordLike`) : un article en chinois ou en japonais, sans espaces, n'est pas
   rejeté comme trop court. IA éteinte → 404 `ai_disabled`.
 - **Erreurs** : `stop_reason: refusal` (Anthropic) / `finish_reason:

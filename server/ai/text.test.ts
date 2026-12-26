@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { htmlToText, countWords, isEcho, segmentWordCount } from './text.js';
+import { expectLinearCpu } from '../test/workMeasures.js';
 
 describe('htmlToText', () => {
   it('drops tags, scripts and styles, keeps paragraph breaks', () => {
@@ -37,23 +38,22 @@ describe('htmlToText', () => {
 // Entrées hostiles de 200 Ko : un motif quadratique y bloquait la boucle d'événements 4 à 22 s.
 describe('linear time on adversarial input', () => {
   const N = 200_000;
-  const timed = (fn: () => unknown) => { const t = performance.now(); fn(); return performance.now() - t; };
-  const adversarial: Record<string, string> = {
-    spaces: ' '.repeat(N),
-    'lone <': '<'.repeat(N),
-    '<a': '<a'.repeat(N / 2),
-    '<script ': '<script '.repeat(N / 8),
-    '<script>': '<script>'.repeat(N / 8),
-    '<br + spaces': '<br' + ' '.repeat(N),
+  const adversarial: Record<string, (n: number) => string> = {
+    spaces: (n) => ' '.repeat(n),
+    'lone <': (n) => '<'.repeat(n),
+    '<a': (n) => '<a'.repeat(n / 2),
+    '<script ': (n) => '<script '.repeat(n / 8),
+    '<script>': (n) => '<script>'.repeat(n / 8),
+    '<br + spaces': (n) => '<br' + ' '.repeat(n),
   };
-  for (const [name, input] of Object.entries(adversarial)) {
-    it(`htmlToText on 200 KB of ${name} returns under 250 ms`, () => {
-      expect(timed(() => htmlToText(input))).toBeLessThan(250);
-    });
+  for (const [name, make] of Object.entries(adversarial)) {
+    it(`htmlToText on 200 KB of ${name} stays linear`, () => {
+      expectLinearCpu(htmlToText, make, N);
+    }, 120_000);
   }
-  it('countWords on 200 KB of spaces returns under 250 ms', () => {
-    expect(timed(() => countWords(' '.repeat(N)))).toBeLessThan(250);
-  });
+  it('countWords on 200 KB of spaces stays linear', () => {
+    expectLinearCpu(countWords, (n) => ' '.repeat(n), N);
+  }, 120_000);
 });
 
 describe('countWords', () => {
@@ -100,15 +100,13 @@ describe('isEcho', () => {
 describe('linear time on hostile input (a request must never block the event loop)', () => {
   // `/<[^>]*>/g` est quadratique sur une suite de `<` sans `>` : 200 Ko — la
   // taille qu'accepte /api/ai/translate — bloquaient le serveur ≈ 17 s.
-  const hostile = '<'.repeat(200_000);
+  const hostile = (n: number) => '<'.repeat(n);
   it('segmentWordCount', () => {
-    const t = performance.now();
-    segmentWordCount(hostile);
-    expect(performance.now() - t).toBeLessThan(300);
-  });
+    expectLinearCpu(segmentWordCount, hostile, 200_000);
+  }, 120_000);
   it('isEcho', () => {
-    const t = performance.now();
-    isEcho([hostile], [hostile]);
-    expect(performance.now() - t).toBeLessThan(300);
-  });
+    expectLinearCpu((s) => isEcho([s], [s]), hostile, 200_000);
+    // Four words first: the segment is judged, so the comparison itself runs too.
+    expectLinearCpu((s) => isEcho([`one two three four ${s}`], [`one two three four ${s}`]), hostile, 200_000);
+  }, 120_000);
 });

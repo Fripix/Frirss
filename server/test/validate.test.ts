@@ -1,14 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { isValidEmail, stripTrailingSlashes, rateLimitIpKey } from '../validate.js';
+import { expectLinearCpu } from './workMeasures.js';
 
 // Relecture de sécurité 1.8.0 (seconde passe) : deux expressions dont le
 // retour arrière était quadratique, appliquées à des valeurs venues du client
 // — l'une sans compte, avant même le contrôle « inscriptions fermées ».
-const fast = (fn: () => unknown, ms = 50) => {
-  const t0 = performance.now();
-  fn();
-  expect(performance.now() - t0).toBeLessThan(ms);
-};
 
 describe('isValidEmail', () => {
   it('accepte une adresse ordinaire', () => {
@@ -28,8 +24,8 @@ describe('isValidEmail', () => {
 
   // `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` : 40 000 points → 1,4 s, 5 Mo → des heures.
   it('répond en temps linéaire sur une rafale de points', () => {
-    fast(() => isValidEmail(`a@${'.'.repeat(200_000)} `));
-  });
+    expectLinearCpu(isValidEmail, (n) => `a@${'.'.repeat(n)} `, 60_000);
+  }, 120_000);
 });
 
 describe('stripTrailingSlashes', () => {
@@ -42,8 +38,8 @@ describe('stripTrailingSlashes', () => {
 
   // `/\/+$/` : 40 000 barres suivies d'un caractère → 1,1 s.
   it('répond en temps linéaire sur une rafale de barres non finales', () => {
-    fast(() => stripTrailingSlashes(`https://e.com/${'/'.repeat(200_000)}x`));
-  });
+    expectLinearCpu(stripTrailingSlashes, (n) => `https://e.com/${'/'.repeat(n)}x`, 60_000);
+  }, 120_000);
 });
 
 describe('rateLimitIpKey', () => {

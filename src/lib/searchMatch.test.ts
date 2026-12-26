@@ -3,6 +3,7 @@
 // jsdom : `stripHtml` décode les entités avec le décodeur HTML du navigateur
 // (voir `decodeEntities`), comme dans l'app.
 import { describe, it, expect, vi } from 'vitest';
+import { expectLinearCpu } from '../../server/test/workMeasures.js';
 import {
   normalizeForSearch,
   stripHtml,
@@ -102,11 +103,8 @@ describe('stripHtml', () => {
   });
 
   it('reste linéaire sur un balisage pathologique', () => {
-    const evil = '<script '.repeat(20_000);
-    const t0 = performance.now();
-    stripHtml(evil);
-    expect(performance.now() - t0).toBeLessThan(1_000);
-  });
+    expectLinearCpu(stripHtml, (n) => '<script '.repeat(n / 8), 160_000);
+  }, 120_000);
 
   // Mesure, pas un seuil : jsdom n'a pas la vitesse d'un navigateur. Les
   // chiffres de Chrome sont consignés dans le commit qui a choisi la méthode.

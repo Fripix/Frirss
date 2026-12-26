@@ -8,6 +8,7 @@ import { CODE_SAMPLES, codeArticleHtml, codeBlockPageHtml, COPY_LABEL } from '..
 import { CONSENT_VEIL_MARKER, EMBEDDED_TWEETS, embeddedTweetsPageHtml } from '../../src/test/embedConsentFixture.js';
 import { INLINE_IMAGE, LAZY_IMAGES, lazyImagePageHtml } from '../../src/test/lazyImagePageFixture.js';
 import { blogPageHtml, BLOG_BODY_MARKER, newsPageHtml, pressPageHtml, shortPostPageHtml } from '../../src/test/boilerplatePageFixtures.js';
+import { countDomReads, domWork } from '../../src/test/domWork.js';
 import { splitBodyAcrossEmbedPageHtml, splitBodyAcrossHeadingsPageHtml, splitBodyAcrossImagesPageHtml, splitBodyPageHtml, splitBodyWithBioPageHtml } from '../../src/test/splitBodyPageFixtures.js';
 
 const page = `<!doctype html><html><head><title>Titre de la page</title></head>
@@ -15,38 +16,6 @@ const page = `<!doctype html><html><head><title>Titre de la page</title></head>
 <p>Un premier paragraphe suffisamment long pour que Readability le retienne comme corps de l'article, avec assez de mots pour dépasser son seuil.</p>
 <p>Un second paragraphe, lui aussi assez fourni pour peser dans la balance du score de lisibilité calculé par Readability.</p>
 </article></body></html>`;
-
-/**
- * Pendant `run`, compte les requêtes de sélecteur (`querySelectorAll`,
- * `querySelector`) et les lectures du texte d'un nœud texte, sur les
- * prototypes de linkedom qui les portent — une mesure du travail fait, que la
- * charge de la machine ne fausse pas.
- */
-function countDomReads(doc: Document, run: () => void): { queries: number; textReads: number } {
-  const ownerOf = (obj: object, name: string): Record<string, unknown> => {
-    let proto: object = obj;
-    while (!Object.prototype.hasOwnProperty.call(proto, name)) proto = Object.getPrototypeOf(proto);
-    return proto as Record<string, unknown>;
-  };
-  const counts = { queries: 0, textReads: 0 };
-  const restores: Array<() => void> = [];
-  for (const name of ['querySelectorAll', 'querySelector']) {
-    const proto = ownerOf(doc.createElement('i'), name);
-    const original = proto[name] as (...args: unknown[]) => unknown;
-    proto[name] = function (this: unknown, ...args: unknown[]) { counts.queries++; return original.apply(this, args); };
-    restores.push(() => { proto[name] = original; });
-  }
-  const textProto = ownerOf(doc.createTextNode(''), 'textContent');
-  const descriptor = Object.getOwnPropertyDescriptor(textProto, 'textContent')!;
-  Object.defineProperty(textProto, 'textContent', { ...descriptor, get(this: unknown) { counts.textReads++; return descriptor.get!.call(this); } });
-  restores.push(() => Object.defineProperty(textProto, 'textContent', descriptor));
-  try {
-    run();
-  } finally {
-    for (const restore of restores) restore();
-  }
-  return counts;
-}
 
 describe('extractArticle', () => {
   it('rend le corps de l’article', () => {
@@ -864,11 +833,16 @@ describe('joinSplitBody', () => {
   // groupes et 50 000 `<div>`).
   it('ne parcourt pas le même vide une fois par groupe (blocs sans texte)', () => {
     const pair = (i: number) => `<div class="w"><div class="post-content k${i}"><p></p></div></div>`;
-    const ends = Array.from({ length: 1000 }, (_, i) => pair(i)).join('');
-    const { document } = parseHTML(`<html><body><article>${ends}${'<div></div>'.repeat(50_000)}${ends}</article></body></html>`);
-    const started = performance.now();
-    joinSplitBody(document.documentElement as unknown as Element);
-    expect(performance.now() - started).toBeLessThan(2000);
+    // Compté en pas dans le document, pas en millisecondes : deux fois plus de
+    // groupes et de vide, deux fois plus de pas — quatre si chaque groupe le parcourt.
+    const walked = (n: number) => {
+      const ends = Array.from({ length: n }, (_, i) => pair(i)).join('');
+      const { document } = parseHTML(`<html><body><article>${ends}${'<div></div>'.repeat(n * 10)}${ends}</article></body></html>`);
+      return domWork(document as unknown as Document, () => joinSplitBody(document.documentElement as unknown as Element));
+    };
+    const small = walked(100);
+    expect(small).toBeGreaterThan(0);
+    expect(walked(200)).toBeLessThan(small * 3);
   });
 
   // Un encart de liens (« À découvrir », une offre) n'est pas du corps : le
@@ -882,11 +856,15 @@ describe('joinSplitBody', () => {
   // groupe (300 groupes et 50 000 images : 30 s). Le total est borné.
   it('ne franchit pas le même long intercalaire une fois par groupe', () => {
     const block = (g: number) => `<blockquote><div class="w"><div class="post-content g${g}"><p>x</p></div></div></blockquote>`;
-    const groups = Array.from({ length: 200 }, (_, g) => g);
-    const { document } = parseHTML(`<html><body><article>${groups.map(block).join('')}${'<img src="/a.jpg">'.repeat(20_000)}${groups.map((g) => `<p>coupure</p>${block(g)}`).join('')}</article></body></html>`);
-    const started = performance.now();
-    joinSplitBody(document.documentElement as unknown as Element);
-    expect(performance.now() - started).toBeLessThan(2000);
+    // Compté en pas dans le document (voir « ne parcourt pas le même vide »).
+    const walked = (n: number) => {
+      const groups = Array.from({ length: n }, (_, g) => g);
+      const { document } = parseHTML(`<html><body><article>${groups.map(block).join('')}${'<img src="/a.jpg">'.repeat(n * 50)}${groups.map((g) => `<p>coupure</p>${block(g)}`).join('')}</article></body></html>`);
+      return domWork(document as unknown as Document, () => joinSplitBody(document.documentElement as unknown as Element));
+    };
+    const small = walked(100);
+    expect(small).toBeGreaterThan(0);
+    expect(walked(200)).toBeLessThan(small * 3);
   });
 
   it('ne réunit pas deux blocs qu’un encart de liens sépare', () => {

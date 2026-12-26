@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { randomBytes, scryptSync, createCipheriv } from 'crypto';
 import {
   sealBackup,
@@ -9,6 +9,12 @@ import {
   BACKUP_VERSION,
   MIN_PASSPHRASE_LENGTH,
 } from './backupCrypto.js';
+
+// Le vrai scrypt, dont les appels se comptent.
+vi.mock('crypto', async (importActual) => {
+  const actual = await importActual<typeof import('crypto')>();
+  return { ...actual, scryptSync: vi.fn(actual.scryptSync) };
+});
 
 const PASS = 'une-phrase-assez-longue';
 const payload = { users: [{ id: 1, username: 'alice' }], note: 'accentue e' };
@@ -115,17 +121,19 @@ describe('openBackup', () => {
     /**
      * `p` élevé déplace le TRAVAIL (N × p × r) sans toucher à la MÉMOIRE
      * (128 × r × N) : c'est le vecteur du déni de service que ces bornes
-     * empêchent. `maxmem` ne l'aurait pas arrêté. L'assertion de temps est ce
-     * qui distingue « refusé avant tout calcul » de « calculé puis refusé » —
-     * sans elle, un refus tardif après un scrypt de plusieurs secondes
+     * empêchent. `maxmem` ne l'aurait pas arrêté. Le nombre d'appels à scrypt est
+     * ce qui distingue « refusé avant tout calcul » de « calculé puis refusé » —
+     * sans lui, un refus tardif après un scrypt de plusieurs secondes
      * passerait ce test tout en laissant le déni de service intact.
      */
     it('refuse un p élevé sans délai mesurable, avant tout calcul scrypt', () => {
       const env = sealBackup(payload, PASS, '1.4.3');
       const forged = { ...env, kdf: { ...env.kdf, N: 2048, r: 8, p: 2048 } };
-      const start = performance.now();
+      // Le compteur compte bien : sceller a calculé une clé.
+      expect(scryptSync).toHaveBeenCalled();
+      vi.mocked(scryptSync).mockClear();
       expect(codeThrownBy(() => openBackup(forged, PASS))).toBe('not_a_backup');
-      expect(performance.now() - start).toBeLessThan(100);
+      expect(scryptSync).not.toHaveBeenCalled();
     });
 
     it('refuse un N qui n\'est pas une puissance de deux', () => {
