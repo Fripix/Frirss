@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { reserveImgAspect } from '../lib/imageAspect';
+import { markLists } from '../lib/articleLists';
 import { markTallImages } from '../lib/tallImage';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { hasRtl, mostlyRtl, needsRtl, opensRtl, plainLtr, type DirTexts } from '../lib/textDirection';
@@ -306,6 +307,8 @@ function applyDirections(body: Element, blocks: Element[]): BodyDir {
  *   `photo-table` (`markPhotoTables`) ;
  * - chaque tableau extérieur enveloppé d'un bloc qui défile de côté
  *   (`wrapTables`, M-11) ;
+ * - les listes dont la puce ou le numéro ferait double emploi marquées
+ *   `no-marker` (`markLists`, `articleLists.ts`) ;
  * - chaque carte de lien sans classes marquée `link-card` (`markLinkCards`) ;
  * - `tall-image` sur les images qu'on sait déjà très hautes, qui échappent au
  *   plafond de 80vh (`markTallImages`, `tallImage.ts`, issue #46).
@@ -335,6 +338,7 @@ export function sanitizeArticleBody(
       dropBlankLead(body);
       markPhotoTables(body);
       wrapTables(body);
+      markLists(body);
       markLinkCards(body);
       markTallImages(body);
       return { html: body.innerHTML, dir };

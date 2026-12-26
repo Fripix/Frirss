@@ -4190,7 +4190,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `blockquote`, `figcaption` sans `dir`) et `aspect-ratio` dans le hook
   `afterSanitizeAttributes`, actif le temps de cet appel seulement ; puis
   le sens de chaque bloc et du corps sur l'arbre assaini (voir *Sens
-  d'écriture du corps*) ; puis retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
+  d'écriture du corps*) ; puis les publications de Reddit et les listes (voir
+  *Listes* et *Publications de Reddit* ci-dessous) ; puis retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
   blancs de tête ; enfin chaque tableau extérieur passe dans un
   `<div class="article-scroll-x">` (`wrapTables`, second round — voir
   *Tableaux larges et code* ci-dessous). **Plus aucun motif sur le HTML
@@ -4354,6 +4355,27 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   défile pas, et le code d'un paragraphe reste dans la colonne.
   Un bloc `<pre><code>` dans une cellule garde ses retours à la ligne (1.12.0 :
   le `nowrap` de la cellule mettait toutes ses lignes bout à bout).
+- **Listes** (1.12.0, `markLists` de `src/lib/articleLists.ts`,
+  `.article-content :is(ul, ol)` dans `index.css`) : puces et numéros du
+  navigateur (rond, cercle, carré selon le niveau, à droite en arabe). La
+  remise à zéro de Tailwind les ôtait : l'ordre d'un classement, « voir
+  l'étape 4 » et le numéro d'une note se perdaient. `start`, `reversed`,
+  `value` et `type` (a, A, i, I) sont suivis ; un `type` passe de la liste à
+  ses entrées, parce que `list-style: revert` l'annule sur la liste. Un numéro
+  de trois chiffres ou plus élargit le retrait (`data-digits`).
+  **Sans marque**, parce qu'elle ferait double emploi (`no-marker`) :
+  - le sommaire de la page (une liste à puces dont chaque entrée n'est qu'un
+    lien vers une ancre de l'article ; un sommaire numéroté garde ses numéros) ;
+  - une liste à puces dont chaque entrée porte une image ou une vidéo (galerie,
+    cartes), et toute liste dans un `<nav>` ;
+  - des numéros déjà tapés qui se suivent, une puce, un tiret ou un émoji déjà
+    tapé en tête de chaque entrée ;
+  - dans une liste à puces, une entrée vide, une case à cocher, une entrée qui
+    n'est qu'une sous-liste.
+  Une liste de liens vers d'autres pages prend des puces : choix du mainteneur.
+  Une entrée écrite dans l'autre sens que sa liste (« iPhone 17 Pro » dans un
+  article arabe) a sa marque de son côté, dans la colonne (`:dir()`). Même
+  règle pour le flux, l'article complet, la traduction et le fantôme.
 - **Publications de Reddit** (1.12.0, `markPhotoTables`, `.photo-table`) : le
   flux met la photo et le texte dans les deux cases d'un tableau d'une ligne.
   L'image, bornée en %, ne réservait aucune largeur : 0 px à côté d'une longue

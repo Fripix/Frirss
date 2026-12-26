@@ -675,12 +675,40 @@ html {
 
 .article-content ul,
 .article-content ol {
-  padding-inline-start: 1.5em;
+  --marker-room: 1.5em;
+  padding-inline-start: var(--marker-room);
   margin-bottom: 1em;
 }
 
 .article-content li {
   margin-bottom: 0.3em;
+}
+
+/* Puces et numéros : la remise à zéro de Tailwind les ôtait. `revert` rend au
+   navigateur les siens (rond, cercle, carré selon le niveau, sens arabe), sauf
+   là où ils feraient double emploi (`no-marker`, posé par `markLists`,
+   `articleLists.ts` : sommaire, images, cartes, menu, numéro déjà tapé). */
+.article-content :is(ul, ol) {
+  list-style: revert;
+}
+.article-content .no-marker {
+  list-style: none;
+}
+/* La place d'un long numéro (`100.`), sinon rogné au bord. */
+.article-content ol[data-digits='3'] {
+  --marker-room: 2.4em;
+}
+.article-content ol[data-digits='4'] {
+  --marker-room: 3em;
+}
+.article-content ol[data-digits='5'] {
+  --marker-room: 3.6em;
+}
+/* La marque se place du côté où l'entrée commence : une entrée latine d'une
+   liste arabe (ou l'inverse) la dessinait hors de la colonne. */
+.article-content :is(ul, ol):not(.no-marker):dir(rtl) > li:not(.no-marker):dir(ltr),
+.article-content :is(ul, ol):not(.no-marker):dir(ltr) > li:not(.no-marker):dir(rtl) {
+  margin-inline-start: var(--marker-room);
 }
 
 /* L'enveloppe de chaque tableau (`wrapTables`, `sanitizeHtml.ts`) : un
