@@ -185,6 +185,47 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(remitted(`<blockquote>${twins}<p>${sentence(61, 'Citation')}</p></blockquote>`)).toBe(sentence(61, 'Citation'));
     });
 
+    // La page sépare le nom et le prix par sa mise en page (`display: flex`), que le lecteur n'a pas.
+    const euros = (amount: string) => `<data value="1">${pair(amount.replace(',00', ''), amount)}</data>`;
+    /** Le texte remis, ses espaces tels quels. */
+    const spaced = (inner: string) => {
+      const text = bodyOf(guard(`${paragraphs(1, 3)}${inner}${paragraphs(4, 3)}`, `${paragraphs(1, 3)}${paragraphs(4, 3)}`)).textContent || '';
+      return text.slice(text.indexOf(sentence(103, 'Paragraphe')) + sentence(103, 'Paragraphe').length, text.indexOf(sentence(4, 'Paragraphe')));
+    };
+    it('un prix remis ne se colle pas au nom qui le précède ni au lien qui le suit (Frandroid)', () => {
+      for (const [inner, text] of [
+        [`<ul><li><div><span><span>Amazon</span></span><span><span>${euros('83,90 €')}</span></span></div></li></ul>`, 'Amazon 83,90 €'],
+        [`<ul><li><span>Upway Reconditionné</span><span>${euros('949,00 €')}</span></li></ul>`, 'Upway Reconditionné 949,00 €'],
+        [`<ul><li><a href="/jim"><span>O2Feel JIM</span></a>${euros('1 699,00 €')}<a href="/offre"><span>Voir l’offre</span></a></li></ul>`, 'O2Feel JIM 1 699,00 € Voir l’offre'],
+        [`<ul><li><a href="/actv"><span>Decathlon Rockrider E-ACTV 900</span></a>${euros('2 699,00 €')}</li></ul>`, 'Decathlon Rockrider E-ACTV 900 2 699,00 €'],
+        [`<p>Le prix du modèle chez Amazon<a href="/a">${euros('83,90 €')}</a></p>`, 'Le prix du modèle chez Amazon 83,90 €'],
+        [`<p><s>${euros('499,00 €')}</s><ins>${euros('399,00 €')}</ins> chez un marchand inventé</p>`, '499,00 € 399,00 € chez un marchand inventé'],
+        [`<p>Best price at Amazon${pair('$83.90', '$83.90')}</p>`, 'Best price at Amazon $83.90'],
+        [`<p>أفضل سعر في المتجر${pair('83 €', '83,90 €')}شامل الضريبة</p>`, 'أفضل سعر في المتجر 83,90 € شامل الضريبة'],
+      ]) expect(spaced(inner), inner).toBe(text);
+      const link = all(guard(`${paragraphs(1, 6)}<p>Le prix du modèle chez Amazon<a href="/a">${euros('83,90 €')}</a></p>`, paragraphs(1, 6)), 'a')[0];
+      expect(link.textContent).toBe('83,90 €');
+      // Une offre écrite pour deux mises en page ne revient toujours qu'une fois.
+      const offer = `<ul><li><span>Un marchand inventé pour cet essai</span>${euros('83,90 €')}</li></ul>`;
+      expect(occurrences(spaced(`<div>${offer}</div><div>${offer}</div>`), 'marchand inventé')).toBe(1);
+    });
+
+    // Formes qui pourraient casser : aucun espace en trop, ni dans un nombre, ni devant une ponctuation.
+    it('un prix déjà séparé, dans une phrase, entre parenthèses, dans une case ou sa monnaie devant ne change pas', () => {
+      for (const [inner, text] of [
+        [`<p>Le modèle se trouve à <a href="/a">${euros('83,90 €')}</a>. Il est resté à ${euros('83,90 €')}, puis il a baissé.</p>`, 'Le modèle se trouve à 83,90 €. Il est resté à 83,90 €, puis il a baissé.'],
+        [`<p>Le modèle se loue (${euros('83,90 €')}) ou bien ${euros('16,90 €')}/mois.</p>`, 'Le modèle se loue (83,90 €) ou bien 16,90 €/mois.'],
+        [`<p>Le modèle se trouve à\u00a0${euros('83,90 €')}\u00a0chez Amazon</p>`, 'Le modèle se trouve à\u00a083,90 €\u00a0chez Amazon'],
+        [`<p><b>Le modèle chez Amazon </b>${euros('83,90 €')}<a href="/a"> Voir l’offre</a></p>`, 'Le modèle chez Amazon 83,90 € Voir l’offre'],
+        [`<p>Le modèle chez Amazon<br>${euros('83,90 €')}<br>Voir l’offre</p>`, 'Le modèle chez Amazon83,90 €Voir l’offre'],
+        [`<ul><li><div>Le modèle chez Amazon</div><div>${euros('83,90 €')}</div><div>Voir l’offre</div></li></ul>`, 'Le modèle chez Amazon83,90 €Voir l’offre'],
+        [`<table><tr><td>Le modèle chez Amazon</td><td>${euros('83,90 €')}</td><td>Voir l’offre</td></tr></table>`, 'Le modèle chez Amazon83,90 €Voir l’offre'],
+        [`<p>The new model costs $${pair('83', '83.90')} or US${pair('$83', '$83.90')} at the store</p>`, 'The new model costs $83.90 or US$83.90 at the store'],
+        [`<p>Le modèle se trouve à <span>1</span>${euros('699,00 €')} ou à 1\u00a0${euros('699,00 €')} environ</p>`, 'Le modèle se trouve à 1699,00 € ou à 1\u00a0699,00 € environ'],
+        [`<p>Le modèle d’${euros('83,90 €')}<sup>1</sup> et sa note${pair('4/5', '4 sur 5')}</p>`, 'Le modèle d’83,90 €1 et sa note4 sur 5'],
+      ]) expect(spaced(inner), inner).toBe(text);
+    });
+
     it('des étoiles et leur note : la note se lit, et le paragraphe ne revient pas troué', () => {
       expect(remitted(`<p>Notre avis sur ce produit ${pair('★★★★☆', '4 étoiles sur 5')}</p>`)).toBe('Notre avis sur ce produit 4 étoiles sur 5');
       const text = textOf(extract(post(`${paragraphs(1, 3)}<p>${sentence(20, 'Avis')} La note : ${pair('★★★★☆', '4 étoiles sur 5')} pour ce modèle, le meilleur du lot cette année.</p>${paragraphs(4, 3)}`)));

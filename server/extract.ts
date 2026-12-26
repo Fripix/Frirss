@@ -1473,6 +1473,7 @@ function withNotes(article: ExtractedArticle, notes: Note[], parse: (html: strin
         if (value && (value === lone || ids.has(value))) twin.removeAttribute(name);
       }
     }
+    spacePrices(copy);
     // Une ligne de tableau revient en texte : ses cases ne se collent pas.
     if (copy.tagName.toLowerCase() === 'tr') for (const cell of Array.from(copy.children)) {
       while (cell.firstChild) copy.insertBefore(cell.firstChild, cell);
@@ -2072,6 +2073,75 @@ function readAloudInstead(el: Element): boolean {
     .some((near) => near?.getAttribute('aria-hidden') === 'true' && !notShown(near) && /[\p{L}\p{N}★☆⭐]/u.test(near.textContent || ''));
 }
 
+/** Les prix qu'une copie remise garde dans leur version réservée (`readAloudInstead`). */
+const remittedPrices = new WeakMap<Element, Element[]>();
+const CURRENCY = /\p{Sc}|(?:^|\P{L})(?:EUR|USD|GBP|CHF|CAD|AUD|euros?|dollars?|francs?|kr|zł|Kč|руб|درهم|ريال|جنيه|دينار|تومان)(?!\p{L})/iu;
+/** « 949,00 € », « Ancien prix 499,00 € » : un court texte qui porte un montant et sa monnaie. */
+function isPrice(el: Element): boolean {
+  const text = (el.textContent || '').trim();
+  return text.length <= 60 && /\p{N}/u.test(text) && CURRENCY.test(text);
+}
+
+/** Une balise qui sépare déjà deux textes : un bloc, un saut de ligne, une image. */
+const separates = (el: Element) => UNIT_TAGS.has(el.tagName.toLowerCase()) || BLOCK_ENDS.has(el.tagName.toLowerCase());
+
+/** Le texte collé à `el` dans `root`, d'un côté ; `null` si rien, ou si une balise les sépare. */
+function gluedText(el: Element, root: Element, side: 'previousSibling' | 'nextSibling'): Node | null {
+  const inner = side === 'previousSibling' ? 'lastChild' : 'firstChild';
+  let at: Node = el;
+  let down = false;
+  for (;;) {
+    const next: Node | null = (down ? at[inner] : null) ?? at[side];
+    if (!next) {
+      const parent = at.parentElement;
+      if (!parent || parent === root || separates(parent)) return null;
+      at = parent;
+      down = false;
+      continue;
+    }
+    if (next.nodeType === 3 && next.textContent) return next;
+    down = next.nodeType === 1;
+    // Un dessin ne se lit pas, et le lecteur ne le garde pas toujours.
+    if (down && separates(next as Element)) return null;
+    if (down && (next as Element).tagName.toLowerCase() === 'svg') down = false;
+    at = next;
+  }
+}
+
+/**
+ * Un prix remis ne se colle pas à son voisin : la page sépare « O2Feel JIM »
+ * de « 1 699,00 € » par sa mise en page, que le lecteur n'a pas, et
+ * « O2Feel JIM1 699,00 € » se lisait comme un autre prix (Frandroid). Une
+ * espace, hors du lien, entre un mot et le prix, et entre le prix et un mot ;
+ * ni dans un nombre, ni devant une ponctuation ou un appel de note, ni à côté
+ * d'un blanc ou d'un bloc. Une fois la copie jugée : la garde compare le texte
+ * de la page tel qu'il est écrit (1.12.0).
+ */
+function spacePrices(copy: Element): void {
+  for (const el of remittedPrices.get(copy) ?? []) {
+    if (!copy.contains(el)) continue;
+    const data = el.closest('data');
+    const price = data && data !== copy && copy.contains(data) ? data : el;
+    const text = (el.textContent || '').trim();
+    const before = gluedText(price, copy, 'previousSibling')?.textContent || '';
+    const following = gluedText(price, copy, 'nextSibling');
+    const after = following?.parentElement?.closest('sup') ? '' : following?.textContent || '';
+    const inNumber = /^\s*\p{N}{1,3}$/u.test(before) && /^\p{N}{3}(?!\p{N})/u.test(text);
+    const dollar = /^\p{Sc}/u.test(text) && /(?:^|[^\p{L}])(?:US|CA|AU|NZ|HK|NT|[ACRS])$/u.test(before);
+    if (/[\p{L}\p{M}\p{N}\p{Sc}%:)\]»”]$/u.test(before) && !inNumber && !dollar) addSpace(price, copy, 'previousSibling');
+    // « $83M » : l'unité du montant.
+    const unit = /\p{N}$/u.test(text) && /^(?:\p{N}|\p{L}{1,2}(?!\p{L}))/u.test(after);
+    if (/^(?:[\p{L}\p{N}«“([]|[-–−]\s?\p{N}+\s?%)/u.test(after) && !unit) addSpace(price, copy, 'nextSibling');
+  }
+}
+
+/** Une espace à côté de `el`, hors des balises en ligne qui ne portent que lui de ce côté. */
+function addSpace(el: Element, root: Element, side: 'previousSibling' | 'nextSibling'): void {
+  let at = el;
+  while (!at[side] && at.parentElement && at.parentElement !== root && !separates(at.parentElement)) at = at.parentElement;
+  at.parentNode!.insertBefore(el.ownerDocument!.createTextNode(' '), side === 'previousSibling' ? at : at.nextSibling);
+}
+
 /**
  * La copie d'un bloc de la page, nettoyée comme Readability nettoie le sien :
  * sans script, contrôle ni voile, sans ce que la page masque, sans classe ni
@@ -2091,6 +2161,8 @@ function remittable(el: Element, base: string): Element {
     NOT_REMITTED_TAGS.has(inner.tagName.toLowerCase()) || inner.hasAttribute(VEIL_ATTR)
       || (hiddenOnPage(inner) && !readAloudInstead(inner)) || isComments(inner) || inner.hasAttribute('data-nosnippet'));
   for (const inner of gone) inner.remove();
+  const prices = inside.filter((inner) => readerOnly(inner) && copy.contains(inner) && isPrice(inner));
+  if (prices.length) remittedPrices.set(copy, prices);
   for (const node of [copy, ...inside.filter((inner) => copy.contains(inner))]) {
     // Le repli d'un média ne se montre pas (« CodePen Embed Fallback », « Your
     // browser does not support the audio element ») : seules ses sources restent.
@@ -2914,6 +2986,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     picked.push({ el: copy, place: i, source: units[i].el });
   }
   if (!picked.length || scan.left <= 0) return pass.article;
+  for (const { el } of picked) spacePrices(el);
   placeInResult(root, picked, placedInResult, units);
   return { ...pass.article, content: root.innerHTML, length: (root.textContent || '').length };
 }

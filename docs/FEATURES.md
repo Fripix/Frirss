@@ -7636,7 +7636,9 @@ serveur de développement en 1.4.4.)*
   lecteur ; adresses rendues absolues ; image paresseuse résolue ; un texte
   écrit deux fois, l'un visible et `aria-hidden`, l'autre à côté pour les
   lecteurs d'écran — « 949 € » puis « 949,00 € », les prix de Frandroid —
-  garde le second, comme Readability, 1.12.0), **sans
+  garde le second, comme Readability, avec une espace entre ce prix et le
+  mot collé avant ou après lui (`spacePrices` : « O2Feel JIM » puis
+  « 1 699,00 € »), ni dans un nombre, ni devant une ponctuation, 1.12.0), **sans
   ce que le résultat lit déjà TEL QUEL** — entrées et sous-entrées de liste,
   légendes, texte propre d'un bloc mêlé (« Les alliés : » avant la légende
   en paragraphes), images qu'il montre déjà (`withoutWhatIsRead`) : une

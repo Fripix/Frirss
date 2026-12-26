@@ -135,5 +135,8 @@
  *     plus dans un sommaire replié ; l'encart « Livres blancs » et le libellé
  *     « Publicité, votre contenu continue ci-dessous » sortent, comme le titre
  *     répété en arabe ou en russe et un paragraphe doublé de Wikipédia : les extraits v22 sont refaits.
+ * 24 : 1.12.0 (vérification de la campagne r3) — un prix remis ne se colle plus au
+ *     nom ni au lien voisin (« O2Feel JIM1 699,00 € », Frandroid) : les extraits
+ *     v23, servis à l'instance de test, sont refaits.
  */
-export const EXTRACT_VERSION = 23;
+export const EXTRACT_VERSION = 24;
