@@ -11763,7 +11763,12 @@ les clés modifiées sur l'appareil.
   par l'autre, et ce qu'un onglet fermé laissait en attente part d'un autre.
   Il remplace trois clés communes à tous les comptes (`frirss_prefsOwner`,
   `frirss_prefsDirty`, `frirss_prefsKnown`), reprises une fois puis retirées.
-  Stockage plein : le dossier reste en mémoire, l'envoi continue, seule la
+  Une clé remise à sa valeur d'avant n'est retirée de l'attente que si cet
+  onglet **et** le dossier sont d'accord sur la valeur du serveur ; ce qui est
+  changé avant la première lecture réussie part toujours
+  (`prefsSync.sameAccountTabs.test.ts`).
+  Stockage plein : le dossier est gardé sans la copie du serveur ; s'il ne
+  tient toujours pas, il reste en mémoire, l'envoi continue, seule la
   reprise après un rechargement est perdue. **Si
   l'ordre ou le critère de tri de la liste affichée en sort changé** (réglé
   sur un autre appareil), la liste est rechargée comme à la relecture

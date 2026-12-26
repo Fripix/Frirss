@@ -77,6 +77,8 @@ let refreshSeq = 0;
 let account: number | null | undefined;
 // Dernière valeur du serveur que cette page a reçue, clé par clé.
 let known: PrefsSnapshot = {};
+// Clés changées dans cette page depuis qu'elle attend sa première lecture réussie.
+let touched = new Set<string>();
 
 // À qui sont les réglages synchronisés du stockage. Pas effacé à la
 // déconnexion : c'est au compte SUIVANT qu'il sert.
@@ -160,7 +162,9 @@ function readRecord(id: number | null): AccountRecord {
 function writeRecord(id: number | null, record: AccountRecord): void {
   const empty = isEmpty(record.known) && isEmpty(record.unsent) && isEmpty(record.refused);
   const json = JSON.stringify(record);
-  if (id !== null && !empty && writeLocal(RECORD_STORAGE + id, json)) {
+  // Stockage plein : sans la copie du serveur, ce qui attend tient presque toujours.
+  const slim = () => JSON.stringify({ ...record, known: pickKeys(record.known, Object.keys(record.unsent)) });
+  if (id !== null && !empty && (writeLocal(RECORD_STORAGE + id, json) || writeLocal(RECORD_STORAGE + id, slim()))) {
     inMemory.delete(id);
     return;
   }
@@ -361,7 +365,9 @@ async function doPush(): Promise<void> {
   // Le dossier dit ce qui attend, pour tous les onglets du compte : une clé
   // qu'un autre a fait recevoir n'y est plus, et ne repart pas d'ici plus vieille.
   const record = readRecord(id);
-  const keys = changedKeys(record.unsent, known);
+  // Comparé au dossier aussi : ce que cet onglet sait du serveur peut être plus
+  // vieux que ce qu'un autre onglet du compte lui a fait recevoir depuis.
+  const keys = [...new Set([...changedKeys(record.unsent, known), ...changedKeys(record.unsent, record.known)])];
   const batch = pickKeys(record.unsent, keys);
   // Une clé revenue à la valeur du serveur n'a plus rien à envoyer.
   if (keys.length < Object.keys(record.unsent).length) writeRecord(id, { ...record, unsent: batch });
@@ -470,7 +476,10 @@ function track(keys: readonly string[], state: unknown, prev: unknown): void {
   const values = pickKeys(s, changed);
   const record = readRecord(me);
   Object.assign(record.unsent, mixed ? ownChoices(values) : values);
-  for (const k of changed) delete record.refused[k];
+  for (const k of changed) {
+    delete record.refused[k];
+    if (!started) touched.add(k);
+  }
   delete record.left;
   writeRecord(me, record);
   // Avant la première lecture réussie, rien ne part (aucune valeur connue du
@@ -510,16 +519,18 @@ function startSync(): void {
 }
 
 /**
- * Ce qui attend encore, une fois le serveur lu. Une clé revenue à la valeur
- * alors connue n'a plus rien à dire. Et si le compte s'est absenté de ce
- * navigateur (`away`), une vieille modification n'écrase pas une valeur changée
- * depuis sur un autre appareil — sauf faite pendant cette lecture (`before`).
+ * Ce qui attend encore, une fois le serveur lu. Ce qui a été changé pendant
+ * l'attente de cette lecture (`touched`) part toujours. Sinon, une clé revenue à
+ * la valeur alors connue n'a plus rien à dire ; et si le compte s'est absenté de
+ * ce navigateur (`away`), une vieille modification n'écrase pas une valeur
+ * changée depuis sur un autre appareil.
  */
-function stillUnsent(record: AccountRecord, before: AccountRecord, server: PrefsSnapshot, away: boolean): PrefsSnapshot {
-  return pickKeys(record.unsent, changedKeys(record.unsent, record.known).filter((k) => {
-    const old = !changedKeys({ [k]: record.unsent[k] }, before.unsent).length;
+function stillUnsent(record: AccountRecord, server: PrefsSnapshot, away: boolean): PrefsSnapshot {
+  const changed = changedKeys(record.unsent, record.known);
+  return pickKeys(record.unsent, Object.keys(record.unsent).filter((k) => {
+    if (touched.has(k)) return true;
     const changedElsewhere = has(server, k) && has(record.known, k) && changedKeys({ [k]: server[k] }, record.known).length > 0;
-    return !(away && old && changedElsewhere);
+    return changed.includes(k) && !(away && changedElsewhere);
   }));
 }
 
@@ -544,9 +555,13 @@ export async function hydratePrefs(): Promise<void> {
     pushRetryDelay = 0;
     stopWriting();
     known = {};
+    touched = new Set();
     account = me;
   }
   adoptOldKeys(me);
+  // Aucun repère encore (mise à jour, navigateur vierge) : posé dès maintenant, un
+  // onglet ouvert avant la première lecture réussie doit savoir à qui il est.
+  if (loadedFor === null && readStored<number>(LAST_ACCOUNT_STORAGE) === null) noteWrite(me);
   const before = readRecord(me);
 
   startTracking();
@@ -583,10 +598,11 @@ export async function hydratePrefs(): Promise<void> {
   if (isEmpty(server) && received.length) return hydratePrefs();
   server = { ...server, ...pickKeys(record.known, received) };
 
-  let unsent = stillUnsent(record, before, server, isForeign(me) || record.left === true);
+  let unsent = stillUnsent(record, server, isForeign(me) || record.left === true);
   const refused = pickKeys(record.refused, Object.keys(record.refused).filter((k) => !has(server, k) && !has(unsent, k)));
   showAccount(me, server, { ...refused, ...unsent });
   known = server;
+  touched = new Set();
   if (isEmpty(server)) {
     // Seed the server from local state (migration on first login) — the factory
     // settings when another account was here before. Notées aussi comme connues,
@@ -689,4 +705,5 @@ export function stopSync(): void {
   inMemory.delete(null);
   account = undefined;
   known = {};
+  touched = new Set();
 }
