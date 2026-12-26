@@ -4193,11 +4193,12 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `blockquote`, `figcaption` sans `dir`) et `aspect-ratio` dans le hook
   `afterSanitizeAttributes`, actif le temps de cet appel seulement ; puis
   le sens de chaque bloc et du corps sur l'arbre assaini (voir *Sens
-  d'écriture du corps*) ; puis les publications de Reddit et les listes (voir
-  *Listes* et *Publications de Reddit* ci-dessous) ; puis retrait des paragraphes vides (blancs, `&nbsp;`, `<br>`) et des `<br>` /
-  blancs de tête ; enfin chaque tableau extérieur passe dans un
-  `<div class="article-scroll-x">` (`wrapTables`, second round — voir
-  *Tableaux larges et code* ci-dessous). **Plus aucun motif sur le HTML
+  d'écriture du corps*) ; puis retrait des paragraphes vides (blancs, `&nbsp;`,
+  `<br>`) et des `<br>` / blancs de tête ; puis les publications de Reddit
+  (voir *Publications de Reddit* ci-dessous) ; puis chaque autre tableau
+  extérieur passe dans un `<div class="article-scroll-x">` (`wrapTables`,
+  second round — voir *Tableaux larges et code* ci-dessous) ; puis les listes
+  (voir *Listes* ci-dessous). **Plus aucun motif sur le HTML
   après l'assainisseur.** Sur les attributs, la
   passe ne crée que `style`, `dir` et `loading`, par un simple `setAttribute`
   : l'attribut s'ajoute **après** les autres (le `style` d'une image venait

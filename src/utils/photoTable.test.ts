@@ -86,6 +86,12 @@ describe('les autres tableaux ne bougent pas', () => {
     expect(el.querySelector('.article-scroll-x > table')).not.toBeNull();
   });
 
+  it('une classe `photo-table` déjà dans le corps ne compte pas', () => {
+    const el = render('<table class="photo-table x"><tr><td>Prix</td><td>199 €</td></tr></table>');
+    expect(stacked(el)).toBe(0);
+    expect(el.querySelector('.article-scroll-x > table.x')).not.toBeNull();
+  });
+
   it('un tableau entier dans un lien : le lien du dehors ne compte pas', () => {
     expect(stacked(render(`<a href="https://example.com">x<table><tr><td>${IMG}</td><td>Texte</td></tr></table></a>`))).toBe(0);
   });

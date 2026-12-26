@@ -12,7 +12,7 @@ export const PREVIEW_LENGTH = 200;
 const DECODE_WINDOW = PREVIEW_LENGTH * 8;
 
 /** Une balise ; groupe 1 quand elle ouvre ou ferme un bloc, ou passe à la ligne. */
-const TAG = /<(\/?(?:address|article|aside|blockquote|br|dd|details|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?=[\s/>]))?[^<>]*>/gi;
+const TAG = /<(\/?(?:address|article|aside|blockquote|br|caption|center|dd|details|div|dl|dt|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?=[\s/>]))?[^<>]*>/gi;
 
 /**
  * L'aperçu d'une carte, en texte : les balises retirées, puis les entités

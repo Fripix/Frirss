@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
+import { expectLinearCpu } from '../../server/test/workMeasures';
 import { previewText, PREVIEW_LENGTH } from './articlePreview';
 
 describe('previewText', () => {
@@ -37,10 +38,19 @@ describe('previewText', () => {
   it('blancs réduits, sans espace au bord ; l’espace insécable reste', () => {
     expect(previewText('\n<div>\n\t<p> Un </p>\n\n<p>deux&nbsp;!</p></div>\n')).toBe('Un deux\u00a0!');
     expect(previewText('<p></p><br>')).toBe('');
+    expect(previewText('<center>Un</center><form>deux</form><table><caption>trois</caption>')).toBe('Un deux trois');
   });
 
   it('une suite de blocs vides ne vide pas l’aperçu du texte qui suit', () => {
     expect(previewText(`${'<div>\n    </div>'.repeat(2000)}<p>Texte</p>`)).toBe('Texte');
+  });
+
+  it.each([
+    ['chevrons ouvrants', (n: number) => '<'.repeat(n)],
+    ['balise jamais fermée', (n: number) => `<p ${'a '.repeat(n / 2)}`],
+    ['blancs', (n: number) => ' '.repeat(n)],
+  ])('un résumé piégé se lit en temps linéaire : %s', (_name, make) => {
+    expectLinearCpu(previewText, make, 400_000);
   });
 
   it('un « < » de texte et des blocs échappés restent du texte', () => {

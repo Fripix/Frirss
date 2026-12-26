@@ -164,6 +164,7 @@ function dropBlankLead(body: Element): void {
  */
 function markPhotoTables(body: Element): void {
   for (const table of Array.from(body.querySelectorAll('table'))) {
+    table.classList.remove('photo-table'); // celle de la page ne compte pas
     if (table.rows.length !== 1 || table.caption || table.rows[0].parentElement?.tagName !== 'TBODY') continue;
     const cells = Array.from(table.rows[0].cells);
     if (cells.length !== 2 || cells.some((c) => c.tagName !== 'TD')) continue;
