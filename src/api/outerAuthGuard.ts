@@ -4,7 +4,7 @@ import { createOuterAuthGuard, PROBE_PATH, XHR_HEADERS, type OuterAuthStorage } 
  * Le garde du proxy d'accès placé devant FriRSS (issue #47), câblé sur le
  * navigateur. Logique et tests : `src/lib/outerAuth.ts`.
  */
-function sessionStore(): OuterAuthStorage | null {
+export function sessionStore(): OuterAuthStorage | null {
   try {
     if (typeof sessionStorage === 'undefined') return null;
     return {

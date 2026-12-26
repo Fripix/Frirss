@@ -9007,6 +9007,18 @@ images consultés restent lisibles sans réseau.
     premières données reçues sans marque ; une page HTML n'y fait rien, un
     portail rend parfois sa connexion en 200). Tests : `proxyUpstreamMark.test.ts`,
     `upstreamMark.test.ts`, `feedStore.portalRefusal.test.ts`.
+- **Un onglet resté ouvert pendant une mise à jour** (1.12.0 ;
+  `src/lib/missingChunk.ts`, `Preferences/loadPreferences.ts`) : les
+  Préférences se chargent à la demande, et leur fichier n'existe plus après une
+  mise à jour ; les ouvrir remplaçait toute l'app par l'écran d'erreur. La page
+  **se recharge d'elle-même**, et son adresse rouvre l'article. Une seule fois
+  par onglet (marque `frirss_missingChunkReload` dans `sessionStorage`, retirée
+  dès que le fichier vient), et seulement si FriRSS répond sainement. Hors
+  ligne, serveur en panne, texte en cours de saisie, rechargement déjà tenté ou
+  stockage de session absent : rien ne se recharge, un message le dit (avec un
+  bouton « Recharger » en ligne) et l'app reste utilisable. Portail d'accès
+  expiré : c'est `outerAuthGuard` qui prend la suite. Limite : seules les
+  Préférences ont ce repli.
 - **Le bandeau dit quand FreshRSS refuse la file** (`OfflineBanner`,
   `connection.refusedByServer`, état `replayRefusedByServer` du
   `feedStore`) : « FreshRSS refuse l'authentification pour les actions en

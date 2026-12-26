@@ -10,6 +10,7 @@ import { useAndroidBack } from './hooks/useAndroidBack';
 import { fixedBackLayers } from './lib/historyLayers';
 import { useAndroidViewportHeight } from './hooks/useAndroidViewportHeight';
 import { useDrawerOffDesktop } from './hooks/useDrawerOffDesktop';
+import { loadPreferences } from './components/Preferences/loadPreferences';
 import { useServerReload } from './hooks/useServerReload';
 import { hydrateExtractCache } from './lib/extractCache';
 import { hydratePrefs, refreshPrefs, stopSync } from './lib/prefsSync';
@@ -42,7 +43,7 @@ import AppMain from './components/AppMain';
 import { writeLocal } from './lib/localStore';
 
 // Preferences is a heavy, rarely-opened panel → load it on demand
-const Preferences = lazy(() => import('./components/Preferences/Preferences'));
+const Preferences = lazy(() => loadPreferences());
 
 const MIN_SIDEBAR = 160;
 const MAX_SIDEBAR = 350;

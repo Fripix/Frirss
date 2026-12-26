@@ -1,0 +1,24 @@
+import { useEffect } from 'react';
+import i18n from '../../i18n';
+import { useThemeStore } from '../../stores/themeStore';
+import { useUiStore } from '../../stores/uiStore';
+
+/**
+ * Les Préférences n'ont pas pu être chargées et la page ne s'est pas
+ * rechargée d'elle-même : un message le dit, et l'app reste utilisable. Avant,
+ * l'écran d'erreur remplaçait tout.
+ */
+export default function PreferencesUnavailable() {
+  useEffect(() => {
+    useThemeStore.getState().closePreferences();
+    if (navigator.onLine === false) {
+      useUiStore.getState().pushToast(i18n.t('preferences.offline.needsNetwork'), { tone: 'error' });
+      return;
+    }
+    useUiStore.getState().pushToast(i18n.t('app.errorBody'), {
+      tone: 'error',
+      action: { label: i18n.t('app.errorReload'), run: () => window.location.reload() },
+    });
+  }, []);
+  return null;
+}
