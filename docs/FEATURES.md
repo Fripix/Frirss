@@ -7569,7 +7569,16 @@ serveur de développement en 1.4.4.)*
   et OpenAI les perdaient. Ni un commentaire, ni un bloc masqué, ni une cible
   de plus de 3000 caractères, ni une note déjà lue ailleurs (en marge). Limite :
   un appel en chiffre nu, sans exposant ni nom de note, ne ramène rien — c'est
-  aussi la forme d'une pagination ou d'onglets.
+  aussi la forme d'une pagination ou d'onglets. Avant Readability, un appel en
+  exposant est protégé (`keepNoteCalls`) : elle écartait
+  `cite_ref-socialmobility_564-0` (« social »), et le paragraphe de Wikipédia
+  s'affichait deux fois.
+- **Titre répété hors de l'alphabet latin** (`ArticleReader`, 1.12.0) :
+  Readability retire le `<h1>` ou le `<h2>` qui répète le titre, mais n'y lisait
+  aucun mot arabe, russe, grec ou japonais ; l'article s'ouvrait sur son titre.
+  La même règle (75 % du texte) lit les vraies lettres, pour ces seuls
+  intertitres, s'ils font au moins la moitié du titre : un intertitre fait de
+  quelques mots du titre reste.
   ⚠️ **Ce qu'elle ne rattrape pas** : une page sans conteneur (pages de
   liste) ; un bloc après le corps dans un autre gabarit ; une ligne faite de
   liens sans preuve (une ligne de produit d'un bon plan, « Start at

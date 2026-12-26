@@ -133,6 +133,7 @@
  *     `aria-hidden` ; les prix écrits deux fois de Frandroid se lisent ;
  *     des intertitres et des notes de bas de page reviennent ; rien ne tombe
  *     plus dans un sommaire replié ; l'encart « Livres blancs » et le libellé
- *     « Publicité, votre contenu continue ci-dessous » sortent : les extraits v22 sont refaits.
+ *     « Publicité, votre contenu continue ci-dessous » sortent, comme le titre
+ *     répété en arabe ou en russe et un paragraphe doublé de Wikipédia : les extraits v22 sont refaits.
  */
 export const EXTRACT_VERSION = 23;

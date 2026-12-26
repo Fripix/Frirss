@@ -438,6 +438,33 @@ function onlyAList(content: string): OnlyList | null {
   }
 }
 
+/** Une lettre hors de l'alphabet latin. */
+const OTHER_SCRIPT = /[^\P{L}\p{Script=Latin}]/u;
+
+/**
+ * Readability retire l'intertitre qui répète le titre, mais découpe les mots
+ * avec `/\W+/` : hors de l'alphabet latin il n'en trouve aucun, et l'article
+ * s'ouvrait sur son titre. Même règle, mêmes 75 %, avec les vraies lettres,
+ * pour ces intertitres seulement ; et il doit faire la moitié du titre au
+ * moins : quelques-uns de ses mots titrent une partie (campagne 1.12.0-r3).
+ */
+class ArticleReader extends Readability {
+  _headerDuplicatesTitle(node: Element): boolean {
+    const reader = this as unknown as { _articleTitle: string };
+    const heading = (node.textContent || '').trim();
+    if (!OTHER_SCRIPT.test(heading)) {
+      return (Readability.prototype as unknown as { _headerDuplicatesTitle(this: unknown, node: Element): boolean })._headerDuplicatesTitle.call(this, node);
+    }
+    if (!/^h[12]$/i.test(node.tagName)) return false;
+    const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+    const title = words(reader._articleTitle || '');
+    const own = words(heading);
+    const known = new Set(title);
+    const length = own.join(' ').length;
+    return length * 2 >= title.join(' ').length && own.filter((word) => !known.has(word)).join(' ').length < length * 0.25;
+  }
+}
+
 export function aroundTheList(doc: Document, list: OnlyList): { content: string; length: number; textContent: string } | null {
   const source = Array.from(doc.querySelectorAll('ul, ol')).find((candidate) => {
     const items = Array.from(candidate.children).filter((child) => child.tagName === 'LI');
@@ -448,7 +475,7 @@ export function aroundTheList(doc: Document, list: OnlyList): { content: string;
   const marker = doc.createElement('p');
   marker.textContent = token;
   source.replaceWith(marker);
-  const again = new Readability(doc, { charThreshold: 500 }).parse();
+  const again = new ArticleReader(doc, { charThreshold: 500 }).parse();
   const placed = new RegExp(`<p[^>]*>\\s*${token}\\s*</p>`);
   if (!again?.content || !placed.test(again.content)) return null;
   return {
@@ -2076,6 +2103,19 @@ function notesOf(doc: Document, base: string): Note[] {
     notes.push({ id, el: el.cloneNode(true) as Element, label, titled });
   }
   return notes;
+}
+
+/**
+ * Un appel de note en exposant garde sa place : Readability l'écarte quand son
+ * id porte un de ses mots (`cite_ref-socialmobility_564-0`, « social »), et le
+ * paragraphe de Wikipédia, que la garde ne reconnaissait plus, s'affichait deux
+ * fois. Une classe qu'il épargne, et qu'il retire ensuite (campagne 1.12.0-r3).
+ */
+function keepNoteCalls(root: Element): void {
+  for (const sup of Array.from(root.querySelectorAll('sup')) as Element[]) {
+    if (!NOTE_CALL.test((sup.textContent || '').trim()) || !sup.querySelector('a[href*="#"]')) continue;
+    sup.setAttribute('class', `${sup.getAttribute('class') || ''} content`.trim());
+  }
 }
 
 /** L'article, avec à sa fin les notes qu'il appelle et ne porte pas. */
@@ -4012,6 +4052,7 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     stripBoilerplate(parsed.documentElement);
     // Puis le corps réparti en blocs cousins est réuni (troisième round).
     joinSplitBody(parsed.documentElement);
+    keepNoteCalls(parsed.documentElement);
     return parsed;
   };
 
@@ -4029,7 +4070,7 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     // (`READABILITY_CHAR_THRESHOLD`, `server/extract.ts`, qui dit pourquoi) :
     // à 50, une courte section restée après la première passe passait pour
     // l'article entier (L-04).
-    result = new Readability(doc, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
+    result = new ArticleReader(doc, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
   } finally {
     releaseDocument(doc);
   }
@@ -4056,7 +4097,7 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     const retry = clean(load());
     try {
       if (keepOnlyMainContainer(retry)) {
-        const again = new Readability(retry, MAIN_CONTAINER_OPTIONS).parse();
+        const again = new ArticleReader(retry, MAIN_CONTAINER_OPTIONS).parse();
         if (again?.content && recoveredMore(again.textContent || '', result.textContent || '')) {
           result = { ...result, content: again.content, length: again.length, textContent: again.textContent };
         }

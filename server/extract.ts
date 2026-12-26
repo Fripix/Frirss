@@ -692,6 +692,7 @@ function extractWith(url: string, html: string): Pass | null {
       stripBoilerplate(doc.documentElement as unknown as Element);
       // Après le nettoyage : un bloc retiré ne compte plus dans un groupe.
       joinSplitBody(doc.documentElement as unknown as Element);
+      keepNoteCalls(doc.documentElement as unknown as Element);
     }
     return doc;
   };
@@ -703,7 +704,7 @@ function extractWith(url: string, html: string): Pass | null {
   // Mesurés AVANT Readability, qui modifie le document qu'il lit.
   const mainLength = mainContainerTextLength(document);
   const frame = frameOf(document, url);
-  const parsed = new Readability(document as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
+  const parsed = new ArticleReader(document as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
   if (!parsed?.content) return null;
 
   let content = parsed.content;
@@ -720,7 +721,7 @@ function extractWith(url: string, html: string): Pass | null {
   if (mainLength != null && keptTooLittle(textContent, mainLength)) {
     const retry = clean(load()!);
     if (keepOnlyMainContainer(retry)) {
-      const again = new Readability(retry as never, MAIN_CONTAINER_OPTIONS).parse();
+      const again = new ArticleReader(retry as never, MAIN_CONTAINER_OPTIONS).parse();
       if (again?.content && recoveredMore(again.textContent || '', textContent)) {
         content = again.content;
         length = again.length || 0;
@@ -1358,6 +1359,19 @@ function notesOf(doc: ParsedDocument, base: string): Note[] {
     notes.push({ id, el: el.cloneNode(true) as Element, label, titled });
   }
   return notes;
+}
+
+/**
+ * Un appel de note en exposant garde sa place : Readability l'écarte quand son
+ * id porte un de ses mots (`cite_ref-socialmobility_564-0`, « social »), et le
+ * paragraphe de Wikipédia, que la garde ne reconnaissait plus, s'affichait deux
+ * fois. Une classe qu'il épargne, et qu'il retire ensuite (campagne 1.12.0-r3).
+ */
+function keepNoteCalls(root: Element): void {
+  for (const sup of Array.from(root.querySelectorAll('sup')) as Element[]) {
+    if (!NOTE_CALL.test((sup.textContent || '').trim()) || !sup.querySelector('a[href*="#"]')) continue;
+    sup.setAttribute('class', `${sup.getAttribute('class') || ''} content`.trim());
+  }
 }
 
 /** L'article, avec à sa fin les notes qu'il appelle et ne porte pas. */
@@ -3194,6 +3208,33 @@ function onlyAList(content: string): OnlyList | null {
   return { html: best.outerHTML, text: best.textContent || '', first: squeezed(items[0].textContent), items: items.length };
 }
 
+/** Une lettre hors de l'alphabet latin. */
+const OTHER_SCRIPT = /[^\P{L}\p{Script=Latin}]/u;
+
+/**
+ * Readability retire l'intertitre qui répète le titre, mais découpe les mots
+ * avec `/\W+/` : hors de l'alphabet latin il n'en trouve aucun, et l'article
+ * s'ouvrait sur son titre. Même règle, mêmes 75 %, avec les vraies lettres,
+ * pour ces intertitres seulement ; et il doit faire la moitié du titre au
+ * moins : quelques-uns de ses mots titrent une partie (campagne 1.12.0-r3).
+ */
+class ArticleReader extends Readability {
+  _headerDuplicatesTitle(node: Element): boolean {
+    const reader = this as unknown as { _articleTitle: string };
+    const heading = (node.textContent || '').trim();
+    if (!OTHER_SCRIPT.test(heading)) {
+      return (Readability.prototype as unknown as { _headerDuplicatesTitle(this: unknown, node: Element): boolean })._headerDuplicatesTitle.call(this, node);
+    }
+    if (!/^h[12]$/i.test(node.tagName)) return false;
+    const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+    const title = words(reader._articleTitle || '');
+    const own = words(heading);
+    const known = new Set(title);
+    const length = own.join(' ').length;
+    return length * 2 >= title.join(' ').length && own.filter((word) => !known.has(word)).join(' ').length < length * 0.25;
+  }
+}
+
 /** Relit `doc` sans la liste, puis l'y remet : le nouveau résultat, ou `null`. */
 export function aroundTheList(doc: ParsedDocument, list: OnlyList): { content: string; length: number; textContent: string } | null {
   const source = (Array.from(doc.querySelectorAll('ul, ol')) as unknown as Element[]).find((candidate) => {
@@ -3205,7 +3246,7 @@ export function aroundTheList(doc: ParsedDocument, list: OnlyList): { content: s
   const marker = doc.createElement('p');
   marker.textContent = token;
   source.replaceWith(marker as unknown as Element);
-  const again = new Readability(doc as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
+  const again = new ArticleReader(doc as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
   const placed = new RegExp(`<p[^>]*>\\s*${token}\\s*</p>`);
   if (!again?.content || !placed.test(again.content)) return null;
   // Une fonction, pas une chaîne : `$'`, `$&`… d'une liste ne sont pas des motifs (RX-05).

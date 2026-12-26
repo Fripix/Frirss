@@ -669,4 +669,89 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(headings(guard(`${intro}${phone('A')}${phone('B')}`, whole))).toEqual(['Présentation', 'Téléphone A', 'Prix', 'Téléphone B', 'Prix']);
     });
   });
+
+  // ── Le titre répété en tête, hors de l'alphabet latin ────────────────
+  // Readability retire l'intertitre qui répète le titre, mais découpe les mots
+  // avec `/\W+/` : en arabe, en russe ou en japonais, il n'en trouvait aucun,
+  // et l'article s'ouvrait sur son titre, déjà affiché par le lecteur.
+  describe(`${prefix}le titre répété en tête de l’article sort aussi hors de l’alphabet latin`, () => {
+    const page = (title: string, heading: string, inner = '', suffix = ' - Site') =>
+      doc(`<div class="post">${heading}${paragraphs(1, 3)}${inner}${paragraphs(4, 3)}</div>`, `<title>${title}${suffix}</title>`);
+    const titles: Array<[string, string]> = [
+      ['arabe', 'ميتا تطلق وكيل الذكاء الاصطناعي الجديد في السعودية والإمارات'],
+      ['russe', 'Новый телефон получил большую батарею и яркий экран'],
+      ['grec', 'Το νέο τηλέφωνο έχει μεγάλη μπαταρία και φωτεινή οθόνη'],
+      ['hébreu', 'הטלפון החדש מגיע עם סוללה גדולה ומסך בהיר במיוחד'],
+      ['japonais', '新しいスマートフォンは大きな電池と明るい画面を備えています'],
+      ['persan, avec un nom latin', 'گوشی جدید iPhone 17 با باتری بزرگ و نمایشگر روشن معرفی شد'],
+    ];
+
+    for (const [name, title] of titles) {
+      it(`${name} : un \`<h1>\` ou un \`<h2>\` au texte du titre ne s’affiche pas dans l’article`, () => {
+        for (const tag of ['h1', 'h2']) {
+          const html = extract(page(title, `<${tag}>${title}</${tag}>`));
+          expect(headings(html), tag).toEqual([]);
+          expect(textOf(html)).toContain(sentence(1, 'Paragraphe'));
+        }
+      });
+    }
+
+    // Formes qui pourraient casser : un intertitre proche du titre, ou fait de quelques-uns de ses mots.
+    it('un intertitre fait de quelques mots du titre, ou qui dit autre chose, reste', () => {
+      const title = 'مقارنة بين هاتف سامسونج الجديد وهاتف أبل الجديد في السعر والكاميرا';
+      const html = extract(page(title, `<h1>${title}</h1>`, `<h2>هاتف سامسونج الجديد</h2>${paragraphs(20, 1)}<h2>كيف تختار الهاتف المناسب لك؟</h2>`));
+      expect(headings(html)).toEqual(['هاتف سامسونج الجديد', 'كيف تختار الهاتف المناسب لك؟']);
+      const russian = 'Новый телефон получил большую батарею и яркий экран';
+      expect(headings(extract(page(russian, '', '<h2>Большую батарею хвалят</h2>')))).toEqual(['Большую батарею хвалят']);
+      expect(headings(extract(page('新しいスマートフォンは大きな電池を備えています', '', '<h2>大きな電池</h2>')))).toEqual(['大きな電池']);
+    });
+
+    it('un intertitre dont seuls les mots latins sont dans le titre reste (« iPhone 17 »)', () => {
+      const title = 'گوشی جدید iPhone 17 با باتری بزرگ و نمایشگر روشن معرفی شد';
+      expect(headings(extract(page(title, '', '<h2>کدام iPhone 17 را بخریم؟</h2>')))).toEqual(['کدام iPhone 17 را بخریم؟']);
+    });
+
+    it('en français et en anglais, la règle de Readability ne change pas', () => {
+      const title = 'Le nouveau téléphone reçoit une grande batterie et un écran lumineux';
+      expect(headings(extract(page(title, `<h1>${title}</h1>`)))).toEqual([]);
+      expect(headings(extract(page(title, '', '<h2>Une batterie qui tient deux jours</h2>')))).toEqual(['Une batterie qui tient deux jours']);
+      expect(headings(extract(page(title, '', '<h2>iPhone 17</h2>')))).toEqual(['iPhone 17']);
+    });
+  });
+
+  // ── Un appel de note dont l'id porte un mot que Readability écarte ───
+  // Wikipédia, « United States » : `<sup id="cite_ref-socialmobility_564-0">`.
+  // Readability l'ôte (« social »), la garde ne reconnaissait plus le
+  // paragraphe, fait d'une seule longue phrase, et le remettait en double.
+  describe(`${prefix}un appel de note dont l’id dit « social » reste, et son paragraphe ne se double pas (Wikipédia)`, () => {
+    const ref = (name: string, n: number) => `<sup id="cite_ref-${name}_${n}-0" class="reference"><a href="#cite_note-${name}-${n}">[${n}]</a></sup>`;
+    const notes = (...names: Array<[string, number]>) => `<ol class="references">${names.map(([name, n]) => `<li id="cite_note-${name}-${n}">${sentence(n, 'Source')}</li>`).join('')}</ol>`;
+    const long = 'Le pays compte parmi les plus riches de la planète par habitant';
+    const rest = 'et ses habitants changent moins souvent de niveau de vie que ceux des autres pays développés';
+
+    for (const word of ['socialmobility', 'comment', 'sidebar', 'related', 'footer', 'sponsor']) {
+      it(`« ${word} » dans l’id : l’appel reste, le paragraphe s’affiche une fois`, () => {
+        const html = extract(post(`${paragraphs(1, 3)}<p>${long}.${ref(word, 564)} ${rest}.${ref('ocde', 565)}</p>${paragraphs(4, 3)}${notes([word, 564], ['ocde', 565])}`));
+        const text = textOf(html);
+        expect(occurrences(text, long)).toBe(1);
+        expect(text).toContain('[564]');
+        expect(all(html, 'a').find((a) => norm(a.textContent) === '[564]')?.getAttribute('href')?.endsWith(`#cite_note-${word}-564`)).toBe(true);
+        expect(all(html, 'sup').every((sup) => !sup.getAttribute('class'))).toBe(true);
+      });
+    }
+
+    // Formes qui pourraient casser : un exposant qui n'est pas un appel de note.
+    it('un exposant sans appel de note, un bouton de partage en exposant, ne sont pas retenus par cette règle', () => {
+      const html = extract(post(`${paragraphs(1, 3)}<p>${sentence(20, 'Exposant')} <sup id="social-share"><a href="https://social.example/share">Partager</a></sup> 10<sup>3</sup> mètres.</p>${paragraphs(4, 3)}`));
+      expect(textOf(html)).not.toContain('Partager');
+      expect(textOf(html)).toContain('103 mètres');
+    });
+
+    it('un appel de note masqué, ou dans un bloc de commentaires, ne revient pas', () => {
+      const html = extract(post(`${paragraphs(1, 6)}<div class="comments"><p>${sentence(30, 'Lecteur')}${ref('social', 7)}</p></div>`));
+      expect(textOf(html)).not.toContain('Lecteur');
+      const hidden = extract(post(`${paragraphs(1, 3)}<p>${sentence(20, 'Phrase')}<sup id="cite_ref-social_8-0" style="display:none"><a href="#cite_note-8">[8]</a></sup></p>${paragraphs(4, 3)}`));
+      expect(textOf(hidden)).not.toContain('[8]');
+    });
+  });
 }
