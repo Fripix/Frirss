@@ -375,6 +375,140 @@ describe('deux onglets, deux comptes', () => {
   });
 });
 
+describe('un compte garde ses propres réglages, même après un autre', () => {
+  // Bob a un envoi en échec ; l'onglet d'Alice, resté ouvert, écrit dans le
+  // stockage commun ; Bob recharge.
+  const bobUnsent = async (server: Server, disturb: (alice: Awaited<ReturnType<typeof openPage>>) => void | Promise<void>) => {
+    const alice = await openPage(server);
+    await alice.signIn(ALICE);
+    const bob = await openPage(server);
+    await bob.signIn(BOB);
+    bob.save.mockRejectedValue(new Error('Network Error'));
+    bob.ui.getState().setAppTitle('Titre de Bob');
+    bob.ui.getState().addSavedCategory('starred', 'Vélo');
+    await vi.advanceTimersByTimeAsync(1000);
+    await disturb(alice);
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.clearAllTimers();
+    return openPageAndRead(server);
+  };
+  it.each<[string, (a: Awaited<ReturnType<typeof openPage>>) => void]>([
+    ['la session d’Alice expire', (a) => { a.auth.getState().logoutBackend('session_ended'); a.sync.stopSync(); }],
+    ['Alice change un réglage', (a) => a.ui.getState().setLabelOrder([label('Avocat')])],
+    ['Alice change les siens au même endroit', (a) => a.ui.getState().addSavedCategory('starred', 'Alice secret')],
+  ])('deux onglets, %s : la modification de Bob pas encore envoyée repart', async (_name, disturb) => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { viewMode: 'magazine' } };
+    const again = await bobUnsent(server, disturb);
+    expect(again.shown()).toMatchObject({ appTitle: 'Titre de Bob', savedCategoryNames: { starred: ['Vélo'] }, viewMode: 'magazine' });
+    expect(server[BOB]).toEqual({ viewMode: 'magazine', appTitle: 'Titre de Bob', savedCategoryNames: { starred: ['Vélo'] } });
+  });
+
+  it('deux onglets, modification faite hors ligne après un redémarrage : elle repart aussi', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS), [BOB]: { viewMode: 'magazine' } };
+    const alice = await openPage(server);
+    await alice.signIn(ALICE);
+    await (await openPage(server)).signIn(BOB);
+    vi.clearAllTimers();
+    const offline = await openPage(server);
+    offline.get.mockRejectedValue(new Error('Network Error'));
+    await offline.sync.hydratePrefs();
+    offline.ui.getState().addSavedCategory('starred', 'Vélo');
+    alice.auth.getState().logoutBackend('session_ended');
+    alice.sync.stopSync();
+    vi.clearAllTimers();
+    const again = await openPageAndRead(server);
+    expect(again.shown().savedCategoryNames).toEqual({ starred: ['Vélo'] });
+    expect(JSON.stringify(server[BOB])).not.toMatch(PRIVATE);
+  });
+
+  it('réglage choisi puis déconnexion avant l’envoi : retrouvé après le passage de Bob, qui ne le voit pas', async () => {
+    const prefs = structuredClone(ALICE_PREFS);
+    delete prefs.articleSort;
+    delete prefs.savedCategoryNames;
+    const server: Server = { [ALICE]: prefs, [BOB]: { viewMode: 'magazine' } };
+    const page = await openPage(server);
+    await page.signIn(ALICE);
+    page.ui.getState().setArticleSort('published');
+    page.ui.getState().addSavedCategory('starred', 'Pension');
+    page.signOut();
+    await page.signIn(BOB);
+    expect(page.shown()).toMatchObject({ articleSort: 'received', savedCategoryNames: {} });
+    expect(server[BOB]).toEqual({ viewMode: 'magazine' });
+    page.signOut();
+    await page.signIn(ALICE);
+    expect(page.shown()).toMatchObject({ articleSort: 'published', savedCategoryNames: { starred: ['Pension'] } });
+  });
+
+  it('logo refusé par le serveur : retrouvé après le passage de Bob', async () => {
+    const prefs = structuredClone(ALICE_PREFS);
+    delete prefs.appLogo;
+    const server: Server = { [ALICE]: prefs };
+    const page = await openPage(server);
+    await page.signIn(ALICE);
+    page.save.mockRejectedValueOnce({ response: { status: 400, data: { key: 'appLogo' } } });
+    page.ui.getState().setAppLogo('data:image/png;base64,QUxJQ0U=');
+    await vi.advanceTimersByTimeAsync(1000);
+    page.signOut();
+    await page.signIn(BOB);
+    expect(page.shown().appLogo).toBeNull();
+    page.signOut();
+    await page.signIn(ALICE);
+    expect(page.shown().appLogo).toBe('data:image/png;base64,QUxJQ0U=');
+  });
+
+  it('valeur changée entre-temps sur un autre appareil : le serveur l’emporte sur l’ancienne modification d’Alice', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+    const page = await openPage(server);
+    await page.signIn(ALICE);
+    page.ui.getState().setAppTitle('Ancien envoi'); // pas encore parti
+    await page.signIn(BOB); // retour SSO
+    page.signOut();
+    server[ALICE].appTitle = 'Depuis le téléphone';
+    await page.signIn(ALICE);
+    expect(page.shown().appTitle).toBe('Depuis le téléphone');
+    expect(server[ALICE].appTitle).toBe('Depuis le téléphone');
+  });
+
+  it('compte dont le serveur a tout : aucun nom ne reste dans le navigateur une fois Bob arrivé', async () => {
+    const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+    const page = await aliceWasHere(server);
+    await page.signIn(BOB);
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(PRIVATE);
+  });
+
+  it('après une restauration, ce qui était gardé à son numéro est oublié', async () => {
+    const prefs = structuredClone(ALICE_PREFS);
+    delete prefs.savedCategoryNames;
+    const server: Server = { [ALICE]: prefs };
+    localStorage.setItem('frirss_savedCategoryNames', '{"starred":["Pension"]}');
+    const page = await openPage(server);
+    await page.signIn(ALICE);
+    expect(page.shown().savedCategoryNames).toEqual({ starred: ['Pension'] });
+    page.sync.forgetPrefsAccount();
+    page.signOut();
+    server[ALICE] = { viewMode: 'magazine' };
+    await page.signIn(ALICE);
+    expect(JSON.stringify(page.shown())).not.toMatch(PRIVATE);
+  });
+});
+
+it('thème livré retouché par Alice : ses couleurs ne partent pas chez Bob, qui change une taille pendant l’attente', async () => {
+  const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
+  const page = await openPage(server);
+  await page.signIn(ALICE);
+  page.theme.getState().loadSavedTheme('FriRSS Night');
+  page.theme.getState().setColor('accent', '#abcdef');
+  await vi.advanceTimersByTimeAsync(1000);
+  page.signOut();
+  page.get.mockRejectedValueOnce(new Error('Network Error'));
+  page.auth.getState().setBackendAuth(jwtFor(BOB), null);
+  await page.sync.hydratePrefs();
+  page.theme.getState().setFontSize('list-title', '20');
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(JSON.stringify(server[BOB])).not.toContain('#abcdef');
+  expect(JSON.stringify(page.shown())).not.toContain('#abcdef');
+});
+
 it('après une restauration, le même numéro peut être quelqu’un d’autre : il ne reçoit rien', async () => {
   const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
   const page = await openPage(server);

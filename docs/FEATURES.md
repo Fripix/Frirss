@@ -5408,13 +5408,6 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     au bouton « ⋯ »**, y compris après un déplacement (un nœud déplacé dans le
     DOM perd le focus : un `useLayoutEffect` sur la liste le lui rend). Le
     menu d'un fournisseur supprimé ne reste pas ouvert.
-  - **Après une suppression, le focus** va au « ⋯ » de la ligne qui prend la
-    place, de la précédente si c'était la dernière, au bouton « Ajouter »
-    s'il n'en reste aucune (à « Fermer » si l'éditeur est ouvert), seulement
-    s'il est perdu (`src/lib/focusWhenLost.ts`) : il tombait sur la page et
-    Tab repartait du choix du thème. **« Champs obligatoires »** disparaît dès
-    la saisie ; un échec d'enregistrement reste affiché, lui, jusqu'à la
-    prochaine action. `ai/AdminProviders.focus.test.tsx`.
     ⚠️ **Le menu, la feuille et la confirmation vivent sous `<body>` mais les
     événements React remontent à travers les portails** : la fermeture de
     Préférences au clic dehors ne se déclenche donc que si la cible est le
@@ -5422,6 +5415,13 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     hors du panneau » — sans quoi un clic dans le menu fermait tout le panneau
     (Supprimer n'atteignait jamais sa confirmation). Test :
     `Preferences.portal.test.tsx`.
+  - **Après une suppression, le focus** va au « ⋯ » de la ligne qui prend la
+    place, de la précédente si c'était la dernière, au bouton « Ajouter »
+    s'il n'en reste aucune (à « Fermer » si l'éditeur est ouvert), seulement
+    s'il est perdu (`src/lib/focusWhenLost.ts`) : il tombait sur la page et
+    Tab repartait du choix du thème. **« Champs obligatoires »** disparaît dès
+    la saisie ; un échec d'enregistrement reste affiché, lui, jusqu'à la
+    prochaine action. `ai/AdminProviders.focus.test.tsx`.
   - **Plus de liste déroulante « Fournisseur par défaut »** (ni d'option
     « Aucun ») : le badge montre le défaut, le menu le change. Supprimer le
     fournisseur par défaut retire le badge ; on ne revient plus à « aucun
@@ -11824,26 +11824,37 @@ les clés modifiées sur l'appareil.
   endroit pour les défauts), puis applique le serveur avec ses défauts de
   compte ancien.
   - **Le même compte qui revient** (déconnexion, session expirée, jeton
-    renouvelé) garde tout. Les réglages de l'appareil (langue, largeurs,
-    disposition, hors ligne) ne bougent jamais.
+    renouvelé) garde ses réglages, même si un autre est passé entre-temps :
+    ceux que le serveur n'a pas (jamais reçus, ou refusés, comme un logo trop
+    lourd) sont gardés à son numéro (`frirss_prefsKept_<n>`), et appliqués
+    avant ceux du serveur, qui l'emportent. Rien n'est gardé pour un compte
+    dont le serveur a tout. Seule perte, d'avant la 1.12.0 : un réglage que
+    le serveur a déjà, changé dans la seconde qui précède la déconnexion ou
+    hors ligne, reprend la valeur du serveur. Les réglages de l'appareil
+    (langue, largeurs, disposition, hors ligne) ne bougent jamais.
   - **Seulement après une lecture réussie** : tant que le serveur ne répond
     pas, les réglages du compte précédent restent à l'écran, rien n'est
     enregistré. Ce que le nouveau change pendant cette attente tient s'il
-    s'agit d'une valeur simple ou d'un thème livré ; une collection
-    (catégories, réglages par flux…) mêlerait ses entrées à celles de
-    l'autre : elle est abandonnée (`ownChoices`).
+    s'agit d'une valeur simple ou d'un thème livré aux couleurs intactes. Une
+    collection (catégories, réglages par flux…) ou un thème retouché mêlerait
+    ses entrées à celles de l'autre : le changement est abandonné, sans
+    message (`ownChoices`).
   - **Premier passage à cette version** : aucun numéro gardé, donc l'ancien
     amorçage, une dernière fois.
   - **Deux onglets sur deux comptes** : l'arrivée de l'un ne change rien à
     l'écran de l'autre. Si l'onglet resté sur l'ancien compte écrit encore un
-    réglage dans le stockage commun, le numéro passe à 0 (« à personne »,
-    `noteLocalWrite`) et le chargement suivant repart de l'usine et du serveur ;
-    une modification pas encore envoyée est alors perdue.
+    réglage dans le stockage commun (une session qui y expire suffit : elle
+    remet les choix d'IA à zéro), le numéro passe à 0 (« à personne »,
+    `noteLocalWrite`) et le chargement suivant repart de l'usine et du serveur.
+    Une modification pas encore envoyée n'est pas perdue : elle est reprise de
+    la copie gardée au numéro du compte, puis envoyée.
   - **Après une restauration**, le même numéro peut être quelqu'un d'autre : il
-    passe à 0 dans le navigateur qui restaure (`forgetPrefsAccount`,
-    `RestoreFlow.tsx`). Les autres navigateurs ne le savent pas.
+    passe à 0 dans le navigateur qui restaure, et ce qui était gardé à un numéro
+    y est effacé (`forgetPrefsAccount`, `RestoreFlow.tsx`). Les autres navigateurs ne le savent pas.
   - **Limite** : les réglages du compte parti restent lisibles dans le
-    stockage du navigateur jusqu'à l'arrivée d'un autre compte. Ses recherches
+    stockage du navigateur jusqu'à l'arrivée d'un autre compte, et au-delà pour
+    ceux que le serveur n'a pas (gardés à son numéro, jamais affichés ni
+    enregistrés ailleurs). Ses recherches
     récentes et sa dernière vue y restent aussi, rangées par serveur, donc
     jamais proposées à un autre compte.
   Tests : `src/lib/prefsSync.newAccount.test.ts`, dont le témoin (les mêmes
