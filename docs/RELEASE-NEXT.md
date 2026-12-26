@@ -376,3 +376,28 @@ la release publiée.
 - **Textes** : trois messages citaient des onglets de Préférences qui
   n'existent plus (dix langues) ; un nom de section est corrigé en chinois et
   deux phrases en allemand.
+
+- **Tablette à l'horizontale** : le bas de la barre latérale et la dernière
+  ligne d'un article étaient coupés par la barre du navigateur. Tout est
+  visible.
+
+- **Retour Android après un rechargement** : quand Android recharge
+  l'application, un Retour ferme l'article ouvert au lieu de quitter, et les
+  rechargements n'ajoutent plus de Retour sans effet. Un Retour pressé pendant
+  qu'un article venu d'un lien se charge est respecté.
+
+- **Tourner l'appareil** garde la place dans l'article au lieu de revenir au
+  début.
+
+- **Un onglet resté ouvert pendant une mise à jour** : ouvrir les Préférences y
+  affichait un écran d'erreur. La page se recharge maintenant une fois, seule,
+  et rouvre l'article ; un texte en cours de saisie n'est jamais perdu, un
+  message propose alors de recharger.
+
+- **Tiroir du téléphone** : toucher la vue déjà affichée le ferme, et une bande
+  grise ne reste plus au bord de la liste.
+
+- **Au retour sur l'onglet**, la ligne que vous lisiez ne glisse plus quand des
+  articles arrivent au-dessus. Après un changement de serveur, un rechargement
+  rouvre bien la vue affichée. La mention « Échap : Retour à la grille » suit
+  la disposition du flux.

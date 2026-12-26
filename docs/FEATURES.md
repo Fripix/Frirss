@@ -976,6 +976,8 @@ autre application. Issue #45.
   réécrit), et il est relu une fois reconnecté. La nouvelle session attend de
   nouveau sa vue de départ et ses préférences ; la fin de la lecture refusée
   des préférences de l'ancienne session ne compte pas.
+  Sur Android, Retour pressé sur l'écran de connexion renonce à l'article : la
+  reconnexion montre la liste (sauf article venu d'un lien extérieur, rouvert).
 - **Connexion OIDC** : la reconnexion quitte la page ; le lien est gardé dans
   `sessionStorage` (`frirss_pendingArticleLink`, une seule lecture, effacé aussitôt)
   puis suivi au retour. Rien n'est gardé si le lien est absent ou invalide.
