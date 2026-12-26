@@ -12,6 +12,7 @@ import {
   getAiProviders, createAiProvider, updateAiProvider, deleteAiProvider, reorderAiProviders, testAiProvider, updateAiSettings, listAiModels,
   type AiProviderAdmin, type AiAdminSettings, type AiProviderInput,
 } from '../../../api/backend';
+import { byData, focusFirstIfLost } from '../../../lib/focusWhenLost';
 import { BlockTitle } from './shared';
 import { inputClass, inputStyle, quietBtn } from './styles';
 
@@ -79,6 +80,22 @@ export default function AdminProviders({ active }: { active: boolean }) {
     refocusAnchor.current = false;
     menuAnchor.current?.focus();
   }, [providers]);
+
+  // La ligne supprimée emporte son bouton « ⋯ » : le focus tombait sur <body>.
+  // Il va au menu de la ligne qui prend sa place, de la précédente si c'était
+  // la dernière, au bouton d'ajout s'il n'en reste aucune (à « Fermer » si
+  // l'éditeur est ouvert) : jamais à un champ, qui ouvrirait le clavier.
+  const rootRef = useRef<HTMLElement>(null);
+  const [focusAfter, setFocusAfter] = useState<{ index: number } | null>(null);
+  useEffect(() => {
+    if (!focusAfter) return;
+    const menus = rootRef.current?.querySelectorAll<HTMLElement>('[data-ai-more]') ?? [];
+    focusFirstIfLost([
+      menus[Math.min(focusAfter.index, menus.length - 1)],
+      byData(rootRef.current, 'data-ai-editor', 'add'),
+      byData(rootRef.current, 'data-ai-editor', 'close'),
+    ]);
+  }, [focusAfter]);
 
   // Dépend de `active` seul : `t` change d'identité au changement de langue, et
   // recharger alors écraserait une saisie en cours avec l'état du serveur.
@@ -174,6 +191,7 @@ export default function AdminProviders({ active }: { active: boolean }) {
     } finally {
       setToDelete(null);
     }
+    setFocusAfter({ index: providers.findIndex((x) => x.id === p.id) });
     setProviders((l) => l.filter((x) => x.id !== p.id));
     if (settings.defaultProvider === p.id) setSettings((s) => ({ ...s, defaultProvider: null }));
     if (editing?.id === p.id) setEditing(null);
@@ -229,6 +247,9 @@ export default function AdminProviders({ active }: { active: boolean }) {
     if ('type' in patch || 'baseUrl' in patch || 'adminKey' in patch) dropModels();
     // « Enregistré » ne vaut que pour ce qui l'a été.
     setSaved(false);
+    // « Champs obligatoires » non plus ne vaut pas pour la suite de la saisie.
+    // Un échec d'enregistrement ou d'une autre ligne, lui, reste affiché.
+    setError((e) => (e === t('ai.admin.missingFields') ? '' : e));
     setEditing((ed) => ed && ({ ...ed, draft: { ...ed.draft, ...patch } }));
   };
 
@@ -328,7 +349,7 @@ export default function AdminProviders({ active }: { active: boolean }) {
   };
 
   return (
-    <section className="space-y-5">
+    <section ref={rootRef} className="space-y-5">
       {/* L'interrupteur général vit sur la ligne du titre : il gouverne tout
           le bloc. */}
       <BlockTitle
@@ -429,14 +450,14 @@ export default function AdminProviders({ active }: { active: boolean }) {
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button type="button" onClick={saveProvider} disabled={saving} className="prefs-tap-btn disabled:opacity-60 disabled:cursor-default px-4 py-1.5 min-h-[32px] text-[13px] font-semibold rounded-md cursor-pointer" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>{t('ai.admin.save')}</button>
-              <button type="button" onClick={() => { editSeq.current++; dropModels(); setEditing(null); }} className={`${quietBtn} min-h-[32px] hover-tint`} style={{ color: 'var(--list-title)' }}>{t('ai.admin.close')}</button>
+              <button type="button" data-ai-editor="close" onClick={() => { editSeq.current++; dropModels(); setEditing(null); }} className={`${quietBtn} min-h-[32px] hover-tint`} style={{ color: 'var(--list-title)' }}>{t('ai.admin.close')}</button>
               {/* Région montée en permanence, vide au repos : née avec son
                   texte, elle n'était souvent pas annoncée (liveRegions.test). */}
               <span role="status" className={saved ? 'text-[13px] success-note' : 'sr-only'}>{saved ? t('ai.admin.saved') : ''}</span>
             </div>
           </div>
         ) : (
-          <button type="button" onClick={() => startEdit(null)} className="prefs-tap-btn inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 min-h-[32px] text-[13px] font-semibold rounded-md cursor-pointer hover-tint" style={{ border: '1px solid var(--panel-border)', color: 'var(--list-title)' }}>
+          <button type="button" data-ai-editor="add" onClick={() => startEdit(null)} className="prefs-tap-btn inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 min-h-[32px] text-[13px] font-semibold rounded-md cursor-pointer hover-tint" style={{ border: '1px solid var(--panel-border)', color: 'var(--list-title)' }}>
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
             {t('ai.admin.add')}
           </button>
@@ -554,7 +575,7 @@ function ProviderRow({ provider: p, first, isDefault, test: res, menuOpen, touch
           <button type="button" aria-label={`${t('ai.admin.test')} — ${p.name}`} onClick={onTest} disabled={res?.state === 'busy'} className={rowBtn}>{t('ai.admin.test')}</button>
           <button type="button" aria-label={`${t('ai.admin.edit')} — ${p.name}`} onClick={onEdit} className={rowBtn}>{t('ai.admin.edit')}</button>
           <button
-            type="button" onClick={(e) => onMore(e.currentTarget)}
+            type="button" data-ai-more="" onClick={(e) => onMore(e.currentTarget)}
             aria-label={`${t('ai.admin.more')} — ${p.name}`} aria-haspopup={touch ? 'dialog' : 'menu'} aria-expanded={menuOpen}
             className="prefs-tap-btn inline-flex items-center justify-center w-8 h-8 rounded-md cursor-pointer hover-tint"
             style={menuOpen ? { background: 'var(--panel-header-bg)' } : undefined}

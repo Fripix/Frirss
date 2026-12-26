@@ -5408,6 +5408,13 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     DOM perd le focus : un `useLayoutEffect` sur la liste le lui rend). Le
     menu d'un fournisseur supprimé ne reste pas ouvert.
     ⚠️ **Le menu, la feuille et la confirmation vivent sous `<body>` mais les
+  - **Après une suppression, le focus** va au « ⋯ » de la ligne qui prend la
+    place, de la précédente si c'était la dernière, au bouton « Ajouter »
+    s'il n'en reste aucune (à « Fermer » si l'éditeur est ouvert), seulement
+    s'il est perdu (`src/lib/focusWhenLost.ts`) : il tombait sur la page et
+    Tab repartait du choix du thème. **« Champs obligatoires »** disparaît dès
+    la saisie ; un échec d'enregistrement reste affiché, lui, jusqu'à la
+    prochaine action. `ai/AdminProviders.focus.test.tsx`.
     événements React remontent à travers les portails** : la fermeture de
     Préférences au clic dehors ne se déclenche donc que si la cible est le
     **fond lui-même** (`e.target === e.currentTarget`), jamais sur « toute cible
