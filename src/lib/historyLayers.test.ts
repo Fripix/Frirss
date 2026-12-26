@@ -454,3 +454,61 @@ describe('HistoryLayers — surfaces flottantes (M-08)', () => {
     expect(t.closed).toEqual(['sheet']);
   });
 });
+
+/*
+ * Page reconstruite avec des couches ouvertes (Android : passage en sombre,
+ * « Actualiser », mise à jour). Les entrées trouvées sont reprises ; en
+ * pousser une nouvelle au démarrage, sans geste, faisait quitter l'app au
+ * premier retour (Chrome saute une telle entrée).
+ */
+describe('HistoryLayers — entrées trouvées au démarrage', () => {
+  function restarted(stored: number) {
+    const log: string[] = [];
+    const queue: (() => void)[] = [];
+    const h = new HistoryLayers({ push: (d) => log.push(`push:${d}`), go: (d) => log.push(`go:${d}`), close: (l) => { log.push(`ferme:${l}`); }, schedule: (fn) => queue.push(fn) }, 0, stored);
+    return { h, log, tick: () => { while (queue.length) queue.shift()!(); } };
+  }
+
+  it('l’article rouvert reprend la sienne : rien n’est écrit', () => {
+    const t = restarted(1);
+    t.h.sync(none); t.tick();
+    t.h.sync({ ...none, article: true }); t.tick();
+    t.h.release(); t.tick();
+    expect(t.log).toEqual([]);
+    expect(t.h.onPop(undefined)).toBe(true);
+    expect(t.log).toEqual(['ferme:article']);
+  });
+
+  it('rien n’est rendu tant que le démarrage n’est pas réglé, puis tout l’est d’un coup', () => {
+    const t = restarted(3);
+    t.h.sync(none); t.tick();
+    expect(t.log).toEqual([]);
+    t.h.sync({ ...none, article: true });
+    t.h.release(); t.tick();
+    expect(t.log).toEqual(['go:-2']);
+    expect(t.h.onPop(1)).toBe(false);
+    expect(t.log).toEqual(['go:-2']);
+  });
+
+  it('plus de couches ouvertes que d’entrées trouvées : la différence seule est poussée', () => {
+    const t = restarted(1);
+    t.h.sync({ ...none, article: true, prefs: true }); t.tick();
+    expect(t.log).toEqual(['push:2']);
+  });
+
+  it('sans entrée trouvée, `release` ne fait rien et une surface fermée est rendue aussitôt', () => {
+    const t = restarted(0);
+    t.h.release(); t.tick();
+    const sheet = t.h.openOverlay(() => {}); t.tick();
+    t.h.closeOverlay(sheet); t.tick();
+    expect(t.log).toEqual(['push:1', 'go:-1']);
+  });
+
+  it('retour avant la fin du démarrage : rien à fermer, et `release` ne recule pas une seconde fois', () => {
+    const t = restarted(1);
+    t.h.sync(none); t.tick();
+    expect(t.h.onPop(undefined)).toBe(false);
+    t.h.release(); t.tick();
+    expect(t.log).toEqual([]);
+  });
+});

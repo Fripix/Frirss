@@ -1216,6 +1216,13 @@ export interface FeedState {
   replayQueue: () => Promise<void>;
 }
 
+/** Le lecteur ne veut plus de l'article demandé par `openArticleById` (Retour
+ *  pressé avant son arrivée) : la réponse en vol n'ouvrira rien. */
+let openByIdAttempt = 0;
+export function abandonOpenById(): void {
+  openByIdAttempt++;
+}
+
 // The queue lives in IndexedDB; this mirror avoids a read on every toggle.
 let actionQueue: QueuedAction[] = [];
 let queueLoaded = false;
@@ -1960,9 +1967,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   },
 
   openArticleById: async (decimalId) => {
+    const attempt = openByIdAttempt;
     const found = get().articles.find((a) => entryIdUsec(a.id) === decimalId);
     if (found) { get().selectArticle(found); return 'opened'; }
-    const snap = () => { const s = get(); return [useAuthStore.getState().activeServerId, s.selectedFeed?.id, s.filter, s.searchQuery, s.randomView, s.selectedArticle?.id]; };
+    const snap = () => { const s = get(); return [useAuthStore.getState().activeServerId, s.selectedFeed?.id, s.filter, s.searchQuery, s.randomView, s.selectedArticle?.id, openByIdAttempt === attempt]; };
     const before = snap();
     let items: GReaderItem[];
     try {

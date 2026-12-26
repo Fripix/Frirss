@@ -12,6 +12,7 @@ import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from
 
 let layers: HistoryLayers | null = null;
 let onPop: ((e: PopStateEvent) => void) | null = null;
+let popClosed = false;
 let closeFixed: Record<Layer, () => void> | null = null;
 
 function depthOf(state: unknown): number | undefined {
@@ -22,6 +23,11 @@ function depthOf(state: unknown): number | undefined {
 function registry(): HistoryLayers | null {
   if (typeof navigator === 'undefined' || !androidBackGesture(navigator.userAgent, navigator.maxTouchPoints ?? 0)) return null;
   if (layers) return layers;
+  // A page rebuilt or reloaded with layers open starts on one of our entries.
+  // Those under it are taken over — if they are there: an entry alone in its
+  // tab has nothing to go back to.
+  const found = depthOf(window.history.state) ?? 0;
+  const stored = window.history.length > found ? found : 0;
   const created = new HistoryLayers({
     push: (depth) => window.history.pushState({ frirssDepth: depth }, ''),
     go: (delta) => window.history.go(delta),
@@ -29,17 +35,39 @@ function registry(): HistoryLayers | null {
     schedule: (fn) => queueMicrotask(fn),
     wait: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
     depthNow: () => depthOf(window.history.state),
-  }, depthOf(window.history.state) ?? 0);
-  onPop = (e) => created.onPop(depthOf(e.state));
+  }, found - stored, stored);
+  onPop = (e) => { popClosed = created.onPop(depthOf(e.state)); };
   window.addEventListener('popstate', onPop);
   layers = created;
   return created;
 }
 
+/** At start, once the article of the address is open (or will not be): the
+ * entries found under the page and taken over by nothing are given back. */
+export function releaseBackLayers(): void {
+  registry()?.release();
+}
+
+/** Did the last back close a layer? For a `popstate` listener added after ours. */
+export function backClosedLayer(): boolean {
+  return popClosed;
+}
+
+/**
+ * Runs `fn` once the entries due for this render are pushed (the registry's
+ * microtask, scheduled by `useAndroidBack` before the caller's effect), so
+ * that the address of an article is written on its own entry and the list's
+ * keeps its own. Off Android nothing is pushed: `fn` runs at once.
+ */
+export function afterBackLayers(fn: () => void): void {
+  if (registry()) queueMicrotask(fn);
+  else fn();
+}
+
 /** Tests only: forget the registry and its listener. */
 export function resetBackLayers(): void {
   if (onPop) window.removeEventListener('popstate', onPop);
-  layers = null; onPop = null; closeFixed = null;
+  layers = null; onPop = null; closeFixed = null; popClosed = false;
 }
 
 /** The fixed layers: the article, Reading Focus, the feed drawer, the preferences (`fixedBackLayers`). */

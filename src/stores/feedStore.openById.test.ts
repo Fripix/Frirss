@@ -19,7 +19,7 @@ vi.mock('../lib/offlineStore', () => ({
 vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
-import { useFeedStore } from './feedStore';
+import { abandonOpenById, useFeedStore } from './feedStore';
 import * as api from '../api/feeds';
 import { useAuthStore } from './authStore';
 
@@ -100,10 +100,17 @@ describe('openArticleById', () => {
     expect(useFeedStore.getState().selectedArticle).toBeNull();
   });
 
+  it('opens the next article asked for after one was given up', async () => {
+    abandonOpenById();
+    vi.mocked(api.getItemsByIds).mockResolvedValue([item]);
+    expect(await open()).toBe('opened');
+  });
+
   describe.each([
     ['the server changed', () => useAuthStore.setState({ activeServerId: 'autre' } as never)],
     ['a search was typed', () => useFeedStore.setState({ searchQuery: 'chat' })],
     ['random mode was toggled', () => useFeedStore.setState({ randomView: true })],
+    ['the reader pressed Back', () => abandonOpenById()],
   ])('abandons when %s meanwhile', (_n, change) => {
     it('selects nothing', async () => {
       let answer: (v: GReaderItem[]) => void = () => {};

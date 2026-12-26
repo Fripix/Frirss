@@ -980,11 +980,19 @@ autre application. Issue #45.
   du navigateur ne remonte jamais : l'écriture est retentée chaque seconde
   (15 fois au plus). Une écriture en attente part au `pagehide`, pour qu'un
   rechargement rouvre l'article où l'on était.
-- **Recalage au `popstate`** : sur Android, l'article ouvert a sa propre entrée
-  d'historique, qui hérite de l'adresse de l'article. Fermé dans l'app (bouton,
-  glissé, Échap), `history.go(-1)` ramène sur l'entrée de la liste, réécrite à
-  l'ouverture : à chaque `popstate`, l'adresse est recalée sur l'état des
-  stores (une microtâche après le `popstate` des couches).
+- **Une entrée, une adresse** (Android) : l'article ouvert a sa propre entrée
+  d'historique, et son adresse s'écrit sur celle-là, une fois l'entrée poussée
+  (`afterBackLayers`) ; l'entrée de la liste garde `/`. Écrite avant, elle
+  restait sur les deux, et Retour après un arrêt de Chrome rechargeait
+  l'article. Hors Android, rien n'est poussé et l'adresse s'écrit aussitôt.
+- **Recalage au `popstate`** : l'entrée de la liste d'un lien venu d'une autre
+  app porte encore l'adresse de l'article. À chaque `popstate`, l'adresse est
+  recalée sur l'état des stores (une microtâche après le `popstate` des
+  couches).
+- **Retour avant l'arrivée de l'article** (Android, page rechargée) : la liste
+  s'affiche et le lien est abandonné sans message (`abandonOpenById` : une
+  réponse en vol n'ouvre plus rien). Un retour qui ferme une feuille ouverte
+  pendant l'attente ne ferme qu'elle : le lien suit son cours.
 - **Ce qu'est le nombre** : l'identifiant d'entrée FreshRSS, soit l'instant de
   réception en microsecondes, propre à chaque serveur. Il disparaît avec
   l'article quand FreshRSS le purge (le lien donne alors « Article
@@ -1425,6 +1433,17 @@ d'adopter la disposition mobile.
   abandonnée, le registre reprend la profondeur de l'entrée courante et ne
   pousse rien sur-le-champ (une entrée poussée sans geste serait sautée) : le
   changement suivant, venu d'un geste, écrit ce qui manque.
+  **Page reconstruite ou rechargée** (passage en sombre, taille d'affichage
+  changée, « Actualiser », mise à jour de FriRSS) : les entrées de l'app sont
+  encore là. Le registre les **reprend** au lieu d'en pousser : l'article que
+  l'adresse rouvre retrouve la sienne, et un retour le ferme. Celles que rien
+  ne reprend (Préférences, feuille, Focus, article introuvable ou hors ligne)
+  sont rendues d'un seul `history.go`, une fois le lien réglé
+  (`releaseBackLayers`, donc après la reconnexion si la session a expiré).
+  Poussée au démarrage, sans geste, l'entrée était sautée par Chrome et un
+  seul retour quittait l'app ; sinon, chaque rechargement ajoutait un retour
+  sans effet (1.12.0). Une entrée seule dans son onglet n'a rien à reprendre :
+  les profondeurs repartent d'elle, comme avant.
   Le tiroir **ne s'ouvre jamais seul** : `sidebarVisible` est la préférence de
   la barre latérale du bureau (`true` par défaut), mais sous 1024 px elle pilote
   aussi le tiroir, qui s'ouvrait donc au chargement sur téléphone et au

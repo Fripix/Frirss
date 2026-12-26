@@ -112,10 +112,28 @@ export class HistoryLayers {
   private scheduled = false;
   private seq = 0;
   private cancelWait: (() => void) | null = null;
+  private held: boolean;      // entries found at start: not given back yet
 
-  /** `base`: the depth recorded in the current entry at start (a reload on a
-   * pushed entry), so new entries go on from it. */
-  constructor(private io: HistoryLayersIO, private base = 0) {}
+  /**
+   * `stored`: how many of our entries lie under the current one at start (the
+   * page was rebuilt or reloaded with layers open). They are taken over: the
+   * article its address reopens finds its entry instead of pushing one —
+   * pushed at start without a gesture, Chrome skips it, and one back left the
+   * app. Those nobody takes over are given back at `release()`.
+   * `base`: a depth recorded in the current entry whose entries are not there
+   * to be taken over; new entries go on from it.
+   */
+  constructor(private io: HistoryLayersIO, private base = 0, stored = 0) {
+    this.depth = stored;
+    this.held = stored > 0;
+  }
+
+  /** What the page reopens at start is known: give back the entries left over. */
+  release(): void {
+    if (!this.held) return;
+    this.held = false;
+    this.reconcile();
+  }
 
   /** Call on every change of the fixed layers (a missing one is closed). */
   sync(state: Partial<Record<Layer, boolean>>): void {
@@ -144,8 +162,9 @@ export class HistoryLayers {
   }
 
   /** Call on `popstate`, with the depth recorded in the entry now current
-   * (`event.state?.frirssDepth`, missing = the page's own entry). */
-  onPop(stateDepth: number | undefined): void {
+   * (`event.state?.frirssDepth`, missing = the page's own entry). True when
+   * the back found a layer open to close. */
+  onPop(stateDepth: number | undefined): boolean {
     this.cancelWait?.(); this.cancelWait = null;
     const landed = Math.max(0, (stateDepth ?? 0) - this.base);
     const ours = this.inFlight === landed;
@@ -153,7 +172,8 @@ export class HistoryLayers {
     this.inFlight = null;
     this.depth = landed;
     // Our own back: layers opened meanwhile are not pushed yet, nothing closes.
-    if (ours) { this.reconcile(); return; }
+    if (ours) { this.reconcile(); return false; }
+    const covered = this.open.size > this.depth;
     // Close from the top until what is open fits in the entries left.
     while (this.open.size > this.depth) {
       const [key, top] = [...this.open.entries()].reduce((a, b) => (b[1].rank > a[1].rank ? b : a));
@@ -174,6 +194,7 @@ export class HistoryLayers {
       }
     }
     this.reconcile();
+    return covered;
   }
 
   private reconcile(): void {
@@ -187,10 +208,13 @@ export class HistoryLayers {
     const want = this.open.size;
     if (want > this.depth) {
       while (this.depth < want) this.io.push(this.base + ++this.depth);
-    } else if (want < this.depth) {
+    } else if (want < this.depth && !this.held) {
       const delta = want - this.depth;
       this.depth = want;
-      this.traverse(delta);
+      this.inFlight = want;
+      // One step later: the address of the article just closed is written in
+      // between (`afterBackLayers`), on the entry being left.
+      this.io.schedule(() => this.traverse(delta));
     }
   }
 
