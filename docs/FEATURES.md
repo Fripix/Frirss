@@ -8948,8 +8948,9 @@ images consultés restent lisibles sans réseau.
     tentative consommée, et un lien d'article dit qu'il n'a pas pu être ouvert.
     **Serveur plus ancien, ou proxy inverse qui retire l'en-tête : comme
     avant.** L'app ne se fie à l'absence de marque que si ce serveur en a déjà
-    envoyé une (`frirss_upstreamMark` dans `localStorage`, oubliée à la
-    première réponse réussie sans marque). Tests : `proxyUpstreamMark.test.ts`,
+    envoyé une (`frirss_upstreamMark` dans `localStorage`, oubliée aux
+    premières données reçues sans marque ; une page HTML n'y fait rien, un
+    portail rend parfois sa connexion en 200). Tests : `proxyUpstreamMark.test.ts`,
     `upstreamMark.test.ts`, `feedStore.portalRefusal.test.ts`.
 - **Le bandeau dit quand FreshRSS refuse la file** (`OfflineBanner`,
   `connection.refusedByServer`, état `replayRefusedByServer` du
@@ -9633,6 +9634,19 @@ mises en file et rejouées au retour.
     `settleAction` ne voit que la copie de son onglet : un geste direct
     réussi dans B ne retire pas l'action mise en file dans A, dont le rejeu
     écrase ensuite le geste de B.
+  - **une étiquette supprimée ou renommée sur un autre appareil pendant que
+    celui-ci est hors ligne revient au rejeu** : FreshRSS crée toute étiquette
+    inconnue qu'on pose, et son API ne donne que des noms, pas de quoi suivre
+    un renommage. À l'inverse, une étiquette retirée hors ligne d'un article,
+    puis renommée ailleurs, reste sur l'article sous son nouveau nom ;
+  - **un geste ancien fait hors ligne l'emporte sur un geste plus récent fait
+    sur un autre appareil** (lu, favori) : FreshRSS ne dit pas quand un état a
+    changé, l'app ne peut donc pas comparer. Le dernier envoi reçu gagne ;
+  - **des articles lus manquent hors ligne** sur un flux jamais ouvert ni
+    préparé quand « Tous les flux » n'a été gardé que sous « Non lus » :
+    « Non lus » se déduit de « Tous », jamais l'inverse. La préparation hors
+    connexion range, elle, les articles lus de chaque flux : on les trouve en
+    ouvrant le flux lui-même.
 - **Spec** : `docs/superpowers/specs/2026-08-20-offline-action-queue-design.md`
 
 ### Jeton d'écriture (CSRF)
@@ -10887,6 +10901,9 @@ répondu (voir *Extraction du contenu complet*).
     (`src/api/auth.ts`) : listes, compteurs, écritures lu / favori / étiquette,
     préférences, favicons, images, préparation hors-ligne. Au-dessus des 65 s
     au pire de l'échéance du proxy.
+    **Limite connue** : si FreshRSS accepte la requête sans répondre, l'écran
+    reste vide et la liste gardée sur l'appareil n'apparaît qu'après l'échéance,
+    au bout de 50 à 75 s.
   - `TIMEOUT_AI_MS` = **150 s** : résumé, traduction, test d'un fournisseur et
     liste de ses modèles. Au-dessus des 120 s de nginx (le serveur se borne
     déjà à 50 s et 110 s).

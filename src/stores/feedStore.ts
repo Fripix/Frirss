@@ -756,6 +756,8 @@ let labelsReadFailed = false;
 let labelsReadSeq = 0;
 /** Lectures des étiquettes en route : une suppression les périme toutes (`deleteLabel`). */
 let labelsReadsInFlight = 0;
+/** Renommages d'étiquette en route : l'ancien nom peut avoir déjà quitté la liste relue. */
+let labelRenamesInFlight = 0;
 
 // Contrôle du 2026-09-17 (Important 1) : `countsEpoch` est incrémenté au
 // moment de l'écriture LOCALE optimiste (juste avant l'appel réseau), pas à
@@ -3832,9 +3834,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const known = get().labelCounts;
       // Relecture de fond (retour sur l'onglet, menu « Étiquettes ») : une
       // étiquette partie d'ailleurs quitte aussi les articles affichés. Un
-      // renommage fait ici relit la liste avant de renommer sur ses articles :
-      // pas là.
-      if (opts?.newCountsOnly) dropGoneLabels(get().labels, tags);
+      // renommage fait ici renomme sur ses articles lui-même : rien ne se retire
+      // tant qu'il est en route, ni à sa propre relecture.
+      if (opts?.newCountsOnly && !labelRenamesInFlight) dropGoneLabels(get().labels, tags);
       set({ labels, folderIds, labelUnreadServer: labelUnreadFromServer(serverCountIds, labels) });
       keepLabels(get());
       // Article counts per label (background, only if the user shows them).
@@ -4037,13 +4039,19 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Un nom déjà pris ne part pas : FreshRSS répond « OK » sans renommer —
     // ou renomme la CATÉGORIE homonyme, qu'il cherche en premier (L-14).
     if (!name || takenBy(name, nameOwners(get()), oldLabelId)) return false;
+    labelRenamesInFlight++;
     try {
       await renameTag(oldLabelId, newLabelId);
       structureChanged(); // une relecture en vol ne l'écrase pas (R2-4)
       // Le « OK » ne prouve rien : la liste relue dit si le nom a changé.
       // Une relecture impossible (liste inchangée) laisse foi à la réponse.
       const before = get().labels;
-      await get().loadLabels();
+      const read = get().loadLabels();
+      const mine = labelsReadSeq;
+      await read;
+      // Périmée en route (une autre étiquette supprimée) : elle n'a rien
+      // montré, et le renommage passait pour un échec.
+      if (mine !== labelsReadSeq) await get().loadLabels();
       const after = get().labels;
       if (after !== before && (!after.some((l) => l.id === newLabelId) || after.some((l) => l.id === oldLabelId))) {
         return false;
@@ -4069,6 +4077,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       return true;
     } catch {
       return false;
+    } finally {
+      labelRenamesInFlight--;
     }
   },
 

@@ -246,3 +246,60 @@ describe('étiquette renommée ou supprimée sur un autre appareil, article ouve
     expect(openLabels()).toEqual([L('Vieux')]);
   });
 });
+
+describe('renommage d’une étiquette pendant autre chose', () => {
+  /** Un renommage dont FreshRSS n'a pas encore répondu. */
+  async function renaming(labels: string[]) {
+    const app = await start(...labels);
+    const sent = deferred<void>();
+    vi.mocked(app.api.renameTag).mockReset().mockReturnValueOnce(sent.promise as never);
+    app.open([L('A')]);
+    const done = app.useFeedStore.getState().renameLabel(L('A'), 'B');
+    await flush();
+    return { ...app, sent, done };
+  }
+
+  it('une relecture de fond répond avant lui : l’article ouvert prend le nouveau nom', async () => {
+    const { api, useFeedStore, openLabels, sent, done } = await renaming(['A']);
+    vi.mocked(api.getTagList).mockResolvedValue(tags('B') as never);
+    await useFeedStore.getState().loadLabels({ newCountsOnly: true });
+    expect(openLabels()).toEqual([L('A')]);
+    sent.resolve();
+    expect(await done).toBe(true);
+    expect(openLabels()).toEqual([L('B')]);
+  });
+
+  it('refusé : les relectures suivantes retirent de nouveau les étiquettes parties', async () => {
+    const { api, useFeedStore, open, openLabels } = await start('A');
+    open([L('A')]);
+    vi.mocked(api.renameTag).mockReset().mockRejectedValueOnce(new Error('400'));
+    expect(await useFeedStore.getState().renameLabel(L('A'), 'B')).toBe(false);
+    vi.mocked(api.getTagList).mockResolvedValue(tags('C') as never);
+    await useFeedStore.getState().loadLabels({ newCountsOnly: true });
+    expect(openLabels()).toEqual([]);
+  });
+
+  it('une autre étiquette supprimée pendant sa relecture : le renommage est dit réussi', async () => {
+    const { api, useFeedStore, shown, openLabels, sent, done } = await renaming(['A', 'X']);
+    const slow = deferred<unknown>();
+    vi.mocked(api.getTagList).mockReturnValueOnce(slow.promise as never).mockResolvedValue(tags('B') as never);
+    sent.resolve();
+    await flush();
+    await useFeedStore.getState().deleteLabel(L('X'));
+    slow.resolve(tags('B', 'X'));
+    expect(await done).toBe(true);
+    expect(shown()).toEqual([L('B')]);
+    expect(openLabels()).toEqual([L('B')]);
+  });
+
+  it('même cas, mais FreshRSS n’a rien renommé : l’échec se dit toujours', async () => {
+    const { api, useFeedStore, sent, done } = await renaming(['A', 'X']);
+    const slow = deferred<unknown>();
+    vi.mocked(api.getTagList).mockReturnValueOnce(slow.promise as never).mockResolvedValue(tags('A') as never);
+    sent.resolve();
+    await flush();
+    await useFeedStore.getState().deleteLabel(L('X'));
+    slow.resolve(tags('A', 'X'));
+    expect(await done).toBe(false);
+  });
+});

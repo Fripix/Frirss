@@ -24,14 +24,14 @@ describe('qui a refusé : FreshRSS, ou un portail devant FriRSS ?', () => {
 
   it('serveur plus ancien, ou en-tête retiré en route : comme avant', () => {
     expect(isFreshrssRefusal(error(401))).toBe(true);
-    noteProxyAnswer(answer(200));
+    noteProxyAnswer(answer(200, undefined, { items: [] }));
     expect(isFreshrssRefusal(error(401))).toBe(true);
     expect(isOuterRefusal(error(401))).toBe(false);
   });
 
   it('retour à un serveur sans marque : une réponse réussie sans elle l’oublie', () => {
     noteProxyAnswer(answer(200, '1'));
-    noteProxyAnswer(answer(200));
+    noteProxyAnswer(answer(200, undefined, { items: [] }));
     expect(isFreshrssRefusal(error(401))).toBe(true);
     __resetUpstreamMarkForTests();
     expect(isFreshrssRefusal(error(401))).toBe(true);
@@ -41,6 +41,12 @@ describe('qui a refusé : FreshRSS, ou un portail devant FriRSS ?', () => {
     noteProxyAnswer(answer(200, '1'));
     for (const status of [401, 403, 502]) noteProxyAnswer(answer(status));
     noteProxyAnswer(undefined);
+    expect(isFreshrssRefusal(error(401))).toBe(false);
+  });
+
+  it('la page de connexion d’un portail reçue en 200 ne fait rien oublier', () => {
+    noteProxyAnswer(answer(200, '1'));
+    for (const data of ['<!doctype html><title>Connexion</title>', '', null, new Blob(['<html>'])]) noteProxyAnswer(answer(200, undefined, data));
     expect(isFreshrssRefusal(error(401))).toBe(false);
   });
 

@@ -131,9 +131,9 @@ describe('client — retient si le serveur marque ses réponses', () => {
     const marked = { status: 200, headers: { 'x-frirss-upstream': '1' }, config: { url: '/api/proxy' } };
     expect(fulfilled(marked)).toBe(marked);
     expect(isFreshrssRefusal(portal)).toBe(false);
-    fulfilled({ status: 200, headers: {}, config: { url: '/ailleurs' } });
+    fulfilled({ status: 200, headers: {}, data: {}, config: { url: '/ailleurs' } });
     expect(isFreshrssRefusal(portal)).toBe(false);
-    fulfilled({ status: 200, headers: {}, config: { url: '/api/proxy' } });
+    fulfilled({ status: 200, headers: {}, data: {}, config: { url: '/api/proxy' } });
     expect(isFreshrssRefusal(portal)).toBe(true);
     await reject({ config: { url: '/api/proxy' }, response: { status: 502, headers: { 'x-frirss-upstream': '0' }, data: '' } });
     expect(isFreshrssRefusal(portal)).toBe(false);

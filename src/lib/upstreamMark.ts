@@ -41,14 +41,18 @@ function markOf(answer: Answer | undefined): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
+/** Du JSON, qu'axios a déjà lu : ni une page HTML, ni un texte. */
+const isData = (answer: Answer): boolean => typeof answer.data === 'object' && answer.data !== null && !(answer.data instanceof Blob) && !(answer.data instanceof ArrayBuffer);
+
 /**
  * Une réponse de `/api/proxy` vient d'arriver. Marquée : ce serveur marque.
- * Réussie et sans marque : il ne marque pas, ou plus. Un échec sans marque ne
- * dit rien, c'est peut-être le portail.
+ * Des données (JSON) sans marque : il ne marque pas, ou plus. Un échec sans
+ * marque ne dit rien, une page non plus : c'est peut-être le portail, qui rend
+ * parfois sa connexion en 200.
  */
 export function noteProxyAnswer(answer: Answer | undefined): void {
   if (markOf(answer) !== null) remember(true);
-  else if (typeof answer?.status === 'number' && answer.status >= 200 && answer.status < 300) remember(false);
+  else if (typeof answer?.status === 'number' && answer.status >= 200 && answer.status < 300 && isData(answer)) remember(false);
 }
 
 /** Un 401 qui vient de FreshRSS lui-même : son mot de passe d'API est à revoir. */
