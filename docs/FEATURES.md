@@ -1803,8 +1803,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   (« `Health &amp; Bioscience` »). Le décodage vient après le retrait
   (`&lt;b&gt;` reste du texte) et ne lit que les 1 600 premiers caractères du
   texte : le résumé porte souvent l'article entier, et le balayage de la
-  recherche normalise des milliers d'articles. Les balises s'effacent sans
-  espace, comme avant (`<b>mot</b>.` ne devient pas « mot . »). Une liste
+  recherche normalise des milliers d'articles. Une balise au fil du texte
+  s'efface sans espace (`<b>mot</b>.` ne devient pas « mot . ») ; celle d'un
+  bloc ou un `<br>` en laisse une, et les blancs sont réduits (1.12.0 : deux
+  paragraphes se collaient, « subscribe.Subscribe nowHow »). Une liste
   déjà rangée hors ligne garde ses entités brutes jusqu'à sa relecture.
 - **Une longue liste se monte par tranches** (1.8.0, `src/lib/listWindow.ts`,
   `ArticleList.window.test.tsx`). 50 lignes (`ROW_SLICE`), puis 50 de plus à
