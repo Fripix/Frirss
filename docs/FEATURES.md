@@ -4360,6 +4360,10 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   défile pas, et le code d'un paragraphe reste dans la colonne.
   Un bloc `<pre><code>` dans une cellule garde ses retours à la ligne (1.12.0 :
   le `nowrap` de la cellule mettait toutes ses lignes bout à bout).
+  **Au clavier** (1.12.0, `inSidewaysScroller`) : quand le focus est dans un
+  tableau ou un `<pre>` qui déborde, ← et → le font défiler, au lieu d'ouvrir
+  un article ; ↑, ↓ et les lettres gardent leur raccourci. Tab atteint un tel
+  bloc dans Chrome ; dans Safari, ce n'est pas vérifié.
 - **Listes** (1.12.0, `markLists` de `src/lib/articleLists.ts`,
   `.article-content :is(ul, ol)` dans `index.css`) : puces et numéros du
   navigateur (rond, cercle, carré selon le niveau, à droite en arabe). La

@@ -196,6 +196,60 @@ describe('useKeyboardNav — the browser keeps its keys', () => {
 // peut rester ouvert pendant que le focus est ailleurs : la garde sur
 // `[role="dialog"]` / `[role="menu"]` focalisé ne voyait aucun des quatre, et
 // `s` / `t` lançaient un appel d'IA payant derrière le menu.
+/*
+ * Un tableau large de l'article défile de côté dans son enveloppe, que Tab
+ * atteint dans Chrome. La flèche → y ouvrait un article au lieu de le faire
+ * défiler.
+ */
+describe('useKeyboardNav — flèches dans un bloc de l’article qui défile de côté', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useUiStore.getState().resetShortcuts();
+    useUiStore.setState({ shortcutHelpOpen: false, commandPaletteOpen: false });
+    store.selectedArticle = { id: 'a1', read: false, url: 'https://example.com/a' };
+    vi.clearAllMocks();
+    render(<Harness />);
+  });
+  afterEach(() => { cleanup(); document.querySelectorAll('.zone').forEach((n) => n.remove()); });
+
+  /** Une touche partie de `#cible`, dans un bloc de `content` px montré sur 300. */
+  function from(key: string, { content = 600, overflowX = 'auto', cls = 'article-content', tag = 'div', init = {} } = {}): KeyboardEvent {
+    const zone = document.createElement('div');
+    zone.className = 'zone';
+    zone.innerHTML = `<div class="${cls}"><${tag} class="bloc" tabindex="0" style="overflow-x:${overflowX}"><a id="cible" href="https://e.org">x</a></${tag}></div>`;
+    document.body.append(zone);
+    const box = zone.querySelector('.bloc')!;
+    Object.defineProperty(box, 'scrollWidth', { value: content });
+    Object.defineProperty(box, 'clientWidth', { value: 300 });
+    const e = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true, ...init });
+    zone.querySelector('#cible')!.dispatchEvent(e);
+    return e;
+  }
+
+  it.each(['div', 'pre'])('→ et ← font défiler un tableau ou du code qui déborde (%s)', (tag) => {
+    useUiStore.setState({ shortcuts: { ...useUiStore.getState().shortcuts, nextArticle: 'ArrowLeft' } });
+    expect(from('ArrowRight', { tag }).defaultPrevented).toBe(false);
+    expect(from('ArrowLeft', { tag }).defaultPrevented).toBe(false);
+    expect(store.selectNextArticle).not.toHaveBeenCalled();
+  });
+
+  it('↓, ↑ et les lettres gardent leur raccourci depuis le tableau', () => {
+    expect(from('ArrowDown').defaultPrevented).toBe(true);
+    expect(store.selectNextArticle).toHaveBeenCalledTimes(1);
+    expect(from('ArrowUp').defaultPrevented).toBe(true);
+    expect(store.selectPrevArticle).toHaveBeenCalledTimes(1);
+    from('r');
+    expect(store.toggleRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('un tableau qui tient, un bloc rogné sans défilement, un bloc hors de l’article : → reste le raccourci', () => {
+    expect(from('ArrowRight', { content: 300 }).defaultPrevented).toBe(true);
+    expect(from('ArrowRight', { overflowX: 'hidden' }).defaultPrevented).toBe(true);
+    expect(from('ArrowRight', { cls: 'barre' }).defaultPrevented).toBe(true);
+    expect(press({ key: 'ArrowRight' }).defaultPrevented).toBe(true);
+  });
+});
+
 describe('useKeyboardNav — sous une surface flottante', () => {
   const noop = () => {};
   const yes = async () => true;

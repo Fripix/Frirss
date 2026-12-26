@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/authStore';
 import { openExternal } from '../lib/openExternal';
 import { safeHref } from '../lib/safeHref';
 import { shortcutKey } from '../lib/shortcutKeys';
+import { inSidewaysScroller } from '../lib/horizontalScroller';
 import { probeToolbarCommands, runToolbarCommand } from '../lib/toolbarCommands';
 
 // Actions qui ne sont pas idempotentes : les rejouer défait ou multiplie.
@@ -94,6 +95,10 @@ export function useKeyboardNav(): void {
       // système (⌘R recharge, Ctrl+L va à la barre d'adresse…) : on la laisse
       // passer sans `preventDefault`. Seul ⌘K, plus haut, fait exception.
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      // Dans un tableau ou du code de l'article qui déborde, ← et → le font
+      // défiler, même arrivés au bout. Les autres touches gardent leur raccourci.
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && inSidewaysScroller(target)) return;
 
       // La casse d'une lettre suit Maj, pas le verrouillage des majuscules.
       const key = shortcutKey(e);
