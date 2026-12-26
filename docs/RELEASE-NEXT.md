@@ -385,7 +385,8 @@ la release publiée.
 
 - **Tablette à l'horizontale** : le bas de la barre latérale et la dernière
   ligne d'un article étaient coupés par la barre du navigateur. Tout est
-  visible.
+  visible. Sur iPad, tourner l'écran avec un article ouvert ne pousse plus le
+  bouton « + » hors de la barre.
 
 - **Retour Android après un rechargement** : quand Android recharge
   l'application, un Retour ferme l'article ouvert au lieu de quitter, et les

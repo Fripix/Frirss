@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterEach } from 'vitest';
 import { useRef } from 'react';
 import { render } from '@testing-library/react';
@@ -72,5 +73,18 @@ describe('useToolbarFold', () => {
       return null;
     }
     expect(() => render(<Empty />)).not.toThrow();
+  });
+});
+
+describe('la barre de lecture se mesure à sa taille finale', () => {
+  // iPad tourné de portrait à paysage : le rembourrage des boutons passait de 3
+  // à 12 px en 200 ms (`transition-all`), la mesure lisait 3 px, et la barre
+  // gardait des libellés qui poussaient « + » hors de l'écran.
+  it("n'anime aucune propriété qui change la largeur d'un bouton", () => {
+    const css = readFileSync('src/styles/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = /(?:^|\n)\.reading-toolbar \.action-btn \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    const animated = (/transition-property:([^;]*);/.exec(rule)?.[1] ?? 'all').split(',').map((p) => p.trim());
+    expect(animated).toContain('background-color');
+    expect(animated.filter((p) => /^(all|padding|margin|gap|width|min-width|max-width|font|border-width|border$|inline-size|flex)/.test(p))).toEqual([]);
   });
 });

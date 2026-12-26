@@ -4543,7 +4543,10 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   qu'elle stylise — et à **560px** le rembourrage et les icônes sont resserrés
   en plus (classe `.toolbar-icon-btn`), sinon les icônes seules débordaient
   encore à 320px de volet (plancher mesuré ~260px). `overflow-x: auto` sur la
-  barre reste le filet de sécurité si même les icônes ne tiennent pas.
+  barre reste le filet de sécurité si même les icônes ne tiennent pas. **Aucune
+  largeur ne s'anime dans cette barre** (1.12.0, `transition-property`) : le
+  palier de 560px change le rembourrage, et une mesure prise au début de son
+  animation gardait des libellés de trop, l'iPad tourné vers le paysage.
 - **Focus de lecture** et **taille du texte** sont déjà icônes seules dans
   cette barre (pas de libellé à coucher) ; ils rétrécissent quand même dans le
   repli compact (classe `.toolbar-icon-btn`) pour tenir dans le même budget.

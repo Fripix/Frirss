@@ -1021,6 +1021,11 @@ html {
 .toolbar-label {
   white-space: nowrap;
 }
+/* Jamais le rembourrage : le palier de 560px le change, et `useToolbarFold`
+   mesurait la barre au début de l'animation (iPad tourné vers le paysage). */
+.reading-toolbar .action-btn {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
+}
 .reading-toolbar[data-fold="1"] .toolbar-label-secondary,
 .reading-toolbar[data-fold="2"] .toolbar-label {
   position: absolute;
