@@ -9591,6 +9591,20 @@ mises en file et rejouées au retour.
   rien dire (avant), il bloquait la file pour toujours sans explication. Le 401
   d'un portail d'accès arrête aussi le rejeu et garde tout, mais n'accuse pas
   FreshRSS (1.12.0, voir « De qui vient un refus »).
+- **Une demande restée sans réponse ne compte pas contre l'action** (1.12.0,
+  `hadNoAnswer`) : réseau coupé, portail d'accès qui renvoie vers un autre hôte
+  (appel bloqué par le navigateur), serveur muet au bout du délai. Rien ne dit
+  que l'action y soit pour quelque chose : elle est gardée sans essai consommé,
+  et rien n'est annoncé comme perdu. Avant, trois ouvertures derrière un tel
+  portail la jetaient. **Trois demandes de suite sans réponse arrêtent le
+  rejeu** (`MAX_UNANSWERED_IN_A_ROW`), le reste attend le suivant. Une action
+  laissée sans réponse passe ensuite **après** les autres (`unanswered`,
+  `replayOrder`) : celles qui ne partent jamais ne peuvent pas retenir la
+  file. Le rang est rangé avec l'action, la file relue étant triée par clé.
+  **Une réponse 5xx compte toujours** : trois essais (`MAX_ATTEMPTS`), puis
+  l'action est abandonnée et le bandeau le dit, car elle peut être la cause de
+  l'erreur. Un FriRSS arrêté derrière un proxy inverse qui répond 502 en
+  relève aussi. Test : `feedStore.replayUnanswered.test.ts`.
 - **Le retour de la portée relance le rejeu** (abonnement à `authStore` en fin
   de `feedStore.ts`) : connexion, retour SSO, changement de serveur. Un rejeu
   encore en cours pour l'ancienne portée est attendu (il s'arrête seul), puis

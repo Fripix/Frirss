@@ -59,7 +59,7 @@ import { isValidCategoryName } from '../lib/feedCategories';
 import { nameOwners, takenBy, userLabels } from '../lib/labelNames';
 import { newCategoryChoice } from '../lib/addFeedCheck';
 import {
-  actionKey, mergeAction, isNetworkFailure, shouldRetry,
+  actionKey, mergeAction, isNetworkFailure, shouldRetry, hadNoAnswer, replayOrder, MAX_UNANSWERED_IN_A_ROW,
   type QueuedAction, type QueuedActionType,
 } from '../lib/actionQueue';
 import { articleImageUrls, imageBudget, prioritizeForOffline } from '../lib/offlineImages';
@@ -4774,7 +4774,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // microseconde — une collision d'un serveur à l'autre est très
     // improbable, alors que ne plus la rejouer la perdait sans un mot.
     await adoptUnscopedActions(scope);
-    const mine = actionQueue.filter((a) => a.scope === scope);
+    const mine = replayOrder(actionQueue.filter((a) => a.scope === scope));
     // Rien en attente ici : un avertissement « FreshRSS refuse » ne décrit
     // plus rien (`pendingPatch`).
     if (!mine.length) { if (memeContexte()) set(pendingPatch(scope)); return; }
@@ -4787,6 +4787,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // relevés déjà reçus au départ de chaque envoi (voir `keepSettled`).
     const taken: { change: CountChange; readings: number }[] = [];
     let refused = false;
+    let unansweredInARow = 0;
     for (const action of mine) {
       if (!stopped && !memeContexte()) stopped = true;
       // Arrêté : l'action et les suivantes restent, intactes, pour le retour
@@ -4833,6 +4834,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             await setArticleLabel(action.articleId, action.labelId, action.value);
           }
         });
+        if (!moved && !outdated) unansweredInARow = 0;
         // Rien n'est parti : l'action et les suivantes restent, intactes,
         // pour le retour de leur portée.
         if (moved) { stopped = true; remaining.push(action); continue; }
@@ -4882,6 +4884,16 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           remaining.push(action);
           continue;
         }
+        // Aucune réponse (réseau, portail qui renvoie vers un autre hôte, serveur
+        // muet) : rien ne dit que l'action y soit pour quelque chose. Gardée sans
+        // compter d'essai, elle passera après les autres. Trois de suite : personne
+        // ne répond, inutile d'envoyer les suivantes dans le vide.
+        if (hadNoAnswer(err)) {
+          remaining.push({ ...action, unanswered: (action.unanswered ?? 0) + 1, unsent: undefined });
+          if (++unansweredInARow >= MAX_UNANSWERED_IN_A_ROW) stopped = true;
+          continue;
+        }
+        unansweredInARow = 0;
         const attempts = action.attempts + 1;
         // A refusal will never succeed; only keep what is worth retrying.
         if (isNetworkFailure(err) && shouldRetry(attempts)) remaining.push({ ...action, attempts, unsent: undefined });

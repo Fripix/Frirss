@@ -80,9 +80,10 @@ la release publiée.
   gardé) ; s'il refuse encore, un message propose de se reconnecter. L'adresse
   de retour du portail n'est plus interceptée par l'application. Un navigateur
   déjà bloqué avec la 1.11.x doit effacer une fois les données du site pour
-  recevoir la mise à jour. Quand le portail répond par sa page de connexion au
-  lieu de refuser, les gestes faits hors ligne ne sont plus perdus et
-  l'application s'ouvre au lieu d'afficher un écran d'erreur.
+  recevoir la mise à jour. Quand le portail répond par sa page de connexion ou
+  renvoie vers un autre site, les gestes faits hors ligne ne sont plus perdus :
+  ils attendent la reconnexion. L'application s'ouvre au lieu d'afficher un
+  écran d'erreur.
 
 - **Articles en arabe, persan ou hébreu** : dans un article écrit de droite à
   gauche, un paragraphe qui commence par un mot latin (« Meta », « iPhone »)

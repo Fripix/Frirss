@@ -34,9 +34,16 @@ export interface QueuedAction {
    *  only, like `seq`: dropped when the queue is read back from storage,
    *  which is written only once a replay ends (an app killed mid-send). */
   unsent?: boolean;
+  /** Replays in which it got no answer at all (`hadNoAnswer`). Not an attempt
+   *  against it: it only sends the action behind the others (`replayOrder`).
+   *  Stored, because the queue is read back sorted by key. Absent = none. */
+  unanswered?: number;
 }
 
+/** For an action that got an answer (a 5xx): past this, it is given up. */
 export const MAX_ATTEMPTS = 3;
+/** Requests left without an answer, in a row, that end a replay. */
+export const MAX_UNANSWERED_IN_A_ROW = 3;
 
 export function actionKey(articleId: string, type: QueuedActionType, labelId?: string): string {
   return labelId ? `${articleId}|${type}|${labelId}` : `${articleId}|${type}`;
@@ -78,6 +85,26 @@ export function isNetworkFailure(error: unknown): boolean {
   const status = (error as { response?: { status?: number } } | null)?.response?.status;
   if (typeof status !== 'number') return true; // no response at all = no network
   return status >= 500;
+}
+
+/**
+ * No answer at all: network down, an access portal redirecting to another
+ * host (blocked by the browser), a mute server. It says nothing against the
+ * action, unlike a 5xx, which the action itself may cause every time.
+ */
+export function hadNoAnswer(error: unknown): boolean {
+  const e = error as { code?: unknown; response?: unknown } | null;
+  return !e?.response && (e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT');
+}
+
+/**
+ * The actions left without an answer go last. A replay stops after three in a
+ * row: without this, three actions that can never leave, first in the queue,
+ * would keep all the others for ever. The order between actions carries no
+ * meaning: there is one per article and state.
+ */
+export function replayOrder(queue: QueuedAction[]): QueuedAction[] {
+  return [...queue].sort((a, b) => (a.unanswered ?? 0) - (b.unanswered ?? 0));
 }
 
 export function shouldRetry(attempts: number): boolean {

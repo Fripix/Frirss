@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { AxiosError } from 'axios';
+
+/*
+ * Un portail d'accès qui renvoie vers un AUTRE hôte (issue #47) bloque chaque
+ * appel sans réponse, comme une panne réseau. Chaque rejeu comptait un essai
+ * contre l'action, et après trois ouvertures elle était jetée : rien n'avait
+ * atteint FreshRSS. Une demande restée sans réponse ne dit rien de l'action.
+ *
+ * Le stockage imité rend la file triée par clé, comme IndexedDB : l'ordre de
+ * passage doit survivre à une relance.
+ */
+const idb = vi.hoisted(() => ({ queue: [] as Record<string, unknown>[] }));
+vi.mock('../lib/offlineStore', () => ({
+  listsPatch: vi.fn(async () => {}), listGet: vi.fn(async () => undefined), listPut: vi.fn(async () => {}),
+  listEvictOlderThan: vi.fn(async () => {}), listsWithoutSource: vi.fn(async () => {}),
+  subsGet: vi.fn(async () => undefined), subsPut: vi.fn(async () => {}), clearOfflineViews: vi.fn(async () => {}),
+  queueGet: vi.fn(async () => structuredClone(idb.queue).sort((a, b) => (String(a.key) < String(b.key) ? -1 : 1))),
+  queuePut: vi.fn(async (q: Record<string, unknown>[]) => { idb.queue = structuredClone(q); }),
+}));
+vi.mock('../api/feeds', () => ({
+  getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(), getStreamContents: vi.fn(),
+  getStarredItems: vi.fn(async () => ({ items: [], continuation: null })),
+  markAsRead: vi.fn(), markAsUnread: vi.fn(), markAsStarred: vi.fn(), removeStarred: vi.fn(),
+  markAllAsRead: vi.fn(), getUnreadItemIds: vi.fn(), fetchStreamPage: vi.fn(), subscribeFeed: vi.fn(),
+  editFeed: vi.fn(), unsubscribeFeed: vi.fn(), getTagList: vi.fn(async () => []), getStreamItemCount: vi.fn(),
+  setArticleLabel: vi.fn(), renameTag: vi.fn(), deleteTag: vi.fn(), clearWriteToken: vi.fn(), itemIdsNewerThanEntry: vi.fn(),
+}));
+vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
+vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
+
+const blocked = () => new AxiosError('Network Error', 'ERR_NETWORK');
+const status = (s: number) => Object.assign(new Error(String(s)), { response: { status: s } });
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); };
+const id = (n: number) => `a${String(n).padStart(3, '0')}`;
+const act = (n: number, over: Record<string, unknown> = {}) => ({ key: `7@1|${id(n)}|read`, articleId: id(n), type: 'read', value: true, at: 1, attempts: 0, scope: '7@1', sourceId: 'feed/1', ...over });
+const SESSION = { backendToken: 'jwt', backendUser: { id: 7 }, activeServerId: '1', serverUrl: 'https://a.example', isAuthenticated: true } as never;
+const article = (n: number) => ({ id: id(n), title: id(n), read: false, starred: false, labels: [], tags: [], sourceId: 'feed/1' }) as never;
+const kept = () => idb.queue.map((a) => a.articleId as string).sort();
+
+/** L'app rouverte : modules neufs, la file relue du stockage, son rejeu de départ. */
+async function open(answer: (articleId: string) => Promise<void> = async () => {}) {
+  vi.resetModules();
+  const api = await import('../api/feeds');
+  const sent: string[] = [];
+  vi.mocked(api.markAsRead).mockImplementation((a) => { sent.push(String(a)); return answer(String(a)); });
+  const { useFeedStore } = await import('./feedStore');
+  const { useAuthStore } = await import('./authStore');
+  const { useUiStore } = await import('./uiStore');
+  useAuthStore.setState(SESSION); // la portée arrive : le rejeu part
+  await flush();
+  return { api, sent, useFeedStore, useAuthStore, useUiStore };
+}
+
+beforeEach(() => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+  localStorage.clear();
+  vi.clearAllMocks();
+  idb.queue = [];
+});
+
+describe('rejeu : une demande restée sans réponse ne compte pas contre l’action', () => {
+  it.each([
+    ['portail vers un autre hôte, réseau coupé', () => blocked()],
+    ['serveur muet : délai dépassé', () => new AxiosError('timeout of 75000ms exceeded', 'ECONNABORTED')],
+    ['délai dépassé, autre code d’axios', () => new AxiosError('timeout', 'ETIMEDOUT')],
+  ])('%s : dix ouvertures, rien de jeté, puis tout part', async (_name, err) => {
+    idb.queue = [act(1), act(2)];
+    for (let i = 0; i < 10; i++) {
+      const { useFeedStore, useUiStore } = await open(() => Promise.reject(err()));
+      expect(useFeedStore.getState().pendingActions).toBe(2);
+      // Rien n'est annoncé comme perdu, et aucun message ne revient à chaque ouverture.
+      expect(useFeedStore.getState().failedActions).toBe(0);
+      expect(useUiStore.getState().toasts).toEqual([]);
+    }
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+    const { sent, useFeedStore } = await open();
+    expect(sent.sort()).toEqual([id(1), id(2)]);
+    expect(useFeedStore.getState().pendingActions).toBe(0);
+    expect(idb.queue).toEqual([]);
+  });
+
+  it('500 gestes dans le vide : trois demandes par rejeu, tout reste', async () => {
+    idb.queue = Array.from({ length: 500 }, (_, i) => act(i));
+    const { sent, useFeedStore } = await open(() => Promise.reject(blocked()));
+    expect(sent).toHaveLength(3);
+    expect(useFeedStore.getState().pendingActions).toBe(500);
+    await useFeedStore.getState().replayQueue();
+    expect(sent).toHaveLength(6);
+    expect(new Set(sent).size).toBe(6); // jamais les mêmes en tête
+    expect(idb.queue).toHaveLength(500);
+  });
+
+  it('une action toujours bloquée (extension) ne retient pas les autres, et ne passe plus la première', async () => {
+    idb.queue = [act(0), act(1), act(2), act(3)];
+    const only = (a: string) => (a === id(0) ? Promise.reject(blocked()) : Promise.resolve());
+    let run = await open(only);
+    expect(run.sent).toEqual([id(0), id(1), id(2), id(3)]);
+    expect(kept()).toEqual([id(0)]);
+    // Relancée avec de nouveaux gestes : la file relue est triée par clé, elle
+    // remettrait l'action bloquée en tête.
+    idb.queue.push(act(1), act(2));
+    run = await open(only);
+    expect(run.sent).toEqual([id(1), id(2), id(0)]);
+    expect(kept()).toEqual([id(0)]);
+  });
+
+  it('sept actions toujours bloquées en tête, relances comprises : les bonnes partent quand même', async () => {
+    idb.queue = Array.from({ length: 12 }, (_, i) => act(i));
+    const bad = new Set([0, 1, 2, 3, 4, 5, 6].map(id));
+    for (let i = 0; i < 3; i++) await open((a) => (bad.has(a) ? Promise.reject(blocked()) : Promise.resolve()));
+    expect(kept()).toEqual([...bad]); // au plus une ouverture par groupe de trois
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+  });
+
+  it('réseau instable, un appel sur deux : le rejeu va au bout, le reste part ensuite', async () => {
+    idb.queue = Array.from({ length: 10 }, (_, i) => act(i));
+    let n = 0;
+    const { sent, useFeedStore } = await open(() => (n++ % 2 ? Promise.resolve() : Promise.reject(blocked())));
+    expect(sent).toHaveLength(10);
+    expect(idb.queue).toHaveLength(5);
+    for (let i = 0; i < 3; i++) { n = 1; await useFeedStore.getState().replayQueue(); } // le premier passe, le suivant non…
+    expect(idb.queue).toEqual([]);
+  });
+
+  it('geste fait pendant le rejeu : gardé, et plus récent que ce qui était en attente', async () => {
+    idb.queue = [act(1), act(2)];
+    let fail!: (e: unknown) => void;
+    const { api, useFeedStore } = await open((a) => (a === id(1) ? new Promise((_, no) => { fail = no; }) : Promise.reject(blocked())));
+    vi.mocked(api.markAsStarred).mockRejectedValue(blocked());
+    await useFeedStore.getState().toggleStar(article(9));
+    fail(blocked());
+    await flush();
+    expect(idb.queue.map((a) => `${a.articleId}:${a.type}:${a.attempts}`).sort()).toEqual([`${id(1)}:read:0`, `${id(2)}:read:0`, `${id(9)}:star:0`]);
+  });
+
+  it('déconnexion pendant le rejeu : la file reste entière pour ce compte', async () => {
+    idb.queue = [act(1), act(2), act(3)];
+    let fail!: (e: unknown) => void;
+    const { sent, useFeedStore, useAuthStore } = await open(() => new Promise((_, no) => { fail = no; }));
+    useAuthStore.setState({ backendToken: null, backendUser: null, activeServerId: null, isAuthenticated: false } as never);
+    fail(blocked());
+    await flush();
+    expect(sent).toEqual([id(1)]);
+    expect(kept()).toEqual([id(1), id(2), id(3)]);
+    expect(useFeedStore.getState().failedActions).toBe(0);
+  });
+
+  it('gardée : le relevé suivant annonce toujours les vraies arrivées ; abandonnée : il se tait une fois', async () => {
+    for (const [err, arrivals] of [[blocked, 5], [() => status(400), 0]] as const) {
+      idb.queue = [act(1)];
+      const { api, useFeedStore } = await open(() => Promise.reject(err()));
+      useFeedStore.setState({ selectedFeed: { id: 'feed/1', title: 'x' } as never, unreadCounts: { 'feed/1': 3 }, newInView: 0, subscriptions: [{ id: 'feed/1', title: 'x' }] as never });
+      vi.mocked(api.getUnreadCounts).mockResolvedValue([{ id: 'feed/1', count: 8, newestItemTimestampUsec: '0' }] as never);
+      await useFeedStore.getState().syncCounts();
+      expect(useFeedStore.getState().newInView).toBe(arrivals);
+    }
+  });
+});
+
+// Ce qui ne change pas : une réponse a été reçue, l'action peut être en cause.
+describe('rejeu : une vraie réponse compte toujours', () => {
+  it.each([500, 502, 503, 504])('%i : trois essais, puis l’abandon se dit', async (code) => {
+    idb.queue = [act(1), act(2), act(3), act(4)];
+    let run = await open(() => Promise.reject(status(code)));
+    expect(run.sent).toHaveLength(4); // pas d'arrêt : le serveur répond
+    expect(idb.queue.every((a) => a.attempts === 1)).toBe(true);
+    run = await open(() => Promise.reject(status(code)));
+    run = await open(() => Promise.reject(status(code)));
+    expect(run.useFeedStore.getState().failedActions).toBe(4);
+    expect(idb.queue).toEqual([]);
+  });
+
+  it('un refus (400) est abandonné aussitôt, sans arrêter les autres', async () => {
+    idb.queue = [act(1), act(2)];
+    const { useFeedStore } = await open((a) => (a === id(1) ? Promise.reject(status(400)) : Promise.resolve()));
+    expect(idb.queue).toEqual([]);
+    expect(useFeedStore.getState().failedActions).toBe(1);
+  });
+
+  it('page de FreshRSS en maintenance (200) : une réponse, donc un essai compté', async () => {
+    idb.queue = [act(1)];
+    await open(() => Promise.reject(new Error('FreshRSS answered with a page')));
+    expect(idb.queue[0].attempts).toBe(1);
+  });
+
+  it('essais déjà comptés par une version précédente : gardés tels quels', async () => {
+    idb.queue = [act(1, { attempts: 2 })];
+    await open(() => Promise.reject(blocked()));
+    expect(idb.queue[0].attempts).toBe(2);
+    await open(() => Promise.reject(status(503)));
+    expect(idb.queue).toEqual([]);
+  });
+});
