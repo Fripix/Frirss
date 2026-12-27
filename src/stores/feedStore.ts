@@ -178,9 +178,13 @@ function patchSearchCorpusByEntry(
 // `initReactI18next`. In the real app `../i18n` is already loaded by
 // `main.tsx` well before a click is possible, so this dynamic import resolves
 // from cache — no real cost.
-async function pushI18nToast(key: string, opts?: { tone: 'error' }): Promise<void> {
+// `renew` : le même message déjà à l'écran laisse sa place, au lieu de s'empiler.
+async function pushI18nToast(key: string, opts?: { tone: 'error' }, renew = false): Promise<void> {
   const { default: i18n } = await import('../i18n');
-  useUiStore.getState().pushToast(i18n.t(key), opts);
+  const { toasts, dismissToast, pushToast } = useUiStore.getState();
+  const message = i18n.t(key);
+  if (renew) toasts.filter((t) => t.message === message).forEach((t) => dismissToast(t.id));
+  pushToast(message, opts);
 }
 
 /**
@@ -3494,7 +3498,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
                 // `run` REND la promesse (la signature du toast l'autorise) : sans
         // cela, rien — ni un test, ni un appelant — ne peut attendre la fin de
         // la remise en non lus, qui se fait par lots successifs.
-        avant ? { action: { label: i18n.t('toast.undo'), run: () => (memeContexte() ? restoreUnread(avant, toastId) : undefined) } } : undefined,
+        avant ? { action: { label: i18n.t('toast.undo'), run: () => (memeContexte() ? restoreUnread(avant, toastId) : undefined) }, keep: true } : undefined,
       );
       // Issue #35 : vider un flux et passer au suivant, en une seule action.
       // Seulement si l'utilisateur est resté sur la vue vidée ; le bandeau
@@ -4732,7 +4736,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // liste gardée : redit à chaque appui, qui resterait sinon sans réponse.
         set({ refreshPhase: 'idle', refreshResult: null });
         const said = (get().listFailed && get().serverRefused) || (list === 'refused' && !alreadyRefused);
-        if (!said) await pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
+        if (!said) await pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' }, true);
         return;
       }
       // Ces deux phases se liraient « À jour » : rien n'a été lu, ou pas tout.
@@ -5434,6 +5438,7 @@ async function drawRandomList(): Promise<ReadFailure | void> {
     const articles = reconcile(inDrawOrder(items, drawn).map(normalizeArticle), filter, since);
     useFeedStore.setState((s) => ({
       articles, continuation: null, loading: false, revalidating: false, randomDraw: s.randomDraw + 1,
+      serverRefused: false, // resté vrai, il ferait recharger la vue à chaque relevé
     }));
   } catch (err) {
     if (stale()) return;
@@ -5540,14 +5545,20 @@ async function readMissingLabels(): Promise<(labelId: string) => boolean> {
 async function tellRecreatedLabels(ids: ReadonlySet<string>): Promise<void> {
   const scope = offlineScope();
   await useFeedStore.getState().loadLabels({ newCountsOnly: true });
-  if (offlineScope() !== scope) return;
+  if (offlineScope() !== scope || labelsReadFailed) return;
+  const names = useFeedStore.getState().labels.filter((l) => ids.has(l.id)).map((l) => nameOf(l.id));
+  if (!names.length) return;
   const [{ default: i18n }, { useThemeStore }] = await Promise.all([import('../i18n'), import('./themeStore')]);
-  for (const { id } of useFeedStore.getState().labels) {
-    if (!ids.has(id)) continue;
-    useUiStore.getState().pushToast(i18n.t('toast.labelRecreated', { name: nameOf(id) }), {
-      action: { label: i18n.t('sidebar.manageLabels'), run: () => useThemeStore.getState().openPreferences('labels') },
-    });
-  }
+  // Un seul message : un par étiquette, la pile chassait les premiers. Peu
+  // d'étiquettes, elles sont nommées ; sinon comptées, pour rester lisible.
+  const listed = names.join(', ');
+  const message = names.length === 1 ? i18n.t('toast.labelRecreated', { name: names[0] })
+    : names.length <= 3 && listed.length <= 80 ? i18n.t('toast.labelsRecreated', { names: listed })
+      : i18n.t('toast.labelsRecreatedCount', { count: names.length });
+  useUiStore.getState().pushToast(message, {
+    action: { label: i18n.t('sidebar.manageLabels'), run: () => useThemeStore.getState().openPreferences('labels') },
+    stack: true,
+  });
 }
 
 /**
@@ -5597,8 +5608,9 @@ function showRandomView(on: boolean): void {
  */
 async function topUpSearch(): Promise<ReadFailure | void> {
   const s = useFeedStore.getState();
-  if (!s.searchQuery || s.searchScan.running || !searchCorpus) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!s.searchQuery || s.searchScan.running) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'failed';
+  if (!searchCorpus) return;
   // Une recherche faite hors ligne n'est pas adossée au corpus : elle a
   // fouillé la liste en mémoire et la barre d'état le dit. La compléter
   // depuis un corpus resté en mémoire, et réécrire `scanned` à sa taille,

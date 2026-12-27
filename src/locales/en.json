@@ -992,7 +992,10 @@
     "undoing": "Undoing… {{done}}/{{total}}",
     "markAllOffline": "Offline: nothing was marked as read. Try again once connected.",
     "markAllFailed": "“All read” did not go through. Try again.",
-    "labelRecreated": "The tag “{{name}}” no longer existed in FreshRSS. A pending action recreated it."
+    "labelRecreated": "The tag “{{name}}” no longer existed in FreshRSS. A pending action recreated it.",
+    "labelsRecreated": "These tags no longer existed in FreshRSS: {{names}}. Pending actions recreated them.",
+    "labelsRecreatedCount_one": "{{count}} tag no longer existed in FreshRSS. A pending action recreated it.",
+    "labelsRecreatedCount_other": "{{count}} tags no longer existed in FreshRSS. Pending actions recreated them."
   },
   "palette": {
     "title": "Command palette",

@@ -2531,6 +2531,14 @@ summary:focus-visible,
   }
 }
 
+/* Texte long et bouton long : côte à côte sous 464 px (la pile n'a plus ses
+   440 px), le texte tenait dans 74 px. Les boutons passent dessous. */
+@media (max-width: 463px) {
+  .toast[data-stack] { flex-wrap: wrap; }
+  .toast[data-stack] .toast__message { flex-basis: 100%; }
+  .toast[data-stack] .toast__close { margin-inline-start: auto; }
+}
+
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(12px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0) scale(1); }

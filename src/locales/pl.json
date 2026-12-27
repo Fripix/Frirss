@@ -1042,7 +1042,12 @@
     "undoing": "Cofanie… {{done}}/{{total}}",
     "markAllOffline": "Brak połączenia: nic nie zostało oznaczone jako przeczytane. Spróbuj ponownie po połączeniu.",
     "markAllFailed": "„Oznacz wszystkie” nie powiodło się. Spróbuj ponownie.",
-    "labelRecreated": "Etykieta „{{name}}” już nie istniała w FreshRSS. Oczekująca akcja utworzyła ją ponownie."
+    "labelRecreated": "Etykieta „{{name}}” już nie istniała w FreshRSS. Oczekująca akcja utworzyła ją ponownie.",
+    "labelsRecreated": "Te etykiety już nie istniały w FreshRSS: {{names}}. Oczekujące akcje utworzyły je ponownie.",
+    "labelsRecreatedCount_one": "{{count}} etykieta już nie istniała w FreshRSS. Oczekująca akcja utworzyła ją ponownie.",
+    "labelsRecreatedCount_few": "{{count}} etykiety już nie istniały w FreshRSS. Oczekujące akcje utworzyły je ponownie.",
+    "labelsRecreatedCount_many": "{{count}} etykiet już nie istniało w FreshRSS. Oczekujące akcje utworzyły je ponownie.",
+    "labelsRecreatedCount_other": "{{count}} etykiety już nie istniały w FreshRSS. Oczekujące akcje utworzyły je ponownie."
   },
   "palette": {
     "title": "Paleta poleceń",

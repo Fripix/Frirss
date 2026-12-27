@@ -124,6 +124,7 @@ function ToastRow({ toast }: { toast: Toast }) {
       ref={rowRef}
       className="toast"
       data-tone={toast.tone}
+      data-stack={toast.stack ? '' : undefined}
       data-working={working ? '' : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

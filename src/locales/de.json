@@ -992,7 +992,10 @@
     "undoing": "Wird rückgängig gemacht… {{done}}/{{total}}",
     "markAllOffline": "Offline: Nichts wurde als gelesen markiert. Versuchen Sie es mit Verbindung erneut.",
     "markAllFailed": "„Alle gelesen“ ist nicht durchgegangen. Bitte erneut versuchen.",
-    "labelRecreated": "Das Label „{{name}}“ gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt."
+    "labelRecreated": "Das Label „{{name}}“ gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",
+    "labelsRecreated": "Diese Labels gab es in FreshRSS nicht mehr: {{names}}. Ausstehende Aktionen haben sie neu angelegt.",
+    "labelsRecreatedCount_one": "{{count}} Label gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",
+    "labelsRecreatedCount_other": "{{count}} Labels gab es in FreshRSS nicht mehr. Ausstehende Aktionen haben sie neu angelegt."
   },
   "palette": {
     "title": "Befehlspalette",

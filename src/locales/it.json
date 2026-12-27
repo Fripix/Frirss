@@ -992,7 +992,10 @@
     "undoing": "Annullamento… {{done}}/{{total}}",
     "markAllOffline": "Offline: niente è stato segnato come letto. Riprova quando sei connesso.",
     "markAllFailed": "«Tutto letto» non è andato a buon fine. Riprova.",
-    "labelRecreated": "L’etichetta «{{name}}» non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata."
+    "labelRecreated": "L’etichetta «{{name}}» non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata.",
+    "labelsRecreated": "Queste etichette non esistevano più in FreshRSS: {{names}}. Le azioni in attesa le hanno ricreate.",
+    "labelsRecreatedCount_one": "{{count}} etichetta non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata.",
+    "labelsRecreatedCount_other": "{{count}} etichette non esistevano più in FreshRSS. Le azioni in attesa le hanno ricreate."
   },
   "palette": {
     "title": "Palette dei comandi",

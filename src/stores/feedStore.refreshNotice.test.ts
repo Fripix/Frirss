@@ -148,6 +148,28 @@ describe('Rafraîchir : « À jour » seulement si tout a été lu', () => {
     expect(w.s().refreshResult).toEqual({ totalNew: 0, newByFeed: {} });
   });
 
+  it('appuis répétés pendant un refus : un seul message à l’écran, renouvelé', async () => {
+    idb.list = KEPT;
+    const w = await start();
+    w.down(refusal);
+    await w.refresh();
+    const first = w.useUiStore.getState().toasts[0].id;
+    await w.refresh(); await w.refresh();
+    expect(w.messages()).toEqual([REFUSED]);
+    expect(w.useUiStore.getState().toasts[0].id).not.toBe(first);
+  });
+
+  it('pendant une recherche, sans réseau : la relève a échoué', async () => {
+    const w = await start();
+    vi.mocked(w.api.fetchStreamPage).mockResolvedValue({ items: [item(1)], continuation: null } as never);
+    await w.s().search('T1');
+    w.down(offline);
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    await w.refresh();
+    expect(w.s().refreshPhase).toBe('failed');
+    expect(w.s().searchQuery).toBe('T1');
+  });
+
   it('pendant une recherche : le refus se dit par un message', async () => {
     const w = await start();
     w.useFeedStore.setState({ searchQuery: 'x' });

@@ -992,7 +992,10 @@
     "undoing": "Ongedaan maken… {{done}}/{{total}}",
     "markAllOffline": "Offline: er is niets als gelezen gemarkeerd. Probeer het opnieuw zodra je verbonden bent.",
     "markAllFailed": "‘Alles gelezen’ is niet gelukt. Probeer het opnieuw.",
-    "labelRecreated": "Het label ‘{{name}}’ bestond niet meer in FreshRSS. Een actie in de wachtrij heeft het opnieuw aangemaakt."
+    "labelRecreated": "Het label ‘{{name}}’ bestond niet meer in FreshRSS. Een actie in de wachtrij heeft het opnieuw aangemaakt.",
+    "labelsRecreated": "Deze labels bestonden niet meer in FreshRSS: {{names}}. Acties in de wachtrij hebben ze opnieuw aangemaakt.",
+    "labelsRecreatedCount_one": "{{count}} label bestond niet meer in FreshRSS. Een actie in de wachtrij heeft het opnieuw aangemaakt.",
+    "labelsRecreatedCount_other": "{{count}} labels bestonden niet meer in FreshRSS. Acties in de wachtrij hebben ze opnieuw aangemaakt."
   },
   "palette": {
     "title": "Opdrachtenpalet",

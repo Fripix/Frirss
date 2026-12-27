@@ -1042,7 +1042,12 @@
     "undoing": "Скасування… {{done}}/{{total}}",
     "markAllOffline": "Немає з’єднання: нічого не позначено як прочитане. Спробуйте ще раз після підключення.",
     "markAllFailed": "«Позначити все» не вдалося. Спробуйте ще раз.",
-    "labelRecreated": "Мітки «{{name}}» вже не було у FreshRSS. Дія, що очікувала, створила її знову."
+    "labelRecreated": "Мітки «{{name}}» вже не було у FreshRSS. Дія, що очікувала, створила її знову.",
+    "labelsRecreated": "Цих міток уже не було у FreshRSS: {{names}}. Дії, що очікували, створили їх знову.",
+    "labelsRecreatedCount_one": "{{count}} мітки вже не було у FreshRSS. Дії, що очікували, створили їх знову.",
+    "labelsRecreatedCount_few": "{{count}} міток вже не було у FreshRSS. Дії, що очікували, створили їх знову.",
+    "labelsRecreatedCount_many": "{{count}} міток вже не було у FreshRSS. Дії, що очікували, створили їх знову.",
+    "labelsRecreatedCount_other": "{{count}} мітки вже не було у FreshRSS. Дії, що очікували, створили їх знову."
   },
   "palette": {
     "title": "Палітра команд",

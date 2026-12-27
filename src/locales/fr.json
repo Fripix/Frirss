@@ -992,7 +992,10 @@
     "undoing": "Annulation… {{done}}/{{total}}",
     "markAllOffline": "Hors ligne : rien n’a été marqué comme lu. Réessayez une fois connecté.",
     "markAllFailed": "« Tout lu » n’a pas abouti. Réessayez.",
-    "labelRecreated": "L’étiquette « {{name}} » n’existait plus dans FreshRSS. Une action en attente l’a recréée."
+    "labelRecreated": "L’étiquette « {{name}} » n’existait plus dans FreshRSS. Une action en attente l’a recréée.",
+    "labelsRecreated": "Ces étiquettes n’existaient plus dans FreshRSS : {{names}}. Des actions en attente les ont recréées.",
+    "labelsRecreatedCount_one": "{{count}} étiquette n’existait plus dans FreshRSS. Une action en attente l’a recréée.",
+    "labelsRecreatedCount_other": "{{count}} étiquettes n’existaient plus dans FreshRSS. Des actions en attente les ont recréées."
   },
   "palette": {
     "title": "Palette de commandes",

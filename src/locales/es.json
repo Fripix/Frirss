@@ -992,7 +992,10 @@
     "undoing": "Deshaciendo… {{done}}/{{total}}",
     "markAllOffline": "Sin conexión: no se ha marcado nada como leído. Inténtalo de nuevo cuando estés conectado.",
     "markAllFailed": "«Todo leído» no se ha completado. Inténtalo de nuevo.",
-    "labelRecreated": "La etiqueta «{{name}}» ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear."
+    "labelRecreated": "La etiqueta «{{name}}» ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear.",
+    "labelsRecreated": "Estas etiquetas ya no existían en FreshRSS: {{names}}. Las acciones pendientes las han vuelto a crear.",
+    "labelsRecreatedCount_one": "{{count}} etiqueta ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear.",
+    "labelsRecreatedCount_other": "{{count}} etiquetas ya no existían en FreshRSS. Las acciones pendientes las han vuelto a crear."
   },
   "palette": {
     "title": "Paleta de comandos",

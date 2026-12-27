@@ -16,7 +16,7 @@ vi.mock('../lib/offlineStore', () => ({
 }));
 vi.mock('../api/feeds', () => ({
   COUNT_CAP: 9999,
-  getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(), getStreamContents: vi.fn(),
+  getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(), getStreamContents: vi.fn(), getStreamIdsSince: vi.fn(), getItemsByIds: vi.fn(),
   getStarredItems: vi.fn(async () => ({ items: [], continuation: null })),
   markAsRead: vi.fn(async () => {}), markAsUnread: vi.fn(async () => {}), markAsStarred: vi.fn(async () => {}), removeStarred: vi.fn(async () => {}),
   markAllAsRead: vi.fn(async () => {}), getUnreadItemIds: vi.fn(async () => ({ ids: [], complete: true })),
@@ -44,6 +44,9 @@ async function start(fail: (() => unknown) | null) {
   vi.mocked(api.getUnreadCounts).mockReset().mockImplementation(answer(() => [{ id: 'feed/1', count: server.unread, newestItemTimestampUsec: '0' }]));
   vi.mocked(api.getTagList).mockReset().mockImplementation(answer(() => [{ id: 'user/-/label/a', type: 'tag' }]));
   vi.mocked(api.getStreamContents).mockReset().mockImplementation(answer(() => ({ items: server.items.map(item), continuation: null })));
+  vi.mocked(api.getStarredItems).mockReset().mockImplementation(answer(() => ({ items: server.items.map(item), continuation: null })));
+  vi.mocked(api.getStreamIdsSince).mockReset().mockImplementation(answer(() => server.items.map((n) => item(n).id)));
+  vi.mocked(api.getItemsByIds).mockReset().mockImplementation(async (ids) => { if (server.fail) throw server.fail(); return server.items.map(item).filter((i) => ids.includes(i.id)) as never; });
   const { useFeedStore } = await import('./feedStore');
   const { useAuthStore } = await import('./authStore');
   const { useUiStore } = await import('./uiStore');
@@ -180,5 +183,72 @@ describe('mot de passe d’API réparé : tout se recharge seul', () => {
     await poll;
     await flush();
     expect(w.lists()).toBe(before);
+  });
+});
+
+/*
+ * Un refus qu'une lecture réussie laissait en place faisait recharger la vue à
+ * chaque relevé de la minute. Une fois réparé, le premier recharge, les autres
+ * ne demandent plus que les compteurs, dans toutes les vues.
+ */
+describe('une fois réparé, la vue ne se recharge qu’une fois', () => {
+  const feed = { id: 'feed/1', title: 'Un' };
+  const KEPT = { articles: [row(1)], continuation: 'suite', at: 1 };
+  const reads = (w: Awaited<ReturnType<typeof start>>) => [w.api.getSubscriptionList, w.api.getTagList, w.api.getStreamContents, w.api.getStarredItems, w.api.getStreamIdsSince]
+    .reduce((n, f) => n + vi.mocked(f).mock.calls.length, 0);
+
+  it.each([
+    ['flux', { selectedFeed: feed, filter: 'all' }],
+    ['accueil', { selectedFeed: null, filter: 'all' }],
+    ['non lus', { selectedFeed: null, filter: 'unread' }],
+    ['favoris', { selectedFeed: null, filter: 'starred' }],
+    ['favoris d’un flux', { selectedFeed: feed, filter: 'starred' }],
+    ['à lire plus tard', { selectedFeed: null, filter: 'readlater' }],
+    ['étiquette', { selectedFeed: { id: 'user/-/label/a', title: 'a' }, filter: 'all' }],
+    ['au hasard', { selectedFeed: feed, filter: 'all', randomView: true }],
+  ])('%s, avec et sans liste gardée, pleine et vide', async (_name, view) => {
+    for (const kept of [undefined, KEPT]) for (const items of [[3, 2, 1], []]) {
+      idb.list = kept;
+      const w = await start(refusal);
+      w.server.items = items;
+      w.useFeedStore.setState(view as never);
+      await w.s().loadArticles(); await flush();
+      expect(w.s().serverRefused).toBe(true);
+      w.server.fail = null;
+      await w.s().syncCounts({ recover: true }); await flush();
+      expect(w.s().serverRefused).toBe(false);
+      const before = reads(w);
+      const skeletons: boolean[] = [];
+      const stop = w.useFeedStore.subscribe((s) => skeletons.push(s.loading));
+      for (let i = 0; i < 3; i++) { await w.s().syncCounts({ recover: true }); await flush(); }
+      stop();
+      expect([reads(w) - before, skeletons.includes(true)]).toEqual([0, false]);
+    }
+  });
+
+  // La suite d'une liste gardée ne dit rien de son haut, jamais relu : le refus
+  // reste, et le relevé suivant la complète, une fois.
+  it('« charger la suite » d’une liste gardée réussit avant le relevé', async () => {
+    idb.list = KEPT;
+    const w = await start(refusal);
+    w.server.fail = null;
+    await w.s().loadMore(); await flush();
+    expect(w.s().serverRefused).toBe(true);
+    await w.s().syncCounts({ recover: true }); await flush();
+    expect(w.s()).toMatchObject({ serverRefused: false, subscriptions: [{ id: 'feed/1' }] });
+    const before = reads(w);
+    await w.s().syncCounts({ recover: true }); await flush();
+    expect(reads(w)).toBe(before);
+  });
+
+  it('une recherche lancée sous le refus : le relevé ne recharge pas la liste à sa place', async () => {
+    const w = await start(refusal);
+    w.server.fail = null;
+    vi.mocked(w.api.fetchStreamPage).mockResolvedValue({ items: [item(1)], continuation: null } as never);
+    await w.s().search('T1'); await flush();
+    const before = reads(w);
+    await w.s().syncCounts({ recover: true }); await flush();
+    expect(reads(w)).toBe(before);
+    expect(w.s().searchQuery).toBe('T1');
   });
 });

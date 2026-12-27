@@ -219,9 +219,14 @@ export interface Toast {
    * l'appelant qui le libère.
    */
   progress?: { done: number; total: number };
+  /** Jamais chassé par un message suivant : un « Annuler » ne se rattrape pas. */
+  keep?: true;
+  /** Sur un écran étroit, les boutons passent sous le texte, trop long à côté. */
+  stack?: true;
 }
 
-/** Au-delà, les plus anciens sortent — une pile de messages masquerait l'app. */
+/** Au-delà, les plus anciens sortent — une pile de messages masquerait l'app.
+ *  Sauf ceux marqués `keep`, qui partent d'eux-mêmes. */
 export const MAX_TOASTS = 3;
 
 export interface UiState {
@@ -234,7 +239,7 @@ export interface UiState {
 
   toasts: Toast[];
   /** Empile un message ; renvoie son identifiant. */
-  pushToast: (message: string, opts?: { action?: Toast['action']; tone?: Toast['tone']; progress?: Toast['progress'] }) => number;
+  pushToast: (message: string, opts?: Omit<Toast, 'id' | 'message'>) => number;
   /** Change un bandeau déjà affiché — message, avancement, ton. */
   updateToast: (id: number, patch: Partial<Omit<Toast, 'id'>>) => void;
   dismissToast: (id: number) => void;
@@ -1276,9 +1281,15 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   toasts: [],
   pushToast: (message, opts) => {
     const id = ++toastSeq;
-    set((state) => ({
-      toasts: [...state.toasts, { id, message, ...opts }].slice(-MAX_TOASTS),
-    }));
+    set((state) => {
+      const toasts = [...state.toasts, { id, message, ...opts }];
+      while (toasts.length > MAX_TOASTS) {
+        const oldest = toasts.findIndex((t) => !t.keep && t.id !== id);
+        if (oldest < 0) break;
+        toasts.splice(oldest, 1);
+      }
+      return { toasts };
+    });
     return id;
   },
   updateToast: (id, patch) => set((state) => ({

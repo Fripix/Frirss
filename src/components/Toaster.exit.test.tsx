@@ -143,3 +143,23 @@ describe('Toaster — un message s’efface au lieu de disparaître', () => {
     expect(rule).toMatch(/pointer-events:\s*none/);
   });
 });
+
+/*
+ * « Gérer les étiquettes » laissait 74 px au texte à 320 px de large. Seul le
+ * message qui le demande passe ses boutons dessous, et sous 464 px seulement.
+ */
+describe('Toaster — boutons sous le texte, sur demande', () => {
+  it('un message ordinaire, « Annuler » compris, garde sa mise en page', () => {
+    useUiStore.setState({ toasts: [] });
+    const view = render(<Toaster />);
+    act(() => {
+      const { pushToast } = useUiStore.getState();
+      pushToast('12 articles marqués', { action: { label: 'Annuler', run: () => {} }, keep: true });
+      pushToast('Une phrase longue', { action: { label: 'Gérer les étiquettes', run: () => {} }, stack: true });
+    });
+    expect([...view.container.querySelectorAll('.toast')].map((t) => t.hasAttribute('data-stack'))).toEqual([false, true]);
+    const css = fs.readFileSync(path.resolve('src/styles/index.css'), 'utf8');
+    expect(css).toMatch(/@media \(max-width: 463px\) \{\s*\.toast\[data-stack\] \{ flex-wrap: wrap; \}/);
+    cleanup();
+  });
+});

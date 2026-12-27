@@ -52,18 +52,52 @@ describe('ServerCredentialsForm', () => {
   });
 
   // La liste disait toujours « FreshRSS a refusé la connexion » après la réparation.
-  it('accepté : le store recharge la vue de ce serveur, puis relit les compteurs s’il y avait des actions en attente', async () => {
+  function spies(replay: () => Promise<void> = async () => {}) {
     const order: string[] = [];
-    const reloadAfterRepair = vi.fn(async (id: unknown) => { order.push(`vue ${id}`); });
-    const syncCounts = vi.fn(async () => { order.push('compteurs'); });
-    const replayQueue = vi.fn(async () => { order.push('file'); });
-    useFeedStore.setState({ reloadAfterRepair, syncCounts, replayQueue, pendingActions: 2 } as never);
+    useFeedStore.setState({
+      reloadAfterRepair: vi.fn(async (id: unknown) => { order.push(`vue ${id}`); }),
+      syncCounts: vi.fn(async () => { order.push('compteurs'); }),
+      replayQueue: vi.fn(() => { order.push('file'); return replay(); }),
+    } as never);
+    return order;
+  }
+
+  // Lus avant l'envoi, les compteurs ignoraient ces actions : 9, 12, puis 9.
+  it('accepté : la file part d’abord, la vue de ce serveur se relit ensuite, une fois', async () => {
+    const order = spies();
     render(<ServerCredentialsForm server={server} isActive onSaved={() => {}} onClose={() => {}} />);
     await submit('secret');
-    expect(order).toEqual(['vue 4', 'file', 'file', 'compteurs']);
-    useFeedStore.setState({ pendingActions: 0 } as never);
+    expect(order).toEqual(['file', 'file', 'vue 4']);
+  });
+
+  it('la file échoue : la vue se relit quand même', async () => {
+    const order = spies(async () => { throw new Error('x'); });
+    render(<ServerCredentialsForm server={server} isActive onSaved={() => {}} onClose={() => {}} />);
     await submit('secret');
-    expect(syncCounts).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['file', 'file', 'vue 4']);
+  });
+
+  it('la file reste sans réponse : la vue n’attend pas, les compteurs se relisent à la fin', async () => {
+    vi.useFakeTimers();
+    try {
+      let answer = () => {};
+      const order = spies(() => new Promise<void>((r) => { answer = r; }));
+      render(<ServerCredentialsForm server={server} isActive onSaved={() => {}} onClose={() => {}} />);
+      await submit('secret');
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(order).toEqual(['file']);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(order).toEqual(['file', 'vue 4']);
+      await act(async () => { answer(); await vi.advanceTimersByTimeAsync(0); answer(); await vi.advanceTimersByTimeAsync(0); });
+      expect(order).toEqual(['file', 'vue 4', 'file', 'compteurs']);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('serveur qui n’était pas actif : aucune file, le store juge s’il l’est devenu', async () => {
+    const order = spies();
+    render(<ServerCredentialsForm server={server} isActive={false} onSaved={() => {}} onClose={() => {}} />);
+    await submit('secret');
+    expect(order).toEqual(['vue 4']);
   });
 
   it('refusé, ou non enregistré : rien n’est rechargé', async () => {

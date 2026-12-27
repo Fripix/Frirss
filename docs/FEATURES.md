@@ -376,7 +376,10 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   tombe et la file repart ; le jeton d'écriture, tenu par le serveur, suit
   seul les nouveaux identifiants. **La vue se recharge seule** (1.12.0,
   `reloadAfterRepair`) : après un refus, la liste, les flux, les compteurs et
-  les étiquettes reviennent sans « Réessayer ». Une liste lue normalement ne
+  les étiquettes reviennent sans « Réessayer ». La file d'attente part d'abord,
+  4 s au plus (`QUEUE_WAIT_MS`) : lus avant elle, les compteurs remontaient puis
+  redescendaient. Plus lente, ou sans réponse, elle ne retient pas la vue, et
+  les compteurs se relisent quand elle a fini. Une liste lue normalement ne
   bouge pas, et réparer un autre serveur que l'actif ne recharge rien. Région de statut
   montée en permanence ; Échap ferme ; le focus revient au bouton. Le bandeau
   de refus (`connection.refusedByServer`) y renvoie avec les vrais libellés
@@ -3622,6 +3625,8 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   relevés AVANT l'appel (`getUnreadItemIds`, `stream/items/ids` avec `xt`), puis
   un bandeau propose « Annuler », qui les remet non lus par lots de
   `UNDO_BATCH` (**100**).
+  Ce bandeau n'est jamais chassé par les messages suivants (`keep`, 1.12.0) :
+  la pile est bornée à trois, et le plus ancien partait, « Annuler » compris.
   ⚠️ **100 et non 500.** Un premier essai à 500 a été mesuré sur l'instance de
   dev le 2026-09-30, journaux du conteneur à l'appui : le premier lot passait
   en 784 ms, le second expirait à **30 s** (`POST /api/proxy 504`) en bloquant
@@ -8969,7 +8974,7 @@ des flux ayant reçu du contenu.
 
 **« À jour » se dit seulement si tout a été lu** (1.12.0) : abonnements,
 compteurs et liste. FreshRSS refuse le mot de passe d'API : ce refus seul, redit
-à chaque appui. Rien n'a pu être lu (hors ligne, portail, serveur en panne) :
+à chaque appui sans s'empiler. Rien n'a pu être lu (hors ligne, portail, serveur en panne) :
 « La relève a échoué ». Une partie seulement, par exemple le flux ouvert en
 erreur : « Relève inachevée », ou le nombre de nouveaux articles si les compteurs
 en ont montré. L'invitation « Activer la relève des flux » n'accompagne pas un
@@ -9675,7 +9680,10 @@ mises en file et rejouées au retour.
   actions. Un serveur qui n'a encore jamais marqué ses réponses garde la règle
   des trois essais. ⚠️ Limite : si le proxy inverse coupe toujours une écriture
   avant que FriRSS n'ait répondu, elle est gardée et renvoyée une fois par
-  minute, comme derrière un serveur muet. Test :
+  minute, comme derrière un serveur muet. Pareil s'il remplace les pages
+  d'erreur de FriRSS et retire la marque : les 5xx de FreshRSS passent alors
+  pour les siens, et une action que FreshRSS refuse ainsi à chaque fois reste
+  en attente, comptée dans le bandeau. Test :
   `feedStore.replayUnanswered.test.ts`.
 - **Un relevé qui aboutit reprend ce qui est resté sans réponse** (1.12.0,
   `resumeReplay`, appelé par `syncCounts`) : le relevé de chaque minute, le
@@ -9695,7 +9703,8 @@ mises en file et rejouées au retour.
     minute la jetterait en trois minutes de panne. Elle attend un autre départ
     de la liste ci-dessus, comme avant.
   - **Coût** : au plus trois envois par relevé quand personne ne répond aux
-    écritures. Une action bloquée pour toujours (extension du navigateur)
+    écritures, plus une lecture de la liste des étiquettes si l'une d'elles
+    pose une étiquette existante. Une action bloquée pour toujours (extension du navigateur)
     coûte un envoi par minute, et la question au portail que tout appel sans
     réponse déclenche (`/api/auth/status`) : 120 demandes par heure tant que
     l'app est ouverte, sans relevé de plus. Pas de reprise pendant une actualisation des flux, qui
@@ -9851,8 +9860,9 @@ mises en file et rejouées au retour.
   - **une étiquette supprimée ou renommée sur un autre appareil pendant que
     celui-ci est hors ligne revient au rejeu** : FreshRSS crée toute étiquette
     inconnue qu'on pose, et son API ne donne que des noms, pas de quoi suivre
-    un renommage. **L'app le dit** (1.12.0, `tellRecreatedLabels`) : un message
-    par étiquette recréée, avec « Gérer les étiquettes ». Pour le savoir, le
+    un renommage. **L'app le dit** (1.12.0, `tellRecreatedLabels`) : un seul
+    message par rejeu, avec « Gérer les étiquettes ». Jusqu'à trois étiquettes
+    y sont nommées ; au-delà, ou si les noms sont longs, elles sont comptées. Pour le savoir, le
     rejeu relit la liste une fois avant d'en poser une qui existait au moment
     du geste (`listed`). Le geste part quand même : le retenir en attendant une
     réponse le perdrait si le message, qui dure quelques secondes, passe

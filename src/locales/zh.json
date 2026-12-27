@@ -992,7 +992,10 @@
     "undoing": "正在撤销… {{done}}/{{total}}",
     "markAllOffline": "离线：没有任何文章被标为已读。联网后请重试。",
     "markAllFailed": "“全部标为已读”未成功，请重试。",
-    "labelRecreated": "FreshRSS 中已没有标签“{{name}}”，一个待处理的操作重新创建了它。"
+    "labelRecreated": "FreshRSS 中已没有标签“{{name}}”，一个待处理的操作重新创建了它。",
+    "labelsRecreated": "FreshRSS 中已没有这些标签：{{names}}。待处理的操作重新创建了它们。",
+    "labelsRecreatedCount_one": "FreshRSS 中已没有 {{count}} 个标签，一个待处理的操作重新创建了它。",
+    "labelsRecreatedCount_other": "FreshRSS 中已没有 {{count}} 个标签，待处理的操作重新创建了它们。"
   },
   "palette": {
     "title": "命令面板",

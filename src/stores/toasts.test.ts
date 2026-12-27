@@ -62,4 +62,23 @@ describe('toasts', () => {
     useUiStore.getState().pushToast('a');
     expect(localStorage.getItem('frirss_toasts')).toBeNull();
   });
+
+  // Un « Annuler » chassé par un message de passage ne se rattrape pas.
+  it('un « Annuler » n’est jamais chassé, même en plein travail', () => {
+    const { pushToast, updateToast } = useUiStore.getState();
+    const undo = { action: { label: 'Annuler', run: () => {} }, keep: true } as const;
+    const id = pushToast('12 lus', undo);
+    for (let i = 0; i < 4; i++) pushToast(`n${i}`);
+    expect(useUiStore.getState().toasts.map((t) => t.message)).toEqual(['12 lus', 'n2', 'n3']);
+    updateToast(id, { message: 'Annulation…', action: undefined, progress: { done: 0, total: 12 } });
+    for (let i = 4; i < 8; i++) pushToast(`n${i}`);
+    expect(useUiStore.getState().toasts.map((t) => t.message)).toEqual(['Annulation…', 'n6', 'n7']);
+  });
+
+  it('rien que des « Annuler » : tous restent, et un message de passage se voit quand même', () => {
+    const { pushToast } = useUiStore.getState();
+    for (let i = 0; i < 4; i++) pushToast(`u${i}`, { action: { label: 'Annuler', run: () => {} }, keep: true });
+    pushToast('a'); pushToast('b');
+    expect(useUiStore.getState().toasts.map((t) => t.message)).toEqual(['u0', 'u1', 'u2', 'u3', 'b']);
+  });
 });

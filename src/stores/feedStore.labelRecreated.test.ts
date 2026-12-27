@@ -28,7 +28,7 @@ vi.mock('../api/feeds', () => ({
   renameTag: vi.fn(), deleteTag: vi.fn(), clearWriteToken: vi.fn(), itemIdsNewerThanEntry: vi.fn(async () => []),
 }));
 vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
-vi.mock('../i18n', () => ({ default: { t: (k: string, o?: { name?: string }) => (o?.name ? `${k}:${o.name}` : k) } }));
+vi.mock('../i18n', () => ({ default: { t: (k: string, o?: { name?: string; names?: string; count?: number }) => [k, o?.name ?? o?.names ?? o?.count].filter((v) => v !== undefined).join(':') } }));
 
 const L = (n: string) => `user/-/label/${n}`;
 const LATER = L('À lire plus tard');
@@ -108,6 +108,33 @@ describe('étiquette partie de FreshRSS pendant qu’un geste attendait', () => 
     await w.replay();
     expect(server.tags).toEqual(['Cuisine']);
     expect(w.toasts().map((t) => t.message)).toEqual([TOLD('Cuisine')]);
+  });
+});
+
+describe('plusieurs étiquettes recréées par le même rejeu : un seul message', () => {
+  const recreate = async (names: string[]) => {
+    const server = fresh('Lecture', ...names);
+    const w = await open(server);
+    server.up = false;
+    for (const n of names) await w.label('a1', n);
+    server.tags = ['Lecture'];
+    await w.replay();
+    expect(server.on.map(([, n]) => n).sort()).toEqual([...names].sort());
+    return w;
+  };
+
+  it('deux ou trois : nommées', async () => {
+    const w = await recreate(['Cuisine', 'Sport', 'Voyage']);
+    expect(w.toasts().map((t) => t.message)).toEqual(['toast.labelsRecreated:Cuisine, Sport, Voyage']);
+    expect(w.toasts()[0].action?.label).toBe('sidebar.manageLabels');
+  });
+
+  it('plus de trois, ou des noms trop longs : comptées', async () => {
+    let w = await recreate(['A', 'B', 'C', 'D', 'E']);
+    expect(w.toasts().map((t) => t.message)).toEqual(['toast.labelsRecreatedCount:5']);
+    localStorage.clear(); idb.labels = undefined; idb.queue = [];
+    w = await recreate(['x'.repeat(60), 'y'.repeat(60)]);
+    expect(w.toasts().map((t) => t.message)).toEqual(['toast.labelsRecreatedCount:2']);
   });
 });
 
@@ -194,6 +221,18 @@ describe('ce qui ne se dit pas', () => {
     await w.label('a1', 'Cuisine');
     server.tags = ['cuisine'];
     vi.mocked(w.api.setArticleLabel).mockResolvedValue(undefined);
+    await w.replay();
+    expect(w.s().pendingActions).toBe(0);
+    expect(w.toasts()).toEqual([]);
+  });
+
+  it('la relecture échoue juste après l’envoi : rien n’est affirmé', async () => {
+    const server = Object.assign(fresh('Cuisine'), { tagListDown: false });
+    const w = await open(server);
+    server.up = false;
+    await w.label('a1', 'Cuisine');
+    server.tags = ['cuisine'];
+    vi.mocked(w.api.setArticleLabel).mockImplementation(async () => { server.tagListDown = true; });
     await w.replay();
     expect(w.s().pendingActions).toBe(0);
     expect(w.toasts()).toEqual([]);
