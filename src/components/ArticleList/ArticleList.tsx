@@ -75,6 +75,31 @@ const listLimitMem = new Map<string, number>();
 // du haut, et la position en pixels cachait au-dessus les non-lus qu'on avait
 // sous les yeux (campagne 1.11.5-r2, anomalie 8).
 const listAnchorMem = new Map<string, ListAnchor>();
+// À qui est la liste affichée : son serveur, sa vue, sa recherche. Gardé hors du
+// composant : la liste se remonte quand on tourne l'appareil, et elle prenait
+// les résultats d'une recherche qui se ferme pour la liste de la vue.
+interface ListOwner { list: Article[]; server: string; view: string; search: string }
+let listOwner: ListOwner | null = null;
+/**
+ * Relève à qui est `list`, qui vient de changer (ou d'être remontée : la même
+ * liste garde son propriétaire). Fermer une recherche laisse ses résultats à
+ * l'écran jusqu'à la relecture : ceux dont une ligne change entre-temps (lue,
+ * cochée) restent des résultats.
+ */
+const noteListOwner = (list: Article[]): void => {
+  const before = listOwner;
+  if (before?.list === list) return;
+  const { selectedFeed, filter, searchQuery, loading, revalidating } = useFeedStore.getState();
+  const now: ListOwner = {
+    list, server: String(useAuthStore.getState().activeServerId ?? ''), view: `${selectedFeed?.id ?? ''}:${filter}`, search: searchQuery,
+  };
+  if (before?.search && !searchQuery && (loading || revalidating) && list.length > 0
+    && before.server === now.server && before.view === now.view) {
+    const results = new Set(before.list.map((a) => a.id));
+    if (list.every((a) => results.has(a.id))) { listOwner = { ...before, list }; return; }
+  }
+  listOwner = now;
+};
 /** Sélecteur d'une ligne (ou carte) de la liste par l'id de son article. */
 const rowSelector = (id: string) =>
   `[data-article-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`;
@@ -682,13 +707,10 @@ export default function ArticleList() {
   // les résultats jusqu'à sa liste. Rendue sur eux, la position partait avec le
   // résultat que le navigateur gardait en place à l'arrivée de la liste
   // (ancrage du défilement) : 40 articles plus bas.
-  const listOwnerRef = useRef({ server: activeServerId, search: searchQuery });
+  useLayoutEffect(() => { noteListOwner(articles); }, [articles]);
   useLayoutEffect(() => {
-    listOwnerRef.current = { server: useAuthStore.getState().activeServerId, search: useFeedStore.getState().searchQuery };
-  }, [articles]);
-  useLayoutEffect(() => {
-    if (String(listOwnerRef.current.server ?? '') !== String(useAuthStore.getState().activeServerId ?? '')
-      || listOwnerRef.current.search !== useFeedStore.getState().searchQuery) {
+    if (listOwner?.server !== String(useAuthStore.getState().activeServerId ?? '')
+      || listOwner.search !== useFeedStore.getState().searchQuery) {
       restoredKeyRef.current = null;
       return;
     }

@@ -2006,7 +2006,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     rendu ni relevé sur eux. La position était posée sur les résultats, le
     navigateur gardait ensuite l'un d'eux en place à l'arrivée de la liste, et
     l'on se retrouvait des dizaines d'articles plus loin (corrigé en 1.12.0,
-    sur tous les appareils). Chaque vue retient aussi l'article qui était en haut et son
+    sur tous les appareils). Tourner l'appareil ou marquer lu un résultat
+    pendant cette attente n'y change rien (`noteListOwner`, gardé hors du
+    composant, que la rotation remonte). Chaque vue retient aussi l'article qui était en haut et son
     décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
     il reprend sa place dès la restauration s'il est dans la liste affichée
     (cache mémoire vide, liste remontée après la relecture en 2 colonnes), et

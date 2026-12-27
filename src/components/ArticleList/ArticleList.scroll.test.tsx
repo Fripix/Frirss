@@ -825,6 +825,76 @@ describe('la position de défilement appartient à la vue (L-09)', () => {
       expect(scroller().scrollTop).toBe(730);
     });
 
+    // Campagne 1.12.0-r5, relecture V, M1 : la liste prenait les résultats
+    // encore affichés pour celle de la vue dès que quelque chose changeait
+    // pendant l'attente.
+    const turn = () => { cleanup(); render(<ArticleList />); };
+
+    it('appareil tourné pendant la fermeture (liste remontée sur les résultats) : la place est rendue', () => {
+      start(730);
+      search();
+      close();
+      turn();
+      expect(scroller().scrollTop).toBe(0);
+      moveTo(4500);
+      answer();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it('tourné deux fois, et un résultat marqué lu entre les deux : pareil', () => {
+      start(730);
+      search();
+      close();
+      turn();
+      act(() => useFeedStore.setState((s) => ({ articles: s.articles.map((a) => (a.id === hits[1].id ? { ...a, read: true } : a)) })));
+      turn();
+      moveTo(4500);
+      answer();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it.each([
+      ['marqué lu', (list: Article[]) => list.map((a) => (a.id === hits[1].id ? { ...a, read: true } : a))],
+      ['coché, sorti de la liste', (list: Article[]) => list.filter((a) => a.id !== hits[1].id)],
+    ])('un résultat %s pendant l’attente ne fait pas passer les résultats pour la liste', (_what, change) => {
+      start(730);
+      search();
+      close();
+      act(() => useFeedStore.setState((s) => ({ articles: change(s.articles) })));
+      moveTo(4500);
+      answer();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it('la recherche trouvait toute la liste : la liste relue est bien celle de la vue', () => {
+      start(730);
+      search([...full]);
+      close();
+      answer([...full]);
+      expect(scroller().scrollTop).toBe(730);
+      moveTo(1500);
+      turn();
+      expect(scroller().scrollTop).toBe(1500);
+    });
+
+    it('un autre flux ouvert depuis les résultats, sa liste gardée tout entière parmi eux : elle s’ouvre à sa place', () => {
+      start(730);
+      search();
+      moveTo(300);
+      act(() => useFeedStore.setState({ searchQuery: '', selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: hits.slice(0, 11), revalidating: true }));
+      expect(scroller().scrollTop).toBe(0);
+      moveTo(200);
+      answer([...hits.slice(0, 11)]);
+      expect(scroller().scrollTop).toBe(200);
+    });
+
+    it('tourné sans recherche : la place de la vue est rendue au montage, comme avant', () => {
+      start(730);
+      act(() => useFeedStore.setState({ revalidating: true }));
+      turn();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
     it('le défilement d’après s’enregistre de nouveau pour la vue', () => {
       const feedA = useFeedStore.getState().selectedFeed;
       start(730);
