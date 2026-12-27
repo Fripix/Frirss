@@ -191,7 +191,11 @@ le dit aussi).
   sont des redirections, `authLimiter` n'y verrait rien), et un `state` à usage
   unique (son `jti`, gardé en mémoire jusqu'à son expiration, comme les tickets
   de liaison). Le `state` est consommé juste avant l'échange du code : un
-  rappel sans `verifier` ne coûte rien au fournisseur et ne l'use pas. Au-delà
+  rappel sans `verifier` ne coûte rien au fournisseur et ne l'use pas. Un
+  `state` de plus de 4 096 caractères ou trop imbriqué est refusé sans être
+  analysé (1.12.0) : la vérification d'un jeton lit son JSON avant sa
+  signature. `requireAuth` cherche de même la session avant de lire le jeton
+  (`tokenLookup.test.ts`). Au-delà
   de la limite : redirection vers `#oidc_error=too_many`, pas un 429 (le
   navigateur aurait affiché du JSON) ; le client le dit `login.errorTooMany`
   (`oidcErrorKey`, et dans le message de liaison depuis le compte). ⚠️ Limite

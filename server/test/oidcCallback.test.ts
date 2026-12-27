@@ -75,6 +75,33 @@ describe('retour SSO — state à usage unique', () => {
   });
 });
 
+// Le `state` arrive d'un inconnu, et `jwt.verify` analyse son contenu avant la signature.
+describe('retour SSO — state démesuré', () => {
+  it('refuse sans l’analyser un state trop long ou trop imbriqué', async () => {
+    const part = (json: string) => Buffer.from(json).toString('base64url');
+    const deep = '['.repeat(200) + ']'.repeat(200);
+    const verify = vi.spyOn(jwt, 'verify');
+    try {
+      for (const state of ['x'.repeat(5000), `${part(deep)}.${part('{}')}.x`, `${part('{"alg":"HS256"}')}.${part(deep)}.x`]) {
+        expect((await callback(state, '198.51.100.4')).headers.location).toBe('/#oidc_error=invalid_state');
+      }
+      const twice = await request(app).get('/api/auth/oidc/callback?code=c&state=a&state=b').set('X-Forwarded-For', '198.51.100.4');
+      expect(twice.headers.location).toBe('/#oidc_error=invalid_state');
+      expect(verify).not.toHaveBeenCalled();
+    } finally {
+      verify.mockRestore();
+    }
+  });
+
+  it('un vrai state passe, adresse longue comprise', async () => {
+    const err = silent();
+    const res = await request(app).get('/api/auth/oidc/login').set('X-Forwarded-For', '198.51.100.5').set('Host', `${'a.'.repeat(120)}example.com`);
+    const back = await callback(stateOf(res.headers.location), '198.51.100.5');
+    err.mockRestore();
+    expect(back.headers.location).toBe('/#oidc_error=token_exchange');
+  });
+});
+
 describe('retour SSO — cadence', () => {
   it('coupe une adresse qui insiste, et le fournisseur ne voit plus rien', { timeout: 30_000 }, async () => {
     const err = silent();

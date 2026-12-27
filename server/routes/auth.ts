@@ -8,6 +8,7 @@ import db, { getSetting, getJwtSecret, userCount } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { getOidcConfig, getDiscovery, getRedirectUri, isOidcEnabled, oidcFetch } from '../oidc.js';
 import { parseCookieHeader } from '../cookies.js';
+import { jsonTooDeep } from '../jsonDepth.js';
 import { accountFieldError, isValidEmail, rateLimitIpKey } from '../validate.js';
 
 const router = Router();
@@ -416,6 +417,15 @@ const usedLinkTickets = new Map<string, number>();
 // Retirés à leur expiration. Le limiteur borne ce qu'on peut y faire entrer.
 const usedStates = new Map<string, number>();
 
+// Le nôtre tient en quelques centaines de caractères et un seul niveau.
+const MAX_STATE_LENGTH = 4096;
+
+/** `jwt.verify` analyse le JSON d'un `state` avant sa signature : un inconnu l'écrit. */
+function stateOutOfBounds(state: unknown): boolean {
+  return typeof state !== 'string' || state.length > MAX_STATE_LENGTH
+    || state.split('.', 2).some((part) => jsonTooDeep(Buffer.from(part, 'base64'), 8));
+}
+
 router.post('/oidc/link/complete', requireAuth, (req, res) => {
   const ticket = req.body?.ticket;
   let decoded: { t?: string; uid?: number; sub?: string; jti?: string; exp?: number };
@@ -482,6 +492,7 @@ router.get('/oidc/callback', oidcCallbackLimiter, async (req, res) => {
     // Verify state
     let decoded: { t?: string; redirectUri?: string; link?: number; jti?: string; exp?: number };
     try {
+      if (stateOutOfBounds(state)) throw new Error('state out of bounds');
       decoded = jwt.verify(state, getJwtSecret(), { algorithms: ['HS256'] }) as typeof decoded;
     } catch {
       return res.redirect('/#oidc_error=invalid_state');

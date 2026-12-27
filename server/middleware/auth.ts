@@ -17,13 +17,13 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = header.slice(7);
 
   try {
-    const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as { userId: number };
-
-    // Check session still exists in DB
+    // The session first, by the raw token: `jwt.verify` parses the token's JSON
+    // before checking its signature, and an unknown token is anyone's text.
     const session = db.prepare('SELECT * FROM sessions WHERE token = ?').get(token) as { expires_at: string } | undefined;
     if (!session) {
       return res.status(401).json({ error: 'Session expired' });
     }
+    const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as { userId: number };
 
     // Check expiration
     if (new Date(session.expires_at) < new Date()) {
