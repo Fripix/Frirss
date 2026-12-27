@@ -991,7 +991,8 @@
     "undoPartial_other": "{{count}} de {{total}} artículos vueltos a no leídos",
     "undoing": "Deshaciendo… {{done}}/{{total}}",
     "markAllOffline": "Sin conexión: no se ha marcado nada como leído. Inténtalo de nuevo cuando estés conectado.",
-    "markAllFailed": "«Todo leído» no se ha completado. Inténtalo de nuevo."
+    "markAllFailed": "«Todo leído» no se ha completado. Inténtalo de nuevo.",
+    "labelRecreated": "La etiqueta «{{name}}» ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear."
   },
   "palette": {
     "title": "Paleta de comandos",

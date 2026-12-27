@@ -991,7 +991,8 @@
     "undoPartial_other": "{{count}} articles remis en non lus sur {{total}}",
     "undoing": "Annulation… {{done}}/{{total}}",
     "markAllOffline": "Hors ligne : rien n’a été marqué comme lu. Réessayez une fois connecté.",
-    "markAllFailed": "« Tout lu » n’a pas abouti. Réessayez."
+    "markAllFailed": "« Tout lu » n’a pas abouti. Réessayez.",
+    "labelRecreated": "L’étiquette « {{name}} » n’existait plus dans FreshRSS. Une action en attente l’a recréée."
   },
   "palette": {
     "title": "Palette de commandes",

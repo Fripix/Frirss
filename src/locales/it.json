@@ -991,7 +991,8 @@
     "undoPartial_other": "{{count}} di {{total}} articoli di nuovo da leggere",
     "undoing": "Annullamento… {{done}}/{{total}}",
     "markAllOffline": "Offline: niente è stato segnato come letto. Riprova quando sei connesso.",
-    "markAllFailed": "«Tutto letto» non è andato a buon fine. Riprova."
+    "markAllFailed": "«Tutto letto» non è andato a buon fine. Riprova.",
+    "labelRecreated": "L’etichetta «{{name}}» non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata."
   },
   "palette": {
     "title": "Palette dei comandi",

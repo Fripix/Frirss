@@ -56,7 +56,7 @@ import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, s
 import { computeRefreshDelta, type RefreshDelta } from '../lib/refreshDelta';
 import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
 import { isValidCategoryName } from '../lib/feedCategories';
-import { nameOwners, takenBy, userLabels } from '../lib/labelNames';
+import { nameOf, nameOwners, takenBy, userLabels } from '../lib/labelNames';
 import { newCategoryChoice } from '../lib/addFeedCheck';
 import {
   actionKey, mergeAction, isNetworkFailure, shouldRetry, hadNoAnswer, replayOrder, MAX_UNANSWERED_IN_A_ROW,
@@ -1723,6 +1723,7 @@ async function enqueueAction(
     key, articleId, type, value, labelId, at: Date.now(), attempts: 0, scope, seq: g.seq, sourceId: article.sourceId,
     ...(g.offline ? { unsent: true } : {}),
     ...(hadNoAnswer(err) ? { unanswered: 1 } : {}), // le prochain relevé la reprend
+    ...(labelId && value && !isSavedCategory(labelId) && useFeedStore.getState().labels.some((l) => l.id === labelId) ? { listed: true } : {}),
   });
   unsettledGestures.delete(g); // c'est la file qui le porte
   // La valeur que la file a gardée : un ancien geste qui échoue tard n'y écrase
@@ -4880,6 +4881,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const taken: { change: CountChange; readings: number }[] = [];
     let refused = false;
     let unansweredInARow = 0;
+    // Les étiquettes que FreshRSS n'a plus, lues avant d'en poser une qui
+    // existait au moment du geste ; `recreated` : celles que l'envoi a refaites.
+    let missing: ((labelId: string) => boolean) | null = null;
+    const recreated = new Set<string>();
     for (const action of mine) {
       if (!stopped && !memeContexte()) stopped = true;
       // Arrêté : l'action et les suivantes restent, intactes, pour le retour
@@ -4889,6 +4894,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // l'envoyer écraserait ce geste.
       const current = actionQueue.find((a) => a.key === action.key);
       if (!current || current.at !== action.at) continue;
+      if (action.listed) missing ??= await readMissingLabels();
       try {
         // Sous la clé du geste direct (relecture R2) : un « non lu » touché
         // pendant l'envoi rejoué de « lu » partait en parallèle, et FreshRSS
@@ -4937,6 +4943,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         else {
           delivered = true;
           deliveries++;
+          if (action.listed && action.labelId && missing?.(action.labelId)) recreated.add(action.labelId);
           if (change) taken.push({ change, readings });
           // La file se videra en fin de rejeu, et une lecture partie avant cet envoi
           // n'en saura rien : le registre prend le relais d'`applyQueued`.
@@ -5033,6 +5040,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         ? (memeContexte() ? { replayRefusedByServer: true } : {})
         : delivered ? { replayRefusedByServer: false } : {}),
     });
+    if (recreated.size && memeContexte()) void tellRecreatedLabels(recreated);
     })();
     replayInFlight = run;
     try {
@@ -5510,6 +5518,36 @@ async function rereadStructure(): Promise<void> {
     return; // les étiquettes se rangent selon les catégories : sans elles, rien
   }
   await useFeedStore.getState().loadLabels({ newCountsOnly: true, stale });
+}
+
+/**
+ * Dit quelles étiquettes FreshRSS n'a plus. Liste illisible, ou vide (douteuse :
+ * il y met toujours les favoris) : aucune, on n'affirme rien.
+ */
+async function readMissingLabels(): Promise<(labelId: string) => boolean> {
+  const tags = await getTagList().catch(() => []);
+  const listed = new Set(tags.map((t) => t.id));
+  return (labelId) => tags.length > 0 && !listed.has(labelId);
+}
+
+/**
+ * Le rejeu vient de recréer des étiquettes supprimées ou renommées ailleurs :
+ * l'API ne donne que des noms, rien ne relie l'ancien au nouveau. Ne pas les
+ * envoyer laissait l'article sans étiquette ; les envoyer sans un mot les
+ * faisait revenir toutes seules. Un message manqué ne coûte donc rien. Dit
+ * seulement si la liste relue la montre : FreshRSS a pu la ranger ailleurs.
+ */
+async function tellRecreatedLabels(ids: ReadonlySet<string>): Promise<void> {
+  const scope = offlineScope();
+  await useFeedStore.getState().loadLabels({ newCountsOnly: true });
+  if (offlineScope() !== scope) return;
+  const [{ default: i18n }, { useThemeStore }] = await Promise.all([import('../i18n'), import('./themeStore')]);
+  for (const { id } of useFeedStore.getState().labels) {
+    if (!ids.has(id)) continue;
+    useUiStore.getState().pushToast(i18n.t('toast.labelRecreated', { name: nameOf(id) }), {
+      action: { label: i18n.t('sidebar.manageLabels'), run: () => useThemeStore.getState().openPreferences('labels') },
+    });
+  }
 }
 
 /**

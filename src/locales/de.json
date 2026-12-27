@@ -991,7 +991,8 @@
     "undoPartial_other": "{{count}} von {{total}} Artikeln wieder ungelesen",
     "undoing": "Wird rückgängig gemacht… {{done}}/{{total}}",
     "markAllOffline": "Offline: Nichts wurde als gelesen markiert. Versuchen Sie es mit Verbindung erneut.",
-    "markAllFailed": "„Alle gelesen“ ist nicht durchgegangen. Bitte erneut versuchen."
+    "markAllFailed": "„Alle gelesen“ ist nicht durchgegangen. Bitte erneut versuchen.",
+    "labelRecreated": "Das Label „{{name}}“ gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt."
   },
   "palette": {
     "title": "Befehlspalette",

@@ -991,7 +991,8 @@
     "undoPartial_other": "{{count}} van {{total}} artikelen weer ongelezen",
     "undoing": "Ongedaan maken… {{done}}/{{total}}",
     "markAllOffline": "Offline: er is niets als gelezen gemarkeerd. Probeer het opnieuw zodra je verbonden bent.",
-    "markAllFailed": "‘Alles gelezen’ is niet gelukt. Probeer het opnieuw."
+    "markAllFailed": "‘Alles gelezen’ is niet gelukt. Probeer het opnieuw.",
+    "labelRecreated": "Het label ‘{{name}}’ bestond niet meer in FreshRSS. Een actie in de wachtrij heeft het opnieuw aangemaakt."
   },
   "palette": {
     "title": "Opdrachtenpalet",

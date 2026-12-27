@@ -42,6 +42,10 @@ export interface QueuedAction {
    *  reading (`resumeReplay`). Stored, because the queue is read back sorted by
    *  key. Absent = none, or the last try got an answer. */
   unanswered?: number;
+  /** Label to add: FreshRSS had it when the gesture was made. Gone at the replay,
+   *  it was deleted or renamed elsewhere, and sending recreates it: said once
+   *  done. Absent = a label created by the gesture itself, or unknown. */
+  listed?: boolean;
 }
 
 /** For an action that got an answer (a 5xx): past this, it is given up. */

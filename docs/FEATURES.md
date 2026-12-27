@@ -9851,7 +9851,14 @@ mises en file et rejouées au retour.
   - **une étiquette supprimée ou renommée sur un autre appareil pendant que
     celui-ci est hors ligne revient au rejeu** : FreshRSS crée toute étiquette
     inconnue qu'on pose, et son API ne donne que des noms, pas de quoi suivre
-    un renommage. À l'inverse, une étiquette retirée hors ligne d'un article,
+    un renommage. **L'app le dit** (1.12.0, `tellRecreatedLabels`) : un message
+    par étiquette recréée, avec « Gérer les étiquettes ». Pour le savoir, le
+    rejeu relit la liste une fois avant d'en poser une qui existait au moment
+    du geste (`listed`). Le geste part quand même : le retenir en attendant une
+    réponse le perdrait si le message, qui dure quelques secondes, passe
+    inaperçu. Liste illisible ou vide : rien n'est affirmé. Une étiquette créée
+    hors ligne, un retrait, un favori, « À lire plus tard » et ses catégories
+    ne lancent ni lecture ni message (`feedStore.labelRecreated.test.ts`). À l'inverse, une étiquette retirée hors ligne d'un article,
     puis renommée ailleurs, reste sur l'article sous son nouveau nom ;
   - **un geste ancien fait hors ligne l'emporte sur un geste plus récent fait
     sur un autre appareil** (lu, favori) : FreshRSS ne dit pas quand un état a

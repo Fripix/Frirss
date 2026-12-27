@@ -991,7 +991,8 @@
     "undoPartial_other": "{{count}} of {{total}} articles back to unread",
     "undoing": "Undoing… {{done}}/{{total}}",
     "markAllOffline": "Offline: nothing was marked as read. Try again once connected.",
-    "markAllFailed": "“All read” did not go through. Try again."
+    "markAllFailed": "“All read” did not go through. Try again.",
+    "labelRecreated": "The tag “{{name}}” no longer existed in FreshRSS. A pending action recreated it."
   },
   "palette": {
     "title": "Command palette",
