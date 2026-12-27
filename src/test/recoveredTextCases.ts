@@ -1350,4 +1350,65 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(whole).toContain(sentence(20, 'Corps'));
     });
   });
+
+  // ── Les pages de Hacker News ─────────────────────────────────────────
+  // `table.fatitem` porte la question, `table.comment-tree` le fil. Le fil
+  // fait plus de la moitié de la page : il restait, et chacun de ses
+  // `div.comment` sortait. L'article n'était plus qu'une suite d'auteurs, et
+  // une question courte n'y était même pas (campagne 1.12.0-r5).
+  describe(`${prefix}une page de Hacker News donne le texte de la question, pas des auteurs sans texte`, () => {
+    const comment = (n: number, extra = '') => `<tr class="athing comtr" id="9${n}"><td><table border="0"><tr><td class="ind" indent="0"><img src="s.gif" height="1" width="0"></td><td class="default"><div><span class="comhead"><a href="user?id=auteur${n}">auteur${n}</a> <span class="age"><a href="item?id=9${n}">${n} hours ago</a></span> <span class="navs">| <a class="togg clicky" href="javascript:void(0)">[–]</a></span></span></div><br><div class="comment"><div class="commtext c00">${sentence(n, 'Réponse')}<p>${sentence(n + 200, 'Réponse')}${extra}</div><div class="reply"><p><a href="reply?id=9${n}">reply</a></div></div></td></tr></table></td></tr>`;
+    const thread = (count: number) => `<table border="0" class="comment-tree">${Array.from({ length: count }, (_, i) => comment(i + 1)).join('')}</table>`;
+    const form = '<tr><td colspan="2"></td><td><form action="comment" method="post"><textarea name="text"></textarea><input type="submit" value="add comment"></form></td></tr>';
+    const ask = (text: string) => `<table class="fatitem" border="0"><tr class="athing submission" id="1"><td class="title"><span class="titleline"><a href="item?id=1">${TITLE}</a></span></td></tr><tr><td colspan="2"></td><td class="subtext"><span class="score">29 points</span> by <a href="user?id=demandeur">demandeur</a></td></tr>${text && `<tr><td colspan="2"></td><td><div class="toptext">${text}</div></td></tr>`}${form}</table>`;
+    const reply = (text: string) => `<table class="fatitem" border="0"><tr class="athing" id="2"><td class="default"><div><span class="comhead"><a href="user?id=repondeur">repondeur</a> <a href="item?id=1">parent</a></span></div><br><div class="comment"><div class="commtext c00">${text}</div><div class="reply"></div></div></td></tr>${form}</table>`;
+    const hn = (item: string, tree: string) => `<!doctype html><html lang="en"><head><title>${TITLE} | Hacker News</title></head><body><center><table id="hnmain" border="0"><tr><td><table border="0"><tr><td><span class="pagetop"><b class="hnname"><a href="news">Hacker News</a></b><a href="newest">new</a> | <a href="ask">ask</a></span></td></tr></table></td></tr><tr id="bigbox"><td>${item}<br>${tree}</td></tr><tr><td><center><span class="yclinks"><a href="newsfaq.html">FAQ</a></span></center></td></tr></table></center></body></html>`;
+
+    it('la question entière, courte ou longue, sans un auteur du fil', () => {
+      const long = `${sentence(1, 'Question')}<p>${sentence(2, 'Question')}<p>${sentence(3, 'Question')} ${sentence(4, 'Question')}<p>${sentence(5, 'Question')}`;
+      for (const [text, count] of [['Où publier un roman pour avoir des avis ?', 0], [sentence(1, 'Question'), 1], [long, 5]] as const) {
+        for (const replies of [1, 3, 40]) {
+          const got = textOf(extract(hn(ask(text), thread(replies))));
+          const name = `${count} phrases, ${replies} réponses`;
+          if (!count) expect(got, name).toContain('Où publier un roman pour avoir des avis ?');
+          for (let i = 1; i <= count; i++) expect(got, name).toContain(sentence(i, 'Question'));
+          expect(got, name).not.toMatch(/auteur\d/);
+          expect(got, name).not.toContain('hours ago');
+          expect(got, name).not.toMatch(/FAQ|Hacker News/);
+        }
+      }
+    });
+
+    it('la page d’une seule réponse garde son texte, court ou long', () => {
+      for (const text of ['Une bonne liste pour commencer.', `${sentence(1, 'Avis')}<p>${sentence(2, 'Avis')}`, Array.from({ length: 8 }, (_, i) => sentence(i + 1, 'Avis')).join('<p>')]) {
+        for (const replies of [0, 3]) {
+          const got = textOf(extract(hn(reply(text), replies ? thread(replies) : '')));
+          for (const part of text.split('<p>')) expect(got, `${replies} réponses`).toContain(part);
+          expect(got).not.toMatch(/auteur\d/);
+        }
+      }
+    });
+
+    it('la réponse n’est pas une seconde fois dans l’article', () => {
+      const got = textOf(extract(hn(reply(sentence(1, 'Avis')), thread(2))));
+      expect(occurrences(got, sentence(1, 'Avis'))).toBe(1);
+    });
+
+    it('une page sans question ni réponse garde le titre et son lien', () => {
+      const link = ask('').replace('href="item?id=1"', 'href="https://example.org/etude"');
+      const html = extract(hn(link, thread(3)));
+      expect(all(html, 'a[href="https://example.org/etude"]').map((a) => norm(a.textContent))).toEqual([TITLE]);
+      expect(textOf(html)).not.toMatch(/auteur\d/);
+    });
+
+    it('sans la table de la question, un bloc de même nom reste l’article', () => {
+      const got = textOf(extract(doc(`<article><h1>${TITLE}</h1><table class="comment-tree"><tr><td>${paragraphs(1, 5)}</td></tr></table></article>`)));
+      for (let i = 1; i <= 5; i++) expect(got).toContain(sentence(i, 'Paragraphe'));
+    });
+
+    it('le fil posé avant la question, ou dans elle, reste : ce n’est pas cette page', () => {
+      const inside = `<table class="fatitem"><tr><td><table class="comment-tree"><tr><td>${paragraphs(1, 5)}</td></tr></table></td></tr></table>`;
+      expect(textOf(extract(doc(`<article><h1>${TITLE}</h1>${inside}</article>`)))).toContain(sentence(1, 'Paragraphe'));
+    });
+  });
 }

@@ -1390,6 +1390,21 @@ function dropBareCounters(root: Element): void {
   }
 }
 
+/** Une page de Hacker News : le fil sort en entier, le texte de la question ou de la réponse ouverte reste (campagne 1.12.0-r5, voir le serveur). */
+function keepHackerNewsItem(root: Element): void {
+  const item = root.querySelector('table.fatitem');
+  if (!item) return;
+  for (const text of Array.from(item.querySelectorAll('div.comment')) as Element[]) text.removeAttribute('class');
+  const row = item.closest('tr#bigbox');
+  for (const other of Array.from(row?.parentElement?.children ?? [])) if (other !== row) other.remove();
+  for (let next = item.nextElementSibling; next; next = next.nextElementSibling) {
+    if (next.matches('table.comment-tree')) {
+      next.remove();
+      return;
+    }
+  }
+}
+
 function dropPreferredSourceLogos(root: Element): void {
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
     for (let up = img.parentElement, depth = 0; up && up !== root && depth < 4; up = up.parentElement, depth++) {
@@ -1408,6 +1423,7 @@ export function stripBoilerplate(root: Element): void {
   for (const el of Array.from(root.querySelectorAll(`[${VEIL_ATTR}]`))) el.removeAttribute(VEIL_ATTR);
   dropPreferredSourceLogos(root);
   dropBareCounters(root);
+  keepHackerNewsItem(root);
   dropSponsoredBoxes(root);
   const total = visibleTextLength(root);
   // Billets déjà mesurés, tenus à jour à chaque retrait (B-02, voir le serveur).

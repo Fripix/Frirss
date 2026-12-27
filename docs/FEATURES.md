@@ -7241,6 +7241,12 @@ serveur de développement en 1.4.4.)*
   texte de la page. Il sort après Readability, comme un voile : le bloc choisi
   ne change pas. `data-nosnippet` seul ne retire jamais rien : des journaux le
   posent sur du vrai texte.
+  **Page de Hacker News** (`keepHackerNewsItem`, 1.12.0) : la question
+  (`table.fatitem`), ou la réponse ouverte seule, se lit en entier ; le fil
+  (`table.comment-tree`), le menu et le pied du site sortent. Le fil laissait
+  les auteurs sans leur texte, et une question courte n'était pas dans
+  l'article. Les réponses se lisent sur le site, comme les commentaires de
+  tout autre site.
   **Encart de liens sponsorisés** (`dropSponsoredBoxes`, 1.12.0) : les
   « Livres blancs » du Monde Informatique, un intertitre et au moins deux
   liens `a.title.sponsor` sans autre texte ni image, moins de 1000 caractères ;

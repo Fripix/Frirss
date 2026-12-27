@@ -151,7 +151,8 @@
  *     chose (« chez Untel à 349,00 € ») se lit : les extraits v26, servis à
  *     l'instance de test, sont refaits.
  * 28 : 1.12.0 — l'appel « S'abonner à Numerama+ » ne ferme plus les
- *     récapitulatifs de Numerama : les extraits v27, servis à l'instance de
- *     test, sont refaits.
+ *     récapitulatifs de Numerama ; une page de Hacker News donne le texte de
+ *     la question, pas des auteurs sans leur texte : les extraits v27, servis à
+ *     l'instance de test, sont refaits.
  */
 export const EXTRACT_VERSION = 28;

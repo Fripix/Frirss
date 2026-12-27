@@ -4889,6 +4889,31 @@ function dropBareCounters(root: Element): void {
   }
 }
 
+/**
+ * Une page de Hacker News : `table.fatitem` porte la question (ou une réponse
+ * ouverte seule), `table.comment-tree` le fil. Le fil fait plus de la moitié de
+ * la page : il restait, puis chacun de ses `div.comment` sortait. L'article
+ * n'était qu'une suite d'auteurs sans leur texte, et une question courte n'y
+ * était pas. Le fil sort donc en entier, comme les commentaires de tout autre
+ * site, et la réponse ouverte seule, qui est alors l'article, perd la classe
+ * qui la faisait sortir. Le menu et le pied du site, autres lignes de la table
+ * qui porte `tr#bigbox`, sortent aussi. Sans `table.fatitem`, rien ne bouge
+ * (campagne 1.12.0-r5).
+ */
+function keepHackerNewsItem(root: Element): void {
+  const item = root.querySelector('table.fatitem');
+  if (!item) return;
+  for (const text of Array.from(item.querySelectorAll('div.comment')) as Element[]) text.removeAttribute('class');
+  const row = item.closest('tr#bigbox');
+  for (const other of Array.from(row?.parentElement?.children ?? [])) if (other !== row) other.remove();
+  for (let next = item.nextElementSibling; next; next = next.nextElementSibling) {
+    if (next.matches('table.comment-tree')) {
+      next.remove();
+      return;
+    }
+  }
+}
+
 function dropPreferredSourceLogos(root: Element): void {
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
     for (let up = img.parentElement, depth = 0; up && up !== root && depth < 4; up = up.parentElement, depth++) {
@@ -4907,6 +4932,7 @@ export function stripBoilerplate(root: Element): void {
   for (const el of Array.from(root.querySelectorAll(`[${VEIL_ATTR}]`)) as Element[]) el.removeAttribute(VEIL_ATTR);
   dropPreferredSourceLogos(root);
   dropBareCounters(root);
+  keepHackerNewsItem(root);
   dropSponsoredBoxes(root);
   const total = visibleTextLength(root);
   // Texte des billets déjà mesurés (B-02), tenu à jour à chaque retrait :
