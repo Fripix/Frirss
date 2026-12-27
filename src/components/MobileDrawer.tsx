@@ -140,7 +140,12 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
     : 'transform 0.28s var(--ease-drawer), opacity 0.28s ease';
   // L'ombre part une fois le tiroir hors de l'écran : fermé, elle débordait
   // sur la liste.
-  const drawerTransition = transition === 'none' ? transition : `${transition}, box-shadow 0s linear ${open ? '0s' : '0.28s'}`;
+  const drawerTransition = transition === 'none' ? transition : `${transition}, box-shadow 0s linear ${open ? '0s' : '0.28s'}, visibility 0s linear ${open ? '0s' : '0.28s'}`;
+  // Fermés, le voile et le tiroir sont masqués pour de bon une fois sortis :
+  // Safari sur iPhone teinte la bande de l'heure d'après ce qui touche le bord
+  // de l'écran, et un tiroir seulement poussé dehors y gardait la couleur du
+  // thème d'avant.
+  const visibility = open ? 'visible' : 'hidden';
 
   return (
     <>
@@ -151,7 +156,8 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
           background: 'rgba(0,0,0,0.5)',
           opacity: open ? (dragging ? progress : 1) : 0,
           pointerEvents: open ? 'auto' : 'none',
-          transition: dragging || reduced ? 'none' : 'opacity 0.28s ease',
+          visibility,
+          transition: dragging || reduced ? 'none' : `opacity 0.28s ease, visibility 0s linear ${open ? '0s' : '0.28s'}`,
         }}
         onClick={onClose}
       />
@@ -167,6 +173,7 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
           transform: open
             ? `translateX(${dragging ? dragX : 0}px)`
             : `translateX(calc(-${width}px - var(--edge-l, 0px)))`,
+          visibility,
           transition: drawerTransition,
           pointerEvents: open ? 'auto' : 'none',
         }}

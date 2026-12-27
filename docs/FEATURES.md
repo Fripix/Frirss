@@ -4563,7 +4563,11 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   Le tiroir (`MobileDrawer`) se ferme de même d'un coup de doigt (ou tiré d'un
   tiers), sans saut, et se relâche en 280 ms. Fermé, il n'a pas d'ombre (elle
   débordait en bande grise au bord gauche de la liste) ; en se fermant, il la
-  garde jusqu'à sa sortie. La ligne balayée
+  garde jusqu'à sa sortie. Une fois sorti, il est masqué avec son voile
+  (`visibility`) : Safari sur iPhone teinte la bande de l'heure d'après ce qui
+  touche le bord de l'écran, et y gardait la couleur du thème d'avant
+  (1.12.0). Tant que les Préférences sont ouvertes, la bande garde l'ancienne
+  couleur : elle change en les fermant. La ligne balayée
   (`SwipeableArticleRow`) revient en 250 ms et **marque le seuil** : passé
   80 px, l'icône de l'action fait un petit sursaut (`data-armed`). Elle ne lit
   **pas** la vitesse : ce geste écrit, un coup de doigt involontaire ne doit

@@ -187,3 +187,41 @@ describe('MobileDrawer — ombre', () => {
     }
   });
 });
+
+/*
+ * Safari sur iPhone teinte la bande de l'heure et sa barre d'après ce qui
+ * touche le bord de l'écran. Un voile et un tiroir seulement transparents ou
+ * poussés dehors comptaient encore : après un changement de thème, la bande
+ * gardait l'ancienne couleur jusqu'au rechargement.
+ */
+describe('MobileDrawer — fermé, rien ne reste au bord de l’écran', () => {
+  const drawerOf = () => screen.getByText('Flux').parentElement as HTMLElement;
+  const veilOf = () => drawerOf().previousElementSibling as HTMLElement;
+  const ui = (open: boolean) => <MobileDrawer open={open} onClose={() => {}}><button>Flux</button></MobileDrawer>;
+  const delay = (el: HTMLElement) => /visibility 0s linear ([\d.]+)s/.exec(el.style.transition)?.[1];
+
+  it('fermé, le voile et le tiroir sont masqués', () => {
+    render(ui(false));
+    for (const el of [veilOf(), drawerOf()]) expect(el.style.visibility).toBe('hidden');
+  });
+
+  it('ouvert, ils se montrent tout de suite', () => {
+    const { rerender } = render(ui(false));
+    rerender(ui(true));
+    for (const el of [veilOf(), drawerOf()]) {
+      expect(el.style.visibility).toBe('visible');
+      expect(delay(el)).toBe('0');
+    }
+  });
+
+  it('en se fermant, ils restent visibles le temps de sortir', () => {
+    const { rerender } = render(ui(true));
+    rerender(ui(false));
+    for (const el of [veilOf(), drawerOf()]) expect(delay(el)).toBe('0.28');
+  });
+
+  it('un contenu du tiroir ne force pas sa propre visibilité', () => {
+    render(ui(false));
+    expect(getComputedStyle(screen.getByText('Flux')).visibility).toBe('hidden');
+  });
+});
