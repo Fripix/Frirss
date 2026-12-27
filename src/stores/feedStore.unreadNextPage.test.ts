@@ -126,9 +126,31 @@ describe.each(['1.31.0', '1.31.1'] as const)('« Non lus » : la suite ne saute 
       readBoth(first);
       down(1190, 1131).forEach((x) => unread.add(x));
       await st().loadMore();
-      expect(nums().length).toBeGreaterThan(PAGE);
-      expect(nums().filter((x) => x > 1130)).toEqual([]);
+      // Une page d'arrivées passée, la suivante en porte encore dix.
+      expect(nums()).toEqual(all.slice(0, order === 'newest' ? 2 * PAGE - 10 : 2 * PAGE));
       expect(st().loadingMore).toBe(false);
+      await st().loadMore();
+      expect(nums().slice(0, all.length)).toEqual(all);
+    });
+
+    it('plus de dix pages arrivées : au plus onze demandes, et la suite se charge', async () => {
+      readBoth(first);
+      down(1130 + 12 * PAGE, 1131).forEach((x) => unread.add(x));
+      vi.mocked(api.getStreamContents).mockClear();
+      await st().loadMore();
+      expect(vi.mocked(api.getStreamContents).mock.calls).toHaveLength(order === 'newest' ? 11 : 1);
+      expect(nums().length).toBeGreaterThan(PAGE);
+      expect(st().loadingMore).toBe(false);
+    });
+
+    it('la vue quittée pendant qu’on passe les arrivées : plus rien n’est demandé', async () => {
+      if (order === 'oldest') return; // les arrivées sont en fin de liste : une seule page
+      readBoth(first);
+      down(1390, 1131).forEach((x) => unread.add(x));
+      const more = st().loadMore();
+      st().selectView({ id: 'feed/ailleurs', title: 'G' } as Subscription, 'unread');
+      await more;
+      expect(vi.mocked(api.getStreamContents).mock.calls.filter((c) => c[0] !== 'feed/ailleurs')).toHaveLength(1);
     });
 
     it('une lecture que FreshRSS n’a pas encore reçue ne bloque pas la suite', async () => {

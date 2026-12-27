@@ -297,14 +297,16 @@ async function fetchArticleStream(
   return result;
 }
 
+const UNREAD_HOP_LIMIT = 10;
 /**
  * La page qui suit `continuation`. Sous « Non lus », son point de départ se
  * décide d'après ce qui est affiché : jusqu'à la 1.31.0, FreshRSS jette le
  * premier article d'une suite sans vérifier que c'est la borne, et sautait un
  * non-lu quand elle avait été lue (`unreadPageStart`). Une seule requête, sauf
  * quand la page n'apporte rien après la suite (plus d'une page d'arrivées, ou
- * de lectures que FreshRSS n'a pas reçues) : la suite est alors demandée telle
- * quelle, comme avant.
+ * de lectures que FreshRSS n'a pas reçues) : on continue depuis SA suite, que
+ * FreshRSS vient de donner pour non lue. Au-delà de `UNREAD_HOP_LIMIT` pages,
+ * la suite de la liste est demandée telle quelle, comme avant.
  */
 async function fetchNextPage(filter: Filter, selectedFeed: Subscription | null, continuation: string | null): Promise<GReaderStream | null> {
   const order = viewOrder(selectedFeed);
@@ -312,9 +314,15 @@ async function fetchNextPage(filter: Filter, selectedFeed: Subscription | null, 
     ? unreadPageStart({ continuation, articles: useFeedStore.getState().articles, ascending: order === 'oldest' })
     : null;
   if (start) {
-    const page = await fetchArticleStream(filter, selectedFeed, PAGE_SIZE, start.from);
-    const items = (page?.items ?? []).filter((item) => start.isBeyond(item.id));
-    if (!page || items.length || !page.items.length) return page && { ...page, items };
+    let from = start.from;
+    for (let hop = 0; hop < UNREAD_HOP_LIMIT; hop++) {
+      const page = await fetchArticleStream(filter, selectedFeed, PAGE_SIZE, from);
+      const items = (page?.items ?? []).filter((item) => start.isBeyond(item.id));
+      if (!page || items.length || page.continuation === null) return page && { ...page, items };
+      // La vue a changé : `loadMore` jettera la page, inutile d'en lire d'autres.
+      if (useFeedStore.getState().continuation !== continuation) return null;
+      from = page.continuation;
+    }
   }
   return fetchArticleStream(filter, selectedFeed, PAGE_SIZE, continuation);
 }

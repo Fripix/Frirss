@@ -2659,12 +2659,16 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     le dernier article affiché encore non lu, ou depuis le début si tout est
     lu ; les articles d'avant la suite (arrivés depuis) sont écartés et
     attendent « Rafraîchir ». Toujours une seule requête, sauf si la page
-    n'apporte rien après la suite (plus d'une page d'arrivées) : elle est
-    redemandée comme avant. Même résultat avec FreshRSS 1.31.1, dans les deux
-    ordres. ⚠️ **Limites** : dernier article lu sur un autre appareil, ou lu
-    ici pendant que la page est en vol, avec une 1.31.0 ou plus ancienne : le
-    non-lu sauté revient au rechargement. Le tri par date de publication et la
-    vue des étiquettes ne sont pas concernés par ce calcul.
+    n'apporte rien après la suite (plus d'une page d'arrivées) : on continue
+    depuis la page reçue, dix pages au plus, puis la suite est demandée comme
+    avant. Même résultat avec FreshRSS 1.31.1, dans les deux
+    ordres. ⚠️ **Limites**, avec une 1.31.0 ou plus ancienne : un
+    non-lu peut encore être sauté si le dernier article a été lu sur un autre
+    appareil, s'il est lu ici pendant que la page est en vol, si une plage
+    marquée lue n'arrive à FreshRSS qu'entre deux de ces demandes, ou s'il est
+    arrivé plus de dix pages d'articles. Il revient au rechargement. Le tri par
+    date de publication et la vue des étiquettes ne sont pas concernés par ce
+    calcul.
     Tests : `feedStore.unreadNextPage.test.ts` (les deux règles de FreshRSS).
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
     (2026-09-02).** Trois manières dont il pouvait cliquer pour rien, sans un
