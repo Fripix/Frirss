@@ -441,8 +441,32 @@ la release publiée.
   rouvre bien la vue affichée. La mention « Échap : Retour à la grille » suit
   la disposition du flux.
 
+- **Gestes faits hors ligne** : après une longue lecture hors ligne (plus de
+  600 gestes), tout arrive chez FreshRSS ; la fin de la file se perdait. Ouvrir
+  FriRSS pendant que son conteneur, ou celui de FreshRSS, est recréé derrière un
+  proxy inverse ne perd plus rien non plus.
+- **Favoris d'un flux** : toucher ★ sur un petit flux ne met plus son compteur
+  de non-lus à 0.
+- **Raccourcis** : sur Mac, dans Safari et Firefox, changer un raccourci à la
+  souris enregistre bien la touche tapée. Une touche d'accent seule ne peut plus
+  devenir un raccourci par erreur.
+- **Saisie en chinois, japonais ou coréen** : Entrée et Échap servent d'abord à
+  la saisie en cours, plus à la palette ni aux renommages.
+- **Articles** : des passages qui disparaissaient sur certains sites
+  s'affichent, une liste d'une seule ligne commençant par « 10-year » garde sa
+  puce, un encadré « dialogue » ne recouvre plus le texte, et un article ne
+  lance plus de son tout seul.
+
 ## Sécurité
 
 - **Bibliothèques mises à jour** : `axios` et `domutils` passent aux versions
   qui corrigent les huit failles annoncées les 22 et 23 décembre 2026. L'image
   est construite avec Node 26.15.1, qui corrige une faille critique de Node.
+- **Connexion SSO** : un lien piégé ne peut plus fermer votre session ni vous
+  connecter au compte d'un autre.
+- **Adresse d'un serveur** : une adresse qui contient un nom et un mot de passe
+  est refusée, et le jeton de relève n'apparaît plus dans un message d'erreur.
+- **Journal du conteneur** : l'adresse des articles lus n'y est plus gardée.
+- **Requêtes et sauvegardes piégées** : le serveur y résiste mieux, et l'aperçu
+  d'une sauvegarde masque aussi un mot de passe Redis écrit en paramètre ou sans
+  schéma.
