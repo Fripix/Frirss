@@ -1,3 +1,5 @@
+const PROXY_PATH = '/api/proxy';
+
 /**
  * L'adresse d'une lecture par `/api/proxy`.
  *
@@ -13,6 +15,9 @@
  * les gestes. Une adresse par lecture les prenait toutes sur un FreshRSS lent.
  */
 export function proxyReadUrl(): string {
-  if (typeof navigator === 'undefined' || navigator.onLine !== false) return '/api/proxy';
-  return `/api/proxy?n=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) return PROXY_PATH;
+  return `${PROXY_PATH}?n=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
+
+/** Cette adresse passe par le proxy, numéro compris. */
+export const isProxyUrl = (url: string | undefined): boolean => url === PROXY_PATH || !!url?.startsWith(`${PROXY_PATH}?`);

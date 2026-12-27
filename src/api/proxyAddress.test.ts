@@ -6,6 +6,7 @@ vi.mock('../stores/authStore', () => ({
 }));
 
 import client from './client';
+import { cameFromOutside, __resetUpstreamMarkForTests } from '../lib/upstreamMark';
 import { getSubscriptionList, getUnreadCounts, getStreamContents } from './feeds';
 
 /*
@@ -123,5 +124,25 @@ describe('client — en ligne, rien ne change', () => {
   it('une écriture garde l’adresse nue, même hors connexion', async () => {
     net.online = false; await client.post('https://rss.example/x', 'a=1');
     expect(addresses()).toEqual(['/api/proxy']);
+  });
+});
+
+// Un navigateur se dit parfois hors connexion à tort : la lecture aboutit, et sa
+// marque dit que ce serveur marque ses réponses. Sans elle, le 401 d'un portail
+// passait ensuite pour un refus de FreshRSS.
+describe('client — la marque d’une réponse compte aussi avec une adresse numérotée', () => {
+  const answering = (status: number) => (async (config: InternalAxiosRequestConfig) => {
+    const response = { data: { items: [] }, status, statusText: '', headers: { 'x-frirss-upstream': '1' }, config };
+    if (status >= 400) throw new AxiosError('refus', AxiosError.ERR_BAD_REQUEST, config, null, response);
+    return response;
+  }) as never;
+
+  it.each([200, 503])('réponse %i marquée, lue avec `onLine` faux', async (status) => {
+    __resetUpstreamMarkForTests();
+    net.online = false;
+    client.defaults.adapter = answering(status);
+    await getUnreadCounts().catch(() => {});
+    expect(cameFromOutside({ status: 401, headers: {} })).toBe(true);
+    __resetUpstreamMarkForTests();
   });
 });

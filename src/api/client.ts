@@ -4,7 +4,7 @@ import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
 import { hasUpstreamMark, noteProxyAnswer } from '../lib/upstreamMark';
 import { isHtmlPage, PortalPageError, XHR_HEADERS } from '../lib/outerAuth';
-import { proxyReadUrl } from '../lib/proxyAddress';
+import { isProxyUrl, proxyReadUrl } from '../lib/proxyAddress';
 import { outerAuthGuard } from './outerAuthGuard';
 
 // Borné au-dessus de l'échéance totale du proxy (`src/lib/requestTimeouts.ts`) :
@@ -58,7 +58,7 @@ client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // remplacé depuis ne ferme pas la session suivante (`endsCurrentSession`).
 client.interceptors.response.use(
   (response) => {
-    if (response.config?.url === '/api/proxy') noteProxyAnswer(response);
+    if (isProxyUrl(response.config?.url)) noteProxyAnswer(response);
     // Aucun appel de ce client n'attend une page. Prise pour une réponse, elle
     // valait « reçu » pour une écriture : la file hors ligne se vidait sans que
     // FreshRSS ait rien eu. Marquée, elle vient de l'adresse de FreshRSS
@@ -72,7 +72,7 @@ client.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (error?.config?.url === '/api/proxy') noteProxyAnswer(error.response);
+    if (isProxyUrl(error?.config?.url)) noteProxyAnswer(error.response);
     const auth = useAuthStore.getState();
     if (endsCurrentSession(error, auth.backendToken)) {
       auth.logout('session_ended');
