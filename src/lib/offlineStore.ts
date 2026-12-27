@@ -70,7 +70,7 @@ export async function listGet(key: string): Promise<ListRecord | undefined> {
 type ArticlesChange = (articles: Article[]) => Article[];
 /** Ce qui reste à faire sur une liste : la ranger (`record`), puis y appliquer
  *  `changes`, ou les appliquer à celle qui est rangée. */
-interface ListWork { db: IDBDatabase; record?: ListRecord; changes: ArticlesChange[] }
+interface ListWork { record?: ListRecord; changes: ArticlesChange[] }
 const applyChanges = (articles: Article[], changes: ArticlesChange[]): Article[] =>
   changes.reduce((rows, change) => change(rows), articles);
 
@@ -83,45 +83,73 @@ const applyChanges = (articles: Article[], changes: ArticlesChange[]): Article[]
  */
 const waitingWork = new Map<string, ListWork>();
 const runningWork = new Map<string, Promise<void>>();
+/** La connexion de la dernière demande : l'ancienne a pu être fermée. */
+let listsDb: IDBDatabase | null = null;
 
-/** Lance ce qui attend sur une liste, même si une écriture tourne : IndexedDB
- *  suit l'ordre des transactions, qui reste celui des appels. */
-function runListWork(key: string): void {
-  const work = waitingWork.get(key);
-  if (!work) return;
-  waitingWork.delete(key);
-  const run = new Promise<void>((resolve) => {
-    const store = tx(work.db, LISTS, 'readwrite');
+/** Lance ce qui attend sur ces listes, même si une écriture tourne : IndexedDB
+ *  suit l'ordre des transactions, qui reste celui des appels. Les reports
+ *  partent ensemble (marquer une plage en touche des centaines), une liste à
+ *  ranger part seule : refusée, elle n'emporte rien. */
+function runListWork(keys: Iterable<string>): void {
+  const patches = new Map<string, ListWork>();
+  for (const key of keys) {
+    const work = waitingWork.get(key);
+    if (!work) continue;
+    waitingWork.delete(key);
+    if (work.record) startListWork(new Map([[key, work]]));
+    else patches.set(key, work);
+  }
+  if (patches.size) startListWork(patches);
+}
+
+function startListWork(works: Map<string, ListWork>): void {
+  let refused = false;
+  const run: Promise<void> = new Promise<void>((resolve) => {
+    const store = tx(listsDb!, LISTS, 'readwrite');
+    const failed = () => { refused = true; resolve(); };
     store.transaction.oncomplete = () => resolve();
-    store.transaction.onabort = () => resolve();
-    store.transaction.onerror = () => resolve();
-    if (work.record) {
-      store.put({ ...work.record, articles: applyChanges(work.record.articles, work.changes) });
-      return;
+    store.transaction.onabort = failed;
+    store.transaction.onerror = failed;
+    for (const [key, { record, changes }] of works) {
+      if (record) {
+        store.put({ ...record, articles: applyChanges(record.articles, changes) });
+        continue;
+      }
+      const r = store.get(key);
+      r.onsuccess = () => {
+        const stored = r.result as ListRecord | undefined;
+        if (!stored) return;
+        const articles = applyChanges(stored.articles, changes);
+        if (articles !== stored.articles) store.put({ ...stored, articles });
+      };
     }
-    const r = store.get(key);
-    r.onsuccess = () => {
-      const record = r.result as ListRecord | undefined;
-      if (!record) return;
-      const articles = applyChanges(record.articles, work.changes);
-      if (articles !== record.articles) store.put({ ...record, articles });
-    };
-  }).catch(() => {}).finally(() => { // connexion fermée : comme sans stockage
-    if (runningWork.get(key) !== run) return;
-    runningWork.delete(key);
-    runListWork(key);
+  }).catch(() => {}).then((): void => { // connexion fermée : comme sans stockage
+    // Une liste relancée entre-temps (lecture, effacement) suit son propre cours.
+    const mine = [...works.keys()].filter((key) => runningWork.get(key) === run);
+    for (const key of mine) runningWork.delete(key);
+    if (!refused) { runListWork(mine); return; }
+    // Refusée (stockage plein) : chaque report repart seul, une fois, et ceux
+    // qui accompagnaient une liste à ranger vont sur l'ancienne.
+    for (const key of mine) {
+      const { record, changes } = works.get(key)!;
+      const next = waitingWork.get(key);
+      if (changes.length && !next?.record && (record || works.size > 1)) {
+        waitingWork.set(key, { changes: [...changes, ...(next?.changes ?? [])] });
+      }
+      runListWork([key]);
+    }
   });
-  runningWork.set(key, run);
+  for (const key of works.keys()) runningWork.set(key, run);
 }
 
 /** Avant de lire ou d'effacer des listes : ce qui a été demandé avant passe avant. */
 function flushListWork(keys: Iterable<string> = [...waitingWork.keys()]): void {
-  for (const key of keys) runListWork(key);
+  runListWork(keys);
 }
 
-async function doListWork(key: string): Promise<void> {
-  if (!runningWork.has(key)) runListWork(key);
-  while (runningWork.has(key)) await runningWork.get(key);
+async function doListWork(keys: string[]): Promise<void> {
+  runListWork(keys.filter((key) => !runningWork.has(key)));
+  for (const key of keys) while (runningWork.has(key)) await runningWork.get(key);
 }
 
 /**
@@ -138,8 +166,9 @@ export async function listPut(
     const db = await openDB();
     const record: ListRecord = { key, articles, continuation, cachedAt };
     if (receptionOrder) record.receptionOrder = true;
-    waitingWork.set(key, { db, record, changes: [] }); // remplace ce qui attendait
-    await doListWork(key);
+    listsDb = db;
+    waitingWork.set(key, { record, changes: [] }); // remplace ce qui attendait
+    await doListWork([key]);
   } catch {
     /* ignore */
   }
@@ -154,11 +183,13 @@ export async function listPut(
 export async function listsPatch(keys: readonly string[], change: ArticlesChange): Promise<void> {
   try {
     const db = await openDB();
-    for (const key of new Set(keys)) {
+    listsDb = db;
+    const unique = [...new Set(keys)];
+    for (const key of unique) {
       const work = waitingWork.get(key);
-      waitingWork.set(key, { ...work, db, changes: [...(work?.changes ?? []), change] });
+      waitingWork.set(key, { ...work, changes: [...(work?.changes ?? []), change] });
     }
-    await Promise.all([...new Set(keys)].map(doListWork));
+    await doListWork(unique);
   } catch {
     /* ignore */
   }

@@ -10068,8 +10068,10 @@ mises en file et rejouées au retour.
   geste en réécrit plusieurs, entières ; tant qu'une écriture d'une liste tourne,
   les suivantes de la même liste se regroupent (`runListWork`,
   `offlineStore.lists.test.ts`), et une lecture ou un effacement voit toujours
-  ce qui a été demandé avant lui. ⚠️ Limite : l'app fermée dans la demi-seconde
-  qui suit des centaines de gestes perd encore les derniers.
+  ce qui a été demandé avant lui. Les reports d'une plage sur beaucoup de flux
+  partent dans une seule transaction ; refusée (stockage plein), chacun repart
+  seul, une fois. ⚠️ Limite : l'app fermée dans la seconde qui suit des centaines
+  de gestes peut encore perdre les derniers.
 - **La lecture de la file pose le compteur du bandeau** (1.9.0, `pendingPatch`
   dans `loadQueue`, `feedStore.offlineNotices.test.ts`), et le rejeu lancé
   HORS LIGNE lit la file avant de rendre la main (rien ne part). ⚠️ Jusqu'en

@@ -76,6 +76,46 @@ describe('écritures des listes gardées', () => {
     expect(list('k|1')?.articles).toHaveLength(2);
   });
 
+  it('une plage sur cent flux ne demande pas une transaction par liste', async () => {
+    const keys = Array.from({ length: 100 }, (_, i) => `7@1|feed/${i}:all`);
+    for (const key of keys) await store.listPut(key, rows(2), null);
+    idb.transactions = 0;
+    await Promise.all([store.listsPatch(keys, markRead('a0')), store.listsPatch(keys, markRead('a1'))]);
+    expect(idb.transactions).toBe(2); // la première, puis ce qui a attendu
+    expect(keys.every((key) => readIds(key)?.length === 2)).toBe(true);
+  });
+
+  it('une liste refusée n’emporte pas celles qui partaient avec elle', async () => {
+    for (const key of ['k|1', 'k|2', 'k|3']) await store.listPut(key, rows(2), null);
+    idb.refuses = (rec) => rec.key === 'k|2';
+    await Promise.all([
+      store.listsPatch(['k|1', 'k|2', 'k|3'], markRead('a0')),
+      store.listsPatch(['k|1', 'k|2', 'k|3'], markRead('a1')),
+    ]);
+    expect([readIds('k|1'), readIds('k|2'), readIds('k|3')]).toEqual([['a0', 'a1'], [], ['a0', 'a1']]);
+  });
+
+  it('un lot refusé après une déconnexion ne ramène rien', async () => {
+    for (const key of ['7@1|1', '7@1|2']) await store.listPut(key, rows(1), null);
+    idb.refuses = (rec) => rec.key === '7@1|2';
+    const patched = store.listsPatch(['7@1|1', '7@1|2'], markRead('a0'));
+    await Promise.all([patched, store.clearOfflineViews('7@')]);
+    await new Promise((r) => { setTimeout(r, 30); });
+    expect(idb.db.stores.lists.size).toBe(0);
+  });
+
+  it('une grande liste refusée : le geste fait pendant qu’elle attendait reste sur l’ancienne', async () => {
+    await store.listPut('k|1', rows(2), null);
+    idb.refuses = (rec) => (rec as ListRecord).articles.length > 5;
+    await Promise.all([
+      store.listsPatch(['k|1'], markRead('a0')),
+      store.listPut('k|1', rows(50), null),
+      store.listsPatch(['k|1'], markRead('a1')),
+    ]);
+    expect(list('k|1')?.articles).toHaveLength(2);
+    expect(readIds('k|1')).toEqual(['a0', 'a1']);
+  });
+
   it('stockage effacé pendant une écriture : la suivante va dans la nouvelle base', async () => {
     const lost = store.listPut('k|1', rows(1), null);
     await Promise.resolve();

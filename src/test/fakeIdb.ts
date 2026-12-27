@@ -14,13 +14,17 @@ export const fakeIdb = {
   db: new FakeDb(),
   /** Écritures demandées : `actions.put x`, `lists.delete x`. */
   ops: [] as string[],
+  /** Transactions ouvertes. */
+  transactions: 0,
   /** Transactions validées d'emblée (`commit`). */
   committed: 0,
   /** Les transactions créées tant que c'est vrai échouent (stockage plein). */
   failing: false,
   unavailable: false,
+  /** Un enregistrement que le stockage refuse : sa transaction est annulée en entier. */
+  refuses: null as ((rec: Rec) => boolean) | null,
   reset(): void {
-    Object.assign(fakeIdb, { db: new FakeDb(), ops: [], committed: 0, failing: false, unavailable: false });
+    Object.assign(fakeIdb, { db: new FakeDb(), ops: [], transactions: 0, committed: 0, failing: false, unavailable: false, refuses: null });
   },
   /** Le navigateur efface le stockage : la connexion se ferme, la base repart vide. */
   wipe(): void {
@@ -42,6 +46,7 @@ export const fakeConnection = {
   }),
   transactionOn: (_conn: unknown, db: FakeDb) => {
     if (db.closed) throw new DOMException('closed', 'InvalidStateError');
+    fakeIdb.transactions++;
     const work: (() => void)[] = [];
     const failing = fakeIdb.failing;
     const t = {
@@ -66,7 +71,11 @@ export const fakeConnection = {
           getAll: () => request(() => [...records.keys()].sort().map((k) => structuredClone(records.get(k)))),
           put: (rec: Rec) => {
             const copy = structuredClone(rec); // copié à la demande, comme le vrai
-            return write('put', rec.key, () => records.set(copy.key, copy));
+            const refused = !!fakeIdb.refuses?.(copy);
+            return write('put', rec.key, () => {
+              if (refused) throw new DOMException('plein', 'QuotaExceededError');
+              records.set(copy.key, copy);
+            });
           },
           delete: (key: string) => write('delete', key, () => records.delete(key)),
           clear: () => write('clear', '', () => records.clear()),
@@ -96,9 +105,21 @@ export const fakeConnection = {
       setTimeout(() => {
         if (failing || db.closed) t.onabort?.();
         else {
-          // Une demande peut en ajouter d'autres depuis son `onsuccess`.
-          for (let i = 0; i < work.length; i++) work[i]();
-          t.oncomplete?.();
+          const before = Object.entries(db.stores).map(([name, records]) => [name, [...records]] as const);
+          let refused = false;
+          try {
+            // Une demande peut en ajouter d'autres depuis son `onsuccess`.
+            for (let i = 0; i < work.length; i++) work[i]();
+          } catch (err) {
+            if ((err as DOMException).name !== 'QuotaExceededError') throw err;
+            refused = true;
+            for (const [name, records] of before) {
+              db.stores[name].clear();
+              for (const [key, rec] of records) db.stores[name].set(key, rec);
+            }
+          }
+          if (refused) t.onabort?.();
+          else t.oncomplete?.();
         }
         resolve();
       });
