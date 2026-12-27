@@ -12,6 +12,7 @@ import { canRandomView } from '../../lib/randomDraw';
 import { markSmallThumb } from '../../lib/smallThumb';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useSearchBarBack } from '../../hooks/useAndroidBack';
 import { useToolbarFold } from '../../hooks/useToolbarFold';
 import { useToolbarShown } from '../../hooks/useToolbarShown';
 import { separatorsBefore } from '../../lib/toolbarItems';
@@ -1281,6 +1282,8 @@ export default function ArticleList() {
     setSearchOpen(false);
     clearSearch();
   }
+  // Retour d'Android : ferme la recherche, comme sa croix, au lieu de quitter.
+  useSearchBarBack(searchOpen, handleClearSearch);
 
   /**
    * Le clic ouvre une BOÎTE quand la confirmation est demandée (réglage

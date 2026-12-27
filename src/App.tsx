@@ -60,6 +60,7 @@ export default function App() {
   const selectedArticle = useFeedStore((s) => s.selectedArticle);
   const selectedFeedId = useFeedStore((s) => s.selectedFeed?.id);
   const filter = useFeedStore((s) => s.filter);
+  const searching = useFeedStore((s) => !!s.searchQuery);
   const preferencesOpen = useThemeStore((s) => s.preferencesOpen);
   const panelLayout = useUiStore((s) => s.panelLayout);
   const feedSettings = useUiStore((s) => s.feedSettings);
@@ -93,11 +94,13 @@ export default function App() {
 
   // Android back gesture: closes what covers the screen instead of leaving.
   // The article is a layer at every size: on a tablet, Back closes it and the
-  // list stays (issue #48). Reading Focus off a phone sits above it. The
+  // list stays (issue #48). The search sits under it: from a result back to the
+  // results, then out of the search. Reading Focus off a phone sits above it. The
   // drawer only off the desktop layout.
   useAndroidBack(
-    fixedBackLayers(breakpoint, { article: !!selectedArticle, readingFocus, sidebarVisible, preferencesOpen }),
+    fixedBackLayers(breakpoint, { searching, article: !!selectedArticle, readingFocus, sidebarVisible, preferencesOpen }),
     {
+      search: () => useFeedStore.getState().clearSearch(),
       article: () => useFeedStore.getState().selectArticle(null),
       focus: () => useUiStore.getState().setReadingFocus(false),
       drawer: () => setSidebarVisible(false),

@@ -5,7 +5,7 @@ import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from
  * Lets Android's back gesture close the surface on top instead of leaving
  * the app. See `src/lib/historyLayers.ts` for the rules; this file only wires
  * them to `window.history` and `popstate`, through ONE registry shared by the
- * four fixed layers (`useAndroidBack`, in `App.tsx`) and every floating
+ * fixed layers (`useAndroidBack`, in `App.tsx`) and every floating
  * surface (`useBackLayer`). A no-op off Android, so iOS and desktops behave
  * exactly as before.
  */
@@ -13,6 +13,8 @@ import { androidBackGesture, HistoryLayers, type Layer, type OverlayClose } from
 let layers: HistoryLayers | null = null;
 let onPop: ((e: PopStateEvent) => void) | null = null;
 let closeFixed: Record<Layer, () => void> | null = null;
+let fixedOpen: Partial<Record<Layer, boolean>> = {};
+let closeSearchBar: (() => void) | null = null; // the bar on screen, empty or not
 
 function depthOf(state: unknown): number | undefined {
   const d = (state as { frirssDepth?: unknown } | null)?.frirssDepth;
@@ -30,7 +32,7 @@ function registry(): HistoryLayers | null {
   const created = new HistoryLayers({
     push: (depth) => window.history.pushState({ frirssDepth: depth }, ''),
     go: (delta) => window.history.go(delta),
-    close: (layer) => closeFixed?.[layer](),
+    close: (layer) => (layer === 'search' && closeSearchBar ? closeSearchBar() : closeFixed?.[layer]()),
     schedule: (fn) => queueMicrotask(fn),
     wait: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
     depthNow: () => depthOf(window.history.state),
@@ -72,18 +74,44 @@ export function afterBackLayers(fn: () => void): void {
 /** Tests only: forget the registry and its listener. */
 export function resetBackLayers(): void {
   if (onPop) window.removeEventListener('popstate', onPop);
-  layers = null; onPop = null; closeFixed = null;
+  layers = null; onPop = null; closeFixed = null; fixedOpen = {}; closeSearchBar = null;
 }
 
-/** The fixed layers: the article, Reading Focus, the feed drawer, the preferences (`fixedBackLayers`). */
+/** The search is one layer: its bar on screen, its results, or both. */
+function syncFixed(): void {
+  registry()?.sync({ ...fixedOpen, search: fixedOpen.search || closeSearchBar !== null });
+}
+
+/** The fixed layers: the search, the article, Reading Focus, the feed drawer, the preferences (`fixedBackLayers`). */
 export function useAndroidBack(
   open: Record<Layer, boolean>,
   close: Record<Layer, () => void>,
 ): void {
   useEffect(() => { closeFixed = close; });
   useEffect(() => {
-    registry()?.sync(open);
-  }, [open.article, open.focus, open.drawer, open.prefs]); // eslint-disable-line react-hooks/exhaustive-deps
+    fixedOpen = open;
+    syncFixed();
+  }, [open.search, open.article, open.focus, open.drawer, open.prefs]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * The search bar, open before anything is searched: the list's own state, so
+ * the list says it. Submitting it, or leaving the list for an article with the
+ * search running, writes nothing: the layer is the same one.
+ */
+export function useSearchBarBack(open: boolean, onClose: () => void): void {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const close = () => closeRef.current();
+    closeSearchBar = close;
+    syncFixed();
+    return () => {
+      if (closeSearchBar === close) closeSearchBar = null;
+      syncFixed();
+    };
+  }, [open]);
 }
 
 /**

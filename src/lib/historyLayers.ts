@@ -2,7 +2,7 @@
  * Browser-history layers for Android's back gesture (discussion #19, M-08).
  *
  * Every surface laid over the screen — the article (at every size since
- * issue #48: beside the list on a tablet too), Focus mode, the feed drawer, the preferences, and every floating surface (bottom sheet,
+ * issue #48: beside the list on a tablet too), the search under it, Focus mode, the feed drawer, the preferences, and every floating surface (bottom sheet,
  * confirmation, context menu, popover) — owns one history entry; a pop closes
  * the topmost open layer, and nothing else. Before 1.9.0 only the article, the
  * drawer and the preferences did: Back with a sheet open left the app, closed the article under the
@@ -25,11 +25,13 @@
  * back semantics (edge swipe, no system button) and the owner asked that
  * nothing change there; desktops keep the browser's own Back.
  */
-export type Layer = 'article' | 'focus' | 'drawer' | 'prefs';
+export type Layer = 'search' | 'article' | 'focus' | 'drawer' | 'prefs';
 
 /** Z-order of the fixed layers: the last one is on top. Floating surfaces
- * sit above all four, the last opened on top. */
-const ORDER: readonly Layer[] = ['article', 'focus', 'drawer', 'prefs'];
+ * sit above them all, the last opened on top. The search is under the article
+ * whatever opened first: Back goes from a result to the results, then closes
+ * the search. */
+const ORDER: readonly Layer[] = ['search', 'article', 'focus', 'drawer', 'prefs'];
 
 export function isAndroid(userAgent: string): boolean {
   return /\bAndroid\b/i.test(userAgent);
@@ -67,13 +69,16 @@ export function androidBackGesture(userAgent: string, maxTouchPoints: number): b
  * article — and push its entry with no gesture — when the window grows
  * again. The layer is not
  * tied to the article: changing view in Focus empties it until the view's
- * first article opens, and the layer keeps its entry meanwhile.
+ * first article opens, and the layer keeps its entry meanwhile. The search is a
+ * layer at every size, from its results on (`searching`); the bar still empty
+ * is the list's own state (`useSearchBarBack`).
  */
 export function fixedBackLayers(
   breakpoint: 'mobile' | 'tablet' | 'desktop',
-  state: { article: boolean; readingFocus: boolean; sidebarVisible: boolean; preferencesOpen: boolean },
+  state: { searching: boolean; article: boolean; readingFocus: boolean; sidebarVisible: boolean; preferencesOpen: boolean },
 ): Record<Layer, boolean> {
   return {
+    search: state.searching,
     article: state.article,
     focus: breakpoint !== 'mobile' && state.readingFocus,
     drawer: breakpoint !== 'desktop' && state.sidebarVisible,

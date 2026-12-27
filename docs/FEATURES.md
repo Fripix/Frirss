@@ -1453,10 +1453,18 @@ d'adopter la disposition mobile.
   une entrée d'historique, et un retour (geste depuis le bord, bouton
   Précédent) ferme la couche du dessus, **elle seule** ; un retour sans couche
   ouverte quitte l'app, comme toute app. Deux familles, un seul registre :
-  - les **couches fixes** — article, Focus, tiroir des flux, Préférences —
-    branchées dans `App.tsx` par `useAndroidBack` (`fixedBackLayers`), dans
-    cet ordre de superposition (Préférences avant tiroir avant Focus avant
-    article).
+  - les **couches fixes** — recherche, article, Focus, tiroir des flux,
+    Préférences — branchées dans `App.tsx` par `useAndroidBack`
+    (`fixedBackLayers`), dans cet ordre de superposition (Préférences avant
+    tiroir avant Focus avant article avant recherche).
+    La **recherche** (1.12.0) est une couche à toute taille d'écran : le retour
+    la ferme comme sa croix, au lieu de quitter l'app. Un article ouvert depuis
+    les résultats se ferme d'abord et rend les résultats. Sur tablette,
+    l'article déjà ouvert à côté de la liste se ferme aussi avant elle. La barre
+    encore vide compte (`useSearchBarBack`, dans la liste) ; envoyer la
+    recherche, ou en lancer une autre, garde la même entrée. Clavier affiché, le
+    premier retour ne ferme que lui : c'est Android qui le fait.
+    Test : `ArticleList.searchBack.test.tsx`.
     L'article et les Préférences sont des couches **à toute taille d'écran** :
     sur tablette, l'article ouvert à côté de la liste se ferme au retour et la
     liste reste ; le tiroir, seulement sous la disposition bureau, où la barre
@@ -1482,7 +1490,7 @@ d'adopter la disposition mobile.
     (le volet est vide le temps du chargement). Filet pour tout autre cas :
     Focus allumé sans article, le volet vide propose « Quitter le mode
     Focus », un bouton atteignable au doigt et au clavier ;
-  - les **surfaces flottantes**, au-dessus des quatre, la dernière ouverte
+  - les **surfaces flottantes**, au-dessus de toutes, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
     (menus d'options, feuille « More », menu d'article et d'étiquettes au
     format mobile, menus IA au doigt), `ConfirmDialog` (« Tout lu ? »,

@@ -56,28 +56,49 @@ describe('androidBackGesture — Chrome Android, même en version bureau (issue 
 });
 
 describe('fixedBackLayers — l’article est une couche à toute taille d’écran (issue #48)', () => {
-  const open = { article: true, readingFocus: false, sidebarVisible: true, preferencesOpen: true };
+  const open = { searching: false, article: true, readingFocus: false, sidebarVisible: true, preferencesOpen: true };
 
   it('sur tablette, l’article ouvert à côté de la liste est une couche : le retour revient à la liste', () => {
-    expect(fixedBackLayers('tablet', { ...open, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: true, focus: false, drawer: false, prefs: false });
+    expect(fixedBackLayers('tablet', { ...open, sidebarVisible: false, preferencesOpen: false })).toEqual({ search: false, article: true, focus: false, drawer: false, prefs: false });
   });
 
   it('en grand affichage (tablette à l’horizontale), l’article et les Préférences sont des couches', () => {
-    expect(fixedBackLayers('desktop', open)).toEqual({ article: true, focus: false, drawer: false, prefs: true });
+    expect(fixedBackLayers('desktop', open)).toEqual({ search: false, article: true, focus: false, drawer: false, prefs: true });
   });
 
   // Formes qui pourraient casser.
   it('en grand affichage, la barre latérale n’est jamais une couche : elle n’est pas un tiroir', () => {
-    expect(fixedBackLayers('desktop', { article: false, readingFocus: false, sidebarVisible: true, preferencesOpen: false })).toEqual({ article: false, focus: false, drawer: false, prefs: false });
+    expect(fixedBackLayers('desktop', { searching: false, article: false, readingFocus: false, sidebarVisible: true, preferencesOpen: false })).toEqual({ search: false, article: false, focus: false, drawer: false, prefs: false });
   });
 
   it('sur téléphone, rien ne change : article, tiroir et Préférences', () => {
-    expect(fixedBackLayers('mobile', open)).toEqual({ article: true, focus: false, drawer: true, prefs: true });
-    expect(fixedBackLayers('mobile', { article: false, readingFocus: false, sidebarVisible: false, preferencesOpen: false })).toEqual({ article: false, focus: false, drawer: false, prefs: false });
+    expect(fixedBackLayers('mobile', open)).toEqual({ search: false, article: true, focus: false, drawer: true, prefs: true });
+    expect(fixedBackLayers('mobile', { searching: false, article: false, readingFocus: false, sidebarVisible: false, preferencesOpen: false })).toEqual({ search: false, article: false, focus: false, drawer: false, prefs: false });
   });
 
   it('sur tablette, le tiroir ouvert reste une couche, comme avant', () => {
-    expect(fixedBackLayers('tablet', { article: false, readingFocus: false, sidebarVisible: true, preferencesOpen: false }).drawer).toBe(true);
+    expect(fixedBackLayers('tablet', { searching: false, article: false, readingFocus: false, sidebarVisible: true, preferencesOpen: false }).drawer).toBe(true);
+  });
+});
+
+// Campagne 1.12.0-r5, A6 : le retour avec la recherche ouverte quittait l’app.
+describe('la recherche est une couche, sous l’article', () => {
+  const state = { searching: true, article: true, readingFocus: false, sidebarVisible: false, preferencesOpen: false };
+
+  it('à toute taille d’écran', () => {
+    for (const size of ['mobile', 'tablet', 'desktop'] as const) expect(fixedBackLayers(size, state)).toMatchObject({ search: true, article: true });
+  });
+
+  it('même ouverte après lui, l’article se ferme d’abord, puis la recherche', () => {
+    const closed: string[] = [];
+    const queue: (() => void)[] = [];
+    const h = new HistoryLayers({ push: () => {}, go: () => {}, close: (layer) => { closed.push(layer); }, schedule: (fn) => queue.push(fn) });
+    const tick = () => { while (queue.length) queue.shift()!(); };
+    h.sync({ article: true }); tick();
+    h.sync({ article: true, search: true }); tick();
+    h.onPop(1); tick();
+    h.onPop(0); tick();
+    expect(closed).toEqual(['article', 'search']);
   });
 });
 
@@ -89,7 +110,7 @@ describe('fixedBackLayers — l’article est une couche à toute taille d’éc
 // Chrome saute au retour une entrée poussée sans geste (mesuré sur
 // l’émulateur : le second retour quittait l’app).
 describe('fixedBackLayers — le mode Focus est une couche au-dessus de l’article (issue #48)', () => {
-  const state = { article: true, readingFocus: true, sidebarVisible: false, preferencesOpen: false };
+  const state = { searching: false, article: true, readingFocus: true, sidebarVisible: false, preferencesOpen: false };
 
   it('sur tablette et en grand affichage, le Focus actif est une couche', () => {
     expect(fixedBackLayers('tablet', state).focus).toBe(true);
@@ -197,7 +218,7 @@ function harness(base = 0) {
   };
 }
 
-const none: Record<Layer, boolean> = { article: false, focus: false, drawer: false, prefs: false };
+const none: Record<Layer, boolean> = { search: false, article: false, focus: false, drawer: false, prefs: false };
 
 describe('HistoryLayers', () => {
   let t: ReturnType<typeof harness>;

@@ -44,7 +44,8 @@ function Shell() {
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
   ui = { setPrefs, setDrawer, setSheet };
-  useAndroidBack({ article: open, focus, drawer, prefs }, {
+  useAndroidBack({ search: false, article: open, focus, drawer, prefs }, {
+    search: () => {},
     article: () => useFeedStore.setState({ selectedArticle: null }),
     focus: () => useUiStore.setState({ readingFocus: false }),
     drawer: () => setDrawer(false),
