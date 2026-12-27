@@ -1035,7 +1035,11 @@ autre application. Issue #45.
   reconnexion montre la liste (sauf article venu d'un lien extérieur, rouvert).
 - **Connexion OIDC** : la reconnexion quitte la page ; le lien est gardé dans
   `sessionStorage` (`frirss_pendingArticleLink`, une seule lecture, effacé aussitôt)
-  puis suivi au retour. Rien n'est gardé si le lien est absent ou invalide.
+  puis suivi au retour. Rien n'est gardé si le lien est absent ou invalide. Il
+  s'ouvre aussi quand la session d'un autre compte était en place au retour
+  (`App.oidcLink.test.tsx`) : il attend le serveur du nouveau compte. ⚠️ Pas si le
+  cookie du retour est caché à la page (`HttpOnly`) : le lien est alors lu sous
+  l'ancienne session, encore ouverte le temps de la question.
 - **`replaceState` seulement** : l'adresse est réécrite sans jamais ajouter
   d'entrée d'historique, et `history.state` est conservé (le retour d'Android y
   lit `frirssDepth`). Les boutons Précédent / Suivant du navigateur ne

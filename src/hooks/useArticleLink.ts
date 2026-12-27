@@ -207,7 +207,9 @@ export function useArticleLink(): void {
   // Déclaré avant l'effet d'adresse : au premier rendu connecté, le lien doit
   // être lu avant que l'adresse ne soit réécrite.
   useEffect(() => {
-    if (!isAuthenticated || linkRead) return;
+    // Relu : au retour SSO d'un autre compte, `App` vient de fermer la session de
+    // ce rendu. Le lien attend celle du nouveau, sinon il partirait avec elle.
+    if (!isAuthenticated || linkRead || !useAuthStore.getState().isAuthenticated) return;
     linkRead = true;
     // Toujours vidé : le lien gardé ne sert qu'une fois.
     const stashed = takeStashedArticleLink();
