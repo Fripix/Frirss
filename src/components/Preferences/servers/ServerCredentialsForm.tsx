@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { login as freshrssLogin } from '../../../api/auth';
 import { updateServer } from '../../../api/backend';
 import { serverConnectErrorKey } from '../../../lib/loginErrors';
+import { useAuthStore } from '../../../stores/authStore';
 import { useFeedStore } from '../../../stores/feedStore';
 import type { DisplayServer } from '../../../lib/serverList';
 
@@ -15,6 +16,9 @@ interface ServerCredentialsFormProps {
 
 /** Au-delà, la vue se relit sans attendre la fin de la file d'attente. */
 const QUEUE_WAIT_MS = 4000;
+
+/** Le compte et le serveur ouverts, pour savoir s'ils ont changé entre-temps. */
+const sessionNow = () => { const { backendToken, activeServerId } = useAuthStore.getState(); return `${backendToken}@${activeServerId}`; };
 
 /**
  * Ressaisir le mot de passe d'API d'un serveur existant.
@@ -72,6 +76,7 @@ export default function ServerCredentialsForm({ server, isActive, onSaved, onClo
         useFeedStore.setState({ replayRefusedByServer: false });
         await useFeedStore.getState().replayQueue().catch(() => {});
       };
+      const session = sessionNow();
       void (async () => {
         // La vue que le refus avait vidée se recharge sans « Réessayer », APRÈS
         // la file : lus avant, les compteurs ignoraient ces actions et
@@ -80,7 +85,10 @@ export default function ServerCredentialsForm({ server, isActive, onSaved, onClo
         const sent = isActive ? sendQueue().then(() => true) : Promise.resolve(true);
         const inTime = await Promise.race([sent, new Promise<false>((r) => { setTimeout(() => r(false), QUEUE_WAIT_MS); })]);
         await useFeedStore.getState().reloadAfterRepair(server.id).catch(() => {});
-        if (!inTime) { await sent; await useFeedStore.getState().syncCounts(); }
+        if (inTime) return;
+        await sent;
+        // Déconnecté, ou autre serveur ouvert pendant l'envoi : rien à relire ici.
+        if (sessionNow() === session) await useFeedStore.getState().syncCounts();
       })();
       onSaved();
     } catch (err) {

@@ -9,6 +9,7 @@ vi.mock('../../../api/backend', () => ({ updateServer: vi.fn() }));
 import ServerCredentialsForm from './ServerCredentialsForm';
 import { login } from '../../../api/auth';
 import { updateServer } from '../../../api/backend';
+import { useAuthStore } from '../../../stores/authStore';
 import { useFeedStore } from '../../../stores/feedStore';
 
 const server = { id: 4, name: 'S', url: 'https://rss.example.com', freshrss_user: 'alice' };
@@ -91,6 +92,28 @@ describe('ServerCredentialsForm', () => {
       await act(async () => { answer(); await vi.advanceTimersByTimeAsync(0); answer(); await vi.advanceTimersByTimeAsync(0); });
       expect(order).toEqual(['file', 'vue 4', 'file', 'compteurs']);
     } finally { vi.useRealTimers(); }
+  });
+
+  it.each([
+    ['déconnexion', { backendToken: null }],
+    ['autre serveur ouvert', { activeServerId: 9 }],
+  ])('%s pendant une file lente : les compteurs ne se relisent pas', async (_cas, change) => {
+    vi.useFakeTimers();
+    const before = useAuthStore.getState();
+    useAuthStore.setState({ backendToken: 'jeton', activeServerId: 4 });
+    try {
+      let answer = () => {};
+      const order = spies(() => new Promise<void>((r) => { answer = r; }));
+      render(<ServerCredentialsForm server={server} isActive onSaved={() => {}} onClose={() => {}} />);
+      await submit('secret');
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      act(() => { useAuthStore.setState(change); });
+      await act(async () => { answer(); await vi.advanceTimersByTimeAsync(0); answer(); await vi.advanceTimersByTimeAsync(0); });
+      expect(order).not.toContain('compteurs');
+    } finally {
+      useAuthStore.setState(before);
+      vi.useRealTimers();
+    }
   });
 
   it('serveur qui n’était pas actif : aucune file, le store juge s’il l’est devenu', async () => {
