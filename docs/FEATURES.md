@@ -7752,7 +7752,12 @@ serveur de développement en 1.4.4.)*
   in a new window) » dix fois chez OpenAI (ce que Readability retirera, ou que
   la page ne montre pas — `aria-hidden`, `hidden`, titre d'un SVG —, n'est pas
   un texte que le lien montre : `<span aria-hidden>$20bn</span>` à côté de
-  « twenty billion dollars » réservé garde le second, 1.12.0) —, et, à côté d'un intertitre, ce
+  « twenty billion dollars » réservé garde le second, 1.12.0 ; de même dans un
+  lien qui dit autre chose, « chez Untel à » puis « 349 € » masqué et
+  « 349,00 € » réservé, si l'un des deux porte un nombre ou des étoiles que le
+  lien ne montre pas, `onlyReadingOf` ; un mot sans nombre — « IA » masqué,
+  « intelligence artificielle » réservé — y est encore perdu, rien ne le
+  distinguant de « nouvelle fenêtre » à côté d'une icône) —, et, à côté d'un intertitre, ce
   qui ne se montre qu'au survol (`group-hover:visible`) sans porter de
   phrase — l'infobulle « کپی لینک » (« Copier le lien ») de Zoomit. Le seul
   nom d'un lien (une icône et son texte réservé), un texte réservé hors d'un

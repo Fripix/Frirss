@@ -137,6 +137,84 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
     });
   });
 
+  // ── Un prix ou une note écrit deux fois dans un lien qui dit autre chose ──
+  // `<a>chez Untel à <span aria-hidden="true">349 €</span><span
+  // class="sr-only">349,00 €</span></a>` : le lien montre « chez Untel à », le
+  // texte réservé sortait donc, et Readability retire l'autre : « chez Untel
+  // à », puis rien.
+  describe(`${prefix}un prix ou une note écrit deux fois dans un lien reste, une fois`, () => {
+    const shown = (text: string, attrs = '') => `<span aria-hidden="true"${attrs}>${text}</span>`;
+    const read = (text: string, name = 'sr-only') => `<span class="${name}">${text}</span>`;
+    const icon = shown('open_in_new', ' class="material-icons"');
+    const titled = '<svg viewBox="0 0 1 1" aria-hidden="true"><title>Arrow</title></svg>';
+    const inBody = (inner: string) => extract(post(`${paragraphs(1, 3)}${inner}${paragraphs(4, 3)}`));
+    /** Ce que l'article montre du lien, dans une phrase. */
+    const inLink = (inner: string) => {
+      const text = textOf(inBody(`<p>Au rayon audio, notre relevé dit ceci : <a href="/a">${inner}</a> ; il a été fait ce matin en magasin.</p>`));
+      return norm(text.slice(text.indexOf('dit ceci : ') + 'dit ceci : '.length, text.indexOf(' ; il a été fait')));
+    };
+
+    it('dans une phrase : prix, note, montant en lettres, texte réservé avant le visible, prix barré et prix du jour, enveloppe commune', () => {
+      for (const [inner, text] of [
+        [`chez Untel à ${shown('349<sup>,99</sup> €')}${read('349,99 €')}`, 'chez Untel à 349,99 €'],
+        [`le casque Alpha ${shown('★★★★☆')}${read('4 sur 5', 'visually-hidden')}`, 'le casque Alpha 4 sur 5'],
+        [`le casque Alpha ${shown('★★★★☆')}${read('quatre étoiles', 'screen-reader-text')}`, 'le casque Alpha quatre étoiles'],
+        [`le casque Alpha ${shown('star star star star', ' class="material-icons"')}${read('4 sur 5')}`, 'le casque Alpha 4 sur 5'],
+        [`chez Untel ${read('88,00 €')}${shown('88 €')}`, 'chez Untel 88,00 €'],
+        [`le modèle Bêta <s aria-hidden="true">499 €</s>${read('Ancien prix 499,00 €')} ${shown('399 €')}${read('Prix 399,00 €')}`, 'le modèle Bêta Ancien prix 499,00 € Prix 399,00 €'],
+        [`une levée de ${shown('$20bn')}${read('twenty billion dollars')}`, 'une levée de twenty billion dollars'],
+        [`le casque Alpha ${shown('Gratuit')}${read('0,00 €')}`, 'le casque Alpha 0,00 €'],
+        [`le casque Alpha ${shown('12')}${read('12 commentaires')}`, 'le casque Alpha 12 commentaires'],
+        [`le casque Alpha ${shown('(2024)')}${read('(2024)')}`, 'le casque Alpha (2024)'],
+        [`chez Untel <span class="price">${shown('45 €')}${read('45,00 €')}</span>`, 'chez Untel 45,00 €'],
+        [`chez Untel ${shown('66 €')}${read('66,00 €')}${read('(ouvre une nouvelle fenêtre)')}`, 'chez Untel 66,00 €'],
+        [`le top 10 des casques, noté ${shown('10')}${read('10 sur 10')}`, 'le top 10 des casques, noté 10 sur 10'],
+      ]) expect(inLink(inner), inner).toBe(text);
+    });
+
+    it('dans un intertitre, dans une liste, et dans un paragraphe `aria-hidden` que la page montre', () => {
+      expect(headings(inBody(`<h2><a href="/a">Casque Delta ${shown('129 €')}${read('129,00 €')}</a></h2>${paragraph(30, 'Delta')}`))).toContain('Casque Delta 129,00 €');
+      const list = textOf(inBody(`<ul>${['Un', 'Deux', 'Trois'].map((name, i) => `<li>Le modèle ${name}, très léger, se trouve <a href="/${i}">chez Untel à ${shown(`${i + 5}9 €`)}${read(`${i + 5}9,00 €`)}</a> en ce moment.</li>`).join('')}</ul>`));
+      for (const price of ['59,00 €', '69,00 €', '79,00 €']) expect(occurrences(list, `chez Untel à ${price} en ce moment.`), price).toBe(1);
+      const hiddenPart = textOf(extract(post(`${paragraphs(1, 6)}<p aria-hidden="true">${sentence(40, 'Suite')} On le trouve <a href="/a">chez Untel à ${shown('349 €')}${read('349,00 €')}</a> en ce moment.</p>`)));
+      expect(occurrences(hiddenPart, 'On le trouve chez Untel à 349,00 € en ce moment.')).toBe(1);
+    });
+
+    // Formes qui pourraient casser : ce que le lien dit déjà, ou que la page ne montre pas, sort encore.
+    it('« nouvelle fenêtre », avec ou sans numéro, ne revient pas : seul, à côté d’une flèche, d’une icône, d’un SVG titré, ou d’un nombre du lien', () => {
+      for (const words of ['(ouvre une nouvelle fenêtre)', 'opens in a new window (2)', 'opens in a new window (12) ']) {
+        for (const beside of ['', shown('↗'), icon, titled, '<i class="fa fa-external" aria-hidden="true"></i>']) {
+          expect(inLink(`la fiche technique ${beside}${read(words)}`), beside + words).toBe('la fiche technique');
+          expect(inLink(`la fiche technique ${beside}${read(words)}<b> de 2024</b>`), beside + words).toBe('la fiche technique de 2024');
+        }
+      }
+      expect(inLink(`la fiche technique ${icon}${read('(ouvre une nouvelle fenêtre)')}${read('Version 3')}`)).toBe('la fiche technique');
+    });
+
+    it('« Lire la suite de… » ne redit pas le titre que le lien montre, même quand il porte un nombre', () => {
+      expect(inLink(`Casque Alpha ${shown('Lire la suite')}${read('Lire la suite de Casque Alpha')}`)).toBe('Casque Alpha');
+      expect(inLink(`Test de l’iPhone 17 ${shown('Lire la suite')}${read('Lire la suite de Test de l’iPhone 17')}`)).toBe('Test de l’iPhone 17');
+      expect(inLink(`Lire la suite ${read('de « Casque Alpha 3 »')}`)).toBe('Lire la suite');
+    });
+
+    it('un prix que la page montre à tous ne vient pas deux fois ; un prix que la page masque ne revient pas', () => {
+      expect(inLink(`chez Untel à 349 € ${read('349,00 €')}`)).toBe('chez Untel à 349 €');
+      expect(inLink(`chez Untel ${shown('77 €', ' hidden')}${read('77,00 €')}`)).toBe('chez Untel');
+      expect(inLink(`chez Untel ${shown('77 €', ' style="display:none"')}${read('77,00 €')}`)).toBe('chez Untel');
+      expect(inLink(`chez Untel <span aria-hidden="true">à 77 € ${read('77,00 €')}<span aria-hidden="true">77 €</span></span>`)).toBe('chez Untel');
+    });
+
+    it('un long texte voisin de milliers de textes réservés n’est pas relu pour chacun', () => {
+      const trap = (n: number) => `<p><a href="/x">Lien ${shown('mot '.repeat(n))}${read('lu').repeat(n)}</a></p>`;
+      const work = (n: number) => { const html = post(`${paragraphs(1, 3)}${trap(n)}${paragraphs(4, 3)}`); return domWork(() => { extractArticle(URL_, html); }); };
+      expect(work(1000)).toBeLessThan(work(500) * 3);
+      // Imbriqués : chaque niveau contient le texte de tous les suivants.
+      const nested = (depth: number) => `<p><a href="/x">Lien ${`${read('lu')}<span aria-hidden="true">Lire `.repeat(depth)}${'mot '.repeat(5000)}${'</span>'.repeat(depth)}</a></p>`;
+      const deep = (depth: number) => { const html = post(`${paragraphs(1, 3)}${nested(depth)}${paragraphs(4, 3)}`); return domWork(() => { extractArticle(URL_, html); }); };
+      expect(deep(160)).toBeLessThan(deep(80) * 1.5);
+    }, 60000);
+  });
+
   // ── Une paire « visible `aria-hidden` » + « réservée aux lecteurs d'écran » ──
   // Frandroid écrit chaque prix deux fois : `<span aria-hidden="true">949
   // €</span><span class="sr-only">949,00 €</span>`. La garde ôtait les deux de

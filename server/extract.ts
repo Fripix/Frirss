@@ -2343,9 +2343,14 @@ function placeholderImage(src: string | null): boolean {
  * ni un élément masqué autrement.
  */
 function readAloudInstead(el: Element): boolean {
-  if (BLOCKS.has(el.tagName.toLowerCase()) || !readerOnly(el) || hiddenForReadability(el)) return false;
-  return [el.previousElementSibling, el.nextElementSibling]
-    .some((near) => near?.getAttribute('aria-hidden') === 'true' && !notShown(near) && /[\p{L}\p{N}★☆⭐]/u.test(near.textContent || ''));
+  return shownBeside(el).length > 0;
+}
+
+/** Les voisins `aria-hidden` que la page montre à la place de `el` (`readAloudInstead`). */
+function shownBeside(el: Element): Element[] {
+  if (BLOCKS.has(el.tagName.toLowerCase()) || !readerOnly(el) || hiddenForReadability(el)) return [];
+  return [el.previousElementSibling, el.nextElementSibling].filter((near): near is Element =>
+    near?.getAttribute('aria-hidden') === 'true' && !notShown(near) && /[\p{L}\p{N}★☆⭐]/u.test(near.textContent || ''));
 }
 
 /** Les prix qu'une copie remise garde dans leur version réservée (`readAloudInstead`). */
@@ -4152,7 +4157,6 @@ export function decodeProtectedEmails(root: Element): void {
   }
 }
 
-/** Les liens `aria-hidden` d'un intertitre. */
 /** Classes du texte réservé aux lecteurs d'écran. */
 const SCREEN_READER_ONLY = ['sr-only', 'visually-hidden', 'screen-reader-text'];
 /** Un texte réservé aux lecteurs d'écran, qu'aucune taille d'écran ne re-montre. */
@@ -4184,13 +4188,17 @@ function dropUnshownTexts(root: Element): void {
   // Chaque lien jugé une fois (son texte montré lu une fois), et chaque parent
   // une fois : un lien de milliers de textes réservés, ou des milliers
   // d'infobulles sœurs, coûtaient le carré (relecture, campagne 1.12.0-r2).
-  const shownText = new Map<Element, boolean>();
+  // `null` : le lien ne montre aucun texte ; sinon, les nombres qu'il montre.
+  const shownNumbers = new Map<Element, Set<string> | null>();
+  // Jugés d'abord, retirés ensuite : `shownBeside` regarde les voisins, et un
+  // long voisin serait relu pour chacun des textes qui se succèdent à côté de lui.
+  const gone: Element[] = [];
   for (const el of Array.from(root.querySelectorAll(SCREEN_READER_ONLY.map((name) => `a .${name}`).join(', '))) as Element[]) {
     if (!readerOnly(el) || el.closest('pre, code')) continue;
     const link = el.closest('a');
     if (!link) continue;
-    let shows = shownText.get(link);
-    if (shows === undefined) {
+    let numbers = shownNumbers.get(link);
+    if (numbers === undefined) {
       let text = '';
       const stack: Node[] = [link];
       while (stack.length) {
@@ -4199,10 +4207,11 @@ function dropUnshownTexts(root: Element): void {
         if (node.nodeType !== 1 || (node !== link && (readerOnly(node as Element) || goesUnread(node as Element)))) continue;
         for (let child = node.lastChild; child; child = child.previousSibling) stack.push(child);
       }
-      shownText.set(link, shows = /[\p{L}\p{N}]/u.test(text));
+      shownNumbers.set(link, numbers = /[\p{L}\p{N}]/u.test(text) ? new Set(text.match(/\p{N}+/gu)) : null);
     }
-    if (shows) el.remove();
+    if (numbers && !onlyReadingOf(el, link, numbers)) gone.push(el);
   }
+  for (const el of gone) el.remove();
   const besideHeading = new Map<Element, boolean>();
   for (const el of Array.from(root.querySelectorAll('[class*="group-hover"]')) as Element[]) {
     if (!classTokens(el).some((token) => SHOWN_ON_HOVER.test(token)) || el.closest('pre, code')) continue;
@@ -4216,6 +4225,33 @@ function dropUnshownTexts(root: Element): void {
   }
 }
 
+/**
+ * Dans un lien qui montre un autre texte, `el`, réservé aux lecteurs d'écran,
+ * est-il tout ce qui se lira d'un prix ou d'une note ? « chez Untel à » puis
+ * « 349 € » `aria-hidden` et « 349,00 € » réservé : Readability retire le
+ * premier, et le prix disparaissait des deux côtés (1.12.0). Oui si le voisin
+ * que la page montre (`shownBeside`) porte un nombre ou des étoiles, ou si `el`
+ * porte un nombre que le lien ne montre pas (« 4 sur 5 » à côté d'icônes). Un
+ * mot sans nombre reste dehors : rien ne le distingue de « nouvelle fenêtre »
+ * à côté d'une icône écrite en ligature, ni de « Lire la suite de… » à côté du
+ * titre. Le numéro final de « opens in a new window (2) » n'est pas un montant.
+ * Jamais dans un élément que Readability retirera, ni dans un autre texte
+ * réservé, lu avec lui : chaque texte n'est ainsi lu que deux fois au plus.
+ */
+function onlyReadingOf(el: Element, link: Element, shownByLink: Set<string>): boolean {
+  for (let up = el.parentElement; up && up !== link; up = up.parentElement) {
+    if (readerOnly(up) || hiddenForReadability(up)) return false;
+  }
+  const beside = shownBeside(el);
+  if (!beside.length) return false;
+  if (beside.some((near) => !/^svg$/i.test(near.tagName) && /[\p{N}★☆⭐]/u.test(near.textContent || ''))) return true;
+  let own = el.textContent || '';
+  const count = /\(\p{N}{1,2}\)\s*$/u.exec(own);
+  if (count && /\p{L}/u.test(own.slice(0, count.index))) own = own.slice(0, count.index);
+  return (own.match(/\p{N}+/gu) ?? []).some((number) => !shownByLink.has(number));
+}
+
+/** Les liens `aria-hidden` d'un intertitre. */
 const HEADING_HIDDEN_LINKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `${tag} a[aria-hidden="true"]`).join(', ');
 
 /**

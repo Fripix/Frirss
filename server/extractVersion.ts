@@ -147,5 +147,8 @@
  *     produit, même quand une phrase de l'article dit déjà cet intertitre
  *     (« Le moins cher », Frandroid) : les extraits v25, servis à l'instance de
  *     test, sont refaits.
+ * 27 : 1.12.0 — un prix ou une note écrit deux fois dans un lien qui dit autre
+ *     chose (« chez Untel à 349,00 € ») se lit : les extraits v26, servis à
+ *     l'instance de test, sont refaits.
  */
-export const EXTRACT_VERSION = 26;
+export const EXTRACT_VERSION = 27;
