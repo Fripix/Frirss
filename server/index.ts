@@ -165,7 +165,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
     res.status(413).json(RESTORE_PATH.test(req.path)
       ? { error: 'payload_too_large', code: 'too_large' }
       : { error: 'payload_too_large' });
-  } else if (type === 'encoding.unsupported') {
+  } else if (type === 'encoding.unsupported' || type === 'charset.unsupported') {
     res.status(415).json({ error: 'unsupported_encoding' });
   } else {
     next(err);

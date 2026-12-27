@@ -11849,7 +11849,10 @@ divergentes).
   (`unsupported_encoding`). La limite portait sur le corps décompressé et
   celle de nginx sur le corps compressé : une trentaine d'octets en brotli
   devenaient 5 Mo analysés, avant toute authentification. Aucun client de
-  FriRSS n'envoie de corps compressé.
+  FriRSS n'envoie de corps compressé. **Et seul l'UTF-8 est lu** (1.12.0,
+  `rejectTooDeep`, `bodyCharset.test.ts`) : un corps JSON annoncé dans un autre
+  charset reçoit le même 415. body-parser décodait tout `utf-*`, et en `utf-7`
+  un corps échappait à la mesure d'imbrication ci-dessous, sans compte.
 - **Imbrication bornée à 64 niveaux** (1.10.0, `server/jsonDepth.ts`) : mesurée
   sur le texte, avant toute analyse — `verify` d'`express.json` (corps reçus,
   restauration comprise → 400 `invalid_json`, `code: too_deep`, que l'écran
