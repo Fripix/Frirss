@@ -330,7 +330,6 @@ describe('rejeu : « trop de demandes » et le 404 d’un proxy inverse ne jette
   });
 
   it.each([
-    ['404 de FreshRSS', () => answer(404, { 'x-frirss-upstream': '1' })],
     ['404 de FriRSS', () => answer(404, { 'x-frirss-upstream': '0' })],
     ['403 du proxy inverse', () => answer(403)],
     ['400 de FreshRSS', () => answer(400, { 'x-frirss-upstream': '1' })],
@@ -341,6 +340,22 @@ describe('rejeu : « trop de demandes » et le 404 d’un proxy inverse ne jette
     expect(sent).toHaveLength(4);
     expect(idb.queue).toEqual([]);
     expect(useFeedStore.getState().failedActions).toBe(4);
+  });
+
+  // FreshRSS joint par son adresse publique, son conteneur en cours de
+  // recréation : le proxy inverse répond à sa place, et FriRSS relaie avec `1`.
+  // L'API de FreshRSS, elle, n'envoie jamais de 404.
+  it('404 relayé par FriRSS (`1`) : FreshRSS n’a rien dit, la file est gardée puis envoyée', async () => {
+    known();
+    idb.queue = many(20);
+    const { sent, useFeedStore } = await open(() => Promise.reject(answer(404, { 'x-frirss-upstream': '1' })));
+    expect(sent).toHaveLength(3);
+    expect(idb.queue).toHaveLength(20);
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+    expect(useFeedStore.getState().failedActions).toBe(0);
+    const back = await open();
+    expect(new Set(back.sent).size).toBe(20);
+    expect(idb.queue).toEqual([]);
   });
 
   it('404 d’un serveur qui n’a jamais marqué ses réponses : un refus, comme avant', async () => {

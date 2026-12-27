@@ -123,7 +123,10 @@ describe('un portail devant FriRSS refuse : ce n’est pas le mot de passe d’A
     known();
     vi.mocked(api.getItemsByIds).mockRejectedValue(portal());
     expect(await useFeedStore.getState().openArticleById('123')).toBe('failed');
+    // Relayé (`1`) : un proxy inverse devant FreshRSS, dont l'API n'envoie jamais de 404.
     vi.mocked(api.getItemsByIds).mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404, headers: { 'x-frirss-upstream': '1' } } }));
+    expect(await useFeedStore.getState().openArticleById('123')).toBe('failed');
+    vi.mocked(api.getItemsByIds).mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404, headers: { 'x-frirss-upstream': '0' } } }));
     expect(await useFeedStore.getState().openArticleById('123')).toBe('notFound');
   });
 

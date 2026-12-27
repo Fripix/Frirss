@@ -1,4 +1,4 @@
-import { cameFromOutside } from './upstreamMark';
+import { cameFromOutside, notFromFrirss } from './upstreamMark';
 
 /** Article-level actions that survive being made offline. */
 export type QueuedActionType = 'read' | 'star' | 'readLater' | 'label';
@@ -103,8 +103,9 @@ export function isNetworkFailure(error: unknown): boolean {
  *
  * A 5xx that did not come from FriRSS (stopped or restarting, its reverse proxy
  * answers for it) is no answer either. Only known when this server marks its
- * answers (`upstreamMark.ts`); otherwise it counts like any 5xx. Same for its
- * 404: no route to FriRSS while its container is being recreated (Traefik).
+ * answers (`upstreamMark.ts`); otherwise it counts like any 5xx. Same for a
+ * 404: no route to a container being recreated (Traefik), FriRSS's or, relayed,
+ * FreshRSS's, whose API never answers 404. FriRSS's own 404 is a refusal.
  *
  * A 429 says "slower", never "no", whoever sends it: FriRSS allows 600 requests
  * a minute, and a long offline session has more actions than that.
@@ -113,7 +114,7 @@ export function hadNoAnswer(error: unknown): boolean {
   const e = error as { code?: unknown; response?: { status?: number } } | null;
   if (e?.response) {
     const status = e.response.status ?? 0;
-    return status === 429 || ((status >= 500 || status === 404) && cameFromOutside(e.response));
+    return status === 429 || (status >= 500 && cameFromOutside(e.response)) || (status === 404 && notFromFrirss(e.response));
   }
   return e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
 }
