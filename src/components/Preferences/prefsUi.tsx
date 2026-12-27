@@ -103,7 +103,7 @@ export function PrefRow({ label, hint, control, stacked, disabled, labelFor, hin
   return (
     <div className="prefs-row flex items-start justify-between gap-4 select-none">
       {text}
-      <span className="flex-shrink-0 mt-0.5">{control}</span>
+      <span className="prefs-row-control flex-shrink-0 mt-0.5">{control}</span>
     </div>
   );
 }

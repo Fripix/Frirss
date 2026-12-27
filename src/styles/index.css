@@ -2410,7 +2410,32 @@ html {
   background: var(--panel-bg);
   overflow: hidden;
 }
-.prefs-row { padding: 0.75rem 0.875rem; }
+.prefs-row {
+  --prefs-label-line: calc(13px * 1.4);
+  padding: 0.75rem 0.875rem;
+}
+[data-layout="mobile"] .prefs-row { --prefs-label-line: calc(15px * 1.4); }
+/* Interrupteur à la hauteur de la PREMIÈRE ligne du libellé (il était 5 px plus
+   bas au doigt, 3 à la souris) : sa case fait une ligne de libellé, et il y est
+   centré, quitte à déborder d'un rien dans la marge. La hauteur utile d'avant
+   reste le minimum : aucune ligne ne change de taille, et un libellé seul est
+   centré dans la sienne. */
+.prefs-row:has(> .prefs-row-control > .toggle-switch) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  box-sizing: content-box;
+  min-height: 26px;
+}
+.prefs-row:has(> .prefs-row-control > .toggle-switch) > .prefs-row-control {
+  display: flex;
+  align-items: center;
+  height: var(--prefs-label-line);
+  margin-top: 0;
+}
+@media (pointer: coarse) {
+  .prefs-row:has(> .prefs-row-control > .toggle-switch) { min-height: 32px; }
+}
 .prefs-card > .prefs-row + .prefs-row,
 .prefs-card > .prefs-row-wrap + .prefs-row-wrap,
 .prefs-card > * + .prefs-row,

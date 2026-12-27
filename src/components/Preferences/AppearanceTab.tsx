@@ -778,7 +778,8 @@ function GridCardsSection() {
               {t('preferences.gridCards.fillHint')}
             </span>
           </span>
-          <span className="mt-0.5 shrink-0">
+          {/* Une ligne de libellé de haut : l'interrupteur est centré sur la première. */}
+          <span className="shrink-0 flex items-center text-[13px] h-[1.5em]">
             <ToggleSwitch
               checked={fill}
               onChange={(v: boolean) => setFill(v)}
