@@ -277,6 +277,15 @@ le dit aussi).
 - **Spec** : `docs/superpowers/specs/2026-08-15-sso-only-mode-design.md`
 - **Piège** : une URL « break-glass » permet de revenir au formulaire local si le
   SSO tombe. Sans elle, un OIDC cassé enferme dehors l'administrateur.
+- **Retour SSO par-dessus la session d'un autre compte** (1.12.0,
+  `setBackendAuth`, `accountLeft` dans `authStore.ts`) : le serveur actif de ce
+  compte est oublié, dans l'app et dans le navigateur. Le nouveau compte arrive
+  sur son propre serveur (celui par défaut), ou sur l'écran d'ajout s'il n'en a
+  pas, comme après une déconnexion. Avant, il gardait le serveur de l'autre :
+  « impossible de charger les articles » jusqu'à ce qu'on clique sur le sien. Le
+  même compte qui revient garde le serveur ouvert. Les listes et la file hors
+  ligne de l'autre compte restent rangées sous sa portée, ni montrées ni
+  envoyées.
 - **Retour SSO tolérant aux pannes réseau** (`src/lib/oidcReturn.ts`,
   `completeOidcReturn`, appelé par `App.tsx`) : après la redirection, le jeton
   est posé puis `getMe()` lit l'utilisateur. Une erreur réseau ou un 5xx est

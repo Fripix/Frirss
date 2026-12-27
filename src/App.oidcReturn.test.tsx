@@ -8,7 +8,7 @@ import { render, cleanup, screen, waitFor } from '@testing-library/react';
 
 const api = vi.hoisted(() => ({ confirmOidcReturn: vi.fn(), getMe: vi.fn() }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string) => k }),
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 vi.mock('./api/backend', async (original) => ({
@@ -23,6 +23,7 @@ vi.mock('./components/Login/Login', () => ({ default: ({ oidcError }: { oidcErro
 
 import App from './App';
 import { useAuthStore } from './stores/authStore';
+import { useFeedStore } from './stores/feedStore';
 import { returnCookieOf } from './lib/oidcFragment';
 
 const TOKEN = `a.b.${'c'.repeat(43)}`;
@@ -92,5 +93,23 @@ describe('App — un jeton lu dans l’adresse', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(session()).toBeNull();
     expect(api.getMe).not.toHaveBeenCalled();
+  });
+
+  it('par-dessus la session d’un autre compte : écran de choix du serveur, aucune lecture lancée entre-temps', async () => {
+    document.cookie = `${returnCookieOf(TOKEN)}=1; Path=/`;
+    vi.stubGlobal('__APP_VERSION__', '0');
+    vi.stubGlobal('__APP_DEV_VERSION__', '');
+    const loadSubscriptions = vi.fn(async () => {});
+    useFeedStore.setState({ loadSubscriptions } as never);
+    useAuthStore.setState({
+      backendToken: `h.${btoa('{"userId":1}')}.s`, activeServerId: '1', serverUrl: 'https://alice.example', isAuthenticated: true,
+    } as never);
+    window.history.replaceState({}, '', `/#oidc_token=${TOKEN}`);
+    render(<App />);
+    await screen.findByText('connexion:');
+    await waitFor(() => expect(useAuthStore.getState().backendUser).toEqual(bob));
+    expect(useAuthStore.getState().activeServerId).toBeNull();
+    // Partie sans serveur, elle visait l'adresse de FriRSS elle-même.
+    expect(loadSubscriptions).not.toHaveBeenCalled();
   });
 });

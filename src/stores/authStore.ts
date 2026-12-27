@@ -43,15 +43,39 @@ export interface AuthState {
   logout: (reason?: unknown) => void;
 }
 
+/**
+ * La session `before` s'en va-t-elle quand `after` la remplace ? Pas si c'est
+ * le même utilisateur (jeton renouvelé). Un jeton dont l'utilisateur ne se lit
+ * pas compte comme un autre compte.
+ */
+function accountLeft(before: string | null, after: string | null): boolean {
+  if (!before || after === before) return false;
+  const user = jwtUserId(before);
+  return !after || user === null || jwtUserId(after) !== user;
+}
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   // ── Backend (FriRSS) ────────────────────────────────────────────
   backendToken: localStorage.getItem('frirss_backendToken') || null,
   backendUser: JSON.parse(localStorage.getItem('frirss_backendUser') || 'null'),
 
   setBackendAuth: (token, user) => {
+    // Retour SSO par-dessus la session d'un autre compte : le serveur actif
+    // était le sien. Sans serveur, `Login` choisit celui du nouveau compte, ou
+    // propose d'en ajouter un, comme après une déconnexion.
+    const left = accountLeft(get().backendToken, token);
     const kept = writeLocal('frirss_backendToken', token);
     writeLocal('frirss_backendUser', JSON.stringify(user));
-    set({ backendToken: token, backendUser: user, sessionEnded: false });
+    if (left) {
+      localStorage.removeItem('frirss_serverUrl');
+      localStorage.removeItem('frirss_activeServerId');
+    }
+    set({
+      backendToken: token,
+      backendUser: user,
+      sessionEnded: false,
+      ...(left ? { serverUrl: '', activeServerId: null, servers: [], isAuthenticated: false } : {}),
+    });
     return kept;
   },
 
@@ -129,8 +153,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
  * qui ouvre une session alors que le navigateur gardait encore celle d'un
  * autre compte). Le même utilisateur qui se reconnecte (nouveau jeton, même
  * `userId`) ne déclenche rien : l'effacement passerait pour un réglage qu'il
- * a changé, et la synchronisation l'enverrait à son compte. Un jeton dont
- * l'utilisateur ne se lit pas compte comme un autre compte.
+ * a changé, et la synchronisation l'enverrait à son compte.
  *
  * Pour les stores qui gardent un état par compte (IA, Instapaper) : ils s'y
  * abonnent eux-mêmes, authStore ne pouvant pas les importer (api/backend
@@ -138,10 +161,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
  */
 export function onSessionLeft(forget: () => void): () => void {
   return useAuthStore.subscribe((state, prev) => {
-    if (!prev.backendToken || state.backendToken === prev.backendToken) return;
-    const before = jwtUserId(prev.backendToken);
-    if (state.backendToken && before !== null && jwtUserId(state.backendToken) === before) return;
-    forget();
+    if (accountLeft(prev.backendToken, state.backendToken)) forget();
   });
 }
 

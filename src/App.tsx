@@ -282,7 +282,9 @@ export default function App() {
   const restoredViewRef = useRef(false);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    // Relu : le retour SSO d'un autre compte, juste au-dessus, a pu fermer la
+    // session de ce rendu. Sans serveur, la lecture viserait FriRSS lui-même.
+    if (!isAuthenticated || !useAuthStore.getState().isAuthenticated) return;
     loadSubscriptions();
     // Open on the view the user asked for: the last one left on this server
     // (historical default), or always a home entry (discussion #19). A chosen
