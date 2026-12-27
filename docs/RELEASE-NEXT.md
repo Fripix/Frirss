@@ -176,6 +176,18 @@ la release publiée.
   sans rouvrir l'application, et ne sont plus perdues si FriRSS est arrêté
   derrière un proxy inverse au retour du réseau.
 
+- **Serveur lent à répondre** : au bout de cinq secondes, l'application le dit
+  et propose « Afficher la liste gardée », au lieu de laisser l'écran vide
+  jusqu'à plus d'une minute. La réponse ne bouge rien : un bandeau propose de
+  recharger la liste.
+
+- **Firefox hors connexion** : vos flux et vos articles sont là après un
+  rechargement.
+
+- **« Charger la suite » ne saute plus d'articles** : au retour sur une vue
+  après un favori ou une lecture, et dans « Toutes les étiquettes » quand
+  beaucoup d'articles viennent d'arriver.
+
 - **Titres démesurés** : un titre de 2 000 caractères n'était coupé nulle part
   et débordait de l'écran, dans la liste, les cartes et le menu d'article du
   téléphone. Il est borné, sans couper un emoji ou une lettre accentuée en
