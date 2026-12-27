@@ -11003,6 +11003,13 @@ sous `NODE_ENV=test`.
   en query string, et à oublier une fois. La cible n'a pas quitté la query
   string en revanche — l'y déplacer aurait touché la garde anti-SSRF, le seau
   de cadence et la clé de cache pour un gain nul sur le journal.
+- **nginx n'en tient aucun** (1.12.0, `access_log off;` dans `nginx.conf`,
+  gardé par `nginxHeaders.test.ts`) : celui d'Alpine, hérité du bloc `http`,
+  écrivait la requête entière dans `/var/log/nginx/access.log` du conteneur,
+  donc l'adresse de chaque article extrait, malgré la décision ci-dessus. Les
+  fichiers statiques et les refus de nginx (404, 413) ne laissent donc plus de
+  trace. Limite connue : `error.log` cite encore la requête quand nginx
+  n'arrive pas à joindre Node.
 - ⚠️ **Piège — le chemin se lit AVANT le routage.** Express réécrit `req.url`
   en relatif au routeur qui traite la requête et ne le restaure qu'au retour de
   `next()`, ce qu'une route qui RÉPOND ne fait jamais. La première version lisait

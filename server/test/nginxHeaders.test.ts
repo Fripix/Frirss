@@ -31,6 +31,21 @@ const header = (b: string, name: string) => new RegExp(`add_header ${name} "([^"
 const SECURITY = ['X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy'];
 const ASSETS = '~* \\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$';
 
+// Le nginx d'Alpine journalise la requête entière par défaut : `/api/extract?url=…`
+// y laissait l'adresse de chaque article, que `accessLog.ts` tait exprès.
+describe('nginx.conf — journal', () => {
+  it('ne tient aucun journal d’accès, à aucun niveau', () => {
+    const logs = [...conf.matchAll(/access_log\s+[^;]*;/g)].map((m) => m[0]);
+    expect(logs).toEqual(['access_log off;']);
+    // Dans `server`, avant toute location : chacune en hérite.
+    const at = conf.indexOf('access_log off;');
+    expect(at).toBeGreaterThan(conf.indexOf('server {'));
+    expect(at).toBeLessThan(conf.indexOf('location '));
+    // Les erreurs restent journalisées.
+    expect(conf).not.toMatch(/error_log/);
+  });
+});
+
 describe('nginx.conf — en-têtes de sécurité', () => {
   it('le 404 de @spa porte les mêmes en-têtes que le document', () => {
     const doc = block('/');
