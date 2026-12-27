@@ -378,6 +378,124 @@ describe('serveur muet — la liste gardée, demandée', () => {
   });
 });
 
+describe('serveur muet — un geste sur la liste gardée ne parle pas pour rien', () => {
+  const status = (code: number, headers = {}) => Object.assign(new Error(String(code)), { response: { status: code, data: '', headers } });
+  const failWrites = async (e: unknown) => { net.held.filter((h) => (h as Held).kind === 'ecriture').forEach((h) => (h as Held).fail(e)); net.held = held().filter((h) => h.kind !== 'ecriture'); await flush(); };
+  const saved = async (opts: Parameters<typeof start>[0] = {}) => { await muteStart(opts, 3); await pass(SLOW); await clickSaved(); net.auto.clear(); };
+
+  it('un ✓ : en file, la ligne part, aucun message', async () => {
+    await saved();
+    await st().toggleRead(st().articles[2]); await flush();
+    expect(net.queue.map((a) => `${a.type}:${a.value}`)).toEqual(['read:true']);
+    expect(shown()).toHaveLength(19);
+    expect(net.toasts).toEqual([]);
+  });
+
+  it('quatorze lignes lues au défilement : aucun message, quatorze gestes gardés', async () => {
+    await saved({ filter: 'all' });
+    for (const row of st().articles.slice(0, 14)) await st().toggleRead(row);
+    await flush();
+    expect(net.queue).toHaveLength(14);
+    expect(net.toasts).toEqual([]);
+  });
+
+  it('« Marquer non lu », et une demande qui a déjà échoué : silence aussi', async () => {
+    net.rows.forEach((r) => { r.read = r.n > 15; });
+    await saved({ filter: 'all' }); await answer('liste', 'fail');
+    await st().toggleRead(st().articles[0]); await flush();
+    expect(net.queue.map((a) => `${a.type}:${a.value}`)).toEqual(['read:false']);
+    expect(net.toasts).toEqual([]);
+  });
+
+  it('le serveur répond de nouveau, l’envoi échoue vraiment : dit', async () => {
+    await saved({ filter: 'all' }); await answer('liste');
+    expect(st().savedList).toBe('answered');
+    void st().toggleRead(st().articles[0]); await flush(); await failWrites(status(503));
+    expect(net.toasts).toEqual(['toast.markQueued']);
+    void st().toggleRead(st().articles[1]); await flush(); await failWrites(status(403));
+    expect(net.toasts).toEqual(['toast.markQueued', 'toast.markFailed']);
+  });
+
+  it('hors de la liste gardée, un envoi sans réponse se dit toujours', async () => {
+    await start({ filter: 'all' }); await answer(); net.auto.clear();
+    void st().toggleRead(st().articles[0]); await flush(); await failWrites(new Error('Network Error'));
+    expect(net.toasts).toEqual(['toast.markQueued']);
+  });
+});
+
+/* Ce que disent les autres pannes quand la liste gardée est à l'écran. */
+describe('serveur muet — refus, panne, portail et « Rafraîchir » sur la liste gardée', () => {
+  const refusal = () => Object.assign(new Error('401'), { response: { status: 401, data: 'Unauthorized!', headers: { 'x-frirss-upstream': '1' } } });
+  const portal = () => Object.assign(new Error('401'), { response: { status: 401, data: '<html>', headers: {} } });
+  const down = () => Object.assign(new Error('503'), { response: { status: 503, data: '', headers: { 'x-frirss-upstream': '1' } } });
+  const failAll = async (kind: Kind, e: unknown) => { const mine = held().filter((h) => h.kind === kind); net.held = held().filter((h) => !mine.includes(h)); mine.forEach((h) => h.fail(e)); await flush(); };
+  const saved = async () => { localStorage.setItem('frirss_upstreamMark', '1'); await muteStart({}, 4); await pass(SLOW); await clickSaved(); };
+  /** « Rafraîchir » : les compteurs répondent, puis la liste, comme voulu. */
+  const refresh = async (list: () => Promise<void>) => {
+    void st().refresh(); await flush(); await answer('autre'); await answer('releve'); await flush(); await list(); await flush();
+  };
+
+  it('les compteurs répondent, la liste non : l’avis ne dit pas « À jour »', async () => {
+    await saved(); const before = st().articles;
+    await refresh(() => answer('liste', 'fail'));
+    expect(st().articles).toBe(before);
+    expect(st()).toMatchObject({ refreshPhase: 'timeout', savedList: 'waiting', listFailed: false });
+  });
+
+  it('un 5xx ou un portail sur la liste : pareil, et rien n’accuse le mot de passe', async () => {
+    for (const e of [down, portal]) {
+      net.toasts = []; await saved(); const before = st().articles;
+      await refresh(() => failAll('liste', e()));
+      expect(st().articles).toBe(before);
+      expect(st()).toMatchObject({ refreshPhase: 'timeout', serverRefused: false });
+      expect(net.toasts).toEqual([]);
+    }
+  });
+
+  it('un refus : dit une fois par appui, sans « À jour »', async () => {
+    await saved(); await failAll('liste', refusal());
+    expect(net.toasts).toEqual(['emptyState.serverRefusedHint']);
+    await refresh(() => failAll('liste', refusal()));
+    expect(net.toasts).toEqual(['emptyState.serverRefusedHint', 'emptyState.serverRefusedHint']);
+    expect(st()).toMatchObject({ refreshPhase: 'idle', refreshResult: null, serverRefused: true });
+  });
+
+  it('« Rafraîchir » qui aboutit remplace la liste gardée', async () => {
+    await saved(); await refresh(() => answer('liste'));
+    expect(shown()).toHaveLength(24);
+    expect(st()).toMatchObject({ savedList: null, refreshPhase: 'idle' });
+    expect(st().refreshResult).not.toBeNull();
+  });
+
+  it('mot de passe réparé, ici ou ailleurs : la liste ne bouge pas, la vraie est proposée', async () => {
+    for (const repair of [() => st().reloadAfterRepair(1), () => st().syncCounts({ recover: true })]) {
+      await saved(); await failAll('liste', refusal()); const before = st().articles;
+      expect(st()).toMatchObject({ savedList: 'waiting', serverRefused: true });
+      void repair(); await flush(); for (let i = 0; i < 4; i++) await answer();
+      expect(st().articles).toBe(before);
+      expect(st()).toMatchObject({ savedList: 'answered', serverRefused: false });
+      void st().loadNewArticles(); await flush(); for (let i = 0; i < 2; i++) await answer();
+      expect(shown()).toHaveLength(net.rows.length);
+    }
+  });
+
+  it('une étiquette supprimée ailleurs, posée sur la liste gardée : recréée à l’envoi, et dite', async () => {
+    const api = await import('../api/feeds'); const label = 'user/-/label/Partie';
+    await saved(); store.setState({ labels: [{ id: label, type: 'tag' }] as never });
+    const tags = ['user/-/state/com.google/starred'];
+    vi.mocked(api.getTagList).mockImplementation(async () => tags.map((id) => ({ id, type: 'tag' })) as never);
+    vi.mocked(api.setArticleLabel).mockClear().mockImplementation(async () => { tags.push(label); });
+    await st().toggleArticleLabel(st().articles[0], label); await flush();
+    expect(api.setArticleLabel).not.toHaveBeenCalled();
+    expect(net.toasts).toEqual([]);
+    void st().syncCounts(); await flush(); for (let i = 0; i < 4; i++) await answer();
+    expect(api.setArticleLabel).toHaveBeenCalledTimes(1);
+    await vi.dynamicImportSettled(); await flush();
+    expect(net.toasts).toEqual(['toast.labelRecreated']);
+    vi.mocked(api.getTagList).mockImplementation(async () => []);
+  });
+});
+
 /*
  * Suites au hasard : à chaque pas, ni la liste gardée affichée, ni celle qui la
  * remplace, ni une copie rangée n'a de trou ; à la fin, tout non-lu que le serveur connaît est à l'écran ou à un

@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type Ref, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { useTranslation } from 'react-i18next';
@@ -1469,6 +1469,23 @@ export default function ArticleList() {
   // `canLoadMore` : cliquer dans cette fenêtre perdrait la course contre
   // `loadArticles` et jetterait le travail du clic).
   const loadMoreBusy = !canLoadMore({ hasContinuation, loadingMore, revalidating });
+  // Les articles prennent la place de « Afficher la liste gardée » : un appui
+  // parti pour lui (réponse arrivée juste avant le doigt, second appui) en
+  // ouvrait un, qui passait lu. Sa place seule reste sans effet un instant.
+  const slowGoneRef = useRef<{ at: number; box: DOMRect } | null>(null);
+  const slowButtonRef = useCallback((el: HTMLButtonElement) => {
+    slowGoneRef.current = null;
+    return () => { slowGoneRef.current = { at: performance.now(), box: el.getBoundingClientRect() }; };
+  }, []);
+  const dropStrayTap = (e: ReactMouseEvent) => {
+    const gone = slowGoneRef.current;
+    if (!gone || e.detail === 0 || performance.now() - gone.at > STRAY_TAP_MS) return; // detail 0 : clavier
+    const { left, right, top, bottom } = gone.box;
+    if (e.clientX < left - STRAY_TAP_EDGE || e.clientX > right + STRAY_TAP_EDGE
+      || e.clientY < top - STRAY_TAP_EDGE || e.clientY > bottom + STRAY_TAP_EDGE) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   /** Charge la liste à jour et la remonte : bandeau des nouveautés, liste gardée. */
   function loadNewFromTop() {
     void loadNewArticles();
@@ -1896,6 +1913,7 @@ export default function ArticleList() {
       <div
         ref={listRef}
         data-article-scroll
+        onClickCapture={dropStrayTap}
         tabIndex={-1}
         className={`flex-1 overflow-y-auto overflow-x-hidden nice-scroll relative outline-none${sidebarRescue ? ' list-body--rail' : ''}`}
         // Les séparateurs de date descendent sous le bandeau tant qu'il
@@ -1968,6 +1986,7 @@ export default function ArticleList() {
                 scoped={!!selectedFeed}
                 failed={false}
                 slow={serverSlow}
+                actionRef={slowButtonRef}
                 onRetry={() => {
                   listRef.current?.focus({ preventScroll: true });
                   void useFeedStore.getState().showSavedList();
@@ -2351,6 +2370,10 @@ function SheetRow({ icon, label, active, onClick }: SheetRowProps) {
 
 /* ── Empty state ────────────────────────────────────────────────── */
 
+/** Durée et marge (px) où un appui à la place du bouton disparu est ignoré. */
+const STRAY_TAP_MS = 700;
+const STRAY_TAP_EDGE = 24;
+
 interface EmptyStateProps {
   filter: Filter;
   searchQuery: string;
@@ -2363,6 +2386,7 @@ interface EmptyStateProps {
   refused?: boolean;
   /** Le serveur tarde (`feedStore.serverSlow`) : le dire, au-dessus des lignes d'attente. */
   slow?: 'kept' | 'none';
+  actionRef?: Ref<HTMLButtonElement>;
   onRetry: () => void;
   /** Tirage vide : voir `drawRandomList`. */
   random?: boolean;
@@ -2375,7 +2399,7 @@ interface EmptyStateProps {
   onLoadMore: () => void;
 }
 
-function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
+function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, actionRef, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
   const { t } = useTranslation();
   let icon: ReactNode;
   let title: string;
@@ -2526,6 +2550,7 @@ function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, onRetr
       <p className="text-xs max-w-[36ch]" style={{ color: 'var(--list-summary)' }}>{subtitle}</p>
       {action && (
         <button
+          ref={actionRef}
           onClick={action.run}
           disabled={action.busy}
           className="mt-1 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors"

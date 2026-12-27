@@ -1590,12 +1590,13 @@ class WriteContextMoved extends Error {
 /** Portée du geste encore active : son écriture peut partir. La déconnexion
  *  vide compte et serveur (`authStore.logout`), la portée la voit donc aussi. */
 const gestureContextHolds = (g: Gesture): boolean => offlineScope() === g.scope;
+class HeldBack extends Error { code = 'ERR_NETWORK'; }
 /** Liste gardée à l'écran, serveur muet : l'envoi n'échouerait qu'au bout de
  *  75 s, et l'app fermée avant perdrait le geste. Il va droit à la file, comme
  *  hors ligne ; le premier relevé qui passe l'envoie (`unanswered`). */
 const heldBack = (g: Gesture): Promise<never> => {
   g.offline = true;
-  return Promise.reject(Object.assign(new Error('server not answering'), { code: 'ERR_NETWORK' }));
+  return Promise.reject(new HeldBack('server not answering'));
 };
 const inOrder = <T>(g: Gesture, articleId: string, type: QueuedActionType, write: () => Promise<T>, labelId?: string): Promise<T> =>
   writeSerial(serialKey(g.scope, articleId, type, labelId), () =>
@@ -2836,7 +2837,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (get().savedList) {
         if (refused && !get().serverRefused) void pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
         set({ serverRefused: refused, ...(savedFor && load > savedFor.load ? { revalidating: false } : {}) });
-        return;
+        return readFailure(err);
       }
       // Offline fallback: serve the persisted list so reading still works.
       const served = await offlineList(viewAddress(selectedFeed, filter));
@@ -3202,8 +3203,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // bandeau global suffit ; en ligne — un 5xx de FreshRSS, une requête
         // restée sans réponse — plus rien ne le signalait. Un geste dont le
         // serveur a été quitté pendant l'attente (R3-01) n'a pas échoué : il
-        // attend le sien, et le message s'afficherait sur un autre.
-        if (!(err instanceof WriteContextMoved)) await notifyWriteFailure(err);
+        // attend le sien, et le message s'afficherait sur un autre. Retenu sur
+        // la liste gardée : silence, comme hors ligne, l'avis du haut le dit.
+        if (!(err instanceof WriteContextMoved || err instanceof HeldBack)) await notifyWriteFailure(err);
         return;
       }
       // Rollback sur refus du serveur : tout est rendu, la ligne comprise —

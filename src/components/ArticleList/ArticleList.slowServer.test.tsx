@@ -126,3 +126,78 @@ describe('liste — la liste gardée est à l’écran', () => {
     expect(c.container.querySelector('.new-articles-banner')!.textContent).toContain('refresh.newArticles');
   });
 });
+
+/* La liste apparaît là où était « Afficher la liste gardée » : un appui parti
+ * pour ce bouton ouvrait un article, qui passait lu. */
+describe('liste — un appui destiné au bouton n’ouvre pas un article', () => {
+  const open = vi.fn(async () => {});
+  let now = 0;
+  beforeEach(() => {
+    now = 10_000; vi.spyOn(performance, 'now').mockImplementation(() => now);
+    HTMLButtonElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      return (this.isConnected ? { left: 100, right: 260, top: 200, bottom: 236, width: 160, height: 36, x: 100, y: 200 } : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
+    };
+  });
+  afterEach(() => { vi.mocked(performance.now).mockRestore(); delete (HTMLButtonElement.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect; });
+
+  const slow = () => show({ ...waiting, serverSlow: 'kept', selectArticle: open });
+  const answered = { ...rows, loading: false, revalidating: false, serverSlow: null };
+  const tap = (c: ReturnType<typeof show>, x: number, y: number, detail = 1) => fireEvent.click(c.getByText('Titre 1'), { clientX: x, clientY: y, detail });
+
+  it('un seul appui, la réponse arrivée juste avant le doigt', () => {
+    for (const late of [0, 100, 300]) {
+      const c = slow(); act(() => { useFeedStore.setState(answered as never); });
+      now += late; tap(c, 180, 218);
+      expect(open, `${late} ms`).not.toHaveBeenCalled(); cleanup();
+    }
+  });
+
+  it('un second appui, de 80 à 600 ms après le premier', () => {
+    for (const late of [80, 300, 600]) {
+      const c = slow();
+      fireEvent.click(c.getByRole('button', { name: 'emptyState.serverSlowAction' }), { clientX: 180, clientY: 218, detail: 1 });
+      expect(showSavedList).toHaveBeenCalledTimes(1); showSavedList.mockClear();
+      act(() => { useFeedStore.setState({ ...answered, savedList: 'waiting' } as never); });
+      now += late; tap(c, 185, 222, 2);
+      expect(open, `${late} ms`).not.toHaveBeenCalled(); cleanup();
+    }
+  });
+
+  it('une grille, et le bord du bouton : pareil', () => {
+    useUiStore.setState({ panelLayout: 'grid' } as never);
+    const c = slow(); act(() => { useFeedStore.setState(answered as never); });
+    tap(c, 95, 240);
+    expect(open).not.toHaveBeenCalled();
+    useUiStore.setState({ panelLayout: '3' } as never);
+  });
+
+  it('un appui ailleurs dans la liste ouvre tout de suite', () => {
+    const c = slow(); act(() => { useFeedStore.setState(answered as never); });
+    tap(c, 180, 420);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('au même endroit, une fois la liste en place, il ouvre', () => {
+    const c = slow(); act(() => { useFeedStore.setState(answered as never); });
+    now += 701; tap(c, 180, 218);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('le clavier et les lecteurs d’écran ne sont jamais retenus', () => {
+    const c = slow(); act(() => { useFeedStore.setState(answered as never); });
+    tap(c, 0, 0, 0);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('le bouton lui-même répond toujours, dès qu’il paraît et après un nouveau rendu', () => {
+    const c = slow(); act(() => { useFeedStore.setState({ newInView: 2 }); });
+    fireEvent.click(c.getByRole('button', { name: 'emptyState.serverSlowAction' }), { clientX: 180, clientY: 218, detail: 1 });
+    expect(showSavedList).toHaveBeenCalledTimes(1);
+  });
+
+  it('sans ce message, une liste qui se peint répond tout de suite', () => {
+    const c = show({ ...waiting, selectArticle: open }); act(() => { useFeedStore.setState(answered as never); });
+    tap(c, 180, 218);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});

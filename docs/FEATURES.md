@@ -2496,11 +2496,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     - Au clic (`showSavedList`), la liste est celle que montre une panne
       (`offlineList`), avec l'avis « hors ligne » en haut. Lire, mettre en favori
       et ranger vont droit à la file d'attente, comme hors ligne : fermer l'app
-      avant la réponse ne perd rien. Ils partent au premier relevé des compteurs
-      qui réussit, une minute au plus après le retour du serveur.
+      avant la réponse ne perd rien, et aucun message ne s'affiche. Ils partent
+      au premier relevé des compteurs qui réussit, une minute au plus après le
+      retour du serveur.
     - La demande reste en route. Sa réponse ne remplace, n'ajoute ni ne déplace
       aucune ligne ; elle se range seule, sans les anciennes lignes. Le bandeau
-      des nouveaux articles dit alors **« Afficher la liste à jour »**, même si
+      des nouveaux articles dit alors **« Recharger la liste »**, même si
       sa pastille est désactivée, et un clic la montre. Bandeau fermé, le même
       bouton reste en bas de la liste. Réponse identique : l'avis s'efface, c'est
       tout. « Rafraîchir » charge aussi la liste à jour.
@@ -2512,8 +2513,16 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       l'oublie : au retour, la vue se charge normalement.
     - Un tirage aléatoire qui tarde propose la liste gardée de la vue normale ;
       le réglage reste.
-    - ⚠️ Limite : la liste apparaît là où était le bouton. Un second appui trop
-      rapide au même endroit ouvre un article.
+    - Un relevé des compteurs qui réussit montre aussi ce bandeau : le serveur
+      répond, la liste n'est peut-être pas encore là. D'où « Recharger », qui ne
+      promet rien. ⚠️ Limite : si la lecture de la liste seule reste muette, un
+      clic laisse les mêmes lignes et l'avis « hors ligne » revient.
+    - « Rafraîchir » dont la liste échoue garde les lignes et dit « Relève
+      inachevée », jamais « À jour ». Un refus du mot de passe se dit à chaque
+      appui ; mot de passe réparé, le bandeau propose la liste sans rien bouger.
+    - Les articles apparaissent là où était le bouton : pendant 0,7 s, un appui
+      à cette place (24 px autour) est ignoré, sinon il ouvrait un article et le
+      marquait lu. Le reste de la liste et le clavier répondent tout de suite.
     Tests : `feedStore.slowServer.test.ts` (dont des suites au hasard),
     `ArticleList.slowServer.test.tsx`, `OfflineBanner.test.tsx`.
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
