@@ -23,6 +23,19 @@ describe('shortcutRefusal', () => {
     },
   );
 
+  // Un même nom pour plusieurs touches (^, ¨, `) : « DEAD » s'enregistrait, et
+  // n'importe quel accent déclenchait ensuite l'action.
+  it.each(['Dead', 'Compose', 'Process', 'Unidentified'])(
+    'refuses %j: the name of no single key',
+    (key) => {
+      expect(shortcutRefusal(key, 'markRead', shortcuts)).toEqual({ reason: 'reserved' });
+    },
+  );
+
+  it.each(['é', 'ü', '^', '`', '¨', 'd', 'p', 'u', 'ö'])('accepts the character %j', (key) => {
+    expect(shortcutRefusal(key, 'toggleStar', shortcuts)).toBeNull();
+  });
+
   it('refuses a key another action already has, and names that action', () => {
     expect(shortcutRefusal('d', 'markRead', shortcuts)).toEqual({ reason: 'taken', action: 'toggleStar' });
   });

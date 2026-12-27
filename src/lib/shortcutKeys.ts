@@ -15,6 +15,8 @@ const RESERVED_KEYS = new Set([
   '/', "'",
   // Aide-mémoire des raccourcis, traité avant les raccourcis configurables.
   '?',
+  // Accent en attente, saisie en cours, touche inconnue : un même nom pour plusieurs touches.
+  'Dead', 'Compose', 'Process', 'Unidentified',
 ]);
 
 const FUNCTION_KEY = /^F([1-9]|1[0-2])$/;

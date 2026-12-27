@@ -74,6 +74,48 @@ describe('KeyboardTab — éditeur de raccourcis', () => {
     },
   );
 
+  // Safari et Firefox sur Mac ne donnent pas le focus à un bouton cliqué : la
+  // touche tapée ensuite partait au panneau, et Échap fermait les Préférences.
+  // `fireEvent.click` ne le donne pas non plus.
+  it('takes the focus on click, so the key typed next is recorded', () => {
+    const outer = vi.fn();
+    const { getByText } = render(<div onKeyDown={outer}><KeyboardTab /></div>);
+    const button = startCapture(getByText);
+    expect(document.activeElement).toBe(button);
+    fireEvent.keyDown(document.activeElement!, { key: 'x' });
+    expect(useUiStore.getState().shortcuts.markRead).toBe('x');
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  it('Escape right after the click cancels the capture, and only it', () => {
+    const outer = vi.fn();
+    const { getByText } = render(<div onKeyDown={outer}><KeyboardTab /></div>);
+    const button = startCapture(getByText);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(button.textContent).toBe('R');
+    expect(useUiStore.getState().shortcuts.markRead).toBe('r');
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  it('clicking another action moves the capture to it', () => {
+    const { getByText } = render(<KeyboardTab />);
+    startCapture(getByText);
+    const other = getByText('D');
+    fireEvent.click(other);
+    expect(document.activeElement).toBe(other);
+    fireEvent.keyDown(document.activeElement!, { key: 'x' });
+    expect(useUiStore.getState().shortcuts).toMatchObject({ markRead: 'r', toggleStar: 'x' });
+  });
+
+  it('a dead key is refused, and the next key is still recorded', () => {
+    const { getByText, queryByText } = render(<KeyboardTab />);
+    const button = startCapture(getByText);
+    fireEvent.keyDown(button, { key: 'Dead' });
+    expect(queryByText('preferences.shortcuts.keyReserved')).not.toBeNull();
+    fireEvent.keyDown(button, { key: 'ê' });
+    expect(useUiStore.getState().shortcuts.markRead).toBe('ê');
+  });
+
   it('refuses a key held with ⌘, Ctrl or Alt, and leaves it to the browser', () => {
     const { getByText, queryByText } = render(<KeyboardTab />);
     const button = startCapture(getByText);

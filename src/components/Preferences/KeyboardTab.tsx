@@ -93,7 +93,9 @@ export default function KeyboardTab() {
                   {t(`preferences.shortcuts.${action}`)}
                 </span>
                 <button
-                  onClick={() => { setEditing(action); setRefusal(null); }}
+                  // Safari et Firefox sur Mac ne donnent pas le focus à un bouton
+                  // cliqué : la touche tapée ensuite partait au panneau.
+                  onClick={(e) => { e.currentTarget.focus(); setEditing(action); setRefusal(null); }}
                   onKeyDown={editing === action ? handleKeyCapture : undefined}
                   className={`min-w-[60px] text-center text-[13px] font-mono px-3 py-1 rounded-md transition-all ${
                     editing === action
@@ -105,7 +107,6 @@ export default function KeyboardTab() {
                     color: editing === action ? 'var(--accent)' : 'var(--list-title)',
                     background: editing === action ? 'var(--accent-glow)' : 'var(--panel-header-bg)',
                   }}
-                  autoFocus={editing === action}
                   // Sans nom, le bouton s'annonçait par la seule touche (« R, bouton ») :
                   // l'action lue juste avant n'est pas son libellé.
                   aria-label={editing === action ? t('preferences.shortcuts.pressKey') : t('app.labelValue', {

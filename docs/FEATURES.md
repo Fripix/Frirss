@@ -1771,9 +1771,13 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
     Début, Fin, PgPréc et PgSuiv (défilement de la page, refusées depuis
     1.9.0 — l'éditeur les acceptait et les affichait « HOME »), des
     modificateurs pressés seuls, de `/` et `'` (recherche rapide de Firefox),
-    de `?` (aide-mémoire), de toute combinaison avec ⌘, Ctrl ou Alt (laissée
+    de `?` (aide-mémoire), d'une touche morte ou sans nom propre (`Dead`,
+    `Compose`, `Process`, `Unidentified`, 1.12.0 : « DEAD » s'enregistrait,
+    et tout accent déclenchait l'action), de toute combinaison avec ⌘, Ctrl ou Alt (laissée
     au navigateur) et d'une touche déjà attribuée à une autre action. La
-    capture reste ouverte pour essayer une autre touche ; Échap l'annule.
+    capture reste ouverte pour essayer une autre touche ; Échap l'annule. Le
+    bouton prend le focus au clic (1.12.0) : Safari et Firefox sur Mac ne le
+    donnent pas, et la touche tapée ensuite partait au panneau.
   - **Les flèches restent permises et restent les défauts** (↑ ↓ →), bien
     qu'elles servent aussi au défilement : décision du propriétaire, « elles
     sont pratiques ». Ne pas les remettre en cause.
