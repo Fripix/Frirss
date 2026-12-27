@@ -1411,4 +1411,34 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(textOf(extract(doc(`<article><h1>${TITLE}</h1>${inside}</article>`)))).toContain(sentence(1, 'Paragraphe'));
     });
   });
+
+  // ── « {} » en tête de l'article (conflagrate.software) ───────────────
+  // Une accolade que le script de la page remplace par une animation.
+  describe(`${prefix}des accolades vides en tête de l’article sortent, rien d’autre`, () => {
+    const page = (before: string, after = '') => `<!doctype html><html><head><title>${TITLE}</title></head><body>${before}<h1>${TITLE}</h1>${paragraphs(1, 6)}${after}</body></html>`;
+    /** Le contenu de l'article, blancs réduits. */
+    const start = (html: string) => textOf(extract(html)).slice(0, 40);
+
+    it('avant le premier texte, seules dans leur bloc', () => {
+      for (const braces of ['<div id="ignite"><span>{}</span></div>', '<div>{}</div>', '<div>\n { } \n</div>', '<div><p>{{}}</p></div>']) {
+        expect(start(page(braces)), braces).toMatch(/^Paragraphe 1 :/);
+        expect(textOf(extract(page(braces)))).toContain(sentence(6, 'Paragraphe'));
+      }
+    });
+
+    it('des accolades plus loin, dans une phrase, du code, un tableau ou une liste restent', () => {
+      const kept = [
+        page('', '<p>{}</p><p>Voilà ce que rend la fonction, sans rien d’autre à lire autour.</p>'),
+        page(`<p>{} est un objet vide, et cette phrase ouvre l’article avec lui, assez longue pour compter.</p>`),
+        page('<pre>{}</pre>'), page('<p><code>{}</code></p>'),
+        page('<table><tr><td>{}</td><td>objet vide</td></tr><tr><td>[]</td><td>tableau vide</td></tr></table>'),
+        page('<ul><li>{}</li><li>un objet vide, écrit dans la première entrée de la liste</li></ul>'),
+      ];
+      for (const html of kept) expect(textOf(extract(html)), html.slice(60, 160)).toContain('{}');
+    });
+
+    it('une première ligne d’un autre signe reste', () => {
+      for (const sign of ['***', '★★★★☆', '42', '?', '🚀', '{x}']) expect(textOf(extract(page(`<div>${sign}</div>`))), sign).toContain(sign);
+    });
+  });
 }

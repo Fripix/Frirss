@@ -1277,6 +1277,25 @@ function dropAdNotices(root: Element): boolean {
   return dropped;
 }
 
+/** Des accolades vides, seules dans le premier bloc de l'article, sortent (campagne 1.12.0-r5, voir le serveur). */
+const EMPTY_BRACES = /^\{\s*\}$|^\{\{\s*\}\}$/;
+
+function dropOpeningBraces(root: Element): boolean {
+  let first: Node | null = root;
+  while (first && !(first.nodeType === 3 && (first.textContent || '').trim())) {
+    let next: Node | null = first.firstChild;
+    for (let up: Node | null = first; !next && up && up !== root; up = up.parentNode) next = up.nextSibling;
+    first = next;
+  }
+  if (!first || !EMPTY_BRACES.test((first.textContent || '').trim())) return false;
+  let block = first.parentElement;
+  while (block && block !== root && /^(?:span|b|i|em|strong)$/i.test(block.tagName)) block = block.parentElement;
+  if (!block || block === root || !/^(?:div|p)$/i.test(block.tagName) || block.closest(QUOTES_NOTICE)) return false;
+  if (!EMPTY_BRACES.test((block.textContent || '').trim()) || block.querySelector('img, picture, video, audio, iframe, svg, canvas')) return false;
+  block.remove();
+  return true;
+}
+
 /** Au-delà de ce texte, un bloc de liens sponsorisés n'est plus un encart. */
 const SPONSORED_BOX_MAX = 1000;
 
@@ -4401,7 +4420,8 @@ function onceEach(article: ExtractedContent, base: string): ExtractedContent {
       const root = parse(article.content);
       const repeated = withoutRepeats(root, base);
       const noticed = dropAdNotices(root);
-      if (!keepAnchorsInPage(root, base) && !repeated && !noticed) return article;
+      const braces = dropOpeningBraces(root);
+      if (!keepAnchorsInPage(root, base) && !repeated && !noticed && !braces) return article;
       return { ...article, content: root.innerHTML, length: (root.textContent || '').length };
     });
   } catch {

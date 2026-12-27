@@ -595,7 +595,8 @@ function onceEach(article: ExtractedArticle, base: string): ExtractedArticle {
     const repeated = withoutRepeats(root, base);
     // Les ancres internes, ensuite : une seule relecture du résultat (campagne 1.12.0-r2).
     const noticed = dropAdNotices(root);
-    if (!keepAnchorsInPage(root, base) && !repeated && !noticed) return article;
+    const braces = dropOpeningBraces(root);
+    if (!keepAnchorsInPage(root, base) && !repeated && !noticed && !braces) return article;
     return { ...article, content: root.innerHTML, length: (root.textContent || '').length };
   } catch {
     return article;
@@ -4774,6 +4775,32 @@ function dropAdNotices(root: Element): boolean {
     dropped = true;
   }
   return dropped;
+}
+
+/**
+ * Des accolades vides en tête de l'article : l'emplacement que le script de la
+ * page remplit (conflagrate.software : `<div><span>{}</span></div>`, une
+ * animation). Seul le PREMIER texte de l'article est jugé, s'il n'est que cela
+ * et seul dans son bloc : plus loin, dans une phrase, du code, une liste ou un
+ * tableau, « {} » est du texte. Sur le résultat, après Readability et la garde,
+ * dont le choix ne change donc pas (campagne 1.12.0-r5).
+ */
+const EMPTY_BRACES = /^\{\s*\}$|^\{\{\s*\}\}$/;
+
+function dropOpeningBraces(root: Element): boolean {
+  let first: Node | null = root;
+  while (first && !(first.nodeType === 3 && (first.textContent || '').trim())) {
+    let next: Node | null = first.firstChild;
+    for (let up: Node | null = first; !next && up && up !== root; up = up.parentNode) next = up.nextSibling;
+    first = next;
+  }
+  if (!first || !EMPTY_BRACES.test((first.textContent || '').trim())) return false;
+  let block = first.parentElement;
+  while (block && block !== root && /^(?:span|b|i|em|strong)$/i.test(block.tagName)) block = block.parentElement;
+  if (!block || block === root || !/^(?:div|p)$/i.test(block.tagName) || block.closest(QUOTES_NOTICE)) return false;
+  if (!EMPTY_BRACES.test((block.textContent || '').trim()) || block.querySelector('img, picture, video, audio, iframe, svg, canvas')) return false;
+  block.remove();
+  return true;
 }
 
 /** Au-delà de ce texte, un bloc de liens sponsorisés n'est plus un encart. */
