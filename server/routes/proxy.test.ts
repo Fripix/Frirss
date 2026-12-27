@@ -18,6 +18,29 @@ describe('isPrivateIp', () => {
     }
   });
 
+  // 192.0.0.192 : les métadonnées d'Oracle Cloud ; 224 et plus : multicast,
+  // réservé, diffusion. Aucun serveur web public n'y vit.
+  const RESERVED = ['192.0.0.1', '192.0.0.192', '192.0.0.255', '224.0.0.1', '239.255.255.250', '240.0.0.1', '255.255.255.255'];
+  it('flags the reserved ranges, embedded in IPv6 too', () => {
+    const hex = (ip: string) => { const [a, b, c, d] = ip.split('.').map(Number); return `${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`; };
+    for (const ip of RESERVED) {
+      for (const form of [ip, `::ffff:${ip}`, `::ffff:${hex(ip)}`, `64:ff9b::${ip}`, `64:ff9b::${hex(ip)}`, `::${ip}`]) {
+        expect(isPrivateIp(form), form).toBe(true);
+      }
+    }
+    expect(targetAllowedLiteral('http://192.0.0.192/opc/v2/')).toBe(false);
+    expect(targetAllowedLiteral('http://[::ffff:192.0.0.192]/')).toBe(false);
+  });
+
+  // 198.18.0.0/15 est réservé aussi, mais des routeurs à proxy transparent y
+  // font pointer tous les noms publics : le bloquer y couperait tous les flux.
+  it('allows the neighbours of the reserved ranges, and 198.18.0.0/15', () => {
+    for (const ip of ['192.0.1.1', '192.0.78.9', '191.0.0.1', '193.0.0.1', '223.255.255.255', '198.18.0.5', '198.19.255.255']) {
+      expect(isPrivateIp(ip), ip).toBe(false);
+      expect(isPrivateIp(`::ffff:${ip}`), ip).toBe(false);
+    }
+  });
+
   it('allows public IPv4 (incl. ranges adjacent to private)', () => {
     for (const ip of ['1.1.1.1', '8.8.8.8', '93.184.216.34',
                       '172.15.0.1', '172.32.0.1', '192.169.0.1', '100.63.0.1']) {

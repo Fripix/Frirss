@@ -329,6 +329,10 @@ export function isPrivateIp(ip: string): boolean {
       || (a === 169 && b === 254)                          // link-local + cloud metadata (169.254.169.254)
       || (a === 172 && b >= 16 && b <= 31)                 // private
       || (a === 192 && b === 168)                          // private
+      || (a === 192 && b === 0 && c === 0)                 // réservé IETF (192.0.0.192 : métadonnées d'Oracle Cloud)
+      || a >= 224                                          // multicast, réservé, diffusion
+      // Pas 198.18.0.0/15 : des routeurs à proxy transparent y font pointer
+      // tous les noms publics, plus aucun flux n'y passerait.
       || (a === 100 && b >= 64 && b <= 127);               // CGNAT
   }
   if (s === '::1' || s === '::') return true;              // loopback / unspecified

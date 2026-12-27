@@ -11039,6 +11039,11 @@ répondu (voir *Extraction du contenu complet*).
   ainsi que tout `fe80::/10` (`fe81::` à `fe8f::` passaient).
   `new URL()` normalise `[::ffff:127.0.0.1]` en `[::ffff:7f00:1]` : la cible
   n'était refusée que par accident (le DNS recevait l'hôte avec crochets).
+  Depuis la 1.12.0, `192.0.0.0/24` (dont 192.0.0.192, les métadonnées
+  d'Oracle Cloud) et tout ce qui commence à 224 (multicast, réservé,
+  diffusion) sont refusés aussi, sous toutes ces formes. `198.18.0.0/15` reste
+  permis exprès : des routeurs à proxy transparent y font pointer tous les noms
+  publics, et plus aucun flux n'y passerait.
   Limite connue : `PROXY_INTERNAL_HOSTS` porte sur l'hôte, pas sur le port
   (`PROXY_REWRITES`, lui, porte sur l'origine, voir *Réécritures*).
 - **Protection SSRF** : cibles internes bloquées par défaut, en littéral **et**
