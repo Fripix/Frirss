@@ -2242,7 +2242,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   jour la vue affichée en mémoire et sur disque : le cache mémoire passe avant
   le disque hors ligne, et seul l'état `read` le suivait. **Elle n'écrit jamais
   une vue construite hors ligne** (`rebuiltViews`, voir « Ce que la préparation
-  range »).
+  range »). En mémoire, **la suite est rangée avec ses lignes** (1.12.0) :
+  gardée d'avant une relecture, elle faisait sauter les articles entre les deux,
+  au retour sur la vue après un geste (`feedStore.viewContinuation.test.ts`).
 - **Cache mémoire des vues** : les DEUX écritures qui retirent une ligne
   appellent `memRemoveFromViews(articleId, filter)`, qui la retire du cache
   mémoire de **toutes** les vues portant ce filtre (la clé vaut

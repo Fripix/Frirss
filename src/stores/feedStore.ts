@@ -591,7 +591,9 @@ function persistCurrentView(get: () => FeedState): void {
   // La mémoire aussi : elle passe avant le disque hors ligne (`offlineList`), et
   // seul l'état `read` la suivait. Un favori posé y était perdu.
   const cached = memGet(key);
-  if (cached) memPatch(key, cached, s.articles);
+  // La suite va avec ses lignes : gardée d'avant une relecture, elle sautait, au
+  // retour sur la vue, les articles entre les deux.
+  if (cached) memPatch(key, { ...cached, continuation: s.continuation }, s.articles);
   if (rebuiltViews.has(key)) return;
   // Ni recherche ni tirage ici : pour une vue `published`, l'état affiché est
   // celui de la liste. Pour les autres, il ne se garde pas.
