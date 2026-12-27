@@ -670,7 +670,8 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   220 px par défaut ; à la souris, elle en demande 186, et la barre se réduit
   jusqu'à 160. Le « + » finissait sous la liste, hors d'atteinte ; il garde
   maintenant sa place en haut à droite, de 160 à 350 px, et les autres icônes
-  se replient à sa gauche. Quand tout tient, la rangée ne change pas.
+  se replient à sa gauche. Quand tout tient, la rangée ne change pas. Vaut
+  aussi sous 768 px, où la disposition bureau peut être forcée.
   Test : `sidebarToolsWrap.test.ts` ; mesuré dans les dix langues.
 - **Tiroir et barre d'état (app installée)** : la hauteur de la barre d'état
   **s'ajoute** à la marge de l'en-tête (`calc(1.25rem + …)`), sur téléphone

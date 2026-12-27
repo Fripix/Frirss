@@ -1310,25 +1310,25 @@ html {
 /* ── Desktop/mobile layout toggle — only on touch tablets ─────────── */
 /* Hidden on phones (one sensible layout) and on pointer-fine desktops. */
 .layout-toggle { display: none; }
-.sidebar-tools__group { display: contents; }
 /* Barre latérale réduite à 160 px : la rangée en demande 186 à la souris, et le
    « + » finissait sous la liste, hors d'atteinte. Les autres icônes passent à
    la ligne entre elles (2rem : la place du « + ») ; le « + » reste en haut à
-   droite. Quand tout tient, rien ne passe à la ligne : la rangée ne change pas. */
-@media (min-width: 768px) {
-  .sidebar-tools { flex-wrap: wrap; align-items: flex-start; }
-  .sidebar-tools__group {
-    display: flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
-    max-width: calc(100% - 2rem);
-  }
-  .sidebar-tools__spacer { display: none; }
-  .sidebar-tools__spacer + button { margin-left: auto; }
+   droite. Quand tout tient, rien ne passe à la ligne : la rangée ne change pas.
+   Sans seuil de largeur : la disposition bureau se force aussi sur un petit
+   écran, avec la même barre étroite. */
+.sidebar-tools { flex-wrap: wrap; align-items: flex-start; }
+.sidebar-tools__group {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: calc(100% - 2rem);
+  align-self: center;
 }
+.sidebar-tools__spacer { display: none; }
+.sidebar-tools__spacer + button { margin-left: auto; }
 @media (pointer: coarse) and (min-width: 768px) {
   .layout-toggle { display: flex; }
   /* Au doigt, 262 px avec ces deux boutons, pour une barre de 220 : le groupe

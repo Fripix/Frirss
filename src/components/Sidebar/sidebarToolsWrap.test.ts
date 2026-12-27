@@ -11,7 +11,8 @@ import path from 'node:path';
 const css = fs.readFileSync(path.resolve(__dirname, '../../styles/index.css'), 'utf8');
 const tsx = fs.readFileSync(path.resolve(__dirname, 'Sidebar.tsx'), 'utf8');
 const touch = css.match(/@media \(pointer: coarse\) and \(min-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
-const wide = css.match(/@media \(min-width: 768px\) \{\n {2}\.sidebar-tools([\s\S]*?)\n\}/)?.[1] ?? '';
+/** Hors de toute `@media` : sélecteurs en début de ligne. */
+const wide = css.match(/\n\.sidebar-tools \{[\s\S]*?\n(?=@media)/)?.[0] ?? '';
 const rule = (sel: string, from: string) => from.match(new RegExp(`\\${sel}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
 describe('rangée d’icônes de la barre latérale — le « + » reste atteignable', () => {
@@ -26,6 +27,11 @@ describe('rangée d’icônes de la barre latérale — le « + » reste atteign
     expect(wide).toMatch(/\.sidebar-tools__spacer \+ button \{ margin-left: auto; \}/);
     // Il suit l'espaceur dans le balisage : c'est ce que le sélecteur attend.
     expect(tsx).toMatch(/sidebar-tools__spacer" \/>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<button\s+onClick=\{\(\) => setAddFeedOpen\(true\)\}/);
+  });
+
+  it('à toute largeur de fenêtre : la disposition bureau se force aussi sous 768 px', () => {
+    expect(wide).toMatch(/\n\.sidebar-tools__group \{/);
+    expect(css).not.toMatch(/\.sidebar-tools__group \{ display: contents; \}/);
   });
 
   it('au doigt, le groupe prend toute la largeur que le « + » lui laisse', () => {
