@@ -4890,28 +4890,51 @@ function dropBareCounters(root: Element): void {
 }
 
 /**
- * Une page de Hacker News : `table.fatitem` porte la question (ou une réponse
- * ouverte seule), `table.comment-tree` le fil. Le fil fait plus de la moitié de
- * la page : il restait, puis chacun de ses `div.comment` sortait. L'article
- * n'était qu'une suite d'auteurs sans leur texte, et une question courte n'y
- * était pas. Le fil sort donc en entier, comme les commentaires de tout autre
- * site, et la réponse ouverte seule, qui est alors l'article, perd la classe
- * qui la faisait sortir. Le menu et le pied du site, autres lignes de la table
- * qui porte `tr#bigbox`, sortent aussi. Sans `table.fatitem`, rien ne bouge
- * (campagne 1.12.0-r5).
+ * Une page de Hacker News : `table.fatitem` porte la question, un sondage ou une
+ * réponse ouverte seule, `table.comment-tree` le fil. Le fil fait souvent plus
+ * de la moitié de la page : il restait, puis chacune de ses réponses sortait
+ * (`div.comment`). L'article n'était qu'une suite d'auteurs sans leur texte, et
+ * une question courte n'y était pas. Le fil sort donc en entier, comme les
+ * commentaires de tout autre site, SAUF une réponse qui fait à elle seule la
+ * moitié du texte de la page : c'est souvent là que l'auteur d'un « Show HN »
+ * présente son projet. Elle vient après la question, avec le nom de son auteur.
+ * Mesuré avant tout retrait, comme la garde de `stripBoilerplate`, qui la
+ * gardait. Dans la question, la classe `comment` est ôtée : elle faisait sortir
+ * la réponse ouverte seule et les choix d'un sondage. Le menu et le pied du
+ * site, autres lignes de la table qui porte `tr#bigbox`, sortent aussi. Sans
+ * `table.fatitem`, rien ne bouge (campagne 1.12.0-r5).
  */
 function keepHackerNewsItem(root: Element): void {
   const item = root.querySelector('table.fatitem');
   if (!item) return;
-  for (const text of Array.from(item.querySelectorAll('div.comment')) as Element[]) text.removeAttribute('class');
+  let tree = item.nextElementSibling;
+  while (tree && !tree.matches('table.comment-tree')) tree = tree.nextElementSibling;
+  const half = tree ? visibleTextLength(root) * MAIN_CONTAINER_MIN_SHARE : 0;
+  const long = (Array.from(tree?.querySelectorAll('div.comment') ?? []) as Element[]).find((text) => visibleTextLength(text, half) >= half);
+  if (long) {
+    // Dans le bloc de la réponse, en tête : Readability n'en choisit qu'un.
+    const body = long.querySelector('.commtext') ?? long;
+    const start = body.firstChild;
+    const author = long.parentElement?.querySelector('.comhead');
+    for (const part of [...Array.from(item.querySelectorAll('.titleline, .subline, .toptext, .commtext, td.comment, td.default .comhead')), ...(author ? [author] : [])] as Element[]) {
+      let line: Element | null = null;
+      for (const node of Array.from(part.childNodes)) {
+        if (/^(?:p|pre|div)$/i.test(node.nodeName)) {
+          body.insertBefore(node, start);
+          line = null;
+        } else {
+          line ??= body.insertBefore(item.ownerDocument!.createElement('p'), start) as Element;
+          line.appendChild(node);
+        }
+      }
+    }
+    long.removeAttribute('class');
+    tree!.before(long);
+  }
+  for (const text of Array.from(item.querySelectorAll('.comment')) as Element[]) text.removeAttribute('class');
   const row = item.closest('tr#bigbox');
   for (const other of Array.from(row?.parentElement?.children ?? [])) if (other !== row) other.remove();
-  for (let next = item.nextElementSibling; next; next = next.nextElementSibling) {
-    if (next.matches('table.comment-tree')) {
-      next.remove();
-      return;
-    }
-  }
+  tree?.remove();
 }
 
 /**

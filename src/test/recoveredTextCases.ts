@@ -1362,12 +1362,13 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
     const form = '<tr><td colspan="2"></td><td><form action="comment" method="post"><textarea name="text"></textarea><input type="submit" value="add comment"></form></td></tr>';
     const ask = (text: string) => `<table class="fatitem" border="0"><tr class="athing submission" id="1"><td class="title"><span class="titleline"><a href="item?id=1">${TITLE}</a></span></td></tr><tr><td colspan="2"></td><td class="subtext"><span class="score">29 points</span> by <a href="user?id=demandeur">demandeur</a></td></tr>${text && `<tr><td colspan="2"></td><td><div class="toptext">${text}</div></td></tr>`}${form}</table>`;
     const reply = (text: string) => `<table class="fatitem" border="0"><tr class="athing" id="2"><td class="default"><div><span class="comhead"><a href="user?id=repondeur">repondeur</a> <a href="item?id=1">parent</a></span></div><br><div class="comment"><div class="commtext c00">${text}</div><div class="reply"></div></div></td></tr>${form}</table>`;
+    const poll = (choices: string[]) => ask(' ').replace(form, `<tr><td colspan="2"></td><td><table border="0">${choices.map((choice, i) => `<tr class="athing" id="3${i}"><td></td><td class="comment"><div style="margin-top:1px"><font color="#000000">${choice}</font></div></td></tr><tr><td colspan="2"></td><td class="default"><span class="comhead"><span class="score">${i + 7} points</span></span></td></tr>`).join('')}</table></td></tr>${form}`);
     const hn = (item: string, tree: string) => `<!doctype html><html lang="en"><head><title>${TITLE} | Hacker News</title></head><body><center><table id="hnmain" border="0"><tr><td><table border="0"><tr><td><span class="pagetop"><b class="hnname"><a href="news">Hacker News</a></b><a href="newest">new</a> | <a href="ask">ask</a></span></td></tr></table></td></tr><tr id="bigbox"><td>${item}<br>${tree}</td></tr><tr><td><center><span class="yclinks"><a href="newsfaq.html">FAQ</a></span></center></td></tr></table></center></body></html>`;
 
-    it('la question entière, courte ou longue, sans un auteur du fil', () => {
+    it('la question entière, courte ou longue, sans un auteur du fil quand aucune réponse ne fait la moitié de la page', () => {
       const long = `${sentence(1, 'Question')}<p>${sentence(2, 'Question')}<p>${sentence(3, 'Question')} ${sentence(4, 'Question')}<p>${sentence(5, 'Question')}`;
       for (const [text, count] of [['Où publier un roman pour avoir des avis ?', 0], [sentence(1, 'Question'), 1], [long, 5]] as const) {
-        for (const replies of [1, 3, 40]) {
+        for (const replies of [3, 40]) {
           const got = textOf(extract(hn(ask(text), thread(replies))));
           const name = `${count} phrases, ${replies} réponses`;
           if (!count) expect(got, name).toContain('Où publier un roman pour avoir des avis ?');
@@ -1393,6 +1394,46 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       const got = textOf(extract(hn(reply(sentence(1, 'Avis')), thread(2))));
       expect(occurrences(got, sentence(1, 'Avis'))).toBe(1);
     });
+
+    // « Show HN » : l'auteur présente son projet dans la première réponse (items 51072976 et 51074709).
+    it('une réponse qui fait la moitié de la page reste entière, après la question, avec le nom de son auteur', () => {
+      const parts = Array.from({ length: 7 }, (_, i) => sentence(i + 1, 'Présentation'));
+      const long = comment(77).replace(/<div class="commtext c00">[\s\S]*?<\/div>/, `<div class="commtext c00">${parts.join('<p>')}</div>`);
+      const link = (text: string) => ask(text || ' ').replace('href="item?id=1"', 'href="https://example.org/projet"');
+      for (const [name, item, before] of [
+        ['question courte', link('Un théâtre de marionnettes numérique.'), 'Un théâtre de marionnettes numérique.'],
+        ['question d’une phrase', ask(sentence(1, 'Question')), sentence(1, 'Question')],
+        ['simple lien', link(''), TITLE],
+        ['réponse ouverte seule', reply('Une bonne liste pour commencer.'), 'Une bonne liste pour commencer.'],
+        ['sondage', poll(['Un premier choix', 'Un second choix']), 'Un second choix'],
+      ]) {
+        for (const tree of [`<table border="0" class="comment-tree">${long}</table>`, `<table border="0" class="comment-tree">${comment(1)}${long}${comment(2)}</table>`]) {
+          const html = extract(hn(item, tree));
+          const got = textOf(html);
+          for (const part of parts) expect(occurrences(got, part), `${name} : ${part}`).toBe(1);
+          expect(got, name).toContain('auteur77');
+          expect(got.indexOf(before), name).toBeGreaterThan(-1);
+          expect(got.indexOf(before), name).toBeLessThan(got.indexOf('auteur77'));
+          expect(got.indexOf('auteur77'), name).toBeLessThan(got.indexOf(parts[0]));
+          expect(got, name).not.toMatch(/auteur[12]\b|Réponse/);
+          if (name === 'simple lien') expect(all(html, 'a[href="https://example.org/projet"]')).toHaveLength(1);
+        }
+      }
+    });
+
+    it('un sondage garde le texte de ses choix, courts ou longs', () => {
+      const choices = ['Oui', 'Non, jamais', sentence(1, 'Choix'), sentence(2, 'Choix')];
+      for (const tree of ['', thread(3), thread(40)]) {
+        const got = textOf(extract(hn(poll(choices), tree)));
+        for (const choice of choices) expect(occurrences(got, choice), choice).toBe(1);
+        expect(got).not.toMatch(/auteur\d/);
+      }
+    });
+
+    it('le travail suit la longueur du fil', () => {
+      const work = (count: number) => { const html = hn(ask(sentence(1, 'Question')), thread(count)); return domWork(() => { extractArticle(URL_, html); }); };
+      expect(work(400)).toBeLessThan(work(200) * 3);
+    }, 60000);
 
     it('une page sans question ni réponse garde le titre et son lien', () => {
       const link = ask('').replace('href="item?id=1"', 'href="https://example.org/etude"');

@@ -1390,19 +1390,37 @@ function dropBareCounters(root: Element): void {
   }
 }
 
-/** Une page de Hacker News : le fil sort en entier, le texte de la question ou de la réponse ouverte reste (campagne 1.12.0-r5, voir le serveur). */
+/** Une page de Hacker News : la question entière, puis la réponse qui fait la moitié de la page s'il y en a une ; le reste du fil sort (campagne 1.12.0-r5, voir le serveur). */
 function keepHackerNewsItem(root: Element): void {
   const item = root.querySelector('table.fatitem');
   if (!item) return;
-  for (const text of Array.from(item.querySelectorAll('div.comment')) as Element[]) text.removeAttribute('class');
+  let tree = item.nextElementSibling;
+  while (tree && !tree.matches('table.comment-tree')) tree = tree.nextElementSibling;
+  const half = tree ? visibleTextLength(root) * MAIN_CONTAINER_MIN_SHARE : 0;
+  const long = (Array.from(tree?.querySelectorAll('div.comment') ?? []) as Element[]).find((text) => visibleTextLength(text, half) >= half);
+  if (long) {
+    const body = long.querySelector('.commtext') ?? long;
+    const start = body.firstChild;
+    const author = long.parentElement?.querySelector('.comhead');
+    for (const part of [...Array.from(item.querySelectorAll('.titleline, .subline, .toptext, .commtext, td.comment, td.default .comhead')), ...(author ? [author] : [])] as Element[]) {
+      let line: Element | null = null;
+      for (const node of Array.from(part.childNodes)) {
+        if (/^(?:p|pre|div)$/i.test(node.nodeName)) {
+          body.insertBefore(node, start);
+          line = null;
+        } else {
+          line ??= body.insertBefore(item.ownerDocument!.createElement('p'), start) as Element;
+          line.appendChild(node);
+        }
+      }
+    }
+    long.removeAttribute('class');
+    tree!.before(long);
+  }
+  for (const text of Array.from(item.querySelectorAll('.comment')) as Element[]) text.removeAttribute('class');
   const row = item.closest('tr#bigbox');
   for (const other of Array.from(row?.parentElement?.children ?? [])) if (other !== row) other.remove();
-  for (let next = item.nextElementSibling; next; next = next.nextElementSibling) {
-    if (next.matches('table.comment-tree')) {
-      next.remove();
-      return;
-    }
-  }
+  tree?.remove();
 }
 
 /** Des accolades vides juste avant le titre de la page, marquées comme un voile (campagne 1.12.0-r5, voir le serveur). */
