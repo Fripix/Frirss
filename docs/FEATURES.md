@@ -1075,8 +1075,10 @@ autre application. Issue #45.
   demandé au serveur (`getItemsByIds`), et seul l'article demandé s'ouvre.
 - **Sans réponse de FreshRSS** (réseau coupé, panne, portail ; 1.12.0,
   `keptArticle`, `articleFind`) : la copie gardée hors ligne s'ouvre, cherchée
-  dans la liste affichée, les vues en mémoire, puis le disque, sous le compte et
-  le serveur actifs seulement. Recharger la page avec un article ouvert le
+  sur le disque, puis dans la liste affichée et les vues en mémoire, sous le
+  compte et le serveur actifs seulement. De plusieurs copies, celle de la liste
+  lue le plus récemment : une vieille liste d'accueil ne cache pas l'étoile ou
+  l'état lu que le flux, relu depuis, connaît. Recharger la page avec un article ouvert le
   rouvre donc aussi hors ligne. FreshRSS qui répond a toujours le dernier mot :
   un article supprimé reste « introuvable », même gardé. Sur un réseau muet, la
   copie ne s'ouvre qu'au bout du délai de la demande (75 s).

@@ -196,21 +196,26 @@ export async function listsPatch(keys: readonly string[], change: ArticlesChange
 }
 
 /**
- * Le premier article gardé qui convient, dans les seules listes de la portée
- * (`7@1|`) : l'accueil d'abord, dans l'ordre des clés. Parcours complet au
- * pire : à réserver au cas où FreshRSS n'a pas répondu.
+ * L'article gardé qui convient, dans les seules listes de la portée (`7@1|`).
+ * De plusieurs copies, celle de la liste lue le plus récemment : une vieille
+ * liste d'accueil disait non lu et sans étoile ce que le flux, relu depuis,
+ * disait lu et favori. D'où un parcours complet, à réserver au cas où FreshRSS
+ * n'a pas répondu.
  */
 export async function articleFind(scopePrefix: string, wanted: (a: Article) => boolean): Promise<Article | undefined> {
   try {
     const db = await openDB();
     flushListWork();
     return await new Promise((resolve) => {
+      let newest: { article: Article; at: number } | undefined;
       const cur = tx(db, LISTS, 'readonly').openCursor(IDBKeyRange.bound(scopePrefix, `${scopePrefix}￿`));
       cur.onsuccess = () => {
         const c = cur.result;
-        const found = (c?.value as ListRecord | undefined)?.articles.find(wanted);
-        if (!c || found) resolve(found);
-        else c.continue();
+        if (!c) { resolve(newest?.article); return; }
+        const { articles, cachedAt: at = 0 } = c.value as ListRecord;
+        const article = !newest || at > newest.at ? articles.find(wanted) : undefined;
+        if (article) newest = { article, at };
+        c.continue();
       };
       cur.onerror = () => resolve(undefined);
     });

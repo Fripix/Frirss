@@ -166,10 +166,13 @@ describe('articleFind', () => {
   });
   const is = (id: string) => (a: Article) => a.id === id;
 
-  it('trouve un article gardé, l’accueil avant les flux', async () => {
-    await store.listPut('7@1|feed/1:all', [{ id: 'x', title: 'flux' } as Article], null);
-    await store.listPut('7@1|:all', [{ id: 'x', title: 'accueil' } as Article], null);
-    expect((await store.articleFind('7@1|', is('x')))?.title).toBe('accueil');
+  it('entre deux copies, rend celle de la liste lue le plus récemment', async () => {
+    const copy = (title: string) => [{ id: 'x', title } as Article];
+    await store.listPut('7@1|:all', copy('accueil, ancien'), null, 1000);
+    await store.listPut('7@1|feed/1:all', copy('flux, récent'), null, 3000);
+    await store.listPut('7@1|feed/1:prepared', copy('préparé'), null, 2000);
+    await store.listPut('7@1|feed/2:all', rows(3), null, 4000); // plus récente, sans l'article
+    expect((await store.articleFind('7@1|', is('x')))?.title).toBe('flux, récent');
   });
 
   it('jamais celui d’un autre serveur ou d’un autre compte', async () => {

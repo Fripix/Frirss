@@ -174,14 +174,25 @@ describe('openArticleById, sans réponse de FreshRSS', () => {
     expect(useFeedStore.getState().selectedArticle?.title).toBe('Distant');
   });
 
-  it('la liste arrivée entre-temps l’emporte sur le stockage', async () => {
+  it('la liste arrivée entre-temps sert quand le stockage n’a rien', async () => {
     vi.mocked(api.getItemsByIds).mockImplementation(async () => {
       useFeedStore.setState({ articles: [other, inList] } as never);
       throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
     });
     expect(await open()).toBe('opened');
     expect(useFeedStore.getState().selectedArticle?.title).toBe('Dans la liste');
-    expect(articleFind).not.toHaveBeenCalled();
+  });
+
+  it('une vieille liste d’accueil à l’écran ne cache pas une copie plus récente', async () => {
+    useFeedStore.setState({ unreadCounts: { 'feed/1': 5 } });
+    keep({ ...kept, starred: true }); // le flux, relu depuis : lu et favori
+    vi.mocked(api.getItemsByIds).mockImplementation(async () => {
+      useFeedStore.setState({ articles: [other, inList] } as never); // non lu, sans étoile
+      throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
+    });
+    expect(await open()).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ title: 'Gardé', starred: true });
+    expect(useFeedStore.getState().unreadCounts['feed/1']).toBe(5);
   });
 
   it('le lecteur ouvre autre chose pendant la recherche : elle cède', async () => {

@@ -572,19 +572,17 @@ async function offlineList(view: ViewAddress): Promise<OfflineView | null> {
   });
 }
 /**
- * Un article gardé hors ligne, par son numéro d'entrée : la liste affichée (elle
- * a pu arriver depuis), les vues en mémoire, puis le disque. Sous le compte et le
- * serveur actifs seulement : le même numéro désigne un autre article ailleurs.
+ * Un article gardé hors ligne, par son numéro d'entrée. Le disque d'abord, qui
+ * date ses listes ; la liste affichée et les vues en mémoire quand il n'a rien
+ * (stockage bloqué). Sous le compte et le serveur actifs seulement : le même
+ * numéro désigne un autre article ailleurs.
  */
 async function keptArticle(decimalId: string): Promise<Article | undefined> {
   const scope = offlineScope();
   const wanted = (a: Article) => entryIdUsec(a.id) === decimalId;
-  const shown = useFeedStore.getState().articles.find(wanted);
-  if (shown) return shown;
   await ensureQueue();
-  let kept: Article | undefined;
+  let kept = await articleFind(`${scope}|`, wanted) ?? useFeedStore.getState().articles.find(wanted);
   for (const [key, view] of memCache) if (!kept && key.startsWith(`${scope}|`)) kept = view.articles.find(wanted);
-  kept ??= await articleFind(`${scope}|`, wanted);
   return kept && localWrites.overlay(scope, applyQueued([kept], scope), 0)[0];
 }
 const asStored = (record: Awaited<ReturnType<typeof listGet>>): StoredView | undefined =>
