@@ -3346,8 +3346,8 @@ mieux qu'avant mais encore trop discrète).
     clic les ajoute dessous (`feedStore.appendNewArticles`) et la liste
     descend au premier d'entre eux. Ils sont lus par identifiants
     (`getStreamIdsSince` au-delà du dernier article affiché, puis
-    `getItemsByIds`) : une liste finie n'a plus de suite, et FreshRSS jette le
-    premier article qui suit une suite refabriquée. 200 au plus par clic, les
+    `getItemsByIds`) : une liste finie n'a plus de suite, et FreshRSS
+    jusqu'à la 1.31.0 jette le premier article qui suit une suite refabriquée. 200 au plus par clic, les
     plus anciens d'abord ; le reste garde son bandeau et son compte. En échec,
     la liste et le compte restent, et l'erreur se dit.
   - **Liste pas encore chargée jusqu'au bout** (`end`) : « ↓ N nouveaux
@@ -4082,9 +4082,10 @@ catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
   encodés), un curseur par étiquette. Page prise en entier : la suite de
   FreshRSS. Page prise en partie : `{ c, after }`, la **même page redemandée**,
   dont on écarte ce qui vient jusqu'à `after` (dernier article pris), par date.
-  Repartir de `after` ferait perdre des non-lus : FreshRSS jette toujours le
-  premier article qui suit une continuation, sans vérifier que c'est elle
-  (`LimitIterator`, offset 1) ; si `after` a quitté le flux (lu sous Non lus,
+  Repartir de `after` ferait perdre des non-lus : jusqu'à la 1.31.0, FreshRSS
+  jette toujours le premier article qui suit une continuation, sans vérifier
+  que c'est elle (`LimitIterator`, offset 1 ; corrigé en 1.31.1, qui ne le
+  jette que si c'est bien elle) ; si `after` a quitté le flux (lu sous Non lus,
   étiquette retirée), c'est un non-lu jamais montré qui part à sa place (relecture
   de la 1.11.3). Une page relue sans rien de neuf passe à la suite de FreshRSS
   (cinq pages au plus d'affilée). Une étiquette qui a une
@@ -8605,7 +8606,8 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   seulement si l'un de ces nombres est affiché ; en échec, les derniers restent.
   **La suite de la liste affichée est recalée** (`continuationAfterRemoval`,
   `src/lib/removedFeedContinuation.ts`) : elle désigne le dernier article
-  envoyé, et FreshRSS jette toujours le premier article de la page suivante.
+  envoyé, et jusqu'à la 1.31.0 FreshRSS jette toujours le premier article de la
+  page suivante (corrigé en 1.31.1 : seulement si c'est bien la borne).
   Si cet article était au flux retiré, « Charger la suite » sautait le premier
   non-lu jamais montré (corrigé en 1.12.0, campagne r2, anomalie 16). La
   borne passe au dernier article resté encore dans la vue (non lu sous Non
