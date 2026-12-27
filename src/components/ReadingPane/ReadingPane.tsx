@@ -212,6 +212,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // `navigator.share` ni le presse-papiers ne l'exécutent — ce sont un `href`
   // et `window.open` qui le feraient, et ceux-là sont filtrés.
   const pushToast = useUiStore((s) => s.pushToast);
+  const dismissToast = useUiStore((s) => s.dismissToast);
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const shareArticle = useCallback(async (article: Article) => {
     if (!article.url) return;
@@ -944,6 +945,46 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     };
   }, [isMobileOrTablet, selectNextArticle, selectPrevArticle, i18n]);
 
+  // Demandé au milieu du texte, l'échec de l'article complet s'affichait dans
+  // un encadré tout en haut, hors de l'écran : le lecteur ne voyait que son
+  // texte bouger. L'encadré reste (il porte « Réessayer »), et tant qu'il est
+  // hors de vue un message le dit en bas de l'écran. Une seule annonce : le
+  // message a sa région (`Toaster`), l'encadré n'est une alerte que s'il se voit.
+  const extractBoxRef = useRef<HTMLDivElement>(null);
+  const [extractBoxAlert, setExtractBoxAlert] = useState(false);
+  const extractBoxFor = extractError && !extractErrorAuto && inlineRetryFor !== selectedArticle?.id ? extractFor : null;
+  /** L'encadré tient-il en entier entre le haut du volet et la barre du bas ? */
+  const extractBoxSeen = useCallback(() => {
+    const box = scrollContainerRef.current;
+    const alert = extractBoxRef.current;
+    if (!box || !alert) return true;
+    const view = box.getBoundingClientRect();
+    const bar = contentWrapperRef.current?.parentElement?.querySelector<HTMLElement>('.reading-bottombar');
+    const bottom = bar ? Math.min(view.bottom, bar.getBoundingClientRect().top) : view.bottom;
+    const at = alert.getBoundingClientRect();
+    return at.top >= view.top && at.bottom <= bottom;
+  }, []);
+  // Où était le corps avant que l'encadré apparaisse ou parte au-dessus : Safari
+  // ne retient pas la ligne lue tout seul.
+  const readLineRef = useRef<number | null>(null);
+  const bodyTop = () => scrollContainerRef.current?.querySelector('.reading-body-enter')?.getBoundingClientRect().top;
+  const keepReadLine = useCallback(() => { readLineRef.current = bodyTop() ?? null; }, []);
+  useLayoutEffect(() => {
+    const before = readLineRef.current;
+    readLineRef.current = null;
+    const seen = extractBoxSeen();
+    const box = scrollContainerRef.current;
+    const now = bodyTop();
+    // Corps encore entier à l'écran : l'encadré le pousse à la vue de tous, comme avant.
+    if (box && before !== null && now !== undefined && before < box.getBoundingClientRect().top) box.scrollTop += now - before;
+    if (!extractBoxFor || !extractError) return;
+    setExtractBoxAlert(seen);
+    if (seen) return;
+    const id = pushToast(extractError, { tone: 'error' });
+    // Nouvelle tentative, article suivant, volet fermé : le message s'en va.
+    return () => dismissToast(id);
+  }, [extractBoxFor, extractError, extractBoxSeen, pushToast, dismissToast]);
+
   // `auto` : l'extraction automatique de l'ouverture. Elle ne redemande pas
   // une page dont l'extraction a échoué pendant la session, et son échec se
   // dit discrètement ; demandée par le lecteur (bouton, palette, « Réessayer »),
@@ -956,6 +997,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     if (!auto) {
       setExtractForcedFor(id);
       setInlineRetryFor(opts.inline ? id : null);
+      // Un encadré d'échec déjà passé au-dessus va disparaître : la ligne lue
+      // ne doit pas remonter.
+      if (extractBoxRef.current && !extractBoxSeen()) keepReadLine();
     }
     // 1) Memory hit → instant (e.g. swiping back, prefetched).
     const inMem = peekExtract(id);
@@ -1005,6 +1049,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           setExtractFor(id);
         }
       } else if (stillCurrent()) {
+        if (!auto && !opts.inline) keepReadLine();
         setExtractFor(id);
         setExtractErrorAuto(auto);
         setExtractError(t('readingPane.extractError'));
@@ -1017,7 +1062,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         setExtracting(false);
       }
     }
-  }, [selectedArticle, t]);
+  }, [selectedArticle, t, extractBoxSeen, keepReadLine]);
 
   // « Réessayer » de la ligne discrète a échoué : la ligne, démontée pendant
   // la tentative, revient où la hauteur du contenu la met — au téléphone,
@@ -2374,13 +2419,15 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
 
           {/* Extraction error — demandée par le lecteur. L'échec d'une
               extraction AUTOMATIQUE se dit sous l'article, discrètement. */}
-          {/* Annoncé (`role="alert"`, R3T1-4), icône muette, et de quoi
+          {/* Annoncé (`role="alert"`, R3T1-4 ; hors de l'écran, c'est le
+              message du bas qui l'est, `extractBoxAlert`), icône muette, et de quoi
               insister sur place : « Réessayer » rend le focus au volet
               (le bandeau disparaît pendant la tentative) et un nouvel échec
               revient ici, annoncé de nouveau. */}
           {extractError && !extractErrorAuto && inlineRetryFor !== article.id && (
             <div
-              role="alert"
+              ref={extractBoxRef}
+              role={extractBoxAlert ? 'alert' : undefined}
               className="mb-4 px-4 py-3 rounded-lg text-sm flex items-center gap-2"
               style={{ background: 'var(--danger-light)', color: 'var(--danger)', border: '1px solid var(--danger)' }}
             >

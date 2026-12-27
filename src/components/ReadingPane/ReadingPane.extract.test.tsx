@@ -249,6 +249,100 @@ describe('ReadingPane — échec d’une extraction', () => {
   });
 });
 
+// Campagne 1.12.0-r5 (A8 iOS, A4 Android) : demandé au milieu du texte, l'échec
+// s'affichait tout en haut de l'article, hors de l'écran : rien ne se voyait.
+describe('ReadingPane — échec de l’article complet demandé loin du haut', () => {
+  const BOX = '[style*="danger-light"]';
+  const proto = HTMLElement.prototype;
+  const original = proto.getBoundingClientRect;
+  let scroller: HTMLElement | null = null;
+  const rect = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 375, width: 375, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+  /** Volet de 0 à 600, encadré de 60 px à 200 px du haut du texte, corps juste dessous. */
+  beforeEach(() => {
+    scroller = null;
+    useUiStore.setState({ toasts: [] } as never);
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      const y = scroller?.scrollTop ?? 0;
+      const box = scroller?.querySelector(BOX);
+      if (this === scroller) return rect(0, 600);
+      if (this === box) return rect(200 - y, 260 - y);
+      if (this.matches(BODY_SELECTOR)) return rect((box ? 276 : 200) - y, 5000 - y);
+      return rect(0, 10);
+    };
+  });
+  afterEach(() => { proto.getBoundingClientRect = original; });
+
+  const toasts = () => useUiStore.getState().toasts;
+  const fullBtn = (c: HTMLElement) => c.querySelector('[title="readingPane.fullContent"]') as HTMLElement;
+  async function failAt(id: string, scrollTop: number) {
+    extractMock.fn.mockRejectedValue(new Error('NO_CONTENT'));
+    const a = { ...base, id, url: `https://example.com/${id}`, content: '<p>contenu du flux</p>' } as unknown as Article;
+    const { container } = await open(a);
+    scroller = container.querySelector<HTMLElement>('.overflow-y-auto[tabindex="-1"]')!;
+    scroller.scrollTop = scrollTop;
+    await act(async () => { fullBtn(container).click(); await new Promise((r) => setTimeout(r, 0)); });
+    return container;
+  }
+
+  it('au milieu du texte : un message en bas de l’écran, l’encadré gardé en haut, et l’échec annoncé une seule fois', async () => {
+    const container = await failAt('far1', 2000);
+    expect(toasts().map((x) => [x.message, x.tone])).toEqual([['readingPane.extractError', 'error']]);
+    expect(container.querySelector(BOX)?.textContent).toContain('readingPane.extractError');
+    // Le message est déjà lu par sa région (`Toaster`) : l'encadré se tait.
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('au milieu du texte : l’encadré ajouté au-dessus ne déplace pas la ligne lue', async () => {
+    await failAt('far2', 2000);
+    expect(scroller!.scrollTop).toBe(2076);
+  });
+
+  it('l’encadré est à l’écran : pas de message en double, et rien ne bouge', async () => {
+    const container = await failAt('near', 0);
+    expect(toasts()).toHaveLength(0);
+    expect(container.querySelector(BOX)?.getAttribute('role')).toBe('alert');
+    expect(scroller!.scrollTop).toBe(0);
+  });
+
+  it('l’encadré tombe sous l’écran (long en-tête) : le message le dit, et la page ne défile pas', async () => {
+    const usual = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      const r = usual.call(this);
+      return this === scroller || r.bottom <= 10 ? r : rect(r.top + 700, r.bottom + 700);
+    };
+    await failAt('low', 0);
+    expect(toasts()).toHaveLength(1);
+    expect(scroller!.scrollTop).toBe(0);
+  });
+
+  it('un second échec remplace le message, il ne s’empile pas', async () => {
+    const container = await failAt('twice', 2000);
+    const first = toasts()[0].id;
+    await act(async () => { fullBtn(container).click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0].id).not.toBe(first);
+  });
+
+  it('l’article suivant n’hérite pas du message', async () => {
+    await failAt('left', 2000);
+    const b = { ...base, id: 'next', url: 'https://example.com/next', content: '<p>autre</p>' } as unknown as Article;
+    await act(async () => { useFeedStore.setState({ selectedArticle: b } as never); await Promise.resolve(); });
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('extraction automatique : aucun message, la ligne discrète suffit', async () => {
+    useUiStore.setState({ autoExtractDefault: true } as never);
+    extractMock.fn.mockRejectedValue(new Error('NO_CONTENT'));
+    const a = { ...base, id: 'auto', url: 'https://example.com/auto', content: '<p>contenu du flux</p>' } as unknown as Article;
+    const { container } = await open(a);
+    scroller = container.querySelector<HTMLElement>('.overflow-y-auto[tabindex="-1"]')!;
+    scroller.scrollTop = 2000;
+    await waitFor(() => expect(container.textContent).toContain('readingPane.extractUnavailable'), { timeout: 3000 });
+    expect(toasts()).toHaveLength(0);
+    expect(scroller.scrollTop).toBe(2000);
+  });
+});
+
 // M-11 (second round) : le balayage du volet prenait tout geste horizontal,
 // et annulait le défilement natif : au doigt, même un `<pre>` défilant ne
 // défilait pas.

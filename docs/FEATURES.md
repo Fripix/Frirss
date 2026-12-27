@@ -8349,6 +8349,13 @@ serveur de développement en 1.4.4.)*
   d'écran, et il fallait retrouver « Article complet » dans la barre).
   Même geste que la ligne discrète : le focus passe au volet, et l'échec de
   la nouvelle tentative revient dans le bandeau, annoncé de nouveau.
+  **Demandée au milieu du texte**, le bandeau tombe hors de l'écran : un
+  message en bas (`pushToast`, même texte) dit alors l'échec, et lui seul est
+  annoncé — le bandeau n'est une alerte que s'il se voit (`extractBoxSeen`).
+  La ligne lue reste en place quand le bandeau apparaît ou part au-dessus
+  (`keepReadLine`) ; elle descendait de 62 à 82 px. Le message s'en va avec
+  une nouvelle tentative ou un autre article. L'extraction automatique n'en a
+  pas.
 - **L'avis « Article complet »** (bandeau accent au-dessus du corps, desktop
   seulement) ne suit qu'une extraction **demandée** : il se tait quand le
   réglage effectif (`effectiveAutoExtract`, global compris) extrait de
