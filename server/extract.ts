@@ -498,6 +498,7 @@ export function extractArticle(url: string, html: string): ExtractedArticle | nu
   let article: ExtractedArticle;
   try {
     article = withNotes(withoutLoss(strict, parseFragment, url), strict.frame?.notes ?? [], parseFragment, url);
+    article = withProductNames(article, strict.frame?.products ?? [], parseFragment, url);
   } catch {
     article = strict.article;
   }
@@ -629,6 +630,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
   const { document } = parsePage(input.page);
   const page = document.documentElement as unknown as Element;
   resolveLazyImages(page);
+  gradesAsText(page);
   keepCodeControlsAsText(page);
   decodeProtectedEmails(page);
   showHeadingAnchors(page);
@@ -641,7 +643,8 @@ export function guardForTests(input: { page: string; result: string; title?: str
     textContent: root.textContent || '',
     frame: frameOf(document, base),
   };
-  return { content: withNotes(withoutLoss(pass, parseFragment, base), pass.frame?.notes ?? [], parseFragment, base).content };
+  const noted = withNotes(withoutLoss(pass, parseFragment, base), pass.frame?.notes ?? [], parseFragment, base);
+  return { content: withProductNames(noted, pass.frame?.products ?? [], parseFragment, base).content };
 }
 
 /** `withoutRepeats` sur un HTML donné (tests de ses règles) : le HTML rendu, inchangé si rien n'est répété. */
@@ -674,6 +677,7 @@ function extractWith(url: string, html: string): Pass | null {
     document.head.prepend(base);
     // Images et médias paresseux, boutons d'agrandissement, avant toute passe (A1).
     resolveLazyImages(document.documentElement as unknown as Element);
+    gradesAsText(document.documentElement as unknown as Element);
     // Les contrôles posés dans du code deviennent texte (REG-219).
     keepCodeControlsAsText(document.documentElement as unknown as Element);
     // Les adresses e-mail protégées par Cloudflare se lisent en clair.
@@ -702,10 +706,11 @@ function extractWith(url: string, html: string): Pass | null {
   assertTreeBounded(document);
   // Avant le nettoyage, qui retire un `<footer class="footnotes">`.
   const notes = notesOf(document, url);
+  const products = productNamesOf(document, url);
   clean(document);
   // Mesurés AVANT Readability, qui modifie le document qu'il lit.
   const mainLength = mainContainerTextLength(document);
-  const frame = frameOf(document, url, notes);
+  const frame = frameOf(document, url, notes, products);
   const parsed = new ArticleReader(document as never, { charThreshold: READABILITY_CHAR_THRESHOLD }).parse();
   if (!parsed?.content) return null;
 
@@ -895,7 +900,7 @@ class Unit {
 }
 
 /** Le conteneur de l'article, découpé en blocs, et les phrases que la page certifie. */
-interface Frame { root: Element; units: Unit[]; evidence: string[]; notes: Note[] }
+interface Frame { root: Element; units: Unit[]; evidence: string[]; notes: Note[]; products: ProductName[] }
 
 /** Éléments lus comme un seul bloc. */
 const UNIT_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'dl', 'blockquote', 'pre', 'table', 'figure', 'picture', 'img', 'video', 'audio', 'iframe']);
@@ -1283,13 +1288,13 @@ function withItsTitle(doc: ParsedDocument, container: Element): Element {
  * document) : une copie, ses blocs, et les phrases que la page certifie.
  * `null` sans conteneur, ou s'il est masqué.
  */
-function frameOf(doc: ParsedDocument, base: string, notes = notesOf(doc, base)): Frame | null {
+function frameOf(doc: ParsedDocument, base: string, notes = notesOf(doc, base), products = productNamesOf(doc, base)): Frame | null {
   const found = articleContainer(doc);
   if (!found || insideHidden(found, new Map(), hiddenOnPage)) return null;
   const root = withItsTitle(doc, found);
   const units = unitsOf(root, base, true);
   if (!units.length) return null;
-  return { root, units, evidence: evidenceOf(doc), notes };
+  return { root, units, evidence: evidenceOf(doc), notes, products };
 }
 
 // ── Les notes de bas de page (campagne 1.12.0-r3) ────────────────────
@@ -1488,6 +1493,247 @@ function withNotes(article: ExtractedArticle, notes: Note[], parse: (html: strin
     }
     (list?.el ?? page).appendChild(note);
     if (list) list.next = number + 1;
+    added = true;
+  }
+  return added ? { ...article, content: root.innerHTML, length: (root.textContent || '').length } : article;
+}
+
+// ── Le nom d'un produit, écrit en lien dans sa fiche (1.12.0) ─────────
+// Zoomit range chaque téléphone dans une fiche : sa photo en lien, son nom en
+// lien, ses caractéristiques. Frandroid, une phrase d'intertitre (« Le
+// dumbphone iconique »), la photo, le nom en lien, les offres. Readability ôte
+// le nom (un bloc fait de liens) et garde la photo ou l'intertitre : 38 photos
+// et leurs caractéristiques, sans un nom.
+//
+// Un lien seul ressemble à tous les autres (« Découvrir l'offre », le titre
+// d'un « à lire aussi ») : c'est la FICHE qui dit que celui-ci est le nom.
+// Il faut tout ceci à la fois :
+// - il mène à une page de produit (`/product/…`, `/produits/…`), et la fiche ne
+//   mène qu'à ce produit-là, ou n'a que lui en intertitre (« Il n'y a pas
+//   d'offres, découvrez : » suivi de trois autres produits, Frandroid) ;
+// - la photo de la fiche porte ce nom : le même texte, ou, quand elle mène au
+//   même produit, un texte qui en contient tous les mots ;
+// - il ne sert de texte qu'à ce produit dans la page (un appel à l'action se
+//   répète d'une fiche à l'autre) ;
+// - rien ne se lit entre eux qu'une note ou un prix : la photo d'en-tête, ou
+//   l'intertitre d'un paragraphe, ne sont pas ceux d'une fiche plus bas ;
+// - le résultat montre déjà la fiche — cette photo, ou l'intertitre qui
+//   précède le nom — et pas son nom.
+// Seul le nom revient, juste après ce que le résultat montre.
+//
+// Même règle des deux côtés (serveur, repli du navigateur).
+
+/** Le nom d'un produit de la page, et ce qui le précède dans sa fiche. */
+interface ProductName { name: string; href: string; /** 0 : la page l'écrit hors d'un intertitre. */ level: number; photo: { address: string; alt: string }; heading: string | null }
+
+/** Une page de produit : un segment d'adresse, pas une rubrique (`/produits-android/`). */
+const PRODUCT_PATH = /\/(?:products?|produits?)\/[^?#]*[a-z0-9]/i;
+/** Un nom de produit est court. */
+const PRODUCT_NAME_MAX = 100;
+/** Une fiche tient dans ces quelques étages. */
+const PRODUCT_CARD_DEPTH = 8;
+/** Entre la photo, ou l'intertitre, et le nom : une note, un prix, pas une phrase. */
+const PRODUCT_GAP_MAX = 40;
+/** Nœuds lus au plus, dans toute la page, pour ces voisinages. */
+const PRODUCT_WALK_MAX = 200_000;
+
+const spaced = (value: string | null | undefined) => (value || '').replace(/\s+/g, ' ').trim();
+const wordsOf = (value: string) => value.toLowerCase().split(/[^\p{L}\p{M}\p{N}+]+/u).filter(Boolean);
+
+/** La page de produit où mène un lien, sans sa requête ; `null` pour tout autre lien. */
+function productOf(link: Element | null, base: string): string | null {
+  const href = (link?.getAttribute('href') || '').trim();
+  if (!PRODUCT_PATH.test(href)) return null;
+  try {
+    const target = new URL(href, base);
+    const page = new URL(base);
+    if (!/^https?:$/.test(target.protocol) || !PRODUCT_PATH.test(target.pathname)) return null;
+    return target.host + target.pathname === page.host + page.pathname ? null : target.host + target.pathname;
+  } catch {
+    return null;
+  }
+}
+
+/** Rien, ou presque, ne se lit entre `from` et `to`, qui le suit dans la page (les liens n'y comptent pas). */
+function sideBySide(from: Element, to: Element, budget: Budget): boolean {
+  let left = PRODUCT_GAP_MAX;
+  let node = nextOutside(from);
+  while (node && node !== to) {
+    if (--budget.left < 0) return false;
+    if (node.nodeType === 3) {
+      left -= spaced(node.textContent).length;
+      if (left < 0) return false;
+    } else if (node.nodeType === 1 && node.firstChild) {
+      const tag = (node as Element).tagName.toLowerCase();
+      if (node.contains(to) || (tag !== 'a' && !UNREAD.has(tag))) { node = node.firstChild; continue; }
+    }
+    node = nextOutside(node);
+  }
+  return node === to;
+}
+
+/** Les noms de produits de la page, relevés avant le nettoyage et Readability. */
+function productNamesOf(doc: ParsedDocument, base: string): ProductName[] {
+  /** Le seul produit où mènent ses liens, et ceux de ses intertitres : `''` aucun, `null` plusieurs. */
+  interface Card { product: string | null; titled: string | null; photos: Element[] }
+  const cards = new Map<Element, Card>();
+  const climb = (el: Element, note: (card: Card) => void) => {
+    for (let up = el.parentElement, depth = 0; up && depth < PRODUCT_CARD_DEPTH; up = up.parentElement, depth++) {
+      let card = cards.get(up);
+      if (!card) cards.set(up, card = { product: '', titled: '', photos: [] });
+      note(card);
+    }
+  };
+  const names: Array<{ link: Element; product: string; name: string }> = [];
+  const said = new Map<string, Set<string>>();
+  for (const link of Array.from(doc.querySelectorAll('a[href]')) as unknown as Element[]) {
+    const product = productOf(link, base);
+    if (!product) continue;
+    const only = (known: string | null) => (known === '' || known === product ? product : null);
+    const titles = !!(link.closest(HEADING) ?? link.querySelector(HEADING));
+    climb(link, (card) => {
+      card.product = only(card.product);
+      if (titles) card.titled = only(card.titled);
+    });
+    const name = spaced(link.textContent);
+    if (name.length < 2 || name.length > PRODUCT_NAME_MAX || !/\p{L}/u.test(name) || link.querySelector('img, picture, video')) continue;
+    names.push({ link, product, name });
+    const products = said.get(name);
+    if (products) products.add(product);
+    else said.set(name, new Set([product]));
+  }
+  if (!names.length) return [];
+  for (const img of Array.from(doc.querySelectorAll('img[alt]')) as unknown as Element[]) {
+    if (spaced(img.getAttribute('alt'))) climb(img, (card) => { if (card.product !== '' && card.photos.length < 4) card.photos.push(img); });
+  }
+  const found: ProductName[] = [];
+  const hidden = new Map<Element, boolean>();
+  const done = new Set<Element>();
+  const budget: Budget = { left: PRODUCT_WALK_MAX };
+  for (const { link, product, name } of names) {
+    if (said.get(name)!.size > 1) continue;
+    const words = wordsOf(name);
+    if (!words.length) continue;
+    const own = link.closest(HEADING) ?? link.querySelector(HEADING);
+    let photo: Element | undefined;
+    let whole: Element | null = null;
+    for (let up = link.parentElement, depth = 0; up && depth < PRODUCT_CARD_DEPTH; up = up.parentElement, depth++) {
+      const card = cards.get(up)!;
+      if (card.product !== product && !(own && photo && card.titled === product)) break;
+      whole = up;
+      photo ??= card.photos.find((img) => {
+        const alt = spaced(img.getAttribute('alt'));
+        const known = new Set(wordsOf(alt));
+        if (alt !== name && !(productOf(img.closest('a[href]'), base) === product && words.every((word) => known.has(word)))) return false;
+        return sideBySide(img, link, budget) || sideBySide(link, img, budget);
+      });
+    }
+    if (!photo || !whole || done.has(whole) || link.closest('p, li, td, nav, footer') || insideHidden(link, hidden, hiddenOnPage)) continue;
+    // L'intertitre de la fiche qui précède le nom, hors de tout lien, sans autre produit entre les deux.
+    let heading: Element | null = null;
+    for (const el of Array.from(whole.querySelectorAll(`${HEADING}, a[href]`)) as Element[]) {
+      if (el === link || el === own) break;
+      if (el.matches(HEADING)) { if (!el.closest('a') && !el.querySelector('a') && spaced(el.textContent)) heading = el; }
+      else if ((productOf(el, base) ?? product) !== product) heading = null;
+    }
+    if (heading && !sideBySide(heading, link, budget)) heading = null;
+    const address = absolute(photo.getAttribute('src'), base);
+    const href = absolute(link.getAttribute('href'), base);
+    if (!address || !href) continue;
+    done.add(whole);
+    found.push({ name, href, level: own ? Number(own.tagName[1]) : 0, photo: { address: sameImage(address), alt: spaced(photo.getAttribute('alt')) }, heading: heading && spaced(heading.textContent) });
+  }
+  return found;
+}
+
+/** Ce que lisent les voisins qui suivent `el`, jusqu'à l'intertitre suivant : assez pour y trouver un nom. */
+function readAfter(el: Element): { text: string; links: string[] } {
+  let text = '';
+  const links: string[] = [];
+  for (let next = el.nextSibling, seen = 0, steps = 0; next && seen < 3 && steps < 20; next = next.nextSibling, steps++) {
+    if (next.nodeType === 1 && (next as Element).matches('h1, h2')) break;
+    // Un grand bloc est le texte de l'article, pas la fiche.
+    if (next.nodeType === 1 && visibleTextLength(next as Element, CARD_TEXT_MAX + 1) > CARD_TEXT_MAX) break;
+    const own = spaced(next.textContent);
+    if (!own) continue;
+    seen++;
+    text += `${own} `;
+    if (next.nodeType === 1) for (const link of [next as Element, ...Array.from((next as Element).querySelectorAll('a'))]) links.push(spaced(link.textContent));
+  }
+  return { text, links };
+}
+
+/** Un titre ou un paragraphe ne s'écrit pas là-dedans. */
+const NO_BLOCK_INSIDE = 'a, p, picture, figure, button, span, h1, h2, h3, h4, h5, h6';
+
+/** Où écrire le nom d'une photo que le résultat montre : après elle et ce qui n'enveloppe qu'elle ; `null` s'il y est déjà. */
+function placeAfterPhoto(photo: Element, root: Element, name: string): Element | null {
+  let after = photo;
+  for (let up = photo.parentElement; up && up !== root; up = up.parentElement) {
+    const alone = up.childElementCount === 1 && !Array.from(up.childNodes).some((node) => node.nodeType === 3 && spaced(node.textContent));
+    if (!alone && !up.closest(NO_BLOCK_INSIDE)) break;
+    after = up;
+  }
+  // La photo d'un paragraphe ou d'une figure légendée n'est pas celle d'une fiche.
+  if (visibleTextLength(after, PRODUCT_GAP_MAX + 1) > PRODUCT_GAP_MAX) return null;
+  const card = after.parentElement!;
+  if (`${spaced(after.textContent)} ${readAfter(after).text}`.includes(name)) return null;
+  return visibleTextLength(card, CARD_TEXT_MAX + 1) <= CARD_TEXT_MAX && spaced(card.textContent).includes(name) ? null : after;
+}
+
+/** L'intertitre après lequel écrire le nom ; `null` s'il le dit, ou si la fiche le dit déjà juste après. */
+function placeAfterHeading(heading: Element | undefined, name: string): Element | null {
+  if (!heading || heading.parentElement!.closest(NO_BLOCK_INSIDE) || spaced(heading.textContent).includes(name)) return null;
+  const { text, links } = readAfter(heading);
+  return text.startsWith(name) || links.includes(name) ? null : heading;
+}
+
+/** L'article, chaque fiche de produit suivie du nom qu'elle a perdu. */
+function withProductNames(article: ExtractedArticle, names: ProductName[], parse: (html: string) => Element, base: string): ExtractedArticle {
+  if (!names.length) return article;
+  const root = parse(article.content);
+  const photos = new Map<string, Element[]>();
+  for (const img of Array.from(root.querySelectorAll('img[alt]')) as Element[]) {
+    const address = absolute(img.getAttribute('src'), base);
+    if (!address) continue;
+    const key = `${sameImage(address)} ${spaced(img.getAttribute('alt'))}`;
+    const same = photos.get(key);
+    if (same) same.push(img);
+    else photos.set(key, [img]);
+  }
+  const headings = new Map<string, Element[]>();
+  for (const el of Array.from(root.querySelectorAll(HEADING)) as Element[]) {
+    const text = spaced(el.textContent);
+    const same = headings.get(text);
+    if (same) same.push(el);
+    else headings.set(text, [el]);
+  }
+  const titled = new Map<string, { name: string | null; cards: number }>();
+  for (const { heading, name } of names) {
+    if (!heading) continue;
+    const known = titled.get(heading);
+    if (!known) titled.set(heading, { name, cards: 1 });
+    else { known.cards++; if (known.name !== name) known.name = null; }
+  }
+  const done = new Set<Element>();
+  let added = false;
+  for (const { name, href, level, photo, heading } of names) {
+    // Une photo ou un intertitre que le résultat montre ailleurs ne dit pas laquelle est la fiche ;
+    // la fiche courte et la fiche complète d'un même produit portent le même intertitre.
+    const shown = photos.get(`${photo.address} ${photo.alt}`) ?? [];
+    const title = heading ? titled.get(heading)! : null;
+    const above = title?.name ? headings.get(heading!) ?? [] : [];
+    if (headings.has(name)) continue;
+    const place = (shown.length === 1 && placeAfterPhoto(shown[0], root, name))
+      || (title && above.length <= title.cards && placeAfterHeading(above.find((el) => !done.has(el)), name));
+    if (!place || done.has(place)) continue;
+    done.add(place);
+    const line = root.ownerDocument!.createElement(level ? `h${level}` : 'p');
+    const link = root.ownerDocument!.createElement('a');
+    link.setAttribute('href', href);
+    link.textContent = name;
+    line.appendChild(link);
+    place.parentNode!.insertBefore(line, place.nextSibling);
     added = true;
   }
   return added ? { ...article, content: root.innerHTML, length: (root.textContent || '').length } : article;
@@ -4470,6 +4716,72 @@ function dropSponsoredBoxes(root: Element): void {
   for (const box of gone) box.remove();
 }
 
+// ── Les planches de notes (Les Numériques, 1.12.0) ───────────────────
+// `<img src="rating_ed_v2@x1.png" alt="Note de la rédaction: 4,5 sur 5">` : un
+// seul fichier porte toutes les notes, et la feuille de style du site n'en
+// montre qu'une tranche. Sans elle, le lecteur affichait la planche entière
+// (318 x 1892 px), une fois par note. Le texte de remplacement donne la note :
+// il prend la place de l'image. Lu avant toute passe : Readability et la garde
+// tenaient les notes suivantes pour la même image, déjà lue.
+//
+// Une planche se reconnaît à son texte (tout le texte est une note) ET à son
+// fichier : la même adresse sert à deux notes différentes, ou son nom dit une
+// planche de notes et aucun chiffre. Jamais à sa hauteur : une infographie, une
+// bande dessinée, une longue capture sont hautes aussi. Un cadre qui coupe
+// l'image ne prouve rien non plus : Wikipédia recadre ainsi de vraies photos.
+//
+// Même règle des deux côtés (serveur, repli du navigateur).
+
+/** Un texte qui n'est qu'une note, avec ou sans son libellé : « Note de la rédaction: 4,5 sur 5 », « 4 out of 5 stars ». */
+const GRADE = /^(?:[^\d]{0,40}[\s:(–—-])?(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:sur|out of|of|\/|von|su|de|van)\s*(?:5|10|20|100)(?:\s*(?:stars?|étoiles?|points?|sternen?|estrellas?|stelle|sterren))?\)?\.?$/i;
+/** « Photo 3 sur 10 » compte des images, pas une note. */
+const COUNTS_IMAGES = /image|photo|picture|galer|galler|page|slide|diapo|figure|écran|screen|étape|step|part|chap|bild|foto|imagen|seite|vue|view/i;
+/** Le nom d'un fichier de notes. */
+const GRADE_FILE = /(?:^|[^a-z])(?:ratings?|stars?|étoiles?|etoiles?|notes?|scores?)(?![a-z])/i;
+
+function gradesAsText(root: Element): void {
+  const labelOf = (img: Element) => {
+    const labels = ['alt', 'aria-label', 'title'].map((name) => (img.getAttribute(name) || '').replace(/\s+/g, ' ').trim());
+    return labels.find((label) => GRADE.test(label) && !COUNTS_IMAGES.test(label)) ?? null;
+  };
+  // Une adresse paresseuse à côté du `src` : le `src` commun n'est qu'un cadre d'attente.
+  const waits = (img: Element) => Array.from(img.attributes).some((attr) => /^data-/.test(attr.name) && /src|original|lazy/.test(attr.name)
+    && /[./]/.test(attr.value) && attr.value.trim() !== (img.getAttribute('src') || '').trim());
+  const sheets = new Map<string, { grades: Set<string>; images: Array<{ img: Element; label: string | null }> }>();
+  for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
+    const src = (img.getAttribute('src') || '').trim();
+    if (!src || /^data:/i.test(src) || waits(img)) continue;
+    const label = labelOf(img);
+    let sheet = sheets.get(src);
+    if (!sheet) sheets.set(src, sheet = { grades: new Set(), images: [] });
+    sheet.images.push({ img, label });
+    if (label) sheet.grades.add(GRADE.exec(label)![1].replace(',', '.'));
+  }
+  for (const [src, { grades, images }] of sheets) {
+    if (!grades.size) continue;
+    // « rating_ed_v2@x1.png » : ni la version ni la densité ne sont une note.
+    const file = src.split(/[?#]/)[0].split('/').pop()!.replace(/@\w+/g, '').replace(/(?<![a-z])v\d+/gi, '');
+    if (grades.size < 2 && !(GRADE_FILE.test(file.replace(/_/g, '-')) && !/\d/.test(file) && !src.includes('?'))) continue;
+    for (const { img, label } of images) {
+      // La même planche sous un autre texte qu'une note : rien ne dit quelle tranche la page montre.
+      if (!label && (img.getAttribute('alt') || '').trim()) continue;
+      const picture = img.parentElement?.tagName.toLowerCase() === 'picture' ? img.parentElement : img;
+      if (label) picture.replaceWith(img.ownerDocument!.createTextNode(` ${label} `));
+      else picture.remove();
+    }
+  }
+}
+
+/**
+ * Le nombre seul au-dessus du chapeau des Numériques (« 5 » dans `ed__a-hg`) :
+ * la page lui donne son sens par une icône, que l'article n'a pas.
+ */
+function dropBareCounters(root: Element): void {
+  for (const el of Array.from(root.querySelectorAll('div.ed__a-hg')) as Element[]) {
+    if (/^\d{1,5}$/.test((el.textContent || '').trim()) && !el.querySelector('img, picture, video, audio, iframe')) el.remove();
+  }
+}
+
 function dropPreferredSourceLogos(root: Element): void {
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
     for (let up = img.parentElement, depth = 0; up && up !== root && depth < 4; up = up.parentElement, depth++) {
@@ -4487,6 +4799,7 @@ export function stripBoilerplate(root: Element): void {
   root.removeAttribute(VEIL_ATTR);
   for (const el of Array.from(root.querySelectorAll(`[${VEIL_ATTR}]`)) as Element[]) el.removeAttribute(VEIL_ATTR);
   dropPreferredSourceLogos(root);
+  dropBareCounters(root);
   dropSponsoredBoxes(root);
   const total = visibleTextLength(root);
   // Texte des billets déjà mesurés (B-02), tenu à jour à chaque retrait :

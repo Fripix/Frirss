@@ -138,5 +138,10 @@
  * 24 : 1.12.0 (vérification de la campagne r3) — un prix remis ne se colle plus au
  *     nom ni au lien voisin (« O2Feel JIM1 699,00 € », Frandroid) : les extraits
  *     v23, servis à l'instance de test, sont refaits.
+ * 25 : 1.12.0 — la planche d'étoiles des Numériques, montrée entière, devient la
+ *     note que la page écrit, et le nombre seul au-dessus du chapeau sort ; le
+ *     nom d'un produit écrit en lien dans sa fiche revient à côté d'elle
+ *     (Zoomit, Frandroid) : les extraits v24, servis à l'instance de test,
+ *     sont refaits.
  */
-export const EXTRACT_VERSION = 24;
+export const EXTRACT_VERSION = 25;

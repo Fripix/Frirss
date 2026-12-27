@@ -7039,6 +7039,15 @@ serveur de développement en 1.4.4.)*
   ni « formulaire » ; un bloc `newsletter` à champ de saisie qui porte la
   moitié du texte de son billet ou plus reste (une lettre publiée comme
   billet : seul le conteneur de son formulaire sort).
+  **La planche des notes** (`gradesAsText`, 1.12.0) : Les Numériques rangent
+  toutes leurs étoiles dans une seule image, dont la page ne montre qu'une
+  tranche ; l'article l'affichait entière, haute de 1 892 px. Une image dont le
+  texte n'est qu'une note (« Note de la rédaction: 4,5 sur 5 ») devient ce
+  texte quand le même fichier sert à plusieurs notes, ou quand son nom dit
+  qu'il s'agit de notes. Ni la hauteur ni le recadrage ne comptent : une
+  infographie, une bande dessinée, une longue capture ou une photo recadrée de
+  Wikipédia restent, comme « Photo 3 sur 10 ». Le nombre seul au-dessus du
+  chapeau de ce site (`dropBareCounters`) sort.
   **Le logo du bouton « source préférée » de Google** (REG-247,
   `dropPreferredSourceLogos`, en tête de `stripBoilerplate`, des deux
   côtés) : une image dans un lien (`href`, ou `data-a-link`, `data-href`,
@@ -7483,9 +7492,17 @@ serveur de développement en 1.4.4.)*
      celui d'une carte et reste dehors, sauf si son texte hors du lien n'est
      que son rang (« 1/ », « N° 3 : ») et qu'il titre des phrases lues à leur
      place : les produits classés des bons plans des Numériques
-     (`rankedTitle`, 1.12.0). Limite : le nom d'un produit écrit en lien sans
-     numéro (Zoomit, où c'est un `<span>` dans le lien, et Frandroid) reste
-     perdu — rien ne le distingue du titre d'une carte ;
+     (`rankedTitle`, 1.12.0). **Le nom d'un produit écrit en lien, sans
+     numéro**, revient aussi (`withProductNames`, 1.12.0 : les 38 téléphones
+     d'un guide de Zoomit et les fiches de Frandroid s'affichaient sans leur
+     nom), seulement si sa fiche le prouve : le lien mène à une page de produit
+     (`/product/…`, `/produits/…`), la photo voisine porte ce nom, le même
+     texte ne sert pas à un autre produit (« Découvrir l'offre »), et
+     l'article montre déjà cette photo, ou l'intertitre juste au-dessus, sans
+     le nom. Il se place juste après, en lien ; ni carte « à lire aussi », ni
+     grille de produits, ni titre d'article lié ne reviennent. Limite : un
+     site dont les fiches ont d'autres adresses, ou des photos sans texte de
+     remplacement, garde ses noms perdus ;
   4. **suite** — il suit le dernier bloc lu avec le **même gabarit** qu'un
      des trois derniers blocs lus : même parent, ou un parent de même balise
      et de même classe (`div.slate-content` de Clubic) ; ce qui suit dans un

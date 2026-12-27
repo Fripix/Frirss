@@ -968,4 +968,139 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(textOf(hidden)).not.toContain('[8]');
     });
   });
+
+  // ── La planche des notes, montrée entière (Les Numériques, 1.12.0) ───
+  // Une seule image porte toutes les étoiles ; la page n'en montre qu'une
+  // tranche, par sa feuille de style. L'article la montrait entière.
+  describe(`${prefix}planche de notes — l’image devient la note que la page écrit`, () => {
+    const sheet = 'https://cdn.example.com/build/img/png/rating_ed_v2@x1.png';
+    const image = (src: string, alt?: string, extra = '') => `<img src="${src}"${alt === undefined ? '' : ` alt="${alt}"`}${extra}>`;
+    const inBody = (inner: string) => extract(post(`${paragraphs(1, 4)}${inner}${paragraphs(5, 4)}`));
+    const sources = (html: string) => all(html, 'img').map((img) => img.getAttribute('src'));
+
+    it('plusieurs notes, une seule planche : le texte de chaque note, aucune planche', () => {
+      const html = inBody(`<div><p>Écran ${image(sheet, 'Note de la rédaction: 4,5 sur 5')}</p><p>Son ${image(sheet, 'Note de la rédaction: 3 sur 5')}</p></div>`);
+      expect(sources(html)).toEqual([]);
+      expect(textOf(html)).toContain('Écran Note de la rédaction: 4,5 sur 5');
+      expect(textOf(html)).toContain('Son Note de la rédaction: 3 sur 5');
+    });
+
+    it('une seule note, dans un fichier de notes : son texte ; la même planche sans texte sort', () => {
+      const html = inBody(`<p>Verdict ${image(sheet, 'Note de la rédaction: 5 sur 5')}</p><p>Avis ${image(sheet, '')}</p>`);
+      expect(sources(html)).toEqual([]);
+      expect(textOf(html)).toContain('Verdict Note de la rédaction: 5 sur 5');
+    });
+
+    it('le nombre seul au-dessus du chapeau (« 5 » de `ed__a-hg`) sort', () => {
+      const counter = '<div class="ed__a-hg"><span class="ln__body-sm">5</span></div>';
+      const lede = `<header class="ed__cntnr"><p class="ed__a-h">${sentence(30, 'Chapeau')}</p></header>`;
+      const html = extract(doc(`<article class="ed__p-artc"><div class="ed__bdy"><div class="ed__p-artc__hdr__txt">${counter}${lede}</div>${paragraphs(1, 8)}</div></article>`));
+      expect(textOf(html)).toContain(sentence(30, 'Chapeau'));
+      expect(textOf(html)).not.toMatch(/5 ?Chapeau 30/);
+    });
+
+    // Formes qui pourraient casser : une vraie image, haute ou non.
+    const kept: Array<[string, string, string[]]> = [
+      ['une infographie très haute', image('https://cdn.example.com/infographie.png', 'Dix ans de ventes, en une image', ' width="318" height="1892"'), ['https://cdn.example.com/infographie.png']],
+      ['une bande dessinée (xkcd, webtoon)', image('https://imgs.example.com/comics/stars_and_notes.png', 'Stars and notes', ' width="740" height="4200"'), ['https://imgs.example.com/comics/stars_and_notes.png']],
+      ['une longue capture de téléphone', image('https://cdn.example.com/capture-notes.png', '', ' width="390" height="5200"'), ['https://cdn.example.com/capture-notes.png']],
+      ['un fichier par note', image('https://cdn.example.com/note-4.png', 'Note : 4 sur 5') + image('https://cdn.example.com/note-3.png', 'Note : 3 sur 5'), ['https://cdn.example.com/note-4.png', 'https://cdn.example.com/note-3.png']],
+      ['une galerie numérotée, un seul cadre d’attente', image('https://cdn.example.com/cadre.png', 'Photo 3 sur 10') + image('https://cdn.example.com/cadre.png', 'Photo 4 sur 10'), ['https://cdn.example.com/cadre.png', 'https://cdn.example.com/cadre.png']],
+      ['une photo reprise sous deux légendes', image('https://cdn.example.com/stars.jpg', 'Le ciel d’été') + image('https://cdn.example.com/stars.jpg', 'Le ciel d’hiver'), ['https://cdn.example.com/stars.jpg', 'https://cdn.example.com/stars.jpg']],
+      ['une photo recadrée par la page (Wikipédia)', `<div style="width:220px;height:200px;overflow:hidden;position:relative"><div style="position:absolute;top:-300px">${image('https://cdn.example.com/portrait.jpg', 'Portrait', ' width="220" height="900"')}</div></div>`, ['https://cdn.example.com/portrait.jpg']],
+    ];
+    for (const [label, inner, expected] of kept) {
+      it(`${label} reste`, () => {
+        const html = inBody(`<div>${inner}</div>`);
+        for (const src of new Set(expected)) expect(sources(html)).toContain(src);
+      });
+    }
+
+    it('un nombre dans une phrase, ou seul dans un bloc d’une autre classe, reste', () => {
+      const html = inBody(`<p>${sentence(20, 'Verdict')} Il obtient 5 sur 5.</p><div class="stat">42</div>`);
+      expect(textOf(html)).toContain('Il obtient 5 sur 5.');
+      expect(textOf(html)).toContain('42');
+    });
+  });
+
+  // ── Le nom d'un produit, écrit en lien dans sa fiche (1.12.0) ────────
+  // Zoomit : 38 téléphones, leurs photos et leurs caractéristiques, sans un nom.
+  describe(`${prefix}fiche de produit — son nom, écrit en lien, revient à côté d’elle`, () => {
+    const phone = (n: number) => `Téléphone Modèle ${n}`;
+    const card = (n: number, title = `<a href="/product/modele-${n}/"><span>${phone(n)}</span></a>`) =>
+      `<div class="card"><a href="/product/modele-${n}/"><img src="https://cdn.example.com/modele-${n}.png" alt="${phone(n)}" width="200" height="200"></a><div>${title}</div><div><p><span>Écran de ${n} pouces</span> <span>Batterie de ${n}000 mAh</span></p></div></div>`;
+    const list = (count: number) => Array.from({ length: count }, (_, i) => `${paragraph(i + 1)}${card(i + 1)}`).join('');
+    /** Ce que Readability garde d'une fiche : la photo et les caractéristiques. */
+    const bare = (n: number) => `<div><p><img src="https://cdn.example.com/modele-${n}.png" alt="${phone(n)}"></p><div><p>Écran de ${n} pouces Batterie de ${n}000 mAh</p></div></div>`;
+    const nameLinks = (html: string, name: string) => all(html, 'a').filter((a) => norm(a.textContent) === name);
+
+    it('le nom revient une fois, juste après la photo de sa fiche', () => {
+      const html = guard(`${paragraph(1)}${card(6)}${paragraph(2)}${card(7)}${paragraph(3)}`, `${paragraph(1)}${bare(6)}${paragraph(2)}${bare(7)}${paragraph(3)}`);
+      for (const n of [6, 7]) {
+        expect(nameLinks(html, phone(n))).toHaveLength(1);
+        expect(nameLinks(html, phone(n))[0].getAttribute('href')).toBe(`https://example.com/product/modele-${n}/`);
+        const text = textOf(html);
+        expect(text.indexOf(`Écran de ${n} pouces`) - text.indexOf(phone(n))).toBeLessThan(phone(n).length + 5);
+        expect(text.indexOf(phone(n))).toBeLessThan(text.indexOf(`Écran de ${n} pouces`));
+      }
+    });
+
+    it('sous l’intertitre de la fiche quand la photo n’est pas dans l’article (Frandroid)', () => {
+      const inner = `${paragraph(1)}<div class="card"><h2>Le vélo pliant iconique</h2><div><img src="https://cdn.example.com/velo.png" alt="Brompton Electric G Line"></div><h3><a href="/produits/velos/12-brompton">Brompton Electric G Line</a></h3><p>${sentence(20, 'Vélo')}</p></div>${paragraph(2)}`;
+      const html = guard(inner, `${paragraph(1)}<h2>Le vélo pliant iconique</h2><p>${sentence(20, 'Vélo')}</p>${paragraph(2)}`);
+      expect(headings(html)).toEqual(['Le vélo pliant iconique', 'Brompton Electric G Line']);
+      expect(textOf(html)).toMatch(/iconique ?Brompton Electric G Line ?Vélo 20/);
+    });
+
+    // Formes qui pourraient casser.
+    it('le nom que l’article montre déjà n’est pas répété', () => {
+      const shown = `<div><p><img src="https://cdn.example.com/modele-6.png" alt="${phone(6)}"></p><p><a href="/product/modele-6/">${phone(6)}</a></p><p>Écran de 6 pouces</p></div>`;
+      expect(nameLinks(guard(`${paragraph(1)}${card(6)}${paragraph(2)}`, `${paragraph(1)}${shown}${paragraph(2)}`), phone(6))).toHaveLength(1);
+    });
+
+    it('un appel à l’action, répété d’une fiche à l’autre, ne revient pas', () => {
+      const offer = (n: number) => card(n, `<a href="/product/modele-${n}/">Découvrir l’offre</a>`).replace(`alt="${phone(n)}"`, 'alt="Découvrir l’offre"');
+      const result2 = (n: number) => bare(n).replace(`alt="${phone(n)}"`, 'alt="Découvrir l’offre"');
+      const html = guard(`${paragraph(1)}${offer(6)}${paragraph(2)}${offer(7)}${paragraph(3)}`, `${paragraph(1)}${result2(6)}${paragraph(2)}${result2(7)}${paragraph(3)}`);
+      expect(textOf(html)).not.toContain('Découvrir l’offre');
+    });
+
+    it('une carte « à lire aussi » (photo et titre d’un article) ne revient pas', () => {
+      const related = '<div class="card"><a href="/tech/un-autre-article"><img src="https://cdn.example.com/autre.jpg" alt="Un autre article du site"></a><h3><a href="/tech/un-autre-article">Un autre article du site</a></h3></div>';
+      const photo = '<p><img src="https://cdn.example.com/autre.jpg" alt="Un autre article du site"></p>';
+      expect(textOf(guard(`${paragraph(1)}${related}${paragraph(2)}`, `${paragraph(1)}${photo}${paragraph(2)}`))).not.toContain('Un autre article du site');
+      // Une rubrique dont l'adresse parle de produits n'est pas une page de produit.
+      expect(textOf(guard(`${paragraph(1)}${related.replaceAll('/tech/', '/produits-android/')}${paragraph(2)}`, `${paragraph(1)}${photo}${paragraph(2)}`))).not.toContain('Un autre article du site');
+    });
+
+    it('une grille de produits que l’article ne montre pas ne revient pas', () => {
+      const html = guard(`${paragraphs(1, 3)}<h2>Nos bons plans</h2><div class="grid">${card(6)}${card(7)}${card(8)}</div>${paragraphs(4, 2)}`, `${paragraphs(1, 3)}<h2>Nos bons plans</h2>${paragraphs(4, 2)}`);
+      for (const n of [6, 7, 8]) expect(textOf(html)).not.toContain(phone(n));
+    });
+
+    it('un intertitre loin de la fiche, ou une photo légendée du texte, ne reçoit pas le nom', () => {
+      const far = guard(`<h2>Peut-on encore l’acheter ?</h2>${paragraphs(1, 2)}${card(6)}${paragraph(3)}`, `<h2>Peut-on encore l’acheter ?</h2>${paragraphs(1, 2)}${paragraph(3)}`);
+      expect(textOf(far)).not.toContain(phone(6));
+      const figure = `<figure><img src="https://cdn.example.com/modele-6.png" alt="${phone(6)}"><figcaption>Le téléphone photographié sur notre banc de mesure, au laboratoire.</figcaption></figure>`;
+      expect(nameLinks(guard(`${paragraph(1)}${figure}${paragraph(2)}${card(6)}`, `${paragraph(1)}${figure}${paragraph(2)}`), phone(6))).toHaveLength(0);
+    });
+
+    it('une fiche masquée par la page ne donne pas son nom', () => {
+      const hidden = card(6).replace('class="card"', 'class="card" style="display:none"');
+      expect(textOf(guard(`${paragraph(1)}${hidden}${paragraph(2)}`, `${paragraph(1)}${bare(6)}${paragraph(2)}`))).not.toContain(phone(6));
+    });
+
+    it('un nom écrit dans une phrase ne donne lieu à aucun ajout', () => {
+      const line = `<p>${sentence(20, 'Phrase')} Le <a href="/product/modele-6/">${phone(6)}</a> suit.</p>`;
+      const photo = `<p><img src="https://cdn.example.com/modele-6.png" alt="${phone(6)}"></p>`;
+      expect(nameLinks(guard(`${photo}${line}${paragraph(2)}`, `${photo}${line}${paragraph(2)}`), phone(6))).toHaveLength(1);
+    });
+
+    it('le travail reste proportionnel au nombre de fiches, et de nœuds vides entre photo et nom', () => {
+      const work = (html: string) => domWork(() => { extractArticle(URL_, html); });
+      expect(work(post(list(160)))).toBeLessThan(work(post(list(80))) * 3);
+      const holes = (count: number) => post(`${paragraphs(1, 4)}<div>${Array.from({ length: count }, (_, i) => `<a href="/product/x/">Nom ${i}</a><i></i>`).join('')}<img src="https://cdn.example.com/x.png" alt="Nom 0"></div>`);
+      expect(work(holes(800))).toBeLessThan(work(holes(400)) * 3);
+    }, 60000);
+  });
 }
