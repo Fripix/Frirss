@@ -79,7 +79,9 @@ COPY package.json ./
 # Operator scripts (backup, password reset). Without these the recovery tools
 # documented in the README simply are not in the image — `node
 # scripts/backup-db.js` failed with MODULE_NOT_FOUND.
-COPY scripts ./scripts
+# Only those two and what they import: the test tools of scripts/ stay out.
+COPY scripts/backup-db.js scripts/reset-password.js ./scripts/
+COPY scripts/lib ./scripts/lib
 
 # nginx config
 COPY nginx.conf /etc/nginx/http.d/default.conf
