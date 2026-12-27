@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
+import { jsonTooDeep } from './jsonDepth.js';
 import { markupTooComplex } from './markupBounds.js';
 import { lowercaseAttributeNames } from './attributeNames.js';
 import { languageTag } from './languageTag.js';
@@ -1817,7 +1818,8 @@ function evidenceOf(doc: ParsedDocument): string[] {
   for (const script of Array.from(doc.querySelectorAll('script')) as unknown as Element[]) {
     if ((script.getAttribute('type') || '').trim().toLowerCase() !== 'application/ld+json') continue;
     const raw = (script.textContent || '').trim().replace(/^<!\[CDATA\[|\]\]>$/g, '');
-    if (!raw || raw.length > EVIDENCE_MAX) continue;
+    // Texte étranger : trop imbriqué, il vaut un JSON-LD illisible (au serveur seulement).
+    if (!raw || raw.length > EVIDENCE_MAX || jsonTooDeep(raw)) continue;
     try { ldTexts(JSON.parse(raw), texts); } catch { /* un JSON-LD illisible ne prouve rien */ }
   }
   for (const meta of Array.from(doc.querySelectorAll('meta')) as unknown as Element[]) {

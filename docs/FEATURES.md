@@ -11935,13 +11935,16 @@ divergentes).
   de restauration dit « Ce fichier n’est pas une sauvegarde FriRSS. » depuis
   la 1.12.0 au lieu de « réessayez »), réponses
   FreshRSS mises en cache (`cacheableEntry` : pas de copie),
-  contenu déchiffré d'une sauvegarde. Trouvé au passage à Node 26 : V8 y
+  contenu déchiffré d'une sauvegarde, JSON-LD d'une page extraite (1.12.0 :
+  écarté, comme un JSON-LD illisible ; les vrais ont 7 niveaux au plus dans le
+  corpus). Trouvé au passage à Node 26 : V8 y
   sérialise une imbrication de 4 millions de niveaux que Node 24 refusait
   aussitôt, et une réponse piégée de 8 Mo bloquait le serveur 4,1 s à la
   réécriture pour le cache (4 ms sous Node 24). Un serveur FreshRSS est choisi
   par chaque compte : c'était à portée de n'importe quel utilisateur. Une vraie
   réponse, des préférences ou une sauvegarde tiennent en une dizaine de
-  niveaux. Tests : `jsonDepth.test.ts`, `cache.test.ts`, `api.test.ts`.
+  niveaux. Tests : `jsonDepth.test.ts`, `cache.test.ts`, `api.test.ts`,
+  `extractNonLoss.test.ts`.
 - **Délai de lecture** : `proxy_read_timeout 120s` sur `/api/`. Un résumé IA
   tient jusqu'à 50 s, un lot de traduction jusqu'à 110 s (échéance
   proportionnelle au lot, plafonnée 10 s sous ce délai ; voir « Résumés et

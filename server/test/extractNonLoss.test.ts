@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parseHTML } from 'linkedom';
 import { extractArticle, extractWithoutGuard, guardForTests, resolveLazyImages, withoutRepeatsForTests } from '../extract.js';
 import { repeatLedePageHtml, repeatLightboxPageHtml } from '../../src/test/repeatPageFixtures.js';
@@ -412,4 +412,42 @@ defineRecoveredTextCases({
   guardForTests,
   resolveLazyImages,
   parse: (html) => parseHTML(html).document as unknown as Document,
+});
+
+/*
+ * Le JSON-LD d'une page est du texte étranger : imbriqué à l'extrême, il est
+ * écarté avant l'analyse, comme tout JSON reçu (`jsonTooDeep`), et vaut un
+ * JSON-LD illisible. Au serveur seulement. Les 527 du corpus ont 7 niveaux au plus.
+ */
+describe('garde de non-perte — un JSON-LD imbriqué à l’extrême n’est pas analysé', () => {
+  const sentence = (topic: string) => `${topic} : une phrase inventée assez longue pour que la garde la suive comme du texte d’article.`;
+  // Assez long : un résultat court fait revenir toute la suite, sans preuve.
+  const body = Array.from({ length: 20 }, (_, i) => `<p>${sentence(`Corps ${i}`)}</p>`).join('');
+  const page = (scripts: string) => `<!doctype html><html><head><title>Titre</title>${scripts}</head><body><main><article><h1>Titre</h1><div class="corps">${body}</div><div class="resume"><p>${sentence('Résumé certifié')}</p></div></article></main></body></html>`;
+  const ld = (json: string) => `<script type="application/ld+json">${json}</script>`;
+  const article = (extra: string) => `{"@type":"NewsArticle","description":"${sentence('Résumé certifié')}","extra":${extra}}`;
+  const deep = (levels: number) => `${'['.repeat(levels)}${']'.repeat(levels)}`;
+  const read = (scripts: string) => {
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      const { content } = guardForTests({ page: page(scripts), result: `<div id="readability-page-1" class="page">${body}</div>`, title: 'Titre', base: 'https://example.com/a' });
+      return { found: textOf(content).includes(sentence('Résumé certifié')), parsed: parse.mock.calls.length };
+    } finally { parse.mockRestore(); }
+  };
+
+  it('au-delà de 64 niveaux : écarté sans analyse, comme un JSON-LD illisible ; un autre script de la page compte toujours', () => {
+    expect(read(ld(article(deep(64))))).toEqual({ found: false, parsed: 0 });
+    expect(read(ld(article(deep(90_000))))).toEqual({ found: false, parsed: 0 });
+    expect(read(ld('{"@type":"NewsArticle",'))).toEqual({ found: false, parsed: 1 });
+    expect(read(ld(article(deep(90_000))) + ld(article('1')))).toEqual({ found: true, parsed: 1 });
+  });
+
+  it('un vrai JSON-LD se lit comme avant : `@graph`, 63 niveaux, crochets dans un texte, CDATA', () => {
+    for (const json of [
+      `{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},${article('{"author":[{"@type":"Person","sameAs":["https://example.com"]}]}')}]}`,
+      article(deep(63)),
+      article(`"${'['.repeat(500)} \\" ${'{'.repeat(500)}"`),
+      `<![CDATA[${article('1')}]]>`,
+    ]) expect(read(ld(json)), json.slice(0, 60)).toEqual({ found: true, parsed: 1 });
+  });
 });
