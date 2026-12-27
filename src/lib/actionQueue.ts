@@ -1,3 +1,5 @@
+import { cameFromOutside } from './upstreamMark';
+
 /** Article-level actions that survive being made offline. */
 export type QueuedActionType = 'read' | 'star' | 'readLater' | 'label';
 
@@ -93,10 +95,15 @@ export function isNetworkFailure(error: unknown): boolean {
  * No answer at all: network down, an access portal redirecting to another
  * host (blocked by the browser), a mute server. It says nothing against the
  * action, unlike a 5xx, which the action itself may cause every time.
+ *
+ * A 5xx that did not come from FriRSS (stopped or restarting, its reverse proxy
+ * answers for it) is no answer either. Only known when this server marks its
+ * answers (`upstreamMark.ts`); otherwise it counts like any 5xx.
  */
 export function hadNoAnswer(error: unknown): boolean {
-  const e = error as { code?: unknown; response?: unknown } | null;
-  return !e?.response && (e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT');
+  const e = error as { code?: unknown; response?: { status?: number } } | null;
+  if (e?.response) return (e.response.status ?? 0) >= 500 && cameFromOutside(e.response);
+  return e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
 }
 
 /**

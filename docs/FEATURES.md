@@ -9652,8 +9652,15 @@ mises en file et rejouées au retour.
   file. Le rang est rangé avec l'action, la file relue étant triée par clé.
   **Une réponse 5xx compte toujours** : trois essais (`MAX_ATTEMPTS`), puis
   l'action est abandonnée et le bandeau le dit, car elle peut être la cause de
-  l'erreur. Un FriRSS arrêté derrière un proxy inverse qui répond 502 en
-  relève aussi. Test : `feedStore.replayUnanswered.test.ts`.
+  l'erreur. **Sauf si elle ne vient pas de FriRSS** : arrêté ou en cours de
+  redémarrage, son proxy inverse répond 502, 503 ou 504 à sa place, sans la
+  marque `X-FriRSS-Upstream` (voir « De qui vient un refus »). C'est alors une
+  demande restée sans réponse : trois ouvertures pendant l'arrêt jetaient les
+  actions. Un serveur qui n'a encore jamais marqué ses réponses garde la règle
+  des trois essais. ⚠️ Limite : si le proxy inverse coupe toujours une écriture
+  avant que FriRSS n'ait répondu, elle est gardée et renvoyée une fois par
+  minute, comme derrière un serveur muet. Test :
+  `feedStore.replayUnanswered.test.ts`.
 - **Un relevé qui aboutit reprend ce qui est resté sans réponse** (1.12.0,
   `resumeReplay`, appelé par `syncCounts`) : le relevé de chaque minute, le
   retour sur l'onglet, tirer la liste. Le réseau est souvent annoncé revenu un
@@ -9668,7 +9675,7 @@ mises en file et rejouées au retour.
     relevé de plus le remplace, qui ne reprend rien lui-même. Un relevé demandé
     pendant une reprise ne part pas. La liste d'un retour d'onglet n'attend pas
     la reprise. Les arrivées sont comptées au premier relevé, pas au second.
-  - **Une action qui a reçu une erreur (5xx) n'est pas reprise** : un essai par
+  - **Une action qui a reçu une erreur de FriRSS ou de FreshRSS (5xx) n'est pas reprise** : un essai par
     minute la jetterait en trois minutes de panne. Elle attend un autre départ
     de la liste ci-dessus, comme avant.
   - **Coût** : au plus trois envois par relevé quand personne ne répond aux

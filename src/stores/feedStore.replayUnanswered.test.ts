@@ -195,6 +195,60 @@ describe('rejeu : une vraie réponse compte toujours', () => {
 });
 
 /*
+ * FriRSS arrêté derrière un proxy inverse : c'est lui qui répond 502, 503 ou
+ * 504, et trois rejeux jetaient les gestes faits hors ligne. FriRSS marque ses
+ * réponses ; une erreur sans marque ne vient pas de lui.
+ */
+describe('rejeu : une erreur qui ne vient pas de FriRSS ne compte pas contre l’action', () => {
+  const known = () => localStorage.setItem('frirss_upstreamMark', '1'); // ce serveur a déjà marqué une réponse
+  const outside = (code: number) => Object.assign(new Error(String(code)), { response: { status: code, headers: {}, data: '<html>Bad Gateway</html>' } });
+  const marked = (code: number, mark: string) => Object.assign(new Error(String(code)), { response: { status: code, headers: { 'x-frirss-upstream': mark } } });
+
+  it.each([500, 502, 503, 504, 521])('%i du proxy inverse : dix ouvertures, trois demandes à chaque fois, rien de jeté, puis tout part', async (code) => {
+    known();
+    idb.queue = Array.from({ length: 20 }, (_, i) => act(i));
+    for (let i = 0; i < 10; i++) {
+      const { sent, useFeedStore } = await open(() => Promise.reject(outside(code)));
+      expect(sent).toHaveLength(3);
+      expect(useFeedStore.getState().pendingActions).toBe(20);
+      expect(useFeedStore.getState().failedActions).toBe(0);
+    }
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+    const { sent } = await open();
+    expect(new Set(sent).size).toBe(20);
+    expect(idb.queue).toEqual([]);
+  });
+
+  it.each([['0', 502], ['0', 504], ['1', 500], ['1', 503]])('erreur marquée %s (%i) : trois essais, puis l’abandon se dit', async (mark, code) => {
+    known();
+    idb.queue = [act(1), act(2), act(3), act(4)];
+    let run = await open(() => Promise.reject(marked(code, mark)));
+    expect(run.sent).toHaveLength(4);
+    run = await open(() => Promise.reject(marked(code, mark)));
+    run = await open(() => Promise.reject(marked(code, mark)));
+    expect(run.useFeedStore.getState().failedActions).toBe(4);
+    expect(idb.queue).toEqual([]);
+  });
+
+  it('un refus (403) du proxy inverse reste un refus', async () => {
+    known();
+    idb.queue = [act(1), act(2)];
+    const { useFeedStore } = await open(() => Promise.reject(outside(403)));
+    expect(idb.queue).toEqual([]);
+    expect(useFeedStore.getState().failedActions).toBe(2);
+  });
+
+  it('essais déjà comptés : le proxy inverse n’en ajoute pas, une vraie erreur si', async () => {
+    known();
+    idb.queue = [act(1, { attempts: 2 })];
+    await open(() => Promise.reject(outside(502)));
+    expect(idb.queue[0].attempts).toBe(2);
+    await open(() => Promise.reject(marked(503, '1')));
+    expect(idb.queue).toEqual([]);
+  });
+});
+
+/*
  * Le réseau annoncé revenu un instant trop tôt : le rejeu s'arrêtait sur trois
  * demandes sans réponse, et rien ne le relançait tant que l'app restait
  * ouverte. Le relevé des compteurs (toutes les minutes, au retour sur l'onglet,
@@ -443,6 +497,30 @@ describe('reprise : le relevé qui aboutit relance ce qui est resté sans répon
     await w.poll();
     expect(w.server.read.has(id(9))).toBe(true);
     expect(w.useFeedStore.getState().pendingActions).toBe(0);
+  });
+
+  it('FriRSS redémarre derrière son proxy inverse (502) : le geste attend, puis part au premier relevé qui aboutit', async () => {
+    localStorage.setItem('frirss_upstreamMark', '1');
+    const w = await world(0);
+    const gone = Object.assign(new Error('502'), { response: { status: 502, headers: {}, data: '<html>' } });
+    vi.mocked(w.api.markAsRead).mockRejectedValue(gone);
+    for (let i = 0; i < 4; i++) await w.useFeedStore.getState().toggleRead(article(i));
+    await flush();
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(26);
+    // Les compteurs répondent, les écritures pas encore : trois demandes par relevé, sans relevé de plus.
+    vi.mocked(w.api.markAsRead).mockClear();
+    await w.poll();
+    expect(w.api.markAsRead).toHaveBeenCalledTimes(3);
+    expect(w.readings()).toBe(1);
+    expect(w.useFeedStore.getState().pendingActions).toBe(4);
+    w.shown.length = 0;
+    vi.mocked(w.api.markAsRead).mockImplementation(async (a) => { w.server.read.add(String(a)); });
+    await w.poll();
+    expect(w.server.read.size).toBe(4);
+    expect(w.useFeedStore.getState().pendingActions).toBe(0);
+    expect(w.useFeedStore.getState().failedActions).toBe(0);
+    expect(w.useFeedStore.getState().unreadCounts['feed/1']).toBe(26);
+    expect(w.shown.every((c) => c === 26)).toBe(true);
   });
 
   it('portail passé dans un autre onglet : la reprise repart d’ici', async () => {
