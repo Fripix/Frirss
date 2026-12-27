@@ -217,7 +217,10 @@ le dit aussi).
   ajoute `HttpOnly` à tous les cookies ; un 404 (serveur d'avant la 1.12.0,
   page plus récente gardée par le service worker) laisse entrer comme avant.
   Refusé : le jeton quitte l'adresse, la session ouverte reste, sans message ;
-  sans session, l'écran de connexion dit que le SSO a échoué. Limite connue :
+  sans session, l'écran de connexion dit que le SSO a échoué. Pendant la
+  question, une autre connexion ou une déconnexion voulue l'emporte ; une
+  session morte que le serveur ferme alors (401) n'empêche pas le retour
+  d'aboutir. `App.oidcReturn.test.tsx` monte l'application entière. Limite connue :
   un site voisin du même domaine peut déposer un cookie, comme pour ceux de
   l'aller.
 - **Rattacher un compte existant : depuis le compte seulement** (1.8.0,

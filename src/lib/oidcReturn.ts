@@ -103,6 +103,8 @@ export async function askOidcReturn(token: string, deps: OidcAskDeps): Promise<'
 
 export interface OidcTokenDeps extends OidcAskDeps {
   currentToken: () => string | null;
+  /** Le serveur a fermé la dernière session (401) : ce n'est pas une déconnexion voulue. */
+  sessionEnded: () => boolean;
   /** Ouvrir la session de ce jeton. */
   adopt: () => void;
   /** Le dire à l'écran de connexion. */
@@ -115,12 +117,17 @@ export interface OidcTokenDeps extends OidcAskDeps {
  * adopté que s'il a été remis à CE navigateur. Sinon la session en place ne
  * bouge pas. Prouvé, il l'est avant tout `await` : le démarrage lit aussitôt
  * la bonne session.
+ *
+ * Pendant la question, une autre connexion ou une déconnexion voulue
+ * l'emporte. Pas une session morte vidée par le 401 d'une autre lecture du
+ * démarrage : le bon jeton était jeté avec elle.
  */
 export async function receiveOidcToken(token: string, proven: boolean, deps: OidcTokenDeps): Promise<void> {
   if (proven) return deps.adopt();
   const before = deps.currentToken();
   const verdict = await askOidcReturn(token, deps);
-  if (deps.currentToken() !== before) return; // connecté autrement entre-temps
+  const now = deps.currentToken();
+  if (now !== before && (now || !deps.sessionEnded())) return;
   if (verdict === 'ours') deps.adopt();
-  else if (!before) deps.refuse(verdict === 'foreign' ? 'foreign_return' : 'unavailable');
+  else if (!now) deps.refuse(verdict === 'foreign' ? 'foreign_return' : 'unavailable');
 }

@@ -165,7 +165,7 @@ describe('askOidcReturn — à qui est ce retour ?', () => {
 
 describe('receiveOidcToken — ce que la page fait du jeton', () => {
   const setup2 = (confirm: () => Promise<void>, session: string | null) => ({
-    confirm: vi.fn(confirm), wait: vi.fn(async () => {}), currentToken: vi.fn(() => session), adopt: vi.fn(), refuse: vi.fn(),
+    confirm: vi.fn(confirm), wait: vi.fn(async () => {}), currentToken: vi.fn(() => session), sessionEnded: vi.fn(() => false), adopt: vi.fn(), refuse: vi.fn(),
   });
   const foreign = async () => { throw httpError(403, { code: 'foreign_return' }); };
 
@@ -213,6 +213,38 @@ describe('receiveOidcToken — ce que la page fait du jeton', () => {
 
   it('une connexion faite pendant la question l’emporte', async () => {
     const d = setup2(async () => { d.currentToken.mockReturnValue('mot de passe'); }, null);
+    await receiveOidcToken('tok', false, d);
+    expect(d.adopt).not.toHaveBeenCalled();
+    expect(d.refuse).not.toHaveBeenCalled();
+  });
+
+  // Une session morte dans le navigateur : les autres lectures du démarrage
+  // reçoivent un 401 et la vident pendant la question. Le bon jeton était jeté.
+  it('l’ancienne session tombe pendant la question : le retour aboutit', async () => {
+    const d = setup2(async () => { d.currentToken.mockReturnValue(null); d.sessionEnded.mockReturnValue(true); }, 'morte');
+    await receiveOidcToken('tok', false, d);
+    expect(d.adopt).toHaveBeenCalledTimes(1);
+    expect(d.refuse).not.toHaveBeenCalled();
+  });
+
+  it('l’ancienne session tombe, jeton étranger ou serveur muet : l’écran de connexion le dit', async () => {
+    for (const [fail, said] of [[foreign, 'foreign_return'], [async () => { throw networkError(); }, 'unavailable']] as const) {
+      const d = setup2(async () => { d.currentToken.mockReturnValue(null); d.sessionEnded.mockReturnValue(true); await fail(); }, 'morte');
+      await receiveOidcToken('tok', false, d);
+      expect(d.adopt).not.toHaveBeenCalled();
+      expect(d.refuse).toHaveBeenCalledWith(said);
+    }
+  });
+
+  it('une déconnexion voulue pendant la question l’emporte', async () => {
+    const d = setup2(async () => { d.currentToken.mockReturnValue(null); }, 'la mienne');
+    await receiveOidcToken('tok', false, d);
+    expect(d.adopt).not.toHaveBeenCalled();
+    expect(d.refuse).not.toHaveBeenCalled();
+  });
+
+  it('l’ancienne session tombe, puis connexion par mot de passe : elle l’emporte', async () => {
+    const d = setup2(async () => { d.currentToken.mockReturnValue('mot de passe'); }, 'morte');
     await receiveOidcToken('tok', false, d);
     expect(d.adopt).not.toHaveBeenCalled();
     expect(d.refuse).not.toHaveBeenCalled();

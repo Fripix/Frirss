@@ -236,6 +236,7 @@ export default function App() {
         confirm: confirmOidcReturn,
         wait,
         currentToken,
+        sessionEnded: () => useAuthStore.getState().sessionEnded,
         refuse: setOidcError,
         adopt: () => {
           // Seed the token so the API client can authenticate, then fetch the user.
