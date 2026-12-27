@@ -440,3 +440,9 @@ la release publiée.
   articles arrivent au-dessus. Après un changement de serveur, un rechargement
   rouvre bien la vue affichée. La mention « Échap : Retour à la grille » suit
   la disposition du flux.
+
+## Sécurité
+
+- **Bibliothèques mises à jour** : `axios` et `domutils` passent aux versions
+  qui corrigent les huit failles annoncées les 22 et 23 décembre 2026. L'image
+  est construite avec Node 26.15.1, qui corrige une faille critique de Node.
