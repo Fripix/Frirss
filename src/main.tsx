@@ -9,6 +9,7 @@ import RefreshBanner from './components/RefreshBanner';
 import './styles/index.css';
 import { forgetLegacyFavicons } from './lib/localStore';
 import { outerAuthGuard } from './api/outerAuthGuard';
+import { installImeKeys } from './lib/imeKeys';
 
 function render() {
   createRoot(document.getElementById('root')!).render(
@@ -23,6 +24,10 @@ function render() {
     </StrictMode>
   );
 }
+
+// Avant tout autre écouteur : Entrée et Échap d'une saisie chinoise, japonaise
+// ou coréenne ne sont pas pour l'application.
+installImeKeys();
 
 // Les icônes de flux que les versions précédentes gardaient dans le stockage
 // du navigateur : le serveur les garde désormais (issue #37).

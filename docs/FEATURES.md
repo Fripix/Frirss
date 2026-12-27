@@ -1756,6 +1756,14 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   `dispatchEvent` de test ne vide la file qu'à la fin de l'envoi : la boîte
   y est encore là, et un test qui rend les vraies Préférences passe avec
   le bug (`useKeyboardNav.escape.test.tsx` simule l'état réel).
+- **Une saisie chinoise, japonaise ou coréenne garde ses touches** (1.12.0,
+  `src/lib/imeKeys.ts`, posé par `main.tsx`) : pendant la composition, Entrée,
+  Échap, Tab et les flèches valident, annulent ou parcourent les propositions.
+  La palette lançait son premier résultat, un renommage partait à moitié
+  écrit. Un seul écouteur, en tête de `window`, retire ces touches à tous les
+  autres quand elles portent la marque de la saisie (`keyCode` 229, ou
+  `isComposing` sans écran tactile) ; un nouveau champ n'a rien à prévoir. Sur
+  Android, Entrée porte le code 13 même sur un mot encore souligné : elle agit.
 - **Aucun raccourci ne reprend une touche du navigateur ou du système**
   (règle du propriétaire, 1.7.0). Deux gardes :
   - *à l'usage* (`useKeyboardNav.ts`) : une touche tenue avec ⌘, Ctrl ou Alt
