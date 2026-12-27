@@ -3407,8 +3407,11 @@ mieux qu'avant mais encore trop discrète).
   — les deux cas), depuis le relevé précédent (`skipNextArrivals`, consommé
   par le PROCHAIN RELEVÉ RÉUSSI seulement — un relevé qui échoue le laisse
   posé) ; ou le flux concerné vient de quitter son plancher zéro
-  (`zeroUnreadFloor` : il saute de 0 à son vrai compte, ce qui n'est pas une
-  arrivée). Un relevé qui se termine après un changement de serveur (Fix 3)
+  (`zeroUnreadFloor` : posé quand un flux se charge jusqu'au bout et que tout y
+  est lu, sous Tous ou Non lus seulement — les favoris d'un flux ne disent rien
+  du reste, et ★ sur un petit flux mettait son compteur à 0,
+  `feedStore.zeroCount.test.ts` ; il saute de 0 à son vrai compte, ce qui n'est
+  pas une arrivée). Un relevé qui se termine après un changement de serveur (Fix 3)
   est ignoré entièrement, y compris pour `unreadCounts`. Les compteurs
   eux-mêmes sont toujours appliqués : seul le décompte du bandeau est
   retenu. **Une arrivée manquée par ces gardes se voit au prochain

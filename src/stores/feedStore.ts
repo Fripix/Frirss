@@ -2842,15 +2842,17 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // Reconcile the sidebar count: a specific feed that's fully loaded (no
         // more pages) with every article read has 0 unread — trust that over a
         // lagging server count that would otherwise show a phantom "1 unread".
+        // Starred (and read later) show part of the feed: they can prove an
+        // unread article is left, never that none is.
         let unreadCounts = state.unreadCounts;
         if (selectedFeed && result.continuation == null) {
-          if (articles.every((a) => a.read)) {
+          if (!articles.every((a) => a.read)) {
+            setZeroFloor(selectedFeed.id, false); // fully loaded but some unread → drop the floor
+          } else if (filter === 'all' || filter === 'unread') {
             setZeroFloor(selectedFeed.id, true); // hold it at 0 through the server-count lag
             if ((unreadCounts[selectedFeed.id] || 0) !== 0) {
               unreadCounts = { ...unreadCounts, [selectedFeed.id]: 0 };
             }
-          } else {
-            setZeroFloor(selectedFeed.id, false); // fully loaded but some unread → drop the floor
           }
         }
         return {
