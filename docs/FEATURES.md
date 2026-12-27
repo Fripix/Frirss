@@ -8656,6 +8656,11 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   pour « Ajouter un serveur » (`AddServerDialog`, qui la permettait jusqu'en
   1.8.0 et perdait l'adresse, l'identifiant et le mot de passe saisis) :
   Annuler ou Échap ferment. Test : `AddServerDialog.test.tsx`.
+- **« Ajouter un serveur » s'affiche sous `<body>`** (portail), comme les autres
+  boîtes. Rendue dans le corps des Préférences (`isolate`), elle passait sous le
+  menu des sections, sur ordinateur et tablette couchée : un clic dans la moitié
+  droite du mot de passe ouvrait « IA » et perdait la saisie. Test :
+  `AddServerDialog.test.tsx`.
 - **Clic extérieur des menus = `pointerdown`**, partout (menu des étiquettes
   du volet de lecture, gestion des serveurs, couleurs d'étiquettes depuis la
   1.8.0) : iOS n'émet pas `mousedown` pour un tap hors d'un élément
@@ -10372,6 +10377,7 @@ dans quelques composants partagés.
   texte — le rôle `alert` est annoncé à l'insertion, à la différence d'une
   région `aria-live` ordinaire (`src/components/dialogErrors.test.tsx`).
   Avant, un simple `<p>` : rien n'était dit au lecteur d'écran.
+  L'écran de connexion a suivi en 1.12.0 (`Login.fields.test.tsx`).
 - **Repères et titres de page** (1.9.0, relevés par axe sur le banc ;
   `src/components/landmarks.test.tsx`) :
   - **un seul `main`, sur les trois formats** (`src/components/AppMain.tsx`) :

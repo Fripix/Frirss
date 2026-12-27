@@ -1,4 +1,5 @@
 import { useState, useId, useEffect, useRef, type FormEvent, type ReactEventHandler } from 'react';
+import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { useTranslation } from 'react-i18next';
 import { addServer as apiAddServer, updateServer } from '../../../api/backend';
@@ -86,7 +87,9 @@ export default function AddServerDialog({ onClose, onAdded }: AddServerDialogPro
     }
   }
 
-  return (
+  // Sous <body>, comme `AddFeedDialog` : le corps des Préférences (`isolate`)
+  // l'enfermait dans sa couche, et le menu des sections passait devant elle.
+  return createPortal(
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center px-4"
       style={{ background: 'rgba(0,0,0,0.5)' }}
@@ -209,7 +212,8 @@ export default function AddServerDialog({ onClose, onAdded }: AddServerDialogPro
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

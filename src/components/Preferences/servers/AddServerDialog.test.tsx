@@ -21,4 +21,13 @@ describe('AddServerDialog', () => {
     fireEvent.click(backdrop);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  // Le corps des Préférences (`isolate`) l'enfermait, sous le menu de gauche :
+  // « IA » recouvrait le champ du mot de passe, et le clic changeait d'onglet.
+  it('s’affiche sous <body>, hors du panneau des Préférences et de ses couches', () => {
+    const { container } = render(<div style={{ isolation: 'isolate' }}><AddServerDialog onClose={() => {}} onAdded={() => {}} /></div>);
+    const backdrop = screen.getByRole('dialog').parentElement as HTMLElement;
+    expect(container.contains(backdrop)).toBe(false);
+    expect(backdrop.parentElement).toBe(document.body);
+  });
 });

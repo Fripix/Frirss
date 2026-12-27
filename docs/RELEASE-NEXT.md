@@ -463,6 +463,10 @@ la release publiée.
   plus caché derrière la liste.
 - **App installée** : le logo du menu garde sa marge sous l'heure, sur iPhone et
   sur iPad.
+- **« Ajouter un serveur »** : sur ordinateur et tablette couchée, le menu des
+  Préférences ne passe plus par-dessus la fenêtre. Un clic dans le champ du mot
+  de passe pouvait changer d'onglet et perdre la saisie.
+- **Lecteurs d'écran** : une connexion refusée est annoncée.
 
 ## Sécurité
 
