@@ -1030,6 +1030,7 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       ['une galerie « 3 of 5 », même dans un cadre numéroté', frame('https://cdn.example.com/gallery.jpg', '3', '3 of 5', '') + frame('https://cdn.example.com/gallery.jpg', '4', '4 of 5', ''), ['https://cdn.example.com/gallery.jpg']],
       ['une carte du ciel « Map 3 of 5 »', frame('https://cdn.example.com/star-map.png', '3', 'Map 3 of 5', ''), ['https://cdn.example.com/star-map.png']],
       ['une capture de notes de version', frame('https://cdn.example.com/release-notes.png', '2', 'Release notes, 2 of 5', ''), ['https://cdn.example.com/release-notes.png']],
+      ['des notes de cours, une partition, un ciel étoilé, seuls dans un cadre au même numéro', [['notes.png', 'Notes 2 of 5'], ['score.png', 'Score, 2 of 5'], ['stars.png', '2 of 5 stars']].map(([file, alt]) => frame(`https://cdn.example.com/${file}`, '2', alt, '')).join(paragraph(30)), ['https://cdn.example.com/notes.png', 'https://cdn.example.com/score.png', 'https://cdn.example.com/stars.png']],
       ['une note hors d’un cadre qui la dit', `<p>${image('https://cdn.example.com/rating.png', 'Note : 4 sur 5')}</p>`, ['https://cdn.example.com/rating.png']],
       ['des étoiles séparées au même texte', `<p>${image('https://cdn.example.com/star.png', '4 out of 5 stars').repeat(5)}</p>`, ['https://cdn.example.com/star.png']],
       ['des étoiles à cliquer', `<p>${[1, 2, 3, 4, 5].map((n) => `<span class="star"><span class="is-${n}">${image('https://cdn.example.com/star.png', `${n} sur 5`)}</span></span>`).join('')}</p>`, ['https://cdn.example.com/star.png']],
@@ -1140,6 +1141,21 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(nameLinks(guard(`${paragraph(1)}${inline}${paragraph(2)}`, `${paragraph(1)}${bare(6).replace(`alt="${phone(6)}"`, `alt="${phone(6)} noir"`)}${paragraph(2)}`), 'Noir')).toHaveLength(0);
     });
 
+    it('une couleur seule avec la photo, le nom en intertitre à côté : rien ne s’ajoute', () => {
+      const shot = (n: number) => `<a href="/product/modele-${n}/"><img src="https://cdn.example.com/modele-${n}.png" alt="${phone(n)} noir"></a>`;
+      for (const title of [`<h3><a href="/product/modele-6/">${phone(6)}</a></h3>`, `<h3>${phone(6)}</h3>`]) {
+        const box = `<div class="card"><div>${shot(6)}<div><a href="/product/modele-6/?c=noir">Noir</a></div></div>${title}<p>Découvrez aussi :</p>${card(7)}${card(8)}</div>`;
+        const html = guard(`${paragraph(1)}${box}${paragraph(2)}`, `${paragraph(1)}${bare(6).replace(`alt="${phone(6)}"`, `alt="${phone(6)} noir"`)}${paragraph(2)}`);
+        expect(nameLinks(html, 'Noir'), title).toHaveLength(0);
+      }
+      // L'intertitre de la fiche d'un autre produit ne retient pas le nom de celle-ci.
+      const pro = `${phone(6)} Pro`;
+      const other = `<div class="card"><h3><a href="/product/modele-6/">${phone(6)}</a></h3></div>`;
+      const own = card(9, `<a href="/product/modele-9/">${pro}</a>`).replace(`alt="${phone(9)}"`, `alt="${pro}"`);
+      const html = guard(`${paragraph(1)}<div>${other}${own}</div>${paragraph(2)}`, `${paragraph(1)}${bare(9).replace(`alt="${phone(9)}"`, `alt="${pro}"`)}${paragraph(2)}`);
+      expect(nameLinks(html, pro)).toHaveLength(1);
+    });
+
     it('les noms gardent l’ordre de la page, quelle que soit leur longueur', () => {
       const html = guard(`${paragraph(1)}${card(6)}${paragraph(2)}${card(7000)}${paragraph(3)}`, `${paragraph(1)}${bare(6)}${paragraph(2)}${bare(7000)}${paragraph(3)}`);
       const text = textOf(html);
@@ -1175,6 +1191,9 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       // Mille liens vers un produit, quatre photos au texte très long : chaque lien relisait chaque texte.
       const wordy = (count: number) => post(`${paragraphs(1, 4)}<div>${Array.from({ length: count }, (_, i) => `<b><a href="/product/a/">Nom ${i}</a></b>`).join('')}${Array.from({ length: 4 }, () => `<img src="https://cdn.example.com/a.png" alt="${Array.from({ length: count }, (_, i) => `Nom ${i}`).join(' ')}">`).join('')}</div>`);
       expect(work(wordy(800))).toBeLessThan(work(wordy(400)) * 3);
+      // Mille fiches d'un même produit dont la photo n'a pas d'adresse : chacune relisait toutes les autres.
+      const bareCards = (src: string) => post(`${paragraphs(1, 4)}<div>${`<div><div><a href="/product/a/">Nom</a><img${src} alt="Nom"></div></div>`.repeat(800)}</div>`);
+      expect(work(bareCards(''))).toBeLessThan(work(bareCards(' src="https://cdn.example.com/a.png"')) * 1.2);
       const read = (html: string) => attributeCharsRead(parse('<p>x</p>'), () => { extractArticle(URL_, html); });
       expect(read(wordy(800))).toBeLessThan(read(wordy(400)) * 3);
     }, 60000);

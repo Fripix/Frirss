@@ -7049,7 +7049,7 @@ serveur de développement en 1.4.4.)*
   tranche ; l'article l'affichait entière, haute de 1 892 px. Elle devient la
   note que la page écrit : « 4,5 sur 5 » sous le nom du critère, « Note de la
   rédaction: 4,5 sur 5 » quand rien ne la présente. L'image ne sort que si tout
-  le dit : un fichier nommé d'après des notes, sans numéro ni autre adresse à
+  le dit : un fichier nommé « rating », sans numéro ni autre adresse à
   côté ; un texte qui n'est qu'une note ; un cadre qui ne contient qu'elle et
   dont la classe porte la même note. Dans le doute, elle reste : image en
   attente de chargement, infographie, bande dessinée, longue capture, photo
