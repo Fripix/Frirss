@@ -138,6 +138,8 @@
     "scanRateLimited": "Zbyt wiele żądań — spróbuj ponownie za minutę",
     "endOfList": "Koniec listy",
     "endOfListMarkRead": "Oznacz wszystko jako przeczytane",
+    "savedListEnd": "Koniec listy zapisanej na tym urządzeniu",
+    "savedListUpdate": "Pokaż aktualną listę",
     "clearSearch": "Wyczyść wyszukiwanie",
     "searchHeading": "Wyszukiwanie",
     "untitled": "Bez tytułu",
@@ -185,7 +187,11 @@
     "loadFailedHint": "Serwer nie odpowiedział lub odrzucił żądanie.",
     "serverRefused": "FreshRSS odrzuca połączenie",
     "serverRefusedHint": "Hasło API mogło się zmienić. Zaktualizuj je w Preferencje › Kanały › Serwery.",
-    "loadFailedAction": "Spróbuj ponownie"
+    "loadFailedAction": "Spróbuj ponownie",
+    "serverSlow": "Serwer długo nie odpowiada",
+    "serverSlowHint": "Artykuły pojawią się, gdy tylko odpowie.",
+    "serverSlowKeptHint": "Artykuły pojawią się, gdy tylko odpowie. Do tego czasu można czytać listę zapisaną na tym urządzeniu.",
+    "serverSlowAction": "Pokaż zapisaną listę"
   },
   "readingPane": {
     "noArticle": "Wybierz artykuł do przeczytania",
@@ -1041,6 +1047,7 @@
     "undoPartial_other": "{{count}} z {{total}} artykułów ponownie nieprzeczytanych",
     "undoing": "Cofanie… {{done}}/{{total}}",
     "markAllOffline": "Brak połączenia: nic nie zostało oznaczone jako przeczytane. Spróbuj ponownie po połączeniu.",
+    "markAllSavedList": "To lista zapisana na tym urządzeniu: nic nie oznaczono jako przeczytane. Najpierw pokaż aktualną listę.",
     "markAllFailed": "„Oznacz wszystkie” nie powiodło się. Spróbuj ponownie.",
     "labelRecreated": "Etykieta „{{name}}” już nie istniała w FreshRSS. Oczekująca akcja utworzyła ją ponownie.",
     "labelsRecreated": "Te etykiety już nie istniały w FreshRSS: {{names}}. Oczekujące akcje utworzyły je ponownie.",

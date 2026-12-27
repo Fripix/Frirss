@@ -130,6 +130,8 @@
     "scanRateLimited": "Demasiadas solicitudes — inténtelo de nuevo en un minuto",
     "endOfList": "Fin de la lista",
     "endOfListMarkRead": "Marcar todo como leído",
+    "savedListEnd": "Fin de la lista guardada en este dispositivo",
+    "savedListUpdate": "Mostrar la lista actualizada",
     "clearSearch": "Borrar búsqueda",
     "searchHeading": "Búsqueda",
     "untitled": "Sin título",
@@ -177,7 +179,11 @@
     "loadFailedHint": "El servidor no respondió o rechazó la solicitud.",
     "serverRefused": "FreshRSS rechaza la conexión",
     "serverRefusedHint": "Puede que la contraseña de la API haya cambiado. Actualízala en Preferencias › Fuentes › Servidores.",
-    "loadFailedAction": "Reintentar"
+    "loadFailedAction": "Reintentar",
+    "serverSlow": "El servidor tarda en responder",
+    "serverSlowHint": "Los artículos aparecerán en cuanto responda.",
+    "serverSlowKeptHint": "Los artículos aparecerán en cuanto responda. Mientras tanto, puedes leer la lista guardada en este dispositivo.",
+    "serverSlowAction": "Mostrar la lista guardada"
   },
   "readingPane": {
     "noArticle": "Seleccione un artículo para leerlo",
@@ -991,6 +997,7 @@
     "undoPartial_other": "{{count}} de {{total}} artículos vueltos a no leídos",
     "undoing": "Deshaciendo… {{done}}/{{total}}",
     "markAllOffline": "Sin conexión: no se ha marcado nada como leído. Inténtalo de nuevo cuando estés conectado.",
+    "markAllSavedList": "Esta es la lista guardada en este dispositivo: no se ha marcado nada como leído. Muestra primero la lista actualizada.",
     "markAllFailed": "«Todo leído» no se ha completado. Inténtalo de nuevo.",
     "labelRecreated": "La etiqueta «{{name}}» ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear.",
     "labelsRecreated": "Estas etiquetas ya no existían en FreshRSS: {{names}}. Las acciones pendientes las han vuelto a crear.",

@@ -130,6 +130,8 @@
     "scanRateLimited": "请求过多 — 请一分钟后重试",
     "endOfList": "列表末尾",
     "endOfListMarkRead": "全部标为已读",
+    "savedListEnd": "此设备上保存的列表到此结束",
+    "savedListUpdate": "显示最新列表",
     "clearSearch": "清除搜索",
     "searchHeading": "搜索",
     "untitled": "无标题",
@@ -177,7 +179,11 @@
     "loadFailedHint": "服务器没有响应或拒绝了请求。",
     "serverRefused": "FreshRSS 拒绝了连接",
     "serverRefusedHint": "API 密码可能已更改。请在 偏好设置 › 订阅源 › 服务器 中更新。",
-    "loadFailedAction": "重试"
+    "loadFailedAction": "重试",
+    "serverSlow": "服务器响应缓慢",
+    "serverSlowHint": "服务器响应后，文章会立即显示。",
+    "serverSlowKeptHint": "服务器响应后，文章会立即显示。在此期间，您可以阅读保存在此设备上的列表。",
+    "serverSlowAction": "显示已保存的列表"
   },
   "readingPane": {
     "noArticle": "选择一篇文章开始阅读",
@@ -991,6 +997,7 @@
     "undoPartial_other": "{{total}} 篇中 {{count}} 篇已恢复为未读",
     "undoing": "正在撤销… {{done}}/{{total}}",
     "markAllOffline": "离线：没有任何文章被标为已读。联网后请重试。",
+    "markAllSavedList": "这是保存在此设备上的列表：未标记任何文章为已读。请先显示最新列表。",
     "markAllFailed": "“全部标为已读”未成功，请重试。",
     "labelRecreated": "FreshRSS 中已没有标签“{{name}}”，一个待处理的操作重新创建了它。",
     "labelsRecreated": "FreshRSS 中已没有这些标签：{{names}}。待处理的操作重新创建了它们。",

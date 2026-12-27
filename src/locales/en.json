@@ -130,6 +130,8 @@
     "scanRateLimited": "Too many requests — try again in a minute",
     "endOfList": "End of the list",
     "endOfListMarkRead": "Mark all as read",
+    "savedListEnd": "End of the list saved on this device",
+    "savedListUpdate": "Show the up-to-date list",
     "clearSearch": "Clear search",
     "searchHeading": "Search",
     "untitled": "Untitled",
@@ -177,7 +179,11 @@
     "loadFailedHint": "The server didn't answer or refused the request.",
     "serverRefused": "FreshRSS refused the connection",
     "serverRefusedHint": "The API password may have changed. Update it in Preferences › Feeds › Servers.",
-    "loadFailedAction": "Try again"
+    "loadFailedAction": "Try again",
+    "serverSlow": "The server is slow to answer",
+    "serverSlowHint": "The articles will appear as soon as it answers.",
+    "serverSlowKeptHint": "The articles will appear as soon as it answers. Until then, you can read the list saved on this device.",
+    "serverSlowAction": "Show the saved list"
   },
   "readingPane": {
     "noArticle": "Select an article to read",
@@ -991,6 +997,7 @@
     "undoPartial_other": "{{count}} of {{total}} articles back to unread",
     "undoing": "Undoing… {{done}}/{{total}}",
     "markAllOffline": "Offline: nothing was marked as read. Try again once connected.",
+    "markAllSavedList": "This is the list saved on this device: nothing was marked as read. Show the up-to-date list first.",
     "markAllFailed": "“All read” did not go through. Try again.",
     "labelRecreated": "The tag “{{name}}” no longer existed in FreshRSS. A pending action recreated it.",
     "labelsRecreated": "These tags no longer existed in FreshRSS: {{names}}. Pending actions recreated them.",

@@ -8,6 +8,8 @@ interface NewArticlesBannerProps {
   count: number;
   /** Où sont les nouveautés (`newArticlesPlacement`) ; en haut par défaut. */
   placement?: NewArticlesPlacement;
+  /** À la place du nombre : la liste à jour attend derrière une liste gardée. */
+  label?: string;
   onClick: () => void;
   /** Ignore le bandeau (`feedStore.dismissNewArticles`) : remet le compte à
    *  zéro sans rien charger. Il réapparaîtra à la prochaine arrivée. */
@@ -42,16 +44,16 @@ interface NewArticlesBannerProps {
  * `newInView` à zéro sans recharger ; le bandeau reviendra à la prochaine
  * arrivée).
  */
-export default function NewArticlesBanner({ enabled, count, placement = 'above', onClick, onDismiss }: NewArticlesBannerProps) {
+export default function NewArticlesBanner({ enabled, count, placement = 'above', label, onClick, onDismiss }: NewArticlesBannerProps) {
   const { t } = useTranslation();
   if (!enabled) return null;
   return (
     <div className="new-articles-slot" aria-live="polite">
-      {count > 0 && (
+      {(count > 0 || label) && (
         <div className="new-articles-banner">
           <button type="button" className="new-articles-banner__load" onClick={onClick}>
-            <span aria-hidden="true">{placement === 'above' ? '↑' : '↓'}</span>
-            <span>{placement === 'end' ? t('refresh.newArticlesAtEnd', { count }) : t('refresh.newArticles', { count })}</span>
+            <span aria-hidden="true">{label || placement === 'above' ? '↑' : '↓'}</span>
+            <span>{label ?? (placement === 'end' ? t('refresh.newArticlesAtEnd', { count }) : t('refresh.newArticles', { count }))}</span>
           </button>
           <button
             type="button"

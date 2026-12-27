@@ -130,6 +130,8 @@
     "scanRateLimited": "Muitos pedidos — tente novamente num minuto",
     "endOfList": "Fim da lista",
     "endOfListMarkRead": "Marcar tudo como lido",
+    "savedListEnd": "Fim da lista guardada neste dispositivo",
+    "savedListUpdate": "Mostrar a lista atualizada",
     "clearSearch": "Limpar pesquisa",
     "searchHeading": "Pesquisa",
     "untitled": "Sem título",
@@ -177,7 +179,11 @@
     "loadFailedHint": "O servidor não respondeu ou recusou o pedido.",
     "serverRefused": "O FreshRSS recusa a ligação",
     "serverRefusedHint": "A palavra-passe da API pode ter mudado. Atualize-a em Preferências › Feeds › Servidores.",
-    "loadFailedAction": "Tentar novamente"
+    "loadFailedAction": "Tentar novamente",
+    "serverSlow": "O servidor está a demorar a responder",
+    "serverSlowHint": "Os artigos aparecerão assim que responder.",
+    "serverSlowKeptHint": "Os artigos aparecerão assim que responder. Entretanto, pode ler a lista guardada neste dispositivo.",
+    "serverSlowAction": "Mostrar a lista guardada"
   },
   "readingPane": {
     "noArticle": "Selecione um artigo para o ler",
@@ -991,6 +997,7 @@
     "undoPartial_other": "{{count}} de {{total}} artigos de volta a não lidos",
     "undoing": "A desfazer… {{done}}/{{total}}",
     "markAllOffline": "Offline: nada foi marcado como lido. Tente novamente quando estiver ligado.",
+    "markAllSavedList": "Esta é a lista guardada neste dispositivo: nada foi marcado como lido. Mostre primeiro a lista atualizada.",
     "markAllFailed": "«Tudo lido» não foi concluído. Tente novamente.",
     "labelRecreated": "A etiqueta «{{name}}» já não existia no FreshRSS. Uma ação pendente voltou a criá-la.",
     "labelsRecreated": "Estas etiquetas já não existiam no FreshRSS: {{names}}. As ações pendentes voltaram a criá-las.",

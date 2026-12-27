@@ -130,6 +130,8 @@
     "scanRateLimited": "Zu viele Anfragen – in einer Minute erneut versuchen",
     "endOfList": "Ende der Liste",
     "endOfListMarkRead": "Alle als gelesen markieren",
+    "savedListEnd": "Ende der auf diesem Gerät gespeicherten Liste",
+    "savedListUpdate": "Aktuelle Liste anzeigen",
     "clearSearch": "Suche löschen",
     "searchHeading": "Suche",
     "untitled": "Ohne Titel",
@@ -177,7 +179,11 @@
     "loadFailedHint": "Der Server hat nicht geantwortet oder die Anfrage abgelehnt.",
     "serverRefused": "FreshRSS verweigert die Verbindung",
     "serverRefusedHint": "Das API-Passwort hat sich vielleicht geändert. Aktualisieren Sie es unter Einstellungen › Feeds › Server.",
-    "loadFailedAction": "Erneut versuchen"
+    "loadFailedAction": "Erneut versuchen",
+    "serverSlow": "Der Server antwortet nur langsam",
+    "serverSlowHint": "Die Artikel erscheinen, sobald er antwortet.",
+    "serverSlowKeptHint": "Die Artikel erscheinen, sobald er antwortet. Bis dahin können Sie die auf diesem Gerät gespeicherte Liste lesen.",
+    "serverSlowAction": "Gespeicherte Liste anzeigen"
   },
   "readingPane": {
     "noArticle": "Wählen Sie einen Artikel zum Lesen aus",
@@ -991,6 +997,7 @@
     "undoPartial_other": "{{count}} von {{total}} Artikeln wieder ungelesen",
     "undoing": "Wird rückgängig gemacht… {{done}}/{{total}}",
     "markAllOffline": "Offline: Nichts wurde als gelesen markiert. Versuchen Sie es mit Verbindung erneut.",
+    "markAllSavedList": "Das ist die auf diesem Gerät gespeicherte Liste: Es wurde nichts als gelesen markiert. Zeigen Sie zuerst die aktuelle Liste an.",
     "markAllFailed": "„Alle gelesen“ ist nicht durchgegangen. Bitte erneut versuchen.",
     "labelRecreated": "Das Label „{{name}}“ gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",
     "labelsRecreated": "Diese Labels gab es in FreshRSS nicht mehr: {{names}}. Ausstehende Aktionen haben sie neu angelegt.",

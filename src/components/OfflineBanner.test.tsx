@@ -52,6 +52,20 @@ describe('OfflineBanner', () => {
     expect(container.querySelector('.offline-banner')).toBeNull();
   });
 
+  // Le serveur se tait et le lecteur a demandé la liste gardée : même avis que
+  // hors ligne, sans annoncer un retour de connexion qui n'a pas eu lieu.
+  it('dit la lecture hors connexion tant que la liste gardée attend le serveur', () => {
+    const { container } = render(<OfflineBanner />);
+    act(() => { useFeedStore.setState({ savedList: 'waiting' }); });
+    const b = container.querySelector('.offline-banner')!;
+    expect(b.getAttribute('data-state')).toBe('offline');
+    expect(b.textContent).toContain('connection.offline');
+    act(() => { useFeedStore.setState({ savedList: 'answered' }); });
+    expect(container.querySelector('.offline-banner')).toBeNull();
+    act(() => { useFeedStore.setState({ savedList: null }); });
+    expect(container.querySelector('.offline-banner')).toBeNull();
+  });
+
   // Discussion #19 : fixée en haut de l'écran, la bannière recouvrait
   // l'en-tête mobile (Android, pas de safe-area). Elle doit occuper sa
   // propre rangée dans la coquille, jamais flotter par-dessus.

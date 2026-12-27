@@ -591,6 +591,15 @@ function persistCurrentView(get: () => FeedState): void {
   // La mémoire aussi : elle passe avant le disque hors ligne (`offlineList`), et
   // seul l'état `read` la suivait. Un favori posé y était perdu.
   const cached = memGet(key);
+  // Liste gardée montrée pendant un silence du serveur : une page qu'il a rendue
+  // depuis est la bonne copie. Le geste s'y ajoute, les anciennes lignes jamais.
+  if (s.savedList && cached) {
+    const scope = offlineScope();
+    const rows = localWrites.overlay(scope, applyQueued(cached.articles, scope), 0);
+    memPatch(key, cached, rows);
+    listPut(key, rows, cached.continuation, undefined, cached.receptionOrder).catch(() => {});
+    return;
+  }
   // La suite va avec ses lignes : gardée d'avant une relecture, elle sautait, au
   // retour sur la vue, les articles entre les deux.
   if (cached) memPatch(key, { ...cached, continuation: s.continuation }, s.articles);
@@ -605,6 +614,58 @@ function persistCurrentView(get: () => FeedState): void {
 // qui n'existe plus. Ni le flux ni le filtre n'ont changé, `viewIdentity` ne le
 // voit pas.
 let listGeneration = 0;
+/**
+ * Sans réponse au bout de ce délai, l'attente le dit (`serverSlow`). Au-delà
+ * d'un chargement ordinaire, téléphone qui se réveille compris (1 à 3 s) : un
+ * serveur sain ne montre jamais ce message. En deçà des 10 s où l'on renonce.
+ */
+export const SLOW_ANSWER_MS = 5000;
+let slowTicket = 0;
+/** Numéro du dernier `loadArticles` parti. */
+let loadSeq = 0;
+/** Pour quelle vue la liste gardée est montrée ; les chargements jusqu'à `load` ne la remplacent plus. */
+let savedFor: { key: string; load: number } | null = null;
+
+/** Une attente commence : elle se dira longue si rien n'est venu d'ici là. */
+function watchSlowAnswer(): void {
+  const ticket = ++slowTicket;
+  const { selectedFeed, filter } = useFeedStore.getState();
+  const view = viewAddress(selectedFeed, filter);
+  const over = () => {
+    const s = useFeedStore.getState();
+    return ticket !== slowTicket || !s.loading || viewKey(s.selectedFeed, s.filter) !== viewListKey(view);
+  };
+  setTimeout(() => {
+    if (over()) return;
+    void offlineList(view).catch(() => null).then((kept) => {
+      if (!over()) useFeedStore.setState({ serverSlow: kept?.articles.length ? 'kept' : 'none' });
+    });
+  }, SLOW_ANSWER_MS);
+}
+
+/**
+ * Le serveur a rendu la vue pendant que la liste gardée est à l'écran. La page
+ * est rangée telle quelle, avec sa suite, jamais mêlée aux lignes affichées ;
+ * l'écran ne bouge pas et dit qu'elle attend. Identique à ce qui est affiché :
+ * il n'y a rien à dire, la liste est à jour.
+ */
+function answerBehindSavedList(key: string, list: ViewList): void {
+  memSet(key, list);
+  listPut(key, list.articles, list.continuation, undefined, list.receptionOrder).catch(() => {});
+  useFeedStore.setState((s) => {
+    const same = s.articles.length === list.articles.length && s.continuation === list.continuation
+      && s.articles.every((a, i) => {
+        const b = list.articles[i];
+        return a.id === b.id && a.read === b.read && a.starred === b.starred && sameLabels(a.labels, b.labels);
+      });
+    return {
+      savedList: same ? null : 'answered', serverRefused: false,
+      ...(same ? { listReceptionOrder: receptionFlag(s, list) } : {}),
+    };
+  });
+}
+const sameLabels = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((l) => b.includes(l));
+
 /** Articles ajoutés au plus par clic sur le bandeau, en fin de liste (`appendNewArticles`). */
 const APPEND_NEW_MAX = 200;
 /** Numéro de la dernière demande de page de suite (`loadMore`, R3T3-2). */
@@ -1043,6 +1104,20 @@ export interface FeedState {
   // mot de passe d'API a sans doute changé. La liste vide le dit, et une liste
   // hors ligne affichée à la place n'empêche pas de le dire.
   serverRefused: boolean;
+  /**
+   * La vue se charge et le serveur ne répond toujours pas (`SLOW_ANSWER_MS`).
+   * `kept` : une liste de cette vue est gardée sur l'appareil, l'attente la
+   * propose (`showSavedList`) ; `none` : rien à proposer. Ne se lit que sous
+   * `loading`.
+   */
+  serverSlow: 'kept' | 'none' | null;
+  /**
+   * La liste à l'écran est celle gardée sur l'appareil, demandée par le lecteur
+   * pendant que le serveur se taisait (`showSavedList`). `waiting` : toujours
+   * rien de lui ; `answered` : il a répondu, la liste à jour attend un geste
+   * (`loadNewArticles`). Rien ne la remplace ni ne la complète d'ici là.
+   */
+  savedList: 'waiting' | 'answered' | null;
   // True while the initial subscriptions load is in flight — drives the thin
   // top progress bar so the user sees the app is revalidating (esp. after a
   // service-worker update reload, when every in-memory cache is cold).
@@ -1128,6 +1203,8 @@ export interface FeedState {
   loadSpecialCounts: () => Promise<void>;
   /** Rend l'échec de la lecture, comme `loadSubscriptions`. */
   loadArticles: () => Promise<ReadFailure | void>;
+  /** Montre la liste gardée sur l'appareil pendant que le serveur se tait. */
+  showSavedList: () => Promise<void>;
   /**
    * La page suivante. `once` : jamais plus d'UNE page, même si elle ne
    * rapporte que des articles déjà là — le rattrapage d'un ✓ (`listTopUp.ts` :
@@ -1513,11 +1590,18 @@ class WriteContextMoved extends Error {
 /** Portée du geste encore active : son écriture peut partir. La déconnexion
  *  vide compte et serveur (`authStore.logout`), la portée la voit donc aussi. */
 const gestureContextHolds = (g: Gesture): boolean => offlineScope() === g.scope;
+/** Liste gardée à l'écran, serveur muet : l'envoi n'échouerait qu'au bout de
+ *  75 s, et l'app fermée avant perdrait le geste. Il va droit à la file, comme
+ *  hors ligne ; le premier relevé qui passe l'envoie (`unanswered`). */
+const heldBack = (g: Gesture): Promise<never> => {
+  g.offline = true;
+  return Promise.reject(Object.assign(new Error('server not answering'), { code: 'ERR_NETWORK' }));
+};
 const inOrder = <T>(g: Gesture, articleId: string, type: QueuedActionType, write: () => Promise<T>, labelId?: string): Promise<T> =>
   writeSerial(serialKey(g.scope, articleId, type, labelId), () =>
     // Revu au moment de partir, pas seulement au geste : l'attente derrière
     // une écriture en vol ou une borne peut durer.
-    gestureContextHolds(g)
+    gestureContextHolds(g) && useFeedStore.getState().savedList === 'waiting' ? heldBack(g) : gestureContextHolds(g)
       ? (g.offline = typeof navigator !== 'undefined' && navigator.onLine === false, write())
       : Promise.reject(new WriteContextMoved()));
 /**
@@ -1819,6 +1903,15 @@ function followRenamedView(set: (partial: Partial<FeedState>) => void, get: () =
   void get().loadArticles();
 }
 
+/**
+ * « Tout lu » et les plages s'adressent au serveur, qui a peut-être des articles
+ * que la liste gardée ne montre pas : le lecteur les perdrait sans les avoir
+ * vus. Refusé comme hors ligne, et dit.
+ */
+function refuseOnSavedList(get: () => FeedState): Promise<void> {
+  return pushI18nToast(get().savedList === 'waiting' ? 'toast.markAllOffline' : 'toast.markAllSavedList', { tone: 'error' });
+}
+
 /** Supprimée alors qu'affichée : retour à l'accueil, au même filtre (L-16). */
 function leaveDeletedView(get: () => FeedState, id: string): void {
   if (get().selectedFeed?.id !== id) return;
@@ -1920,13 +2013,15 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   feedErrors: {}, // { [feedId]: timestamp } — tracks feeds that errored on load
   listFailed: false,
   serverRefused: false,
+  serverSlow: null,
+  savedList: null,
 
   setFilter: (filter) => {
     closeSearch(set);
     const randomView = canRandomView(filter) && opensRandom(get().selectedFeed);
     const c = randomView ? undefined : memGet(viewKey(get().selectedFeed, filter));
     const listReceptionOrder = receptionFlag({ selectedFeed: get().selectedFeed, searchQuery: '', randomView }, c);
-    set({ filter, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, listReceptionOrder });
+    set({ filter, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, savedList: null, listReceptionOrder });
     get().loadArticles();
   },
 
@@ -1953,7 +2048,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // « Tous les flux ». Ouvrir un flux ne la change pas.
     const homeEntry: HomeEntry = feed ? get().homeEntry : filter === 'unread' ? 'unread' : 'all';
     const listReceptionOrder = receptionFlag({ selectedFeed: feed ?? null, searchQuery: '', randomView }, c);
-    set({ selectedFeed: feed ?? null, filter: f, homeEntry, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, listReceptionOrder });
+    set({ selectedFeed: feed ?? null, filter: f, homeEntry, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, savedList: null, listReceptionOrder });
     get().loadArticles();
   },
 
@@ -2667,7 +2762,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // `revalidating` covers the gap this leaves: the request below (2.) stays
     // in flight until it resolves, whether or not `cached` was set.
     // La liste repart du serveur : ce qui était signalé comme nouveau y sera.
-    set({ loading: !cached, revalidating: true, newInView: 0, listFailed: false, listReceptionOrder: receptionFlag(get(), cached) });
+    // La liste gardée montrée à la demande du lecteur reste à l'écran d'ici là ;
+    // ce chargement-ci, demandé depuis, a le droit de la remplacer.
+    const savedList = get().savedList && savedFor?.key === key ? 'waiting' : null;
+    const load = ++loadSeq;
+    if (savedList) savedFor = { key, load: 0 };
+    set({ loading: !cached && !savedList, revalidating: true, newInView: 0, listFailed: false, serverSlow: null, savedList, listReceptionOrder: savedList ? get().listReceptionOrder : receptionFlag(get(), cached) });
+    if (get().loading) watchSlowAnswer();
 
     // 1. Server cache (SWR) — only when memory had nothing, for an instant-ish
     //    first paint (first visit this session / cross-device). Non-blocking.
@@ -2697,6 +2798,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }
       if (!result) { set({ loading: false, revalidating: false }); return; }
       const articles = reconcile(result.items.map(normalizeArticle), filter, since);
+      if (get().savedList && savedFor && load <= savedFor.load) {
+        answerBehindSavedList(key, keptList(articles, result.continuation, result.receptionOrder));
+        return;
+      }
       memSet(key, keptList(articles, result.continuation, result.receptionOrder));
       listPut(key, articles, result.continuation, undefined, result.receptionOrder).catch(() => {}); // persist for offline
       warmExtracts(articles, viewIdentity(get())); // background: extract the whole page for offline
@@ -2718,7 +2823,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           }
         }
         return {
-          articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts, serverRefused: false,
+          articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts, serverRefused: false, savedList: null,
           listReceptionOrder: receptionFlag(state, result),
         };
       });
@@ -2727,9 +2832,16 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // FreshRSS a refusé (401 de lui, ni de FriRSS ni d'un portail) : le mot de
       // passe d'API a sans doute changé (campagne 1.11.2, m3).
       const refused = isFreshrssRefusal(err);
+      // La liste gardée est déjà à l'écran : elle y reste, telle quelle.
+      if (get().savedList) {
+        if (refused && !get().serverRefused) void pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
+        set({ serverRefused: refused, ...(savedFor && load > savedFor.load ? { revalidating: false } : {}) });
+        return;
+      }
       // Offline fallback: serve the persisted list so reading still works.
       const served = await offlineList(viewAddress(selectedFeed, filter));
-      if (!sameView()) return;
+      // Demandée entre-temps (`showSavedList`) : la même est déjà là.
+      if (!sameView() || get().savedList) return;
       if (served) {
         memSet(key, keptList(served.articles, served.continuation, served.receptionOrder));
         if (served.rebuilt) rebuiltViews.add(key);
@@ -2753,6 +2865,31 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }));
       return readFailure(err);
     }
+  },
+
+  showSavedList: async () => {
+    if (!get().loading || get().searchQuery) return;
+    // Un tirage n'a pas de liste gardée : comme quand il échoue sans réponse,
+    // la vue normale prend le relais. Le réglage reste.
+    if (get().randomView) showRandomView(false);
+    if (!get().loading) return; // la vue normale était en mémoire : déjà à l'écran
+    const { selectedFeed, filter } = get();
+    const key = viewKey(selectedFeed, filter);
+    const load = loadSeq;
+    const served = await offlineList(viewAddress(selectedFeed, filter)).catch(() => null);
+    // Entre-temps, la réponse est arrivée ou la vue a changé : plus rien à montrer.
+    const s = get();
+    if (load !== loadSeq || !s.loading || s.searchQuery || s.randomView) return;
+    if (viewKey(s.selectedFeed, s.filter) !== key) return;
+    if (!served?.articles.length) { set({ serverSlow: 'none' }); return; }
+    // Pas dans le cache mémoire : un retour sur la vue la peindrait comme une
+    // liste confirmée par le serveur.
+    if (served.rebuilt) rebuiltViews.add(key);
+    savedFor = { key, load };
+    set({
+      articles: served.articles, continuation: served.continuation, loading: false, revalidating: false,
+      serverSlow: null, savedList: 'waiting', listReceptionOrder: receptionFlag(s, served),
+    });
   },
 
   setRandomView: (on) => {
@@ -2841,9 +2978,15 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // `nothingBeyond` : FreshRSS vient de dire que rien ne suit la queue. Les
     // autres fins (plafond de pages en doublon) ne le savent pas : le bandeau
     // garde alors son compte, et son clic ira chercher ce qui suit.
+    // Une page qui prolonge la liste gardée (`savedList`) ne se range pas en
+    // mémoire, ni par-dessus la page que le serveur a rendue depuis.
+    const keep = (rows: Article[], next: string | null) => {
+      const saved = get().savedList;
+      if (!saved) memSet(key, keptList(rows, next, reception));
+      if (!saved || !memGet(key)) listPut(key, rows, next, undefined, reception).catch(() => {});
+    };
     const finish = (nothingBeyond = false) => set((state) => {
-      memSet(key, keptList(state.articles, null, reception));
-      listPut(key, state.articles, null, undefined, reception).catch(() => {});
+      keep(state.articles, null);
       return {
         continuation: null, loadingMore: false,
         newInView: arrivalsLeftAfterPage({ order, listEnded: nothingBeyond, now: state.newInView, countedBefore }),
@@ -2883,8 +3026,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // même suite en parallèle.
         const duplicate = page.length > 0 && articles.length === get().articles.length && next !== null;
         reception = order === 'published' && (reception || !!result.receptionOrder);
-        memSet(key, keptList(articles, next, reception));
-        listPut(key, articles, next, undefined, reception).catch(() => {}); // persist extended list
+        keep(articles, next); // persist extended list
         set((state) => ({
           articles, continuation: next, loadingMore: duplicate, ...(reception ? { listReceptionOrder: true } : {}),
           newInView: arrivalsLeftAfterPage({ order, listEnded: next === null, now: state.newInView, countedBefore }),
@@ -3209,7 +3351,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // pagination locale des résultats à celle, périmée, du flux brut.
     // `listFailed: false` : l'échec de la vue nue ne dit rien de la recherche,
     // et son « Réessayer » ne recharge pas la vue pendant qu'une recherche est ouverte.
-    set({ randomView: false, searchQuery: trimmed, newInView: 0, searchVisible: PAGE_SIZE, loading: false, continuation: null, listFailed: false, serverRefused: false, listReceptionOrder: false });
+    set({ randomView: false, searchQuery: trimmed, newInView: 0, searchVisible: PAGE_SIZE, loading: false, continuation: null, listFailed: false, serverRefused: false, savedList: null, listReceptionOrder: false });
 
     // Hors ligne : aucun balayage possible. On filtre ce qu'on détient — la
     // liste en mémoire et la liste rangée pour cette vue — et la barre d'état
@@ -3328,6 +3470,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       await pushI18nToast('toast.markAllOffline', { tone: 'error' });
       return;
     }
+    // Sans attente sinon : la vue visée se retient à l'instant du geste.
+    if (get().savedList) return refuseOnSavedList(get);
     const { selectedFeed, subscriptions } = get();
     // Home: the main stream, which FreshRSS bounds by feed visibility too —
     // a feed kept in its category is not marked read from "All feeds".
@@ -3555,6 +3699,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const { selectedFeed, filter, randomView } = get();
     // Dans un tirage, « au-dessus » et « en dessous » ne veulent plus rien dire.
     if (!canMarkAllRead(filter) || randomView) return Promise.resolve();
+    if (get().savedList) return refuseOnSavedList(get);
     const streamId = resolveSearchStreamId(selectedFeed, filter, get().subscriptions);
 
     // Le rollback compare des identifiants confirmés par le serveur à
@@ -4427,6 +4572,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         return;
       }
       if (resumingFor === scopeGeneration) return; // partie pendant l'attente
+      // Le serveur répond de nouveau : la liste gardée peut céder la place.
+      if (get().savedList === 'waiting') set({ savedList: 'answered' });
       const countMap: Record<string, number> = {};
       counts.forEach((c) => { countMap[c.id] = c.count; });
       serverCountIds = new Set(Object.keys(countMap));
@@ -4562,6 +4709,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         if (!result) return;
         if (viewKey(get().selectedFeed, get().filter) !== key || get().searchQuery || get().randomView) return;
         const newArticles = reconcile(result.items.map(normalizeArticle), filter, since);
+        if (get().savedList) {
+          answerBehindSavedList(key, keptList(newArticles, result.continuation, result.receptionOrder));
+          return;
+        }
         rebuiltViews.delete(key); // une vraie réponse : la liste affichée n'est plus construite
         // Une liste triée par publication n'est pas dans l'ordre des
         // identifiants : `mergeRefreshedPage` ne peut pas la recoudre. Tout en
@@ -4637,12 +4788,18 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   loadNewArticles: async () => {
     set({ newInView: 0 });
+    // La liste à jour attendait derrière la liste gardée : elle se montre tout de
+    // suite, puis se relit comme une vue rouverte.
+    const { savedList, selectedFeed, filter } = get();
+    const c = savedList && memGet(viewKey(selectedFeed, filter));
+    if (c) set({ articles: c.articles, continuation: c.continuation, savedList: null, listReceptionOrder: receptionFlag(get(), c) });
     await get().loadArticles();
   },
 
   appendNewArticles: async () => {
     const { articles, continuation, selectedFeed, filter, newInView } = get();
     if (get().searchQuery || get().randomView || continuation !== null || viewOrder(selectedFeed) !== 'oldest') return null;
+    if (get().savedList) { await get().loadNewArticles(); return null; }
     // Le dernier article affiché borne la lecture, par l'ordre de FreshRSS
     // (l'id d'entrée). Sans lui (liste vide, id illisible), la vue se relit.
     const usecs = articles.map((a) => entryIdUsec(a.id));
@@ -4702,7 +4859,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     listGeneration++;
     const c = memGet(viewKey(get().selectedFeed, get().filter));
     set({
-      articles: c?.articles || [], continuation: c?.continuation || null, loading: !c,
+      articles: c?.articles || [], continuation: c?.continuation || null, loading: !c, savedList: null,
       listReceptionOrder: receptionFlag(get(), c),
     });
     void get().loadArticles();
@@ -5111,6 +5268,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       listFailed: false,
       // Le refus venait du serveur quitté.
       serverRefused: false,
+      savedList: null,
       // A refresh in flight belongs to the server we are leaving; its loop
       // abandons itself. Clear its state here so the banner doesn't stay
       // pinned on the new server and the re-entrancy guard doesn't wedge the
@@ -5421,7 +5579,8 @@ async function drawRandomList(): Promise<ReadFailure | void> {
     if (gone && token === randomDrawToken && now.searchQuery) useFeedStore.setState({ revalidating: false });
     return gone;
   };
-  useFeedStore.setState({ articles: [], continuation: null, loading: true, revalidating: true, newInView: 0, listFailed: false, listReceptionOrder: false });
+  useFeedStore.setState({ articles: [], continuation: null, loading: true, revalidating: true, newInView: 0, listFailed: false, serverSlow: null, savedList: null, listReceptionOrder: false });
+  watchSlowAnswer();
   const { randomCount, randomWindowAmount, randomWindowUnit } = useUiStore.getState();
   try {
     // Les abonnements désignent le flux de l'accueil. Au démarrage et après un changement
@@ -5586,7 +5745,7 @@ function showRandomView(on: boolean): void {
   listGeneration++;
   const c = on ? undefined : memGet(viewKey(selectedFeed, filter));
   useFeedStore.setState({
-    randomView: on, articles: c?.articles || [], continuation: c?.continuation || null, loading: !c,
+    randomView: on, articles: c?.articles || [], continuation: c?.continuation || null, loading: !c, savedList: null,
     listReceptionOrder: receptionFlag({ selectedFeed, searchQuery: '', randomView: on }, c),
   });
   void loadArticles();
@@ -5678,6 +5837,7 @@ useAuthStore.subscribe((state, prev) => {
   warmListsToken++;
   dropSearchCorpus();
   closeSearch(useFeedStore.setState);
+  useFeedStore.setState({ serverSlow: null, savedList: null });
   // Le compte suivant sur ce navigateur ne voit rien de celui-ci (listes et
   // barre latérale gardées pour le hors ligne ; la file d'actions, rangée par
   // compte, reste pour son retour).

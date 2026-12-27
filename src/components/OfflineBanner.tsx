@@ -22,6 +22,10 @@ export default function OfflineBanner() {
   // API (« Changer le mot de passe API », dans la ligne du serveur), sans
   // affirmer que c'est la cause.
   const refused = useFeedStore((s) => s.replayRefusedByServer);
+  // Le lecteur a demandé la liste gardée pendant que le serveur se tait : il lit
+  // hors connexion, même si l'appareil a du réseau.
+  const reading = useFeedStore((s) => s.savedList === 'waiting');
+  const offline = !online || reading;
   const wasOffline = useRef(!online);
 
   useEffect(() => {
@@ -39,12 +43,12 @@ export default function OfflineBanner() {
     }
   }, [online]);
 
-  const text = online
-    ? (refused
-        ? t('connection.refusedByServer')
-        : failed
-          ? t('connection.syncFailed', { count: failed })
-          : showBackOnline ? t('connection.backOnline') : '')
+  const text = online && refused
+    ? t('connection.refusedByServer')
+    : online && failed
+      ? t('connection.syncFailed', { count: failed })
+      : !offline
+        ? (showBackOnline ? t('connection.backOnline') : '')
     : (pending
         ? `${t('connection.offline')} — ${t('connection.pending', { count: pending })}`
         : t('connection.offline'));
@@ -57,7 +61,7 @@ export default function OfflineBanner() {
       {text && (
         <div
           className="offline-banner"
-          data-state={online ? 'online' : 'offline'}
+          data-state={offline ? 'offline' : 'online'}
           aria-hidden="true"
         >
           <span className="offline-banner-dot" />

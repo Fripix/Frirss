@@ -2485,6 +2485,37 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     refus ») : c'est un échec ordinaire.
     Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`,
     `ArticleList.serverRefused.test.tsx`, `feedStore.refusalRepaired.test.ts`.
+  - **Le serveur met du temps à répondre** (1.12.0). Un serveur joignable mais
+    muet laissait 50 à 75 s de lignes grises, sans un mot. Au bout de
+    **5 secondes** sans réponse (`SLOW_ANSWER_MS` ; un chargement ordinaire en
+    prend 1 à 3, un serveur sain ne montre donc jamais ce message), l'attente le
+    dit (`feedStore.serverSlow`) et, si une liste de cette vue est gardée sur
+    l'appareil, propose **« Afficher la liste gardée »**. Rien ne s'affiche de
+    soi-même : une liste qui se peint puis se remplace fait ouvrir le mauvais
+    article. Rien n'est proposé quand rien n'est gardé.
+    - Au clic (`showSavedList`), la liste est celle que montre une panne
+      (`offlineList`), avec l'avis « hors ligne » en haut. Lire, mettre en favori
+      et ranger vont droit à la file d'attente, comme hors ligne : fermer l'app
+      avant la réponse ne perd rien. Ils partent au premier relevé des compteurs
+      qui réussit, une minute au plus après le retour du serveur.
+    - La demande reste en route. Sa réponse ne remplace, n'ajoute ni ne déplace
+      aucune ligne ; elle se range seule, sans les anciennes lignes. Le bandeau
+      des nouveaux articles dit alors **« Afficher la liste à jour »**, même si
+      sa pastille est désactivée, et un clic la montre. Bandeau fermé, le même
+      bouton reste en bas de la liste. Réponse identique : l'avis s'efface, c'est
+      tout. « Rafraîchir » charge aussi la liste à jour.
+    - Tant que la liste gardée est à l'écran, **« Tout marquer lu » et les
+      plages « au-dessus / en dessous » sont refusés**, avec un message : le
+      serveur a peut-être des articles que cette liste ne montre pas. Le bas
+      dit « Fin de la liste gardée sur cet appareil ».
+    - Changer de vue, de filtre ou de serveur, chercher ou se déconnecter
+      l'oublie : au retour, la vue se charge normalement.
+    - Un tirage aléatoire qui tarde propose la liste gardée de la vue normale ;
+      le réglage reste.
+    - ⚠️ Limite : la liste apparaît là où était le bouton. Un second appui trop
+      rapide au même endroit ouvre un article.
+    Tests : `feedStore.slowServer.test.ts` (dont des suites au hasard),
+    `ArticleList.slowServer.test.tsx`, `OfflineBanner.test.tsx`.
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
     (2026-09-02).** Trois manières dont il pouvait cliquer pour rien, sans un
     mot :
@@ -11156,9 +11187,10 @@ répondu (voir *Extraction du contenu complet*).
     (`src/api/auth.ts`) : listes, compteurs, écritures lu / favori / étiquette,
     préférences, favicons, images, préparation hors-ligne. Au-dessus des 65 s
     au pire de l'échéance du proxy.
-    **Limite connue** : si FreshRSS accepte la requête sans répondre, l'écran
-    reste vide et la liste gardée sur l'appareil n'apparaît qu'après l'échéance,
-    au bout de 50 à 75 s.
+    Si FreshRSS accepte la requête sans répondre, la liste gardée sur
+    l'appareil n'apparaît d'elle-même qu'après l'échéance, au bout de 50 à
+    75 s ; l'écran la propose avant (voir « Le serveur met du temps à
+    répondre »).
   - `TIMEOUT_AI_MS` = **150 s** : résumé, traduction, test d'un fournisseur et
     liste de ses modèles. Au-dessus des 120 s de nginx (le serveur se borne
     déjà à 50 s et 110 s).

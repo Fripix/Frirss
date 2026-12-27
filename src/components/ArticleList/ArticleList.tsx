@@ -194,6 +194,8 @@ export default function ArticleList() {
   const newInView = useFeedStore((s) => s.newInView);
   const listFailed = useFeedStore((s) => s.listFailed);
   const serverRefused = useFeedStore((s) => s.serverRefused);
+  const serverSlow = useFeedStore((s) => s.serverSlow);
+  const savedList = useFeedStore((s) => s.savedList);
   const loadNewArticles = useFeedStore((s) => s.loadNewArticles);
   const dismissNewArticles = useFeedStore((s) => s.dismissNewArticles);
   const appendNewArticles = useFeedStore((s) => s.appendNewArticles);
@@ -202,7 +204,13 @@ export default function ArticleList() {
   // `search()` a déjà remis `newInView` à zéro, mais rien ne la remet tant
   // qu'on reste DANS la recherche.
   const newArticlesBannerCount = searchQuery ? 0 : newInView;
-  const newArticlesBannerShown = showNewArticlesPill && newArticlesBannerCount > 0;
+  // La liste à jour attend derrière la liste gardée (`savedList`) : le même
+  // bandeau le dit, même quand la pastille est désactivée. Sans lui, des non-lus
+  // manqueraient sans un mot. Fermé, le pied de la liste garde le bouton.
+  const [savedNoticeClosed, setSavedNoticeClosed] = useState(false);
+  useEffect(() => { if (savedList !== 'answered') setSavedNoticeClosed(false); }, [savedList]);
+  const savedNotice = savedList === 'answered' && !savedNoticeClosed;
+  const newArticlesBannerShown = savedNotice || (showNewArticlesPill && newArticlesBannerCount > 0);
   const markReadOnScroll = useUiStore((s) => s.markReadOnScroll);
   const showSourceInAll = useUiStore((s) => s.showSourceInAll);
   const toggleShowSourceInFeed = useUiStore((s) => s.toggleShowSourceInFeed);
@@ -925,7 +933,7 @@ export default function ArticleList() {
         });
         const reload = drawing
           ? thenInSession(redraw)
-          : !searching && viewSortsByPublication()
+          : !searching && (viewSortsByPublication() || useFeedStore.getState().savedList)
             ? thenInSession(loadNewArticles)
             : silentRefresh();
         Promise.resolve(reload).finally(() => {
@@ -1278,7 +1286,8 @@ export default function ArticleList() {
     // Hors ligne, pas de question pour une action qui ne peut pas avoir lieu :
     // le store refuse et le dit (L-23 — la boîte s'ouvrait, et sa validation
     // ne faisait rien, sans un mot).
-    if (!online) {
+    // Pareil sur une liste gardée (`savedList`).
+    if (!online || savedList) {
       void markAllAsRead();
       return;
     }
@@ -1460,6 +1469,17 @@ export default function ArticleList() {
   // `canLoadMore` : cliquer dans cette fenêtre perdrait la course contre
   // `loadArticles` et jetterait le travail du clic).
   const loadMoreBusy = !canLoadMore({ hasContinuation, loadingMore, revalidating });
+  /** Charge la liste à jour et la remonte : bandeau des nouveautés, liste gardée. */
+  function loadNewFromTop() {
+    void loadNewArticles();
+    // La liste relue finira de remonter à son arrivée (plus haut).
+    toTopOnArrivalRef.current = { key: scrollKeyRef.current, list: useFeedStore.getState().articles };
+    // Le bouton disparaît avec le clic : sans ce focus, le clavier
+    // retombe sur `<body>` (M1, revue finale). `preventScroll` — le
+    // `scrollTo` juste après fait déjà remonter la liste.
+    listRef.current?.focus({ preventScroll: true });
+    listRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
   const newPlacement = newArticlesPlacement({ order, randomView, empty: articles.length === 0, hasContinuation });
   const endOfListMarkAll = showEndOfListMarkAll({
     hasContinuation: hasContinuation || hiddenRows > 0,
@@ -1486,7 +1506,7 @@ export default function ArticleList() {
           onMarkRange={(direction) => {
             // Le menu se ferme derrière ce clic : l'article est capturé ici,
             // il ne sera plus atteignable par `menuArticle` ensuite.
-            if (markAllReadAction(confirmMarkAllRead) === 'ask') {
+            if (markAllReadAction(confirmMarkAllRead) === 'ask' && !savedList) {
               setAsk({ kind: direction, article: menuArticle });
               return;
             }
@@ -1883,27 +1903,27 @@ export default function ArticleList() {
         style={{ ...newArticlesOffsetStyle(newArticlesBannerShown), ...listThumbStyle(listThumbWidth) } as CSSProperties}
       >
         <NewArticlesBanner
-          enabled={showNewArticlesPill}
-          count={newArticlesBannerCount}
+          enabled={showNewArticlesPill || !!savedList}
+          label={savedNotice ? t('articleList.savedListUpdate') : undefined}
+          count={showNewArticlesPill ? newArticlesBannerCount : 0}
           placement={newPlacement}
           onClick={() => {
-            if (newPlacement !== 'above') {
+            if (newPlacement !== 'above' && !savedNotice) {
               if (newPlacement === 'below') void showArrivalsBelow();
               else dismissNewArticles();
               listRef.current?.focus({ preventScroll: true });
               return;
             }
-            void loadNewArticles();
-            // La liste relue finira de remonter à son arrivée (plus haut).
-            toTopOnArrivalRef.current = { key: scrollKeyRef.current, list: useFeedStore.getState().articles };
-            // Le bouton disparaît avec le clic : sans ce focus, le clavier
-            // retombe sur `<body>` (M1, revue finale). `preventScroll` — le
-            // `scrollTo` juste après fait déjà remonter la liste.
-            listRef.current?.focus({ preventScroll: true });
-            listRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            loadNewFromTop();
           }}
-          onDismiss={dismissNewArticles}
+          onDismiss={savedNotice ? () => {
+            setSavedNoticeClosed(true);
+            listRef.current?.focus({ preventScroll: true });
+          } : dismissNewArticles}
         />
+        {/* Montée en permanence : une région qui naît avec son texte n'est
+            souvent pas annoncée. */}
+        <div className="sr-only" role="status">{bodyState === 'skeleton' && loading && serverSlow ? t('emptyState.serverSlow') : ''}</div>
         {/* Pull-to-refresh spinner */}
         {(pull > 0 || refreshing) && (
           <div className="absolute left-0 right-0 top-0 z-20 flex justify-center pointer-events-none">
@@ -1940,7 +1960,25 @@ export default function ArticleList() {
         )}
         {bodyState === 'skeleton' ? (
           // La grille n'a pas de densité : ses lignes d'attente gardent la vignette.
-          <ListSkeleton viewMode={gridLayout ? 'preview' : viewMode} />
+          <>
+            {loading && serverSlow && (
+              <EmptyState
+                filter={filter}
+                searchQuery={searchQuery}
+                scoped={!!selectedFeed}
+                failed={false}
+                slow={serverSlow}
+                onRetry={() => {
+                  listRef.current?.focus({ preventScroll: true });
+                  void useFeedStore.getState().showSavedList();
+                }}
+                awaitingPage={false}
+                loadMoreBusy={false}
+                onLoadMore={() => {}}
+              />
+            )}
+            <ListSkeleton viewMode={gridLayout ? 'preview' : viewMode} />
+          </>
         ) : bodyState === 'empty' || bodyState === 'empty-more' || bodyState === 'failed' ? (
           <EmptyState
             filter={filter}
@@ -2028,7 +2066,30 @@ export default function ArticleList() {
             </button>
           </div>
         )}
-        {bodyState === 'rows' && endOfListMarkAll && !randomView && (
+        {bodyState === 'rows' && savedList && !hasContinuation && hiddenRows === 0 && !loadingMore && (
+          /* Le bas d'une liste gardée n'est pas la fin de la vue : ni « fin de
+             la liste », ni « Tout marquer lu » sur ce qui n'a pas été montré. */
+          <div
+            className="px-6 py-8 text-center flex flex-col items-center gap-3"
+            style={{ borderTop: '1px solid var(--panel-border)' }}
+          >
+            <p className="text-xs" style={{ color: 'var(--list-summary)' }}>{t('articleList.savedListEnd')}</p>
+            {savedList === 'answered' && (
+              <button
+                onClick={loadNewFromTop}
+                className="px-3.5 py-2 rounded-full text-xs font-semibold transition-colors"
+                style={{
+                  color: 'var(--accent)',
+                  background: 'var(--accent-glow)',
+                  border: '1.5px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+                }}
+              >
+                {t('articleList.savedListUpdate')}
+              </button>
+            )}
+          </div>
+        )}
+        {bodyState === 'rows' && endOfListMarkAll && !savedList && !randomView && (
           /* « Marquer lu au défilement » ne marque qu'à la sortie par le haut :
              les derniers articles ne sortent jamais. Ce pied leur donne une
              issue, la même action que la barre d'outils (boîte de confirmation
@@ -2300,6 +2361,8 @@ interface EmptyStateProps {
   failed: boolean;
   /** FreshRSS a refusé le mot de passe d'API (401 de lui) : le dire. */
   refused?: boolean;
+  /** Le serveur tarde (`feedStore.serverSlow`) : le dire, au-dessus des lignes d'attente. */
+  slow?: 'kept' | 'none';
   onRetry: () => void;
   /** Tirage vide : voir `drawRandomList`. */
   random?: boolean;
@@ -2312,13 +2375,21 @@ interface EmptyStateProps {
   onLoadMore: () => void;
 }
 
-function EmptyState({ filter, searchQuery, scoped, failed, refused, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
+function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
   const { t } = useTranslation();
   let icon: ReactNode;
   let title: string;
   let subtitle: string;
 
-  if (failed) {
+  if (slow) {
+    icon = (
+      <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    );
+    title = t('emptyState.serverSlow');
+    subtitle = t(slow === 'kept' ? 'emptyState.serverSlowKeptHint' : 'emptyState.serverSlowHint');
+  } else if (failed) {
     // Le chargement a échoué et rien ne le remplace : ne surtout pas dire
     // « Tout est lu ! » (c'était le cas), mais l'échec, et l'action qui le lève.
     icon = (
@@ -2390,7 +2461,7 @@ function EmptyState({ filter, searchQuery, scoped, failed, refused, onRetry, awa
     subtitle = t('emptyState.noArticlesHint');
   }
 
-  const isSuccess = filter === 'unread' && !searchQuery && !awaitingPage && !failed && !random;
+  const isSuccess = filter === 'unread' && !searchQuery && !awaitingPage && !failed && !random && !slow;
 
   // Six états vides partagent un gabarit alors qu'ils ne disent pas la même
   // chose. « Tout est lu » est une réussite — le moment où l'application a fini
@@ -2398,7 +2469,9 @@ function EmptyState({ filter, searchQuery, scoped, failed, refused, onRetry, awa
   // sortie. Un écran vide est une invitation à agir, pas un constat : celui-là
   // ne doit JAMAIS être une impasse (c'est ce qu'était le squelette sans fin).
   let action: { label: string; run: () => void; busy?: boolean } | null = null;
-  if (failed) {
+  if (slow) {
+    if (slow === 'kept') action = { label: t('emptyState.serverSlowAction'), run: onRetry };
+  } else if (failed) {
     action = { label: t('emptyState.loadFailedAction'), run: onRetry };
   } else if (awaitingPage) {
     action = {
