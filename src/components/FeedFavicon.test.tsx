@@ -264,6 +264,8 @@ describe('FeedFavicon — le réseau revient', () => {
     fetchFeedIcon.mockRejectedValue(failure());
     const { container } = render(<>{Array.from({ length: 200 }, (_, i) => <FeedFavicon key={i} iconUrl={`${URL_}${i}`} title="A" />)}</>);
     await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(200));
+    // Affichées, mais pas encore toutes à l'écoute du réseau sur une machine lente.
+    await act(async () => {});
     fetchFeedIcon.mockReset().mockImplementation(noAnswerYet);
     await online();
     expect(fetchFeedIcon).toHaveBeenCalledTimes(4);
