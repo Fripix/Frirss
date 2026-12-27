@@ -1310,8 +1310,23 @@ html {
 /* ── Desktop/mobile layout toggle — only on touch tablets ─────────── */
 /* Hidden on phones (one sensible layout) and on pointer-fine desktops. */
 .layout-toggle { display: none; }
+.sidebar-tools__group { display: contents; }
 @media (pointer: coarse) and (min-width: 768px) {
   .layout-toggle { display: flex; }
+  /* Barre latérale de 220 px : la rangée en demande 262 avec ces deux boutons,
+     et le « + » finissait sous la liste, hors d'atteinte. Les autres icônes
+     passent à la ligne entre elles ; le « + » garde sa place en haut à droite. */
+  .sidebar-tools { flex-wrap: wrap; align-items: flex-start; }
+  .sidebar-tools__group {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .sidebar-tools__spacer { display: none; }
+  .sidebar-tools__mode { flex-basis: 100%; }
 }
 
 /* Nom d'une icône au survol (`HoverTip.tsx`) : encre et fond du thème,

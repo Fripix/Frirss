@@ -479,7 +479,10 @@ export default function Sidebar() {
 
       {/* Toolbar — favicon toggle + organize (desktop-oriented controls
           hidden on mobile to declutter; only Add feed remains) */}
-      <div className="px-3 py-2 flex items-center gap-1 flex-shrink-0" style={{ borderBottom: '1px solid var(--sidebar-divider)' }}>
+      <div className="sidebar-tools px-3 py-2 flex items-center gap-1 flex-shrink-0" style={{ borderBottom: '1px solid var(--sidebar-divider)' }}>
+        {/* Sans boîte à la souris. Au doigt, les deux boutons de disposition
+            s'ajoutent : le groupe passe à la ligne et le « + » reste visible. */}
+        <div className="sidebar-tools__group">
         {/* Layout toggle (desktop / mobile) — only shown on touch tablets via CSS */}
         <div className="layout-toggle items-center gap-0.5 mr-1">
           <button
@@ -578,7 +581,8 @@ export default function Sidebar() {
           </>
         )}
 
-        <div className="flex-1" />
+        </div>
+        <div className="flex-1 sidebar-tools__spacer" />
         {/* Au téléphone, le libellé vit DANS le bouton, contre son « + » : seul
             à gauche, il suivait l'icône œil et semblait la nommer. Toute la
             ligne « Ajouter un flux + » se touche. */}
@@ -599,7 +603,7 @@ export default function Sidebar() {
           </svg>
         </button>
         {organizeMode && (
-          <span className="text-[9px] ml-1 uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+          <span className="sidebar-tools__mode text-[9px] ml-1 uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
             {t('sidebar.organizing')}
           </span>
         )}
