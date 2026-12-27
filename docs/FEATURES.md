@@ -2635,6 +2635,22 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       marquait lu. Le reste de la liste et le clavier répondent tout de suite.
     Tests : `feedStore.slowServer.test.ts` (dont des suites au hasard),
     `ArticleList.slowServer.test.tsx`, `OfflineBanner.test.tsx`.
+  - **Sous « Non lus », la suite ne saute pas d'article** (1.12.0,
+    `src/lib/unreadPageStart.ts`, `fetchNextPage` du store). La suite de
+    FreshRSS est l'identifiant du dernier article envoyé, et jusqu'à la 1.31.0
+    il jette toujours le premier article de la page qui suit, sans vérifier que
+    c'est lui. Lu entre-temps, ce dernier article n'est plus dans le flux : un
+    non-lu jamais montré partait à sa place. La page est alors demandée depuis
+    le dernier article affiché encore non lu, ou depuis le début si tout est
+    lu ; les articles d'avant la suite (arrivés depuis) sont écartés et
+    attendent « Rafraîchir ». Toujours une seule requête, sauf si la page
+    n'apporte rien après la suite (plus d'une page d'arrivées) : elle est
+    redemandée comme avant. Même résultat avec FreshRSS 1.31.1, dans les deux
+    ordres. ⚠️ **Limites** : dernier article lu sur un autre appareil, ou lu
+    ici pendant que la page est en vol, avec une 1.31.0 ou plus ancienne : le
+    non-lu sauté revient au rechargement. Le tri par date de publication et la
+    vue des étiquettes ne sont pas concernés par ce calcul.
+    Tests : `feedStore.unreadNextPage.test.ts` (les deux règles de FreshRSS).
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
     (2026-09-02).** Trois manières dont il pouvait cliquer pour rien, sans un
     mot :

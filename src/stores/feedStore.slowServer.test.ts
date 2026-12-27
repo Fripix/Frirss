@@ -31,6 +31,9 @@ const held = () => net.held as Held[];
 const USEC = 1_700_000_000_000_000;
 const idOf = (n: number) => `tag:google.com,2005:reader/item/${(BigInt(USEC) + BigInt(n) * 1_000_000n).toString(16).padStart(16, '0')}`;
 const numOf = (id: string) => Number((BigInt(`0x${id.slice(id.lastIndexOf('/') + 1)}`) - BigInt(USEC)) / 1_000_000n);
+/** La suite de FreshRSS : l'identifiant du dernier article envoyé, en décimal. */
+const nextOf = (n: number) => String(BigInt(USEC) + BigInt(n) * 1_000_000n);
+const fromNext = (next: string) => numOf(`/${BigInt(next).toString(16)}`);
 const itemOf = (r: Row): GReaderItem => ({
   id: idOf(r.n), title: `Article ${r.n}`, published: 1_700_000_000 + r.n, origin: { streamId: 'feed/1', title: 'Flux' },
   categories: [...(r.read ? ['user/-/state/com.google/read'] : []), ...(r.starred ? ['user/-/state/com.google/starred'] : [])],
@@ -57,9 +60,9 @@ vi.mock('../api/feeds', () => {
       return hold(c === null ? 'liste' : 'suite', () => {
         const older = o.order === 'oldest';
         const all = net.rows.filter((r) => stream !== 'feed/2' && (!exclude || !r.read)).sort((a, b) => (older ? a.n - b.n : b.n - a.n))
-          .filter((r) => c === null || (older ? r.n > Number(c) : r.n < Number(c)));
+          .filter((r) => c === null || (older ? r.n > fromNext(c) : r.n < fromNext(c)));
         const page = all.slice(0, net.page);
-        return { items: page.map(itemOf), continuation: all.length > page.length ? String(page[page.length - 1].n) : null };
+        return { items: page.map(itemOf), continuation: all.length > page.length ? nextOf(page[page.length - 1].n) : null };
       });
     }),
     getStarredItems: vi.fn(() => hold('liste', () => ({ items: [], continuation: null }))),
@@ -517,9 +520,9 @@ describe('serveur muet — suites au hasard', () => {
       const touched = new Set<number>(); const log: string[] = [];
       const hole = (ids: number[], next: string | null) => {
         if (!ids.length && next === null) return [];
-        const max = Math.max(...ids); const min = next === null ? 0 : Number(next);
+        const max = Math.max(...ids); const min = next === null ? 0 : fromNext(next);
         return net.rows.filter((a) => !a.read && !touched.has(a.n) && !ids.includes(a.n)
-          && (order === 'newest' ? a.n <= max && a.n >= min : a.n <= (next === null ? max : Number(next)))).map((a) => a.n);
+          && (order === 'newest' ? a.n <= max && a.n >= min : a.n <= (next === null ? max : fromNext(next)))).map((a) => a.n);
       };
       const check = () => {
         const where = `suite ${seed} (${order}, ${filter}, page ${net.page}) : ${log.join(' ')}`;
