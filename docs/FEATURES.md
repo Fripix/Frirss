@@ -804,6 +804,15 @@ globale, mais surchargeable **par flux**.
 
 - **Où** : `src/lib/effectiveLayout.ts` — toujours résoudre par `effectiveLayout()`
   (surcharge du flux ?? global), jamais en lisant `panelLayout` directement
+- **Trois colonnes forcées sur un téléphone** (1.12.0) : la barre latérale et la
+  liste ne laissaient que 188 px à l'article, barre d'actions à faire défiler et
+  date coupée. Sous 320 px pour l'article, deux colonnes s'affichent à la place
+  (`useArticleCramped`, `src/hooks/`) : l'article remplace la liste, Retour y
+  ramène. Le réglage reste sur trois colonnes, et elles reviennent dès que la
+  place y est (barre latérale masquée, par exemple). Un téléphone se reconnaît
+  au tactile et au petit côté de l'**écran** (moins de 600 px) : iPad, écran
+  partagé et petites fenêtres d'ordinateur ne changent pas. Test :
+  `App.phoneColumns.test.tsx`
 - **Spec** : `docs/superpowers/specs/2026-08-18-grid-view-design.md`
 
 ### Taille des cartes de la grille
@@ -1651,8 +1660,6 @@ d'adopter la disposition mobile.
   droit), les deux valent zéro et rien ne change.
   ⚠️ **Toute nouvelle surface collée à un bord** doit prendre `edge-px-*` au
   lieu de `px-*`, sinon elle repasse sous l'îlot.
-  Limite : la disposition bureau à trois colonnes, forcée sur un téléphone
-  couché, laisse moins de 200 px au volet ; sa barre se fait défiler.
 
 ### Raccourcis clavier
 Navigation et actions au clavier, chaque raccourci réassignable. Gestes intégrés

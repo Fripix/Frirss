@@ -179,7 +179,8 @@ export function DateSeparator({ label, count }: { label: string | null; count: n
   );
 }
 
-export default function ArticleList() {
+/** `cramped` : trois colonnes choisies, deux affichées faute de place (`useArticleCramped`). */
+export default function ArticleList({ cramped = false }: { cramped?: boolean }) {
   const { t } = useTranslation();
   const online = useOnlineStatus();
   const {
@@ -270,7 +271,7 @@ export default function ArticleList() {
   const isMobile = breakpoint === 'mobile';
   // A feed can override the global layout (set from its sidebar context menu).
   const activeServerId = useAuthStore((s) => s.activeServerId);
-  const layout = effectiveLayout(panelLayout, feedSettings, selectedFeed?.id, activeServerId);
+  const layout = cramped ? '2' : effectiveLayout(panelLayout, feedSettings, selectedFeed?.id, activeServerId);
   // « Au-dessus / en dessous » sont des positions ; le marquage de plage
   // raisonne en entrées plus récentes / plus anciennes. L'ordre de la vue
   // fait la traduction — sans elle, la liste inversée marquerait l'autre moitié.

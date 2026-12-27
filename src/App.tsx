@@ -6,6 +6,7 @@ import { useThemeStore } from './stores/themeStore';
 import { useUiStore, isUnreadOnly } from './stores/uiStore';
 import { useKeyboardNav } from './hooks/useKeyboardNav';
 import { useBreakpoint, useSqueezedTo } from './hooks/useBreakpoint';
+import { useArticleCramped } from './hooks/useArticleCramped';
 import { useAndroidBack } from './hooks/useAndroidBack';
 import { fixedBackLayers } from './lib/historyLayers';
 import { useAndroidViewportHeight } from './hooks/useAndroidViewportHeight';
@@ -146,6 +147,10 @@ export default function App() {
     const saved = parseInt(localStorage.getItem('frirss_listWidth') ?? '', 10);
     return saved && saved >= MIN_LIST ? saved : 320;
   });
+
+  const showSidebar = sidebarVisible && !readingFocus && squeezedTo !== 'mobile';
+  // La liste au plus étroit : élargie à la main, elle reste au choix du lecteur.
+  const articleCramped = useArticleCramped((showSidebar ? sidebarWidth : 0) + MIN_LIST);
 
   const syncCounts = useFeedStore((s) => s.syncCounts);
   const silentRefresh = useFeedStore((s) => s.silentRefresh);
@@ -570,7 +575,11 @@ export default function App() {
   // DESKTOP — 3-column (or 2-column) classic layout, unchanged
   // ═══════════════════════════════════════════════════════════════════
   // A feed can override the global layout (set from its sidebar context menu).
-  const layout = effectiveLayout(panelLayout, feedSettings, selectedFeedId, activeServerId);
+  const chosen = effectiveLayout(panelLayout, feedSettings, selectedFeedId, activeServerId);
+  // Trois colonnes forcées sur un téléphone laissaient 188 px à l'article :
+  // deux colonnes tant que la place manque, le réglage gardé.
+  const cramped = chosen === '3' && articleCramped;
+  const layout = cramped ? '2' : chosen;
   const gridMode = layout === 'grid';
   // Grid layout uses the 2-panel path: the card grid spans full width, and the
   // reading pane replaces it on selection (the card opens a full-screen reader
@@ -579,7 +588,6 @@ export default function App() {
   // Reading Focus: reading pane fills the width, sidebar + list hidden.
   const showReadingPane = readingFocus || !is2Panel || selectedArticle;
   const showArticleList = !readingFocus && !squeezedTo && (!is2Panel || !selectedArticle);
-  const showSidebar = sidebarVisible && !readingFocus && squeezedTo !== 'mobile';
 
   return (
     <>
@@ -614,7 +622,7 @@ export default function App() {
                     flex: is2Panel ? '1' : undefined,
                   }}
                 >
-                  <ArticleList />
+                  <ArticleList cramped={cramped} />
                 </section>
                 {!is2Panel && <ResizeHandle onResize={resizeList} />}
               </>
