@@ -9901,8 +9901,11 @@ mises en file et rejouées au retour.
   minute, comme derrière un serveur muet. Pareil s'il remplace les pages
   d'erreur de FriRSS et retire la marque : les 5xx de FreshRSS passent alors
   pour les siens, et une action que FreshRSS refuse ainsi à chaque fois reste
-  en attente, comptée dans le bandeau. Test :
-  `feedStore.replayUnanswered.test.ts`.
+  en attente. Pareil si l'adresse de FreshRSS enregistrée n'est plus la bonne
+  (404) : tout est gardé et repart une fois l'adresse réparée. ⚠️ Le bandeau ne
+  compte les actions en attente que hors ligne : appareil connecté, rien ne les
+  annonce, et seules les vues pas gardées disent « Impossible de charger les
+  articles ». Test : `feedStore.replayUnanswered.test.ts`.
 - **Un relevé qui aboutit reprend ce qui est resté sans réponse** (1.12.0,
   `resumeReplay`, appelé par `syncCounts`) : le relevé de chaque minute, le
   retour sur l'onglet, tirer la liste. Le réseau est souvent annoncé revenu un
