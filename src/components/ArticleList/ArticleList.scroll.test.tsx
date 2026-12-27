@@ -1120,6 +1120,19 @@ describe('changer la densité garde l’article en haut', () => {
     expect(topRow()).toBe(top);
   });
 
+  // Sans l'aide du navigateur (WebKit) : la relecture attendue tenait l'ancienne place.
+  it.each([[40 * 120 + 20, 'a40', 45 * 40 + 20], [0, 'n0', 0]])('pendant une relecture (vue rouverte à %i px), cinq nouveautés arrivent : %s en haut', (top, first, after) => {
+    open('preview', top);
+    const feed = useFeedStore.getState().selectedFeed;
+    act(() => useFeedStore.setState({ selectedFeed: { id: 'feed/ailleurs', title: 'G' } as never, articles: rows(100, 'b') }));
+    act(() => useFeedStore.setState({ selectedFeed: feed, articles: rows(100), revalidating: true }));
+    density('compact');
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ articles: [...rows(5, 'n'), ...rows(100)], revalidating: false }));
+    expect(topRow()).toBe(first);
+    expect(scroller().scrollTop).toBe(after);
+  });
+
   it('un autre réglage d’affichage ne fait rien bouger', () => {
     open('preview', 1000);
     act(() => useUiStore.setState({ showSourceInAll: !useUiStore.getState().showSourceInAll } as never));

@@ -923,6 +923,13 @@ export default function ArticleList() {
       // passerait tout entière au-dessus : elle se montre.
       offset: anchor.offset + box.height > 0 ? anchor.offset : 0,
     });
+    // La relecture attendue rendra cette place, plus celle d'avant. En haut, rien n'est retenu.
+    const pending = pendingAnchorRef.current;
+    if (pending?.key !== scrollKeyRef.current) return;
+    const offset = row.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    pendingAnchorRef.current = el.scrollTop > 0
+      ? { key: pending.key, list: pending.list, anchor: { id: anchor.id, offset }, top: el.scrollTop, pixels: el.scrollTop }
+      : null;
   }, [layout, viewMode]);
 
   // Pull-to-refresh — custom gesture (mobile/tablet). Native touchmove with
