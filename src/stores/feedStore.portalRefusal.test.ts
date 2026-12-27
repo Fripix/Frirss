@@ -127,6 +127,14 @@ describe('un portail devant FriRSS refuse : ce n’est pas le mot de passe d’A
     expect(await useFeedStore.getState().openArticleById('123')).toBe('notFound');
   });
 
+  it('lien d’article, trop de demandes (429) ou proxy inverse sans route (404 sans marque) : « impossible de l’ouvrir » aussi', async () => {
+    known();
+    vi.mocked(api.getItemsByIds).mockRejectedValue(Object.assign(new Error('429'), { response: { status: 429, headers: { 'x-frirss-upstream': '0' } } }));
+    expect(await useFeedStore.getState().openArticleById('123')).toBe('failed');
+    vi.mocked(api.getItemsByIds).mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404, headers: {} } }));
+    expect(await useFeedStore.getState().openArticleById('123')).toBe('failed');
+  });
+
   it('lien d’article, serveur plus ancien : comme avant', async () => {
     vi.mocked(api.getItemsByIds).mockRejectedValue(portal());
     expect(await useFeedStore.getState().openArticleById('123')).toBe('notFound');

@@ -9212,6 +9212,7 @@ images consultés restent lisibles sans réseau.
     du mot de passe d'API, pour la liste, le tirage au hasard et le rejeu de la
     file. Un 401 du portail est un échec ordinaire : la file reste entière, sans
     tentative consommée, et un lien d'article dit qu'il n'a pas pu être ouvert.
+    Un lien d'article le dit aussi pour un 429, ou un 404 sans marque.
     **Serveur plus ancien, ou proxy inverse qui retire l'en-tête : comme
     avant.** L'app ne se fie à l'absence de marque que si ce serveur en a déjà
     envoyé une (`frirss_upstreamMark` dans `localStorage`, oubliée aux
@@ -9796,8 +9797,17 @@ mises en file et rejouées au retour.
   redémarrage, son proxy inverse répond 502, 503 ou 504 à sa place, sans la
   marque `X-FriRSS-Upstream` (voir « De qui vient un refus »). C'est alors une
   demande restée sans réponse : trois ouvertures pendant l'arrêt jetaient les
-  actions. Un serveur qui n'a encore jamais marqué ses réponses garde la règle
-  des trois essais. ⚠️ Limite : si le proxy inverse coupe toujours une écriture
+  actions. **Son 404 aussi** : le temps de recréer le conteneur, Traefik n'a
+  plus de route vers FriRSS et répond 404, et une ouverture à ce moment jetait
+  toute la file. Un 404 marqué (FreshRSS ou FriRSS), un 400 ou un 403 restent
+  des refus. Un serveur qui n'a encore jamais marqué ses réponses garde la
+  règle des trois essais, et son 404 reste un refus. **Un 429 ne compte pas
+  non plus**, d'où qu'il vienne : au-delà de 600 demandes par minute
+  (`FRIRSS_PROXY_RATE_LIMIT`), la fin d'une longue file partait en quelques
+  secondes, refusée et jetée. Elle attend maintenant le premier relevé des
+  compteurs qui aboutit : il passe par la même limite, donc rien n'est renvoyé
+  tant qu'elle tient. Un geste fait en ligne qui reçoit un 429 ou un 404 est
+  toujours annulé, avec son message. ⚠️ Limite : si le proxy inverse coupe toujours une écriture
   avant que FriRSS n'ait répondu, elle est gardée et renvoyée une fois par
   minute, comme derrière un serveur muet. Pareil s'il remplace les pages
   d'erreur de FriRSS et retire la marque : les 5xx de FreshRSS passent alors

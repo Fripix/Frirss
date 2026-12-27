@@ -2152,8 +2152,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     } catch (err) {
       // Un refus du serveur (hors réseau et 5xx) veut dire : cet article n'existe pas pour nous.
       if (snap().some((v, i) => v !== before[i])) return 'abandoned';
-      // Un portail devant FriRSS a répondu à sa place : FreshRSS n'a rien dit de l'article.
-      return isNetworkFailure(err) || isOuterRefusal(err) ? 'failed' : 'notFound';
+      // Un portail ou un proxy inverse a répondu à sa place, ou trop de demandes
+      // (429) : FreshRSS n'a rien dit de l'article.
+      return isNetworkFailure(err) || isOuterRefusal(err) || hadNoAnswer(err) ? 'failed' : 'notFound';
     }
     if (snap().some((v, i) => v !== before[i])) return 'abandoned';
     // Seul l'article demandé s'ouvre : une autre réponse du serveur ne compte pas.
@@ -5180,7 +5181,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           continue;
         }
         // Aucune réponse (réseau, portail qui renvoie vers un autre hôte, serveur
-        // muet) : rien ne dit que l'action y soit pour quelque chose. Gardée sans
+        // muet, proxy inverse sans FriRSS derrière), ou trop de demandes (429) :
+        // rien ne dit que l'action y soit pour quelque chose. Gardée sans
         // compter d'essai, elle passera après les autres, au prochain relevé qui
         // aboutit (`resumeReplay`) au plus tard. Trois de suite : personne ne
         // répond, inutile d'envoyer les suivantes dans le vide. Dès la première si

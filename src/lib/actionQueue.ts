@@ -86,8 +86,9 @@ export function mergeAction(queue: QueuedAction[], action: QueuedAction): Queued
 
 /**
  * Did this fail for lack of network (→ queue it) or because the server refused
- * it (→ roll back)? A 4xx is a real refusal and must never be replayed; a 5xx
- * is the server having a bad moment, worth retrying.
+ * it (→ roll back)? A gesture answered with a 4xx is undone and said so, never
+ * queued; a 5xx is the server having a bad moment, worth retrying. In a replay,
+ * `hadNoAnswer` is asked first.
  */
 export function isNetworkFailure(error: unknown): boolean {
   const status = (error as { response?: { status?: number } } | null)?.response?.status;
@@ -102,11 +103,18 @@ export function isNetworkFailure(error: unknown): boolean {
  *
  * A 5xx that did not come from FriRSS (stopped or restarting, its reverse proxy
  * answers for it) is no answer either. Only known when this server marks its
- * answers (`upstreamMark.ts`); otherwise it counts like any 5xx.
+ * answers (`upstreamMark.ts`); otherwise it counts like any 5xx. Same for its
+ * 404: no route to FriRSS while its container is being recreated (Traefik).
+ *
+ * A 429 says "slower", never "no", whoever sends it: FriRSS allows 600 requests
+ * a minute, and a long offline session has more actions than that.
  */
 export function hadNoAnswer(error: unknown): boolean {
   const e = error as { code?: unknown; response?: { status?: number } } | null;
-  if (e?.response) return (e.response.status ?? 0) >= 500 && cameFromOutside(e.response);
+  if (e?.response) {
+    const status = e.response.status ?? 0;
+    return status === 429 || ((status >= 500 || status === 404) && cameFromOutside(e.response));
+  }
   return e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
 }
 

@@ -249,6 +249,171 @@ describe('rejeu : une erreur qui ne vient pas de FriRSS ne compte pas contre l�
 });
 
 /*
+ * Deux réponses 4xx qui ne sont pas un refus de l'action. Le 429 de FriRSS
+ * (600 demandes par minute) : au-delà, toute la fin de la file partait en
+ * quelques secondes, chaque action refusée aussitôt et jetée. Et le 404 d'un
+ * proxy inverse sans route vers FriRSS, le temps de recréer son conteneur.
+ */
+describe('rejeu : « trop de demandes » et le 404 d’un proxy inverse ne jettent rien', () => {
+  const known = () => localStorage.setItem('frirss_upstreamMark', '1');
+  const answer = (code: number, headers: Record<string, string> = {}) => Object.assign(new Error(String(code)), { response: { status: code, headers, data: '' } });
+  const many = (n: number) => Array.from({ length: n }, (_, i) => act(i));
+  const limited = () => answer(429, { 'x-frirss-upstream': '0', 'retry-after': '40' });
+  const noRoute = () => answer(404);
+
+  it('30 gestes passent, puis 429 : trois demandes de plus, la fin est gardée, étoiles comprises, puis tout part', async () => {
+    known();
+    idb.queue = [...many(38), ...[38, 39].map((n) => act(n, { key: `7@1|${id(n)}|star`, type: 'star' }))];
+    let left = 30;
+    const { api, sent, useFeedStore } = await open(() => (left-- > 0 ? Promise.resolve() : Promise.reject(limited())));
+    expect(sent).toHaveLength(33);
+    expect(useFeedStore.getState().pendingActions).toBe(10);
+    expect(useFeedStore.getState().failedActions).toBe(0);
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+    // La limite tient encore : le relevé, qui passe par la même, échoue aussi, et rien ne part.
+    vi.mocked(api.getUnreadCounts).mockRejectedValue(limited());
+    await useFeedStore.getState().syncCounts();
+    expect(sent).toHaveLength(33);
+    left = 100;
+    vi.mocked(api.markAsStarred).mockResolvedValue(undefined as never);
+    vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+    await useFeedStore.getState().syncCounts();
+    await flush();
+    expect(idb.queue).toEqual([]);
+    expect(new Set(sent).size).toBe(38);
+    expect(vi.mocked(api.markAsStarred).mock.calls.map(([a]) => a).sort()).toEqual([id(38), id(39)]);
+    expect(useFeedStore.getState().failedActions).toBe(0);
+  });
+
+  it.each([
+    ['429 de FriRSS', limited],
+    ['429 sans marque, d’un proxy inverse', () => answer(429)],
+    ['404 d’un proxy inverse sans route', noRoute],
+  ])('%s : dix ouvertures, trois demandes à chaque fois, rien de jeté, puis tout part', async (_name, err) => {
+    known();
+    idb.queue = many(20);
+    for (let i = 0; i < 10; i++) {
+      const { sent, useFeedStore, useUiStore } = await open(() => Promise.reject(err()));
+      expect(sent).toHaveLength(3);
+      expect(useFeedStore.getState().pendingActions).toBe(20);
+      expect(useFeedStore.getState().failedActions).toBe(0);
+      expect(useUiStore.getState().toasts).toEqual([]);
+    }
+    expect(idb.queue.every((a) => a.attempts === 0)).toBe(true);
+    const { sent } = await open();
+    expect(new Set(sent).size).toBe(20);
+    expect(idb.queue).toEqual([]);
+  });
+
+  it('429 d’un serveur qui n’a jamais marqué ses réponses : gardé aussi', async () => {
+    idb.queue = many(5);
+    const { sent } = await open(() => Promise.reject(answer(429)));
+    expect(sent).toHaveLength(3);
+    expect(idb.queue).toHaveLength(5);
+  });
+
+  it('les compteurs répondent, les écritures jamais : trois envois par relevé, pas un de plus', async () => {
+    known();
+    for (const err of [limited, noRoute]) {
+      idb.queue = many(10);
+      const { api, sent, useFeedStore } = await open(() => Promise.reject(err()));
+      vi.mocked(api.getUnreadCounts).mockClear();
+      vi.mocked(api.getUnreadCounts).mockResolvedValue([] as never);
+      for (let i = 1; i <= 4; i++) {
+        await useFeedStore.getState().syncCounts();
+        await flush();
+        expect(sent).toHaveLength(3 + 3 * i);
+        expect(api.getUnreadCounts).toHaveBeenCalledTimes(i);
+      }
+      expect(idb.queue).toHaveLength(10);
+    }
+  });
+
+  it.each([
+    ['404 de FreshRSS', () => answer(404, { 'x-frirss-upstream': '1' })],
+    ['404 de FriRSS', () => answer(404, { 'x-frirss-upstream': '0' })],
+    ['403 du proxy inverse', () => answer(403)],
+    ['400 de FreshRSS', () => answer(400, { 'x-frirss-upstream': '1' })],
+  ])('%s : un vrai refus, abandonné aussitôt et annoncé', async (_name, err) => {
+    known();
+    idb.queue = many(4);
+    const { sent, useFeedStore } = await open(() => Promise.reject(err()));
+    expect(sent).toHaveLength(4);
+    expect(idb.queue).toEqual([]);
+    expect(useFeedStore.getState().failedActions).toBe(4);
+  });
+
+  it('404 d’un serveur qui n’a jamais marqué ses réponses : un refus, comme avant', async () => {
+    idb.queue = many(4);
+    const { useFeedStore } = await open(() => Promise.reject(noRoute()));
+    expect(idb.queue).toEqual([]);
+    expect(useFeedStore.getState().failedActions).toBe(4);
+  });
+
+  it('un essai déjà compté (5xx) reste compté, sans qu’un 429 ou un 404 en ajoute', async () => {
+    known();
+    for (const err of [limited, noRoute]) {
+      idb.queue = [act(1, { attempts: 2 })];
+      await open(() => Promise.reject(err()));
+      expect(idb.queue[0].attempts).toBe(2);
+    }
+  });
+
+  it('une file pour deux serveurs : celle de l’autre ne part pas et ne bouge pas', async () => {
+    known();
+    const other = [1, 2].map((n) => act(n, { key: `7@2|${id(n)}|read`, scope: '7@2' }));
+    idb.queue = [...many(5), ...other];
+    const { sent, useFeedStore } = await open(() => Promise.reject(limited()));
+    expect(sent).toHaveLength(3);
+    expect(useFeedStore.getState().pendingActions).toBe(5);
+    expect(idb.queue.filter((a) => a.scope === '7@2')).toEqual(other);
+    await open();
+    expect(idb.queue).toEqual(other);
+  });
+
+  it('deux onglets limités ensemble : la file rangée reste entière, puis part', async () => {
+    known();
+    idb.queue = many(8);
+    const first = await open(() => Promise.reject(limited()));
+    const second = await open(() => Promise.reject(limited()));
+    expect(idb.queue).toHaveLength(8);
+    for (const tab of [first, second]) {
+      vi.mocked(tab.api.markAsRead).mockResolvedValue(undefined as never);
+      vi.mocked(tab.api.getUnreadCounts).mockResolvedValue([] as never);
+      await tab.useFeedStore.getState().syncCounts();
+      await flush();
+      expect(tab.useFeedStore.getState().pendingActions).toBe(0);
+    }
+    expect(idb.queue).toEqual([]);
+  });
+
+  it('un geste contraire fait hors ligne après un envoi limité part quand même : le premier état a pu arriver', async () => {
+    known();
+    idb.queue = [act(1)];
+    const { api, useFeedStore } = await open(() => Promise.reject(limited()));
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    vi.mocked(api.markAsUnread).mockRejectedValue(blocked());
+    await useFeedStore.getState().toggleRead({ ...(article(1) as object), read: true } as never);
+    expect(idb.queue.map((a) => a.value)).toEqual([false]);
+  });
+
+  // En ligne, rien ne change : le geste refusé est remis comme avant et le dit.
+  it('geste fait en ligne qui reçoit un 429 ou un 404 sans marque : annulé avec son message, pas mis en file', async () => {
+    known();
+    const { api, useFeedStore, useUiStore } = await open();
+    for (const err of [limited, noRoute]) {
+      useUiStore.setState({ toasts: [] });
+      vi.mocked(api.markAsStarred).mockRejectedValueOnce(err());
+      useFeedStore.setState({ articles: [article(3)] });
+      await useFeedStore.getState().toggleStar(article(3));
+      expect(useFeedStore.getState().articles[0].starred).toBe(false);
+      expect(useUiStore.getState().toasts.map((t) => t.message)).toEqual(['toast.changeUndone']);
+      expect(idb.queue).toEqual([]);
+    }
+  });
+});
+
+/*
  * Le réseau annoncé revenu un instant trop tôt : le rejeu s'arrêtait sur trois
  * demandes sans réponse, et rien ne le relançait tant que l'app restait
  * ouverte. Le relevé des compteurs (toutes les minutes, au retour sur l'onglet,
