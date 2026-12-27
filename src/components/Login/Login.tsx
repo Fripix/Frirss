@@ -194,7 +194,7 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
   });
 
   const errorLine = error
-    ? <p className="login-error text-xs text-center rounded-lg py-2 px-3">{error}</p>
+    ? <p role="alert" className="login-error text-xs text-center rounded-lg py-2 px-3">{error}</p>
     : null;
 
   return (
@@ -680,7 +680,7 @@ function ServerStep() {
           </details>
 
           {error && (
-            <p className="login-error text-xs text-center rounded-lg py-2 px-3">{error}</p>
+            <p role="alert" className="login-error text-xs text-center rounded-lg py-2 px-3">{error}</p>
           )}
 
           <button

@@ -86,3 +86,14 @@ describe('écran de connexion — le navigateur n’a plus de place', () => {
     expect(localStorage.getItem('frirss_backendToken')).toBe('jwt');
   });
 });
+
+describe('écran de connexion — l’échec est annoncé', () => {
+  it('mauvais mot de passe : le message est une alerte pour les lecteurs d’écran', async () => {
+    backend.loginUser.mockRejectedValueOnce(Object.assign(new Error('401'), { response: { status: 401, data: { error: 'Invalid credentials' } } }));
+    const { container, findByRole } = render(<Login />);
+    fireEvent.change(await field(container, 'username'), { target: { value: 'me' } });
+    fireEvent.change(await field(container, 'password'), { target: { value: 'faux' } });
+    await act(async () => { fireEvent.submit(container.querySelector('form')!); });
+    expect((await findByRole('alert')).className).toContain('login-error');
+  });
+});
