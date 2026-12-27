@@ -209,6 +209,18 @@ async function notifyWriteFailure(err: unknown): Promise<void> {
 }
 
 /**
+ * Un favori, une étiquette, « À lire plus tard » ou la lecture d'un article
+ * ouvert, refusés et remis comme avant : l'étoile s'éteignait sans un mot
+ * (mot de passe d'API changé). Une panne de réseau n'arrive pas ici, elle met
+ * en file. Notre propre session refusée non plus : l'écran de connexion le dit.
+ * Serveur quitté depuis (`scope`) : rien, le message parlerait du suivant.
+ */
+async function notifyUndone(err: unknown, scope: string): Promise<void> {
+  if (isBackendAuthFailure(err) || offlineScope() !== scope) return;
+  await pushI18nToast('toast.changeUndone', { tone: 'error' }, true);
+}
+
+/**
  * Même décision que `notifyWriteFailure`, pour un marquage de PLAGE
  * (`markReadRelative`) plutôt qu'une ligne : le refus ne se dit que si le
  * serveur a répondu, le hors-ligne véritable reste muet. Seul le texte
@@ -822,6 +834,8 @@ let skipNextArrivals = false;
 let labelsReadFailed = false;
 /** Numéro de la dernière lecture de `tag/list` partie (`loadLabels`). */
 let labelsReadSeq = 0;
+/** La portée dont le serveur a donné la liste des étiquettes, même vide. */
+let labelsReadFor: string | null = null;
 /** Lectures des étiquettes en route : une suppression les périme toutes (`deleteLabel`). */
 let labelsReadsInFlight = 0;
 /** Renommages d'étiquette en route : l'ancien nom peut avoir déjà quitté la liste relue. */
@@ -1733,6 +1747,18 @@ function keepLabels(state: Pick<FeedState, 'labels' | 'folderIds' | 'labelUnread
   } catch { /* stockage indisponible */ }
 }
 
+/** La dernière liste d'étiquettes gardée, si aucune n'est affichée et que le
+ *  serveur n'a encore rien dit des siennes. */
+async function showKeptLabels(): Promise<void> {
+  const scope = offlineScope();
+  const wanted = () => labelsReadFor !== scope && !useFeedStore.getState().labels.length;
+  if (!wanted()) return;
+  let kept: Awaited<ReturnType<typeof labelsGet>>;
+  try { kept = await labelsGet(storedKey('labels')); } catch { return; }
+  if (!kept?.labels.length || offlineScope() !== scope || !wanted()) return;
+  useFeedStore.setState({ labels: kept.labels, folderIds: kept.folderIds, labelUnreadServer: kept.labelUnreadServer });
+}
+
 /**
  * Relancée hors ligne : les derniers compteurs gardés, la file en attente
  * appliquée comme sur les listes (`applyQueued`) — un article lu hors ligne
@@ -2195,6 +2221,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       persistCurrentView(get);
       // Rollback : le corpus revient avec la ligne.
       patchSearchCorpus(article.id, { read: false });
+      void notifyUndone(err, g.scope);
     }).finally(() => {
       readWritesInFlight--;
       bumpCountsEpoch(); // règlement (succès ou échec) — voir Important 1 en tête de fichier
@@ -2206,7 +2233,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     if (get().subscriptions.length > 0) return;
     try {
       const snap = await subsGet(storedKey('subscriptions'));
-      if (snap?.length && get().subscriptions.length === 0) set({ subscriptions: snap });
+      // Les catégories avec : sans elles, celle du flux passait pour une
+      // étiquette de l'article jusqu'à la réponse.
+      if (snap?.length && get().subscriptions.length === 0) set({ subscriptions: snap, categoryIds: categoryIdsOf(snap) });
     } catch {
       // No snapshot (first launch, blocked storage): the live load fills in.
     }
@@ -2891,6 +2920,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       articles: served.articles, continuation: served.continuation, loading: false, revalidating: false,
       serverSlow: null, savedList: 'waiting', listReceptionOrder: receptionFlag(s, served),
     });
+    // La barre latérale avec : ses compteurs et ses étiquettes attendaient eux
+    // aussi la réponse.
+    void restoreKeptCounts(set).catch(() => {});
+    void showKeptLabels();
   },
 
   setRandomView: (on) => {
@@ -3244,8 +3277,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // garderait l'état optimiste, jamais écrit côté FreshRSS.
       patchSearchCorpus(article.id, { read: !newRead });
       // Le rollback rend la ligne et le compteur, mais une ligne qui
-      // réapparaît toute seule est incompréhensible : il faut la commenter.
-      await notifyWriteFailure(err);
+      // réapparaît toute seule est incompréhensible : il faut la commenter —
+      // pas sur un autre serveur, si celui-ci a été quitté entre-temps.
+      if (offlineScope() === g.scope) await notifyWriteFailure(err);
     }
     // Hors du `try` : une page de rattrapage en échec ne doit jamais être
     // confondue avec un marquage refusé, et ne déclenche RIEN d'autre.
@@ -3327,6 +3361,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       persistCurrentView(get);
       // Rollback : le corpus revient avec la ligne.
       patchSearchCorpus(article.id, { starred: !newStarred });
+      await notifyUndone(err, g.scope);
     }
   },
 
@@ -4042,6 +4077,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // tant qu'il est en route, ni à sa propre relecture.
       if (opts?.newCountsOnly && !labelRenamesInFlight) dropGoneLabels(get().labels, tags);
       set({ labels, folderIds, labelUnreadServer: labelUnreadFromServer(serverCountIds, labels) });
+      labelsReadFor = scope;
       keepLabels(get());
       // Article counts per label (background, only if the user shows them).
       // La relecture du retour sur l'onglet ne les redemande que pour une
@@ -4056,11 +4092,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // jusqu'au retour sur l'onglet : le relevé suivant réessaie (`syncCounts`).
       if (mine === labelsReadSeq) labelsReadFailed = true;
       // Hors ligne (ou freinée) et rien d'affiché : la dernière liste gardée.
-      if (get().labels.length) return;
-      let kept: Awaited<ReturnType<typeof labelsGet>>;
-      try { kept = await labelsGet(storedKey('labels')); } catch { return; }
-      if (!kept?.labels.length || mine !== labelsReadSeq || offlineScope() !== scope || get().labels.length) return;
-      set({ labels: kept.labels, folderIds: kept.folderIds, labelUnreadServer: kept.labelUnreadServer });
+      if (offlineScope() === scope && mine === labelsReadSeq) await showKeptLabels();
     }
   },
 
@@ -4171,6 +4203,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Rollback : le corpus revient avec la ligne — seule CETTE étiquette est
       // annulée, sur l'état courant (une autre posée entre-temps reste).
       patchSearchCorpus(article.id, (a) => ({ labels: withLabel(a.labels, READ_LATER_LABEL, !!removing) }));
+      await notifyUndone(err, g.scope);
     }
   },
 
@@ -4232,6 +4265,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // l'entrée — comme `rollbackLabels` sur la liste. Restaurer l'instantané
       // d'avant le clic emportait une seconde étiquette posée entre-temps.
       patchSearchCorpus(article.id, (a) => ({ labels: withLabel(a.labels, labelId, !!hasLabel) }));
+      await notifyUndone(err, g.scope);
     }
   },
 
@@ -5050,6 +5084,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // existait au moment du geste ; `recreated` : celles que l'envoi a refaites.
     let missing: ((labelId: string) => boolean) | null = null;
     const recreated = new Set<string>();
+    // Une étiquette que la barre ne montre pas (créée hors ligne) vient d'arriver.
+    let unlisted = false;
     for (const action of mine) {
       if (!stopped && !memeContexte()) stopped = true;
       // Arrêté : l'action et les suivantes restent, intactes, pour le retour
@@ -5109,6 +5145,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           delivered = true;
           deliveries++;
           if (action.listed && action.labelId && missing?.(action.labelId)) recreated.add(action.labelId);
+          if (action.type === 'label' && action.value && !get().labels.some((l) => l.id === action.labelId)) unlisted = true;
           if (change) taken.push({ change, readings });
           // La file se videra en fin de rejeu, et une lecture partie avant cet envoi
           // n'en saura rien : le registre prend le relais d'`applyQueued`.
@@ -5206,6 +5243,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         : delivered ? { replayRefusedByServer: false } : {}),
     });
     if (recreated.size && memeContexte()) void tellRecreatedLabels(recreated);
+    else if (unlisted && memeContexte()) void get().loadLabels({ newCountsOnly: true });
     })();
     replayInFlight = run;
     try {
@@ -5232,6 +5270,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     specialUnreadKnown = false; // remis au 0 d'attente plus bas
     unreadShownFor = null; // les compteurs repartent vides, à relire
     totalsShownFor = null;
+    labelsReadFor = null;
     specialRedo = null;
     // Le corpus balayé décrit un autre monde une fois le serveur changé —
     // même garde que ci-dessus, pour la recherche.

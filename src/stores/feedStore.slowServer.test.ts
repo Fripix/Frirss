@@ -24,6 +24,7 @@ const net = vi.hoisted(() => ({
   auto: new Set<string>(),
   epoch: 0,
   queue: [] as { articleId: string; type: string; value: boolean }[],
+  kept: { subs: undefined as unknown, labels: undefined as unknown, counts: {} as Record<string, unknown> },
 }));
 const held = () => net.held as Held[];
 
@@ -85,7 +86,9 @@ vi.mock('../lib/offlineStore', () => ({
     net.puts.push({ key, ids: articles.map((a) => numOf(a.id)), next: continuation });
   }),
   listEvictOlderThan: vi.fn(async () => {}), listsWithoutSource: vi.fn(async () => {}),
-  subsGet: vi.fn(async () => undefined), subsPut: vi.fn(async () => {}),
+  subsGet: vi.fn(async () => net.kept.subs), subsPut: vi.fn(async () => {}),
+  countsGet: vi.fn(async (k: string) => net.kept.counts[k.includes('unreadCounts') ? 'unread' : 'totals']), countsPut: vi.fn(async () => {}),
+  labelsGet: vi.fn(async () => net.kept.labels), labelsPut: vi.fn(async () => {}),
   queueGet: vi.fn(async () => structuredClone(net.queue)), queuePut: vi.fn(async (q: typeof net.queue) => { net.queue = structuredClone(q); }), clearOfflineViews: vi.fn(async () => {}),
 }));
 vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
@@ -138,7 +141,7 @@ const clickSaved = async () => { await (st() as { showSavedList?: () => Promise<
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
-  Object.assign(net, { rows: [], held: [], puts: [], toasts: [], page: 50, auto: new Set(['ecriture']), queue: [] });
+  Object.assign(net, { rows: [], held: [], puts: [], toasts: [], page: 50, auto: new Set(['ecriture']), queue: [], kept: { subs: undefined, labels: undefined, counts: {} } });
   net.disk.clear(); localStorage.clear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   arrive(20);
@@ -558,4 +561,64 @@ describe('serveur muet — suites au hasard', () => {
     // Les suites passent bien par là : liste demandée, réponse derrière elle, page suivante.
     expect([clicks > 0, answered > 0, pages > 0]).toEqual([true, true, true]);
   }, 600_000);
+});
+
+/*
+ * La liste gardée s'affichait seule : sans compteurs ni étiquettes, et la
+ * catégorie du flux passait pour une étiquette de l'article (« Étiquettes (1) »).
+ */
+describe('serveur muet — autour de la liste gardée', () => {
+  const TECH = 'user/-/label/Tech';
+  const CUISINE = { id: 'user/-/label/Cuisine', type: 'tag' };
+  const inTech = { ...feed, categories: [{ id: TECH, label: 'Tech' }] };
+  async function savedWithKept(): Promise<void> {
+    await start({ filter: 'all' }); await answer();
+    net.kept = {
+      subs: [inTech], labels: { labels: [CUISINE], folderIds: [TECH], labelUnreadServer: null },
+      counts: { unread: { 'feed/1': 7 } },
+    };
+    await start({ filter: 'all' });
+    store.setState({ subscriptions: [], labels: [], folderIds: [], categoryIds: [], unreadCounts: {} });
+    void st().loadSubscriptions(); await flush();
+    await pass(SLOW);
+  }
+
+  it('les catégories des flux gardés sont connues avant la réponse', async () => {
+    await savedWithKept();
+    expect(st().subscriptions).toEqual([inTech]);
+    expect(st().categoryIds).toEqual([TECH]);
+  });
+
+  it('les compteurs et les étiquettes gardés viennent avec elle, gestes compris', async () => {
+    await savedWithKept();
+    expect(st().labels).toEqual([]);
+    await clickSaved();
+    expect(st().savedList).toBe('waiting');
+    expect(st().labels).toEqual([CUISINE]);
+    expect(st().folderIds).toEqual([TECH]);
+    expect(st().unreadCounts['feed/1']).toBe(7);
+    await st().toggleRead(st().articles[0]); await flush();
+    expect(st().unreadCounts['feed/1']).toBe(6);
+  });
+
+  it('la réponse les remplace, et n’annonce pas la différence comme des arrivées', async () => {
+    await savedWithKept();
+    const { getUnreadCounts, getSubscriptionList, getTagList } = await import('../api/feeds');
+    vi.mocked(getUnreadCounts).mockResolvedValueOnce([{ id: 'feed/1', count: 20 }] as never);
+    vi.mocked(getSubscriptionList).mockResolvedValueOnce([inTech] as never);
+    vi.mocked(getTagList).mockResolvedValueOnce([{ id: TECH, type: 'folder' }, { id: 'user/-/label/Sport', type: 'tag' }] as never);
+    await clickSaved();
+    await st().loadSubscriptions(); await flush();
+    expect(st().unreadCounts['feed/1']).toBe(20);
+    expect(st().labels.map((l) => l.id)).toEqual(['user/-/label/Sport']);
+    expect(st().newInView).toBe(0);
+  });
+
+  it('étiquettes déjà reçues, même aucune : la copie ne revient pas dessus', async () => {
+    await savedWithKept();
+    await st().loadLabels();
+    expect(st().labels).toEqual([]);
+    await clickSaved();
+    expect(st().labels).toEqual([]);
+  });
 });

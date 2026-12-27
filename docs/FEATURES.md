@@ -2320,6 +2320,13 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 
     La notification n'a rien reclassé : `isNetworkFailure` garde son contrat et
     la file d'attente son comportement.
+  - **Un favori, une étiquette, « À lire plus tard » ou la lecture d'un article
+    ouvert, refusés par le serveur**, sont remis comme avant et le disent
+    (`toast.changeUndone`, `notifyUndone`) : l'étoile s'éteignait sans un mot
+    quand le mot de passe d'API avait changé. Répété, le message se renouvelle
+    au lieu de s'empiler. Une panne de réseau n'y passe pas (file d'attente),
+    notre propre session expirée non plus ; serveur quitté entre-temps, rien ne
+    s'affiche sur le suivant.
   - **Le cache mémoire attend la confirmation — sauf hors ligne.**
     `memRemoveFromViews` et la décision de rattrapage restent APRÈS la réponse
     du serveur : c'est le seul cache qu'un refus n'a alors rien à défaire, la
@@ -2496,7 +2503,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     - Au clic (`showSavedList`), la liste est celle que montre une panne
       (`offlineList`), avec l'avis « hors ligne » en haut. Lire, mettre en favori
       et ranger vont droit à la file d'attente, comme hors ligne : fermer l'app
-      avant la réponse ne perd rien, et aucun message ne s'affiche. Ils partent
+      avant la réponse ne perd rien, et aucun message ne s'affiche. La barre
+      latérale montre en même temps les compteurs et les étiquettes gardés, et
+      les catégories des flux gardés ne passent pas pour des étiquettes de
+      l'article. Les gestes partent
       au premier relevé des compteurs qui réussit, une minute au plus après le
       retour du serveur.
     - La demande reste en route. Sa réponse ne remplace, n'ajoute ni ne déplace
@@ -9920,9 +9930,11 @@ mises en file et rejouées au retour.
     rejeu relit la liste une fois avant d'en poser une qui existait au moment
     du geste (`listed`). Le geste part quand même : le retenir en attendant une
     réponse le perdrait si le message, qui dure quelques secondes, passe
-    inaperçu. Liste illisible ou vide : rien n'est affirmé. Une étiquette créée
-    hors ligne, un retrait, un favori, « À lire plus tard » et ses catégories
-    ne lancent ni lecture ni message (`feedStore.labelRecreated.test.ts`). À l'inverse, une étiquette retirée hors ligne d'un article,
+    inaperçu. Liste illisible ou vide : rien n'est affirmé. Un retrait, un
+    favori et « À lire plus tard » ne lancent ni lecture ni message. Une
+    étiquette **créée** hors ligne (une catégorie d'enregistrés aussi) n'a pas
+    de message non plus, mais la liste est relue une fois après l'envoi : elle
+    paraît dans la barre latérale sans rechargement (`feedStore.labelRecreated.test.ts`). À l'inverse, une étiquette retirée hors ligne d'un article,
     puis renommée ailleurs, reste sur l'article sous son nouveau nom ;
   - **un geste ancien fait hors ligne l'emporte sur un geste plus récent fait
     sur un autre appareil** (lu, favori) : FreshRSS ne dit pas quand un état a

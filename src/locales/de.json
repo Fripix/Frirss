@@ -987,6 +987,7 @@
     "serverOpened": "Server {{name}} geöffnet",
     "loadMoreEmpty": "Nächste Seite geladen, noch immer nichts anzuzeigen.",
     "markFailed": "Der Server hat das Markieren abgelehnt: Der Eintrag wurde wiederhergestellt.",
+    "changeUndone": "Der Server hat diese Änderung nicht gespeichert: Sie wurde rückgängig gemacht.",
     "markRangeFailed": "Der Server hat das Markieren dieser Artikel abgelehnt",
     "markQueued": "Die Änderung ging nicht durch. Sie wird später erneut versucht.",
     "markRangeThrottled": "Zu viele Anfragen – ein Teil der Artikel wurde markiert. In einer Minute erneut versuchen.",

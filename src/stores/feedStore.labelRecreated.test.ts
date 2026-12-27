@@ -151,7 +151,7 @@ describe('ce qui ne se dit pas', () => {
     expect(w.toasts()).toEqual([]);
   });
 
-  it('étiquette créée hors ligne, sur deux articles : créée, sans lecture ni message', async () => {
+  it('étiquette créée hors ligne, sur deux articles : créée, dans la barre sans rechargement, sans message', async () => {
     const server = fresh('Cuisine');
     const w = await open(server);
     server.up = false;
@@ -159,7 +159,8 @@ describe('ce qui ne se dit pas', () => {
     vi.mocked(w.api.getTagList).mockClear();
     await w.replay();
     expect(server.on).toEqual([['a1', 'Neuve'], ['a2', 'Neuve']]);
-    expect(w.api.getTagList).not.toHaveBeenCalled();
+    expect(w.api.getTagList).toHaveBeenCalledTimes(1);
+    expect(w.s().labels.map((l) => l.id)).toEqual([L('Cuisine'), L('Neuve')]);
     expect(w.toasts()).toEqual([]);
   });
 

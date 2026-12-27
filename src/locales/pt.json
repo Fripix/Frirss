@@ -987,6 +987,7 @@
     "serverOpened": "Servidor {{name}} aberto",
     "loadMoreEmpty": "Página seguinte carregada, ainda sem nada para mostrar.",
     "markFailed": "O servidor recusou marcar este artigo: a linha foi reposta.",
+    "changeUndone": "O servidor não guardou esta alteração: foi anulada.",
     "markRangeFailed": "O servidor recusou marcar esses artigos",
     "markQueued": "A alteração não passou. Será tentada novamente mais tarde.",
     "markRangeThrottled": "Muitos pedidos — alguns artigos foram marcados. Tente novamente num minuto.",

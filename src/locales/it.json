@@ -987,6 +987,7 @@
     "serverOpened": "Server {{name}} aperto",
     "loadMoreEmpty": "Pagina successiva caricata, ancora nulla da mostrare.",
     "markFailed": "Il server ha rifiutato di segnare questo articolo: la riga è stata ripristinata.",
+    "changeUndone": "Il server non ha salvato questa modifica: è stata annullata.",
     "markRangeFailed": "Il server ha rifiutato di segnare questi articoli",
     "markQueued": "La modifica non è andata a buon fine. Verrà ritentata più tardi.",
     "markRangeThrottled": "Troppe richieste — alcuni articoli sono stati segnati. Riprova tra un minuto.",

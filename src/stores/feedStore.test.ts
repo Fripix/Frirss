@@ -57,6 +57,7 @@ import { useAuthStore } from './authStore';
 import * as api from '../api/feeds';
 import * as offline from '../lib/offlineStore';
 import * as backendApi from '../api/backend';
+import { BACKEND_AUTH_MARKERS } from '../lib/loginErrors';
 import { POLL_INTERVAL_MS } from '../lib/refreshPolling';
 import { unreadChoiceKey } from '../lib/unreadScope';
 
@@ -2140,6 +2141,70 @@ describe('feedStore — le clic sur « charger la suite » pendant la revalidati
 
     resolveLive({ items: [item('a0')], continuation: 'page-2' });
     await p;
+  });
+});
+
+describe('un changement refusé se dit', () => {
+  // Mot de passe d'API changé : l'étoile s'éteignait, l'article ouvert
+  // redevenait non lu, l'étiquette partait, sans un mot.
+  const row = { id: 'a1', read: false, starred: false, labels: [], sourceId: 'feed/1', title: 'a1' } as unknown as Article;
+  const refused = () => Object.assign(new Error('refused'), { response: { status: 401, data: 'Unauthorized!' } });
+  const gestures: [string, () => unknown][] = [
+    ['étoile', () => useFeedStore.getState().toggleStar(row)],
+    ['« À lire plus tard »', () => useFeedStore.getState().toggleReadLater(row)],
+    ['étiquette', () => useFeedStore.getState().toggleArticleLabel(row, 'user/-/label/Tech')],
+    ['ouverture', () => useFeedStore.getState().selectArticle(row)],
+  ];
+  const failAll = (err: () => unknown) => {
+    for (const f of [api.markAsStarred, api.setArticleLabel, api.markAsRead]) vi.mocked(f).mockReset().mockImplementation(async () => { throw err(); });
+  };
+  const settled = () => new Promise((r) => setTimeout(r, 20));
+  const messages = () => useUiStore.getState().toasts.map((t) => t.message);
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    useFeedStore.setState({ articles: [{ ...row }], selectedArticle: null, filter: 'all', savedList: null });
+    useUiStore.setState({ toasts: [] });
+  });
+  afterEach(() => {
+    for (const f of [api.markAsStarred, api.setArticleLabel, api.markAsRead]) vi.mocked(f).mockReset().mockResolvedValue(undefined);
+  });
+
+  it.each(gestures)('%s : remis comme avant, un seul message même répété', async (_n, act) => {
+    failAll(refused);
+    await act(); await settled();
+    expect(useFeedStore.getState().articles[0]).toMatchObject({ read: false, starred: false, labels: [] });
+    expect(messages()).toEqual(['toast.changeUndone']);
+    await act(); await settled();
+    expect(messages()).toEqual(['toast.changeUndone']);
+  });
+
+  it.each([...gestures, ['✓ lu', () => useFeedStore.getState().toggleRead(row)] as (typeof gestures)[number]])('%s : serveur quitté avant le refus, rien ne s’affiche sur le suivant', async (_n, act) => {
+    let refuse: (() => void)[] = [];
+    for (const f of [api.markAsStarred, api.setArticleLabel, api.markAsRead]) {
+      vi.mocked(f).mockReset().mockImplementation(() => new Promise((_ok, no) => { refuse.push(() => no(refused())); }));
+    }
+    const before = useAuthStore.getState().activeServerId;
+    const done = act();
+    await settled();
+    expect(refuse).toHaveLength(1);
+    useAuthStore.setState({ activeServerId: 'autre' });
+    try {
+      refuse.forEach((no) => no()); refuse = [];
+      await done; await settled();
+      expect(messages()).toEqual([]);
+    } finally { useAuthStore.setState({ activeServerId: before }); }
+  });
+
+  it.each(gestures)('%s : session FriRSS expirée, rien : l’écran de connexion le dit', async (_n, act) => {
+    failAll(() => Object.assign(new Error('401'), { response: { status: 401, data: { error: BACKEND_AUTH_MARKERS[0] } } }));
+    await act(); await settled();
+    expect(messages()).toEqual([]);
+  });
+
+  it.each(gestures)('%s : panne de réseau, gardé pour plus tard, sans ce message', async (_n, act) => {
+    failAll(() => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+    await act(); await settled();
+    expect(messages()).toEqual([]);
   });
 });
 

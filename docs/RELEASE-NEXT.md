@@ -181,6 +181,13 @@ la release publiée.
   jusqu'à plus d'une minute. La réponse ne bouge rien : un bandeau propose de
   recharger la liste.
 
+- **Mot de passe d'API refusé** : une étoile, une étiquette, « À lire plus
+  tard » ou la lecture d'un article revenait comme avant sans un mot. Un message
+  le dit.
+
+- **Étiquette créée hors ligne** : elle paraît dans la barre latérale dès son
+  envoi, sans rechargement.
+
 - **Firefox hors connexion** : vos flux et vos articles sont là après un
   rechargement.
 

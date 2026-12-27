@@ -987,6 +987,7 @@
     "serverOpened": "Servidor {{name}} abierto",
     "loadMoreEmpty": "Página siguiente cargada, todavía no hay nada que mostrar.",
     "markFailed": "El servidor rechazó marcar este artículo: se ha restaurado su fila.",
+    "changeUndone": "El servidor no guardó este cambio: se ha deshecho.",
     "markRangeFailed": "El servidor rechazó marcar esos artículos",
     "markQueued": "El cambio no se ha enviado. Se reintentará más tarde.",
     "markRangeThrottled": "Demasiadas solicitudes — se marcaron algunos artículos. Inténtelo de nuevo en un minuto.",
