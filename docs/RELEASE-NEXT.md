@@ -173,7 +173,8 @@ la release publiée.
   avait posé entre-temps. Les étiquettes de la barre latérale restent aussi
   affichées hors ligne. Des actions restées en attente parce que le réseau
   avait été annoncé revenu trop tôt repartent d'elles-mêmes dans la minute,
-  sans rouvrir l'application.
+  sans rouvrir l'application, et ne sont plus perdues si FriRSS est arrêté
+  derrière un proxy inverse au retour du réseau.
 
 - **Titres démesurés** : un titre de 2 000 caractères n'était coupé nulle part
   et débordait de l'écran, dans la liste, les cartes et le menu d'article du
@@ -325,20 +326,23 @@ la release publiée.
 
 - **Article complet, textes qui manquaient** : les notes de bas de page
   s'affichent à la fin de l'article, les prix des guides d'achat de Frandroid
-  et les noms des produits numérotés des Numériques reviennent, comme les
+  et les noms des produits des Numériques, de Zoomit et de Frandroid
+  reviennent, comme les
   intertitres qui commencent par « Comment… ». Un chapeau suivi du seul nom de
   l'auteur, ou un montant écrit dans un lien, ne disparaît plus. La mention
   publicitaire des Numériques et l'encart « Livres blancs » du Monde
   Informatique ne coupent plus le texte, un paragraphe de Wikipédia ne
   s'affiche plus deux fois, et le titre ne se répète plus en tête des articles
-  en arabe, en russe ou en japonais.
+  en arabe, en russe ou en japonais. Dans les tests des Numériques, la note
+  s'écrit (« 4,5 sur 5 ») au lieu d'une longue colonne d'étoiles.
 
 - **Listes d'un article** : elles retrouvent leurs puces et leurs numéros.
 
 - **Flux Reddit** : la photo d'une publication s'affiche en grand, au-dessus du
   texte.
 
-- **Dans l'article** : une image à zones cliquables s'ouvre dans un nouvel
+- **Dans l'article** : toucher un appel de note mène à la note et y reste, même
+  si des images se chargent encore. Une image à zones cliquables s'ouvre dans un nouvel
   onglet, un lien vide ne recharge plus FriRSS, un nom de fichier n'est plus
   affiché comme auteur, et la barre d'une citation arabe est du bon côté. En
   balayant, l'article suivant montre tout de suite ses étiquettes. Au clavier,
@@ -352,6 +356,15 @@ la release publiée.
 - **Étiquettes supprimées ou renommées** : une étiquette supprimée ne
   réapparaît plus, une étiquette renommée garde sa place dans votre ordre, et
   un renommage fait sur un autre appareil se voit aussi dans l'article ouvert.
+  Si une action faite hors ligne recrée une étiquette supprimée ou renommée
+  ailleurs, FriRSS le dit et mène à la gestion des étiquettes.
+
+- **Mot de passe FreshRSS corrigé** : la liste, les flux et les compteurs se
+  rechargent seuls. « Rafraîchir » ne dit plus « À jour » quand FreshRSS a
+  refusé la connexion ou n'a pas répondu.
+
+- **« Annuler »**, après « Tout lu », n'est plus chassé de l'écran par d'autres
+  messages.
 
 - **Compteurs hors ligne** : relancée sans réseau, l'application tient compte
   de tout ce qui a été lu avant de la fermer, et garde les totaux de Favoris et
