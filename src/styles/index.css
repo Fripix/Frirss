@@ -1311,21 +1311,29 @@ html {
 /* Hidden on phones (one sensible layout) and on pointer-fine desktops. */
 .layout-toggle { display: none; }
 .sidebar-tools__group { display: contents; }
-@media (pointer: coarse) and (min-width: 768px) {
-  .layout-toggle { display: flex; }
-  /* Barre latérale de 220 px : la rangée en demande 262 avec ces deux boutons,
-     et le « + » finissait sous la liste, hors d'atteinte. Les autres icônes
-     passent à la ligne entre elles ; le « + » garde sa place en haut à droite. */
+/* Barre latérale réduite à 160 px : la rangée en demande 186 à la souris, et le
+   « + » finissait sous la liste, hors d'atteinte. Les autres icônes passent à
+   la ligne entre elles (2rem : la place du « + ») ; le « + » reste en haut à
+   droite. Quand tout tient, rien ne passe à la ligne : la rangée ne change pas. */
+@media (min-width: 768px) {
   .sidebar-tools { flex-wrap: wrap; align-items: flex-start; }
   .sidebar-tools__group {
     display: flex;
-    flex: 1 1 0;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
     min-width: 0;
+    max-width: calc(100% - 2rem);
   }
   .sidebar-tools__spacer { display: none; }
+  .sidebar-tools__spacer + button { margin-left: auto; }
+}
+@media (pointer: coarse) and (min-width: 768px) {
+  .layout-toggle { display: flex; }
+  /* Au doigt, 262 px avec ces deux boutons, pour une barre de 220 : le groupe
+     prend toute la place que le « + » lui laisse, plus large à cet endroit. */
+  .sidebar-tools__group { flex: 1 1 0; max-width: none; }
   .sidebar-tools__mode { flex-basis: 100%; }
 }
 

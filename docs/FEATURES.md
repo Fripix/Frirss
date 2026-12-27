@@ -664,12 +664,13 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   icône seule. Test : `Sidebar.addFeedLabel.test.tsx` ; mesuré à 320 px
   (tiroir de 272 px) dans les dix langues : une ligne, 6 px entre le
   libellé et le « + ».
-- **Au doigt, les icônes passent à la ligne** (`.sidebar-tools`) : sur
-  tablette en disposition bureau, les deux boutons « ordinateur / mobile »
+- **Barre latérale étroite : les icônes passent à la ligne** (`.sidebar-tools`) :
+  sur tablette en disposition bureau, les deux boutons « ordinateur / mobile »
   s'ajoutent à la rangée, qui demande alors 262 px pour une barre latérale de
-  220 px par défaut. Le « + » finissait sous la liste, hors d'atteinte ; il
-  garde maintenant sa place en haut à droite, de 160 à 350 px, et les autres
-  icônes se replient à sa gauche. À la souris, la rangée ne change pas.
+  220 px par défaut ; à la souris, elle en demande 186, et la barre se réduit
+  jusqu'à 160. Le « + » finissait sous la liste, hors d'atteinte ; il garde
+  maintenant sa place en haut à droite, de 160 à 350 px, et les autres icônes
+  se replient à sa gauche. Quand tout tient, la rangée ne change pas.
   Test : `sidebarToolsWrap.test.ts` ; mesuré dans les dix langues.
 - **Tiroir et barre d'état (app installée)** : la hauteur de la barre d'état
   **s'ajoute** à la marge de l'en-tête (`calc(1.25rem + …)`), sur téléphone

@@ -5,25 +5,35 @@ import path from 'node:path';
 /*
  * iPad, disposition bureau, barre latérale à 220 px : les deux boutons de
  * disposition n'existent qu'au doigt et poussaient le « + » (ajouter un flux)
- * sous la liste d'articles. jsdom ne met rien en page : on vérifie la règle ;
+ * sous la liste d'articles. À la souris, la barre réduite à 160 px faisait de même. jsdom ne met rien en page : on vérifie la règle ;
  * la mesure se fait dans un navigateur, à 160, 220 et 350 px.
  */
 const css = fs.readFileSync(path.resolve(__dirname, '../../styles/index.css'), 'utf8');
 const tsx = fs.readFileSync(path.resolve(__dirname, 'Sidebar.tsx'), 'utf8');
 const touch = css.match(/@media \(pointer: coarse\) and \(min-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+const wide = css.match(/@media \(min-width: 768px\) \{\n {2}\.sidebar-tools([\s\S]*?)\n\}/)?.[1] ?? '';
 const rule = (sel: string, from: string) => from.match(new RegExp(`\\${sel}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
 describe('rangée d’icônes de la barre latérale — le « + » reste atteignable', () => {
-  it('au doigt, les icônes passent à la ligne entre elles', () => {
-    const r = rule('.sidebar-tools__group', touch);
+  it('les icônes passent à la ligne entre elles, à la souris comme au doigt', () => {
+    const r = rule('.sidebar-tools__group', wide);
     expect(r).toMatch(/flex-wrap:\s*wrap/);
-    expect(r).toMatch(/flex:\s*1 1 0/);
     expect(r).toMatch(/min-width:\s*0/);
   });
 
-  it('à la souris, le groupe n’a pas de boîte : la rangée ne change pas', () => {
-    const base = css.slice(css.indexOf('.layout-toggle { display: none; }'), css.indexOf('@media (pointer: coarse) and (min-width: 768px)'));
-    expect(rule('.sidebar-tools__group', base)).toMatch(/display:\s*contents/);
+  it('à la souris, le groupe laisse au « + » sa place (2rem), et le « + » reste à droite', () => {
+    expect(rule('.sidebar-tools__group', wide)).toMatch(/max-width:\s*calc\(100% - 2rem\)/);
+    expect(wide).toMatch(/\.sidebar-tools__spacer \+ button \{ margin-left: auto; \}/);
+    // Il suit l'espaceur dans le balisage : c'est ce que le sélecteur attend.
+    expect(tsx).toMatch(/sidebar-tools__spacer" \/>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<button\s+onClick=\{\(\) => setAddFeedOpen\(true\)\}/);
+  });
+
+  it('au doigt, le groupe prend toute la largeur que le « + » lui laisse', () => {
+    const r = rule('.sidebar-tools__group', touch);
+    expect(r).toMatch(/flex:\s*1 1 0/);
+    expect(r).toMatch(/max-width:\s*none/);
+    // Même poids : la règle du doigt doit venir après.
+    expect(css.indexOf(touch)).toBeGreaterThan(css.indexOf(wide));
   });
 
   it('« Ajouter un flux » est hors du groupe qui passe à la ligne', () => {
