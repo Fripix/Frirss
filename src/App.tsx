@@ -618,7 +618,8 @@ export default function App() {
                   className={`flex-shrink-0 overflow-hidden min-w-0${is2Panel ? '' : ' edge-r-inner'}`}
                   style={{
                     width: is2Panel ? undefined : `calc(${listWidth}px + var(--edge-l))`,
-                    minWidth: is2Panel ? undefined : `calc(${MIN_LIST}px + var(--edge-l))`,
+                    // Faute de place, la liste déborde plutôt que d'écrire ses titres lettre par lettre.
+                    minWidth: is2Panel && !cramped ? undefined : `calc(${MIN_LIST}px + var(--edge-l))`,
                     flex: is2Panel ? '1' : undefined,
                   }}
                 >

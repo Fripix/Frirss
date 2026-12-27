@@ -87,6 +87,18 @@ describe('App — trois colonnes forcées sur un téléphone', () => {
     expect(document.querySelector('[data-testid="list"]')?.getAttribute('data-cramped')).toBe('true');
   });
 
+  // Relecture 1.12.0 : liste écrasée à 169 px, le titre une lettre par ligne.
+  it('droit, barre latérale ouverte : la liste garde sa largeur minimale', async () => {
+    await show({ width: 390, screen: [390, 844], open: false });
+    const list = document.querySelector('[data-testid="list"]')!.closest('section')!;
+    expect(list.style.minWidth).toContain('340px');
+  });
+
+  it('deux colonnes choisies : la liste prend la place qu’il y a, comme avant', async () => {
+    await show({ width: 390, screen: [390, 844], panels: '2', open: false });
+    expect(document.querySelector('[data-testid="list"]')!.closest('section')!.style.minWidth).toBe('');
+  });
+
   it('couché, barre latérale masquée : les colonnes tiennent, rien ne change', async () => {
     await show({ width: 874, screen: [402, 874], sidebar: false });
     expect(has('list')).toBe(true);

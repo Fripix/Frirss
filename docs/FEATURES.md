@@ -808,7 +808,9 @@ globale, mais surchargeable **par flux**.
   liste ne laissaient que 188 px à l'article, barre d'actions à faire défiler et
   date coupée. Sous 320 px pour l'article, deux colonnes s'affichent à la place
   (`useArticleCramped`, `src/hooks/`) : l'article remplace la liste, Retour y
-  ramène. Le réglage reste sur trois colonnes, et elles reviennent dès que la
+  ramène. La liste garde ses 340 px au moins, quitte à dépasser sur un téléphone
+  droit : plus étroite, elle écrivait les titres lettre par lettre. Le réglage
+  reste sur trois colonnes, et elles reviennent dès que la
   place y est (barre latérale masquée, par exemple). Un téléphone se reconnaît
   au tactile et au petit côté de l'**écran** (moins de 600 px) : iPad, écran
   partagé et petites fenêtres d'ordinateur ne changent pas. Test :
