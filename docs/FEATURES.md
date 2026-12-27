@@ -12340,6 +12340,9 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
     un nom de secret lu par le serveur doit y être rangé, jamais dans la
     liste blanche). **Le mot de passe d'une adresse est masqué**
     (`maskUrlPasswords` : `redis://:mdp@hôte` devient `redis://:***@hôte`),
+    y compris en paramètre (`?password=`) ou sans schéma (`:mdp@hôte`), que
+    Redis accepte aussi ; une valeur de plus de 4 096 caractères est masquée
+    en entier (1.12.0),
     dans le fichier comme dans l'aperçu, ancienne sauvegarde comprise. Le
     masque va jusqu'au **dernier** « @ » de chaque adresse : un mot de passe
     non encodé qui contient « @ », une espace ou « / » (ioredis accepte

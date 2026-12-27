@@ -61,6 +61,8 @@ export const BACKUP_ENV_KEYS = [
   'CACHE_SYNC_PARALLEL_USERS',
 ] as const;
 
+const MAX_MASKED_LENGTH = 4096;
+
 /**
  * `scheme://utilisateur:motdepasse@hôte` → `scheme://utilisateur:***@hôte`,
  * pour chaque adresse de la valeur (`PROXY_REWRITES` en porte plusieurs).
@@ -69,9 +71,23 @@ export const BACKUP_ENV_KEYS = [
  * `scheme://` au **dernier** « @ » avant l'adresse suivante est masqué. Sans
  * « : », ce qui précède « @ » est un jeton, masqué en entier. Un « @ » de
  * chemin masquerait trop, jamais trop peu : l'environnement n'est qu'un
- * aide-mémoire, rien n'en est appliqué.
+ * aide-mémoire, rien n'en est appliqué. ioredis lit aussi `?password=` et une
+ * adresse sans schéma : masqués aussi. Un « @ » après `password=` peut fermer
+ * des identifiants comme appartenir au mot de passe : rien n'est montré.
  */
 function maskUrlPasswords(value: string): string {
+  // Aucune vraie valeur n'approche cette taille, et ce qui suit est quadratique.
+  if (value.length > MAX_MASKED_LENGTH || /[?&]\w*password=[^&\s]*@/i.test(value)) return '***';
+  return maskCredentials(value).replace(/([?&]\w*password=)[^&\s]*/gi, '$1***');
+}
+
+/** `:mdp@hôte` → `***@hôte`. Pas un chemin (`/volume1/@docker`) ; `//` ouvre une adresse. */
+function maskBare(value: string): string {
+  const at = value.lastIndexOf('@');
+  return at < 0 || /^\/(?!\/)/.test(value) ? value : `***${value.slice(at)}`;
+}
+
+function maskCredentials(value: string): string {
   // Collé à un mot (`foo_http://`), un schéma compte aussi : pas de `\b`.
   const found = [...value.matchAll(/[a-z][a-z0-9+.-]*:\/\//gi)];
   // Un « schéma » dans les identifiants de l'adresse en cours
@@ -83,8 +99,8 @@ function maskUrlPasswords(value: string): string {
     // Le nom du schéma candidat compte : `:ab` de `:ab://` est un mot de passe.
     if (!last || !insideCredentials(value.slice(last.index + last[0].length, m.index + m[0].length - 2))) starts.push(m);
   }
-  if (starts.length === 0) return value;
-  let out = value.slice(0, starts[0].index);
+  if (starts.length === 0) return maskBare(value);
+  let out = maskBare(value.slice(0, starts[0].index));
   starts.forEach((m, i) => {
     const from = m.index + m[0].length;
     const segment = value.slice(from, starts[i + 1]?.index ?? value.length);

@@ -242,6 +242,34 @@ describe('masquage des mots de passe d’adresse', () => {
     );
   });
 
+  // ioredis lit aussi `?password=`, et une adresse sans schéma : ces formes
+  // sortaient en clair dans le fichier et à l'aperçu.
+  it('un mot de passe en paramètre ou sans schéma est masqué', () => {
+    const cases: Record<string, string> = {
+      'redis://redis:6379?password=s3cret': 'redis://redis:6379?password=***',
+      'redis://redis:6379/0?db=1&password=s3cret&family=6': 'redis://redis:6379/0?db=1&password=***&family=6',
+      'redis://redis:6379?PASSWORD=s3cret': 'redis://redis:6379?PASSWORD=***',
+      'redis:6379?password=s3cret': 'redis:6379?password=***',
+      ':s3cret@redis:6379': '***@redis:6379',
+      'default:s3cret@redis:6379': '***@redis:6379',
+      '//:s3cret@redis:6379/0': '***@redis:6379/0',
+      'redis://redis:6379?sentinelPassword=s3cret': 'redis://redis:6379?sentinelPassword=***',
+      'redis://:un@redis:6379?password=deux': 'redis://:***@redis:6379?password=***',
+      'redis://redis:6379?password=s3cr@et': '***',
+      'redis://:a?password=b@redis:6379': '***',
+    };
+    for (const [value, masked] of Object.entries(cases)) {
+      expect(shown({ REDIS_URL: value }).REDIS_URL, value).toBe(masked);
+    }
+  });
+
+  it('une valeur démesurée est masquée en entier, sans être analysée', () => {
+    expect(shown({ REDIS_URL: 'a'.repeat(4097) }).REDIS_URL).toBe('***');
+    expect(shown({ REDIS_URL: 'a'.repeat(4096) }).REDIS_URL).toBe('a'.repeat(4096));
+    const list = Array.from({ length: 60 }, (_, i) => `https://rss${i}.example.com=>http://freshrss${i}:80`).join(',');
+    expect(shown({ PROXY_REWRITES: list }).PROXY_REWRITES).toBe(list);
+  });
+
   it('formes inchangées : sans mot de passe, encodé, IPv6, chemin et requête, valeurs ordinaires', () => {
     const cases = {
       REDIS_URL: 'redis://[::1]:6379/2',
@@ -249,6 +277,7 @@ describe('masquage des mots de passe d’adresse', () => {
       FRIRSS_BASE_URL: 'https://example.com/frirss/?a=1#x',
       PROXY_INTERNAL_HOSTS: 'freshrss,10.0.0.2,rss.lan',
       CACHE_TTL: '3600',
+      FRIRSS_DATA_DIR: '/volume1/@docker/frirss',
     };
     expect(shown(cases)).toEqual(cases);
     expect(shown({ REDIS_URL: 'redis://:p%40ss@redis:6379' }).REDIS_URL).toBe('redis://:***@redis:6379');
