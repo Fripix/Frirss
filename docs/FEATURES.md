@@ -10033,6 +10033,20 @@ mises en file et rejouées au retour.
   mémoire ce que l'autre venait d'y ajouter, que la prochaine écriture
   effaçait du stockage. Une lecture en échec n'est pas gardée : l'appel
   suivant réessaie.
+- **Chaque geste n'écrit que ce qui change** (1.12.0, `queuePut` dans
+  `offlineStore.ts`, `offlineStore.queue.test.ts`) : l'onglet sait ce qu'il a
+  rangé (`knownQueue`), ajoute, remplace ou retire les seules actions qui
+  diffèrent, et valide la transaction d'emblée (`commit`). Avant, la file était
+  vidée et réécrite en entier à chaque geste : 245 000 écritures pour 700
+  articles lus d'affilée, et l'app fermée deux secondes après n'en gardait que
+  200 à 400, sans un mot. Une écriture refusée (stockage plein) est refaite à la
+  suivante ; base rouverte vide (stockage effacé), tout est rangé de nouveau. Le
+  format n'a pas changé. **Les listes gardées ne passent plus devant** : chaque
+  geste en réécrit plusieurs, entières ; tant qu'une écriture d'une liste tourne,
+  les suivantes de la même liste se regroupent (`runListWork`,
+  `offlineStore.lists.test.ts`), et une lecture ou un effacement voit toujours
+  ce qui a été demandé avant lui. ⚠️ Limite : l'app fermée dans la demi-seconde
+  qui suit des centaines de gestes perd encore les derniers.
 - **La lecture de la file pose le compteur du bandeau** (1.9.0, `pendingPatch`
   dans `loadQueue`, `feedStore.offlineNotices.test.ts`), et le rejeu lancé
   HORS LIGNE lit la file avant de rendre la main (rien ne part). ⚠️ Jusqu'en
@@ -10054,8 +10068,8 @@ mises en file et rejouées au retour.
   - **multi-onglet** — hypothèse de conception : FriRSS s'utilise dans **un
     seul onglet** (décision du propriétaire, 2026-10-30 ; rien ne sera fait
     pour plusieurs onglets ouverts en même temps). Ce qui arrive sinon : deux
-    onglets ont chacun leur copie mémoire de la file,
-    et la dernière écriture (`queuePut`, qui remplace tout) gagne.
+    onglets ont chacun leur copie mémoire de la file ; chacun n'écrit que ses
+    propres changements, et sur une même action la dernière écriture gagne.
     `settleAction` ne voit que la copie de son onglet : un geste direct
     réussi dans B ne retire pas l'action mise en file dans A, dont le rejeu
     écrase ensuite le geste de B.

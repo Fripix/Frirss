@@ -56,6 +56,7 @@ function tx(db: IDBDatabase, name: string, mode: IDBTransactionMode): IDBObjectS
 export async function listGet(key: string): Promise<ListRecord | undefined> {
   try {
     const db = await openDB();
+    flushListWork([key]);
     return await new Promise((resolve) => {
       const r = tx(db, LISTS, 'readonly').get(key);
       r.onsuccess = () => resolve(r.result as ListRecord | undefined);
@@ -64,6 +65,63 @@ export async function listGet(key: string): Promise<ListRecord | undefined> {
   } catch {
     return undefined;
   }
+}
+
+type ArticlesChange = (articles: Article[]) => Article[];
+/** Ce qui reste à faire sur une liste : la ranger (`record`), puis y appliquer
+ *  `changes`, ou les appliquer à celle qui est rangée. */
+interface ListWork { db: IDBDatabase; record?: ListRecord; changes: ArticlesChange[] }
+const applyChanges = (articles: Article[], changes: ArticlesChange[]): Article[] =>
+  changes.reduce((rows, change) => change(rows), articles);
+
+/**
+ * Une liste s'écrit entière (plusieurs centaines d'articles, contenu compris),
+ * et chaque geste en réécrit : une rafale en faisait attendre des centaines,
+ * et la file des gestes (`queuePut`), derrière elles, n'était pas rangée avant
+ * la fermeture de l'app. Tant qu'une écriture d'une liste tourne, les suivantes
+ * de CETTE liste se regroupent en une seule ; la première part tout de suite.
+ */
+const waitingWork = new Map<string, ListWork>();
+const runningWork = new Map<string, Promise<void>>();
+
+/** Lance ce qui attend sur une liste, même si une écriture tourne : IndexedDB
+ *  suit l'ordre des transactions, qui reste celui des appels. */
+function runListWork(key: string): void {
+  const work = waitingWork.get(key);
+  if (!work) return;
+  waitingWork.delete(key);
+  const run = new Promise<void>((resolve) => {
+    const store = tx(work.db, LISTS, 'readwrite');
+    store.transaction.oncomplete = () => resolve();
+    store.transaction.onabort = () => resolve();
+    store.transaction.onerror = () => resolve();
+    if (work.record) {
+      store.put({ ...work.record, articles: applyChanges(work.record.articles, work.changes) });
+      return;
+    }
+    const r = store.get(key);
+    r.onsuccess = () => {
+      const record = r.result as ListRecord | undefined;
+      if (!record) return;
+      const articles = applyChanges(record.articles, work.changes);
+      if (articles !== record.articles) store.put({ ...record, articles });
+    };
+  }).catch(() => {}).finally(() => { // connexion fermée : comme sans stockage
+    if (runningWork.get(key) !== run) return;
+    runningWork.delete(key);
+    runListWork(key);
+  });
+  runningWork.set(key, run);
+}
+
+/** Avant de lire ou d'effacer des listes : ce qui a été demandé avant passe avant. */
+function flushListWork(keys: Iterable<string> = [...waitingWork.keys()]): void {
+  for (const key of keys) runListWork(key);
+}
+
+async function doListWork(key: string): Promise<void> {
+  if (!runningWork.has(key)) runListWork(key);
+  while (runningWork.has(key)) await runningWork.get(key);
 }
 
 /**
@@ -80,11 +138,8 @@ export async function listPut(
     const db = await openDB();
     const record: ListRecord = { key, articles, continuation, cachedAt };
     if (receptionOrder) record.receptionOrder = true;
-    await new Promise<void>((resolve) => {
-      const r = tx(db, LISTS, 'readwrite').put(record);
-      r.onsuccess = () => resolve();
-      r.onerror = () => resolve();
-    });
+    waitingWork.set(key, { db, record, changes: [] }); // remplace ce qui attendait
+    await doListWork(key);
   } catch {
     /* ignore */
   }
@@ -92,28 +147,18 @@ export async function listPut(
 
 /**
  * Applique `change` aux listes présentes, sans les redater (voir `listPut`).
- * Une seule transaction, lecture comprise : une liste fraîche rangée entre une
- * lecture et une écriture séparées serait écrasée par sa vieille version. Rendre
- * le tableau reçu n'écrit rien.
+ * Lecture et écriture dans une seule transaction : une liste fraîche rangée
+ * entre les deux serait écrasée par sa vieille version. Rendre le tableau reçu
+ * n'écrit rien.
  */
-export async function listsPatch(keys: readonly string[], change: (articles: Article[]) => Article[]): Promise<void> {
+export async function listsPatch(keys: readonly string[], change: ArticlesChange): Promise<void> {
   try {
     const db = await openDB();
-    await new Promise<void>((resolve) => {
-      const store = tx(db, LISTS, 'readwrite');
-      store.transaction.oncomplete = () => resolve();
-      store.transaction.onabort = () => resolve();
-      store.transaction.onerror = () => resolve();
-      for (const key of keys) {
-        const r = store.get(key);
-        r.onsuccess = () => {
-          const record = r.result as ListRecord | undefined;
-          if (!record) return;
-          const articles = change(record.articles);
-          if (articles !== record.articles) store.put({ ...record, articles });
-        };
-      }
-    });
+    for (const key of new Set(keys)) {
+      const work = waitingWork.get(key);
+      waitingWork.set(key, { ...work, db, changes: [...(work?.changes ?? []), change] });
+    }
+    await Promise.all([...new Set(keys)].map(doListWork));
   } catch {
     /* ignore */
   }
@@ -122,6 +167,7 @@ export async function listsPatch(keys: readonly string[], change: (articles: Art
 export async function listEvictOlderThan(ts: number): Promise<void> {
   try {
     const db = await openDB();
+    flushListWork();
     await new Promise<void>((resolve) => {
       const store = tx(db, LISTS, 'readwrite');
       const cur = store.index('cachedAt').openCursor(IDBKeyRange.upperBound(ts, true));
@@ -275,6 +321,7 @@ export function ownedByAccount(key: string, accountPrefix: string): boolean {
 export async function clearOfflineViews(accountPrefix: string): Promise<void> {
   try {
     const db = await openDB();
+    flushListWork();
     await new Promise<void>((resolve) => {
       const t = transactionOn(conn, db, [LISTS, SUBS], 'readwrite');
       for (const name of [LISTS, SUBS]) {
@@ -313,6 +360,7 @@ export function withoutSource(
 export async function listsWithoutSource(scopePrefix: string, sourceId: string): Promise<void> {
   try {
     const db = await openDB();
+    flushListWork();
     await new Promise<void>((resolve) => {
       const t = transactionOn(conn, db, LISTS, 'readwrite');
       // Les seules clés de la portée : parcourir toute la table désérialisait
@@ -335,13 +383,30 @@ export async function listsWithoutSource(scopePrefix: string, sourceId: string):
   } catch { /* storage unavailable */ }
 }
 
+/**
+ * Ce que cet onglet sait rangé de la file, clé par clé : l'action telle quelle
+ * (les actions ne sont jamais modifiées sur place, l'identité suffit), ou
+ * `null` quand le contenu n'est plus sûr (transaction échouée, base rouverte).
+ */
+const knownQueue = new Map<string, QueuedAction | null>();
+/** La connexion sur laquelle `knownQueue` a été relevé : effacée par le
+ *  navigateur, la base rouvre vide, et tout est à ranger de nouveau. */
+let knownQueueDb: IDBDatabase | null = null;
+/** La dernière file demandée : la base peut mettre du temps à s'ouvrir. */
+let wantedQueue: QueuedAction[] = [];
+
 /** Actions made offline, waiting to be replayed. Empty when unavailable. */
 export async function queueGet(): Promise<QueuedAction[]> {
   try {
     const db = await openDB();
     return await new Promise((resolve, reject) => {
       const req = tx(db, ACTIONS, 'readonly').getAll();
-      req.onsuccess = () => resolve((req.result as QueuedAction[]) ?? []);
+      req.onsuccess = () => {
+        const stored = (req.result as QueuedAction[]) ?? [];
+        // Pour retirer plus tard celles que la file n'a plus.
+        for (const a of stored) if (!knownQueue.has(a.key)) knownQueue.set(a.key, null);
+        resolve(stored);
+      };
       req.onerror = () => reject(req.error);
     });
   } catch {
@@ -349,18 +414,39 @@ export async function queueGet(): Promise<QueuedAction[]> {
   }
 }
 
-/** Replace the whole queue (it is small — merging keeps it that way). */
+/**
+ * Range la file, en n'écrivant que ce qui change depuis la dernière fois.
+ * Tout réécrire à chaque geste faisait 245 000 écritures pour 700 articles
+ * lus d'affilée, et l'app fermée aussitôt perdait en silence celles qui
+ * attendaient. Chaque geste part tout de suite dans sa transaction, validée
+ * sans attendre de réponse (`commit`) : rien n'est retenu dans la page.
+ */
 export async function queuePut(actions: QueuedAction[]): Promise<void> {
+  wantedQueue = actions;
   try {
     const db = await openDB();
-    await new Promise<void>((resolve, reject) => {
+    if (db !== knownQueueDb) {
+      for (const key of knownQueue.keys()) knownQueue.set(key, null);
+      knownQueueDb = db;
+    }
+    const wanted = new Map(wantedQueue.map((a) => [a.key, a]));
+    const puts = wantedQueue.filter((a) => knownQueue.get(a.key) !== a);
+    const gone = [...knownQueue.keys()].filter((key) => !wanted.has(key));
+    if (!puts.length && !gone.length) return;
+    await new Promise<void>((resolve) => {
       const store = tx(db, ACTIONS, 'readwrite');
-      const clear = store.clear();
-      clear.onsuccess = () => {
-        for (const a of actions) store.put(a);
+      // Refusée (stockage plein, connexion perdue) : la prochaine écriture
+      // reprend ces clés, retraits compris.
+      const failed = () => {
+        for (const key of [...puts.map((a) => a.key), ...gone]) knownQueue.set(key, null);
         resolve();
       };
-      clear.onerror = () => reject(clear.error);
+      store.transaction.oncomplete = () => resolve();
+      store.transaction.onabort = failed;
+      store.transaction.onerror = failed;
+      for (const a of puts) { store.put(a); knownQueue.set(a.key, a); }
+      for (const key of gone) { store.delete(key); knownQueue.delete(key); }
+      store.transaction.commit?.();
     });
   } catch { /* storage unavailable — the in-memory queue still serves */ }
 }
