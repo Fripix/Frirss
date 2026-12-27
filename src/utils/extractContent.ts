@@ -6,6 +6,7 @@ import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { markupTooComplex } from '../lib/markupBounds';
 import { imageIdentity } from '../lib/imageIdentity';
 import { languageTag } from '../lib/languageTag';
+import { proxyReadUrl } from '../lib/proxyAddress';
 import { isHtmlPage, PortalPageError } from '../lib/outerAuth';
 import { cameFromOutside } from '../lib/upstreamMark';
 import {
@@ -4500,7 +4501,7 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
   // cette route-ci exactement comme la précédente, et ne minuter que la
   // première ne faisait que déplacer le blocage d'une ligne.
   const html = await withTimeout(FALLBACK_EXTRACT_TIMEOUT_MS, async (signal) => {
-    const response = await fetch('/api/proxy', {
+    const response = await fetch(proxyReadUrl(), {
       headers: {
         'X-Proxy-Target': url,
         'X-Proxy-Accept': 'text/html',

@@ -4,6 +4,7 @@ import { endsCurrentSession } from '../lib/loginErrors';
 import { TIMEOUT_DEFAULT_MS } from '../lib/requestTimeouts';
 import { hasUpstreamMark, noteProxyAnswer } from '../lib/upstreamMark';
 import { isHtmlPage, PortalPageError, XHR_HEADERS } from '../lib/outerAuth';
+import { proxyReadUrl } from '../lib/proxyAddress';
 import { outerAuthGuard } from './outerAuthGuard';
 
 // Borné au-dessus de l'échéance totale du proxy (`src/lib/requestTimeouts.ts`) :
@@ -31,7 +32,7 @@ client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     }
     config.headers['X-Proxy-Target'] = fullUrl;
     if (activeServerId) config.headers['X-Server-Id'] = String(activeServerId);
-    config.url = '/api/proxy';
+    config.url = config.method === 'get' ? proxyReadUrl() : '/api/proxy';
     config.baseURL = undefined;
   }
   if (backendToken) {

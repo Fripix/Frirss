@@ -1081,6 +1081,24 @@ describe('extractFullContent — mémoire des échecs (L-03)', () => {
     expect(fetchSpy.mock.calls.length).toBe(calls);
   });
 
+  // Firefox « hors connexion » ressert sans vérifier ce qu'il a gardé à cette
+  // adresse : une page sortait pour une autre.
+  it('le repli par le proxy : une adresse par page hors connexion, l’adresse nue en ligne', async () => {
+    const fetchSpy = vi.fn(async (input: RequestInfo) => {
+      if (String(input).startsWith('/api/extract')) return new Response('', { status: 500 });
+      return htmlPage('<html><body></body></html>');
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    for (const [onLine, page] of [[true, 1], [false, 2], [false, 3]] as const) {
+      vi.stubGlobal('navigator', { onLine });
+      await expect(extractFullContent(`https://example.com/adresse-${page}`)).rejects.toThrow();
+    }
+    const asked = fetchSpy.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith('/api/proxy'));
+    expect(asked).toHaveLength(3);
+    expect(asked[0]).toBe('/api/proxy');
+    expect(new Set(asked).size).toBe(3);
+  });
+
   it('la demande du lecteur (retry) réessaie quand même, et un succès efface l’échec', async () => {
     let fail = true;
     const fetchSpy = vi.fn(async (input: RequestInfo) => {

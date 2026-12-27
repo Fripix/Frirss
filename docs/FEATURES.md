@@ -11099,6 +11099,22 @@ répondu (voir *Extraction du contenu complet*).
   Le worker (Modèle B) garde son plafond de lecture, et passe par le même
   filtre : un proxy d'authentification répond 200 en HTML, et ce corps écrit
   devenait une liste vide à la peinture depuis le cache.
+- **Hors connexion, une adresse par lecture** (1.12.0, `proxyReadUrl` dans
+  `src/lib/proxyAddress.ts`, aussi pour le repli de l'article complet). La cible
+  étant dans un en-tête, toutes les lectures ont la même adresse, la seule chose
+  qu'un cache regarde. Firefox en mode « hors connexion » ressert ce qu'il a
+  gardé sans rien vérifier : une même réponse tenait lieu d'abonnements, de
+  compteurs et de liste, et l'app s'ouvrait sans flux ni article alors que ses
+  listes étaient gardées. Quand `navigator.onLine` est faux, l'adresse porte un
+  numéro jamais réutilisé (`?n=…`, rien de la cible ni du compte, ignoré du
+  serveur) : la lecture échoue et les listes gardées servent. Annoncé hors ligne
+  à tort, elle part et aboutit quand même.
+  - **En ligne, l'adresse reste nue, exprès** : Chromium fait alors attendre les
+    lectures l'une derrière l'autre (20 s au plus), et ses autres connexions
+    restent libres pour les gestes. Une adresse par lecture, essayée, en prenait
+    six en HTTP/1.1 : « Marquer lu » attendait 10 s sur un FreshRSS lent.
+  - Pas de `Cache-Control: no-store` : Firefox l'ignore dans ce mode, et le
+    navigateur ne pourrait plus faire confirmer une réponse inchangée (304).
 - **Échéance totale** (1.8.0) : `PROXY_TOTAL_TIMEOUT_MS` = **60 s** par requête
   `/api/proxy`, en-têtes **et** corps, tous les sauts de redirection et le
   repli vers l'URL publique compris. Avant, seul `TIMEOUT_MS` (30 s) bornait un
