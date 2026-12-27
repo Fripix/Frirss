@@ -61,6 +61,12 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     withoutAutoSizes(node);
   } else if (node.tagName === 'SOURCE') {
     withoutAutoSizes(node);
+  } else if ((node.tagName === 'AUDIO' || node.tagName === 'VIDEO') && node.hasAttribute('autoplay') && !node.hasAttribute('muted')) {
+    // Aucun son sans un geste, et de quoi le lancer. Une vidéo part muette au
+    // lieu de s'arrêter : un GIF converti n'a pas toujours `muted`.
+    if (node.tagName === 'AUDIO') node.removeAttribute('autoplay');
+    else node.setAttribute('muted', '');
+    node.setAttribute('controls', '');
   }
   // Dans une traduction, le `dir` de la page valait pour le texte d'origine.
   if (node.hasAttribute('dir') ? bodyPass.translated : DIR_AUTO_TAGS.has(node.tagName)) {

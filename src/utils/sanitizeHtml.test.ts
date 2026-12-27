@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { sanitizeHtml, sanitizeArticleBody } from './sanitizeHtml';
+import { sanitizeHtml, sanitizeArticleBody, sanitizeTranslation } from './sanitizeHtml';
+import { sanitizeExtracted } from './extractContent';
 
 /** Le HTML seul du corps assaini. */
 const bodyHtml = (...args: Parameters<typeof sanitizeArticleBody>): string => sanitizeArticleBody(...args).html;
@@ -464,5 +465,105 @@ describe('un sens juste ne change pas (REG-446)', () => {
     expect(dirs(tr.html, 'div, p')).toEqual(['auto', 'auto', 'auto']);
     expect(dirs(sanitizeArticleBody('<div dir="ltr"><p dir="ltr">هذا نص تجريبي</p></div>', 2, { translated: true }).html, 'div, p')).toEqual(['rtl', 'auto']);
     expect(dirs(sanitizeArticleBody(page, 2).html, 'div, p')).toEqual(['rtl', 'rtl', 'auto']);
+  });
+});
+
+/*
+ * `is="…"` (un élément du site greffé sur une balise ordinaire). Avec
+ * `RETURN_DOM`, DOMPurify retirait la balise entière, texte et photo compris ;
+ * en mode chaîne, il ne fait que vider l'attribut. Même résultat voulu ici,
+ * partout où un corps est assaini.
+ */
+describe('élément portant `is` : son contenu reste, aussi propre qu’avant', () => {
+  const passes: [string, (html: string) => string][] = [
+    ['corps', (h) => sanitizeArticleBody(h, 1).html],
+    ['sanitizeHtml', (h) => sanitizeHtml(h)],
+    ['traduction', (h) => sanitizeTranslation(h)],
+    ['article complet', (h) => sanitizeExtracted(h)],
+  ];
+
+  it.each(passes)('garde le texte, les liens et les images (%s)', (_name, run) => {
+    const out = run('<p is="mon-texte">Un <a href="https://example.com/a" is="x-lien">lien</a>.</p><div is="x-photo"><img src="https://example.com/b.jpg" alt="b"></div><p>Fin.</p>');
+    const el = new DOMParser().parseFromString(out, 'text/html').body;
+    expect(el.textContent).toBe('Un lien.Fin.');
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('https://example.com/a');
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('https://example.com/b.jpg');
+    expect(out).not.toMatch(/mon-texte|x-lien|x-photo/);
+  });
+
+  it.each(passes)('ne laisse rien passer de dangereux (%s)', (_name, run) => {
+    const nasty = [
+      '<p is="x-a" onclick="alert(1)" onmouseover=alert(1)>t</p>',
+      '<a is="x-a" href="javascript:alert(1)">t</a>',
+      '<img is="x-a" src=x onerror=alert(1)>',
+      '<script is="x-a">alert(1)</script><p>t</p>',
+      '<iframe is="x-a" src="https://evil.example/"></iframe><p>t</p>',
+      '<p is="</style><img src=x onerror=alert(1)>">t</p>',
+      '<p is="x-a" is="x-b" data-tip="faux">t</p>',
+      '<svg is="x-a"><a is="x-b" xlink:href="javascript:alert(1)"><text>t</text></a></svg>',
+      '<form is="x-a"><input name="setAttribute"><input name="attributes"></form><p>t</p>',
+      '<template is="x-a"><img src=x onerror=alert(1)></template><p>t</p>',
+      '<object is="x-a" data="https://evil.example/"></object><x-y is="x-a" onfocus=alert(1)>t</x-y>',
+    ];
+    for (const html of nasty) {
+      const out = run(html);
+      expect(out, html).not.toMatch(/\son\w+=|javascript:|<script|evil\.example|<object|x-a|x-b/i);
+      // Rien de plus que sans `is`.
+      const plain = run(html.replace(/ is="[^"]*"/g, ''));
+      expect(out.replace(/ is=""/g, ''), html).toBe(plain);
+    }
+  });
+
+  it('une seconde passe ne change plus rien', () => {
+    const once = sanitizeExtracted('<p is="mon-texte">Un <b>mot</b>.</p>');
+    expect(sanitizeExtracted(once)).toBe(once);
+  });
+});
+
+/*
+ * Un `<audio autoplay>` sans commandes jouait à l'ouverture de l'article, sans
+ * rien à l'écran pour l'arrêter.
+ */
+describe('aucun son sans un geste', () => {
+  const body = (html: string) => new DOMParser().parseFromString(sanitizeArticleBody(html, 1).html, 'text/html').body;
+
+  it.each([
+    ['audio', '<audio autoplay src="https://example.com/a.mp3"></audio>'],
+    ['audio à source', '<audio autoplay="autoplay" loop><source src="https://example.com/a.mp3"></audio>'],
+  ])('%s : ne part plus seul, et a ses commandes', (_name, html) => {
+    const audio = body(html).querySelector('audio')!;
+    expect(audio.hasAttribute('autoplay')).toBe(false);
+    expect(audio.hasAttribute('controls')).toBe(true);
+  });
+
+  // Un GIF converti n'a pas toujours `muted` : sans piste sonore, il doit
+  // continuer à s'animer seul.
+  it.each([
+    ['vidéo sonore', '<video autoplay playsinline src="https://example.com/v.mp4"></video>'],
+    ['vidéo sonore à commandes', '<video autoplay="" controls src="https://example.com/v.mp4"></video>'],
+    ['GIF sans `muted`', '<video autoplay loop playsinline><source src="https://example.com/v.mp4"></video>'],
+  ])('%s : part muette, et a ses commandes', (_name, html) => {
+    const video = body(html).querySelector('video')!;
+    expect(video.hasAttribute('autoplay')).toBe(true);
+    expect(video.hasAttribute('muted')).toBe(true);
+    expect(video.hasAttribute('controls')).toBe(true);
+  });
+
+  it.each([
+    ['vidéo muette en boucle (un GIF)', '<video autoplay loop muted playsinline src="https://example.com/v.mp4"></video>'],
+    ['vidéo muette, attributs à valeur', '<video autoplay="autoplay" muted="muted" src="https://example.com/v.mp4"></video>'],
+    ['vidéo sans lecture automatique', '<video src="https://example.com/v.mp4" poster="https://example.com/p.jpg"></video>'],
+    ['audio à commandes', '<audio controls src="https://example.com/a.mp3"></audio>'],
+    ['audio muet', '<audio autoplay muted src="https://example.com/a.mp3"></audio>'],
+  ])('inchangé : %s', (_name, html) => {
+    const attrs = (el: Element) => Object.fromEntries([...el.attributes].map((a) => [a.name, a.value]));
+    const before = new DOMParser().parseFromString(html, 'text/html').body.firstElementChild!;
+    expect(attrs(body(html).querySelector('audio, video')!)).toEqual(attrs(before));
+  });
+
+  it('dans une traduction et dans l’aperçu du balayage aussi', () => {
+    const html = '<audio autoplay src="https://example.com/a.mp3"></audio>';
+    expect(sanitizeArticleBody(html, 1, { translated: true }).html).not.toMatch(/autoplay/);
+    expect(sanitizeArticleBody(html, Infinity).html).not.toMatch(/autoplay/);
   });
 });

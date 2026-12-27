@@ -447,6 +447,20 @@ html {
   max-width: 100%;
 }
 
+/* `<dialog open>` : le navigateur en fait une boîte flottante opaque, posée sur
+   le paragraphe suivant. Son texte rejoint le fil. Rien sur `display` : fermé,
+   il reste caché. */
+.article-content dialog {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
 /* Une vidéo à attributs `width`/`height` rétrécissait en largeur et gardait sa
    hauteur : bandes noires au-dessus et au-dessous. Les attributs donnent encore
    le format en attendant la vidéo. Pas sur l'iframe, qui n'a pas de format

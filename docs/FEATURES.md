@@ -4354,6 +4354,16 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `reserveImgAspect()` (`imageAspect.ts`) tire ses dimensions des attributs
   `width`/`height` de l'image, puis — depuis la 1.4.10 — des mesures relevées
   par le réchauffage en avant. Sans l'une ni l'autre, l'image ressort intacte.
+  **Une balise qui porte `is="…"`** garde son contenu (1.12.0) : avec
+  `RETURN_DOM`, DOMPurify retirait la balise entière, texte et photo compris.
+  L'attribut est vidé avant lui, pour toutes les passes (`parsedDocument.ts`).
+  **Aucun son sans un geste** (1.12.0) : un `<audio autoplay>` sans commandes
+  jouait à l'ouverture, sans rien pour l'arrêter ; il ne part plus seul et a
+  ses commandes. Une vidéo `autoplay` sans `muted` part muette, avec ses
+  commandes ; une vidéo muette en boucle (un GIF converti) ne change pas.
+  **Un `<dialog open>`** rejoint le fil du texte (1.12.0, `index.css`) : le
+  navigateur en faisait une boîte opaque posée sur le paragraphe suivant.
+  Fermé, il reste caché.
   ⚠️ **Chaque document analysé est vidé après usage** (`src/lib/parsedDocument.ts`,
   1.8.0, `parsedDocument.test.ts`) : `releaseDocument` (jamais le document de
   l'app) et `purifyToString` (DOMPurify en `RETURN_DOM`, `innerHTML`, puis

@@ -14,6 +14,20 @@ import DOMPurify, { type Config } from 'dompurify';
  * document), et plus rien ne le retient.
  */
 
+/*
+ * `<p is="mon-texte">` : avec `RETURN_DOM`, DOMPurify retire la balise entière,
+ * texte et photo compris ; en mode chaîne, il ne fait que vider l'attribut.
+ * Même chose ici, pour toutes les passes (elles importent ce fichier). Vidé, et
+ * non retiré : Chrome réécrit la valeur d'origine d'un `is` retiré quand il
+ * sérialise. `attrValue` aussi : DOMPurify la relit avant `forceKeepAttr`.
+ */
+DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+  if (data.attrName !== 'is') return;
+  node.setAttribute('is', '');
+  data.attrValue = '';
+  data.forceKeepAttr = true;
+});
+
 /** Vide un document analysé. Jamais celui de l'application. */
 export function releaseDocument(doc: Document | null | undefined): void {
   if (!doc || (typeof document !== 'undefined' && doc === document)) return;

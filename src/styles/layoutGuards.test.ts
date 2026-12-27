@@ -96,3 +96,19 @@ describe('médias à leur format', () => {
     expect(css).toMatch(/\.article-card__thumb img\[data-small\]/);
   });
 });
+
+/*
+ * `<dialog open>` d'un article : le navigateur en faisait une boîte flottante,
+ * opaque et sans place réservée, posée sur le paragraphe suivant.
+ */
+describe('un <dialog> d’article reste dans le texte', () => {
+  const r = rule('.article-content dialog');
+  it('prend sa place dans le fil, aux couleurs du thème', () => {
+    expect(r).toMatch(/position:\s*static/);
+    expect(r).toMatch(/color:\s*inherit/);
+    expect(r).toMatch(/background:\s*none/);
+  });
+  it('fermé, il reste caché : la règle ne touche pas à `display`', () => {
+    expect(r).not.toMatch(/display|visibility/);
+  });
+});
