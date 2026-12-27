@@ -62,6 +62,8 @@ export const BACKUP_ENV_KEYS = [
 ] as const;
 
 const MAX_MASKED_LENGTH = 4096;
+/** Pour tout l'aperçu : chaque variable connue y tient à sa taille limite. */
+const MAX_MASKED_TOTAL = 65_536;
 
 /**
  * `scheme://utilisateur:motdepasse@hôte` → `scheme://utilisateur:***@hôte`,
@@ -77,8 +79,8 @@ const MAX_MASKED_LENGTH = 4096;
  */
 function maskUrlPasswords(value: string): string {
   // Aucune vraie valeur n'approche cette taille, et ce qui suit est quadratique.
-  if (value.length > MAX_MASKED_LENGTH || /[?&]\w*password=[^&\s]*@/i.test(value)) return '***';
-  return maskCredentials(value).replace(/([?&]\w*password=)[^&\s]*/gi, '$1***');
+  if (value.length > MAX_MASKED_LENGTH || /[?&]\w*password=[^&]*@/i.test(value)) return '***';
+  return maskCredentials(value).replace(/([?&]\w*password=)[^&]*/gi, '$1***');
 }
 
 /** `:mdp@hôte` → `***@hôte`. Pas un chemin (`/volume1/@docker`) ; `//` ouvre une adresse. */
@@ -181,13 +183,16 @@ export function summarizeBackup(payload: unknown): {
   if (Array.isArray(p?.users) && !(p.users as Row[]).some(isActiveAdmin)) {
     throw new BackupError('no_admin', 'Backup holds no active administrator');
   }
+  // Le fichier peut porter n'importe quelles clés, en n'importe quel nombre.
+  let left = MAX_MASKED_TOTAL;
+  const mask = (v: string) => ((left -= v.length) < 0 ? '***' : maskUrlPasswords(v));
   return {
     users: Array.isArray(p?.users) ? p.users.length : 0,
     servers: Array.isArray(p?.servers) ? p.servers.length : 0,
     // Une sauvegarde d'avant le masquage peut porter un mot de passe en clair.
     environment: Object.fromEntries(
       Object.entries(p?.environment && typeof p.environment === 'object' ? p.environment : {})
-        .map(([k, v]) => [k, typeof v === 'string' ? maskUrlPasswords(v) : v]),
+        .map(([k, v]) => [k, typeof v === 'string' ? mask(v) : v]),
     ) as Record<string, string>,
   };
 }

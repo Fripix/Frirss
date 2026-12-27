@@ -256,6 +256,9 @@ describe('masquage des mots de passe d’adresse', () => {
       'redis://redis:6379?sentinelPassword=s3cret': 'redis://redis:6379?sentinelPassword=***',
       'redis://:un@redis:6379?password=deux': 'redis://:***@redis:6379?password=***',
       'redis://redis:6379?password=s3cr@et': '***',
+      'redis://redis:6379?password=s3 cret': 'redis://redis:6379?password=***',
+      'redis://redis:6379?password=s3 cret&db=1': 'redis://redis:6379?password=***&db=1',
+      'redis://redis:6379?password=s3 cr@et': '***',
       'redis://:a?password=b@redis:6379': '***',
     };
     for (const [value, masked] of Object.entries(cases)) {
@@ -268,6 +271,24 @@ describe('masquage des mots de passe d’adresse', () => {
     expect(shown({ REDIS_URL: 'a'.repeat(4096) }).REDIS_URL).toBe('a'.repeat(4096));
     const list = Array.from({ length: 60 }, (_, i) => `https://rss${i}.example.com=>http://freshrss${i}:80`).join(',');
     expect(shown({ PROXY_REWRITES: list }).PROXY_REWRITES).toBe(list);
+  });
+
+  // Bornée valeur par valeur seulement, une sauvegarde piégée de mille clés
+  // figeait encore le serveur huit secondes à l'aperçu.
+  it('au-delà de 65 536 caractères en tout, les valeurs suivantes sont masquées sans être analysées', () => {
+    const many = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`K${i}`, 'a'.repeat(4096)]));
+    const values = Object.values(shown(many));
+    expect(values).toHaveLength(1000);
+    expect(values.filter((v) => v !== '***')).toHaveLength(16);
+    // Un mot de passe placé après cette limite n'en sort pas en clair.
+    expect(shown({ ...many, REDIS_URL: 'redis://:s3cret@redis:6379' }).REDIS_URL).toBe('***');
+  });
+
+  it('toutes les variables connues, chacune à sa taille limite, restent affichées', () => {
+    const full = Object.fromEntries(BACKUP_ENV_KEYS.map((k) => [k, 'a'.repeat(4096)]));
+    expect(shown(full)).toEqual(full);
+    // Une variable d'une autre version de FriRSS aussi : l'aperçu est un aide-mémoire.
+    expect(shown({ FRIRSS_FUTUR: 'oui', REDIS_URL: 'redis://redis:6379' })).toEqual({ FRIRSS_FUTUR: 'oui', REDIS_URL: 'redis://redis:6379' });
   });
 
   it('formes inchangées : sans mot de passe, encodé, IPv6, chemin et requête, valeurs ordinaires', () => {
