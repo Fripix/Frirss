@@ -248,3 +248,56 @@ describe('Tourner l’appareil : le texte bouge encore après', () => {
     expect(box().scrollTop).toBeCloseTo(HEAD + heightOf(document.querySelector('.reading-body-enter')!) / 2, 0);
   });
 });
+
+// Une vidéo lancée garde le volet en place (`useBreakpoint`) : rien n'est
+// recréé, mais le texte recomposé au-dessus l'emportait hors de l'écran.
+describe('Tourner l’appareil pendant une vidéo : le volet reste', () => {
+  const PLAYER = { width: 560, height: 200 };
+  const frame = () => document.querySelector<HTMLElement>('.yt-facade__frame')!;
+  const original = HTMLElement.prototype.getBoundingClientRect;
+  /** Dix paragraphes, la vidéo, puis la suite. */
+  async function play() {
+    await show(art('film', `${paragraphs('avant', 10)}<p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></p>${paragraphs('après', 30)}`));
+    const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 0, width: PLAYER.width, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this === box()) return rect(0, 652);
+      if (this.classList.contains('reading-bottombar')) return rect(600, 52);
+      if (this.classList.contains('yt-facade__frame')) return rect(HEAD + 10 * line() - box().scrollTop, PLAYER.height);
+      return rect(0, 0);
+    };
+    fireEvent.click(document.querySelector('.yt-facade__play')!);
+  }
+  async function turn(width: number) {
+    window.innerWidth = width;
+    fireEvent(window, new Event('resize'));
+    await settle(600);
+  }
+  afterEach(() => { HTMLElement.prototype.getBoundingClientRect = original; });
+
+  it('regardée, elle revient au milieu du volet, à l’aller et au retour', async () => {
+    await scrollTo(HEAD + 900);
+    await play();
+    await scrollTo(HEAD + 900);
+    const player = frame();
+    await turn(915);
+    expect(frame()).toBe(player);
+    expect(box().scrollTop).toBe(HEAD + 500 + 100 - 300);
+    await turn(412);
+    expect(box().scrollTop).toBe(HEAD + 1000 + 100 - 300);
+  });
+
+  it('écoutée en lisant plus bas, c’est la ligne lue qui reste', async () => {
+    await play();
+    await scrollTo(HEAD + 2510);
+    const read = topBlock();
+    expect(read).toMatch(/^après/);
+    await turn(915);
+    expect(topBlock()).toBe(read);
+  });
+
+  it('sans vidéo, un volet qui reste en place ne bouge pas tout seul', async () => {
+    await scrollTo(HEAD + 1010);
+    await turn(700);
+    expect(box().scrollTop).toBe(HEAD + 1010);
+  });
+});

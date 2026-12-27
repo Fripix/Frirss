@@ -5,7 +5,7 @@ import { useFeedStore } from './stores/feedStore';
 import { useThemeStore } from './stores/themeStore';
 import { useUiStore, isUnreadOnly } from './stores/uiStore';
 import { useKeyboardNav } from './hooks/useKeyboardNav';
-import { useBreakpoint } from './hooks/useBreakpoint';
+import { useBreakpoint, useSqueezedTo } from './hooks/useBreakpoint';
 import { useAndroidBack } from './hooks/useAndroidBack';
 import { fixedBackLayers } from './lib/historyLayers';
 import { useAndroidViewportHeight } from './hooks/useAndroidViewportHeight';
@@ -72,6 +72,9 @@ export default function App() {
   const breakpoint = useBreakpoint();
   const isMobile = breakpoint === 'mobile';
   const isTablet = breakpoint === 'tablet';
+  // Une vidéo en cours garde sa disposition quand l'appareil tourne : trop
+  // large pour l'écran, elle ne montre plus que l'article.
+  const squeezedTo = useSqueezedTo();
 
   // Fermer l'article rend le focus à sa carte — desktop et tablette, où le
   // volet est démonté sous le focus (A-4). Le téléphone : `MobileStack`.
@@ -519,7 +522,7 @@ export default function App() {
           <OfflineBanner />
           {topbarVisible && <ServerSwitcher />}
           <AppMain className="flex-1 flex overflow-hidden min-h-0">
-            {!readingFocus && (
+            {!readingFocus && !squeezedTo && (
               <section
                 // Côte à côte, seule la liste touche le bord gauche et seul le
                 // volet touche le droit : chacun ne dégage que le sien. La
@@ -537,7 +540,7 @@ export default function App() {
               </section>
             )}
             {(selectedArticle || readingFocus) && (
-              <div className={`flex-1 overflow-hidden${readingFocus ? '' : ' edge-l-inner'}`} style={{ minWidth: 0 }}>
+              <div className={`flex-1 overflow-hidden${readingFocus || squeezedTo ? '' : ' edge-l-inner'}`} style={{ minWidth: 0 }}>
                 <ReadingPane showBack={!readingFocus} />
               </div>
             )}
@@ -575,7 +578,8 @@ export default function App() {
   const is2Panel = layout === '2' || gridMode;
   // Reading Focus: reading pane fills the width, sidebar + list hidden.
   const showReadingPane = readingFocus || !is2Panel || selectedArticle;
-  const showArticleList = !readingFocus && (!is2Panel || !selectedArticle);
+  const showArticleList = !readingFocus && !squeezedTo && (!is2Panel || !selectedArticle);
+  const showSidebar = sidebarVisible && !readingFocus && squeezedTo !== 'mobile';
 
   return (
     <>
@@ -584,7 +588,7 @@ export default function App() {
         {topbarVisible && <ServerSwitcher />}
         <div className="flex-1 flex overflow-hidden min-h-0">
         {/* Sidebar — full height, no shortcut bar */}
-        {sidebarVisible && !readingFocus && (
+        {showSidebar && (
           <>
             <aside
               className="flex-shrink-0 overflow-hidden edge-r-inner"
@@ -597,7 +601,7 @@ export default function App() {
         )}
 
         {/* Right side: content + shortcut bar */}
-        <AppMain className={`flex-1 flex flex-col overflow-hidden min-w-0${sidebarVisible && !readingFocus ? ' edge-l-inner' : ''}`}>
+        <AppMain className={`flex-1 flex flex-col overflow-hidden min-w-0${showSidebar ? ' edge-l-inner' : ''}`}>
           <div className="flex-1 flex overflow-hidden">
             {/* Article List */}
             {showArticleList && (
@@ -619,7 +623,7 @@ export default function App() {
             {/* Reading Pane */}
             {showReadingPane && (
               <div className={`flex-1 overflow-hidden${showArticleList ? ' edge-l-inner' : ''}`} style={{ minWidth: 0 }}>
-                <ReadingPane showBack={is2Panel} />
+                <ReadingPane showBack={is2Panel || !!squeezedTo} />
               </div>
             )}
           </div>

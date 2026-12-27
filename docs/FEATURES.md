@@ -924,6 +924,19 @@ rotation (article complet ou image qui arrive au-dessus) ou jusqu'au premier
 geste. En mémoire seulement, pour l'article resté ouvert : fermé et rouvert, ou
 en passant au suivant, on part du haut. Code : `src/lib/readingSpot.ts`,
 `ReadingPane.tsx` ; tests : `ReadingPane.rotate.test.tsx`.
+
+**Pendant une vidéo, rien n'est recréé** (1.12.0). Un `<iframe>` recréé, ou
+seulement déplacé dans la page, repart de zéro : la vidéo s'arrêtait. Tant
+qu'un lecteur YouTube est dans la page (`PLAYER_FRAME`, même en pause), la
+disposition d'avant la rotation est gardée (`useBreakpoint`), et avec elle le
+même volet ; la bonne revient dès que le lecteur part (article fermé, suivant).
+Lancée téléphone droit, la vidéo occupe tout l'écran couché ; lancée couchée ou
+sur tablette, la liste s'efface si l'écran devient trop étroit pour elle
+(`useSqueezedTo`), et le bouton Retour y ramène. Le lecteur est remis au milieu
+de l'écran si on le regardait, sinon c'est la ligne lue qui reste. Sur un
+téléphone couché, la vidéo lancée tient entière entre les deux barres. ⚠️ Ne
+pas déplacer le volet dans l'arbre d'une disposition : il serait recréé. Tests :
+`App.videoRotate.test.tsx`, `ReadingPane.rotate.test.tsx`.
 ### Colonne de lecture limitée
 Un réglage dans **Préférences › Mise en page**, sous-partie « Colonne de
 lecture », valable sur tous les écrans (dans Apparence › Tailles avant la

@@ -4,6 +4,9 @@ export interface YouTubeRef {
   start?: number;
 }
 
+/** Le lecteur posé dans la façade au clic (`ReadingPane`, `handleVideoClick`). */
+export const PLAYER_FRAME = '.yt-facade__frame';
+
 // ⚠️ Cette contrainte est une garde de sécurité : la façade de tête du volet
 // (`headFacadeHtml`) est injectée sans DOMPurify depuis l'adresse de
 // l'article. Ne pas l'élargir (`youtube.test.ts`, façade sûre sans assainissement).

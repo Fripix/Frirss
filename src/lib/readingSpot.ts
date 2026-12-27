@@ -1,3 +1,5 @@
+import { PLAYER_FRAME } from './youtube';
+
 /**
  * L'endroit de lecture, retenu quand la disposition change (téléphone ou
  * tablette qu'on tourne). `App` a un arbre par disposition : le volet est
@@ -32,6 +34,26 @@ const BLOCKS = `${BODY} :is(p, h1, h2, h3, h4, h5, h6, li, figure, pre, blockquo
 const GESTURES = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
 
 let kept: Spot | null = null;
+
+/** Le lecteur vidéo du volet, et s'il touche la partie visible. */
+const playerIn = (box: HTMLElement) => box.querySelector<HTMLElement>(PLAYER_FRAME);
+/** Haut et bas de ce qu'on voit du volet : la barre du bas en couvre une bande. */
+function viewOf(box: HTMLElement): { top: number; bottom: number } {
+  const { top, bottom } = box.getBoundingClientRect();
+  const bar = box.closest('.reading-pane')?.querySelector('.reading-bottombar');
+  return { top, bottom: bar ? Math.min(bottom, bar.getBoundingClientRect().top) : bottom };
+}
+function inView(box: HTMLElement, el: HTMLElement): boolean {
+  const view = viewOf(box);
+  const at = el.getBoundingClientRect();
+  return at.bottom > view.top && at.top < view.bottom;
+}
+/** Amène le milieu du lecteur au milieu de ce qu'on voit du volet. */
+function centre(box: HTMLElement, el: HTMLElement): void {
+  const view = viewOf(box);
+  const at = el.getBoundingClientRect();
+  box.scrollTop += (at.top + at.bottom - view.top - view.bottom) / 2;
+}
 
 const blocksOf = (box: HTMLElement) => Array.from(box.querySelectorAll<HTMLElement>(BLOCKS));
 const bodyOf = (box: HTMLElement) => box.querySelector<HTMLElement>(BODY);
@@ -74,16 +96,34 @@ function applySpot(box: HTMLElement, spot: Spot): void {
   if (el) box.scrollTop = Math.max(0, topIn(box, el) + spot.read * el.offsetHeight - spot.gap);
 }
 
-/** Suit le défilement de l'article `id` ; oublie l'endroit quand il se ferme. */
+/**
+ * Suit le défilement de l'article `id` ; oublie l'endroit quand il se ferme.
+ *
+ * Un lecteur vidéo garde le volet en place quand l'appareil tourne
+ * (`useBreakpoint`) : rien n'est recréé, donc rien n'est remis. Le texte
+ * recomposé au-dessus emportait la vidéo hors de l'écran : elle y est ramenée
+ * si on la regardait, sinon c'est la ligne lue qui l'est.
+ */
 export function trackReadingSpot(box: HTMLElement, id: string, stillOpen: () => boolean): () => void {
   let width = window.innerWidth;
   let saving: ReturnType<typeof setTimeout> | undefined;
   let resizing: ReturnType<typeof setTimeout> | undefined;
+  // Vraie au départ : le lecteur naît du clic sur sa vignette.
+  let watching = true;
   const save = () => {
     saving = undefined;
     // La fenêtre vient de changer de largeur : ce qu'on lirait là n'est plus
     // l'endroit du lecteur.
-    if (window.innerWidth === width) kept = readSpot(box, id);
+    if (window.innerWidth !== width) return;
+    kept = readSpot(box, id);
+    const player = playerIn(box);
+    watching = !player || inView(box, player);
+  };
+  const keepPlace = () => {
+    const player = playerIn(box);
+    if (!player) return;
+    if (watching) centre(box, player);
+    else if (kept?.id === id) applySpot(box, kept);
   };
   const onScroll = () => { saving ??= setTimeout(save, SAVE_MS); };
   const onResize = () => {
@@ -91,6 +131,7 @@ export function trackReadingSpot(box: HTMLElement, id: string, stillOpen: () => 
     resizing = setTimeout(() => {
       if (window.innerWidth === width) return;
       width = window.innerWidth;
+      keepPlace();
       save();
     }, RESIZE_SETTLED_MS);
   };
