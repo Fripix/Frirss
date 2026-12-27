@@ -456,6 +456,13 @@ la release publiée.
   s'affichent, une liste d'une seule ligne commençant par « 10-year » garde sa
   puce, un encadré « dialogue » ne recouvre plus le texte, et un article ne
   lance plus de son tout seul.
+- **iPhone tenu couché** : l'îlot ne recouvre plus les boutons, les vignettes
+  ni la fin des lignes.
+- **Fermer une recherche** ramène la liste à l'endroit où vous l'aviez laissée.
+- **Tablette, disposition bureau** : le bouton « + » pour ajouter un flux n'est
+  plus caché derrière la liste.
+- **App installée** : le logo du menu garde sa marge sous l'heure, sur iPhone et
+  sur iPad.
 
 ## Sécurité
 
