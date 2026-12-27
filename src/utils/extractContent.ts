@@ -1342,7 +1342,7 @@ function gradesAsText(root: Element): void {
   // « rating_ed_v2@x1.png » : ni la version ni la densité ne sont un numéro.
   const fileOf = (address: string) => address.replace(/@\w+(?=\.\w+$)/, '').replace(/(?<![a-z])v\d+/gi, '').replace(/_+/g, '-');
   const said = (el: Element | null) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
-  const alone = (el: Element, box: Element | null): box is Element => !!box && /^(?:div|span)$/i.test(box.tagName) && box.childElementCount === 1 && !said(box);
+  const alone = (box: Element | null): box is Element => !!box && /^(?:div|span)$/i.test(box.tagName) && box.childElementCount === 1 && !said(box);
   const texts: Array<[Element, string]> = [];
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
     const label = (img.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
@@ -1354,10 +1354,10 @@ function gradesAsText(root: Element): void {
       .flatMap((attr) => (/srcset/i.test(attr.name) ? attr.value.split(/,\s+/).map((one) => one.trim().split(/\s+/)[0]) : [attr.value.trim()]));
     if (others.some((address) => address && fileOf(address) !== fileOf(src))) continue;
     const slice = img.parentElement;
-    if (!alone(img, slice)) continue;
+    if (!alone(slice)) continue;
     const frame = slice.parentElement;
     const mark = grade[2].replace(/[.,]/, '[-_.,]');
-    if (!alone(slice, frame) || !new RegExp(`(?:^|\\D)${mark}(?![-_.,]?\\d)`).test(slice.getAttribute('class') || '') || frame.closest('h1')) continue;
+    if (!alone(frame) || !new RegExp(`(?:^|\\D)${mark}(?![-_.,]?\\d)`).test(slice.getAttribute('class') || '') || frame.closest('h1')) continue;
     const before = frame.previousElementSibling;
     const beside = [before, frame.nextElementSibling];
     // Plusieurs notes côte à côte : un choix offert au lecteur, ou une étoile chacune.
@@ -1365,7 +1365,7 @@ function gradesAsText(root: Element): void {
     // Un critère, ou « Note de la rédaction », écrit juste avant dit déjà ce qu'est la note ; un paragraphe, non.
     const caption = said(before);
     // Son propre libellé peut être une boîte plus haut (« Note de la rédaction », test du Duux Bora 12L).
-    const higher = !before && alone(frame, frame.parentElement) ? said(frame.parentElement.previousElementSibling) : '';
+    const higher = !before && alone(frame.parentElement) ? said(frame.parentElement.previousElementSibling) : '';
     texts.push([img, (caption && caption.length <= 100) || (higher && label.startsWith(higher)) ? grade[1] : label]);
   }
   for (const [img, text] of texts) img.replaceWith(img.ownerDocument!.createTextNode(` ${text} `));
@@ -3510,7 +3510,7 @@ function leadsElsewhere(el: Element): boolean {
  * gabarit de ceux du corps (voir le serveur : « Documentation » et « Gestion
  * détaillée du document » du CERT-FR, campagne 1.11.5-r3).
  */
-function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: number) => boolean, card: (i: number) => boolean, base: string, sectionOf?: Map<number, number>): Set<number> {
+function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: number) => boolean, card: (i: number) => boolean, base: string, sectionOf: Map<number, number>): Set<number> {
   const out = new Set<number>();
   if (first < 0) return out;
   const shapeOf = (el: Element) => {
@@ -3536,7 +3536,7 @@ function sectionsAfter(units: Unit[], first: number, last: number, kept: (i: num
   let section: number[] = [];
   let carries = false;
   const close = () => {
-    if (carries) for (const i of section) { out.add(i); sectionOf?.set(i, section[0]); }
+    if (carries) for (const i of section) { out.add(i); sectionOf.set(i, section[0]); }
     section = [];
     carries = false;
   };

@@ -164,7 +164,7 @@ qu'un autre onglet avait ouvert depuis.
   montée en permanence (vide, `sr-only`, au repos) et s'efface dès qu'on
   retape ; un champ `autocomplete="username"` caché porte le nom du compte,
   pour que les gestionnaires de mots de passe sachent à quel compte rattacher
-  le nouveau. Tests : `GeneralTab.password.test.tsx`, bloc
+  le nouveau. Tests : `AccountTab.password.test.tsx`, bloc
   `change-password` de `server/test/api.test.ts` (sa limite est propre au
   compte, elle n'entame pas celle de la connexion).
 
@@ -262,7 +262,7 @@ le dit aussi).
   **Limite connue, assumée** : avec les inscriptions ouvertes, un compte local
   créé avec l'adresse de quelqu'un qui viendra plus tard par SSO bloque sa
   première connexion (`link_required`) ; l'admin débloque. Tests :
-  `server/test/oidcLink.test.ts` (fournisseur simulé), `GeneralTab.password.test.tsx`,
+  `server/test/oidcLink.test.ts` (fournisseur simulé), `AccountTab.password.test.tsx`,
   `AdminTab.confirm.test.tsx`, `oidcFragment.test.ts`.
 - **`redirect_uri` sans `X-Forwarded-Host`** (1.8.0) : sans `FRIRSS_BASE_URL`,
   l'hôte vient de `Host` seul, que nginx transmet avec son port
@@ -950,7 +950,7 @@ filtre Non lus à chaque ouverture.
 
 - **Où** : `src/lib/startupView.ts` (`normalizeStartupView`, `startupAction`,
   testés), `uiStore.startupView`, le premier effet de démarrage d'`App.tsx`,
-  `GeneralTab.tsx`
+  `ReadingTab.tsx`
 - **Une vue choisie compte comme « restaurée »** (`restoredViewRef`) : sans
   quoi le réconciliateur de portée du filtre Non lus, qui tourne après la
   synchronisation des préférences, la renverserait. « Tous les flux » appelle
@@ -1083,7 +1083,7 @@ par un lecteur qui lit dans l'ordre de parution.
   `effectiveOrder()` (surcharge du flux ?? global), jamais en lisant
   `articleOrder` ou `FeedSetting.order` directement ; `uiStore.articleOrder`,
   `setArticleOrder`, `setFeedArticleOrder` (pas `setFeedOrder`, qui range les
-  flux d'une catégorie) ; `GeneralTab.tsx`, `Sidebar.tsx` (`FeedOrderPicker`)
+  flux d'une catégorie) ; `ReadingTab.tsx`, `Sidebar.tsx` (`FeedOrderPicker`)
 - **C'est FreshRSS qui livre l'ordre, pas FriRSS qui trie.** La liste se charge
   page par page : trier localement ne réordonnerait que les pages déjà reçues,
   et les plus anciens d'un flux sont sur la dernière. `getStreamContents()`
@@ -3250,7 +3250,7 @@ flux**.
 - **Où** : `src/lib/unreadScope.ts` (la règle et les changements de portée,
   testés), `src/stores/uiStore.ts` (`unreadOnlyScope`, `unreadOnlyAll`,
   `unreadOnlyByFeed`, `isUnreadOnly`), `feedStore.setUnreadFilter`,
-  `src/components/Preferences/GeneralTab.tsx`
+  `src/components/Preferences/ReadingTab.tsx`
 - **Spec** : `docs/superpowers/specs/2026-09-10-unread-filter-scope-design.md`
 - **Par flux** : chaque flux, catégorie et étiquette retient son choix
   (`unreadOnlyByFeed`, la clé `''` désignant la vue d'accueil). Le filtre a

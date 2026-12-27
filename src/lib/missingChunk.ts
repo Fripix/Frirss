@@ -60,8 +60,8 @@ export function chunkLoaded(storage: OuterAuthStorage | null): void {
 const TEXT_FIELDS = 'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], [contenteditable="true"]';
 
 /** Un champ de l'app contient-il du texte ? Pas ceux du corps d'un article. */
-export function hasTypedText(root: ParentNode = document): boolean {
-  return [...root.querySelectorAll<HTMLElement>(TEXT_FIELDS)].some((el) => {
+export function hasTypedText(): boolean {
+  return [...document.querySelectorAll<HTMLElement>(TEXT_FIELDS)].some((el) => {
     if (el.closest('.article-content')) return false;
     const text = 'value' in el ? String((el as HTMLInputElement).value) : el.textContent ?? '';
     return text.trim() !== '';

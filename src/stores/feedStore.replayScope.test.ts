@@ -145,7 +145,7 @@ describe('rejeu : la portée et la session sont revérifiées avant chaque actio
   });
 
   // N3 : `memeContexte` ne comparait que les deux bouts de l'envoi. Le vrai
-  // `editTag` attend `ensureToken()` avant de construire sa requête : un
+  // `editTag` peut attendre avant que sa requête parte (intercepteurs) : un
   // aller-retour 1 → 2 → 1 pendant cette attente l'envoyait au serveur 2,
   // puis le contrôle d'après envoi revoyait le 1 et sortait l'action.
   it('aller-retour de serveur pendant un envoi : l’action est gardée (N3)', async () => {
