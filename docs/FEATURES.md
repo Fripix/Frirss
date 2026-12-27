@@ -2008,7 +2008,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     l'on se retrouvait des dizaines d'articles plus loin (corrigé en 1.12.0,
     sur tous les appareils). Tourner l'appareil ou marquer lu un résultat
     pendant cette attente n'y change rien (`noteListOwner`, gardé hors du
-    composant, que la rotation remonte). Chaque vue retient aussi l'article qui était en haut et son
+    composant, que la rotation remonte). Rouvrir le flux depuis la barre
+    latérale remplace les résultats d'un coup : sa place est rendue tout de
+    suite, même si la recherche trouvait toute sa liste. Chaque vue retient aussi l'article qui était en haut et son
     décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
     il reprend sa place dès la restauration s'il est dans la liste affichée
     (cache mémoire vide, liste remontée après la relecture en 2 colonnes), et

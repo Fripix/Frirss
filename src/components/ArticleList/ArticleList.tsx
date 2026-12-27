@@ -78,22 +78,27 @@ const listAnchorMem = new Map<string, ListAnchor>();
 // À qui est la liste affichée : son serveur, sa vue, sa recherche. Gardé hors du
 // composant : la liste se remonte quand on tourne l'appareil, et elle prenait
 // les résultats d'une recherche qui se ferme pour la liste de la vue.
-interface ListOwner { list: Article[]; server: string; view: string; search: string }
+// `closing` : la recherche s'est fermée en laissant ses résultats à l'écran.
+interface ListOwner { list: Article[]; server: string; view: string; search: string; closing?: boolean }
 let listOwner: ListOwner | null = null;
 /**
  * Relève à qui est `list`, qui vient de changer (ou d'être remontée : la même
  * liste garde son propriétaire). Fermer une recherche laisse ses résultats à
  * l'écran jusqu'à la relecture : ceux dont une ligne change entre-temps (lue,
- * cochée) restent des résultats.
+ * cochée) restent des résultats. Rouvrir le flux depuis la barre latérale, lui,
+ * remplace les résultats d'un coup : c'est la liste de la vue.
  */
 const noteListOwner = (list: Article[]): void => {
   const before = listOwner;
-  if (before?.list === list) return;
   const { selectedFeed, filter, searchQuery, loading, revalidating } = useFeedStore.getState();
+  if (before?.list === list) {
+    before.closing = !!before.search && !searchQuery;
+    return;
+  }
   const now: ListOwner = {
     list, server: String(useAuthStore.getState().activeServerId ?? ''), view: `${selectedFeed?.id ?? ''}:${filter}`, search: searchQuery,
   };
-  if (before?.search && !searchQuery && (loading || revalidating) && list.length > 0
+  if (before?.closing && !searchQuery && (loading || revalidating) && list.length > 0
     && before.server === now.server && before.view === now.view) {
     const results = new Set(before.list.map((a) => a.id));
     if (list.every((a) => results.has(a.id))) { listOwner = { ...before, list }; return; }
@@ -707,7 +712,7 @@ export default function ArticleList() {
   // les résultats jusqu'à sa liste. Rendue sur eux, la position partait avec le
   // résultat que le navigateur gardait en place à l'arrivée de la liste
   // (ancrage du défilement) : 40 articles plus bas.
-  useLayoutEffect(() => { noteListOwner(articles); }, [articles]);
+  useLayoutEffect(() => { noteListOwner(articles); }, [articles, searchQuery]);
   useLayoutEffect(() => {
     if (listOwner?.server !== String(useAuthStore.getState().activeServerId ?? '')
       || listOwner.search !== useFeedStore.getState().searchQuery) {

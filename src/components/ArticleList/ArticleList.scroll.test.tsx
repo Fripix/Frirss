@@ -888,6 +888,18 @@ describe('la position de défilement appartient à la vue (L-09)', () => {
       expect(scroller().scrollTop).toBe(200);
     });
 
+    it('le flux affiché rouvert depuis une recherche qui trouvait toute sa liste : sa place tout de suite, puis le lecteur garde la main', () => {
+      start(2000);
+      search(rows(100));
+      moveTo(300);
+      // La barre latérale : la recherche se ferme et la liste gardée la remplace d'un coup.
+      act(() => useFeedStore.setState({ searchQuery: '', articles: rows(100), revalidating: true }));
+      expect(scroller().scrollTop).toBe(2000);
+      moveTo(600);
+      answer(rows(100));
+      expect(scroller().scrollTop).toBe(600);
+    });
+
     it('tourné sans recherche : la place de la vue est rendue au montage, comme avant', () => {
       start(730);
       act(() => useFeedStore.setState({ revalidating: true }));
