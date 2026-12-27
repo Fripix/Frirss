@@ -9443,7 +9443,11 @@ images consultés restent lisibles sans réseau.
   flux), et la réponse d'un serveur quitté s'affichait sur le nouveau et
   entrait dans ses caches. Les étiquettes et compteurs spéciaux se gardent de
   même. **La déconnexion vide les listes et la barre latérale du compte qui
-  part** (`clearOfflineViews('7@')`, tous ses serveurs, `ownedByAccount`), plus
+  part** (`clearOfflineViews('7@')`, tous ses serveurs, `ownedByAccount`), pas
+  le texte des articles complets : ce magasin est commun aux comptes, et un
+  extrait y reste 30 jours, plus longtemps s'il est épinglé. Rien n'en apparaît au compte
+  suivant, mais sur un appareil partagé, seul l'effacement des données du site
+  l'enlève. Elle vide aussi
   les clés sans portée d'avant 1.8.0, et le cache mémoire ; la file d'actions
   reste, rangée par compte. **Rien ne se range sans compte** (1.12.0,
   `listPut` et `subsPut`, `feedStore.sessionEndedOffline.test.ts`) : une
