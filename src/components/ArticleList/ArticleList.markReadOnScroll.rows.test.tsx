@@ -471,6 +471,26 @@ describe('Marquer lu au défilement — une ligne change de hauteur sans défile
     expect(marked).not.toHaveBeenCalled();
   });
 
+  it('fermer une recherche rend la liste à sa place : les résultats vus et passés au-dessus ne sont pas marqués', async () => {
+    const list = rows('a', 40);
+    render(<ArticleList />);
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: list }); });
+    await scrollTo(2500);
+    await act(async () => { useFeedStore.setState({ searchQuery: 'nas', articles: [0, 3, 6, 9, 12, 30].map((i) => list[i]) }); });
+    await settle();
+    marked.mockClear();
+    await act(async () => { useFeedStore.setState({ searchQuery: '', revalidating: true }); });
+    await settle();
+    await act(async () => { useFeedStore.setState({ articles: list, revalidating: false }); });
+    await settle();
+    expect(scroller().scrollTop).toBe(2500);
+    expect(marked).not.toHaveBeenCalled();
+    // Et le défilement d'après marque de nouveau ce qui est dépassé.
+    await scrollTo(2800);
+    expect(markedIds()).toEqual(['a25', 'a26', 'a27']);
+  });
+
   it('changer l’ordre, la liste arrivant au rendu suivant : rien n’est marqué', async () => {
     shrink = 20;
     render(<ArticleList />);

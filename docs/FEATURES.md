@@ -1942,7 +1942,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     affichée sous la vue du nouveau, n'est ni restaurée ni relevée : une image
     entre la bascule et le rechargement (lien d'article d'un autre serveur,
     suppression du serveur actif) y rangeait la position de l'ancienne liste,
-    bornée à sa hauteur. Chaque vue retient aussi l'article qui était en haut et son
+    bornée à sa hauteur. **Fermer une recherche** suit la même règle : ses
+    résultats restent affichés le temps que la liste revienne, et rien n'est
+    rendu ni relevé sur eux. La position était posée sur les résultats, le
+    navigateur gardait ensuite l'un d'eux en place à l'arrivée de la liste, et
+    l'on se retrouvait des dizaines d'articles plus loin (corrigé en 1.12.0,
+    sur tous les appareils). Chaque vue retient aussi l'article qui était en haut et son
     décalage (`listAnchorMem`, relevé au défilement par `firstVisibleIndex`) :
     il reprend sa place dès la restauration s'il est dans la liste affichée
     (cache mémoire vide, liste remontée après la relecture en 2 colonnes), et

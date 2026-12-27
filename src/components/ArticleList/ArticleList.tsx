@@ -675,12 +675,18 @@ export default function ArticleList() {
   // (lien d'article d'un autre serveur, suppression du serveur actif), un
   // `scroll` rangeait sous le nouveau serveur la position de l'ancienne liste,
   // bornée à sa hauteur. Cette liste-là ne se restaure pas.
-  const listServerRef = useRef(activeServerId);
+  //
+  // Sa recherche, pour la même raison : fermer une recherche rend la vue sur
+  // les résultats jusqu'à sa liste. Rendue sur eux, la position partait avec le
+  // résultat que le navigateur gardait en place à l'arrivée de la liste
+  // (ancrage du défilement) : 40 articles plus bas.
+  const listOwnerRef = useRef({ server: activeServerId, search: searchQuery });
   useLayoutEffect(() => {
-    listServerRef.current = useAuthStore.getState().activeServerId;
+    listOwnerRef.current = { server: useAuthStore.getState().activeServerId, search: useFeedStore.getState().searchQuery };
   }, [articles]);
   useLayoutEffect(() => {
-    if (String(listServerRef.current ?? '') !== String(useAuthStore.getState().activeServerId ?? '')) {
+    if (String(listOwnerRef.current.server ?? '') !== String(useAuthStore.getState().activeServerId ?? '')
+      || listOwnerRef.current.search !== useFeedStore.getState().searchQuery) {
       restoredKeyRef.current = null;
       return;
     }
@@ -702,6 +708,9 @@ export default function ArticleList() {
       return;
     }
     const pixels = listScrollMem.get(scrollKey) ?? 0;
+    // Un bond, pas un défilement : une ligne vue dans la liste d'avant
+    // (résultats d'une recherche) et passée au-dessus n'a pas été dépassée.
+    seenRef.current.clear();
     el.scrollTop = pixels;
     // L'article du haut, s'il est dans la liste affichée : c'est souvent déjà
     // la liste relue (cache mémoire vide, liste remontée après la relecture en
@@ -734,7 +743,7 @@ export default function ArticleList() {
       const shown = revealRow(el, waiting.id);
       if (shown) holdRevealedRow(el, shown.row, !shown.moved);
     }
-  }, [loading, articles.length, scrollKey, holdRevealedRow]);
+  }, [loading, articles, scrollKey, holdRevealedRow]);
 
   // La relecture d'une vue vient de finir : si la liste est en bas, la suite se
   // charge. Seul un `scroll` le décidait, et `loadMore` le refuse en silence
@@ -967,7 +976,10 @@ export default function ArticleList() {
     };
   }, [isDesktop, silentRefresh]);
 
-  useEffect(() => {
+  // Avant la première image : une liste qui se monte ailleurs que tout en haut
+  // (téléphone tourné dans un article) émet son `scroll` aussitôt, et la place
+  // retenue restait celle de l'autre sens.
+  useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
     el.addEventListener('scroll', handleScroll);

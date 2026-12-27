@@ -4,6 +4,7 @@
 // charge quand la relecture finit en bas, la ligne choisie au clavier reste à
 // l'écran, et passer de la liste à la grille garde l'article en haut.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { useLayoutEffect } from 'react';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import type { Article } from '../../types';
 
@@ -725,6 +726,132 @@ describe('la position de défilement appartient à la vue (L-09)', () => {
       act(() => useFeedStore.setState({ selectedFeed: feedA, articles: rows(100) }));
       expect(scroller().scrollTop).toBe(2500);
     });
+  });
+
+  // Fermer une recherche rend la vue AVANT sa liste : les résultats restent à
+  // l'écran le temps de la relecture. La position était rendue sur ces
+  // résultats ; le navigateur gardait ensuite un résultat à sa place quand la
+  // liste arrivait (ancrage du défilement), et l'on se retrouvait 40 articles
+  // plus bas. Vu en tournant l'iPhone dans un article, mais la rotation ne
+  // faisait que descendre la liste de quelques lignes.
+  describe('fermer une recherche rend la place d’où elle a été lancée', () => {
+    const full = rows(100);
+    const hits = [0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90, 99].map((i) => full[i]);
+    const search = (list: Article[] = hits) => {
+      act(() => useFeedStore.setState({ searchQuery: 'nas', articles: list }));
+    };
+    /** `clearSearch` : la vue revient, les résultats restent, la relecture part. */
+    const close = () => act(() => useFeedStore.setState({ searchQuery: '', revalidating: true }));
+    const answer = (list: Article[] = full) => act(() => useFeedStore.setState({ articles: list, revalidating: false }));
+    /** Un défilement qui n'est pas de l'app : l'ancrage du navigateur, ou le lecteur. */
+    const moveTo = (top: number) => { scroller().scrollTop = top; fireEvent.scroll(scroller()); };
+    const start = (top: number) => {
+      useFeedStore.setState({ articles: full });
+      render(<ArticleList />);
+      moveTo(top);
+    };
+
+    it('l’ancrage du navigateur sur un résultat ne déplace pas la liste', () => {
+      start(730);
+      search();
+      close();
+      moveTo(4500);
+      answer();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it('autant de résultats que d’articles dans la liste : pareil', () => {
+      start(730);
+      search(rows(100, 'r'));
+      close();
+      moveTo(4500);
+      answer();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it('la place relevée pendant l’attente (résultats défilés) n’écrase pas celle de la vue', () => {
+      const feedA = useFeedStore.getState().selectedFeed;
+      start(730);
+      search();
+      close();
+      moveTo(200);
+      act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+      expect(scroller().scrollTop).toBe(0);
+      act(() => useFeedStore.setState({ selectedFeed: feedA, articles: full }));
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it('deux nouveautés arrivées pendant la recherche : l’article du haut reprend sa place', () => {
+      start(730);
+      search();
+      close();
+      answer([...rows(2, 'n'), ...full]);
+      expect(scroller().scrollTop).toBe(930);
+    });
+
+    it('recherche lancée d’en haut : la liste revient en haut', () => {
+      start(0);
+      search();
+      moveTo(300);
+      close();
+      answer();
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('les résultats s’ouvrent en haut, pas à la place de la vue ; une autre recherche aussi', () => {
+      start(3000);
+      search(rows(60, 'r'));
+      expect(scroller().scrollTop).toBe(0);
+      moveTo(1200);
+      act(() => useFeedStore.setState({ searchQuery: 'lune', articles: rows(60, 'q') }));
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('la requête posée avant ses résultats (résultats gardés en mémoire) : ils s’ouvrent en haut', () => {
+      start(3000);
+      act(() => useFeedStore.setState({ searchQuery: 'nas' }));
+      act(() => useFeedStore.setState({ articles: rows(60, 'r') }));
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('la liste remontée pendant la recherche (appareil tourné) : la fermer rend encore la place', () => {
+      start(730);
+      search();
+      cleanup();
+      render(<ArticleList />);
+      close();
+      moveTo(4500);
+      answer();
+      expect(scroller().scrollTop).toBe(730);
+    });
+
+    it('le défilement d’après s’enregistre de nouveau pour la vue', () => {
+      const feedA = useFeedStore.getState().selectedFeed;
+      start(730);
+      search();
+      close();
+      answer();
+      moveTo(1500);
+      act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b') }));
+      act(() => useFeedStore.setState({ selectedFeed: feedA, articles: full }));
+      expect(scroller().scrollTop).toBe(1500);
+    });
+  });
+
+  // La liste se remonte quand on tourne un téléphone (une colonne ↔ deux), et
+  // la ligne de l'article ouvert y est amenée au montage. Le `scroll` de ce
+  // déplacement part avant la première image, donc avant les effets différés :
+  // personne ne l'écoutait encore, et la vue gardait la place de l'autre sens.
+  it('la place prise au montage est retenue, son `scroll` partant avant la première image', () => {
+    const feedA = useFeedStore.getState().selectedFeed;
+    const list = rows(100);
+    useFeedStore.setState({ articles: list, selectedArticle: list[20] });
+    const FirstFrame = () => { useLayoutEffect(() => { fireEvent.scroll(scroller()); }, []); return <ArticleList />; };
+    render(<FirstFrame />);
+    expect(scroller().scrollTop).toBe(1300);
+    act(() => useFeedStore.setState({ selectedFeed: { id: `feed/s${++view}`, title: 'G' } as never, articles: rows(100, 'b'), selectedArticle: null }));
+    act(() => useFeedStore.setState({ selectedFeed: feedA, articles: list }));
+    expect(scroller().scrollTop).toBe(1300);
   });
 
   it('la relecture finie en bas de la liste charge la suite, une seule fois', () => {
