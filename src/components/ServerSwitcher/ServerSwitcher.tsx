@@ -46,7 +46,7 @@ export default function ServerSwitcher() {
   return (
     <nav
       aria-label={t('servers.label')}
-      className={`flex justify-center flex-shrink-0 ${isMobile ? 'px-2 py-1' : 'px-3 py-2'}`}
+      className={`flex justify-center flex-shrink-0 ${isMobile ? 'edge-px-2 py-1' : 'edge-px-3 py-2'}`}
       style={{
         background: 'var(--topbar-bg)',
         borderBottom: '1px solid var(--sidebar-divider)',

@@ -4,6 +4,7 @@ import { useBackLayer } from '../../hooks/useAndroidBack';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useFeedStore } from '../../stores/feedStore';
+import { edgeInsets } from '../../lib/clampToViewport';
 import { savedCategories, categoryLabelId } from '../../lib/savedCategories';
 import { useUiStore } from '../../stores/uiStore';
 import type { Article } from '../../types';
@@ -54,7 +55,8 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
   // A portal, not an inline popover: inside the toolbar it was clipped by the
   // surrounding flex row and pushed the buttons around.
   const WIDTH = 210;
-  const left = Math.min(Math.max(8, anchor.x - WIDTH / 2), window.innerWidth - WIDTH - 8);
+  const edge = edgeInsets();
+  const left = Math.min(Math.max(8 + edge.left, anchor.x - WIDTH / 2), window.innerWidth - WIDTH - 8 - edge.right);
   const top = Math.min(anchor.y + 6, window.innerHeight - 260);
 
   return createPortal(

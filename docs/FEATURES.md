@@ -1581,6 +1581,23 @@ d'adopter la disposition mobile.
   garde `100vh` par un `@supports`. `shellHeight.test.ts` refuse tout écran
   calé sur `h-screen` ou `100vh` en dur.
 
+- **Téléphone couché : rien sous l'îlot.** La page va d'un bord à l'autre de
+  l'écran (`viewport-fit=cover`), et sur un iPhone tourné l'îlot (ou l'encoche)
+  recouvrait boutons, vignettes et fins de lignes. Chaque surface qui touche un
+  bord ajoute la largeur de l'encoche à sa marge (`--edge-l`, `--edge-r`,
+  `index.css` ; classes `edge-px-*`, les marges de Tailwind plus le bord) : le
+  **fond va jusqu'au bord, le contenu s'en écarte**. Liste, grille, volet de
+  lecture et sa barre, article voisin pendant le balayage, tiroir, Préférences,
+  recherche, feuilles du bas, bandeaux, menus flottants (`clampToViewport`).
+  Côte à côte, seule la liste dégage la gauche et seul le volet la droite
+  (`edge-r-inner`, `edge-l-inner`) : la place n'est pas perdue deux fois, et la
+  liste garde sa largeur utile. Sans encoche (ordinateur, iPad, téléphone
+  droit), les deux valent zéro et rien ne change.
+  ⚠️ **Toute nouvelle surface collée à un bord** doit prendre `edge-px-*` au
+  lieu de `px-*`, sinon elle repasse sous l'îlot.
+  Limite : la disposition bureau à trois colonnes, forcée sur un téléphone
+  couché, laisse moins de 200 px au volet ; sa barre se fait défiler.
+
 ### Raccourcis clavier
 Navigation et actions au clavier, chaque raccourci réassignable. Gestes intégrés
 non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).

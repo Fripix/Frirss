@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { clampToViewport, MENU_MARGIN } from './clampToViewport';
+// @vitest-environment jsdom
+import { afterEach, describe, it, expect } from 'vitest';
+import { clampToViewport, edgeInsets, MENU_MARGIN } from './clampToViewport';
 
 const iphone = { vw: 390, vh: 844 };
 const menu = { w: 236, h: 300 };
@@ -34,5 +35,28 @@ describe('clampToViewport', () => {
   it('accepte une position négative sans la propager', () => {
     expect(clampToViewport({ x: -50, y: -20, ...menu, ...iphone }))
       .toEqual({ left: MENU_MARGIN, top: MENU_MARGIN });
+  });
+});
+
+/* iPhone couché : l'îlot recouvrait le bord d'un menu ramené à 8 px de l'écran. */
+describe('clampToViewport — encoche d’un téléphone couché', () => {
+  const root = document.documentElement.style;
+  const land = { vw: 874, vh: 402, ...menu };
+  afterEach(() => { root.removeProperty('--edge-l'); root.removeProperty('--edge-r'); });
+
+  it('sans encoche, les bords valent zéro', () => {
+    expect(edgeInsets()).toEqual({ left: 0, right: 0 });
+  });
+
+  it('le menu reste hors de l’encoche, des deux côtés', () => {
+    root.setProperty('--edge-l', '62px');
+    root.setProperty('--edge-r', '62px');
+    expect(clampToViewport({ x: 10, y: 20, ...land }).left).toBe(62 + MENU_MARGIN);
+    expect(clampToViewport({ x: 860, y: 20, ...land }).left).toBe(874 - 236 - MENU_MARGIN - 62);
+  });
+
+  it('une position qui tient déjà ne bouge pas', () => {
+    root.setProperty('--edge-l', '62px');
+    expect(clampToViewport({ x: 300, y: 20, ...land }).left).toBe(300);
   });
 });

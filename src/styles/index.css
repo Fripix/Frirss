@@ -37,6 +37,56 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/* ── Bords gauche et droit : l'encoche d'un téléphone couché ───────────
+   La page va d'un bord à l'autre de l'écran (`viewport-fit=cover`), et sur un
+   iPhone tourné l'îlot recouvrait boutons, vignettes et fins de lignes. Chaque
+   surface qui touche un bord ajoute donc `--edge-l` / `--edge-r` à SA marge :
+   le fond va jusqu'au bord, le contenu s'en écarte. Zéro partout ailleurs
+   (ordinateur, iPad, téléphone droit), donc rien n'y change.
+   Côte à côte, un volet ne touche qu'un bord : `edge-l-inner` / `edge-r-inner`
+   annulent l'autre pour tout ce qu'il contient, sinon la place serait perdue
+   deux fois entre la liste et l'article. Garde-fou : `edgeInsets.test.ts`. */
+:root {
+  --edge-l: env(safe-area-inset-left, 0px);
+  --edge-r: env(safe-area-inset-right, 0px);
+}
+.edge-l-inner { --edge-l: 0px; }
+.edge-r-inner { --edge-r: 0px; }
+/* Les marges de Tailwind (`px-4`…), plus le bord. */
+@layer utilities {
+  .edge-px-0 { padding-left: var(--edge-l); padding-right: var(--edge-r); }
+  .edge-px-2 { padding-left: calc(0.5rem + var(--edge-l)); padding-right: calc(0.5rem + var(--edge-r)); }
+  .edge-px-2\.5 { padding-left: calc(0.625rem + var(--edge-l)); padding-right: calc(0.625rem + var(--edge-r)); }
+  .edge-px-3 { padding-left: calc(0.75rem + var(--edge-l)); padding-right: calc(0.75rem + var(--edge-r)); }
+  .edge-px-4 { padding-left: calc(1rem + var(--edge-l)); padding-right: calc(1rem + var(--edge-r)); }
+  .edge-px-5 { padding-left: calc(1.25rem + var(--edge-l)); padding-right: calc(1.25rem + var(--edge-r)); }
+  .edge-px-6 { padding-left: calc(1.5rem + var(--edge-l)); padding-right: calc(1.5rem + var(--edge-r)); }
+  .edge-px-8 { padding-left: calc(2rem + var(--edge-l)); padding-right: calc(2rem + var(--edge-r)); }
+  .edge-pl-5 { padding-left: calc(1.25rem + var(--edge-l)); }
+  .edge-pr-5 { padding-right: calc(1.25rem + var(--edge-r)); }
+}
+/* L'en-tête de la liste et son bandeau n'ont pas de marge à eux : leurs
+   rangées gardent les leurs, à l'intérieur. */
+.article-list-header,
+.new-articles-banner,
+.bottom-sheet {
+  padding-left: var(--edge-l);
+  padding-right: var(--edge-r);
+}
+/* Un bord transparent plutôt qu'une marge : la sienne change avec la largeur
+   du volet, et le fond passe de toute façon dessous. */
+.reading-toolbar {
+  border-left: var(--edge-l) solid transparent;
+  border-right: var(--edge-r) solid transparent;
+}
+/* La barre latérale se décale d'un bloc ; son bandeau de couleur, lui, va
+   jusqu'au bord. */
+.sidebar { padding-left: var(--edge-l); }
+.sidebar .sidebar-header {
+  margin-left: calc(-1 * var(--edge-l));
+  padding-left: calc(1rem + var(--edge-l));
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -1313,7 +1363,7 @@ html {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 5px 12px;
+  padding: 5px calc(12px + var(--edge-r)) 5px calc(12px + var(--edge-l));
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -1353,7 +1403,7 @@ html {
   /* Passe à la ligne et se borne à l'écran : en `nowrap`, la phrase du 504
      mesurait jusqu'à 800 px et sortait des deux côtés à 320 px. */
   width: max-content;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 32px - var(--edge-l) - var(--edge-r));
   box-sizing: border-box;
   border-radius: 22px;
   font-size: 14px;
@@ -1501,6 +1551,7 @@ html {
   position: absolute;
   top: 6px;
   left: 6px;
+  margin-left: var(--edge-l);
   width: 30px;
   height: 30px;
   display: flex;
@@ -1542,6 +1593,10 @@ html {
 .list-body--rail {
   --list-rail: 42px;
   padding-left: var(--list-rail);
+  /* Barre latérale fermée, le rail touche le bord : l'encoche s'y ajoute, et
+     les lignes n'ont plus à la compter. */
+  --edge-l: 0px;
+  border-left: env(safe-area-inset-left, 0px) solid var(--sidebar-bg);
   background: linear-gradient(to right,
     var(--sidebar-bg) calc(var(--list-rail) - 1px),
     var(--panel-border) calc(var(--list-rail) - 1px) var(--list-rail),
@@ -1666,7 +1721,7 @@ html {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-card-min, 240px), 100%), 1fr));
   gap: 14px;
-  padding: 14px;
+  padding: 14px calc(14px + var(--edge-r)) 14px calc(14px + var(--edge-l));
 }
 .article-grid--fixed {
   grid-template-columns: repeat(auto-fill, min(var(--grid-card-min, 240px), 100%));
@@ -1680,7 +1735,7 @@ html {
     justify-content: normal;
     grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-card-min-mobile, 160px), 100%), 1fr));
     gap: 10px;
-    padding: 10px;
+    padding: 10px calc(10px + var(--edge-r)) 10px calc(10px + var(--edge-l));
   }
 }
 
@@ -3266,7 +3321,7 @@ summary:focus-visible,
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 6px calc(12px + var(--edge-r)) 6px calc(12px + var(--edge-l));
   font-size: 12px;
   color: var(--list-summary);
   border-top: 1px solid var(--panel-border);

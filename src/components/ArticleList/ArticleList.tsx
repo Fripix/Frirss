@@ -129,7 +129,7 @@ interface PullState {
 export function DateSeparator({ label, count }: { label: string | null; count: number }) {
   return (
     <div
-      className="date-separator px-4 py-1.5 text-[11px] font-semibold uppercase tracking-widest sticky z-10 flex items-center gap-2"
+      className="date-separator edge-px-4 py-1.5 text-[11px] font-semibold uppercase tracking-widest sticky z-10 flex items-center gap-2"
       style={{
         color: 'var(--list-summary)',
         background: 'var(--panel-header-bg)',
@@ -1982,7 +1982,7 @@ export default function ArticleList() {
             n'est rendu sinon, donc aucun décalage. Texte simple, pas d'alerte. */}
         {bodyState === 'rows' && receptionNote && (
           <div
-            className="px-4 py-1.5 text-[11px]"
+            className="edge-px-4 py-1.5 text-[11px]"
             style={{ color: 'var(--list-time)', borderBottom: '1px solid var(--panel-border)' }}
           >
             {t('articleList.receptionOrderNote')}
@@ -2069,13 +2069,13 @@ export default function ArticleList() {
           ))
         )}
         {loadingMore && (
-          <div className="p-3 text-center text-xs" style={{ color: 'var(--list-summary)' }}>
+          <div className="edge-px-3 py-3 text-center text-xs" style={{ color: 'var(--list-summary)' }}>
             {t('articleList.loading')}
           </div>
         )}
         {bodyState === 'rows' && randomView && (
           <div
-            className="px-6 py-8 text-center"
+            className="edge-px-6 py-8 text-center"
             style={{ borderTop: '1px solid var(--panel-border)' }}
           >
             <button
@@ -2101,7 +2101,7 @@ export default function ArticleList() {
           /* Le bas d'une liste gardée n'est pas la fin de la vue : ni « fin de
              la liste », ni « Tout marquer lu » sur ce qui n'a pas été montré. */
           <div
-            className="px-6 py-8 text-center flex flex-col items-center gap-3"
+            className="edge-px-6 py-8 text-center flex flex-col items-center gap-3"
             style={{ borderTop: '1px solid var(--panel-border)' }}
           >
             <p className="text-xs" style={{ color: 'var(--list-summary)' }}>{t('articleList.savedListEnd')}</p>
@@ -2126,7 +2126,7 @@ export default function ArticleList() {
              issue, la même action que la barre d'outils (boîte de confirmation
              et Annuler compris). Voir `showEndOfListMarkAll`. */
           <div
-            className="px-6 py-8 text-center flex flex-col items-center gap-3"
+            className="edge-px-6 py-8 text-center flex flex-col items-center gap-3"
             style={{ borderTop: '1px solid var(--panel-border)' }}
           >
             <p className="text-xs" style={{ color: 'var(--list-summary)' }}>
@@ -2537,7 +2537,7 @@ function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, action
   }
 
   return (
-    <div className="px-8 py-12 text-center flex flex-col items-center gap-3">
+    <div className="edge-px-8 py-12 text-center flex flex-col items-center gap-3">
       <div
         className="rounded-full flex items-center justify-center"
         style={{
@@ -2696,7 +2696,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         {...gestures}
         onClick={onSelect}
         onKeyDown={(e) => e.key === 'Enter' && onSelect()}
-        className={`article-row w-full text-left flex items-center gap-2 px-4 py-2 cursor-pointer ${
+        className={`article-row w-full text-left flex items-center gap-2 edge-px-4 py-2 cursor-pointer ${
           active ? 'article-row-active bg-[var(--list-selected)]' : 'hover:bg-[var(--list-hover)]'
         }`}
         {...(stagger ? { 'data-stagger': '' } : {})}
@@ -2784,7 +2784,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
          CSS off this attribute, reusing the `inset 3px` idiom that already
          marks the selected row. */
       data-unread={article.read ? undefined : ''}
-      className={`article-row w-full text-left flex gap-3 px-4 py-3 cursor-pointer ${
+      className={`article-row w-full text-left flex gap-3 edge-px-4 py-3 cursor-pointer ${
         active ? 'article-row-active bg-[var(--list-selected)]' : 'hover:bg-[var(--list-hover)]'
       }`}
       {...(stagger ? { 'data-stagger': '' } : {})}

@@ -566,7 +566,7 @@ export default function Preferences() {
         aria-modal="true"
         aria-label={t('preferences.title')}
         tabIndex={-1}
-        className="relative z-[51] h-full shadow-2xl flex flex-col overflow-hidden outline-none"
+        className={`relative z-[51] h-full shadow-2xl flex flex-col overflow-hidden outline-none${isMobile ? '' : ' edge-l-inner'}`}
         style={{
           background: 'var(--panel-bg)',
           borderLeft: '1px solid var(--panel-border)',
@@ -580,7 +580,7 @@ export default function Preferences() {
       >
         {/* Header */}
         <div
-          className="prefs-panel-head px-5 py-3 flex items-center justify-between flex-shrink-0"
+          className="prefs-panel-head edge-px-5 py-3 flex items-center justify-between flex-shrink-0"
           style={{ borderBottom: '1px solid var(--panel-border)' }}
         >
           {/* ⚠️ `min-w-0` et la troncature ne sont pas cosmétiques : sans eux, le
@@ -650,7 +650,7 @@ export default function Preferences() {
         <div className="prefs-panel-body flex-1 flex min-h-0">
           <nav
             hidden={isMobile && !showNav}
-            className={`prefs-nav ${isMobile ? 'w-full' : 'w-[240px]'} flex-shrink-0 overflow-y-auto px-2.5 py-3`}
+            className={`prefs-nav ${isMobile ? 'w-full' : 'w-[240px]'} flex-shrink-0 overflow-y-auto edge-px-2.5 py-3`}
             style={{ borderRight: isMobile ? undefined : '1px solid var(--panel-border)', background: 'var(--panel-header-bg)' }}
             aria-label={t('preferences.title')}
           >
@@ -727,7 +727,7 @@ export default function Preferences() {
           <div
             ref={scrollRef}
             hidden={isMobile && showNav}
-            className="prefs-content flex-1 overflow-y-auto min-w-0"
+            className="prefs-content flex-1 overflow-y-auto min-w-0 edge-px-0"
           >
             {isMobile && (
               /* Toujours à portée : la barre colle en haut de la page, les

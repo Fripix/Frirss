@@ -159,12 +159,14 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
           son contenu (en-tête, boutons du bas) était hors de toute région. */}
       <aside
         ref={drawerRef}
-        className={`fixed top-0 left-0 h-full z-50 overflow-hidden${open ? ' shadow-2xl' : ''}`}
+        className={`fixed top-0 left-0 h-full z-50 overflow-hidden edge-r-inner${open ? ' shadow-2xl' : ''}`}
         style={{
-          width,
+          // L'encoche d'un téléphone couché s'ajoute, elle ne se prend pas sur
+          // la place des flux.
+          width: `calc(${width}px + var(--edge-l, 0px))`,
           transform: open
             ? `translateX(${dragging ? dragX : 0}px)`
-            : `translateX(-${width}px)`,
+            : `translateX(calc(-${width}px - var(--edge-l, 0px)))`,
           transition: drawerTransition,
           pointerEvents: open ? 'auto' : 'none',
         }}

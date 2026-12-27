@@ -170,7 +170,7 @@ export default function SwipeableArticleRow({
       {/* Action revealed when swiping RIGHT (read later) */}
       {isRight && (
         <div
-          className="absolute inset-0 flex items-center pl-5"
+          className="absolute inset-0 flex items-center edge-pl-5"
           style={{ background: swipeRightColor }}
         >
           <div
@@ -190,7 +190,7 @@ export default function SwipeableArticleRow({
       {/* Action revealed when swiping LEFT (read/unread) */}
       {isLeft && (
         <div
-          className="absolute inset-0 flex items-center justify-end pr-5"
+          className="absolute inset-0 flex items-center justify-end edge-pr-5"
           style={{ background: swipeLeftColor }}
         >
           <div
@@ -211,9 +211,14 @@ export default function SwipeableArticleRow({
       <div
         style={{
           transform: `translateX(${dragX}px)`,
+          // Téléphone couché : l'action se révèle au-delà de l'encoche, la
+          // ligne s'ouvre d'autant. Zéro ailleurs.
+          translate: dragX
+            ? `calc(${isRight ? progress : -progress} * var(${isRight ? '--edge-l' : '--edge-r'}, 0px))`
+            : undefined,
           // Pas de seuil de vitesse ici : ce geste écrit (lu, à lire plus tard),
           // un coup de doigt involontaire ne doit rien déclencher.
-          transition: dragging || prefersReducedMotion() ? 'none' : 'transform 0.25s var(--ease-drawer)',
+          transition: dragging || prefersReducedMotion() ? 'none' : 'transform 0.25s var(--ease-drawer), translate 0.25s var(--ease-drawer)',
           position: 'relative',
           zIndex: 1,
           background: 'var(--panel-bg)',

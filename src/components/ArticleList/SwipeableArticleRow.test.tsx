@@ -310,7 +310,7 @@ describe('SwipeableArticleRow — seuil et retour', () => {
 
   it('la ligne revient en un quart de seconde, sur la courbe commune', () => {
     const { slider } = setup();
-    expect(slider.style.transition).toBe('transform 0.25s var(--ease-drawer)');
+    expect(slider.style.transition).toBe('transform 0.25s var(--ease-drawer), translate 0.25s var(--ease-drawer)');
   });
 
   it('mouvement réduit : elle revient sans glisser', () => {

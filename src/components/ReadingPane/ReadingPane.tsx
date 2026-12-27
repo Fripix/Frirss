@@ -3,6 +3,7 @@ import { effectiveAutoExtract } from '../../lib/effectiveAutoExtract';
 import { isExtractableUrl, worthAutoExtracting } from '../../lib/extractFailures';
 import { useTranslation } from 'react-i18next';
 import { keyLabel } from '../../lib/keyLabel';
+import { edgeInsets } from '../../lib/clampToViewport';
 import { createPortal, flushSync } from 'react-dom';
 import { useFeedStore, READ_LATER_LABEL } from '../../stores/feedStore';
 import { useThemeStore } from '../../stores/themeStore';
@@ -701,7 +702,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           if (adj) {
             const side = goingNext ? 1 : -1;
             const preview = document.createElement('div');
-            preview.className = 'swipe-ghost';
+            preview.className = 'swipe-ghost edge-px-0';
             preview.style.cssText = `
               position:absolute;inset:0;
               transform:translateX(${side * w}px);
@@ -1631,7 +1632,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
 
   if (!selectedArticle) {
     return (
-      <div className="h-full flex items-center justify-center" style={{ background: 'var(--panel-bg)' }}>
+      <div className="h-full flex items-center justify-center edge-px-0" style={{ background: 'var(--panel-bg)' }}>
         <div className="text-center">
           <svg
             className="w-12 h-12 mx-auto mb-3"
@@ -2185,7 +2186,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           // Focalisable par script seulement : un bouton qui disparaît avec son
           // clic (« Réessayer ») y laisse le focus plutôt que sur `<body>`.
           tabIndex={-1}
-          className="absolute inset-0 overflow-y-auto nice-scroll outline-none"
+          className="absolute inset-0 overflow-y-auto nice-scroll outline-none edge-px-0"
           // `pinch-zoom` : sans lui, `pan-y` interdit aussi le zoom à deux
           // doigts dans l'article, là où il sert le plus.
           style={isMobileOrTablet ? { touchAction: 'pan-y pinch-zoom', overscrollBehaviorX: 'none', paddingBottom: '52px' } : undefined}
@@ -2539,7 +2540,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       {/* ── Mobile: bottom action bar (thumb-reachable) + ⋯ menu ── */}
       {isMobileOrTablet && (
         <div
-          className="reading-bottombar absolute bottom-0 inset-x-0 z-10 flex items-stretch"
+          className="reading-bottombar absolute bottom-0 inset-x-0 z-10 flex items-stretch edge-px-0"
           style={{
             background: 'var(--panel-header-bg)',
             borderTop: '1px solid var(--panel-border)',
@@ -3185,6 +3186,7 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
   //    (The reading toolbar uses overflow-x:auto, which would otherwise clip
   //    an absolutely-positioned dropdown — it'd "scroll inside the toolbar".)
   const anchor = menuRef.current?.getBoundingClientRect();
+  const edge = edgeInsets();
   return (
     <div className="relative" ref={menuRef}>
       {triggerButton}
@@ -3200,7 +3202,7 @@ export function LabelMenu({ article, variant }: LabelMenuProps) {
             background: 'var(--panel-bg)',
             border: '1px solid var(--panel-border)',
             top: anchor ? anchor.bottom + 4 : undefined,
-            left: anchor ? Math.max(8, Math.min(anchor.left, window.innerWidth - 232)) : undefined,
+            left: anchor ? Math.max(8 + edge.left, Math.min(anchor.left, window.innerWidth - 232 - edge.right)) : undefined,
           }}
         >
           {renderLabelList()}

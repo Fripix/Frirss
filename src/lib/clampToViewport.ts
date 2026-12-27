@@ -1,6 +1,18 @@
 /** Marge conservée entre un menu flottant et le bord de la fenêtre. */
 export const MENU_MARGIN = 8;
 
+/**
+ * Ce que l'encoche d'un téléphone couché prend de chaque côté (`--edge-l`,
+ * `--edge-r`, `index.css`) : 0 partout ailleurs. Un menu flottant est placé en
+ * pixels, il ne peut pas lire la feuille de style tout seul.
+ */
+export function edgeInsets(): { left: number; right: number } {
+  if (typeof document === 'undefined') return { left: 0, right: 0 };
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+  return { left: read('--edge-l'), right: read('--edge-r') };
+}
+
 export interface ClampInput {
   /** Position souhaitée, en coordonnées de fenêtre. */
   x: number;
@@ -28,8 +40,9 @@ export interface ClampInput {
  * gauche, là où commencent ses libellés, plutôt que sa fin.
  */
 export function clampToViewport({ x, y, w, h, vw, vh }: ClampInput): { left: number; top: number } {
+  const edge = edgeInsets();
   return {
-    left: Math.max(MENU_MARGIN, Math.min(x, vw - w - MENU_MARGIN)),
+    left: Math.max(MENU_MARGIN + edge.left, Math.min(x, vw - w - MENU_MARGIN - edge.right)),
     top: Math.max(MENU_MARGIN, Math.min(y, vh - h - MENU_MARGIN)),
   };
 }

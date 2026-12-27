@@ -516,11 +516,15 @@ export default function App() {
           <AppMain className="flex-1 flex overflow-hidden min-h-0">
             {!readingFocus && (
               <section
-                className="flex-shrink-0 overflow-hidden"
+                // Côte à côte, seule la liste touche le bord gauche et seul le
+                // volet touche le droit : chacun ne dégage que le sien. La
+                // liste garde sa largeur utile, sinon son en-tête passait à la
+                // ligne sur un téléphone couché (`--edge-l`, index.css).
+                className={`flex-shrink-0 overflow-hidden${selectedArticle ? ' edge-r-inner' : ''}`}
                 style={{
-                  width: selectedArticle ? '38%' : '100%',
-                  minWidth: selectedArticle ? '260px' : undefined,
-                  maxWidth: selectedArticle ? '380px' : undefined,
+                  width: selectedArticle ? 'calc(38% + var(--edge-l))' : '100%',
+                  minWidth: selectedArticle ? 'calc(260px + var(--edge-l))' : undefined,
+                  maxWidth: selectedArticle ? 'calc(380px + var(--edge-l))' : undefined,
                   borderRight: selectedArticle ? '1px solid var(--panel-border)' : undefined,
                 }}
               >
@@ -528,7 +532,7 @@ export default function App() {
               </section>
             )}
             {(selectedArticle || readingFocus) && (
-              <div className="flex-1 overflow-hidden" style={{ minWidth: 0 }}>
+              <div className={`flex-1 overflow-hidden${readingFocus ? '' : ' edge-l-inner'}`} style={{ minWidth: 0 }}>
                 <ReadingPane showBack={!readingFocus} />
               </div>
             )}
@@ -578,8 +582,8 @@ export default function App() {
         {sidebarVisible && !readingFocus && (
           <>
             <aside
-              className="flex-shrink-0 overflow-hidden"
-              style={{ width: sidebarWidth }}
+              className="flex-shrink-0 overflow-hidden edge-r-inner"
+              style={{ width: `calc(${sidebarWidth}px + var(--edge-l))` }}
             >
               <Sidebar />
             </aside>
@@ -588,16 +592,16 @@ export default function App() {
         )}
 
         {/* Right side: content + shortcut bar */}
-        <AppMain className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <AppMain className={`flex-1 flex flex-col overflow-hidden min-w-0${sidebarVisible && !readingFocus ? ' edge-l-inner' : ''}`}>
           <div className="flex-1 flex overflow-hidden">
             {/* Article List */}
             {showArticleList && (
               <>
                 <section
-                  className="flex-shrink-0 overflow-hidden min-w-0"
+                  className={`flex-shrink-0 overflow-hidden min-w-0${is2Panel ? '' : ' edge-r-inner'}`}
                   style={{
-                    width: is2Panel ? undefined : listWidth,
-                    minWidth: is2Panel ? undefined : `${MIN_LIST}px`,
+                    width: is2Panel ? undefined : `calc(${listWidth}px + var(--edge-l))`,
+                    minWidth: is2Panel ? undefined : `calc(${MIN_LIST}px + var(--edge-l))`,
                     flex: is2Panel ? '1' : undefined,
                   }}
                 >
@@ -609,7 +613,7 @@ export default function App() {
 
             {/* Reading Pane */}
             {showReadingPane && (
-              <div className="flex-1 overflow-hidden" style={{ minWidth: 0 }}>
+              <div className={`flex-1 overflow-hidden${showArticleList ? ' edge-l-inner' : ''}`} style={{ minWidth: 0 }}>
                 <ReadingPane showBack={is2Panel} />
               </div>
             )}

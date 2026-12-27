@@ -59,7 +59,7 @@ export default function ShortcutBar() {
 
   return (
     <div
-      className="flex-shrink-0 flex items-center gap-3 px-3 py-1"
+      className="flex-shrink-0 flex items-center gap-3 edge-px-3 py-1"
       style={{
         background: 'var(--panel-header-bg)',
         borderTop: '1px solid var(--panel-border)',

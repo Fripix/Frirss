@@ -15,12 +15,12 @@ export function ListSkeleton({ viewMode }: { viewMode: string }) {
     <div className="py-2" data-list-skeleton={compact ? 'compact' : viewMode === 'preview' ? 'preview' : 'simple'}>
       {[...Array(compact ? 14 : 8)].map((_, i) =>
         compact ? (
-          <div key={i} className="flex items-center gap-2 px-4 py-2" style={{ borderBottom: '1px solid var(--panel-border)' }}>
+          <div key={i} className="flex items-center gap-2 edge-px-4 py-2" style={{ borderBottom: '1px solid var(--panel-border)' }}>
             <div className="skeleton h-3 w-16 flex-shrink-0" />
             <div className="skeleton h-3.5 flex-1" />
           </div>
         ) : (
-          <div key={i} className="flex gap-3 px-4 py-3" style={{ borderBottom: '1px solid var(--panel-border)' }}>
+          <div key={i} className="flex gap-3 edge-px-4 py-3" style={{ borderBottom: '1px solid var(--panel-border)' }}>
             {viewMode === 'preview' && <div className="skeleton list-skeleton__thumb rounded flex-shrink-0" />}
             <div className="flex-1 space-y-2 py-1">
               <div className="skeleton h-3 w-24" />

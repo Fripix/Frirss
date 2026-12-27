@@ -15,7 +15,7 @@ describe('bandeau de relève — tient dans l’écran et se lit', () => {
   it('passe à la ligne et ne dépasse pas la largeur de l’écran', () => {
     const r = rule('.refresh-banner');
     expect(r).not.toMatch(/white-space:\s*nowrap/);
-    expect(r).toMatch(/max-width:\s*calc\(100vw - 32px\)/);
+    expect(r).toMatch(/max-width:\s*calc\(100vw - 32px - var\(--edge-l\) - var\(--edge-r\)\)/);
   });
 
   // À 320 px, « Activer » gardait sa largeur et poussait la croix hors de l'écran
