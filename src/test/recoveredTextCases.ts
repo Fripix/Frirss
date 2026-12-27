@@ -1412,33 +1412,37 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
     });
   });
 
-  // ── « {} » en tête de l'article (conflagrate.software) ───────────────
-  // Une accolade que le script de la page remplace par une animation.
-  describe(`${prefix}des accolades vides en tête de l’article sortent, rien d’autre`, () => {
-    const page = (before: string, after = '') => `<!doctype html><html><head><title>${TITLE}</title></head><body>${before}<h1>${TITLE}</h1>${paragraphs(1, 6)}${after}</body></html>`;
-    /** Le contenu de l'article, blancs réduits. */
-    const start = (html: string) => textOf(extract(html)).slice(0, 40);
+  // ── « {} » en tête de la page (conflagrate.software) ─────────────────
+  // Une accolade écrite juste avant le titre, l'emplacement d'une animation.
+  // Dans l'article, « {} » est du texte : du code, le sujet d'une phrase.
+  describe(`${prefix}des accolades vides juste avant le titre de la page sortent, rien d’autre`, () => {
+    const page = (before: string, after = '') => `<!doctype html><html><head><title>${TITLE}</title></head><body>${before}<h1>${TITLE}</h1>${after}${paragraphs(1, 6)}</body></html>`;
+    const said = (html: string) => textOf(extract(html));
 
-    it('avant le premier texte, seules dans leur bloc', () => {
-      for (const braces of ['<div id="ignite"><span>{}</span></div>', '<div>{}</div>', '<div>\n { } \n</div>', '<div><p>{{}}</p></div>']) {
-        expect(start(page(braces)), braces).toMatch(/^Paragraphe 1 :/);
-        expect(textOf(extract(page(braces)))).toContain(sentence(6, 'Paragraphe'));
+    it('seules dans leur `div`, premier texte de la page', () => {
+      for (const braces of ['<div id="ignite"><span>{}</span></div>', '<div>{}</div>', '<div>\n { } \n</div>', '<div></div><script>var a = 1;</script><div>{}</div>']) {
+        const text = said(page(braces));
+        expect(text, braces).not.toMatch(/[{}]/);
+        for (let i = 1; i <= 6; i++) expect(text).toContain(sentence(i, 'Paragraphe'));
       }
     });
 
-    it('des accolades plus loin, dans une phrase, du code, un tableau ou une liste restent', () => {
-      const kept = [
-        page('', '<p>{}</p><p>Voilà ce que rend la fonction, sans rien d’autre à lire autour.</p>'),
-        page(`<p>{} est un objet vide, et cette phrase ouvre l’article avec lui, assez longue pour compter.</p>`),
-        page('<pre>{}</pre>'), page('<p><code>{}</code></p>'),
-        page('<table><tr><td>{}</td><td>objet vide</td></tr><tr><td>[]</td><td>tableau vide</td></tr></table>'),
-        page('<ul><li>{}</li><li>un objet vide, écrit dans la première entrée de la liste</li></ul>'),
-      ];
-      for (const html of kept) expect(textOf(extract(html)), html.slice(60, 160)).toContain('{}');
+    it('dans l’article, en tête comprise, elles restent', () => {
+      const line = '<p>C’est un objet vide, et la suite de l’article explique pourquoi il compte.</p>';
+      const inner = ['<p>{}</p>', '<div>{}</div>', '<div class="cm-line"><span>{}</span></div>', '<p><b>{}</b></p>', '<p>{{}}</p>', '<figure><div>{}</div><figcaption>Un objet vide</figcaption></figure>', '<pre>{}</pre>', '<p><code>{}</code></p>'];
+      for (const one of inner) {
+        expect(said(page('', one + line)), one).toMatch(/\{\{?\}/);
+        expect(said(post(`${one}${line}${paragraphs(1, 6)}`)), one).toMatch(/\{\{?\}/);
+        expect(said(`<!doctype html><html><head><title>${TITLE}</title></head><body><main>${one}${line}${paragraphs(1, 6)}</main></body></html>`), one).toMatch(/\{\{?\}/);
+      }
     });
 
-    it('une première ligne d’un autre signe reste', () => {
-      for (const sign of ['***', '★★★★☆', '42', '?', '🚀', '{x}']) expect(textOf(extract(page(`<div>${sign}</div>`))), sign).toContain(sign);
+    it('avant un intertitre `h1` du corps, après du texte, ou loin du titre, elles restent', () => {
+      for (const before of [`${paragraph(20)}<div>{}</div>`, `<div>{}</div><p>C’est un objet vide, et la suite de l’article explique pourquoi il compte.</p>`, `<div>{}</div>${paragraph(20)}`]) expect(said(page(before)), before).toContain('{}');
+    });
+
+    it('un autre signe avant le titre reste', () => {
+      for (const sign of ['***', '★★★★☆', '42', '?', '🚀', '{x}']) expect(said(page(`<div>${sign}</div>`)), sign).toContain(sign);
     });
   });
 }

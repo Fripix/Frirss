@@ -595,8 +595,7 @@ function onceEach(article: ExtractedArticle, base: string): ExtractedArticle {
     const repeated = withoutRepeats(root, base);
     // Les ancres internes, ensuite : une seule relecture du résultat (campagne 1.12.0-r2).
     const noticed = dropAdNotices(root);
-    const braces = dropOpeningBraces(root);
-    if (!keepAnchorsInPage(root, base) && !repeated && !noticed && !braces) return article;
+    if (!keepAnchorsInPage(root, base) && !repeated && !noticed) return article;
     return { ...article, content: root.innerHTML, length: (root.textContent || '').length };
   } catch {
     return article;
@@ -4777,32 +4776,6 @@ function dropAdNotices(root: Element): boolean {
   return dropped;
 }
 
-/**
- * Des accolades vides en tête de l'article : l'emplacement que le script de la
- * page remplit (conflagrate.software : `<div><span>{}</span></div>`, une
- * animation). Seul le PREMIER texte de l'article est jugé, s'il n'est que cela
- * et seul dans son bloc : plus loin, dans une phrase, du code, une liste ou un
- * tableau, « {} » est du texte. Sur le résultat, après Readability et la garde,
- * dont le choix ne change donc pas (campagne 1.12.0-r5).
- */
-const EMPTY_BRACES = /^\{\s*\}$|^\{\{\s*\}\}$/;
-
-function dropOpeningBraces(root: Element): boolean {
-  let first: Node | null = root;
-  while (first && !(first.nodeType === 3 && (first.textContent || '').trim())) {
-    let next: Node | null = first.firstChild;
-    for (let up: Node | null = first; !next && up && up !== root; up = up.parentNode) next = up.nextSibling;
-    first = next;
-  }
-  if (!first || !EMPTY_BRACES.test((first.textContent || '').trim())) return false;
-  let block = first.parentElement;
-  while (block && block !== root && /^(?:span|b|i|em|strong)$/i.test(block.tagName)) block = block.parentElement;
-  if (!block || block === root || !/^(?:div|p)$/i.test(block.tagName) || block.closest(QUOTES_NOTICE)) return false;
-  if (!EMPTY_BRACES.test((block.textContent || '').trim()) || block.querySelector('img, picture, video, audio, iframe, svg, canvas')) return false;
-  block.remove();
-  return true;
-}
-
 /** Au-delà de ce texte, un bloc de liens sponsorisés n'est plus un encart. */
 const SPONSORED_BOX_MAX = 1000;
 
@@ -4941,6 +4914,31 @@ function keepHackerNewsItem(root: Element): void {
   }
 }
 
+/**
+ * Des accolades vides juste avant le titre de la page : l'emplacement que son
+ * script remplit (conflagrate.software : `<div><span>{}</span></div>`, puis le
+ * `<h1>`). Seulement le premier texte de la page, seul dans un `<div>` posé sous
+ * `<body>` et suivi du `<h1>`. Dans l'article, « {} » est du texte, même en
+ * tête : du code sans `<code>`, le sujet de la phrase qui suit. Marqué comme un
+ * voile, donc retiré APRÈS Readability, dont le choix ne change pas (campagne
+ * 1.12.0-r5).
+ */
+const EMPTY_BRACES = /^\{\s*\}$/;
+
+function veilOpeningBraces(root: Element): void {
+  const title = root.querySelector('h1');
+  const block = title?.previousElementSibling;
+  if (!block || !/^div$/i.test(block.tagName) || !/^body$/i.test(block.parentElement?.tagName ?? '')) return;
+  if (!EMPTY_BRACES.test((block.textContent || '').trim()) || block.querySelector('img, picture, video, audio, iframe, svg, canvas, pre, code')) return;
+  for (let before = block.previousSibling; before; before = before.previousSibling) {
+    if (before.nodeType === 3 ? (before.textContent || '').trim() : before.nodeType === 1 && visibleTextLength(before as Element, 1)) return;
+  }
+  for (let between = block.nextSibling; between && between !== title; between = between.nextSibling) {
+    if (between.nodeType === 3 && (between.textContent || '').trim()) return;
+  }
+  markVeil(block);
+}
+
 function dropPreferredSourceLogos(root: Element): void {
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
     for (let up = img.parentElement, depth = 0; up && up !== root && depth < 4; up = up.parentElement, depth++) {
@@ -4960,6 +4958,7 @@ export function stripBoilerplate(root: Element): void {
   dropPreferredSourceLogos(root);
   dropBareCounters(root);
   keepHackerNewsItem(root);
+  veilOpeningBraces(root);
   dropSponsoredBoxes(root);
   const total = visibleTextLength(root);
   // Texte des billets déjà mesurés (B-02), tenu à jour à chaque retrait :

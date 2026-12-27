@@ -153,7 +153,7 @@
  * 28 : 1.12.0 — l'appel « S'abonner à Numerama+ » ne ferme plus les
  *     récapitulatifs de Numerama ; une page de Hacker News donne le texte de
  *     la question, pas des auteurs sans leur texte ; des accolades vides
- *     n'ouvrent plus l'article (conflagrate.software) : les extraits v27, servis
- *     à l'instance de test, sont refaits.
+ *     avant le titre n'ouvrent plus l'article (conflagrate.software) : les
+ *     extraits v27, servis à l'instance de test, sont refaits.
  */
 export const EXTRACT_VERSION = 28;

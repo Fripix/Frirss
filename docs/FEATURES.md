@@ -7252,10 +7252,10 @@ serveur de développement en 1.4.4.)*
   liens `a.title.sponsor` sans autre texte ni image, moins de 1000 caractères ;
   tous ces encarts ensemble font moins de la moitié de l'article. Un lien sponsorisé dans une phrase, un bloc qui
   mêle d'autres liens ou du texte, un lien `rel="sponsored"` restent.
-  **Accolades vides en tête** (`dropOpeningBraces`, 1.12.0, sur le résultat) :
-  « {} » seul dans le premier bloc de l'article, l'emplacement d'une animation
-  (conflagrate.software), sort. Plus loin, dans une phrase, du code, une liste
-  ou un tableau, il reste.
+  **Accolades vides avant le titre** (`veilOpeningBraces`, 1.12.0) : « {} »,
+  premier texte de la page, seul dans un `<div>` posé sous `<body>` et suivi du
+  `<h1>`, l'emplacement d'une animation (conflagrate.software), sort après
+  Readability, comme un voile. Dans l'article, même en tête, il reste.
   **Libellé d'emplacement publicitaire** (`dropAdNotices`, 1.12.0, sur le
   résultat) : un bloc dont tout le texte est « Publicité, votre contenu
   continue ci-dessous » (Les Numériques), avec l'étiquette « Publicité » du même
