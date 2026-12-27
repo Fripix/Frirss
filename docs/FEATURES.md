@@ -4019,7 +4019,12 @@ jusqu'à la cible cherchée dans le corps de l'article seul (pas un élément de
 l'app), sans entrée d'historique : sur Android, la couche de l'article ne se
 ferme plus (le saut de fragment du navigateur émettait un `popstate`) ; sans
 cible dans l'article, la source s'ouvre à cette ancre dans un nouvel onglet
-(`src/lib/inPageAnchor.ts`). Un lien vide (`href=""` ou `#`) ne fait rien :
+(`src/lib/inPageAnchor.ts`). La cible tient ensuite en place pendant que les
+images se chargent (10 s au plus) : une image sans dimensions arrivée au-dessus
+poussait la note visée 512 px plus bas (1.12.0). Tout s'arrête au premier geste
+(molette, doigt, souris, touche) ou défilement, et la compensation du
+navigateur (`overflow-anchor`) est coupée pendant ce temps pour ne pas corriger
+deux fois. Un lien vide (`href=""` ou `#`) ne fait rien :
 il rechargeait FriRSS, ou fermait l'article sur Android (1.12.0). Un clic avec une touche de modification garde le
 comportement du navigateur) —, blocs de code et citations stylés. Mode Focus
 (article seul : il masque la barre latérale et la liste, sans plein écran du

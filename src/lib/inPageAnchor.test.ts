@@ -165,3 +165,106 @@ describe('followInPageAnchor — un lien `#…` du corps de l’article', () => 
     expect(event.defaultPrevented).toBe(false);
   });
 });
+
+// Campagne 1.12.0-r3 : une image sans dimensions, chargée juste après le saut,
+// poussait la note de coryzue 512 px plus bas. jsdom ne met rien en page : la
+// hauteur au-dessus de la cible est donnée ici, et le navigateur est joué.
+describe('followInPageAnchor — la cible tient en place quand une image se charge après le saut', () => {
+  let above = 0;
+  let resized: (() => void) | null = null;
+  let observers = 0;
+  const top = () => document.getElementById('note')!.getBoundingClientRect().top;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    above = 3000;
+    resized = null;
+    observers = 0;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private run: () => void) {}
+      observe() { observers++; resized = this.run; }
+      disconnect() { observers--; resized = null; }
+    });
+  });
+  afterEach(() => { vi.runOnlyPendingTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  function jump() {
+    pane('<p><a href="#note">1</a> <a href="#autre">2</a></p><p id="note">La note</p><p id="autre">L’autre</p>');
+    for (const [id, more] of [['note', 0], ['autre', 400]] as const) {
+      const el = document.getElementById(id)!;
+      el.getBoundingClientRect = () => ({ top: el.isConnected ? 100 + above + more - scroller.scrollTop : 0 } as DOMRect);
+    }
+    click('a[href="#note"]');
+  }
+  /** Une image se charge au-dessus ; `native` : ce que le navigateur a déjà compensé. */
+  const grow = (px: number, native = 0) => { above += px; scroller.scrollTop += native; resized?.(); };
+
+  it('remet la cible à sa place, image après image, puis rend la main', () => {
+    jump();
+    expect(top()).toBe(112);
+    expect(scroller.style.overflowAnchor).toBe('none');
+    grow(512);
+    expect(top()).toBe(112);
+    grow(-200);
+    expect(top()).toBe(112);
+    vi.advanceTimersByTime(10_000);
+    expect(observers).toBe(0);
+    expect(scroller.style.overflowAnchor).toBe('');
+  });
+
+  it('ne corrige pas une seconde fois ce que le navigateur a compensé', () => {
+    jump();
+    grow(512, 512);
+    expect(top()).toBe(112);
+  });
+
+  for (const gesture of ['wheel', 'touchstart', 'pointerdown', 'mousedown', 'keydown']) {
+    it(`s’arrête au premier geste du lecteur (${gesture})`, () => {
+      jump();
+      scroller.dispatchEvent(new Event(gesture, { bubbles: true }));
+      grow(512);
+      expect(top()).toBe(112 + 512);
+      expect(observers).toBe(0);
+      expect(scroller.style.overflowAnchor).toBe('');
+    });
+  }
+
+  it('s’arrête à un défilement venu d’ailleurs, pas au sien', () => {
+    jump();
+    scroller.dispatchEvent(new Event('scroll'));
+    grow(512);
+    scroller.dispatchEvent(new Event('scroll'));
+    expect(observers).toBe(1);
+    scroller.scrollTop -= 150;
+    scroller.dispatchEvent(new Event('scroll'));
+    const left = scroller.scrollTop;
+    grow(512);
+    expect(scroller.scrollTop).toBe(left);
+  });
+
+  it('un second saut (retour de note) remplace le premier', () => {
+    jump();
+    click('a[href="#autre"]');
+    expect(observers).toBe(1);
+    grow(512);
+    expect(top()).toBe(112 - 400);
+    vi.advanceTimersByTime(10_000);
+    expect(scroller.style.overflowAnchor).toBe('');
+  });
+
+  it('ne bouge plus rien quand la cible a quitté la page (autre article, article complet)', () => {
+    jump();
+    body.innerHTML = '<p>Un autre article</p>';
+    scroller.scrollTop = 0;
+    resized?.();
+    expect(scroller.scrollTop).toBe(0);
+    expect(observers).toBe(0);
+  });
+
+  it('sans ResizeObserver, le saut se fait comme avant', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    jump();
+    expect(top()).toBe(112);
+    expect(scroller.style.overflowAnchor).toBe('');
+  });
+});

@@ -38,7 +38,11 @@ export function followInPageAnchor(event: MouseEvent, body: Element, scroller: H
   }
   const target = targetIn(body, id);
   if (target) {
-    if (scroller) scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - ANCHOR_MARGIN;
+    if (scroller) {
+      stopHolding?.();
+      scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - ANCHOR_MARGIN;
+      holdInPlace(target, scroller);
+    }
     return true;
   }
   if (pageUrl) {
@@ -53,6 +57,55 @@ export function followInPageAnchor(event: MouseEvent, body: Element, scroller: H
 
 /** L'écart laissé au-dessus de la cible, en pixels. */
 const ANCHOR_MARGIN = 12;
+
+/** Au-delà, une image qui arrive ne fait plus tenir la cible : le navigateur reprend la main. */
+const HOLD_MS = 10_000;
+const GESTURES = ['touchstart', 'pointerdown', 'mousedown', 'wheel', 'keydown'] as const;
+let stopHolding: (() => void) | null = null;
+
+/**
+ * Tient la cible là où le saut l'a posée, le temps que les images voisines se
+ * chargent (note de coryzue, 512 px sous l'écran, campagne 1.12.0-r3). La
+ * plupart n'ont pas de dimensions : une image chargée après le saut poussait
+ * la cible. Safari ne compense rien avant sa version 27 ; ailleurs, le
+ * navigateur tient ce qui est en HAUT du volet, donc pas la note d'une fin
+ * d'article, posée plus bas, quand l'image est entre les deux.
+ *
+ * Une seule main à la fois : la compensation du navigateur est coupée pendant
+ * ce temps (`overflow-anchor`), sinon l'image compterait deux fois. Tout
+ * s'arrête au premier geste, à tout défilement qui n'est pas d'ici, ou quand la
+ * cible quitte la page (autre article, article complet, pivotement).
+ */
+function holdInPlace(target: Element, scroller: HTMLElement): void {
+  const content = scroller.firstElementChild;
+  if (typeof ResizeObserver === 'undefined' || !content) return;
+  const offset = () => target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  const landed = offset();
+  let own = scroller.scrollTop;
+  const keep = () => {
+    if (!target.isConnected) return stop();
+    const moved = offset() - landed;
+    if (Math.abs(moved) >= 1) scroller.scrollTop += moved;
+    own = scroller.scrollTop;
+  };
+  const onScroll = () => { if (Math.abs(scroller.scrollTop - own) > 1) stop(); };
+  const observer = new ResizeObserver(keep);
+  const anchoring = scroller.style.overflowAnchor;
+  const stop = () => {
+    clearTimeout(timer);
+    observer.disconnect();
+    scroller.removeEventListener('scroll', onScroll);
+    GESTURES.forEach((g) => window.removeEventListener(g, stop, true));
+    scroller.style.overflowAnchor = anchoring;
+    if (stopHolding === stop) stopHolding = null;
+  };
+  const timer = setTimeout(stop, HOLD_MS);
+  scroller.style.overflowAnchor = 'none';
+  observer.observe(content);
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+  GESTURES.forEach((g) => window.addEventListener(g, stop, { capture: true, passive: true }));
+  stopHolding = stop;
+}
 
 /** L'élément du corps qui porte cet `id`, ou une ancre `<a name>` de ce nom. */
 function targetIn(body: Element, id: string): Element | null {
