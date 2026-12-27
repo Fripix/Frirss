@@ -57,6 +57,14 @@ export function domWork(doc: Document, run: () => void): number {
   return total;
 }
 
+/** Les caractères lus dans les attributs pendant `run` : un `alt` peut être aussi long qu'un article. */
+export function attributeCharsRead(doc: Document, run: () => void): number {
+  let total = 0;
+  const stop = watch(doc, ['getAttribute'], (_name, v) => { total += cost(v); });
+  try { run(); } finally { stop(); }
+  return total;
+}
+
 /** Les lectures d'attributs et de noms de balise pendant `run` : ce que coûte de juger un élément, sans lire son texte. */
 export function elementReads(doc: Document, run: () => void): number {
   let total = 0;

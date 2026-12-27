@@ -10,7 +10,7 @@
  * (`docs/TESTING.md`).
  */
 import { describe, it, expect } from 'vitest';
-import { domWork as countDomWork } from './domWork';
+import { attributeCharsRead, domWork as countDomWork } from './domWork';
 import type { FidelityApi } from './fidelityCases';
 
 const URL_ = 'https://example.com/page';
@@ -978,17 +978,29 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
     const inBody = (inner: string) => extract(post(`${paragraphs(1, 4)}${inner}${paragraphs(5, 4)}`));
     const sources = (html: string) => all(html, 'img').map((img) => img.getAttribute('src'));
 
-    it('plusieurs notes, une seule planche : le texte de chaque note, aucune planche', () => {
-      const html = inBody(`<div><p>Écran ${image(sheet, 'Note de la rédaction: 4,5 sur 5')}</p><p>Son ${image(sheet, 'Note de la rédaction: 3 sur 5')}</p></div>`);
+    /** Le cadre des Numériques : seule dans une boîte qui dit la même note en classe, seule elle aussi. */
+    const frame = (src: string, grade: string, alt = `Note de la rédaction: ${grade} sur 5`, extra = ` srcset="${src.replace('@x1', '@x2')} 2x"`) =>
+      `<div class="ln__a-nt"><div class="ln__a-nt__inner is--${grade.replace(',', '-')} is--ed">${image(src, alt, extra)}</div></div>`;
+
+    it('sous un critère : la note seule ; sans rien avant elle : son texte entier ; aucune planche', () => {
+      const html = inBody(`<div><span>Écran</span>${frame(sheet, '4,5')}</div><div><span>Son</span>${frame(sheet, '3')}</div><h2>Verdict</h2><div class="ln__m-rtg">${frame(sheet, '5')}</div>`);
       expect(sources(html)).toEqual([]);
-      expect(textOf(html)).toContain('Écran Note de la rédaction: 4,5 sur 5');
-      expect(textOf(html)).toContain('Son Note de la rédaction: 3 sur 5');
+      expect(textOf(html)).toMatch(/Écran ?4,5 sur 5/);
+      expect(textOf(html)).toMatch(/Son ?3 sur 5/);
+      expect(textOf(html)).toMatch(/Verdict ?Note de la rédaction: 5 sur 5/);
+      expect(occurrences(textOf(html), 'Note de la rédaction')).toBe(1);
     });
 
-    it('une seule note, dans un fichier de notes : son texte ; la même planche sans texte sort', () => {
-      const html = inBody(`<p>Verdict ${image(sheet, 'Note de la rédaction: 5 sur 5')}</p><p>Avis ${image(sheet, '')}</p>`);
-      expect(sources(html)).toEqual([]);
-      expect(textOf(html)).toContain('Verdict Note de la rédaction: 5 sur 5');
+    it('« Note de la rédaction » écrit juste avant ne se répète pas', () => {
+      const html = inBody(`<div><div>Note de la rédaction</div>${frame(sheet, '3,5')}</div>`);
+      expect(textOf(html)).toMatch(/Note de la rédaction ?3,5 sur 5/);
+      expect(occurrences(textOf(html), 'Note de la rédaction')).toBe(1);
+      // Le même libellé, une boîte plus haut (test du Duux Bora 12L).
+      const higher = textOf(inBody(`<div><span>Note de la rédaction</span><div class="ln__m-rtg">${frame(sheet, '3,5')}</div></div>`));
+      expect(higher).toMatch(/Note de la rédaction ?3,5 sur 5/);
+      expect(occurrences(higher, 'Note de la rédaction')).toBe(1);
+      // Après un paragraphe, rien ne dit ce qu'est « 3,5 sur 5 » : le texte entier.
+      expect(textOf(inBody(`<div>${paragraph(20)}${frame(sheet, '3,5')}</div>`))).toContain('Note de la rédaction: 3,5 sur 5');
     });
 
     it('le nombre seul au-dessus du chapeau (« 5 » de `ed__a-hg`) sort', () => {
@@ -1008,13 +1020,43 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       ['une galerie numérotée, un seul cadre d’attente', image('https://cdn.example.com/cadre.png', 'Photo 3 sur 10') + image('https://cdn.example.com/cadre.png', 'Photo 4 sur 10'), ['https://cdn.example.com/cadre.png', 'https://cdn.example.com/cadre.png']],
       ['une photo reprise sous deux légendes', image('https://cdn.example.com/stars.jpg', 'Le ciel d’été') + image('https://cdn.example.com/stars.jpg', 'Le ciel d’hiver'), ['https://cdn.example.com/stars.jpg', 'https://cdn.example.com/stars.jpg']],
       ['une photo recadrée par la page (Wikipédia)', `<div style="width:220px;height:200px;overflow:hidden;position:relative"><div style="position:absolute;top:-300px">${image('https://cdn.example.com/portrait.jpg', 'Portrait', ' width="220" height="900"')}</div></div>`, ['https://cdn.example.com/portrait.jpg']],
+      // Images paresseuses : le fichier commun n'est qu'un cadre d'attente.
+      ['un cadre d’attente commun, la vraie image dans un `<noscript>`', [1, 2].map((n) => `<figure>${image('https://cdn.example.com/placeholder.svg', `${n}/10`)}<noscript>${image(`https://cdn.example.com/bd${n}.jpg`, `${n}/10`)}</noscript></figure>`).join(''), ['https://cdn.example.com/bd1.jpg', 'https://cdn.example.com/bd2.jpg']],
+      ['un cadre d’attente commun, les vraies images en `srcset`', [1, 2].map((n) => image('https://cdn.example.com/placeholder.svg', `Planche ${n} sur 5`, ` srcset="https://cdn.example.com/bd${n}-400.jpg 400w, https://cdn.example.com/bd${n}-800.jpg 800w"`)).join(''), ['https://cdn.example.com/placeholder.svg']],
+      ['un cadre d’attente commun dans une `<picture>`', [1, 2].map((n) => `<picture><source srcset="https://cdn.example.com/bd${n}.webp" type="image/webp">${image('https://cdn.example.com/placeholder.svg', `Planche ${n} sur 5`)}</picture>`).join(''), ['https://cdn.example.com/placeholder.svg']],
+      ['un nom de notes, le cadre de la note, mais une autre image en `srcset`', frame('https://cdn.example.com/rating.svg', '3', 'Note : 3 sur 5', ' srcset="https://cdn.example.com/bd1-800.jpg 800w"'), ['https://cdn.example.com/rating.svg']],
+      ['un fichier sans nom (empreinte de CDN)', frame('https://cdn.example.com/7f/3a9be1c2', '4', '4 sur 5', '') + frame('https://cdn.example.com/7f/3a9be1c2', '3', '3 sur 5', ''), ['https://cdn.example.com/7f/3a9be1c2']],
+      ['une image écrite dans la page (`data:`)', frame('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==', '4', '4 sur 5', ''), ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==']],
+      ['une galerie « 3 of 5 », même dans un cadre numéroté', frame('https://cdn.example.com/gallery.jpg', '3', '3 of 5', '') + frame('https://cdn.example.com/gallery.jpg', '4', '4 of 5', ''), ['https://cdn.example.com/gallery.jpg']],
+      ['une carte du ciel « Map 3 of 5 »', frame('https://cdn.example.com/star-map.png', '3', 'Map 3 of 5', ''), ['https://cdn.example.com/star-map.png']],
+      ['une capture de notes de version', frame('https://cdn.example.com/release-notes.png', '2', 'Release notes, 2 of 5', ''), ['https://cdn.example.com/release-notes.png']],
+      ['une note hors d’un cadre qui la dit', `<p>${image('https://cdn.example.com/rating.png', 'Note : 4 sur 5')}</p>`, ['https://cdn.example.com/rating.png']],
+      ['des étoiles séparées au même texte', `<p>${image('https://cdn.example.com/star.png', '4 out of 5 stars').repeat(5)}</p>`, ['https://cdn.example.com/star.png']],
+      ['des étoiles à cliquer', `<p>${[1, 2, 3, 4, 5].map((n) => `<span class="star"><span class="is-${n}">${image('https://cdn.example.com/star.png', `${n} sur 5`)}</span></span>`).join('')}</p>`, ['https://cdn.example.com/star.png']],
+      ['une note que le texte voisin écrit déjà', `<div>${frame(sheet, '4')}<span class="sr-only">Note de la rédaction: 4 sur 5</span></div>`, [sheet]],
     ];
     for (const [label, inner, expected] of kept) {
       it(`${label} reste`, () => {
-        const html = inBody(`<div>${inner}</div>`);
+        const html = inBody(inner);
         for (const src of new Set(expected)) expect(sources(html)).toContain(src);
       });
     }
+
+    it('chaque image paresseuse garde sa vraie adresse, et aucun texte ne la remplace', () => {
+      for (const [label, inner] of kept) {
+        const html = inBody(inner);
+        expect(occurrences(textOf(html), 'sur 5') + occurrences(textOf(html), 'of 5'), label).toBe(label.startsWith('une note que le texte voisin') ? 1 : 0);
+        for (const file of inner.match(/bd\d(?:-\d+)?\.(?:jpg|webp)/g) ?? []) expect(html, label).toContain(file);
+      }
+    });
+
+    it('une note dans le titre ne fait pas répéter le titre', () => {
+      const rated = image('https://cdn.example.com/rating.png', 'Note : 4 sur 5');
+      for (const inside of [rated, `<span class="note"><span class="is-4">${rated}</span></span>`]) {
+        const html = extract(doc(`<article><h1>${TITLE} ${inside}</h1>${paragraphs(1, 8)}</article>`));
+        expect(textOf(html)).not.toContain(TITLE);
+      }
+    });
 
     it('un nombre dans une phrase, ou seul dans un bloc d’une autre classe, reste', () => {
       const html = inBody(`<p>${sentence(20, 'Verdict')} Il obtient 5 sur 5.</p><div class="stat">42</div>`);
@@ -1085,6 +1127,35 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(nameLinks(guard(`${paragraph(1)}${figure}${paragraph(2)}${card(6)}`, `${paragraph(1)}${figure}${paragraph(2)}`), phone(6))).toHaveLength(0);
     });
 
+    it('une couleur ou la marque, en lien avant le nom, n’est pas prise pour lui', () => {
+      const link = (name: string) => `<div><a href="/product/modele-6/">${name}</a></div>`;
+      for (const [first, alt] of [['Noir', `${phone(6)} noir`], ['Téléphone', phone(6)]]) {
+        const swatch = card(6, `${link(first)}${link(phone(6))}`).replace(`alt="${phone(6)}"`, `alt="${alt}"`);
+        const html = guard(`${paragraph(1)}${swatch}${paragraph(2)}`, `${paragraph(1)}${bare(6).replace(`alt="${phone(6)}"`, `alt="${alt}"`)}${paragraph(2)}`);
+        expect(nameLinks(html, phone(6)), first).toHaveLength(1);
+        expect(nameLinks(html, first), first).toHaveLength(0);
+      }
+      // Le vrai nom est dans un paragraphe, que l'article lit lui-même : la couleur ne prend pas sa place.
+      const inline = card(6, `${link('Noir')}<p><a href="/product/modele-6/">${phone(6)}</a></p>`).replace(`alt="${phone(6)}"`, `alt="${phone(6)} noir"`);
+      expect(nameLinks(guard(`${paragraph(1)}${inline}${paragraph(2)}`, `${paragraph(1)}${bare(6).replace(`alt="${phone(6)}"`, `alt="${phone(6)} noir"`)}${paragraph(2)}`), 'Noir')).toHaveLength(0);
+    });
+
+    it('les noms gardent l’ordre de la page, quelle que soit leur longueur', () => {
+      const html = guard(`${paragraph(1)}${card(6)}${paragraph(2)}${card(7000)}${paragraph(3)}`, `${paragraph(1)}${bare(6)}${paragraph(2)}${bare(7000)}${paragraph(3)}`);
+      const text = textOf(html);
+      expect(text.indexOf(phone(6))).toBeGreaterThan(-1);
+      expect(text.indexOf(phone(6))).toBeLessThan(text.indexOf(phone(7000)));
+    });
+
+    it('rien ne se glisse entre deux cellules, deux puces ou deux définitions', () => {
+      const photo = `<img src="https://cdn.example.com/modele-6.png" alt="${phone(6)}">`;
+      for (const holder of [`<table><tbody><tr><td>${photo}</td><td>6 pouces</td></tr></tbody></table>`, `<ul><li>${photo}</li><li>Écran de 6 pouces</li></ul>`, `<dl><dt>${photo}</dt><dd>Écran de 6 pouces</dd></dl>`]) {
+        const html = guard(`${paragraph(1)}${card(6)}${paragraph(2)}`, `${paragraph(1)}${holder}${paragraph(2)}`);
+        expect(all(html, 'tr > p, ul > p, dl > p, table > p')).toHaveLength(0);
+        expect(nameLinks(html, phone(6)), holder.slice(0, 6)).toHaveLength(0);
+      }
+    });
+
     it('une fiche masquée par la page ne donne pas son nom', () => {
       const hidden = card(6).replace('class="card"', 'class="card" style="display:none"');
       expect(textOf(guard(`${paragraph(1)}${hidden}${paragraph(2)}`, `${paragraph(1)}${bare(6)}${paragraph(2)}`))).not.toContain(phone(6));
@@ -1101,6 +1172,11 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(work(post(list(160)))).toBeLessThan(work(post(list(80))) * 3);
       const holes = (count: number) => post(`${paragraphs(1, 4)}<div>${Array.from({ length: count }, (_, i) => `<a href="/product/x/">Nom ${i}</a><i></i>`).join('')}<img src="https://cdn.example.com/x.png" alt="Nom 0"></div>`);
       expect(work(holes(800))).toBeLessThan(work(holes(400)) * 3);
+      // Mille liens vers un produit, quatre photos au texte très long : chaque lien relisait chaque texte.
+      const wordy = (count: number) => post(`${paragraphs(1, 4)}<div>${Array.from({ length: count }, (_, i) => `<b><a href="/product/a/">Nom ${i}</a></b>`).join('')}${Array.from({ length: 4 }, () => `<img src="https://cdn.example.com/a.png" alt="${Array.from({ length: count }, (_, i) => `Nom ${i}`).join(' ')}">`).join('')}</div>`);
+      expect(work(wordy(800))).toBeLessThan(work(wordy(400)) * 3);
+      const read = (html: string) => attributeCharsRead(parse('<p>x</p>'), () => { extractArticle(URL_, html); });
+      expect(read(wordy(800))).toBeLessThan(read(wordy(400)) * 3);
     }, 60000);
   });
 }

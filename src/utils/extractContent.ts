@@ -1288,59 +1288,63 @@ function dropSponsoredBoxes(root: Element): void {
 }
 
 // ── Les planches de notes (Les Numériques, 1.12.0) ───────────────────
-// `<img src="rating_ed_v2@x1.png" alt="Note de la rédaction: 4,5 sur 5">` : un
-// seul fichier porte toutes les notes, et la feuille de style du site n'en
-// montre qu'une tranche. Sans elle, le lecteur affichait la planche entière
-// (318 x 1892 px), une fois par note. Le texte de remplacement donne la note :
-// il prend la place de l'image. Lu avant toute passe : Readability et la garde
-// tenaient les notes suivantes pour la même image, déjà lue.
+// `<div class="ln__a-nt"><div class="… is--4-5"><img src="rating_ed_v2@x1.png"
+// alt="Note de la rédaction: 4,5 sur 5"></div></div>` : un seul fichier porte
+// toutes les notes, et la feuille de style du site n'en montre qu'une tranche,
+// celle que dit la classe du cadre. Sans elle, le lecteur affichait la planche
+// entière (318 x 1892 px), une fois par note. Le texte de remplacement donne la
+// note : il prend la place de l'image. Lu avant toute passe : Readability et la
+// garde tenaient les notes suivantes pour la même image, déjà lue.
 //
-// Une planche se reconnaît à son texte (tout le texte est une note) ET à son
-// fichier : la même adresse sert à deux notes différentes, ou son nom dit une
-// planche de notes et aucun chiffre. Jamais à sa hauteur : une infographie, une
-// bande dessinée, une longue capture sont hautes aussi. Un cadre qui coupe
-// l'image ne prouve rien non plus : Wikipédia recadre ainsi de vraies photos.
+// Une image ne sort que si TOUT dit la planche ; dans le doute, elle reste :
+// - son fichier s'appelle « rating », « stars », « notes »… sans numéro, et
+//   aucune autre adresse ne l'accompagne (`srcset`, `data-*`) : un cadre
+//   d'attente porte aussi le même fichier sous « 1/10 », « 2/10 » ;
+// - son texte n'est qu'une note (ni « Map 3 of 5 », ni « Photo 3 sur 10 ») ;
+// - elle est seule dans un cadre dont la classe dit la même note, lui-même seul
+//   dans le sien : ni étoiles à cliquer, ni étoiles côte à côte ;
+// - son voisin ne dit pas déjà cette note, et elle n'est pas dans le titre.
+// Jamais sa hauteur, ni un cadre qui la coupe : une infographie, une bande
+// dessinée, une longue capture sont hautes, et Wikipédia recadre de vraies photos.
 //
 // Même règle des deux côtés (serveur, repli du navigateur).
 
 /** Un texte qui n'est qu'une note, avec ou sans son libellé : « Note de la rédaction: 4,5 sur 5 », « 4 out of 5 stars ». */
-const GRADE = /^(?:[^\d]{0,40}[\s:(–—-])?(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:sur|out of|of|\/|von|su|de|van)\s*(?:5|10|20|100)(?:\s*(?:stars?|étoiles?|points?|sternen?|estrellas?|stelle|sterren))?\)?\.?$/i;
-/** « Photo 3 sur 10 » compte des images, pas une note. */
-const COUNTS_IMAGES = /image|photo|picture|galer|galler|page|slide|diapo|figure|écran|screen|étape|step|part|chap|bild|foto|imagen|seite|vue|view/i;
-/** Le nom d'un fichier de notes. */
-const GRADE_FILE = /(?:^|[^a-z])(?:ratings?|stars?|étoiles?|etoiles?|notes?|scores?)(?![a-z])/i;
+const GRADE = /^(?:(?:notes?|notation|rat(?:ing|ed)|score)(?![a-zà-ÿ])[^\d]{0,40})?((\d{1,2}(?:[.,]\d{1,2})?)\s*(?:sur|out of|of|\/)\s*(?:5|10|20|100)(?:\s*(?:stars?|étoiles?))?)$/i;
+/** Le nom d'un fichier de notes, sans sa version ni sa densité. */
+const GRADE_FILE = /^(?:[a-zé]+-)*(?:ratings?|stars?|étoiles?|etoiles?|notes?|scores?)(?:-[a-zé]+)*-?\.(?:png|svg|webp|gif|avif)$/i;
 
 function gradesAsText(root: Element): void {
-  const labelOf = (img: Element) => {
-    const labels = ['alt', 'aria-label', 'title'].map((name) => (img.getAttribute(name) || '').replace(/\s+/g, ' ').trim());
-    return labels.find((label) => GRADE.test(label) && !COUNTS_IMAGES.test(label)) ?? null;
-  };
-  // Une adresse paresseuse à côté du `src` : le `src` commun n'est qu'un cadre d'attente.
-  const waits = (img: Element) => Array.from(img.attributes).some((attr) => /^data-/.test(attr.name) && /src|original|lazy/.test(attr.name)
-    && /[./]/.test(attr.value) && attr.value.trim() !== (img.getAttribute('src') || '').trim());
-  const sheets = new Map<string, { grades: Set<string>; images: Array<{ img: Element; label: string | null }> }>();
+  // « rating_ed_v2@x1.png » : ni la version ni la densité ne sont un numéro.
+  const fileOf = (address: string) => address.replace(/@\w+(?=\.\w+$)/, '').replace(/(?<![a-z])v\d+/gi, '').replace(/_+/g, '-');
+  const said = (el: Element | null) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+  const alone = (el: Element, box: Element | null): box is Element => !!box && /^(?:div|span)$/i.test(box.tagName) && box.childElementCount === 1 && !said(box);
+  const texts: Array<[Element, string]> = [];
   for (const img of Array.from(root.querySelectorAll('img')) as Element[]) {
+    const label = (img.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+    const grade = GRADE.exec(label);
     const src = (img.getAttribute('src') || '').trim();
-    if (!src || /^data:/i.test(src) || waits(img)) continue;
-    const label = labelOf(img);
-    let sheet = sheets.get(src);
-    if (!sheet) sheets.set(src, sheet = { grades: new Set(), images: [] });
-    sheet.images.push({ img, label });
-    if (label) sheet.grades.add(GRADE.exec(label)![1].replace(',', '.'));
+    if (!grade || src.length > 500 || !GRADE_FILE.test(fileOf(src).split('/').pop()!)) continue;
+    // Une autre adresse à côté du `src` : la vraie image est peut-être celle-là.
+    const others = Array.from(img.attributes).filter((attr) => /srcset|^data-.*(?:src|original|lazy|image|url)/i.test(attr.name))
+      .flatMap((attr) => (/srcset/i.test(attr.name) ? attr.value.split(/,\s+/).map((one) => one.trim().split(/\s+/)[0]) : [attr.value.trim()]));
+    if (others.some((address) => address && fileOf(address) !== fileOf(src))) continue;
+    const slice = img.parentElement;
+    if (!alone(img, slice)) continue;
+    const frame = slice.parentElement;
+    const mark = grade[2].replace(/[.,]/, '[-_.,]');
+    if (!alone(slice, frame) || !new RegExp(`(?:^|\\D)${mark}(?![-_.,]?\\d)`).test(slice.getAttribute('class') || '') || frame.closest('h1')) continue;
+    const before = frame.previousElementSibling;
+    const beside = [before, frame.nextElementSibling];
+    // Plusieurs notes côte à côte : un choix offert au lecteur, ou une étoile chacune.
+    if (beside.some((el) => el && (said(el).includes(label) || (!said(el) && el.querySelector('img'))))) continue;
+    // Un critère, ou « Note de la rédaction », écrit juste avant dit déjà ce qu'est la note ; un paragraphe, non.
+    const caption = said(before);
+    // Son propre libellé peut être une boîte plus haut (« Note de la rédaction », test du Duux Bora 12L).
+    const higher = !before && alone(frame, frame.parentElement) ? said(frame.parentElement.previousElementSibling) : '';
+    texts.push([img, (caption && caption.length <= 100) || (higher && label.startsWith(higher)) ? grade[1] : label]);
   }
-  for (const [src, { grades, images }] of sheets) {
-    if (!grades.size) continue;
-    // « rating_ed_v2@x1.png » : ni la version ni la densité ne sont une note.
-    const file = src.split(/[?#]/)[0].split('/').pop()!.replace(/@\w+/g, '').replace(/(?<![a-z])v\d+/gi, '');
-    if (grades.size < 2 && !(GRADE_FILE.test(file.replace(/_/g, '-')) && !/\d/.test(file) && !src.includes('?'))) continue;
-    for (const { img, label } of images) {
-      // La même planche sous un autre texte qu'une note : rien ne dit quelle tranche la page montre.
-      if (!label && (img.getAttribute('alt') || '').trim()) continue;
-      const picture = img.parentElement?.tagName.toLowerCase() === 'picture' ? img.parentElement : img;
-      if (label) picture.replaceWith(img.ownerDocument!.createTextNode(` ${label} `));
-      else picture.remove();
-    }
-  }
+  for (const [img, text] of texts) img.replaceWith(img.ownerDocument!.createTextNode(` ${text} `));
 }
 
 /**
@@ -2380,6 +2384,8 @@ interface ProductName { name: string; href: string; /** 0 : la page l'écrit hor
 const PRODUCT_PATH = /\/(?:products?|produits?)\/[^?#]*[a-z0-9]/i;
 /** Un nom de produit est court. */
 const PRODUCT_NAME_MAX = 100;
+/** Le texte de sa photo un peu moins (« … noir, vue de face ») ; au-delà, c'est une description. */
+const PRODUCT_ALT_MAX = 300;
 /** Une fiche tient dans ces quelques étages. */
 const PRODUCT_CARD_DEPTH = 8;
 /** Entre la photo, ou l'intertitre, et le nom : une note, un prix, pas une phrase. */
@@ -2411,7 +2417,9 @@ function sideBySide(from: Element, to: Element, budget: Budget): boolean {
   while (node && node !== to) {
     if (--budget.left < 0) return false;
     if (node.nodeType === 3) {
-      left -= spaced(node.textContent).length;
+      const text = node.textContent || '';
+      budget.left -= text.length >> 5;
+      left -= spaced(text).length;
       if (left < 0) return false;
     } else if (node.nodeType === 1 && node.firstChild) {
       const tag = (node as Element).tagName.toLowerCase();
@@ -2425,7 +2433,9 @@ function sideBySide(from: Element, to: Element, budget: Budget): boolean {
 /** Les noms de produits de la page, relevés avant le nettoyage et Readability. */
 function productNamesOf(doc: Document, base: string): ProductName[] {
   /** Le seul produit où mènent ses liens, et ceux de ses intertitres : `''` aucun, `null` plusieurs. */
-  interface Card { product: string | null; titled: string | null; photos: Element[] }
+  interface Card { product: string | null; titled: string | null; photos: Photo[] }
+  /** Une photo, son texte et ses mots lus une fois : une page peut avoir mille liens vers le même produit. */
+  interface Photo { img: Element; alt: string; words: Set<string>; product: string | null }
   const cards = new Map<Element, Card>();
   const climb = (el: Element, note: (card: Card) => void) => {
     for (let up = el.parentElement, depth = 0; up && depth < PRODUCT_CARD_DEPTH; up = up.parentElement, depth++) {
@@ -2454,31 +2464,36 @@ function productNamesOf(doc: Document, base: string): ProductName[] {
   }
   if (!names.length) return [];
   for (const img of Array.from(doc.querySelectorAll('img[alt]')) as unknown as Element[]) {
-    if (spaced(img.getAttribute('alt'))) climb(img, (card) => { if (card.product !== '' && card.photos.length < 4) card.photos.push(img); });
+    const alt = spaced(img.getAttribute('alt'));
+    if (!alt || alt.length > PRODUCT_ALT_MAX) continue;
+    const photo: Photo = { img, alt, words: new Set(wordsOf(alt)), product: productOf(img.closest('a[href]'), base) };
+    climb(img, (card) => { if (card.product !== '' && card.photos.length < 4) card.photos.push(photo); });
   }
-  const found: ProductName[] = [];
+  const found = new Map<Element, ProductName>();
+  const named = new Map<Element, string>();
   const hidden = new Map<Element, boolean>();
   const done = new Set<Element>();
   const budget: Budget = { left: PRODUCT_WALK_MAX };
-  for (const { link, product, name } of names) {
+  // Le nom le plus complet d'abord : une couleur, ou la marque seule, mène au même produit.
+  for (const { link, product, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
     if (said.get(name)!.size > 1) continue;
     const words = wordsOf(name);
     if (!words.length) continue;
     const own = link.closest(HEADING) ?? link.querySelector(HEADING);
-    let photo: Element | undefined;
+    let photo: Photo | undefined;
     let whole: Element | null = null;
     for (let up = link.parentElement, depth = 0; up && depth < PRODUCT_CARD_DEPTH; up = up.parentElement, depth++) {
       const card = cards.get(up)!;
       if (card.product !== product && !(own && photo && card.titled === product)) break;
       whole = up;
-      photo ??= card.photos.find((img) => {
-        const alt = spaced(img.getAttribute('alt'));
-        const known = new Set(wordsOf(alt));
-        if (alt !== name && !(productOf(img.closest('a[href]'), base) === product && words.every((word) => known.has(word)))) return false;
+      photo ??= card.photos.find(({ img, alt, words: known, product: to }) => {
+        if (alt !== name && !(to === product && words.every((word) => known.has(word)))) return false;
         return sideBySide(img, link, budget) || sideBySide(link, img, budget);
       });
     }
-    if (!photo || !whole || done.has(whole) || link.closest('p, li, td, nav, footer') || insideHidden(link, hidden, hiddenOnPage)) continue;
+    if (!photo || !whole || done.has(whole) || insideHidden(link, hidden, hiddenOnPage)) continue;
+    if (!named.has(whole)) named.set(whole, name);
+    if (named.get(whole) !== name || link.closest('p, li, td, nav, footer')) continue;
     // L'intertitre de la fiche qui précède le nom, hors de tout lien, sans autre produit entre les deux.
     let heading: Element | null = null;
     for (const el of Array.from(whole.querySelectorAll(`${HEADING}, a[href]`)) as Element[]) {
@@ -2487,13 +2502,14 @@ function productNamesOf(doc: Document, base: string): ProductName[] {
       else if ((productOf(el, base) ?? product) !== product) heading = null;
     }
     if (heading && !sideBySide(heading, link, budget)) heading = null;
-    const address = absolute(photo.getAttribute('src'), base);
+    const address = absolute(photo.img.getAttribute('src'), base);
     const href = absolute(link.getAttribute('href'), base);
     if (!address || !href) continue;
     done.add(whole);
-    found.push({ name, href, level: own ? Number(own.tagName[1]) : 0, photo: { address: sameImage(address), alt: spaced(photo.getAttribute('alt')) }, heading: heading && spaced(heading.textContent) });
+    found.set(link, { name, href, level: own ? Number(own.tagName[1]) : 0, photo: { address: sameImage(address), alt: photo.alt }, heading: heading && spaced(heading.textContent) });
   }
-  return found;
+  // Dans l'ordre de la page.
+  return names.flatMap(({ link }) => found.get(link) ?? []);
 }
 
 /** Ce que lisent les voisins qui suivent `el`, jusqu'à l'intertitre suivant : assez pour y trouver un nom. */
@@ -2518,6 +2534,8 @@ const NO_BLOCK_INSIDE = 'a, p, picture, figure, button, span, h1, h2, h3, h4, h5
 
 /** Où écrire le nom d'une photo que le résultat montre : après elle et ce qui n'enveloppe qu'elle ; `null` s'il y est déjà. */
 function placeAfterPhoto(photo: Element, root: Element, name: string): Element | null {
+  // Rien ne s'écrit entre deux cellules ni entre deux puces.
+  if (photo.closest('td, th, li, dt, dd')) return null;
   let after = photo;
   for (let up = photo.parentElement; up && up !== root; up = up.parentElement) {
     const alone = up.childElementCount === 1 && !Array.from(up.childNodes).some((node) => node.nodeType === 3 && spaced(node.textContent));
