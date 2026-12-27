@@ -177,6 +177,9 @@ export function mergeLabelPages(
   const taken = pool.slice(0, Math.max(0, count));
   const takenIds = new Set(taken.map((t) => t.item.id));
 
+  // Le dernier article montré, toutes étiquettes confondues.
+  const lastShown = taken.length ? String(taken[taken.length - 1].key) : null;
+
   const cursors: LabelCursors = {};
   for (const s of done) cursors[s] = '';
   for (const p of pages) {
@@ -187,9 +190,13 @@ export function mergeLabelPages(
       else all = false;
     }
     const after = lastTaken ? entryIdUsec(lastTaken.id) : null;
-    if (all) cursors[p.source] = p.continuation ?? '';
+    // Rien de neuf après cinq pages d'arrivées : la suite garde la borne.
+    if (!p.items.length && p.continuation && p.from !== null && typeof p.from === 'object') cursors[p.source] = { c: p.continuation, after: p.from.after };
+    else if (all) cursors[p.source] = p.continuation ?? '';
     else if (after) cursors[p.source] = { c: cursorRequest(p.from), after };
-    else cursors[p.source] = p.from;
+    // Rien de pris ici : ce qui y arrivera d'ici la page suivante est plus récent
+    // que l'écran, et ne doit pas s'intercaler dessous.
+    else cursors[p.source] = lastShown ? { c: cursorRequest(p.from), after: lastShown } : p.from;
   }
   const more = Object.values(cursors).some((c) => c !== '');
   return { items: taken.map((t) => t.item), cursors, more };

@@ -4038,6 +4038,15 @@ catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
   suite **borne** la fusion à son dernier article lu : sa page suivante pourrait
   contenir des articles plus récents que ceux qu'on prendrait chez les autres.
   Une étiquette créée entre deux pages est tenue pour épuisée.
+  **Articles arrivés entre deux « Afficher plus »** : plus récents que l'écran,
+  ils attendent « Rafraîchir ». `after` reste donc en place quand une page
+  relue n'apporte rien, et une étiquette dont rien n'a été pris reçoit celui du
+  dernier article affiché. Avant la 1.12.0, plus d'une page d'arrivées se
+  glissait sous la liste, dans le désordre, et des articles manquaient.
+  Au-delà de cinq pages d'arrivées d'un coup dans une même étiquette, rien ne
+  manque, mais l'ordre peut encore se mêler.
+  Plus d'une page d'arrivées pile entre les lectures de deux étiquettes d'une
+  même page : celles de l'étiquette lue la première attendent « Rafraîchir ».
 - **Les étiquettes réunies** sont celles de la section (sans les catégories de
   Favoris et d'« À lire plus tard ») : le store les fournit
   (`provideAllLabelsSources`) ; avant qu'il les ait (vue rouverte au

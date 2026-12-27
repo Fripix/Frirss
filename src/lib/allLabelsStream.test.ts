@@ -60,7 +60,7 @@ describe('allLabelsStream', () => {
       page('B', [10], null, '20'),
     ], 2, 'newest');
     expect(ids(r.items)).toEqual([90, 80]);
-    expect(r.cursors.B).toBe('20');
+    expect(r.cursors.B).toEqual({ c: '20', after: '80' }); // même page, sous ce qui est affiché
   });
 
   it("à l'envers, fusionne du plus ancien au plus récent", () => {

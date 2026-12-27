@@ -278,7 +278,8 @@ async function allLabelsPage(
     let from = cursors[source];
     // Une page relue (curseur `{ c, after }`) peut n'avoir plus rien de neuf :
     // tout ce qu'elle porte a déjà été montré. On passe alors à la suite de
-    // FreshRSS, sans quoi sa borne figerait la fusion sur place.
+    // FreshRSS, sans quoi sa borne figerait la fusion sur place. La borne suit :
+    // des arrivées ont pu repousser les lignes déjà montrées dans cette suite.
     for (let hop = 0; ; hop++) {
       const page = await read(source, cursorRequest(from));
       if (!page) return null;
@@ -286,7 +287,7 @@ async function allLabelsPage(
       if (items.length || !page.continuation || hop >= LABEL_REREAD_HOPS) {
         return { source, from, items, continuation: page.continuation };
       }
-      from = page.continuation;
+      from = from !== null && typeof from === 'object' ? { c: page.continuation, after: from.after } : page.continuation;
     }
   });
   if (pages.some((p) => p === null)) return null;

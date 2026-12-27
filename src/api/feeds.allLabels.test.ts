@@ -145,4 +145,67 @@ describe('api/feeds — « Toutes les étiquettes » face à un FreshRSS réel',
       }
     }
   });
+
+  /*
+   * FreshRSS lit de nouveaux articles entre deux « Afficher plus ». La page
+   * suivante les sautait bien, sauf quand il y en avait plus d'une page : elle
+   * les glissait alors sous la liste affichée, dans le désordre, et les
+   * articles d'en dessous ne venaient plus.
+   */
+  const A = 'user/-/label/A'; const B = 'user/-/label/B'; const C = 'user/-/label/C';
+  async function follow(labels: Record<string, number[]>, size: number, arrive: (turn: number) => void, order: 'newest' | 'oldest' = 'newest') {
+    const start = new Set(Object.values(labels).flat());
+    provideAllLabelsSources(() => Object.keys(labels));
+    freshrss(labels, new Set());
+    const seen: number[] = []; let cont: string | null = null; let turn = 0;
+    do {
+      const page = await getStreamContents(ALL_LABELS_STREAM, size, cont, null, { order });
+      seen.push(...num(page!.items)); cont = page!.continuation;
+      if (cont) arrive(turn);
+    } while (cont && ++turn < 300);
+    return { seen, start: [...start].sort((a, b) => (order === 'newest' ? b - a : a - b)) };
+  }
+  const span = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+
+  it('trois pages d’arrivées : la suite reprend sous la dernière ligne, sans rien sauter', async () => {
+    const labels = { [A]: span(100, 12), [B]: span(200, 3) };
+    const r = await follow(labels, 4, (t) => { if (t === 0) labels[A].push(...span(1000, 12)); });
+    expect(r.seen).toEqual(r.start);
+  });
+
+  it('arrivées dans une étiquette dont rien n’était encore affiché : pas glissées dessous', async () => {
+    const labels = { [A]: span(200, 8), [B]: span(100, 4) };
+    const r = await follow(labels, 4, (t) => { if (t === 0) labels[B].push(...span(1000, 3)); });
+    expect(r.seen).toEqual(r.start);
+  });
+
+  it('arrivées à chaque page, dans deux étiquettes à la fois', async () => {
+    const labels = { [A]: span(100, 15), [B]: span(107, 15), [C]: span(50, 5) }; let next = 1000;
+    const r = await follow(labels, 5, () => { const n = span(next, 7); next += 7; labels[A].push(...n); labels[B].push(...n.slice(2)); });
+    expect(r.seen).toEqual(r.start);
+  });
+
+  it('cinquante pages d’arrivées d’un coup : rien ne manque, aucune arrivée dessous', async () => {
+    const labels = { [A]: span(100, 12), [B]: span(109, 6) };
+    const r = await follow(labels, 4, (t) => { if (t === 0) labels[A].push(...span(1000, 200)); });
+    // Un article de deux étiquettes peut revenir : la liste écarte les siens.
+    expect([...new Set(r.seen)].sort((a, b) => b - a)).toEqual(r.start);
+  });
+
+  it('du plus ancien au plus récent : les arrivées viennent à la fin, une fois', async () => {
+    const labels = { [A]: span(100, 9), [B]: span(105, 9) };
+    const r = await follow(labels, 4, (t) => { if (t === 0) labels[A].push(...span(1000, 9)); }, 'oldest');
+    expect(r.seen).toEqual([...r.start, ...span(1000, 9)]);
+  });
+
+  it('au hasard : chaque article du départ une fois, dans l’ordre', async () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      let x = seed * 7919; const rnd = (n: number) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return Math.floor((x / 2 ** 32) * n); };
+      const size = 2 + rnd(6); let next = 1000;
+      const labels: Record<string, number[]> = {};
+      for (const l of [A, B, C].slice(0, 1 + rnd(3))) labels[l] = span(1, 60).filter(() => rnd(3) === 0);
+      const r = await follow(labels, size, () => { if (rnd(2)) return; const n = span(next, rnd(size * 3)); next += n.length; for (const l of Object.keys(labels)) labels[l].push(...n.filter(() => rnd(2))); });
+      expect(r.seen, `suite ${seed}`).toEqual(r.start);
+    }
+  });
 });
