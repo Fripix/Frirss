@@ -1,6 +1,7 @@
 import { useState, useId, useEffect, useRef, type FormEvent, type ReactEventHandler } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
+import { useBackLayer } from '../../../hooks/useAndroidBack';
 import { useTranslation } from 'react-i18next';
 import { addServer as apiAddServer, updateServer } from '../../../api/backend';
 import { login as freshrssLogin } from '../../../api/auth';
@@ -28,6 +29,8 @@ export default function AddServerDialog({ onClose, onAdded }: AddServerDialogPro
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, true);
+  // Android : le retour ferme la fenêtre, pas les Préférences derrière elle.
+  useBackLayer(true, onClose);
 
   // Échap ferme cette boîte, et elle seule — quel que soit le focus. Ouverte
   // depuis les Préférences, le focus reste sur le bouton qui l'a ouverte, hors

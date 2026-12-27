@@ -8659,7 +8659,8 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
 - **« Ajouter un serveur » s'affiche sous `<body>`** (portail), comme les autres
   boîtes. Rendue dans le corps des Préférences (`isolate`), elle passait sous le
   menu des sections, sur ordinateur et tablette couchée : un clic dans la moitié
-  droite du mot de passe ouvrait « IA » et perdait la saisie. Test :
+  droite du mot de passe ouvrait « IA », et la fenêtre disparaissait. Le Retour
+  d'Android la ferme aussi, sans fermer les Préférences. Test :
   `AddServerDialog.test.tsx`.
 - **Clic extérieur des menus = `pointerdown`**, partout (menu des étiquettes
   du volet de lecture, gestion des serveurs, couleurs d'étiquettes depuis la

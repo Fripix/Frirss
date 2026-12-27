@@ -465,7 +465,8 @@ la release publiée.
   sur iPad.
 - **« Ajouter un serveur »** : sur ordinateur et tablette couchée, le menu des
   Préférences ne passe plus par-dessus la fenêtre. Un clic dans le champ du mot
-  de passe pouvait changer d'onglet et perdre la saisie.
+  de passe pouvait changer d'onglet. Sur Android, Retour ferme cette fenêtre
+  sans fermer les Préférences.
 - **Lecteurs d'écran** : une connexion refusée est annoncée.
 
 ## Sécurité

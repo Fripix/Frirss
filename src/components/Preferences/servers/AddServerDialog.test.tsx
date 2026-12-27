@@ -6,6 +6,9 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }
 vi.mock('../../../api/backend', () => ({ addServer: vi.fn(), updateServer: vi.fn() }));
 vi.mock('../../../api/auth', () => ({ login: vi.fn() }));
 
+const backLayer = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/useAndroidBack', () => ({ useBackLayer: backLayer }));
+
 import AddServerDialog from './AddServerDialog';
 
 afterEach(cleanup);
@@ -29,5 +32,12 @@ describe('AddServerDialog', () => {
     const backdrop = screen.getByRole('dialog').parentElement as HTMLElement;
     expect(container.contains(backdrop)).toBe(false);
     expect(backdrop.parentElement).toBe(document.body);
+  });
+
+  // Android : le Retour ferme la fenêtre, pas les Préférences derrière elle.
+  it('le Retour Android ferme la fenêtre', async () => {
+    const onClose = vi.fn();
+    render(<AddServerDialog onClose={onClose} onAdded={() => {}} />);
+    expect(backLayer).toHaveBeenLastCalledWith(true, onClose);
   });
 });
