@@ -655,6 +655,11 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   icône seule. Test : `Sidebar.addFeedLabel.test.tsx` ; mesuré à 320 px
   (tiroir de 272 px) dans les dix langues : une ligne, 6 px entre le
   libellé et le « + ».
+- **Tiroir et barre d'état (app installée)** : la hauteur de la barre d'état
+  **s'ajoute** à la marge de l'en-tête (`calc(1.25rem + …)`), sur téléphone
+  comme sur tablette droite. Elle la remplaçait (`max(…)`), et le logo
+  collait à la zone de l'heure. Dans le navigateur et en paysage, elle vaut
+  zéro : rien ne change (`edgeInsets.test.ts`).
 - **Compte et « ⋯ » d'une ligne de flux échangés par le CSS** (1.8.0) : les
   deux sont rendus, et `.sidebar-feed-item:hover` sous `@media (hover: hover)`
   montre « ⋯ » à la place du compte. Un état JavaScript de survol

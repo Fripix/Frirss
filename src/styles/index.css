@@ -241,8 +241,10 @@ html {
 }
 
 /* ── Mobile sidebar (drawer): larger tap targets, spacing, safe areas ─ */
+/* La barre d'état S'AJOUTE à la marge, comme sur ordinateur : avec `max()`,
+   elle la remplaçait et le logo collait à la zone de l'heure (app installée). */
 .sidebar-mobile .sidebar-header {
-  padding-top: max(1.25rem, env(safe-area-inset-top));
+  padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
 }
 /* Every row in the nav gets a comfortable, finger-friendly height */
 .sidebar-mobile nav button {
@@ -1189,8 +1191,8 @@ html {
 }
 :where([data-layout="mobile"]) .action-btn > span { display: none; }
 /* Safe areas (notch / home indicator) */
-:where([data-layout="mobile"]) .sidebar-header {
-  padding-top: max(20px, env(safe-area-inset-top));
+:where([data-layout="mobile"], [data-layout="tablet"]) .sidebar-header {
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
 }
 :where([data-layout="mobile"]) .reading-pane {
   padding-bottom: env(safe-area-inset-bottom);

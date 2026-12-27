@@ -75,3 +75,14 @@ describe('encoche d’un téléphone couché — les deux bords', () => {
     expect(src('App.tsx')).toMatch(/calc\(38% \+ var\(--edge-l\)\)/);
   });
 });
+
+/*
+ * App installée : l'en-tête du tiroir collait son logo juste sous l'heure. La
+ * barre d'état remplaçait la marge (`max`) au lieu de s'y ajouter.
+ */
+describe('tiroir — l’en-tête garde sa marge sous la barre d’état', () => {
+  it.each(['.sidebar-mobile .sidebar-header', ':where\\(\\[data-layout="mobile"\\], \\[data-layout="tablet"\\]\\) .sidebar-header'])('%s : la marge s’ajoute', (sel) => {
+    const r = css.match(new RegExp(`\\n${sel}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    expect(r).toMatch(/padding-top:\s*calc\((?:1\.25rem|20px) \+ env\(safe-area-inset-top, 0px\)\)/);
+  });
+});
