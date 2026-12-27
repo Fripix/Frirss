@@ -84,6 +84,8 @@ function typedNumber(text: string): number | null {
 
 /** Les entrées portent déjà leurs numéros, qui se suivent. */
 function numbered(items: Item[]): boolean {
+  // « 10-year bonds » : seul, un nombre collé à un mot n'est pas un numéro.
+  if (items.length === 1 && /^[\s([]*[0-9]{1,3}[–-]\p{L}/u.test(items[0].text)) return false;
   const first = typedNumber(items[0].text);
   return first !== null && items.every((item, i) => typedNumber(item.text) === first + i);
 }

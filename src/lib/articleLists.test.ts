@@ -29,6 +29,9 @@ const ol = (...items: string[]) => `<ol>${items.map((i) => `<li>${i}</li>`).join
 describe('listes qui gardent leurs puces ou leurs numéros', () => {
   it.each<[string, string, boolean[]]>([
     ['texte', ul('Un disque', 'Un tournevis'), [true]],
+    // Un nombre collé à un mot par un tiret n'est pas un numéro.
+    ['une seule entrée, « 10-year »', ul('10-year bonds rose again.'), [true]],
+    ['une seule entrée numérotée, « 3–fois »', ol('3–fois champion du monde'), [true]],
     ['étapes numérotées', ol('Arrêter', 'Repérer'), [true]],
     ['listes imbriquées', ul(`Une sauvegarde :${ul('les photos', `la configuration :${ol('partages', 'tâches')}`)}`, 'Un tournevis'), [true, true, true]],
     ['liens vers d’autres pages', ul('<a href="https://example.com/1">Un</a>', '<a href="https://example.com/2">Deux</a>'), [true]],
@@ -69,6 +72,9 @@ describe('listes sans marque : elle ferait double emploi', () => {
     ['menu, numéroté ou non', `<nav>${ul('<a href="https://example.com">Un</a>')}<div>${ol('Deux')}</div></nav>`, [false, false]],
     ['galerie d’images, légendes et entrée vide comprises', ul(IMG, `<figure>${IMG}<figcaption>Légende</figcaption></figure>`, ''), [false]],
     ['cartes', ul(`<a href="https://example.com/1">${IMG}<h3>Un</h3></a>`, `<a href="https://example.com/2"><h3>Deux</h3>${IMG}</a>`), [false]],
+    ['un seul numéro tapé', ol('1. Un'), [false]],
+    ['un seul numéro tapé, autres formes', `${ul('5) Cinq')}${ul('(2) Deux')}${ul('4: Quatre')}${ul('1- Un')}`, [false, false, false, false]],
+    ['numéros tapés, tiret collé', ul('1-Un', '2-Deux'), [false]],
     ['numéros déjà tapés', ol('1. Arrêter', '<strong>2.</strong> Repérer', '3) Relancer'), [false]],
     ['numéros tapés dans une liste à puces', ul('1. Arrêter', '2. Repérer'), [false]],
     ['numéros arabes tapés', ol('١. شحن الجهاز', '٢- توصيل الجهاز'), [false]],

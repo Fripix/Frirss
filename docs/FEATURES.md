@@ -4551,7 +4551,8 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
     lien vers une ancre de l'article ; un sommaire numéroté garde ses numéros) ;
   - une liste à puces dont chaque entrée porte une image ou une vidéo (galerie,
     cartes), et toute liste dans un `<nav>` ;
-  - des numéros déjà tapés qui se suivent, une puce, un tiret ou un émoji déjà
+  - des numéros déjà tapés qui se suivent (dans une liste d'une seule entrée,
+    « 10-year bonds » n'en est pas un), une puce, un tiret ou un émoji déjà
     tapé en tête de chaque entrée ;
   - dans une liste à puces, une entrée vide, une case à cocher, une entrée qui
     n'est qu'une sous-liste ; et la seule entrée visible quand les autres sont
