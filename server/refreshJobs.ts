@@ -43,11 +43,17 @@ const jobs = new Map<string, RefreshJob>();
 const keyOf = (userId: number, serverId: string | number, kind: RefreshKind) =>
   `${userId}:${serverId}:${kind}`;
 
-/** Error message with every known secret removed, capped for storage. */
+/**
+ * Error message with every known secret removed, capped for storage. A secret
+ * quoted inside a URL is percent-encoded there (`+` → `%2B`): that
+ * form goes too, a space being written `+` or `%20`.
+ */
 export function sanitizeError(err: unknown, secrets: string[]): string {
   let msg = err instanceof Error ? err.message : String(err);
   for (const s of secrets) {
-    if (s) msg = msg.split(s).join('«redacted»');
+    if (!s) continue;
+    const inQuery = new URLSearchParams([['', s]]).toString().slice(1);
+    for (const form of [s, inQuery, inQuery.replaceAll('+', '%20')]) msg = msg.split(form).join('«redacted»');
   }
   return msg.slice(0, 200);
 }

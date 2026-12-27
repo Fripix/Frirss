@@ -393,7 +393,11 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
 - **Champs bornés** (1.8.0, `serverFieldError`, `serverBounds.test.ts`) : nom et
   identifiant FreshRSS de 200 caractères au plus, jetons de 1 024, chaînes
   seulement, 50 serveurs par compte (400 sinon) — cinq serveurs nommés de 4 Mo
-  passaient. **La relève compte dans le seau par minute** du proxy
+  passaient. Une adresse qui porte des identifiants (`https://nom:mdp@hôte`)
+  est refusée aussi (1.12.0) : `fetch` ne sait pas l'appeler, et son message
+  d'erreur, que l'état de la relève rend au navigateur, citait l'adresse
+  entière, jeton maître compris. `sanitizeError` masque en plus le jeton sous
+  sa forme encodée (`+` → `%2B`). **La relève compte dans le seau par minute** du proxy
   (`FRIRSS_PROXY_RATE_LIMIT`) : elle y échappait, test du jeton maître compris.
   Le test du jeton maître (`RefreshTokenField`) ne dit « refusé »
   (`testFail`) que sur un 401, un 403, ou sa forme réelle : un mauvais jeton ne

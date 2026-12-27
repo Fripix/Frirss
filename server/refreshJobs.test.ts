@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { startJob, getJob, sanitizeError, __resetJobs, __settleJobs } from './refreshJobs.js';
+import { buildActualizeRequest } from './actualizeRequest.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -14,6 +15,25 @@ describe('sanitizeError', () => {
 
   it('handles non-Error throws and ignores empty secrets', () => {
     expect(sanitizeError('boom', [''])).toBe('boom');
+  });
+
+  // Le jeton part dans l'adresse, encodé : un message qui cite l'adresse le
+  // rendait tel quel dès qu'il portait `+`, `/` ou `=`.
+  it('masque aussi la forme encodée du jeton, celle de l’adresse', () => {
+    for (const token of ['AAA+bbb/ccc==', 'un deux&trois', 'é%2B', "a'b(c)*"]) {
+      const { url } = buildActualizeRequest({ serverUrl: 'https://rss.example.com', freshrssUser: 'me', token });
+      const msg = sanitizeError(new Error(`bad url ${url}`), [token]);
+      expect(msg, token).toContain('token=«redacted»&');
+      expect(sanitizeError(new Error(`token=${token}.`), [token]), token).toBe('token=«redacted».');
+    }
+    expect(sanitizeError(new Error('token=un%20deux.'), ['un deux'])).toBe('token=«redacted».');
+    // Un jeton mal formé ne doit pas faire échouer le masquage lui-même.
+    expect(sanitizeError(new Error('panne'), ['\uD800'])).toBe('panne');
+  });
+
+  it('ne touche pas à un message sans jeton, ni à un jeton alphanumérique déjà masqué', () => {
+    expect(sanitizeError(new Error('HTTP 502 a+b %2B'), ['AAA+bbb'])).toBe('HTTP 502 a+b %2B');
+    expect(sanitizeError(new Error('x=abc123&y'), ['abc123', ''])).toBe('x=«redacted»&y');
   });
 
   it('caps the length', () => {

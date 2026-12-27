@@ -48,6 +48,9 @@ function normalizeServerUrl(v: unknown): string | null {
   let u: URL;
   try { u = new URL(v); } catch { return null; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  // `fetch` refuse toute adresse à identifiants, et son message la cite en
+  // entier, jeton maître compris : un tel serveur n'a jamais pu répondre.
+  if (u.username || u.password) return null;
   return stripTrailingSlashes(v);
 }
 
