@@ -13,7 +13,7 @@ import { READING_BODY_BOUNDS, MOBILE_READING_DEFAULT } from '../../lib/readingFo
 import { GRID_CARD_WIDTH_MAX, GRID_CARD_WIDTH_MIN, GRID_CARD_WIDTH_STEP, GRID_IMAGE_RATIOS } from '../../lib/gridCards';
 import { LIST_THUMB_WIDTH_MAX, LIST_THUMB_WIDTH_MIN, LIST_THUMB_WIDTH_STEP } from '../../lib/listThumbnail';
 
-export default function AppearanceTab({ onHighlight, active = true }: { onHighlight: (key: string | null) => void; active?: boolean }) {
+export default function AppearanceTab({ onHighlight, active = true, fullScreen = false }: { onHighlight: (key: string | null) => void; active?: boolean; fullScreen?: boolean }) {
   const { t } = useTranslation();
   // Identité, Thème, Couleurs, Tailles se suivent sur une même page ; la
   // navigation de gauche les liste et y fait défiler. Ils étaient des onglets
@@ -43,7 +43,7 @@ export default function AppearanceTab({ onHighlight, active = true }: { onHighli
 
   // Plein écran : le panneau couvre l'interface, il n'y a rien à encadrer
   // derrière lui. L'aperçu devient le seul retour possible.
-  const isFullScreen = useBreakpoint() === 'mobile';
+  const isFullScreen = useBreakpoint() === 'mobile' || fullScreen;
 
   return (
     <div>

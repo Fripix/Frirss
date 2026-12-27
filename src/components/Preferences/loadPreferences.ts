@@ -5,7 +5,7 @@ import { PROBE_PATH, readProbe, XHR_HEADERS } from '../../lib/outerAuth';
 import { chunkLoaded, hasTypedText, reloadForMissingChunk } from '../../lib/missingChunk';
 
 const PROBE_TIMEOUT_MS = 8000;
-type Loaded = { default: ComponentType };
+type Loaded = { default: ComponentType<{ fullScreen?: boolean }> };
 
 /** Charge le panneau des Préférences ; voir `lib/missingChunk.ts` quand il manque. */
 export async function loadPreferences(

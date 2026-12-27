@@ -944,7 +944,9 @@ disposition d'avant la rotation est gardée (`useBreakpoint`), et avec elle le
 même volet ; la bonne revient dès que le lecteur part (article fermé, suivant).
 Lancée téléphone droit, la vidéo occupe tout l'écran couché ; lancée couchée ou
 sur tablette, la liste s'efface si l'écran devient trop étroit pour elle
-(`useSqueezedTo`), et le bouton Retour y ramène. Le lecteur est remis au milieu
+(`useSqueezedTo`), et le bouton Retour y ramène. Les Préférences, elles, suivent
+l'écran réel : plein écran sur un téléphone redressé (`fullScreen`).
+Le lecteur est remis au milieu
 de l'écran si on le regardait, sinon c'est la ligne lue qui reste. Sur un
 téléphone couché, la vidéo lancée tient entière entre les deux barres. ⚠️ Ne
 pas déplacer le volet dans l'arbre d'une disposition : il serait recréé. Tests :

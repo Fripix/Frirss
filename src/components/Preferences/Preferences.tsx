@@ -101,7 +101,11 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-export default function Preferences() {
+/**
+ * `fullScreen` : une vidéo garde une disposition plus large que l'écran
+ * (`useSqueezedTo`) ; le panneau suit alors l'écran, pas la disposition.
+ */
+export default function Preferences({ fullScreen = false }: { fullScreen?: boolean }) {
   // Montées seulement ouvertes : le focus revient au bouton qui les a ouvertes.
   useReturnFocus(true);
   const {
@@ -115,7 +119,7 @@ export default function Preferences() {
   } = useThemeStore();
   const preferencesOpenId = useThemeStore((s) => s.preferencesOpenId);
 
-  const isMobile = useBreakpoint() === 'mobile';
+  const isMobile = useBreakpoint() === 'mobile' || fullScreen;
   const [tab, setTab] = useState<SectionId>(sectionOf(preferencesTab));
   const [showNav, setShowNav] = useState(!preferencesTab);
   // Les sections dépliées dans la navigation. Une section dépliée le reste
@@ -566,6 +570,8 @@ export default function Preferences() {
         aria-modal="true"
         aria-label={t('preferences.title')}
         tabIndex={-1}
+        // Les tailles de texte et de cible du téléphone, avec sa mise en page.
+        data-layout={fullScreen ? 'mobile' : undefined}
         className={`relative z-[51] h-full shadow-2xl flex flex-col overflow-hidden outline-none${isMobile ? '' : ' edge-l-inner'}`}
         style={{
           background: 'var(--panel-bg)',
@@ -769,7 +775,7 @@ export default function Preferences() {
   function renderSection(id: SectionId) {
     switch (id) {
       case 'reading': return <ReadingTab />;
-      case 'appearance': return <AppearanceTab onHighlight={setHighlightKey} active={tab === 'appearance'} />;
+      case 'appearance': return <AppearanceTab fullScreen={isMobile} onHighlight={setHighlightKey} active={tab === 'appearance'} />;
       case 'layout': return <LayoutTab />;
       case 'keyboard': return <KeyboardTab />;
       case 'feeds': return <FeedsTab />;

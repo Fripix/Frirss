@@ -559,7 +559,7 @@ export default function App() {
 
         {preferencesOpen && (
           <Suspense fallback={null}>
-            <Preferences />
+            <Preferences fullScreen={squeezedTo === 'mobile'} />
           </Suspense>
         )}
         {transitionLayer}
@@ -645,7 +645,7 @@ export default function App() {
 
       {preferencesOpen && (
           <Suspense fallback={null}>
-            <Preferences />
+            <Preferences fullScreen={squeezedTo === 'mobile'} />
           </Suspense>
         )}
       {transitionLayer}

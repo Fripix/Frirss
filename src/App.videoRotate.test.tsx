@@ -24,6 +24,7 @@ import App from './App';
 import { useAuthStore } from './stores/authStore';
 import { useFeedStore } from './stores/feedStore';
 import { useUiStore } from './stores/uiStore';
+import { useThemeStore } from './stores/themeStore';
 
 const video = (id: string) => ({
   id, title: 'Vidéo', summary: '', source: 'Src', sourceId: 'feed/1', content: '<p>description</p>',
@@ -127,6 +128,30 @@ describe('App — tourner l’appareil pendant une vidéo', () => {
     expect(frame()).toBeNull();
     expect(layout()).toBe('tablet');
     expect(document.querySelector('.reading-pane')?.textContent).toContain('texte');
+  });
+
+  // Relecture 1.12.0 : le menu gardait ses 240 px, il en restait 62 aux réglages.
+  it('Préférences ouvertes, téléphone redressé : elles prennent tout l’écran, la vidéo continue', async () => {
+    await import('./components/Preferences/Preferences');
+    await open(915);
+    const player = frame();
+    act(() => useThemeStore.setState({ preferencesOpen: true } as never));
+    await settle(500);
+    const prefs = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="preferences.title"]')!;
+    const nav = () => prefs().querySelector('.prefs-nav')!;
+    expect(prefs().style.width).toBe('min(92vw, 720px)');
+    const opened = prefs();
+    await turn(412);
+    expect(prefs()).toBe(opened);
+    expect(prefs().style.width).toBe('100vw');
+    expect(nav().className).toContain('w-full');
+    // Les tailles du téléphone (`[data-layout="mobile"] .prefs-…`) avec.
+    expect(prefs().dataset.layout).toBe('mobile');
+    expect(frame()).toBe(player);
+    await turn(915);
+    expect(prefs().style.width).toBe('min(92vw, 720px)');
+    expect(prefs().dataset.layout).toBeUndefined();
+    act(() => useThemeStore.setState({ preferencesOpen: false } as never));
   });
 
   it('disposition choisie à la main : rien à retenir, le lecteur reste aussi', async () => {
