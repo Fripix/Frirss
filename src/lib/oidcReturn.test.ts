@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { completeOidcReturn, OIDC_RETRY_WAITS_MS, OIDC_GETME_TIMEOUT_MS } from './oidcReturn';
+import { askOidcReturn, completeOidcReturn, receiveOidcToken, OIDC_RETRY_WAITS_MS, OIDC_GETME_TIMEOUT_MS } from './oidcReturn';
 import type { User } from '../types';
 
 const user = { id: 1, username: 'alice' } as unknown as User;
@@ -118,5 +118,103 @@ describe('completeOidcReturn — le retour SSO ne déconnecte pas sur une panne 
     const d = setup(async () => { d.currentToken.mockReturnValue('autre'); throw httpError(401, { error: 'Session expired' }); });
     await completeOidcReturn('tok', d);
     expect(d.logout).not.toHaveBeenCalled();
+  });
+});
+
+// Sans cookie lisible, la page demande au serveur : un proxy qui ajoute
+// `HttpOnly` à tous les cookies cache le nôtre, et un serveur d'avant la 1.12.0
+// n'en pose pas (page neuve gardée par le service worker, retour en arrière).
+describe('askOidcReturn — à qui est ce retour ?', () => {
+  const ask = (answers: (() => Promise<void>)[]) => {
+    const deps = { confirm: vi.fn(async () => answers.shift()!()), wait: vi.fn(async () => {}) };
+    return { deps, verdict: askOidcReturn('tok', deps) };
+  };
+  const ok = async () => {};
+  const fail = (err: unknown) => async () => { throw err; };
+
+  it('à ce navigateur quand le serveur a lu son cookie', async () => {
+    const { deps, verdict } = ask([ok]);
+    expect(await verdict).toBe('ours');
+    expect(deps.confirm).toHaveBeenCalledWith('tok', { timeout: OIDC_GETME_TIMEOUT_MS });
+  });
+
+  it('à ce navigateur quand le serveur est trop ancien pour répondre', async () => {
+    expect(await ask([fail(httpError(404, { error: 'not_found' }))]).verdict).toBe('ours');
+  });
+
+  it('étranger sur tout autre refus, sans réessayer', async () => {
+    for (const status of [400, 401, 403, 415]) {
+      const { deps, verdict } = ask([fail(httpError(status, {}))]);
+      expect(await verdict, String(status)).toBe('foreign');
+      expect(deps.confirm).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('réessaie une panne passagère, puis tranche', async () => {
+    const { deps, verdict } = ask([fail(networkError()), fail(httpError(502, 'bad gateway')), ok]);
+    expect(await verdict).toBe('ours');
+    expect(deps.wait.mock.calls.map((c) => (c as unknown[])[0])).toEqual([1000, 2000]);
+  });
+
+  it('ne conclut rien quand le serveur reste muet', async () => {
+    const { deps, verdict } = ask(Array.from({ length: 5 }, () => fail(networkError())));
+    expect(await verdict).toBe('unavailable');
+    expect(deps.confirm).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('receiveOidcToken — ce que la page fait du jeton', () => {
+  const setup2 = (confirm: () => Promise<void>, session: string | null) => ({
+    confirm: vi.fn(confirm), wait: vi.fn(async () => {}), currentToken: vi.fn(() => session), adopt: vi.fn(), refuse: vi.fn(),
+  });
+  const foreign = async () => { throw httpError(403, { code: 'foreign_return' }); };
+
+  it('adopte aussitôt, sans rien demander, un jeton prouvé par le cookie', () => {
+    const d = setup2(foreign, 'ancienne');
+    void receiveOidcToken('tok', true, d);
+    // Avant tout `await` : la suite du démarrage lit déjà la bonne session.
+    expect(d.adopt).toHaveBeenCalledTimes(1);
+    expect(d.confirm).not.toHaveBeenCalled();
+  });
+
+  it('jeton étranger, session ouverte : rien ne bouge, rien ne s’affiche', async () => {
+    const d = setup2(foreign, 'la mienne');
+    await receiveOidcToken('tok', false, d);
+    expect(d.adopt).not.toHaveBeenCalled();
+    expect(d.refuse).not.toHaveBeenCalled();
+  });
+
+  it('jeton étranger, sans session : l’écran de connexion dit que le SSO a échoué', async () => {
+    const d = setup2(foreign, null);
+    await receiveOidcToken('tok', false, d);
+    expect(d.adopt).not.toHaveBeenCalled();
+    expect(d.refuse).toHaveBeenCalledWith('foreign_return');
+  });
+
+  it('cookie caché par un proxy ou serveur ancien : le retour aboutit', async () => {
+    for (const confirm of [async () => {}, async () => { throw httpError(404, { error: 'not_found' }); }]) {
+      const d = setup2(confirm, null);
+      await receiveOidcToken('tok', false, d);
+      expect(d.adopt).toHaveBeenCalledTimes(1);
+      expect(d.refuse).not.toHaveBeenCalled();
+    }
+  });
+
+  it('serveur muet : la session ouverte reste, l’écran de connexion le dit', async () => {
+    const down = async () => { throw networkError(); };
+    const open = setup2(down, 'la mienne');
+    await receiveOidcToken('tok', false, open);
+    expect(open.adopt).not.toHaveBeenCalled();
+    expect(open.refuse).not.toHaveBeenCalled();
+    const closed = setup2(down, null);
+    await receiveOidcToken('tok', false, closed);
+    expect(closed.refuse).toHaveBeenCalledWith('unavailable');
+  });
+
+  it('une connexion faite pendant la question l’emporte', async () => {
+    const d = setup2(async () => { d.currentToken.mockReturnValue('mot de passe'); }, null);
+    await receiveOidcToken('tok', false, d);
+    expect(d.adopt).not.toHaveBeenCalled();
+    expect(d.refuse).not.toHaveBeenCalled();
   });
 });

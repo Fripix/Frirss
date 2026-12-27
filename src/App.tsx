@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuthStore } from './stores/authStore';
-import { getMe, getAuthStatus, getServers, completeOidcLink } from './api/backend';
+import { getMe, getAuthStatus, getServers, completeOidcLink, confirmOidcReturn } from './api/backend';
 import { useFeedStore } from './stores/feedStore';
 import { useThemeStore } from './stores/themeStore';
 import { useUiStore, isUnreadOnly } from './stores/uiStore';
@@ -17,8 +17,8 @@ import { hydratePrefs, refreshPrefs, stopSync } from './lib/prefsSync';
 import { installPrefsRefreshTriggers } from './lib/prefsRefreshTriggers';
 import { loadLastView } from './lib/lastView';
 import { startupAction } from './lib/startupView';
-import { completeOidcReturn } from './lib/oidcReturn';
-import { readOidcFragment, oidcErrorTarget } from './lib/oidcFragment';
+import { completeOidcReturn, receiveOidcToken } from './lib/oidcReturn';
+import { forgetReturnCookie, readOidcFragment, oidcErrorTarget } from './lib/oidcFragment';
 import i18n from './i18n';
 import Login from './components/Login/Login';
 import LoginTransition from './components/Login/LoginTransition';
@@ -187,7 +187,6 @@ export default function App() {
     // The backend hands the OIDC result back via the URL fragment (#...),
     // which — unlike a query string — is never sent to the server or logged.
     const fragment = readOidcFragment(window.location.hash);
-    const token = fragment?.kind === 'token' ? fragment.token : null;
     const error = fragment?.kind === 'error' ? fragment.error : null;
 
     if (fragment?.kind === 'linked') {
@@ -228,22 +227,34 @@ export default function App() {
       );
     }
 
-    if (token) {
-      // Seed the token so the API client can authenticate, then fetch the user.
-      // Stockage plein : la session vaut pour cet onglet, le dire (m2).
-      if (!setBackendAuth(token, null)) {
-        useUiStore.getState().pushToast(i18n.t('login.notRemembered'), { tone: 'error' });
-      }
-      // Une panne réseau passagère ne doit pas renvoyer à l'écran de connexion :
-      // `completeOidcReturn` réessaie, et ne déconnecte que sur une vraie
-      // session invalide ou après le dernier échec (qu'il annonce alors).
-      void completeOidcReturn(token, {
-        getMe,
-        setAuth: setBackendAuth,
-        logout: () => useAuthStore.getState().logoutBackend(),
-        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-        onUnavailable: () => setOidcError('unavailable'),
-        currentToken: () => useAuthStore.getState().backendToken,
+    if (fragment?.kind === 'token') {
+      const { token, proven } = fragment;
+      const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+      const currentToken = () => useAuthStore.getState().backendToken;
+      if (proven) forgetReturnCookie(token);
+      void receiveOidcToken(token, proven, {
+        confirm: confirmOidcReturn,
+        wait,
+        currentToken,
+        refuse: setOidcError,
+        adopt: () => {
+          // Seed the token so the API client can authenticate, then fetch the user.
+          // Stockage plein : la session vaut pour cet onglet, le dire (m2).
+          if (!setBackendAuth(token, null)) {
+            useUiStore.getState().pushToast(i18n.t('login.notRemembered'), { tone: 'error' });
+          }
+          // Une panne réseau passagère ne doit pas renvoyer à l'écran de connexion :
+          // `completeOidcReturn` réessaie, et ne déconnecte que sur une vraie
+          // session invalide ou après le dernier échec (qu'il annonce alors).
+          void completeOidcReturn(token, {
+            getMe,
+            setAuth: setBackendAuth,
+            logout: () => useAuthStore.getState().logoutBackend(),
+            wait,
+            onUnavailable: () => setOidcError('unavailable'),
+            currentToken,
+          });
+        },
       });
     } else if (error) {
       // Session ouverte : un rattachement annulé ou refusé chez le

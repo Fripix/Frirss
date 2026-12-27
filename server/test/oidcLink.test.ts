@@ -21,6 +21,7 @@ vi.mock('../oidc.js', async () => {
 
 import app from '../index.js';
 import db, { setSetting } from '../db.js';
+import { returnCookieOf } from '../../src/lib/oidcFragment.js';
 
 /*
  * Rattacher une identité SSO à un compte FriRSS existant (1.8.0).
@@ -247,3 +248,64 @@ describe('rattacher une identité SSO depuis son compte', () => {
   });
 });
 
+/*
+ * Un lien fabriqué `…/#oidc_token=<jeton>` fermait la session de qui l'ouvrait,
+ * ou la remplaçait par celle de son auteur. Le retour SSO laisse donc, avec le
+ * jeton, un cookie au nom de ce jeton : le navigateur qui ne l'a pas n'est pas
+ * celui qui revient du fournisseur (`src/lib/oidcFragment.ts`).
+ */
+describe('retour SSO — le témoin laissé au navigateur', () => {
+  const back = async (headers: Record<string, string> = {}) => {
+    const start = await request(app).get('/api/auth/oidc/login').set(headers);
+    nextUserinfo = { sub: 'sub-temoin', preferred_username: 'temoin' };
+    const res = await request(app).get(`/api/auth/oidc/callback?code=c&state=${encodeURIComponent(stateOf(String(start.headers.location)))}`)
+      .set(headers).set('Cookie', cookiesOf(start));
+    const token = decodeURIComponent(String(res.headers.location).split('oidc_token=')[1] ?? '');
+    const set = ((res.headers['set-cookie'] as unknown as string[] | undefined) ?? []).filter((c) => c.startsWith('oidc_return_'));
+    return { token, set };
+  };
+  const ask = (token: unknown, cookie = '') => request(app).post('/api/auth/oidc/return').set('Cookie', cookie).send({ token });
+
+  it('pose un cookie que la page peut lire, court, au nom de ce jeton', async () => {
+    const { token, set } = await back();
+    expect(set).toHaveLength(1);
+    expect(set[0].split(';')[0]).toBe(`${returnCookieOf(token)}=1`);
+    expect(set[0]).toMatch(/; Max-Age=300;/);
+    expect(set[0]).toMatch(/; Path=\/;/);
+    expect(set[0]).toMatch(/SameSite=Lax/);
+    expect(set[0]).not.toMatch(/HttpOnly/i);
+    // En http, `Secure` le ferait refuser ; en https derrière un proxy, il y est.
+    expect(set[0]).not.toMatch(/Secure/);
+    expect((await back({ 'X-Forwarded-Proto': 'https' })).set[0]).toMatch(/; Secure/);
+  });
+
+  it('deux retours dans deux onglets gardent chacun le leur', async () => {
+    const a = await back();
+    const b = await back();
+    expect(a.set[0].split('=')[0]).not.toBe(b.set[0].split('=')[0]);
+    const both = [a, b].map((r) => r.set[0].split(';')[0]).join('; ');
+    expect((await ask(a.token, both)).status).toBe(200);
+    expect((await ask(b.token, both)).status).toBe(200);
+  });
+
+  it('confirme le jeton dont le cookie revient, puis l’efface', async () => {
+    const { token, set } = await back();
+    const res = await ask(token, set[0].split(';')[0]);
+    expect(res.status).toBe(200);
+    expect(String(res.headers['set-cookie'])).toMatch(new RegExp(`^${returnCookieOf(token)}=; Path=/; Expires=Thu, 01 Jan 1970`));
+  });
+
+  it('refuse un vrai jeton sans son cookie, avec celui d’un autre, ou mal formé', async () => {
+    const mine = await back();
+    const other = await back();
+    expect((await ask(mine.token)).status).toBe(403);
+    expect((await ask(mine.token, other.set[0].split(';')[0])).body.code).toBe('foreign_return');
+    for (const bad of [undefined, '', 'court', { a: 1 }, ['x'], '__proto__'.repeat(3)]) expect((await ask(bad, 'oidc_return_=1')).status).toBe(403);
+  });
+
+  it('un rattachement et un échec ne laissent aucun témoin', async () => {
+    const { back: linkBack } = await ticketFor(bobToken, { sub: 'sub-jamais-lié' });
+    expect(String(linkBack.headers.location)).toMatch(/oidc_link_ticket=/);
+    expect(String(linkBack.headers['set-cookie'])).not.toMatch(/oidc_return/);
+  });
+});

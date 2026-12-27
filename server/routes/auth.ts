@@ -642,11 +642,33 @@ router.get('/oidc/callback', oidcCallbackLimiter, async (req, res) => {
     // Create a FriRSS session and hand the token to the SPA via URL fragment
     // (fragments are never sent to the server, so the token stays out of logs)
     const { token } = createSession(user.id);
+    // Lisible par la page, qui n'ouvre la session que si CE navigateur vient de
+    // la recevoir : un lien fabriqué fermait sinon celle de qui l'ouvrait.
+    const proof = returnCookieName(token);
+    if (proof) res.cookie(proof, '1', { ...oidcCookieOpts(req), httpOnly: false, path: '/' });
     res.redirect(`/#oidc_token=${encodeURIComponent(token)}`);
   } catch (err) {
     console.error('OIDC callback error:', err);
     res.redirect('/#oidc_error=callback_failed');
   }
+});
+
+/** Même règle que `returnCookieOf` (`src/lib/oidcFragment.ts`). */
+function returnCookieName(token: unknown): string | null {
+  const end = typeof token === 'string' ? token.slice(-16) : '';
+  return /^[\w-]{16}$/.test(end) ? `oidc_return_${end}` : null;
+}
+
+// ── POST /api/auth/oidc/return ──────────────────────────────────────
+// La page ne voit pas le cookie du retour (un proxy lui a ajouté `HttpOnly`,
+// ou le lien est fabriqué) : le serveur, qui le reçoit, tranche.
+router.post('/oidc/return', (req, res) => {
+  const proof = returnCookieName(req.body?.token);
+  if (!proof || parseCookieHeader(req.headers.cookie)[proof] !== '1') {
+    return res.status(403).json({ error: 'Not returned to this browser', code: 'foreign_return' });
+  }
+  res.clearCookie(proof, { path: '/', sameSite: 'lax' });
+  res.json({ ok: true });
 });
 
 // ── Helper ──────────────────────────────────────────────────────────

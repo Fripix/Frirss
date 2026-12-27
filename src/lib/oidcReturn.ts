@@ -74,3 +74,53 @@ export async function completeOidcReturn(token: string, deps: OidcReturnDeps): P
     }
   }
 }
+
+export interface OidcAskDeps {
+  /** `POST /api/auth/oidc/return` : résolue si le serveur retrouve son cookie. */
+  confirm: (token: string, opts: { timeout: number }) => Promise<void>;
+  wait: (ms: number) => Promise<void>;
+}
+
+/**
+ * Le cookie du retour n'est pas lisible ici : demander au serveur. Un proxy qui
+ * ajoute `HttpOnly` à tous les cookies le cache à la page, pas à lui. Un 404 :
+ * un serveur d'avant la 1.12.0, qui n'en pose pas (page neuve gardée par le
+ * service worker) ; le retour y vaut comme avant.
+ */
+export async function askOidcReturn(token: string, deps: OidcAskDeps): Promise<'ours' | 'foreign' | 'unavailable'> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await deps.confirm(token, { timeout: OIDC_GETME_TIMEOUT_MS });
+      return 'ours';
+    } catch (err) {
+      if ((err as { response?: { status?: number } })?.response?.status === 404) return 'ours';
+      if (!isTransient(err)) return 'foreign';
+      if (attempt >= OIDC_RETRY_WAITS_MS.length) return 'unavailable';
+      await deps.wait(OIDC_RETRY_WAITS_MS[attempt]);
+    }
+  }
+}
+
+export interface OidcTokenDeps extends OidcAskDeps {
+  currentToken: () => string | null;
+  /** Ouvrir la session de ce jeton. */
+  adopt: () => void;
+  /** Le dire à l'écran de connexion. */
+  refuse: (error: 'foreign_return' | 'unavailable') => void;
+}
+
+/**
+ * Un jeton lu dans l'adresse. Un lien fabriqué (`…/#oidc_token=…`) fermait la
+ * session ouverte, ou la remplaçait par celle de son auteur : le jeton n'est
+ * adopté que s'il a été remis à CE navigateur. Sinon la session en place ne
+ * bouge pas. Prouvé, il l'est avant tout `await` : le démarrage lit aussitôt
+ * la bonne session.
+ */
+export async function receiveOidcToken(token: string, proven: boolean, deps: OidcTokenDeps): Promise<void> {
+  if (proven) return deps.adopt();
+  const before = deps.currentToken();
+  const verdict = await askOidcReturn(token, deps);
+  if (deps.currentToken() !== before) return; // connecté autrement entre-temps
+  if (verdict === 'ours') deps.adopt();
+  else if (!before) deps.refuse(verdict === 'foreign' ? 'foreign_return' : 'unavailable');
+}

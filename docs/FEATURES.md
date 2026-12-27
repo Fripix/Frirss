@@ -203,6 +203,23 @@ le dit aussi).
   anonyme peut donc l'épuiser et bloquer les vrais retours, comme pour la
   limite de connexion par adresse ; sans repli en mode SSO seul, hors `?local=1`. Un `state` émis avant la mise à jour n'a
   pas de `jti` et répond `invalid_state`.
+- **Un lien `#oidc_token=…` fabriqué ne touche plus à la session** (1.12.0,
+  `oidcFragment.test.ts`, `oidcReturn.test.ts`, `oidcLink.test.ts`) : la page
+  adoptait tout jeton lu dans l'adresse. Un lien au jeton inventé fermait la
+  session de qui l'ouvrait ; un lien au jeton de son auteur la remplaçait par
+  la sienne, et le serveur FreshRSS ajouté ensuite allait sur son compte. Le
+  retour SSO laisse maintenant avec le jeton un cookie de 5 minutes, nommé
+  d'après la fin de ce jeton (`oidc_return_…`, un par retour : deux onglets ne
+  se gênent pas), que la page lit puis efface. Pas de marque posée au départ
+  par notre bouton : une tuile du fournisseur mène droit à
+  `/api/auth/oidc/login`. Cookie introuvable : la page demande au serveur
+  (`POST /api/auth/oidc/return`), qui le voit même quand un reverse proxy
+  ajoute `HttpOnly` à tous les cookies ; un 404 (serveur d'avant la 1.12.0,
+  page plus récente gardée par le service worker) laisse entrer comme avant.
+  Refusé : le jeton quitte l'adresse, la session ouverte reste, sans message ;
+  sans session, l'écran de connexion dit que le SSO a échoué. Limite connue :
+  un site voisin du même domaine peut déposer un cookie, comme pour ceux de
+  l'aller.
 - **Rattacher un compte existant : depuis le compte seulement** (1.8.0,
   décision du propriétaire). Préférences › Compte, « Lier à
   {fournisseur} » (comptes locaux, SSO actif, pas encore liés) :
@@ -12729,6 +12746,7 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 | GET | `/api/auth/oidc/callback` | Retour du fournisseur OIDC (connexion, ou rattachement si l'état porte `link`) |
 | POST | `/api/auth/oidc/link` | Rattacher le compte local connecté à une identité SSO (mot de passe actuel ; rend l'URL du fournisseur) |
 | POST | `/api/auth/oidc/link/complete` | Valider le ticket du retour SSO, depuis une session du compte qui a lancé la liaison |
+| POST | `/api/auth/oidc/return` | Ce jeton de retour SSO a-t-il été remis à ce navigateur ? (cookie du retour ; 403 `foreign_return` sinon) |
 | DELETE | `/api/auth/oidc/link` | Délier son compte local de son identité SSO |
 | GET | `/api/servers` | Lister ses connexions FreshRSS |
 | POST | `/api/servers` | Ajouter une connexion |

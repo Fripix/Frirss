@@ -151,6 +151,11 @@ export async function completeOidcLink(ticket: string): Promise<void> {
   await backend.post('/auth/oidc/link/complete', { ticket });
 }
 
+/** Ce jeton a-t-il été remis à ce navigateur ? Le serveur relit son cookie (403 sinon). */
+export async function confirmOidcReturn(token: string, opts: { timeout: number }): Promise<void> {
+  await backend.post('/auth/oidc/return', { token }, opts);
+}
+
 /** Délier son propre compte de son identité SSO. */
 export async function unlinkOidcAccount(): Promise<void> {
   await backend.delete('/auth/oidc/link');
