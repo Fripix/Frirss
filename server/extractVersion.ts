@@ -143,5 +143,9 @@
  *     nom d'un produit écrit en lien dans sa fiche revient à côté d'elle
  *     (Zoomit, Frandroid) : les extraits v24, servis à l'instance de test,
  *     sont refaits.
+ * 26 : 1.12.0 — un prix remis revient avec l'intertitre de sa fiche et le nom du
+ *     produit, même quand une phrase de l'article dit déjà cet intertitre
+ *     (« Le moins cher », Frandroid) : les extraits v25, servis à l'instance de
+ *     test, sont refaits.
  */
-export const EXTRACT_VERSION = 25;
+export const EXTRACT_VERSION = 26;

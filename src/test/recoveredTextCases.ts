@@ -1095,6 +1095,29 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(textOf(html)).toMatch(/iconique ?Brompton Electric G Line ?Vélo 20/);
     });
 
+    // « Le moins cher » se lit aussi dans une phrase : la première fiche du guide
+    // des dumbphones de Frandroid n'avait plus que son prix.
+    const priced = (n: number, title: string, price = `${n}9,90 €`) => `<article class="card"><a href="/produits/tel/${n}" aria-hidden="true"></a><div><h2>${title}</h2></div><div><a href="/produits/tel/${n}"><img alt="${phone(n)}"></a></div><a href="/produits/tel/${n}"><h3>${phone(n)}</h3></a><div><span>Meilleur prix</span><p><data value="${n}"><span>${price}</span></data></p></div><a href="https://boutique.example/${n}" rel="sponsored">Voir l’offre</a></article>`;
+    const withSrc = (html: string) => html.replace(/<img alt="Téléphone Modèle (\d+)"/g, '<img src="https://cdn.example.com/modele-$1.png" alt="Téléphone Modèle $1"');
+    const summary = (cards: string, said: string) => withSrc(guard(`${paragraph(1)}<h2>Les modèles que nous recommandons</h2><div>${withSrc(cards)}</div><p>${sentence(20, 'Verdict')} ${said}</p>${paragraphs(2, 3)}`,
+      `${paragraph(1)}<h2>Les modèles que nous recommandons</h2><p>${sentence(20, 'Verdict')} ${said}</p>${paragraphs(2, 3)}`));
+
+    it('un prix remis revient avec l’intertitre de sa fiche et le nom du produit, même si une phrase dit cet intertitre', () => {
+      const html = summary(priced(6, 'Le moins cher') + priced(7, 'Le téléphone iconique'), 'C’est bien le modèle le moins cher de cette sélection.');
+      expect(headings(html)).toEqual(['Les modèles que nous recommandons', 'Le moins cher', phone(6), 'Le téléphone iconique', phone(7)]);
+      const text = textOf(html);
+      expect(text.indexOf(phone(6))).toBeLessThan(text.indexOf('69,90 €'));
+      expect(text.indexOf('69,90 €')).toBeLessThan(text.indexOf('Le téléphone iconique'));
+      expect(text).not.toContain('Voir l’offre');
+    });
+
+    it('sans prix, ou loin de son intertitre, un mot remis ne ramène pas un intertitre que le texte dit', () => {
+      const said = 'C’est bien le modèle le moins cher de cette sélection.';
+      expect(headings(summary('<article class="card"><div><h2>Le moins cher</h2></div><div><span>Trois minutes</span></div></article>', said))).not.toContain('Le moins cher');
+      const far = `<div><h2>Le moins cher</h2><div><a href="/tech/autre">Un autre article du site, avec un titre assez long pour être une carte</a>${paragraphs(2, 3)}</div><div><span>Meilleur prix</span><p>69,90 €</p></div></div>`;
+      expect(headings(summary(far, said))).not.toContain('Le moins cher');
+    });
+
     // Formes qui pourraient casser.
     it('le nom que l’article montre déjà n’est pas répété', () => {
       const shown = `<div><p><img src="https://cdn.example.com/modele-6.png" alt="${phone(6)}"></p><p><a href="/product/modele-6/">${phone(6)}</a></p><p>Écran de 6 pouces</p></div>`;

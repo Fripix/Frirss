@@ -3085,6 +3085,8 @@ const SUITE_BOUNDS = 3;
 
 /** Une carte : au plus ce texte, à au plus tant de niveaux au-dessus du bloc. */
 const CARD_TEXT_MAX = 600;
+/** Entre l'intertitre d'une fiche et son prix : une photo, un nom, un libellé. */
+const PRICED_REACH = 8;
 const CARD_DEPTH = 3;
 const CARD_NODES = 400;
 /** Le titre d'une carte : un intertitre qui mène ailleurs. */
@@ -3905,6 +3907,20 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   const titles = (unit: Unit) => SECTION_HEADING.test(unit.el.tagName) && !!unit.norm.trim() && !mostlyLinks(unit.el, base);
   /** Le dernier intertitre laissé parce que ses mots se lisent ailleurs. */
   let untitled = -2;
+  /**
+   * Le bloc `i`, remis, est dans la même fiche courte que cet intertitre, et
+   * elle porte un prix : « Meilleur prix 57,02 € » revenait seul, sans « Le
+   * moins cher » ni le nom du produit, qui s'accroche à lui (Frandroid, 1.12.0).
+   */
+  const pricedUnder = (at: number, i: number) => {
+    if (at < 0 || i - at > PRICED_REACH) return false;
+    for (let j = at + 1; j < i; j++) if (located.has(j)) return false;
+    let box = units[at].el.parentElement;
+    for (let depth = 0; box && box !== frame.root && depth < CARD_DEPTH && !box.contains(units[i].el); depth++) box = box.parentElement;
+    if (!box || box === frame.root || !box.contains(units[i].el) || !shortBlock(box)) return false;
+    for (let j = i; j < units.length && box.contains(units[j].el) && !SECTION_HEADING.test(units[j].el.tagName); j++) if (isPrice(units[j].el)) return true;
+    return false;
+  };
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (unit.excluded || isTitle(unit, title)) continue;
@@ -3941,6 +3957,8 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     // ne lit les mots que dans une phrase (« Docker Scout », « Conclusion »,
     // blog de Docker, campagne 1.12.0-r3).
     if (untitled === i - 1 && unit.tracked.length && !SECTION_HEADING.test(unit.el.tagName) && !mostlyLinks(unit.el, base)) wanted.push(i - 1);
+    else if (!SECTION_HEADING.test(unit.el.tagName) && pricedUnder(untitled, i)) wanted.push(untitled);
+    untitled = -2;
     wanted.push(i);
   }
   // Un intertitre d'en-tête qui ne titre que des liens absents ne revient pas (voir le serveur :

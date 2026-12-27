@@ -7557,7 +7557,10 @@ serveur de développement en 1.4.4.)*
      reviennent de même
      (1.12.0-r2). Des phrases remises reviennent avec l'intertitre qui les
      titre, même quand le résultat en lit les mots dans une phrase
-     (« Conclusion », « Docker Scout » du blog de Docker, 1.12.0). Limite : un
+     (« Conclusion », « Docker Scout » du blog de Docker, 1.12.0). Un
+     prix remis aussi, dans une fiche courte : la première fiche d'un guide de
+     Frandroid ne montrait que « Meilleur prix 57,02 € », sans « Le moins
+     cher », que le texte dit ailleurs, ni « SPC Wild Cool » (1.12.0). Limite : un
      intertitre que ne suit aucune phrase (une liste de liens, une image)
      reste dehors. Le libellé d'une vidéo (« Watch the film ») ou le nom d'un
      produit suivi de son prix en lien, non. Un intertitre fait d'un lien est
