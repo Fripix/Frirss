@@ -1012,8 +1012,8 @@ autre application. Issue #45.
   « Article introuvable ».
 - **Trois messages** : `toast.articleNotFound` (« Article introuvable » : lien
   invalide, serveur inconnu, article absent ou refusé par FreshRSS),
-  `toast.articleOpenFailed` (« Impossible d'ouvrir l'article » : réseau ou
-  liste des serveurs en échec), `toast.serverOpened`.
+  `toast.articleOpenFailed` (« Impossible d'ouvrir l'article » : réseau en échec
+  et article pas gardé, ou liste des serveurs en échec), `toast.serverOpened`.
 - **Attentes** : le lien ne bouge rien avant la vue de départ
   (`markStartupViewReady`) ni avant l'application des préférences du compte
   (`markPrefsApplied`) : sinon leur `selectView` ou le mode aléatoire
@@ -1069,10 +1069,17 @@ autre application. Issue #45.
   introuvable »).
 - **Ouverture** : un article déjà dans la liste s'ouvre tel quel ; sinon il est
   demandé au serveur (`getItemsByIds`), et seul l'article demandé s'ouvre.
+- **Sans réponse de FreshRSS** (réseau coupé, panne, portail ; 1.12.0,
+  `keptArticle`, `articleFind`) : la copie gardée hors ligne s'ouvre, cherchée
+  dans la liste affichée, les vues en mémoire, puis le disque, sous le compte et
+  le serveur actifs seulement. Recharger la page avec un article ouvert le
+  rouvre donc aussi hors ligne. FreshRSS qui répond a toujours le dernier mot :
+  un article supprimé reste « introuvable », même gardé. Sur un réseau muet, la
+  copie ne s'ouvre qu'au bout du délai de la demande (75 s).
 - **Limites** : sur iPhone, un lien externe s'ouvre dans Safari, pas dans
   l'application installée ; pas de bouton « copier le lien » (l'adresse du
-  navigateur suffit) ; hors ligne, seul un article déjà dans la liste en mémoire
-  s'ouvre.
+  navigateur suffit) ; hors ligne, un lien vers un autre serveur que l'actif ne
+  s'ouvre pas (la liste des serveurs ne se lit pas).
 - **Où** : `src/lib/articleLink.ts` (`parseArticleLink`, `formatArticleLink`,
   garde OIDC), `src/hooks/useArticleLink.ts`, `openArticleById` dans
   `src/stores/feedStore.ts`, signaux posés par `App.tsx`.

@@ -12,7 +12,7 @@ vi.mock('../api/feeds', () => ({
   getStreamIdsSince: vi.fn(), getItemsByIds: vi.fn(), newestItemId: vi.fn(), itemIdsNewerThanEntry: vi.fn(),
 }));
 vi.mock('../lib/offlineStore', () => ({
-  listsPatch: vi.fn(async () => {}), listGet: vi.fn(async () => undefined), listPut: vi.fn(async () => {}),
+  listsPatch: vi.fn(async () => {}), listGet: vi.fn(async () => undefined), listPut: vi.fn(async () => {}), articleFind: vi.fn(async () => undefined),
   listEvictOlderThan: vi.fn(async () => {}), subsGet: vi.fn(async () => undefined), subsPut: vi.fn(async () => {}),
   queueGet: vi.fn(async () => []), queuePut: vi.fn(async () => {}), clearOfflineViews: vi.fn(async () => {}),
 }));
@@ -21,6 +21,7 @@ vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
 import { abandonOpenById, useFeedStore } from './feedStore';
 import * as api from '../api/feeds';
+import { articleFind } from '../lib/offlineStore';
 import { useAuthStore } from './authStore';
 
 const DEC = '1765872000123456';
@@ -121,5 +122,86 @@ describe('openArticleById', () => {
       expect(await pending).toBe('abandoned');
       expect(useFeedStore.getState().selectedArticle).toBeNull();
     });
+  });
+});
+
+/*
+ * Hors ligne, l'adresse d'un article gardé (rechargement avec un article
+ * ouvert, favori du navigateur) disait « impossible de l'ouvrir », alors qu'il
+ * se lisait depuis la liste.
+ */
+describe('openArticleById, sans réponse de FreshRSS', () => {
+  const offline = () => vi.mocked(api.getItemsByIds).mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+  const refused = (status: number) => vi.mocked(api.getItemsByIds).mockRejectedValue(Object.assign(new Error('refus'), { response: { status, headers: { 'x-frirss-upstream': '1' }, data: {} } }));
+  const kept = { ...inList, title: 'Gardé', read: true };
+  const keep = (...list: unknown[]) => vi.mocked(articleFind).mockImplementation(async (_scope, is) => (list as never[]).find(is));
+
+  beforeEach(() => {
+    useAuthStore.setState({ backendToken: null, backendUser: { id: 7 }, activeServerId: 3 } as never);
+    vi.mocked(articleFind).mockReset().mockResolvedValue(undefined);
+  });
+
+  it('ouvre la copie gardée, cherchée sous ce compte et ce serveur seulement', async () => {
+    offline(); keep(other, kept);
+    expect(await open()).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle?.title).toBe('Gardé');
+    expect(vi.mocked(articleFind).mock.calls.map(([prefix]) => prefix)).toEqual(['7@3|']);
+  });
+
+  it('serveur en panne (5xx) : la copie aussi', async () => {
+    refused(503); keep(kept);
+    expect(await open()).toBe('opened');
+  });
+
+  it('article pas gardé : le message ne change pas', async () => {
+    offline(); keep(other);
+    expect(await open()).toBe('failed');
+    expect(useFeedStore.getState().selectedArticle).toBeNull();
+  });
+
+  it('FreshRSS dit qu’il n’existe plus : la copie ne le contredit pas', async () => {
+    refused(400); keep(kept);
+    expect(await open()).toBe('notFound');
+    vi.mocked(api.getItemsByIds).mockResolvedValue([]);
+    expect(await open()).toBe('notFound');
+    expect(articleFind).not.toHaveBeenCalled();
+  });
+
+  it('FreshRSS répond, même tard : c’est sa version qui s’ouvre', async () => {
+    keep(kept);
+    vi.mocked(api.getItemsByIds).mockImplementation(() => new Promise((r) => { setTimeout(() => r([item]), 30); }));
+    expect(await open()).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle?.title).toBe('Distant');
+  });
+
+  it('la liste arrivée entre-temps l’emporte sur le stockage', async () => {
+    vi.mocked(api.getItemsByIds).mockImplementation(async () => {
+      useFeedStore.setState({ articles: [other, inList] } as never);
+      throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
+    });
+    expect(await open()).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle?.title).toBe('Dans la liste');
+    expect(articleFind).not.toHaveBeenCalled();
+  });
+
+  it('le lecteur ouvre autre chose pendant la recherche : elle cède', async () => {
+    offline();
+    vi.mocked(articleFind).mockImplementation(async () => {
+      useFeedStore.getState().selectArticle({ ...other, read: true } as never);
+      return kept as never;
+    });
+    expect(await open()).toBe('abandoned');
+    expect(useFeedStore.getState().selectedArticle?.id).toBe(other.id);
+  });
+
+  it('un geste hors ligne en attente se voit sur la copie', async () => {
+    offline(); keep({ ...kept, read: false, starred: false });
+    await useFeedStore.getState().openArticleById(DEC); // la lecture, sans réseau
+    vi.mocked(api.markAsStarred).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+    await useFeedStore.getState().toggleStar(useFeedStore.getState().selectedArticle!);
+    await new Promise((r) => { setTimeout(r, 10); });
+    useFeedStore.setState({ selectedArticle: null });
+    expect(await open()).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle?.starred).toBe(true);
   });
 });

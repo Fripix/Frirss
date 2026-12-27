@@ -30,6 +30,7 @@ vi.mock('../api/feeds', () => ({
   getStreamItemCount: vi.fn(async () => 0),
 }));
 vi.mock('../lib/offlineStore', () => ({
+  articleFind: vi.fn(async () => undefined),
   listsPatch: vi.fn(async () => {}),
   listGet: vi.fn(() => Promise.resolve(undefined)),
   listPut: vi.fn(() => Promise.resolve()),

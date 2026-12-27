@@ -52,7 +52,7 @@ import { worthAutoExtracting } from '../lib/extractFailures';
 import { categoryStreamFeedIds, homeStreamId, mainStreamFeedIds, READING_LIST_STREAM } from '../lib/mainStream';
 import type { HomeEntry } from '../lib/unreadScope';
 import { peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
-import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, labelsGet, labelsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
+import { articleFind, listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, labelsGet, labelsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
 import { computeRefreshDelta, type RefreshDelta } from '../lib/refreshDelta';
 import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
 import { isValidCategoryName } from '../lib/feedCategories';
@@ -570,6 +570,22 @@ async function offlineList(view: ViewAddress): Promise<OfflineView | null> {
     overlay: (rows) => localWrites.overlay(view.scope, applyQueued(rows, view.scope), 0),
     stays: (row) => useFeedStore.getState().selectedArticle?.id === row.id,
   });
+}
+/**
+ * Un article gardé hors ligne, par son numéro d'entrée : la liste affichée (elle
+ * a pu arriver depuis), les vues en mémoire, puis le disque. Sous le compte et le
+ * serveur actifs seulement : le même numéro désigne un autre article ailleurs.
+ */
+async function keptArticle(decimalId: string): Promise<Article | undefined> {
+  const scope = offlineScope();
+  const wanted = (a: Article) => entryIdUsec(a.id) === decimalId;
+  const shown = useFeedStore.getState().articles.find(wanted);
+  if (shown) return shown;
+  await ensureQueue();
+  let kept: Article | undefined;
+  for (const [key, view] of memCache) if (!kept && key.startsWith(`${scope}|`)) kept = view.articles.find(wanted);
+  kept ??= await articleFind(`${scope}|`, wanted);
+  return kept && localWrites.overlay(scope, applyQueued([kept], scope), 0)[0];
 }
 const asStored = (record: Awaited<ReturnType<typeof listGet>>): StoredView | undefined =>
   record && { ...keptList(record.articles, record.continuation, record.receptionOrder), at: record.cachedAt ?? 0 };
@@ -2154,7 +2170,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (snap().some((v, i) => v !== before[i])) return 'abandoned';
       // Un portail ou un proxy inverse a répondu à sa place, ou trop de demandes
       // (429) : FreshRSS n'a rien dit de l'article.
-      return isNetworkFailure(err) || isOuterRefusal(err) || hadNoAnswer(err) ? 'failed' : 'notFound';
+      if (!isNetworkFailure(err) && !isOuterRefusal(err) && !hadNoAnswer(err)) return 'notFound';
+      const kept = await keptArticle(decimalId);
+      if (snap().some((v, i) => v !== before[i])) return 'abandoned';
+      if (!kept) return 'failed';
+      get().selectArticle(kept);
+      return 'opened';
     }
     if (snap().some((v, i) => v !== before[i])) return 'abandoned';
     // Seul l'article demandé s'ouvre : une autre réponse du serveur ne compte pas.

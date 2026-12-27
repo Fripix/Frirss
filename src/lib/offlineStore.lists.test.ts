@@ -119,3 +119,26 @@ describe('écritures des listes gardées', () => {
     }
   });
 });
+
+describe('articleFind', () => {
+  beforeEach(() => {
+    (globalThis as { IDBKeyRange?: unknown }).IDBKeyRange = { bound: (lower: string, upper: string) => ({ lower, upper }) };
+  });
+  const is = (id: string) => (a: Article) => a.id === id;
+
+  it('trouve un article gardé, l’accueil avant les flux', async () => {
+    await store.listPut('7@1|feed/1:all', [{ id: 'x', title: 'flux' } as Article], null);
+    await store.listPut('7@1|:all', [{ id: 'x', title: 'accueil' } as Article], null);
+    expect((await store.articleFind('7@1|', is('x')))?.title).toBe('accueil');
+  });
+
+  it('jamais celui d’un autre serveur ou d’un autre compte', async () => {
+    for (const key of ['7@2|:all', '7@12|:all', '9@1|:all', '17@1|:all']) await store.listPut(key, rows(1), null);
+    expect(await store.articleFind('7@1|', is('a0'))).toBeUndefined();
+  });
+
+  it('rien sans stockage', async () => {
+    idb.unavailable = true;
+    expect(await store.articleFind('7@1|', is('a0'))).toBeUndefined();
+  });
+});

@@ -70,11 +70,11 @@ export const fakeConnection = {
           },
           delete: (key: string) => write('delete', key, () => records.delete(key)),
           clear: () => write('clear', '', () => records.clear()),
-          openCursor: () => {
+          openCursor: (range?: { lower: string; upper: string }) => {
             const req: Req = { result: null, onsuccess: null, onerror: null };
             let keys: string[] | null = null;
             const step = () => {
-              keys ??= [...records.keys()]; // relevées à l'exécution, pas à la demande
+              keys ??= [...records.keys()].sort().filter((k) => !range || (k >= range.lower && k <= range.upper)); // relevées à l'exécution, pas à la demande
               const key = keys.shift();
               req.result = key === undefined ? null : {
                 primaryKey: key,
