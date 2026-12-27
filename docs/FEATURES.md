@@ -12261,7 +12261,10 @@ l'instance est celle qu'on avait.
   `null` explicite non : il était inséré tel quel et refusé à la connexion.
   Le contrôle est refait **sur la base**, dans la transaction, après les
   insertions (un échec annule tout), et l'aperçu (`summarizeBackup`) refuse
-  déjà. Limite inhérente : jusqu'au premier compte, qui trouve l'instance peut
+  déjà. **L'instance est recomptée après la lecture du corps** (1.12.0,
+  `setupRestoreRace.test.ts`) : un envoi gardé en suspens passait la garde
+  avant la première inscription, puis remplaçait le compte tout juste créé.
+  Il reçoit 403 `instance_configured`. Limite inhérente : jusqu'au premier compte, qui trouve l'instance peut
   y restaurer une sauvegarde portant SON administrateur.
 
 Ne s'y trouvent pas : le **contenu FreshRSS** — articles, flux, états de lecture

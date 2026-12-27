@@ -179,4 +179,5 @@ adminBackupRouter.post('/restore', oneRestoreAtATime, backupLimiter, restoreJson
 export const setupBackupRouter = Router();
 setupBackupRouter.use(requireEmptyInstance);
 setupBackupRouter.post('/restore/preview', oneRestoreAtATime, backupLimiter, restoreJson, handlePreview);
-setupBackupRouter.post('/restore', oneRestoreAtATime, backupLimiter, restoreJson, handleRestore);
+// Recompté après la lecture du corps : un compte a pu être créé pendant.
+setupBackupRouter.post('/restore', oneRestoreAtATime, backupLimiter, restoreJson, requireEmptyInstance, handleRestore);
