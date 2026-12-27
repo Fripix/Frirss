@@ -1299,4 +1299,55 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(read(wordy(800))).toBeLessThan(read(wordy(400)) * 3);
     }, 60000);
   });
+
+  // ── L'appel à s'abonner de Numerama ──────────────────────────────────
+  // Ses versions courtes sortaient déjà, sur leur classe `optid-no-ads` ; la
+  // longue (500 caractères et plus), non. Readability l'écarte sur son nom
+  // (« promo »), sauf dans un récapitulatif fait de listes, où il refait ses
+  // passes sans lire les noms : l'appel fermait l'article (campagne 1.12.0-r5).
+  describe(`${prefix}l’appel « S’abonner à Numerama+ » sort de l’article, rien d’autre`, () => {
+    const lines = ['Tout le monde n’a pas les moyens de payer pour l’information. C’est pourquoi ce journal reste ouvert à tous.', sentence(1, 'Raison'), sentence(2, 'Raison'), 'Si vous croyez en un web gratuit et à une information de qualité accessible au plus grand nombre, rejoignez-nous.', 'Mais si vous le pouvez, voici trois bonnes raisons de soutenir notre travail, celui d’une rédaction indépendante.'];
+    const call = (attrs = 'class="premium-promo-alert premium-promo-alert--counter optid-no-ads" data-nosnippet', inner = '') =>
+      `<div ${attrs}><div class="premium-promo-alert__inner"><header>Une bonne raison</header><p>${lines[0]}</p><p>${lines[4]}</p><ul><li>${lines[1]}</li><li>${lines[2]}</li></ul><p>${lines[3]}</p>${inner}</div><a href="https://example.com/plus/">S’abonner au journal</a></div>`;
+    const short = (inner: string) => doc(`<article><h1>${TITLE}</h1><div class="article-content post-content">${inner}</div></article>`);
+
+    // La page où l'appel restait : le chapeau l'emporte, trop court ; Readability refait ses passes, la dernière sans lire les noms.
+    it('au pied d’un récapitulatif fait de listes : tout le récapitulatif, sans l’appel', () => {
+      const lead = 'Trois actualités à retenir cette semaine, une fronde d’utilisateurs et de concurrents contre une décision, un dépôt de notes que les experts peinent à trier, et des agents qui ont délaissé leur mission pour composer des poèmes, bâtir un monde et tout raconter dans un chapeau assez long.';
+      const group = (n: number) => `<div><div><h2>Sujet ${n} de la semaine</h2><ul>${[1, 2, 3].map((k) => `<li>${sentence(n * 10 + k, 'Entrée')}</li>`).join('')}</ul></div></div>`;
+      const calls = `${call().replace('alert--counter', 'alert--soft')}${call()}`;
+      const text = textOf(extract(doc(`<article><div class="article-content post-content"><div class="article-excerpt has-text-weight-bold"><div>${lead}</div></div>${group(1)}${group(2)}${calls}</div></article>`)));
+      for (const line of [...lines, 'S’abonner au journal', 'Une bonne raison']) expect(text, line).not.toContain(line);
+      expect(text).toContain(lead);
+      for (const n of [1, 2]) for (const k of [1, 2, 3]) expect(text).toContain(sentence(n * 10 + k, 'Entrée'));
+    });
+
+    it('au pied ou au milieu d’un article court comme d’un long, avec tout le texte autour', () => {
+      for (const count of [2, 8]) {
+        const text = textOf(extract(short(`<p>${sentence(40, 'Début')}</p><p>${sentence(41, 'Début')}</p>${paragraphs(1, count)}${call()}<p>${sentence(50, 'Suite')}</p>`)));
+        for (const line of [...lines, 'S’abonner au journal', 'Une bonne raison']) expect(text, `${count} : ${line}`).not.toContain(line);
+        for (let i = 1; i <= count; i++) expect(text).toContain(sentence(i, 'Paragraphe'));
+        for (const kept of [sentence(40, 'Début'), sentence(41, 'Début'), sentence(50, 'Suite')]) expect(text).toContain(kept);
+      }
+    });
+
+    it('le même texte sous un autre nom, ou que la page ne soustrait pas aux moteurs, reste', () => {
+      for (const attrs of ['class="encadre" data-nosnippet', 'data-nosnippet', 'class="premium-promo-alert"', 'class="my-premium-promo-alert-guide" data-nosnippet']) {
+        const text = textOf(extract(short(`${paragraph(1)}${call(attrs)}`)));
+        for (const line of lines) expect(text, attrs).toContain(line);
+      }
+    });
+
+    it('un paragraphe de l’article que la page soustrait aux moteurs reste', () => {
+      const text = textOf(extract(short(`${paragraph(1)}<div data-nosnippet>${paragraph(2)}</div><p data-nosnippet>${sentence(3, 'Seul')}</p>${paragraphs(4, 3)}`)));
+      for (const kept of [sentence(2, 'Paragraphe'), sentence(3, 'Seul')]) expect(text).toContain(kept);
+    });
+
+    it('un tel bloc qui porte une image, une citation ou l’essentiel de la page reste', () => {
+      const carried = textOf(extract(short(`${paragraph(1)}${call(undefined, `<blockquote>${sentence(9, 'Citation')}</blockquote>`)}`)));
+      expect(carried).toContain(sentence(9, 'Citation'));
+      const whole = textOf(extract(short(call(undefined, paragraphs(20, 8, 'Corps')))));
+      expect(whole).toContain(sentence(20, 'Corps'));
+    });
+  });
 }

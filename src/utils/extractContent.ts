@@ -1023,6 +1023,13 @@ const INVISIBLE = new Set(['script', 'style', 'template', 'noscript']);
 /** Texte lisible d'un billet, mesuré une fois par nettoyage (B-02, voir le serveur). */
 type PostLength = (post: Element) => number;
 
+/** L'appel « S'abonner à Numerama+ », marqué comme un voile et retiré après Readability (campagne 1.12.0-r5, voir le serveur). */
+const SUBSCRIBE_CALL = 'premium-promo-alert';
+
+function isSubscribeCall(el: Element): boolean {
+  return el.hasAttribute('data-nosnippet') && classTokens(el).includes(SUBSCRIBE_CALL) && !el.querySelector(EMBEDDED_CONTENT);
+}
+
 function isBoilerplate(el: Element, insideArticle: boolean, postLength: PostLength, paid: Map<Node, LinkCounts>, headingIds: () => Set<string>, inFlow: (el: Element) => boolean): boolean | typeof VEIL {
   const tag = el.tagName.toLowerCase();
   const role = (el.getAttribute('role') || '').toLowerCase();
@@ -1041,6 +1048,8 @@ function isBoilerplate(el: Element, insideArticle: boolean, postLength: PostLeng
       if (tokens.includes('newsletter') && el.querySelector(FORM_CONTROLS) && !carriesMostOfItsPost(el, postLength)) return true;
       if (tokens.some((token) => SHORT_BLOCK_TOKENS.has(token))
         && visibleTextLength(el, SHORT_BLOCK_MAX) < SHORT_BLOCK_MAX) return true;
+      // Après les blocs courts, qui sortent avant Readability : un voile y compte encore.
+      if (isSubscribeCall(el)) return VEIL;
       const counts = paid.get(el);
       if (counts && isPaidPromotion(counts) && !carriesMostOfItsPost(el, postLength, counts.text)) return true;
     }

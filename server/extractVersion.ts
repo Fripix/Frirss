@@ -150,5 +150,8 @@
  * 27 : 1.12.0 — un prix ou une note écrit deux fois dans un lien qui dit autre
  *     chose (« chez Untel à 349,00 € ») se lit : les extraits v26, servis à
  *     l'instance de test, sont refaits.
+ * 28 : 1.12.0 — l'appel « S'abonner à Numerama+ » ne ferme plus les
+ *     récapitulatifs de Numerama : les extraits v27, servis à l'instance de
+ *     test, sont refaits.
  */
-export const EXTRACT_VERSION = 27;
+export const EXTRACT_VERSION = 28;

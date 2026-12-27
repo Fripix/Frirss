@@ -7235,6 +7235,12 @@ serveur de développement en 1.4.4.)*
   toute la largeur du volet, entre deux exemplaires de la photo d'en-tête.
   Un logo `.svg` légitime (une marque dont parle l'article, un schéma de
   go.dev) n'est pas touché, ni une image liée à une autre page de Google.
+  **Appel « S'abonner à Numerama+ »** (`isSubscribeCall`, 1.12.0) : le bloc
+  `premium-promo-alert`, seulement si la page le soustrait elle-même aux
+  moteurs (`data-nosnippet`), sans image ni citation et sous la moitié du
+  texte de la page. Il sort après Readability, comme un voile : le bloc choisi
+  ne change pas. `data-nosnippet` seul ne retire jamais rien : des journaux le
+  posent sur du vrai texte.
   **Encart de liens sponsorisés** (`dropSponsoredBoxes`, 1.12.0) : les
   « Livres blancs » du Monde Informatique, un intertitre et au moins deux
   liens `a.title.sponsor` sans autre texte ni image, moins de 1000 caractères ;

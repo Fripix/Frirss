@@ -4456,6 +4456,24 @@ const POWERED_BY_MAX_LENGTH = 120;
 /** Texte lisible d'un billet, mesuré une fois par nettoyage (voir `stripBoilerplate`). */
 type PostLength = (post: Element) => number;
 
+/**
+ * L'appel « S'abonner à Numerama+ » (`div.premium-promo-alert`), au pied des
+ * articles. Ses versions courtes sortent sur leur classe `optid-no-ads` ; la
+ * longue dépasse la règle des blocs courts. Readability l'écarte sur son nom
+ * (« promo »), mais plus quand il refait ses passes sans lire les noms (un
+ * récapitulatif fait de listes) : l'appel fermait alors l'article. Il faut la
+ * classe ENTIÈRE et que la page le soustraie elle-même aux moteurs
+ * (`data-nosnippet`) : ce second signe ne suffit jamais seul, des journaux le
+ * posent sur du vrai texte. Marqué comme un voile, donc retiré APRÈS
+ * Readability : son texte compte encore, et le bloc choisi ne change sur aucune
+ * page (campagne 1.12.0-r5).
+ */
+const SUBSCRIBE_CALL = 'premium-promo-alert';
+
+function isSubscribeCall(el: Element): boolean {
+  return el.hasAttribute('data-nosnippet') && classTokens(el).includes(SUBSCRIBE_CALL) && !el.querySelector(EMBEDDED_CONTENT);
+}
+
 function isBoilerplate(el: Element, insideArticle: boolean, postLength: PostLength, paid: Map<Node, LinkCounts>, headingIds: () => Set<string>, inFlow: (el: Element) => boolean): boolean | typeof VEIL {
   const tag = el.tagName.toLowerCase();
   const role = (el.getAttribute('role') || '').toLowerCase();
@@ -4476,6 +4494,8 @@ function isBoilerplate(el: Element, insideArticle: boolean, postLength: PostLeng
       if (tokens.includes('newsletter') && el.querySelector(FORM_CONTROLS) && !carriesMostOfItsPost(el, postLength)) return true;
       if (tokens.some((token) => SHORT_BLOCK_TOKENS.has(token))
         && visibleTextLength(el, READABILITY_CHAR_THRESHOLD) < READABILITY_CHAR_THRESHOLD) return true;
+      // Après les blocs courts, qui sortent avant Readability : un voile y compte encore.
+      if (isSubscribeCall(el)) return VEIL;
       const counts = paid.get(el);
       if (counts && isPaidPromotion(counts) && !carriesMostOfItsPost(el, postLength, counts.text)) return true;
     }
