@@ -59,17 +59,22 @@ export default function ServerCredentialsForm({ server, isActive, onSaved, onClo
       await updateServer(Number(server.id), { freshrssToken });
       setPassword('');
       setSaved(true);
+      // La vue que le refus avait vidée se recharge sans « Réessayer ». Le store
+      // compare lui-même au serveur actif, qui a pu changer pendant l'envoi.
+      const reloaded = useFeedStore.getState().reloadAfterRepair(server.id).catch(() => {});
       if (isActive) {
         // Les actions gardées après un refus repartent sans attendre un
         // rechargement. Le jeton d'écriture suit seul les nouveaux
         // identifiants (le serveur le tient, `server/writeToken.ts`). Un
         // rejeu encore en vol sous l'ancien jeton reposerait le refus : il est
         // attendu d'abord (`replayQueue` rend celui en vol).
-        const { replayQueue } = useFeedStore.getState();
+        const { replayQueue, pendingActions } = useFeedStore.getState();
         void (async () => {
           await replayQueue().catch(() => {});
           useFeedStore.setState({ replayRefusedByServer: false });
           await useFeedStore.getState().replayQueue().catch(() => {});
+          // Les compteurs relus pendant l'envoi ignoraient ces actions.
+          if (pendingActions) { await reloaded; await useFeedStore.getState().syncCounts(); }
         })();
       }
       onSaved();

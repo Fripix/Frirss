@@ -393,7 +393,7 @@ export default function App() {
 
     // Poll unread counts every 60s for cross-device sync
     const intervalId = setInterval(() => {
-      syncCounts();
+      syncCounts({ recover: true });
     }, 60_000);
 
     // When tab regains visibility → full silent refresh (cross-device scenario).

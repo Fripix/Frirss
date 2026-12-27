@@ -920,7 +920,7 @@ export default function ArticleList() {
         // la suite partirait vers l'origine, hors du proxy (404). Même garde que
         // `silentRefresh`.
         const jeton = useAuthStore.getState().backendToken;
-        const thenInSession = (next: () => Promise<void>) => syncCounts().then(() => {
+        const thenInSession = (next: () => Promise<unknown>) => syncCounts().then(() => {
           if (useAuthStore.getState().backendToken === jeton) return next();
         });
         const reload = drawing

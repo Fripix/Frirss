@@ -53,7 +53,7 @@ import { categoryStreamFeedIds, homeStreamId, mainStreamFeedIds, READING_LIST_ST
 import type { HomeEntry } from '../lib/unreadScope';
 import { peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
 import { listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, labelsGet, labelsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
-import { computeRefreshDelta } from '../lib/refreshDelta';
+import { computeRefreshDelta, type RefreshDelta } from '../lib/refreshDelta';
 import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
 import { isValidCategoryName } from '../lib/feedCategories';
 import { nameOwners, takenBy, userLabels } from '../lib/labelNames';
@@ -984,6 +984,10 @@ export interface SearchScan {
   error: 'network' | 'rate-limit' | 'offline' | null;
 }
 
+/** Pourquoi une lecture n'a pas abouti : FreshRSS refuse le mot de passe d'API, ou tout le reste. */
+type ReadFailure = 'refused' | 'failed';
+const readFailure = (err: unknown): ReadFailure => (isFreshrssRefusal(err) ? 'refused' : 'failed');
+
 export interface FeedState {
   subscriptions: Subscription[];
   unreadCounts: Record<string, number>;
@@ -1102,8 +1106,10 @@ export interface FeedState {
   openArticleById: (decimalId: string) => Promise<'opened' | 'notFound' | 'failed' | 'abandoned'>;
   /** Recharge abonnements et compteurs, et compte les arrivées comme
    *  `syncCounts`. `countArrivals: false` : ne rien ajouter à `newInView`
-   *  (le rafraîchissement manuel, qui a son propre bandeau). */
-  loadSubscriptions: (opts?: { countArrivals?: boolean }) => Promise<void>;
+   *  (le rafraîchissement manuel, qui a son propre bandeau).
+   *  Rend l'échec de la lecture, pour ce que dit Rafraîchir ; rien si elle a
+   *  abouti ou ne concerne plus l'écran. */
+  loadSubscriptions: (opts?: { countArrivals?: boolean }) => Promise<ReadFailure | void>;
   /** Ouvre l'accueil au démarrage, sans vue mémorisée : avec son choix d'aléatoire. */
   openHome: () => void;
   /**
@@ -1114,7 +1120,8 @@ export interface FeedState {
    */
   restoreSubscriptionsSnapshot: () => Promise<void>;
   loadSpecialCounts: () => Promise<void>;
-  loadArticles: () => Promise<void>;
+  /** Rend l'échec de la lecture, comme `loadSubscriptions`. */
+  loadArticles: () => Promise<ReadFailure | void>;
   /**
    * La page suivante. `once` : jamais plus d'UNE page, même si elle ne
    * rapporte que des articles déjà là — le rattrapage d'un ✓ (`listTopUp.ts` :
@@ -1170,8 +1177,14 @@ export interface FeedState {
   selectNextArticle: () => void;
   selectPrevArticle: () => void;
   /** Relève les compteurs, et reprend un rejeu resté sans réponse (`resumeReplay`)
-   *  sans l'attendre. `resume: false` : le relevé seul. */
-  syncCounts: (opts?: { resume?: boolean }) => Promise<void>;
+   *  sans l'attendre. `resume: false` : le relevé seul. `recover` : si FreshRSS
+   *  refusait la liste, le relevé qui aboutit la recharge (le relevé de la
+   *  minute ; les autres appelants relisent déjà la liste). */
+  syncCounts: (opts?: { resume?: boolean; recover?: boolean }) => Promise<void>;
+  /** Le mot de passe d'API de ce serveur vient d'être accepté : s'il est actif,
+   *  recharger ce que le refus avait laissé vide, sans toucher à une liste lue
+   *  normalement. */
+  reloadAfterRepair: (serverId: string | number) => Promise<void>;
   silentRefresh: () => Promise<void>;
   /** Remet `newInView` à zéro et recharge la liste. */
   loadNewArticles: () => Promise<void>;
@@ -2163,7 +2176,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       get().loadLabels();
       // Load starred & read-later counts in background
       get().loadSpecialCounts();
-    } catch {
+    } catch (err) {
       // Même garde que le succès : un chargement parti sur un autre serveur
       // n'écrit rien — la clé persistée est commune à tous les serveurs.
       if (String(useAuthStore.getState().activeServerId) !== String(reading.serverId)) return;
@@ -2180,6 +2193,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         get().loadLabels();
         await restoreKeptCounts(set);
       }
+      return readFailure(err);
     } finally {
       // L'indicateur appartient au chargement du serveur actif : celui d'un
       // serveur quitté ne l'éteint pas sous le chargement du suivant.
@@ -2624,17 +2638,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // en arrière), c'est la compléter par les articles arrivés depuis le
     // balayage. Ce chemin posait `loading`/`revalidating` puis renonçait sur
     // `sameView()` sans les relever : squelette et spinner restaient à vrai.
-    if (get().searchQuery) {
-      await topUpSearch();
-      return;
-    }
+    if (get().searchQuery) return topUpSearch();
     // Une vue qui repart de zéro n'est pas une arrivée ; elle n'écrit rien
     // non plus : `writeEpoch` ne bouge pas (voir sa déclaration).
     countsEpoch++;
-    if (get().randomView) {
-      await drawRandomList();
-      return;
-    }
+    if (get().randomView) return drawRandomList();
     const { selectedFeed, filter } = get();
     const key = viewKey(selectedFeed, filter);
     const since = localWrites.mark();
@@ -2724,7 +2732,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           articles: served.articles, continuation: served.continuation, loading: false, revalidating: false, serverRefused: refused,
           listReceptionOrder: receptionFlag(get(), served),
         });
-        return;
+        return readFailure(err);
       }
       console.error('[FriRSS] loadArticles error:', err);
       set((state) => ({
@@ -2736,6 +2744,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           ? { ...state.feedErrors, [selectedFeed.id]: Date.now() }
           : state.feedErrors,
       }));
+      return readFailure(err);
     }
   },
 
@@ -3178,7 +3187,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     if (!trimmed) {
       scanToken++; // périme un balayage en vol
       set({ randomView: viewOpensRandom(get()), searchQuery: '', searchResults: [], searchVisible: PAGE_SIZE, searchScan: { ...IDLE_SCAN } });
-      return get().loadArticles();
+      await get().loadArticles();
+      return;
     }
     const { selectedFeed, filter } = get();
     const streamId = resolveSearchStreamId(selectedFeed, filter, get().subscriptions);
@@ -4476,7 +4486,17 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // coupé) : le serveur répond de nouveau, on la refait. Pas à chaque
       // relevé : une requête de plus par minute pour rien.
       if (labelsReadFailed) void get().loadLabels({ newCountsOnly: true });
+      // FreshRSS accepte de nouveau : mot de passe réparé dans un autre onglet,
+      // sur un autre appareil ou chez FreshRSS. L'écran de refus restait.
+      if (opts?.recover && get().serverRefused) void reloadRefusedView();
     } catch { /* ignore */ }
+  },
+
+  reloadAfterRepair: async (serverId) => {
+    if (String(useAuthStore.getState().activeServerId) !== String(serverId)) return;
+    const { serverRefused, listFailed } = get();
+    // Liste lue normalement : elle ne bouge pas, la barre latérale seule se relit.
+    await (serverRefused || listFailed ? reloadRefusedView() : get().loadSubscriptions());
   },
 
   // Full sync — refresh counters + reload current article list
@@ -4698,12 +4718,31 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const serverId = useAuthStore.getState().activeServerId;
     const wantsReal = shouldTriggerRealRefresh(get().hasRefreshToken, serverId);
 
+    // Relire, puis dire ce qui a été lu, et rien de plus. `phase` : ce que la
+    // vraie relève a conclu ; `polled` : ce que son sondage avait compté.
+    const scope = offlineScope();
+    const alreadyRefused = get().serverRefused;
+    const reloadAndTell = async (phase: RefreshPhase, polled: RefreshDelta = { totalNew: 0, newByFeed: {} }) => {
+      const counts = await get().loadSubscriptions({ countArrivals: false });
+      const list = await get().loadArticles();
+      if (offlineScope() !== scope) return; // autre serveur, session fermée : rien à en dire ici
+      if (counts === 'refused' || list === 'refused') {
+        // Le refus seul. `loadArticles` ne le dit qu'une fois au-dessus d'une
+        // liste gardée : redit à chaque appui, qui resterait sinon sans réponse.
+        set({ refreshPhase: 'idle', refreshResult: null });
+        const said = (get().listFailed && get().serverRefused) || (list === 'refused' && !alreadyRefused);
+        if (!said) await pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
+        return;
+      }
+      // Ces deux phases se liraient « À jour » : rien n'a été lu, ou pas tout.
+      const told = phase === 'idle' && counts && list ? 'failed'
+        : (phase === 'idle' || phase === 'done') && (counts || list) ? 'timeout' : phase;
+      set({ refreshPhase: told, refreshResult: counts ? polled : computeRefreshDelta(before, get().unreadCounts) });
+    };
+
     if (!wantsReal) {
       // Read-only sync: exactly the pre-existing behaviour.
-      await get().loadSubscriptions({ countArrivals: false });
-      await get().loadArticles();
-      const { totalNew, newByFeed } = computeRefreshDelta(before, get().unreadCounts);
-      set({ refreshResult: { totalNew, newByFeed } });
+      await reloadAndTell('idle');
       return;
     }
 
@@ -4724,10 +4763,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     if (!job) {
       if (noToken) set({ hasRefreshToken: false });
       // Fall back to a plain sync rather than leaving the user with nothing.
-      await get().loadSubscriptions({ countArrivals: false });
-      await get().loadArticles();
-      const { totalNew, newByFeed } = computeRefreshDelta(before, get().unreadCounts);
-      set({ refreshResult: { totalNew, newByFeed } });
+      await reloadAndTell('idle');
       return;
     }
 
@@ -4771,17 +4807,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (!stillActive()) return;
       phase = nextPhase(status === null ? null : status?.status, startedAt, Date.now(), !!status?.continuing);
       set({
-        refreshPhase: phase,
+        // « Finie » attend la relecture ci-dessous : elle se lit « À jour ».
+        refreshPhase: phase === 'done' ? 'running' : phase,
         refreshResult: computeRefreshDelta(before, get().unreadCounts),
       });
     }
 
     // Final load once the job resolved, so the visible list matches the counters.
-    await get().loadSubscriptions({ countArrivals: false });
-    await get().loadArticles();
-    if (!stillActive()) return;
-    const { totalNew, newByFeed } = computeRefreshDelta(before, get().unreadCounts);
-    set({ refreshResult: { totalNew, newByFeed }, refreshPhase: phase });
+    await reloadAndTell(phase, get().refreshResult ?? undefined);
   },
 
   replayQueue: async (opts) => {
@@ -5360,7 +5393,7 @@ let randomDrawToken = 0;
  * ni `memSet`, ni `listPut`, et `persistCurrentView` s'abstient dans ce mode. Pas de
  * `warmExtracts` non plus, le tirage suivant rendrait ce travail inutile.
  */
-async function drawRandomList(): Promise<void> {
+async function drawRandomList(): Promise<ReadFailure | void> {
   const before = useFeedStore.getState();
   const { selectedFeed, filter, subscriptions } = before;
   const token = ++randomDrawToken;
@@ -5403,11 +5436,12 @@ async function drawRandomList(): Promise<void> {
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
     if (status === undefined || [502, 503, 504].includes(status)) {
       showRandomView(false);
-      return;
+      return 'failed';
     }
     // Le refus se dit d'après CETTE réponse : un 500 n'est pas un mot de passe refusé.
     const refused = isFreshrssRefusal(err);
     useFeedStore.setState({ loading: false, revalidating: false, listFailed: true, serverRefused: refused });
+    return readFailure(err);
   }
 }
 
@@ -5479,6 +5513,20 @@ async function rereadStructure(): Promise<void> {
 }
 
 /**
+ * FreshRSS refusait, il accepte : la vue, les flux, les compteurs et les
+ * étiquettes se relisent. Des lignes gardées sont à l'écran : comme au retour
+ * sur l'onglet, sans déranger la lecture. Rien pendant une actualisation, qui
+ * relit tout elle-même.
+ */
+async function reloadRefusedView(): Promise<void> {
+  const { refreshPhase, articles, silentRefresh, loadSubscriptions, loadArticles } = useFeedStore.getState();
+  if (refreshPhase === 'running') return;
+  if (articles.length) { await silentRefresh(); return; }
+  // La liste rechargée montre les arrivées : la pastille ne les annonce pas.
+  await Promise.all([loadSubscriptions({ countArrivals: false }), loadArticles()]);
+}
+
+/**
  * Entre dans un tirage ou en sort, liste comprise. Une page en vol appartient à la
  * liste qui s'en va : `loadMore` la jette sur `listGeneration`.
  */
@@ -5509,7 +5557,7 @@ function showRandomView(on: boolean): void {
  * à compléter, « Réessayer » s'en charge).
  * Une erreur réseau est muette : la recherche reste ce qu'elle était.
  */
-async function topUpSearch(): Promise<void> {
+async function topUpSearch(): Promise<ReadFailure | void> {
   const s = useFeedStore.getState();
   if (!s.searchQuery || s.searchScan.running || !searchCorpus) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
@@ -5545,8 +5593,8 @@ async function topUpSearch(): Promise<void> {
       if (reachedKnown || !result.continuation) break;
       continuation = result.continuation;
     }
-  } catch {
-    return;
+  } catch (err) {
+    return readFailure(err);
   }
   if (stale() || !fresh.length) return;
 

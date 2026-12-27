@@ -51,6 +51,32 @@ describe('ServerCredentialsForm', () => {
     expect(replayQueue).toHaveBeenCalled();
   });
 
+  // La liste disait toujours « FreshRSS a refusé la connexion » après la réparation.
+  it('accepté : le store recharge la vue de ce serveur, puis relit les compteurs s’il y avait des actions en attente', async () => {
+    const order: string[] = [];
+    const reloadAfterRepair = vi.fn(async (id: unknown) => { order.push(`vue ${id}`); });
+    const syncCounts = vi.fn(async () => { order.push('compteurs'); });
+    const replayQueue = vi.fn(async () => { order.push('file'); });
+    useFeedStore.setState({ reloadAfterRepair, syncCounts, replayQueue, pendingActions: 2 } as never);
+    render(<ServerCredentialsForm server={server} isActive onSaved={() => {}} onClose={() => {}} />);
+    await submit('secret');
+    expect(order).toEqual(['vue 4', 'file', 'file', 'compteurs']);
+    useFeedStore.setState({ pendingActions: 0 } as never);
+    await submit('secret');
+    expect(syncCounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('refusé, ou non enregistré : rien n’est rechargé', async () => {
+    const reloadAfterRepair = vi.fn(async () => {});
+    useFeedStore.setState({ reloadAfterRepair } as never);
+    render(<ServerCredentialsForm server={server} isActive onSaved={() => {}} onClose={() => {}} />);
+    vi.mocked(login).mockRejectedValueOnce(new Error('refused'));
+    await submit('faux');
+    vi.mocked(updateServer).mockRejectedValueOnce(new Error('500'));
+    await submit('secret');
+    expect(reloadAfterRepair).not.toHaveBeenCalled();
+  });
+
   it('un refus de FreshRSS est dit, et rien n’est enregistré', async () => {
     vi.mocked(login).mockRejectedValue(Object.assign(new Error('401'), { response: { status: 401, data: 'Unauthorized!' } }));
     render(<ServerCredentialsForm server={server} isActive={false} onSaved={() => {}} onClose={() => {}} />);

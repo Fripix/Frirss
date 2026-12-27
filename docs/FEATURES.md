@@ -374,7 +374,10 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   ne repartaient plus. Serveur actif : un rejeu encore en vol sous l'ancien
   jeton est attendu (il reposerait le refus), puis `replayRefusedByServer`
   tombe et la file repart ; le jeton d'écriture, tenu par le serveur, suit
-  seul les nouveaux identifiants. Région de statut
+  seul les nouveaux identifiants. **La vue se recharge seule** (1.12.0,
+  `reloadAfterRepair`) : après un refus, la liste, les flux, les compteurs et
+  les étiquettes reviennent sans « Réessayer ». Une liste lue normalement ne
+  bouge pas, et réparer un autre serveur que l'actif ne recharge rien. Région de statut
   montée en permanence ; Échap ferme ; le focus revient au bouton. Le bandeau
   de refus (`connection.refusedByServer`) y renvoie avec les vrais libellés
   de chaque langue (`OfflineBanner.test.tsx` le vérifie). ⚠️ Limite : une
@@ -2468,11 +2471,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     `feedStore.serverRefused`, et l'état vide dit `emptyState.serverRefused`
     avec où changer le mot de passe (Préférences › Serveurs). Une liste hors
     ligne affichée à la place n'empêche pas de le dire : un message, une
-    fois. Retombé au premier chargement réussi. Le 401 d'un portail d'accès
+    fois. Retombé au premier chargement réussi. **Réparé ailleurs** (autre
+    onglet, autre appareil, FreshRSS lui-même) : le relevé des compteurs de
+    chaque minute, dès qu'il aboutit, recharge la vue (`reloadRefusedView`,
+    1.12.0) ; avant, l'écran de refus restait jusqu'à « Réessayer ». Des lignes
+    gardées à l'écran sont complétées comme au retour sur l'onglet. Le 401 d'un portail d'accès
     placé devant FriRSS n'en est pas un (1.12.0, voir « De qui vient un
     refus ») : c'est un échec ordinaire.
     Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`,
-    `ArticleList.serverRefused.test.tsx`.
+    `ArticleList.serverRefused.test.tsx`, `feedStore.refusalRepaired.test.ts`.
   - **Le bouton « Charger la suite » ne doit jamais être un no-op silencieux
     (2026-09-02).** Trois manières dont il pouvait cliquer pour rien, sans un
     mot :
@@ -8959,6 +8966,15 @@ Délai réel entre la publication et le bandeau : la période du cron FreshRSS
 ### Retour visuel
 Bandeau « X nouveaux articles » / « À jour » / « Relève en cours… », avec pulsation
 des flux ayant reçu du contenu.
+
+**« À jour » se dit seulement si tout a été lu** (1.12.0) : abonnements,
+compteurs et liste. FreshRSS refuse le mot de passe d'API : ce refus seul, redit
+à chaque appui. Rien n'a pu être lu (hors ligne, portail, serveur en panne) :
+« La relève a échoué ». Une partie seulement, par exemple le flux ouvert en
+erreur : « Relève inachevée », ou le nombre de nouveaux articles si les compteurs
+en ont montré. L'invitation « Activer la relève des flux » n'accompagne pas un
+échec. Tirer la liste et revenir sur l'onglet n'affichent toujours aucun bandeau.
+Tests : `feedStore.refreshNotice.test.ts`, `RefreshBanner.test.tsx`.
 
 - **Où** : `src/lib/refreshDelta.ts`, `src/components/RefreshBanner.tsx`
 - **Spec** : `docs/superpowers/specs/2026-08-16-refresh-feedback-design.md`

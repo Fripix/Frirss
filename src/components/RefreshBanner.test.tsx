@@ -59,6 +59,17 @@ describe('bandeau de relève — invitation au clavier', () => {
   });
 });
 
+// Sans jeton maître, un rafraîchissement sans réponse dit désormais qu'il a
+// échoué : l'invitation à côté passerait pour le remède.
+describe('bandeau de relève — l’invitation n’accompagne pas un échec', () => {
+  it.each([['idle', true], ['done', true], ['failed', false], ['timeout', false]] as const)('%s : %s', (phase, offered) => {
+    useUiStore.setState({ refreshHintDismissed: false } as never);
+    useFeedStore.setState({ refreshResult: { totalNew: 0, newByFeed: {} }, refreshPhase: phase, hasRefreshToken: false } as never);
+    const c = render(<RefreshBanner />);
+    expect(!!c.queryByRole('button', { name: 'refresh.enable' })).toBe(offered);
+  });
+});
+
 /*
  * Deux chronomètres, le délai CSS de l'effacement et le `setTimeout`, dont un
  * seul repartait à chaque résultat : une deuxième relève à +3 s laissait le

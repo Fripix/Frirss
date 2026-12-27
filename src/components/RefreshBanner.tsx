@@ -34,8 +34,9 @@ export default function RefreshBanner() {
   const dismissRefreshHint = useUiStore((s) => s.dismissRefreshHint);
 
   const running = refreshPhase === 'running';
-  // Offered once: no token, nothing in flight, and not already waved away.
-  const showHint = !hasRefreshToken && !running && !refreshHintDismissed;
+  // Offered once: no token, nothing in flight, and not already waved away. Not
+  // beside a failure either, which it would seem to fix.
+  const showHint = !hasRefreshToken && (refreshPhase === 'idle' || refreshPhase === 'done') && !refreshHintDismissed;
 
   // Tenu tant que le focus est dans ses boutons : au clavier, l'invitation
   // partait au bout de 5 s sous le focus, qui retombait sur <body>.
