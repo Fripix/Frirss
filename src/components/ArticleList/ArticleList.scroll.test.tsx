@@ -960,3 +960,87 @@ describe('liste → grille garde l’article en haut, pas le décalage en pixels
     expect(scroller().scrollTop).toBe(4550);
   });
 });
+
+// Campagne 1.12.0-r5, A9 iOS et A5 Android : changer la densité ne gardait que
+// les pixels, et l'on se retrouvait des dizaines d'articles plus loin.
+describe('changer la densité garde l’article en haut', () => {
+  const heights: Record<string, number> = { preview: 120, simple: 80, compact: 40 };
+  /** Les hauteurs changent avec les lignes rendues, pas avec le réglage : le store parle avant. */
+  function Heights() {
+    const mode = useUiStore((s) => s.viewMode);
+    useLayoutEffect(() => { metrics.rowHeight = heights[mode]; }, [mode]);
+    return null;
+  }
+  const density = (mode: string) => act(() => useUiStore.getState().setViewMode(mode));
+  const open = (mode: string, top: number) => {
+    useUiStore.setState({ viewMode: mode } as never);
+    useFeedStore.setState({ articles: rows(100) });
+    render(<><Heights /><ArticleList /></>);
+    scroller().scrollTop = top;
+    fireEvent.scroll(scroller());
+  };
+  const topRow = () => [...document.querySelectorAll<HTMLElement>('[data-article-id]')].find((r) => r.getBoundingClientRect().bottom > 0)!.dataset.articleId;
+
+  it.each([['preview', 'compact'], ['compact', 'preview'], ['preview', 'simple'], ['simple', 'compact']])('%s → %s', (from, to) => {
+    open(from, 40 * heights[from] + 20);
+    expect(topRow()).toBe('a40');
+    density(to);
+    expect(topRow()).toBe('a40');
+    expect(scroller().scrollTop).toBe(40 * heights[to] + 20);
+  });
+
+  it('une ligne presque sortie, plus haute que la nouvelle : elle reste la première, entière', () => {
+    open('preview', 40 * 120 + 100);
+    density('compact');
+    expect(topRow()).toBe('a40');
+    expect(scroller().scrollTop).toBe(1600);
+  });
+
+  // Mesuré dans Chromium : la ligne recouverte par la bande de date servait de
+  // repère, et celle qu'on lisait descendait d'une hauteur de ligne.
+  it('avec les bandes de date : la première ligne visible sous la bande', () => {
+    const real = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('date-separator') ? 28 : 0; } });
+    try {
+      useUiStore.setState({ showDateSeparators: true } as never);
+      // a40 : 2 px dépassent du haut, sous la bande ; a41 est la première qu'on lit.
+      open('compact', 41 * 40 - 2);
+      density('preview');
+      const top = document.querySelector('[data-article-id="a41"]')!.getBoundingClientRect().top;
+      expect(top).toBe(2);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', real);
+    }
+  });
+
+  it('tout en haut, la liste reste en haut', () => {
+    open('preview', 0);
+    density('compact');
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('la place suit : la vue quittée puis rouverte dans la nouvelle densité', () => {
+    open('preview', 40 * 120 + 20);
+    const feed = useFeedStore.getState().selectedFeed;
+    density('compact');
+    fireEvent.scroll(scroller());
+    act(() => useFeedStore.setState({ selectedFeed: { id: 'feed/ailleurs', title: 'G' } as never, articles: rows(100, 'b') }));
+    act(() => useFeedStore.setState({ selectedFeed: feed, articles: rows(100) }));
+    expect(topRow()).toBe('a40');
+  });
+
+  it('plus bas que la première tranche montée', () => {
+    useFeedStore.setState({ articles: rows(200) });
+    render(<><Heights /><ArticleList /></>);
+    act(() => useFeedStore.setState({ selectedArticle: rows(200)[150] }));
+    const top = topRow();
+    density('compact');
+    expect(topRow()).toBe(top);
+  });
+
+  it('un autre réglage d’affichage ne fait rien bouger', () => {
+    open('preview', 1000);
+    act(() => useUiStore.setState({ showSourceInAll: !useUiStore.getState().showSourceInAll } as never));
+    expect(scroller().scrollTop).toBe(1000);
+  });
+});

@@ -2082,7 +2082,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     lecteur a défilé entre-temps, sa position gagne. Un clic sur une ligne visible ne retient rien : la liste à
     jour la pousse comme avant.
   - **Changer de disposition garde l'article du haut** (1.9.0) : liste ↔
-    grille, 2 ↔ 3 colonnes. Le décalage en pixels restait, et l'article 47
+    grille, 2 ↔ 3 colonnes. **Changer de densité** (Aperçu, Standard, Compact)
+    aussi depuis la 1.12.0 ; une ligne à moitié sortie, trop basse dans la
+    nouvelle densité pour rester visible, se montre alors en entier. Ce bond ne
+    marque rien lu. Le décalage en pixels restait, et l'article 47
     devenait le 80. L'article du haut est relevé dans un abonnement au store
     (appelé dans `set`, le DOM est encore l'ancien), puis remis au même
     décalage une fois la nouvelle disposition montée (`listAnchor`,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { useLayoutEffect } from 'react';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import type { Article } from '../../types';
 
@@ -83,7 +84,15 @@ const stubEntranceStyle = () => {
     });
   });
 };
-const base = () => (useUiStore.getState().viewMode === 'compact' ? 50 : 100);
+// La densité des lignes RENDUES (`Density`) quand elle est suivie : le store
+// change avant elles, et la liste relève l'article du haut entre les deux.
+let rendered: string | null = null;
+function Density() {
+  const mode = useUiStore((s) => s.viewMode);
+  useLayoutEffect(() => { rendered = mode; }, [mode]);
+  return null;
+}
+const base = () => ((rendered ?? useUiStore.getState().viewMode) === 'compact' ? 50 : 100);
 /**
  * Les articles lus, relevés une fois par liste du store (une liste n'est jamais
  * modifiée en place). Chercher l'article à chaque ligne de chaque rectangle
@@ -224,6 +233,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   FaithfulIO.all = [];
   FaithfulRO.all = [];
+  rendered = null;
   shrink = 0;
   extra = new Map();
   listWidth = 300;
@@ -520,6 +530,30 @@ describe('Marquer lu au défilement — une ligne change de hauteur sans défile
  * position en pixels sur la liste relue, qui n'a plus les lignes lues du haut
  * (Non lus) : les non-lus qu'on avait sous les yeux passaient au-dessus.
  */
+// Changer la densité garde l'article du haut : la liste saute de plusieurs
+// milliers de pixels, et aucune des lignes qu'elle passe n'a été dépassée.
+describe('Marquer lu au défilement — changer la densité ne marque rien', () => {
+  it.each([[false, 'preview', 'compact'], [false, 'compact', 'preview'], [true, 'preview', 'compact'], [true, 'compact', 'preview']])('ancrage %s, %s → %s : rien, puis défiler marque ce qui est dépassé', async (native, from, to) => {
+    anchoring = native;
+    useUiStore.setState({ viewMode: from } as never);
+    render(<><Density /><ArticleList /></>);
+    await settle();
+    // D'un bond, sans rien dépasser : seules les lignes vues comptent.
+    await scrollTo(10 * base());
+    const before = markedIds().length;
+    const top = above().length;
+    await act(async () => { useUiStore.setState({ viewMode: to } as never); });
+    fireEvent.scroll(scroller());
+    await settle(); await settle();
+    expect(markedIds()).toHaveLength(before);
+    expect(above()).toHaveLength(top);
+    const start = scroller().scrollTop;
+    await scrollDown(start + 5 * base(), base());
+    expect(above().slice(top).filter((id) => !isRead(id))).toEqual([]);
+    expect(markedIds().filter((id) => !above().includes(id))).toEqual([]);
+  });
+});
+
 describe('Revenir à l’autre ordre ou tri : la liste rouvre sur l’article qu’on avait en haut (anomalie 8)', () => {
   /** Les articles lus en défilant, relevés avant de changer d'ordre. */
   let readIds = new Set<string>();

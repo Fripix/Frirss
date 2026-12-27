@@ -78,6 +78,8 @@ const listAnchorMem = new Map<string, ListAnchor>();
 /** Sélecteur d'une ligne (ou carte) de la liste par l'id de son article. */
 const rowSelector = (id: string) =>
   `[data-article-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`;
+/** La bande de date colle en haut et recouvre les lignes : sa hauteur, 0 sans bande. */
+const bandHeight = (el: HTMLElement) => el.querySelector<HTMLElement>('.date-separator')?.offsetHeight ?? 0;
 /** La place d'une ligne une fois posée : sans sa translation d'entrée (`entranceShift`). */
 const settledBox = (row: Element) => {
   const box = row.getBoundingClientRect();
@@ -103,8 +105,7 @@ const revealRow = (el: HTMLElement, id: string): { row: HTMLElement; moved: bool
     viewBottom: view.top + el.clientHeight,
     rowTop: box.top,
     rowBottom: box.bottom,
-    // Une bande de date colle en haut et recouvrirait la ligne.
-    topInset: el.querySelector<HTMLElement>('.date-separator')?.offsetHeight ?? 0,
+    topInset: bandHeight(el),
   });
   if (next === null) return { row, moved: false };
   el.scrollTop = next;
@@ -814,8 +815,7 @@ export default function ArticleList() {
       scrollTop: el.scrollTop,
       viewTop: el.getBoundingClientRect().top,
       rowTop: row.getBoundingClientRect().top,
-      // Une bande de date colle en haut et recouvrirait la ligne.
-      offset: el.querySelector<HTMLElement>('.date-separator')?.offsetHeight ?? 0,
+      offset: bandHeight(el),
     });
   }, [jumpTo, mounted]);
   // « ↑ N nouveaux articles » : le clic relit la liste et la remonte en
@@ -856,8 +856,8 @@ export default function ArticleList() {
     setJumpTo(first);
   };
 
-  // Changer de disposition (liste ↔ grille, 2 ↔ 3 colonnes) change toutes les
-  // hauteurs : garder le décalage en pixels faisait passer de l'article 47 au
+  // Changer de disposition (liste ↔ grille, 2 ↔ 3 colonnes) ou de densité
+  // change toutes les hauteurs : garder le décalage en pixels faisait passer de l'article 47 au
   // 80. L'article du haut est relevé AVANT le rendu de la nouvelle disposition
   // (l'abonnement au store est appelé dans `set`, le DOM est encore l'ancien),
   // puis remis au même décalage une fois la nouvelle disposition montée.
@@ -866,7 +866,7 @@ export default function ArticleList() {
     const feedId = useFeedStore.getState().selectedFeed?.id;
     const serverId = useAuthStore.getState().activeServerId;
     const layoutOf = (u: typeof now) => effectiveLayout(u.panelLayout, u.feedSettings, feedId, serverId);
-    if (layoutOf(now) === layoutOf(before)) return;
+    if (layoutOf(now) === layoutOf(before) && now.viewMode === before.viewMode) return;
     const el = listRef.current;
     if (!el) return;
     const rowEls = el.querySelectorAll<HTMLElement>('[data-article-id]');
@@ -874,7 +874,9 @@ export default function ArticleList() {
       const b = row.getBoundingClientRect();
       return { id: row.dataset.articleId ?? '', top: b.top, bottom: b.bottom };
     });
-    anchorRef.current = listAnchor(boxes, el.getBoundingClientRect().top);
+    // Sous la bande de date qui colle en haut : la ligne qu'elle recouvre
+    // entièrement n'est pas celle qu'on lit.
+    anchorRef.current = listAnchor(boxes, el.getBoundingClientRect().top + bandHeight(el));
   }), []);
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
@@ -883,13 +885,18 @@ export default function ArticleList() {
     if (!anchor || !el) return;
     const row = el.querySelector<HTMLElement>(rowSelector(anchor.id));
     if (!row) return;
+    // Un bond, pas un défilement (« Marquer lu au défilement »).
+    seenRef.current.clear();
+    const box = row.getBoundingClientRect();
     el.scrollTop = anchoredScrollTop({
       scrollTop: el.scrollTop,
-      viewTop: el.getBoundingClientRect().top,
-      rowTop: row.getBoundingClientRect().top,
-      offset: anchor.offset,
+      viewTop: el.getBoundingClientRect().top + bandHeight(el),
+      rowTop: box.top,
+      // Une ligne haute à moitié sortie, devenue plus basse (Aperçu → Compact),
+      // passerait tout entière au-dessus : elle se montre.
+      offset: anchor.offset + box.height > 0 ? anchor.offset : 0,
     });
-  }, [layout]);
+  }, [layout, viewMode]);
 
   // Pull-to-refresh — custom gesture (mobile/tablet). Native touchmove with
   // passive:false so we can preventDefault while pulling at the top.
