@@ -468,6 +468,31 @@ la release publiée.
   de passe pouvait changer d'onglet. Sur Android, Retour ferme cette fenêtre
   sans fermer les Préférences.
 - **Lecteurs d'écran** : une connexion refusée est annoncée.
+- **Hors ligne** : fermer l'app juste après avoir fait des centaines de gestes
+  n'en perd presque plus, et recharger la page (ou ouvrir l'adresse d'un
+  article gardé) affiche l'article.
+- **Connexion SSO** alors qu'un autre compte était ouvert : vous arrivez sur
+  votre propre serveur, et non sur une erreur.
+- **Non lus** : charger la suite ne saute plus d'article quand le dernier
+  affiché a été lu (FreshRSS 1.31.0 ou plus ancien).
+- **Garder sa place** : changer l'affichage de la liste (Aperçu, Standard,
+  Compact) garde l'article que vous aviez en haut, et tourner l'appareil
+  pendant qu'une recherche se ferme ne fait plus perdre la place.
+- **Android** : Retour ferme la recherche au lieu de quitter FriRSS.
+- **Vidéo YouTube** : elle continue quand vous tournez votre téléphone ou votre
+  tablette.
+- **Article complet** : un échec s'affiche là où vous lisez, sans perdre votre
+  place. Une page « Ask HN » de Hacker News donne la question entière, sans la
+  liste d'auteurs, et l'appel à s'abonner de Numerama ne ferme plus ses
+  récapitulatifs.
+- **Vignettes** : un bouton « Tweet » ne sert plus d'image aux articles de
+  Slashdot.
+- **Mise en page** : dans les Préférences, chaque interrupteur est aligné sur son
+  texte ; le bouton « + » reste visible quand la barre latérale est étroite ;
+  sur un téléphone couché, l'article garde une largeur lisible même avec trois
+  colonnes.
+- **Safari sur iPhone** : la bande de l'heure suit un changement de thème sans
+  recharger la page.
 
 ## Sécurité
 
