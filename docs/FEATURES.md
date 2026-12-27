@@ -2214,7 +2214,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 - **Vignette** (`src/lib/articleThumbnail.ts`) : première `<img>` du contenu,
   lue par motif dans le HTML brut — donc avec ses entités, décodées par
   `normalizeImageUrl` (1.8.0) : un `&amp;` partait tel quel au serveur, et
-  les vignettes signées de Reddit répondaient en erreur. Dans la grille, une
+  les vignettes signées de Reddit répondaient en erreur. Un **bouton de
+  partage** n'est jamais une vignette (1.12.0 ; le flux de Slashdot n'a que
+  ceux-là) : une image dans un lien vers la page de partage d'un réseau
+  (`SHARE_LINK`) est sautée, sauf déclarée d'au moins 100 px. Ni la taille
+  seule, ni le nom du fichier ne comptent. Dans la grille, une
   image qui ne charge pas prend le **même repli lettre** qu'une carte sans
   image (il laissait une case vide), retenu par URL dans `ArticleCard` ; dans
   la liste, la vignette en échec disparaît et le texte prend la place.
