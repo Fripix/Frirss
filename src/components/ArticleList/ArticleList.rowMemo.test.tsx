@@ -267,7 +267,7 @@ describe('les gestes d’une ligne lisent l’état du moment', () => {
     expect(vi.mocked(canMorph)).toHaveBeenCalledWith(expect.objectContaining({ listIsReplaced: true }));
   });
 
-  it('« Ouvrir à la source » sélectionne l’article tel qu’il est maintenant', async () => {
+  it('« Ouvrir l’original » sélectionne l’article tel qu’il est maintenant', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     const c = show('preview');
     await act(async () => { await useFeedStore.getState().toggleStar(article(5)); });

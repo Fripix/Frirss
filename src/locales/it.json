@@ -150,7 +150,7 @@
     "removeStar": "Rimuovi dai preferiti",
     "addReadLater": "Leggi più tardi",
     "removeReadLater": "Rimuovi da Leggi più tardi",
-    "openSource": "Apri alla fonte",
+    "openSource": "Apri l'originale",
     "copyLink": "Copia link"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "Non letto",
     "star": "Preferito",
     "readLater": "Più tardi",
-    "openOriginal": "Originale",
+    "openOriginal": "Apri l'originale",
     "fullContent": "Articolo completo",
     "textSize": "Dimensione del testo",
     "more": "Altro",
@@ -614,7 +614,7 @@
       "hint": "Scegli quali icone appaiono su ogni riga di articolo. Scorrimenti, scorciatoie e riquadro di lettura non cambiano; nascondere «Preferito» o «Leggi più tardi», invece, rimuove anche la pressione prolungata che archivia un articolo in una categoria dall’elenco. Nella densità «Compatto», ogni icona nascosta lascia il suo spazio al titolo, così come nascondere «Nome del feed» nelle Opzioni dell’elenco.",
       "star": "Preferito",
       "readLater": "Leggi più tardi",
-      "openSource": "Apri alla fonte",
+      "openSource": "Apri l'originale",
       "markRead": "Segna come letto"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Articolo completo",
         "summarize": "Riassumi",
         "translate": "Traduci",
-        "original": "Originale",
+        "original": "Apri l'originale",
         "share": "Condividi",
         "instapaper": "Salva su Instapaper",
         "focus": "Modalità Focus (solo articolo)",

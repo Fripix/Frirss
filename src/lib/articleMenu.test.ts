@@ -42,7 +42,7 @@ describe('articleMenuItems', () => {
     ]);
   });
 
-  it("sans URL http(s), pas d'« Ouvrir à la source » ; « Copier le lien » reste (copier n'exécute rien)", () => {
+  it("sans URL http(s), pas d'« Ouvrir l'original » ; « Copier le lien » reste (copier n'exécute rien)", () => {
     const kinds = articleMenuItems({ ...base, url: 'javascript:alert(1)' }, false, true).map((i) => i.kind);
     expect(kinds).not.toContain('openSource');
     expect(kinds).toContain('copyLink');

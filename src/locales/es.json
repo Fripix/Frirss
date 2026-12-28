@@ -150,7 +150,7 @@
     "removeStar": "Quitar de favoritos",
     "addReadLater": "Leer más tarde",
     "removeReadLater": "Quitar de Leer más tarde",
-    "openSource": "Abrir en el origen",
+    "openSource": "Abrir el original",
     "copyLink": "Copiar enlace"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "No leído",
     "star": "Favorito",
     "readLater": "Más tarde",
-    "openOriginal": "Original",
+    "openOriginal": "Abrir el original",
     "fullContent": "Artículo completo",
     "textSize": "Tamaño del texto",
     "more": "Más",
@@ -614,7 +614,7 @@
       "hint": "Elija qué iconos aparecen en cada fila de artículo. Los deslizamientos, los atajos y el panel de lectura no cambian; en cambio, ocultar «Favorito» o «Leer más tarde» también elimina la pulsación larga que archiva un artículo en una categoría desde la lista. En la densidad «Compacto», cada icono oculto cede su espacio al título, igual que ocultar «Nombre de la fuente» en las Opciones de la lista.",
       "star": "Favorito",
       "readLater": "Leer más tarde",
-      "openSource": "Abrir en el origen",
+      "openSource": "Abrir el original",
       "markRead": "Marcar como leído"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Artículo completo",
         "summarize": "Resumir",
         "translate": "Traducir",
-        "original": "Original",
+        "original": "Abrir el original",
         "share": "Compartir",
         "instapaper": "Guardar en Instapaper",
         "focus": "Modo Enfoque (solo el artículo)",

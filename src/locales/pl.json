@@ -158,7 +158,7 @@
     "removeStar": "Usuń z ulubionych",
     "addReadLater": "Do przeczytania później",
     "removeReadLater": "Usuń z Do przeczytania później",
-    "openSource": "Otwórz u źródła",
+    "openSource": "Otwórz oryginał",
     "copyLink": "Kopiuj link"
   },
   "swipe": {
@@ -200,7 +200,7 @@
     "markUnread": "Nieprzeczytane",
     "star": "Ulubione",
     "readLater": "Później",
-    "openOriginal": "Oryginał",
+    "openOriginal": "Otwórz oryginał",
     "fullContent": "Pełny artykuł",
     "textSize": "Rozmiar tekstu",
     "more": "Więcej",
@@ -644,7 +644,7 @@
       "hint": "Wybierz, które ikony pojawiają się w każdym wierszu artykułu. Gesty przesunięcia, skróty i panel czytania pozostają bez zmian; ukrycie ikony „Ulubione” lub „Do przeczytania później” usuwa jednak także długie przytrzymanie, które przypisuje artykuł do kategorii z poziomu listy. W gęstości „Kompaktowy” każda ukryta ikona oddaje swoje miejsce tytułowi, podobnie jak ukrycie „Nazwa kanału” w Opcjach listy.",
       "star": "Ulubione",
       "readLater": "Do przeczytania później",
-      "openSource": "Otwórz u źródła",
+      "openSource": "Otwórz oryginał",
       "markRead": "Oznacz jako przeczytane"
     },
     "prefsNav": {
@@ -742,7 +742,7 @@
         "fullContent": "Pełny artykuł",
         "summarize": "Podsumuj",
         "translate": "Przetłumacz",
-        "original": "Oryginał",
+        "original": "Otwórz oryginał",
         "share": "Udostępnij",
         "instapaper": "Zapisz w Instapaper",
         "focus": "Tryb skupienia (tylko artykuł)",

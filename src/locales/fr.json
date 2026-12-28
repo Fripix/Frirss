@@ -150,7 +150,7 @@
     "removeStar": "Retirer des favoris",
     "addReadLater": "À lire plus tard",
     "removeReadLater": "Retirer de À lire plus tard",
-    "openSource": "Ouvrir à la source",
+    "openSource": "Ouvrir l’original",
     "copyLink": "Copier le lien"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "Non lu",
     "star": "Favori",
     "readLater": "Plus tard",
-    "openOriginal": "Original",
+    "openOriginal": "Ouvrir l’original",
     "fullContent": "Article complet",
     "textSize": "Taille du texte",
     "more": "Plus",
@@ -614,7 +614,7 @@
       "hint": "Choisissez les icônes affichées sur chaque ligne d’article. Les balayages, les raccourcis et le volet de lecture ne changent pas ; en revanche, masquer « Favori » ou « À lire plus tard » retire aussi l’appui long qui classe un article dans une catégorie depuis la liste. En densité « Compact », chaque icône masquée laisse sa place au titre, tout comme le « Nom du flux » masqué dans les Options de la liste.",
       "star": "Favori",
       "readLater": "À lire plus tard",
-      "openSource": "Ouvrir à la source",
+      "openSource": "Ouvrir l’original",
       "markRead": "Marquer comme lu"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Article complet",
         "summarize": "Résumer",
         "translate": "Traduire",
-        "original": "Original",
+        "original": "Ouvrir l’original",
         "share": "Partager",
         "instapaper": "Enregistrer sur Instapaper",
         "focus": "Mode Focus (article seul)",

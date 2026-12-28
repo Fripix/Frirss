@@ -137,3 +137,17 @@ describe('couverture des traductions', () => {
     expect(incomplete, `Pluriels incomplets :\n${incomplete.join('\n')}`).toEqual([]);
   });
 });
+
+/*
+ * Une action, un nom. « Original » dans le volet, « Ouvrir à la source » dans
+ * la liste et « Ouvrir l'original » au clavier faisaient croire à trois choses.
+ */
+describe('ouvrir la page de l’article : un seul nom par langue', () => {
+  it.each([...LOCALES])('%s', (l) => {
+    const names = ['articleRow.openSource', 'readingPane.openOriginal', 'preferences.shortcuts.openOriginal',
+      'preferences.layout.openSource', 'preferences.toolbars.items.original'].map((key) => resolve(l, key));
+    expect(new Set(names).size).toBe(1);
+    // Pas celui du site d'un flux, ni celui du texte source d'une traduction.
+    expect([resolve(l, 'sidebar.openSite'), resolve(l, 'ai.showSource')]).not.toContain(names[0]);
+  });
+});

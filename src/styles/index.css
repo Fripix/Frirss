@@ -1072,7 +1072,7 @@ html {
    barre elle-même et écrit `data-fold` dessus, EN DEUX ÉTAPES :
      "0"  tout tient : tous les libellés.
      "1"  la barre déborde : les libellés SECONDAIRES (`.toolbar-label-secondary`
-          : Étiquettes, Partager / Copier le lien, Original) passent en
+          : Étiquettes, Partager / Copier le lien, Ouvrir l'original) passent en
           icônes ; Non lu, Favori, Article complet, Résumer, Traduire gardent
           le leur.
      "2"  ça déborde encore : tous les libellés passent en icônes.

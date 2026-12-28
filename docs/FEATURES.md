@@ -2868,11 +2868,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   exempté du `min-height: 40px` tactile (`src/styles/index.css`), donc chaque
   cible reste **22 × 22 px**, sous le minimum de 24 px de la règle WCAG 2.5.8 —
   et elles sont désormais quatre de front. Depuis l'arrivée de la 4ᵉ icône, une
-  méprise coûte cher : le doigt qui visait le ✓ tombait sur « ouvrir à la
-  source », qui ouvre un onglet, marque lu **et** sélectionne l'article — soit
+  méprise coûte cher : le doigt qui visait le ✓ tombait sur « ouvrir
+  l'original », qui ouvre un onglet, marque lu **et** sélectionne l'article — soit
   trois effets pour un doigt mal posé. Doubler l'écart rend l'essentiel de la
   séparation d'avant pour 8 px de largeur de ligne. L'ordre est désormais **le même partout** :
-  étoile → à lire plus tard → ouvrir à la source → ✓, alors que le mode
+  étoile → à lire plus tard → ouvrir l'original → ✓, alors que le mode
   Compact inversait auparavant étoile et « à lire plus tard ». Le ✓ reste en
   DERNIER : c'est ce qui permet d'enchaîner des clics de marquage sans bouger
   la souris (issue #10, voir plus haut) — l'insérer avant l'aurait cassé.
@@ -2925,10 +2925,16 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   **Tests** : la carte de grille par `ArticleCard.test.tsx`, la ligne compacte
   par `ArticleRow.compact.test.tsx` (ordre des quatre icônes, emplacement
   réservé en 3ᵉ position sans URL, emplacement retiré par réglage, et le clic
-  sur « ouvrir à la source » qui appelle `onOpenSource` sans déclencher
+  sur « ouvrir l'original » qui appelle `onOpenSource` sans déclencher
   `onSelect` par propagation) — d'où l'export de `ArticleRow` depuis
   `ArticleList.tsx`, qui n'a pas d'autre consommateur.
-- **Ouvrir à la source** (4ᵉ icône, `OpenSourceButton`) : un **lien** `<a
+- **Un seul nom, « Ouvrir l'original »** (1.12.1) : la même action s'appelait
+  « Original » dans le volet, « Ouvrir à la source » dans la liste et « Ouvrir
+  l'original » au clavier. Un seul libellé par langue partout (icône, menu,
+  volet, palette, raccourcis, réglages) ; les clés restent distinctes, leur
+  texte est tenu égal par `i18nCoverage.test.ts`. « Ouvrir le site » d'un flux
+  est une autre action et garde son nom.
+- **Ouvrir l'original** (4ᵉ icône, `OpenSourceButton`) : un **lien** `<a
   href target="_blank" rel="noopener noreferrer">` qui porte l'URL de
   l'article (1.6.1, issue #21 : les extensions de prévisualisation, « copier
   l'adresse du lien » et le clic molette natif lisent le `href` ; un bouton ne
@@ -2937,7 +2943,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   (`openExternal()`, `src/lib/openExternal.ts`
   — `window.open(url, '_blank', 'noopener,noreferrer')`, qui ne navigue
   jamais DANS FriRSS et, comme le `rel` des liens, n'envoie pas l'adresse de
-  l'instance au site : la touche `o` l'envoyait, le lien « Original » non) puis **sélectionne** l'article dans FriRSS (`openArticleAtSource()`,
+  l'instance au site : la touche `o` l'envoyait, le lien du volet non) puis **sélectionne** l'article dans FriRSS (`openArticleAtSource()`,
   `src/lib/openArticleAtSource.ts`, qui reçoit un sélecteur en argument —
   `ArticleList.tsx` lui passe `selectArticleAtSource`, un habillage
   d'`openArticle`, voir plus bas). L'article ouvert devient donc l'article
@@ -2994,7 +3000,7 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 ### Menu d'un article
 Clic droit sur une ligne (normale ou compacte) ou une carte de la grille,
 touche Menu du clavier, ou **appui long** au doigt : un menu propose **Ouvrir
-à la source**, **Marquer lu / non lu**, **Tout lu au-dessus / en dessous**,
+l'original**, **Marquer lu / non lu**, **Tout lu au-dessus / en dessous**,
 **Favori**, **À lire plus tard** et **Copier le lien**. Le **clic molette**
 sur le titre suit le lien natif (onglet en arrière-plan) ; ailleurs sur la
 ligne, il ouvre la source au premier plan (voir plus bas). Demandé dans l'issue #11 : le réflexe vient de
@@ -3017,7 +3023,7 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   chaque entrée porte désormais une icône à gauche du libellé, dans une
   colonne de largeur fixe (20px) pour que les libellés s'alignent, et trois
   blocs séparés par un filet (`1px solid var(--panel-border)`, 4px de marge
-  verticale) — 1 : ouvrir à la source ; 2 : marquer lu et ses deux marquages
+  verticale) — 1 : ouvrir l'original ; 2 : marquer lu et ses deux marquages
   de plage ; 3 : favoris, à lire plus tard, copier le lien. Le groupe est un
   champ de l'entrée (`ArticleMenuItem.group`, `src/lib/articleMenu.ts`), pas
   déduit de sa position : une entrée absente (pas d'URL, pas de plage) ne fait
@@ -3034,11 +3040,11 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   (« Tout lu au-dessus/en dessous »), où l'icône suit la couleur du libellé
   (`--list-title`) — seul le libellé change côté texte pendant l'attente,
   mais l'icône reste cohérente avec lui.
-- **Les actions sont celles des icônes** : « Ouvrir à la source » passe par
+- **Les actions sont celles des icônes** : « Ouvrir l'original » passe par
   `openArticleAtSource()` (sélection, la ligne garde sa place), « Marquer lu »
-  par `toggleRead` (retrait sous « Non lus » compris). Sans URL, « Ouvrir à la
-  source » et « Copier le lien » disparaissent ; avec une URL qui n'est pas en
-  `http(s)`, seul « Ouvrir à la source » disparaît (il n'ouvrirait rien),
+  par `toggleRead` (retrait sous « Non lus » compris). Sans URL, « Ouvrir
+  l'original » et « Copier le lien » disparaissent ; avec une URL qui n'est pas en
+  `http(s)`, seul « Ouvrir l'original » disparaît (il n'ouvrirait rien),
   « Copier le lien » reste — copier n'exécute rien. **Le clic molette hors du
   titre ouvre l'onglet au premier plan** (`window.open` dans
   `openExternal()`, puis sélection, comme l'icône) : un navigateur n'ouvre en
@@ -3089,10 +3095,10 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
     reste du texte et la ligne garde tous ses gestes.
   **Règle (1.8.0) : toute URL venue d'un flux passe par `safeHref()` avant de
   devenir un `href` ou un onglet.** Puits couverts : ce titre ; l'icône
-  « ouvrir à la source » (`OpenSourceButton` refuse lui-même, et
-  `rowActionSlots()` réserve l'emplacement) ; l'entrée « Ouvrir à la source »
+  « ouvrir l'original » (`OpenSourceButton` refuse lui-même, et
+  `rowActionSlots()` réserve l'emplacement) ; l'entrée « Ouvrir l'original »
   du menu (`articleMenuItems()`) ; dans le volet de lecture, le bouton
-  « Original », le titre-lien et l'entrée de la feuille du bas
+  « Ouvrir l'original », le titre-lien et l'entrée de la feuille du bas
   (`ReadingPane.tsx`) ; et `openExternal()`, qui renvoie `false` sans rien
   ouvrir — par où passent l'icône, le clic molette de la ligne
   (`openArticleAtSource()`), la touche `o` (`useKeyboardNav.ts`), « Ouvrir
@@ -4879,7 +4885,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   l'étoile s'y remplissait.
 - **Barre d'action (desktop) — libellés insécables, repli en icônes mesuré**
   : les libellés des boutons (Non lu, Favori, Plus tard, Étiquettes, Article
-  complet, Original, Partager, Résumer, Traduire) ne se coupent jamais
+  complet, Ouvrir l'original, Partager, Résumer, Traduire) ne se coupent jamais
   (`white-space: nowrap`, classe `.toolbar-label`). Quand la barre manque de
   place, ils disparaissent visuellement mais restent dans l'arbre
   d'accessibilité (technique `sr-only`) plutôt que de passer sur deux lignes.
@@ -4888,7 +4894,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   barre et à `resize` de la fenêtre), compare `scrollWidth` et `clientWidth` de
   la barre et écrit `data-fold` dessus **en deux étapes** : `"0"` tout tient ;
   `"1"` la barre déborde, les libellés **secondaires** (`.toolbar-label-secondary`
-  : Étiquettes, Partager / Copier le lien, Original) passent en icônes ; `"2"`
+  : Étiquettes, Partager / Copier le lien, Ouvrir l'original) passent en icônes ; `"2"`
   ça déborde encore, **tous** les libellés passent en icônes (règles
   `.reading-toolbar[data-fold="1"] .toolbar-label-secondary` et
   `[data-fold="2"] .toolbar-label`). Non lu, Favori, Article complet, Résumer
@@ -10518,7 +10524,7 @@ dans quelques composants partagés.
     (`app.labelValue`) : toutes les lignes portaient le même nom ; ses pastilles passent
     de 20 à 28 px au doigt (`pointer: coarse`, `index.css`), et la fenêtre
     s'élargit d'autant (`swatchPopoverWidth`, 276 px : elle tient à 320 px) ;
-    l'infobulle d'« Original » donne la touche
+    l'infobulle d'« Ouvrir l'original » donne la touche
     réellement assignée ; le fantôme du balayage écrit l'unité de la langue ;
     le bandeau de relève dit des phrases entières (`inProgressWithNew`,
     `continuingWithNew`) ;
@@ -10546,7 +10552,7 @@ dans quelques composants partagés.
 - **Lignes et cartes d'articles : un `article`, pas un `button`** (1.9.0) :
   les lignes compacte, normale et aperçu (`ArticleRow`) et la carte de la
   grille (`ArticleCard`) étaient des `role="button"` qui contenaient l'étoile,
-  « à lire plus tard », le ✓ et deux liens (« ouvrir à la source », le
+  « à lire plus tard », le ✓ et deux liens (« ouvrir l'original », le
   titre). Un bouton a des enfants présentationnels : un lecteur d'écran
   n'annonce pas ce qu'il contient, et axe classe l'imbrication critique
   (`nested-interactive`, le lien du titre en `tabIndex={-1}` compris). Le
@@ -11269,13 +11275,13 @@ Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
   icônes d'une ligne ; les ranger sous « Sur ordinateur » laisserait croire le
   contraire. Les icônes d'une ligne : quatre
   interrupteurs, un par icône de la barre d'actions d'une ligne d'article
-  (favori, à lire plus tard, ouvrir à la source, ✓) — toutes actives par
+  (favori, à lire plus tard, ouvrir l'original, ✓) — toutes actives par
   défaut. Un seul objet en stockage (`useUiStore(s => s.rowActions)`,
   `setRowAction(kind, visible)`, clé `frirss_rowActions`), pas quatre
   booléens séparés : une seule entrée dans `UI_SYNC_KEYS` et dans les clés
   JSON restaurées, qu'une cinquième icône future n'aura pas à toucher.
   Décocher une icône **retire** son emplacement (les autres se resserrent) ;
-  c'est différent de l'absence par article (ex. « ouvrir à la source » sans
+  c'est différent de l'absence par article (ex. « ouvrir l'original » sans
   URL source), qui **réserve** l'emplacement au lieu de le retirer — voir
   `rowActionSlots()` plus haut. Ces quatre interrupteurs ne règlent QUE les
   outils affichés sur la ligne : ni les boutons du volet de lecture (réglés à

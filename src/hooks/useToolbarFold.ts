@@ -6,7 +6,7 @@ import { markOrphanSeparators } from '../lib/orphanSeparators';
  * et la ligne d'actions de la liste.
  *
  * Écrit `data-fold` sur l'élément, impérativement : `"0"` (tout tient), `"1"`
- * (libellés secondaires masqués : Étiquettes, Partager, Original), `"2"` (tous
+ * (libellés secondaires masqués : Étiquettes, Partager, Ouvrir l'original), `"2"` (tous
  * masqués). On part de `"0"`, on mesure (`scrollWidth > clientWidth` = la barre
  * déborde), on passe à `"1"`, on mesure encore, et seulement si ça déborde
  * toujours on passe à `"2"`. Le CSS fait le reste (`index.css`).

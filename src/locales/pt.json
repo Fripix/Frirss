@@ -150,7 +150,7 @@
     "removeStar": "Remover dos favoritos",
     "addReadLater": "Ler mais tarde",
     "removeReadLater": "Remover de Ler mais tarde",
-    "openSource": "Abrir na origem",
+    "openSource": "Abrir o original",
     "copyLink": "Copiar ligação"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "Não lido",
     "star": "Favorito",
     "readLater": "Mais tarde",
-    "openOriginal": "Original",
+    "openOriginal": "Abrir o original",
     "fullContent": "Artigo completo",
     "textSize": "Tamanho do texto",
     "more": "Mais",
@@ -614,7 +614,7 @@
       "hint": "Escolha os ícones que aparecem em cada linha de artigo. Os deslizes, os atalhos e o painel de leitura não mudam; ocultar «Favorito» ou «Ler mais tarde», porém, também remove a pressão longa que arquiva um artigo numa categoria a partir da lista. Na densidade «Compacto», cada ícone oculto cede o seu espaço ao título, tal como ocultar «Nome do feed» nas Opções da lista.",
       "star": "Favorito",
       "readLater": "Ler mais tarde",
-      "openSource": "Abrir na origem",
+      "openSource": "Abrir o original",
       "markRead": "Marcar como lido"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Artigo completo",
         "summarize": "Resumir",
         "translate": "Traduzir",
-        "original": "Original",
+        "original": "Abrir o original",
         "share": "Partilhar",
         "instapaper": "Guardar no Instapaper",
         "focus": "Modo Foco (só o artigo)",

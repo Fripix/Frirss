@@ -150,7 +150,7 @@
     "removeStar": "Remove from favorites",
     "addReadLater": "Read later",
     "removeReadLater": "Remove from read later",
-    "openSource": "Open at source",
+    "openSource": "Open original",
     "copyLink": "Copy link"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "Unread",
     "star": "Favorite",
     "readLater": "Later",
-    "openOriginal": "Original",
+    "openOriginal": "Open original",
     "fullContent": "Full article",
     "textSize": "Text size",
     "more": "More",
@@ -614,7 +614,7 @@
       "hint": "Choose which icons appear on each article row. Swipes, shortcuts and the reading pane are unaffected; hiding Favorite or Read later, however, also removes the long press that files an article into a category from the list. In the Compact density, every hidden icon gives its room to the title, and so does hiding “Feed name” in the list’s Options.",
       "star": "Favorite",
       "readLater": "Read later",
-      "openSource": "Open at source",
+      "openSource": "Open original",
       "markRead": "Mark as read"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Full article",
         "summarize": "Summarize",
         "translate": "Translate",
-        "original": "Original",
+        "original": "Open original",
         "share": "Share",
         "instapaper": "Save to Instapaper",
         "focus": "Focus mode (article only)",

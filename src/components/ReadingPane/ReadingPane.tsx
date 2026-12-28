@@ -185,7 +185,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const getLabelColor = useThemeStore((s) => s.getLabelColor);
   const setFontSize = useThemeStore((s) => s.setFontSize);
   const feedSettings = useUiStore((s) => s.feedSettings);
-  // L'infobulle d'« Original » donne la touche réelle : « (O) » en dur restait
+  // L'infobulle d'« Ouvrir l'original » donne la touche réelle : « (O) » en dur restait
   // faux une fois le raccourci réassigné.
   const openOriginalKey = useUiStore((s) => s.shortcuts.openOriginal);
   const autoExtractDefault = useUiStore((s) => s.autoExtractDefault);
@@ -234,7 +234,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
 
   // « Enregistrer sur Instapaper » : seulement si le compte a branché son jeton
   // (Préférences → Compte). Le serveur fait l'appel ; le navigateur ne parle
-  // qu'à FriRSS. Une adresse `http(s)` seulement, comme « Original ».
+  // qu'à FriRSS. Une adresse `http(s)` seulement, comme « Ouvrir l'original ».
   const instapaperOn = useInstapaperStore(instapaperConnected);
   const openPreferencesFromPane = useThemeStore((s) => s.openPreferences);
   // L'article en cours d'envoi : un second clic pendant l'appel ne repart pas.

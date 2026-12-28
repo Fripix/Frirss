@@ -27,7 +27,7 @@ export interface ArticleMenuItem {
 }
 
 /**
- * Entrées du menu, dans l'ordre. Sans URL, « Ouvrir à la source » et « Copier le
+ * Entrées du menu, dans l'ordre. Sans URL, « Ouvrir l'original » et « Copier le
  * lien » n'ont rien à ouvrir ni à copier : elles disparaissent.
  *
  * `canMarkRange` porte jusqu'ici le refus de `canMarkAllRead`
@@ -46,7 +46,7 @@ export function articleMenuItems(
 ): ArticleMenuItem[] {
   const hasUrl = !!article.url?.trim();
   const items: ArticleMenuItem[] = [];
-  // « Ouvrir à la source » exige une URL `http(s)` (`safeHref`) : ailleurs,
+  // « Ouvrir l'original » exige une URL `http(s)` (`safeHref`) : ailleurs,
   // `openExternal` refuserait, et l'entrée ne ferait rien. « Copier le lien »,
   // lui, garde toute URL non vide : copier n'exécute rien.
   if (safeHref(article.url)) items.push({ kind: 'openSource', labelKey: 'articleRow.openSource', group: 1 });

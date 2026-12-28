@@ -150,7 +150,7 @@
     "removeStar": "Uit favorieten verwijderen",
     "addReadLater": "Later lezen",
     "removeReadLater": "Uit Later lezen verwijderen",
-    "openSource": "Bij de bron openen",
+    "openSource": "Origineel openen",
     "copyLink": "Link kopiëren"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "Ongelezen",
     "star": "Favoriet",
     "readLater": "Later",
-    "openOriginal": "Origineel",
+    "openOriginal": "Origineel openen",
     "fullContent": "Volledig artikel",
     "textSize": "Tekstgrootte",
     "more": "Meer",
@@ -614,7 +614,7 @@
       "hint": "Kies welke pictogrammen op elke artikelregel verschijnen. Veegbewegingen, sneltoetsen en het leespaneel veranderen niet; wie Favoriet of Later lezen verbergt, verliest echter ook het lang indrukken waarmee een artikel vanuit de lijst in een categorie wordt opgeborgen. In de dichtheid Compact geeft elk verborgen pictogram zijn ruimte aan de titel, net als het verbergen van Feednaam in de Opties van de lijst.",
       "star": "Favoriet",
       "readLater": "Later lezen",
-      "openSource": "Bij de bron openen",
+      "openSource": "Origineel openen",
       "markRead": "Markeren als gelezen"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Volledig artikel",
         "summarize": "Samenvatten",
         "translate": "Vertalen",
-        "original": "Origineel",
+        "original": "Origineel openen",
         "share": "Delen",
         "instapaper": "Opslaan in Instapaper",
         "focus": "Focusmodus (alleen artikel)",

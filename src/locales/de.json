@@ -150,7 +150,7 @@
     "removeStar": "Aus Favoriten entfernen",
     "addReadLater": "Später lesen",
     "removeReadLater": "Aus „Später lesen“ entfernen",
-    "openSource": "An der Quelle öffnen",
+    "openSource": "Original öffnen",
     "copyLink": "Link kopieren"
   },
   "swipe": {
@@ -192,7 +192,7 @@
     "markUnread": "Ungelesen",
     "star": "Favorit",
     "readLater": "Später",
-    "openOriginal": "Original",
+    "openOriginal": "Original öffnen",
     "fullContent": "Volltext",
     "textSize": "Textgröße",
     "more": "Mehr",
@@ -614,7 +614,7 @@
       "hint": "Wählen Sie, welche Symbole in jeder Artikelzeile erscheinen. Wischgesten, Tastenkürzel und der Lesebereich bleiben unverändert; wer jedoch „Favorit“ oder „Später lesen“ ausblendet, verliert auch das lange Drücken, mit dem sich ein Artikel aus der Liste in eine Kategorie einordnen lässt. In der Dichte „Kompakt“ überlässt jedes ausgeblendete Symbol seinen Platz dem Titel, ebenso ein in den Optionen der Liste ausgeblendeter „Feed-Name“.",
       "star": "Favorit",
       "readLater": "Später lesen",
-      "openSource": "An der Quelle öffnen",
+      "openSource": "Original öffnen",
       "markRead": "Als gelesen markieren"
     },
     "prefsNav": {
@@ -712,7 +712,7 @@
         "fullContent": "Volltext",
         "summarize": "Zusammenfassen",
         "translate": "Übersetzen",
-        "original": "Original",
+        "original": "Original öffnen",
         "share": "Teilen",
         "instapaper": "Bei Instapaper speichern",
         "focus": "Fokusmodus (nur Artikel)",
