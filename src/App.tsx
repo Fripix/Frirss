@@ -333,7 +333,10 @@ export default function App() {
     // and incremental (skips already-cached articles).
     if (useUiStore.getState().autoOffline && (typeof navigator === 'undefined' || navigator.onLine)) {
       const last = Number(localStorage.getItem('frirss_lastOfflinePrep') || 0);
-      if (Date.now() - last > 60 * 60 * 1000) {
+      const age = Date.now() - last;
+      // Une heure notée dans le futur (horloge en avance, remise depuis) ne
+      // compte pas : la préparation l'aurait attendue des jours durant.
+      if (!(age >= 0 && age <= 60 * 60 * 1000)) {
         // Noté au lancement, pas avant : noté 8 s plus tôt, un rechargement
         // entre-temps (celui qui suit une mise à jour) la sautait pour une heure.
         timers.push(setTimeout(() => {

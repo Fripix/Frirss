@@ -2478,7 +2478,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // their content (pinned → never auto-evicted) so they're fully readable
   // offline. Also evicts cached lists older than the 30-day retention window.
   warmOfflineCache: async () => {
-    listEvictOlderThan(Date.now() - 30 * 24 * 60 * 60 * 1000).catch(() => {});
+    // Pas hors ligne : rien ne remplacerait les listes effacées.
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      listEvictOlderThan(Date.now() - 30 * 24 * 60 * 60 * 1000).catch(() => {});
+    }
     // Clés et portée relevées AVANT les attentes : une bascule pendant la
     // lecture des favoris rangeait ceux du serveur quitté sous le nouveau
     // (servis hors ligne sur le mauvais serveur), ou sous `@` après une

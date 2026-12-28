@@ -9645,6 +9645,11 @@ images consultés restent lisibles sans réseau.
   - **Les listes rangées par l'ancienne version** (clé `:all` préparée, `:oldest`
     servie à l'envers) restent lisibles comme listes exactes, cèdent le pas à
     une préparation plus récente, et partent par éviction (30 jours).
+  - **L'éviction des 30 jours attend le réseau** (`warmOfflineCache`) : après un
+    mois hors ligne, relancer l'app effaçait les seules listes à lire
+    (`feedStore.evictOffline.test.ts`).
+  - **La préparation à l'ouverture** (au plus une par heure) ignore une heure
+    notée dans le futur par une horloge en avance (`App.offlinePrep.test.tsx`).
   - **Rien à l'écran ne dit qu'une liste est construite** : le bandeau hors ligne
     couvre déjà la situation.
   - **Limites** : le cache mémoire est redaté par un geste, pas seulement par
