@@ -2029,6 +2029,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   seule, « Lire la suite »), l'aperçu garde tout. Un crédit écrit dans un simple
   paragraphe n'est pas reconnaissable et reste. La recherche lit toujours les
   légendes : elles sont dans le corps, et l'extrait du résultat les montre.
+- **L'article ouvert garde son titre foncé** (1.12.1) : ouvrir un article le
+  marque lu, et son titre passait au gris des articles lus, sur le fond de la
+  ligne choisie. Il reste à la couleur « non lu » tant qu'il est ouvert, dans
+  les trois densités et en grille (où la carte ne s'estompe pas non plus) ; la
+  graisse, normale, dit toujours « lu » (`openTitle.test.tsx`).
 - **Une longue liste se monte par tranches** (1.8.0, `src/lib/listWindow.ts`,
   `ArticleList.window.test.tsx`). 50 lignes (`ROW_SLICE`), puis 50 de plus à
   l'approche du bas. Le store garde toute la liste : « article suivant », « Tout

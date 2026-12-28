@@ -2704,6 +2704,10 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
   const gestures = useArticleMenuGestures(onOpenMenu, onOpenSource, { presses, onDragStart: handleDragStart });
   const provide = (node: ReactNode) => <RowPressContext.Provider value={presses}>{node}</RowPressContext.Provider>;
   const isReadLater = article.labels?.includes(READ_LATER_LABEL);
+  // L'article ouvert est lu aussitôt : son titre reste foncé tant qu'il est
+  // ouvert, sinon la ligne choisie portait le titre le plus pâle de la liste.
+  // La graisse, elle, dit toujours « lu ».
+  const titleColor = article.read && !active ? 'list-title-read' : 'list-title';
   const thumbnail = viewMode === 'preview' ? extractImageFromContent(article.content) : null;
   // Décalage d'apparition. Le seuil et le droit d'animer sont décidés en
   // amont (`staggerIndexes`) : une ligne déjà rendue n'en reçoit pas, sans
@@ -2784,9 +2788,9 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         <span
           dir="auto"
           className={`article-title text-start truncate ${article.read ? 'font-normal' : 'font-medium'}`}
-          data-theme={article.read ? 'list-title-read' : 'list-title'}
+          data-theme={titleColor}
           style={{
-            color: article.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)',
+            color: `var(--${titleColor})`, fontSize: 'var(--fs-list-title)',
             flexGrow: 2, flexShrink: 1, flexBasis: '0px', minWidth: '0px',
           }}
         >
@@ -2878,8 +2882,8 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         <h3
           dir="auto"
           className={`article-title text-start leading-snug mb-1 ${article.read ? 'font-normal' : 'font-semibold'}`}
-          data-theme={article.read ? 'list-title-read' : 'list-title'}
-          style={{ color: article.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)' }}
+          data-theme={titleColor}
+          style={{ color: `var(--${titleColor})`, fontSize: 'var(--fs-list-title)' }}
         >
           <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
             <Highlighted text={listTitle(article, t)} terms={searchTerms} />

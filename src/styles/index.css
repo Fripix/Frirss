@@ -1034,6 +1034,10 @@ html {
      touche. Celle qu'on quitte, elle, s'éteint en douceur (règle de base). */
   transition-duration: 0s;
 }
+/* Son titre se fonce avec elle. */
+.article-row-active .article-title {
+  transition-duration: 0s;
+}
 
 /* Unread marker for the standard / preview rows. `--list-unread-bar` was only
    ever read by the compact row's dot, so in the two default view modes the
@@ -1790,7 +1794,8 @@ html {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
 }
-.article-card--read { opacity: var(--card-read-opacity, 0.62); }
+/* La carte de l'article ouvert garde son titre foncé, même lue. */
+.article-card--read:not(.article-card--active) { opacity: var(--card-read-opacity, 0.62); }
 
 /* ⚠️ L'appui long qui ouvre le menu d'un article déclencherait AUSSI la
    sélection de texte d'iOS, par-dessus le menu — le piège déjà rencontré sur
@@ -1885,7 +1890,8 @@ html {
   color: var(--list-title);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.article-card--read .article-card__title { font-weight: 400; color: var(--list-title-read); }
+.article-card--read .article-card__title { font-weight: 400; }
+.article-card--read:not(.article-card--active) .article-card__title { color: var(--list-title-read); }
 .article-card__summary {
   font-size: var(--fs-list-summary); line-height: 1.4; color: var(--list-summary);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
