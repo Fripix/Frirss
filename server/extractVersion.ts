@@ -157,6 +157,7 @@
  *     extraits v27, servis à l'instance de test, sont refaits.
  * 29 : 1.12.1 — les formules mathématiques (MathML) s'écrivent en texte dans
  *     l'extrait gardé par le navigateur, qui les effaçait : les extraits v28
- *     ont des trous dans leurs phrases, ils sont refaits.
+ *     ont des trous dans leurs phrases, ils sont refaits. Avec elles, la
+ *     dernière phrase des articles du blog de GitHub.
  */
 export const EXTRACT_VERSION = 29;

@@ -1424,6 +1424,14 @@ function keepHackerNewsItem(root: Element): void {
   tree?.remove();
 }
 
+/** La dernière phrase d'un article de GitHub (`div.ghd-cta`) reste : son enveloppe part, que Readability retirait avec elle (campagne 1.12.1, voir le serveur). */
+function unwrapClosingCall(root: Element): void {
+  for (const call of Array.from(root.querySelectorAll('div.ghd-cta')) as Element[]) {
+    const parts = Array.from(call.children) as Element[];
+    if (parts.length && parts.every((part) => /^p$/i.test(part.tagName) && !part.querySelector('img, form, input, button'))) call.replaceWith(...(Array.from(call.childNodes) as Node[]));
+  }
+}
+
 /** Des accolades vides juste avant le titre de la page, marquées comme un voile (campagne 1.12.0-r5, voir le serveur). */
 const EMPTY_BRACES = /^\{\s*\}$/;
 
@@ -1460,6 +1468,7 @@ export function stripBoilerplate(root: Element): void {
   dropPreferredSourceLogos(root);
   dropBareCounters(root);
   keepHackerNewsItem(root);
+  unwrapClosingCall(root);
   veilOpeningBraces(root);
   dropSponsoredBoxes(root);
   const total = visibleTextLength(root);

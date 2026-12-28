@@ -1486,4 +1486,35 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       for (const sign of ['***', '★★★★☆', '42', '?', '🚀', '{x}']) expect(said(page(`<div>${sign}</div>`)), sign).toContain(sign);
     });
   });
+
+  // ── La dernière phrase des articles de GitHub (campagne 1.12.1) ──────
+  // Un `div.ghd-cta` ferme l'article : une phrase et un lien, que le flux
+  // donne aussi. Readability le retirait, trop de son texte étant en lien.
+  describe(`${prefix}l’appel qui ferme un article de GitHub reste, et lui seul`, () => {
+    const call = '<p><strong>Ready to try it?</strong> <a href="https://docs.example/app">Download the example desktop app</a> and build sort-docs, then change one rule.</p>';
+    const said = 'Ready to try it? Download the example desktop app and build sort-docs, then change one rule.';
+
+    it('la phrase se lit une fois, à la fin, avec son lien', () => {
+      const html = extract(post(`${paragraphs(1, 6)}<div class="ghd-cta" data-container="cta"> ${call} </div>`));
+      const text = textOf(html);
+      expect(occurrences(text, said)).toBe(1);
+      expect(text.indexOf(said)).toBeGreaterThan(text.indexOf(sentence(6, 'Paragraphe')));
+      expect(all(html, 'a[href="https://docs.example/app"]')).toHaveLength(1);
+    });
+
+    it('un appel tout en lien reste aussi, et un appel au milieu garde sa place', () => {
+      expect(textOf(extract(post(`${paragraphs(1, 6)}<div class="ghd-cta"><p><a href="https://gh.example/try">Try the example model in the example app.</a></p></div>`)))).toContain('Try the example model in the example app.');
+      const text = textOf(extract(post(`${paragraphs(1, 3)}<div class="ghd-cta">${call}</div>${paragraphs(4, 3)}`)));
+      expect(text.indexOf(said)).toBeGreaterThan(text.indexOf(sentence(3, 'Paragraphe')));
+      expect(text.indexOf(said)).toBeLessThan(text.indexOf(sentence(4, 'Paragraphe')));
+    });
+
+    it('un encart d’un autre nom, un formulaire et le pied de page ne reviennent pas', () => {
+      const promo = '<p><a href="https://shop.example/x">Get the example newsletter plan now</a> today only.</p>';
+      expect(textOf(extract(post(`${paragraphs(1, 6)}<div class="promo-cta">${promo}</div>`)))).not.toContain('newsletter plan');
+      expect(textOf(extract(post(`${paragraphs(1, 6)}<div class="ghd-cta"><form><input name="mail"><button>Subscribe to the example</button></form></div>`)))).not.toContain('Subscribe');
+      const footer = doc(`<article><h1>${TITLE}</h1><div class="post-content">${paragraphs(1, 6)}</div></article>`).replace('<p>Pied</p>', `<div class="ghd-cta">${call}</div>`);
+      expect(textOf(extract(footer))).not.toContain('Ready to try it?');
+    });
+  });
 }

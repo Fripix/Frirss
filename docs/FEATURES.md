@@ -7436,6 +7436,11 @@ serveur de développement en 1.4.4.)*
   commentaires de tout autre site, sauf celle qui fait à elle seule la moitié
   du texte de la page (l'auteur d'un « Show HN » y présente son projet) : elle
   suit la question, avec le nom de son auteur.
+  **Dernière phrase du blog de GitHub** (`unwrapClosingCall`, 1.12.1) : un
+  article s'y ferme sur un appel (`div.ghd-cta`, « Ready to try it? … ») que le
+  flux donne aussi. Readability le retirait, trop de son texte étant en lien :
+  l'enveloppe part avant lui, les paragraphes restent. Ce nom seulement, et
+  seulement s'il n'a que des paragraphes.
   **Encart de liens sponsorisés** (`dropSponsoredBoxes`, 1.12.0) : les
   « Livres blancs » du Monde Informatique, un intertitre et au moins deux
   liens `a.title.sponsor` sans autre texte ni image, moins de 1000 caractères ;

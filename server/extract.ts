@@ -4938,6 +4938,21 @@ function keepHackerNewsItem(root: Element): void {
 }
 
 /**
+ * La dernière phrase d'un article du blog de GitHub, dans un `div.ghd-cta`
+ * (« Ready to try it? Download the GitHub Copilot app and build sort-docs, then
+ * change one rule… ») : le flux la donne, la page la montre dans le corps.
+ * Readability retire un bloc dont un cinquième du texte est en lien, jamais un
+ * paragraphe : l'enveloppe part, ses paragraphes restent. Seulement ce nom et
+ * des paragraphes seuls (campagne 1.12.1).
+ */
+function unwrapClosingCall(root: Element): void {
+  for (const call of Array.from(root.querySelectorAll('div.ghd-cta')) as Element[]) {
+    const parts = Array.from(call.children) as Element[];
+    if (parts.length && parts.every((part) => /^p$/i.test(part.tagName) && !part.querySelector('img, form, input, button'))) call.replaceWith(...(Array.from(call.childNodes) as Node[]));
+  }
+}
+
+/**
  * Des accolades vides juste avant le titre de la page : l'emplacement que son
  * script remplit (conflagrate.software : `<div><span>{}</span></div>`, puis le
  * `<h1>`). Seulement le premier texte de la page, seul dans un `<div>` posé sous
@@ -4981,6 +4996,7 @@ export function stripBoilerplate(root: Element): void {
   dropPreferredSourceLogos(root);
   dropBareCounters(root);
   keepHackerNewsItem(root);
+  unwrapClosingCall(root);
   veilOpeningBraces(root);
   dropSponsoredBoxes(root);
   const total = visibleTextLength(root);
