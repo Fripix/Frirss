@@ -2754,7 +2754,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
       >
         {/* Always reserve space for the unread dot to avoid alignment shift */}
         <div
-          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+          className={`w-1.5 h-1.5 rounded-full flex-shrink-0${article.read ? '' : ' article-row__unread'}`}
           style={{ background: article.read ? 'transparent' : 'var(--list-unread-bar)' }}
         />
         {favicon !== undefined && (

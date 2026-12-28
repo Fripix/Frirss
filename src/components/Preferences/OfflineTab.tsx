@@ -256,6 +256,7 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
               <div
                 key={id}
                 className="flex items-center gap-2 px-2 py-1.5 rounded-lg"
+                data-chosen={active || undefined}
                 style={{
                   border: `1px solid ${active ? 'var(--accent)' : 'transparent'}`,
                   background: active ? 'var(--accent-glow)' : undefined,

@@ -178,7 +178,7 @@ function ThemeSection() {
                   }}
                 >
                   {/* Color preview dots */}
-                  <div className="flex gap-0.5 flex-shrink-0">
+                  <div className="prefs-keep-colors flex gap-0.5 flex-shrink-0">
                     <div className="w-3 h-3 rounded-full" style={{ background: st.colors?.['sidebar-bg'] || '#201f1b' }} />
                     <div className="w-3 h-3 rounded-full" style={{ background: st.colors?.accent || '#4cd4a1' }} />
                     <div className="w-3 h-3 rounded-full" style={{ background: st.colors?.['panel-bg'] || '#ffffff' }} />
@@ -303,7 +303,7 @@ function ThemePresets() {
               key={preset.name}
               onClick={() => sayMode(() => loadSavedTheme(preset.name))}
               aria-pressed={active}
-              className="prefs-tap-row rounded-lg overflow-hidden text-left transition-all"
+              className="prefs-theme-preset prefs-tap-row rounded-lg overflow-hidden text-left transition-all"
               style={{
                 border: active
                   ? '2px solid var(--accent)'
@@ -312,7 +312,7 @@ function ThemePresets() {
               }}
             >
               {/* Aperçu : bande latérale + panneau, comme l'écran réel */}
-              <div className="flex h-11" aria-hidden="true">
+              <div className="prefs-keep-colors flex h-11" aria-hidden="true">
                 <div
                   className="w-1/3 flex items-end p-1"
                   style={{ background: preset.colors['sidebar-bg'] }}
@@ -568,6 +568,7 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
   return (
     <div
       className="group flex items-center gap-2 py-1 px-1.5 -mx-1.5 rounded-md transition-colors hover-tint prefs-tap-row"
+      data-chosen={pinned || undefined}
       style={{ background: pinned ? 'var(--accent-glow)' : undefined }}
       onMouseEnter={selectable ? () => onFocus(colorKey) : undefined}
       onMouseLeave={selectable ? () => onFocus(null) : undefined}
@@ -1085,6 +1086,7 @@ function IdentitySection() {
                 <button
                   key={m}
                   onClick={() => setLogoMode(m)}
+                  data-chosen={logoMode === m || undefined}
                   className="flex-1 px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors"
                   style={{
                     background: logoMode === m ? 'var(--accent)' : 'var(--panel-header-bg)',

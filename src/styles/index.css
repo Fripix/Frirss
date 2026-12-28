@@ -3412,3 +3412,82 @@ summary:focus-visible,
 @media (pointer: coarse) {
   .search-scan-bar button { min-height: 44px; }
 }
+
+/* ── Couleurs forcées (« contraste élevé » de Windows) ────────────────
+   Ce mode efface les fonds et les ombres, qui portaient seuls l'état d'un
+   interrupteur, d'un choix ou d'une ligne ouverte : tout se ressemblait.
+   Ici, l'état prend les couleurs de sélection du système : un fond pour les
+   boutons, un contour pour les lignes, dont le contenu garde ses couleurs.
+   `!important` parce que ces fonds sont posés en ligne par les composants.
+   Rien hors de ce mode. En dernier dans la feuille. */
+@media (forced-colors: active) {
+  .toggle-switch, [data-switch] {
+    forced-color-adjust: none;
+    background: Canvas !important;
+    /* Une ombre et non une bordure : le bouton rond est placé au pixel. */
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .toggle-switch-knob, [data-switch] > * { background: CanvasText; }
+  .toggle-switch[aria-checked='true'], [data-switch='on'] {
+    background: Highlight !important;
+    box-shadow: inset 0 0 0 1px Highlight;
+  }
+  .toggle-switch[aria-checked='true'] .toggle-switch-knob, [data-switch='on'] > * { background: HighlightText; }
+
+  /* Un choix parmi d'autres, un bouton enfoncé. Pas ceux d'une ligne d'article
+     (l'icône se remplit), du menu des étiquettes (une coche), ni les pastilles
+     et vignettes de couleur, ni ce qu'une ligne déjà cerclée contient. */
+  [role='radio'][aria-checked='true'],
+  .option-toggle--on,
+  button[aria-pressed='true']:not(.article-row *, .article-card *, .label-menu *, .label-swatch-grid *, .prefs-theme-preset, [data-chosen] *) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    border-color: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  /* « Par flux et catégorie » (IA) et sa clé : quatre aspects (`toggleLook`).
+     Plein : activé ici. Barré : désactivé ici. Cerclé : hérité. */
+  .ai-routing [data-state], [data-sample] {
+    forced-color-adjust: none;
+    background: Canvas !important;
+    color: CanvasText !important;
+    box-shadow: inset 0 0 0 1px CanvasText !important;
+  }
+  .ai-routing [data-state='inherited'], [data-sample='inherited'] { box-shadow: inset 0 0 0 3px Highlight !important; }
+  .ai-routing [data-state='on'], [data-sample='on'] {
+    background: Highlight !important;
+    color: HighlightText !important;
+    box-shadow: none !important;
+  }
+  .ai-routing [data-state='off'], [data-sample='off'] {
+    background: linear-gradient(to top right, Canvas calc(50% - 1px), CanvasText 0 calc(50% + 1px), Canvas 0) !important;
+    box-shadow: inset 0 0 0 1px CanvasText !important;
+  }
+
+  /* `data-chosen` : un choix que rien d'autre ne désigne dans la page. */
+  [data-chosen],
+  .article-row-active,
+  .article-card--active,
+  .sidebar-feed-active,
+  .server-seg-active,
+  .palette__item[data-active='true'],
+  .prefs-nav-item[aria-current='page'],
+  .prefs-theme-preset[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .prefs-theme-preset[aria-pressed='true'] { outline-width: 4px; }
+  .article-row__unread { forced-color-adjust: none; background: Highlight !important; }
+
+  /* Une couleur à choisir ou à reconnaître reste elle-même : effacées, les
+     pastilles et les vignettes de thèmes étaient toutes pareilles. */
+  .label-swatch-grid button, .prefs-keep-colors { forced-color-adjust: none; }
+  .label-swatch-grid button[aria-pressed='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  /* L'anneau du clavier, sur ce qui garde ses propres couleurs. */
+  :is(.toggle-switch, [role='radio'], [aria-pressed], [data-state]):focus-visible { outline: 2px solid CanvasText !important; outline-offset: 2px !important; }
+}

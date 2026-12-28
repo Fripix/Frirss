@@ -52,7 +52,7 @@ function Row({ icon, name, first, children }: { icon: ReactNode; name: string; f
 function Sample({ state }: { state: ToggleState }) {
   return (
     <span
-      aria-hidden="true" data-sample
+      aria-hidden="true" data-sample={state}
       className="inline-flex items-center justify-center rounded-md flex-shrink-0 [&_svg]:w-[13px] [&_svg]:h-[13px]"
       style={{ width: 24, height: 24, ...toggleLook(state) }}
     >

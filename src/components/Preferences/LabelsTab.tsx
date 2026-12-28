@@ -895,7 +895,7 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
       >
         <span
           aria-hidden="true"
-          className="block w-5 h-5 rounded-md border transition-transform group-hover:scale-110"
+          className="prefs-keep-colors block w-5 h-5 rounded-md border transition-transform group-hover:scale-110"
           style={{
             background: displayColor,
             borderColor: color ? 'rgba(0,0,0,0.15)' : 'var(--panel-border)',
@@ -970,7 +970,7 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
           {/* Hex input + native picker */}
           <div className="flex items-center gap-2">
             <div
-              className="w-7 h-7 prefs-tap-swatch rounded-md border flex-shrink-0 relative overflow-hidden cursor-pointer"
+              className="prefs-keep-colors w-7 h-7 prefs-tap-swatch rounded-md border flex-shrink-0 relative overflow-hidden cursor-pointer"
               style={{
                 background: color || effectiveColor || '#4cd4a1',
                 borderColor: 'rgba(0,0,0,0.1)',

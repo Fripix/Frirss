@@ -24,7 +24,7 @@ export default function ThemePreview({ focusedKey }: { focusedKey: string | null
 
   return (
     <div
-      className="preview rounded-lg overflow-hidden flex mb-1.5"
+      className="preview prefs-keep-colors rounded-lg overflow-hidden flex mb-1.5"
       style={{ border: '1px solid var(--panel-border)', height: 168 }}
       aria-label={t('preferences.appearance.previewHint')}
     >

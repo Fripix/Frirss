@@ -1636,6 +1636,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
         className={`flex-1 min-w-0 flex items-center gap-3 px-4 py-2 transition-all ${
           dragOver ? 'drop-highlight' : active ? 'tint' : 'hover-tint'
         }`}
+        data-chosen={(active && !dragOver) || undefined}
         style={{
           color: dragOver ? 'var(--on-accent)' : active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
           background: dragOver ? 'var(--accent)' : undefined,

@@ -10727,6 +10727,15 @@ dans quelques composants partagés.
   restent telles quelles : c'est l'identité visuelle. Le préréglage
   « High Contrast » est la réponse pour qui en a besoin. Ne pas les « corriger »
   au passage d'un autre travail sans nouvelle décision.
+- **Couleurs forcées (« contraste élevé » de Windows)** : ce mode efface fonds
+  et ombres. Un bloc `@media (forced-colors: active)`, dernier de `index.css`,
+  redonne l'état avec les couleurs de sélection du système : fond pour un
+  interrupteur, un choix ou un bouton enfoncé, contour pour la ligne ouverte, le
+  flux, le serveur, la section des Préférences et le thème choisis. Les réglages
+  par flux de l'IA : plein = activé, barré = désactivé, cerclé = hérité. Un choix
+  sans `aria-*` se marque par `data-chosen`. Pastilles d'étiquettes et vignettes
+  de thèmes gardent leurs couleurs (`prefs-keep-colors`). Rien ne change hors de
+  ce mode (`forcedColors.test.ts` ; rendu vérifié dans Chromium).
 - **Régions annoncées montées en permanence** (1.8.0) : toasts, bandeau hors
   ligne, bandeau de relève. Une région `aria-live` montée en même temps que
   son texte n'est souvent pas annoncée ; elles restent montées, vides au

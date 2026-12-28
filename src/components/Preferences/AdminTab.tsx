@@ -669,6 +669,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
         >
           <div
             className="w-8 h-4 rounded-full relative transition-colors"
+            data-switch={settings.registrationEnabled ? 'on' : 'off'}
             style={{ background: settings.registrationEnabled ? 'var(--accent)' : 'var(--panel-border)' }}
           >
             <div
@@ -698,6 +699,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
               <button
                 key={opt.id}
                 onClick={() => changeLoginAnimation(opt.id)}
+                data-chosen={active || undefined}
                 className="px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors"
                 style={{
                   background: active ? 'var(--accent)' : 'var(--panel-header-bg)',
@@ -726,6 +728,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
         >
           <div
             className="w-8 h-4 rounded-full relative transition-colors"
+            data-switch={settings.oidcEnabled ? 'on' : 'off'}
             style={{ background: settings.oidcEnabled ? 'var(--accent)' : 'var(--panel-border)' }}
           >
             <div
