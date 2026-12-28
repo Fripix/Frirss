@@ -10962,8 +10962,10 @@ réglage clair/sombre du système.
   Deux déclencheurs : l'événement `change` de `matchMedia`, et le retour au
   premier plan (`visibilitychange`) — le système bascule souvent pendant que
   l'onglet est masqué, ce qui est le cas courant d'une PWA laissée ouverte.
-  Un thème visé qui n'existe plus ne déclenche rien : mieux vaut laisser le
-  thème courant que basculer vers ce que personne n'a choisi.
+  Un thème visé qui n'existe plus laisse la place au thème livré dont il vient,
+  sinon à celui du mode (1.12.1). Préférences ouvertes, le thème visé retouché
+  sous un nom pas encore enregistré reste à l'écran ; une vraie bascule
+  jour/nuit passe quand même.
 - **Les surfaces de lecture sont NEUTRES.** Décision prise à l'essai, après
   deux tentatives de teinte : `panel-bg` `#ffffff`, `panel-header-bg`
   `#fafafa`, `panel-border` `#e8e8ec`, `list-active` `#f0f0f0`. La revue
