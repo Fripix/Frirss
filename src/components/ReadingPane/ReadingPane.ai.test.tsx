@@ -155,7 +155,7 @@ describe('ReadingPane — Résumé IA', () => {
   it('shows the panel above the article, as a single header line, while nothing was requested', () => {
     const { container, getByRole, getByText, queryByRole } = render(<ReadingPane />);
     // Rien à montrer : une simple ligne d'en-tête, sans bouton de repli ni corps.
-    expect(queryByRole('button', { name: /^ai\.summarize\s/ })).toBeNull();
+    expect(queryByRole('button', { name: /^ai\.summarize(?!Action)/ })).toBeNull();
     expect(getByText('ai.summarize')).toBeTruthy();
     expect(container.querySelector('[id$="-body"]')).toBeNull();
     expect(getByRole('button', { name: 'ai.summarizeAction' })).toBeTruthy();
@@ -165,17 +165,17 @@ describe('ReadingPane — Résumé IA', () => {
     const { getByRole, findByText, queryByText, queryByRole } = render(<ReadingPane />);
     fireEvent.click(getByRole('button', { name: 'ai.summarizeAction' }));
     expect(await findByText('Le résumé.')).toBeTruthy();
-    fireEvent.click(getByRole('button', { name: /^ai\.summarize\s/ }));
+    fireEvent.click(getByRole('button', { name: /^ai\.summarize(?!Action)/ }));
     expect(queryByText('Le résumé.')).toBeNull();
     act(() => { useFeedStore.setState({ selectedArticle: article('a2') }); });
     // Rien à montrer sur le nouvel article : l'en-tête seul, sans bouton de repli.
     // La mémoire, elle, tient : le résumé de a2 arrive replié.
-    expect(queryByRole('button', { name: /^ai\.summarize\s/ })).toBeNull();
+    expect(queryByRole('button', { name: /^ai\.summarize(?!Action)/ })).toBeNull();
     expect(useUiStore.getState().aiPanelCollapsed).toBe(true);
     // L'exception du tout premier « Résumer » replié est consommée une fois par appareil.
     act(() => { useUiStore.setState({ aiPanelAutoExpanded: true }); });
     fireEvent.click(getByRole('button', { name: 'ai.summarizeAction' }));
-    await waitFor(() => expect(getByRole('button', { name: /^ai\.summarize\s/ }).getAttribute('aria-expanded')).toBe('false'));
+    await waitFor(() => expect(getByRole('button', { name: /^ai\.summarize(?!Action)/ }).getAttribute('aria-expanded')).toBe('false'));
     expect(queryByText('Le résumé.')).toBeNull();
   });
   describe('panel visibility setting', () => {
@@ -804,7 +804,7 @@ describe('ReadingPane — Résumé IA', () => {
       await passDelay();
       await waitFor(() => expect(requestAiSummary).toHaveBeenCalledTimes(1));
       await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-      expect(getByRole('button', { name: /^ai\.summarize\s/ }).getAttribute('aria-expanded')).toBe('false');
+      expect(getByRole('button', { name: /^ai\.summarize(?!Action)/ }).getAttribute('aria-expanded')).toBe('false');
       expect(queryByText('Le résumé.')).toBeNull();
     });
   });

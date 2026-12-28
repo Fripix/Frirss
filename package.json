@@ -60,20 +60,23 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.26",
     "globals": "^15.15.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "^31.3.0",
     "postcss": "^8.5.1",
     "supertest": "^7.2.2",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1",
-    "vite": "^6.0.7",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^0.21.2",
     "vitest": "^4.1.12"
   },
   "overrides": {
     "domutils": "^4.1.2",
-    "postcss-selector-parser": "^7.1.7",
-    "qs": "6.16.1"
+    "postcss-selector-parser": "^7.1.8",
+    "qs": "6.16.1",
+    "workbox-build": {
+      "glob": "^15.0.0"
+    }
   }
 }

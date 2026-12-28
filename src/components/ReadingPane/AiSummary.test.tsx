@@ -27,7 +27,7 @@ const idleProps = { status: 'idle' as const, result: null, error: null, provider
 const doneProps = { status: 'done' as const, result, error: null, providers, onSummarize: noop, ...translationProps };
 
 /** L'en-tête : son nom accessible commence par le titre, suivi du statut. */
-const TOGGLE = { name: /^ai\.summarize\s/ };
+const TOGGLE = { name: /^ai\.summarize(?!Action)/ };
 const ACTION = { name: 'ai.summarizeAction' };
 /** Le statut de l'en-tête (la ligne invisible de la région vivante répète le même texte). */
 const headerText = (text: string) => within(screen.getByRole('button', TOGGLE)).getByText(text);

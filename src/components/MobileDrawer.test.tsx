@@ -198,7 +198,11 @@ describe('MobileDrawer — fermé, rien ne reste au bord de l’écran', () => {
   const drawerOf = () => screen.getByText('Flux').parentElement as HTMLElement;
   const veilOf = () => drawerOf().previousElementSibling as HTMLElement;
   const ui = (open: boolean) => <MobileDrawer open={open} onClose={() => {}}><button>Flux</button></MobileDrawer>;
-  const delay = (el: HTMLElement) => /visibility 0s linear ([\d.]+)s/.exec(el.style.transition)?.[1];
+  // Un délai nul n'est pas réécrit par jsdom : « visibility linear ».
+  const delay = (el: HTMLElement) => {
+    const m = /visibility (?:0s )?linear(?: ([\d.]+)s)?/.exec(el.style.transition);
+    return m && (m[1] ?? '0');
+  };
 
   it('fermé, le voile et le tiroir sont masqués', () => {
     render(ui(false));

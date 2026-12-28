@@ -272,7 +272,7 @@ describe('les commandes offertes à la palette', () => {
 // Aléatoire masqué, un tirage en cours ne se voyait nulle part : la liste
 // paraissait en désordre (campagne 1.9.0, L-18).
 describe('tirage aléatoire, bouton masqué', () => {
-  const chip = (c: ReturnType<typeof render>) => c.queryByRole('button', { name: /^articleList\.random palette\.randomOff$/ });
+  const chip = (c: ReturnType<typeof render>) => c.queryByRole('button', { name: /^articleList\.random ?palette\.randomOff$/ });
 
   it.each(['3', '2'] as const)('%s colonnes : un repère à côté du titre, qui fait sortir du tirage', (layout) => {
     const setRandomView = vi.fn();
