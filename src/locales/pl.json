@@ -279,6 +279,7 @@
       "resetLogo": "Resetuj",
       "resetLogoTooltip": "Usuń niestandardowe logo i przywróć logo motywu",
       "currentLogo": "Bieżące logo",
+      "logoUnreadable": "Nie można odczytać tego obrazu. Wybierz plik PNG, JPG lub SVG.",
       "logoUrlHint": "Lub podaj adres URL obrazu. Logo jest uwzględniane w eksporcie/imporcie CSS motywu.",
       "applyLogoUrl": "Zastosuj",
       "logoDisplay": "Wyświetlanie logo",

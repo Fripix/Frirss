@@ -271,6 +271,7 @@
       "resetLogo": "重置 Logo",
       "resetLogoTooltip": "移除自定义 Logo，恢复主题默认样式",
       "currentLogo": "当前 Logo",
+      "logoUnreadable": "无法读取此图片。请选择 PNG、JPG 或 SVG 文件。",
       "logoUrlHint": "或输入图片 URL。Logo 会包含在主题 CSS 的导出/导入中。",
       "applyLogoUrl": "应用",
       "logoDisplay": "Logo 显示方式",

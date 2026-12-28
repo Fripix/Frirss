@@ -271,6 +271,7 @@
       "resetLogo": "Zurücksetzen",
       "resetLogoTooltip": "Benutzerdefiniertes Logo entfernen und das des Themes wiederherstellen",
       "currentLogo": "Aktuelles Logo",
+      "logoUnreadable": "Dieses Bild kann nicht gelesen werden. Wählen Sie eine PNG-, JPG- oder SVG-Datei.",
       "logoUrlHint": "Oder geben Sie die URL eines Bildes an. Das Logo wird beim CSS-Export/-Import des Themes berücksichtigt.",
       "applyLogoUrl": "Anwenden",
       "logoDisplay": "Logo-Anzeige",

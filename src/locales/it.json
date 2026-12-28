@@ -271,6 +271,7 @@
       "resetLogo": "Reimposta",
       "resetLogoTooltip": "Rimuovi il logo personalizzato e ripristina quello del tema",
       "currentLogo": "Logo attuale",
+      "logoUnreadable": "Impossibile leggere questa immagine. Scegli un file PNG, JPG o SVG.",
       "logoUrlHint": "Oppure indica l'URL di un'immagine. Il logo è incluso nell'esportazione/importazione CSS del tema.",
       "applyLogoUrl": "Applica",
       "logoDisplay": "Visualizzazione del logo",

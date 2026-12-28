@@ -893,16 +893,22 @@ function IdentitySection() {
     appLogo && !appLogo.startsWith('data:') ? appLogo : ''
   );
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const [logoUnreadable, setLogoUnreadable] = useState(false);
 
   function applyLogoUrl() {
     const url = logoUrlDraft.trim();
-    if (url) setAppLogo(url);
+    if (!url) return;
+    setLogoUnreadable(false);
+    setAppLogo(url);
   }
 
   function handleLogoUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) return;
+    e.target.value = '';
+    setLogoUnreadable(false);
+    const refuse = () => setLogoUnreadable(true);
+    if (!file.type.startsWith('image/')) { refuse(); return; }
     // Limit size: resize to max 256x256 (recommended) for localStorage friendliness
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -924,10 +930,11 @@ function IdentitySection() {
         const dataUrl = canvas.toDataURL('image/png');
         setAppLogo(dataUrl);
       };
+      img.onerror = refuse;
       if (typeof ev.target?.result === 'string') img.src = ev.target.result;
     };
+    reader.onerror = refuse;
     reader.readAsDataURL(file);
-    e.target.value = '';
   }
 
   return (
@@ -1045,7 +1052,7 @@ function IdentitySection() {
           </button>
           {appLogo && (
             <button
-              onClick={() => { setAppLogo(null); setLogoUrlDraft(''); }}
+              onClick={() => { setAppLogo(null); setLogoUrlDraft(''); setLogoUnreadable(false); }}
               className="px-3 py-2 text-[13px] rounded-lg transition-colors hover-tint"
               style={{ color: 'var(--list-summary)' }}
               title={t('preferences.branding.resetLogoTooltip')}
@@ -1054,6 +1061,9 @@ function IdentitySection() {
             </button>
           )}
         </div>
+        {logoUnreadable && (
+          <p role="alert" className="text-[13px] mt-2" style={{ color: 'var(--danger)' }}>{t('preferences.branding.logoUnreadable')}</p>
+        )}
 
         {/* Logo display mode — only relevant once a logo is set */}
         {appLogo && (

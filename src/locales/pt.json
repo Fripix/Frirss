@@ -271,6 +271,7 @@
       "resetLogo": "Repor",
       "resetLogoTooltip": "Remover o logótipo personalizado e repor o do tema",
       "currentLogo": "Logótipo atual",
+      "logoUnreadable": "Não é possível ler esta imagem. Escolha um ficheiro PNG, JPG ou SVG.",
       "logoUrlHint": "Ou indique o URL de uma imagem. O logótipo é incluído na exportação/importação CSS do tema.",
       "applyLogoUrl": "Aplicar",
       "logoDisplay": "Visualização do logótipo",

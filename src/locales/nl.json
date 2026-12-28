@@ -271,6 +271,7 @@
       "resetLogo": "Herstellen",
       "resetLogoTooltip": "Het aangepaste logo verwijderen en dat van het thema herstellen",
       "currentLogo": "Huidig logo",
+      "logoUnreadable": "Deze afbeelding kan niet worden gelezen. Kies een PNG-, JPG- of SVG-bestand.",
       "logoUrlHint": "Of geef de URL van een afbeelding op. Het logo wordt opgenomen in de CSS-export/-import van het thema.",
       "applyLogoUrl": "Toepassen",
       "logoDisplay": "Logoweergave",

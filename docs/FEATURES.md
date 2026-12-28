@@ -10666,6 +10666,10 @@ réglage clair/sombre du système.
 
 - **Où** : `src/stores/themeStore.ts`, `src/components/Preferences/AppearanceTab.tsx`,
   `src/components/Preferences/ThemePreview.tsx`, `src/components/Preferences/colorHighlight.ts`
+- **Logo illisible** (1.12.1) : un fichier que le navigateur ne sait pas lire
+  (HEIC hors Safari, fichier abîmé) ou qui n'est pas une image le dit sous les
+  boutons, et le logo d'avant reste. Rien ne se passait, sans un mot. Test :
+  `AppearanceTab.logo.test.tsx`.
 - **Curseur « Corps du panneau de lecture »** (1.8.0) : mêmes bornes que les
   boutons A− / A+ du volet (`src/lib/readingFontSize.ts` : 10-24 px sur
   ordinateur, 13-26 px au doigt ; le curseur s'arrêtait à 12-20). **Sur

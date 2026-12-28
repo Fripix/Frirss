@@ -271,6 +271,7 @@
       "resetLogo": "Reset",
       "resetLogoTooltip": "Remove the custom logo and restore the theme's default",
       "currentLogo": "Current logo",
+      "logoUnreadable": "This image can’t be read. Choose a PNG, JPG or SVG file.",
       "logoUrlHint": "Or enter an image URL. The logo is included in the theme's CSS export/import.",
       "applyLogoUrl": "Apply",
       "logoDisplay": "Logo display",
