@@ -3219,6 +3219,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const removedView = viewIdentity(get());
     // Optimistic update — instant UI feedback
     noteWrite(article.id, 'read', newRead);
+    if (!newRead) for (const since of unreadSinceMarkAll.keys()) since.add(article.id);
     set((state) => {
       const updated = state.articles.map((a) =>
         a.id === article.id ? { ...a, read: newRead } : a
@@ -3609,8 +3610,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // (2026-09-30). Le total n'est pas connu à cet instant : la barre dit
     // qu'on travaille, sans chiffrer ce qu'elle ignore.
     beginBulk();
+    const remisDepuis = new Set<string>();
+    const flux = `${scopeDemandee} ${streamId}`;
+    // « Tout lu » de nouveau sur le même flux : lui seul est le dernier geste.
+    for (const [since, of] of unreadSinceMarkAll) if (of === flux) since.clear();
+    unreadSinceMarkAll.set(remisDepuis, flux);
     try {
       const avant = await (prepare?.streamId === streamId ? prepare.ids : snapshotUnread(streamId));
+      unreadSinceMarkAll.delete(remisDepuis); // la suite attend derrière la borne
       if (!memeContexte()) return;
       let parti: boolean;
       try {
@@ -3650,6 +3657,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const searching = !!rechercheDemandee;
       const emptied = filter === 'unread';
       const vueActive = memeVue();
+      const remis = vueActive ? get().articles.filter((a) => !a.read && remisDepuis.has(a.id)) : [];
       // Une page en vol partait du même flux, sans ce marquage : ses lignes, jamais
       // affichées, sont inconnues du registre, et sous Non lus la liste vidée les
       // aurait reçues, puis rangées.
@@ -3692,7 +3700,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       set((state) => {
         const newCounts = emptyCounts(state.unreadCounts);
         if (!vueActive) return { unreadCounts: newCounts };
-        const updated = emptied ? [] : state.articles.map((a) => ({ ...a, read: true }));
+        const updated = (emptied ? remis : state.articles).map((a) => ({ ...a, read: true }));
         return {
           articles: updated,
           continuation: emptied ? null : state.continuation,
@@ -3729,6 +3737,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         });
         void get().loadArticles();
       }
+      // Remis en non lus depuis le clic : le geste est refait, derrière celui-ci.
+      for (const a of remis) void get().toggleRead({ ...a, read: true });
       // Le bandeau vit ICI et non dans la barre d'outils : c'est le store qui
       // sait combien d'articles étaient non lus (le relevé) et si le retour en
       // arrière est possible.
@@ -3748,6 +3758,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // « Annuler » reste valable (il défait par identifiants, pas par vue).
       if (vueActive && useUiStore.getState().markAllJumpNext) get().selectNextUnreadFeed({ afterMarkAll: true });
     } catch { /* ignore */ } finally {
+      unreadSinceMarkAll.delete(remisDepuis);
       endBulk();
     }
   },
@@ -5456,6 +5467,13 @@ function endBulk(): void {
  * (dix kilo-octets), c'est le travail demandé à la base d'un coup.
  */
 const UNDO_BATCH = 100;
+
+/**
+ * Un ensemble par « Tout lu » en préparation, et son flux : les articles remis en non
+ * lus depuis son clic. Partis avant lui (son relevé prend une requête par millier d'articles),
+ * ils finissaient lus alors que ce geste-là est le dernier.
+ */
+const unreadSinceMarkAll = new Map<Set<string>, string>();
 
 /**
  * Le relevé lancé pendant que la question est à l'écran, s'il y en a un.

@@ -591,3 +591,120 @@ describe('plage quittée en route : au retour, la liste dit ce que le serveur a 
     await g;
   });
 });
+
+/*
+ * Le relevé des non-lus précède l'envoi du « tout lu » : une requête par millier
+ * d'articles. Un article remis en non lu pendant ce temps partait AVANT le « tout
+ * lu », qui l'emportait : il finissait lu, à l'écran et chez FreshRSS.
+ */
+describe('« non lu » touché pendant la préparation de « tout lu » : il l’emporte', () => {
+  async function during(filter: 'all' | 'unread', act: (w: Awaited<ReturnType<typeof load>>) => unknown, answer?: () => Promise<void>) {
+    const w = await load();
+    const order: string[] = [];
+    vi.mocked(w.api.markAsRead).mockImplementation(async (id) => { order.push(`lu ${id}`); });
+    vi.mocked(w.api.markAsUnread).mockImplementation(async (id) => { order.push(`non lu ${id}`); });
+    vi.mocked(w.api.markAllAsRead).mockImplementation(async () => { order.push('tout lu'); await answer?.(); });
+    w.useFeedStore.setState((s) => ({ filter, articles: s.articles.map((a) => ({ ...a, read: a.id === hex(2) })), unreadCounts: { 'feed/1': 1 } }));
+    let release!: (v: unknown) => void;
+    vi.mocked(w.api.getUnreadItemIds).mockReturnValueOnce(new Promise((r) => { release = r; }) as never);
+    const p = w.useFeedStore.getState().markAllAsRead();
+    await act(w);
+    await settled();
+    release({ ids: ['1'], complete: true });
+    await p; await settled();
+    const s = w.useFeedStore.getState();
+    return { ...w, order, count: s.unreadCounts['feed/1'], rows: s.articles.map((a) => `${a.title} ${a.read ? 'lu' : 'non lu'}`) };
+  }
+  const flip = (i: number) => ({ useFeedStore }: Awaited<ReturnType<typeof load>>) =>
+    useFeedStore.getState().toggleRead(useFeedStore.getState().articles[i]);
+
+  it('dans Tous : seul cet article reste non lu, son compteur aussi', async () => {
+    const r = await during('all', flip(0));
+    expect(r.order).toEqual([`non lu ${hex(2)}`, 'tout lu', `non lu ${hex(2)}`]);
+    expect(r.rows).toEqual(['T2 non lu', 'T1 lu']);
+    expect(r.count).toBe(1);
+  });
+
+  it('dans Non lus : la liste vidée garde sa ligne', async () => {
+    const r = await during('unread', flip(0));
+    expect(r.order.at(-1)).toBe(`non lu ${hex(2)}`);
+    expect(r.rows).toEqual(['T2 non lu']);
+    expect(r.count).toBe(1);
+  });
+
+  it('remis en non lu puis relu : rien de plus ne part', async () => {
+    const r = await during('all', async (w) => { await flip(0)(w); await flip(0)(w); });
+    expect(r.order).toEqual([`non lu ${hex(2)}`, `lu ${hex(2)}`, 'tout lu']);
+    expect(r.rows).toEqual(['T2 lu', 'T1 lu']);
+    expect(r.count).toBe(0);
+  });
+
+  it('remis en non lu puis ouvert : rien de plus ne part', async () => {
+    const r = await during('all', async (w) => { await flip(0)(w); void w.useFeedStore.getState().selectArticle(w.useFeedStore.getState().articles[0]); });
+    expect(r.order.at(-1)).toBe('tout lu');
+    expect(r.rows).toEqual(['T2 lu', 'T1 lu']);
+  });
+
+  it('un « lu » refusé pendant ce temps n’est pas un « non lu » demandé', async () => {
+    const r = await during('all', async (w) => {
+      vi.mocked(w.api.markAsRead).mockImplementationOnce(async () => { throw Object.assign(new Error('refus'), { response: { status: 400 } }); });
+      await flip(1)(w);
+    });
+    expect(r.order).toEqual(['tout lu']);
+    expect(r.rows).toEqual(['T2 lu', 'T1 lu']);
+  });
+
+  it('« tout lu » refusé : rien n’est renvoyé, les lignes restent', async () => {
+    const r = await during('all', flip(0), async () => { throw Object.assign(new Error('refus'), { response: { status: 500 } }); });
+    expect(r.order).toEqual([`non lu ${hex(2)}`, 'tout lu']);
+    expect(r.rows).toEqual(['T2 non lu', 'T1 non lu']);
+  });
+
+  // Deux « tout lu » pendant que FreshRSS traîne : le premier relevé finit d'abord.
+  async function twice(after?: (w: Awaited<ReturnType<typeof load>>) => Promise<void>) {
+    let second!: Promise<void>;
+    let release!: () => void;
+    const r = await during('all', async (w) => {
+      vi.mocked(w.api.getUnreadItemIds).mockReturnValueOnce(new Promise((ok) => { release = () => ok({ ids: ['1', '2'], complete: true }); }) as never);
+      await flip(0)(w);
+      second = w.useFeedStore.getState().markAllAsRead();
+      await after?.(w);
+    });
+    release();
+    await second; await settled();
+    const s = r.useFeedStore.getState();
+    return { order: r.order, rows: s.articles.map((a) => `${a.title} ${a.read ? 'lu' : 'non lu'}`), count: s.unreadCounts['feed/1'] };
+  }
+
+  it('« tout lu » touché de nouveau après lui : le dernier geste l’emporte, tout est lu', async () => {
+    expect(await twice()).toEqual({ order: [`non lu ${hex(2)}`, 'tout lu', 'tout lu'], rows: ['T2 lu', 'T1 lu'], count: 0 });
+  });
+
+  it('… puis remis en non lu une seconde fois : il le reste', async () => {
+    const r = await twice(async (w) => { await flip(0)(w); await flip(0)(w); });
+    expect(r.order.at(-1)).toBe(`non lu ${hex(2)}`);
+    expect(r).toMatchObject({ rows: ['T2 non lu', 'T1 lu'], count: 1 });
+  });
+
+  it('« tout lu » d’un AUTRE flux entre-temps, puis retour : l’article reste non lu', async () => {
+    const r = await during('all', async (w) => {
+      await flip(0)(w);
+      const { selectedFeed } = w.useFeedStore.getState();
+      w.useFeedStore.setState({ selectedFeed: { id: 'feed/2', title: 'F2' } as never });
+      vi.mocked(w.api.getUnreadItemIds).mockReturnValueOnce(new Promise(() => {}) as never);
+      void w.useFeedStore.getState().markAllAsRead();
+      w.useFeedStore.setState({ selectedFeed });
+    });
+    expect(r.rows).toEqual(['T2 non lu', 'T1 lu']);
+  });
+
+  it('remis en non lu AVANT le clic : « tout lu » l’emporte', async () => {
+    const w = await load();
+    vi.mocked(w.api.markAllAsRead).mockImplementation(async () => {});
+    w.useFeedStore.setState((s) => ({ articles: s.articles.map((a) => ({ ...a, read: true })) }));
+    await w.useFeedStore.getState().toggleRead(w.useFeedStore.getState().articles[0]);
+    await w.useFeedStore.getState().markAllAsRead(); await settled();
+    expect(w.api.markAsUnread).toHaveBeenCalledTimes(1);
+    expect(w.useFeedStore.getState().articles.every((a) => a.read)).toBe(true);
+  });
+});

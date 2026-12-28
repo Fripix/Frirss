@@ -3909,6 +3909,10 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     écrit, et il est OUBLIÉ (`cancelMarkAllUndo`, 1.8.0) : gardé, il servait
     au « Tout lu » suivant du même flux (confirmation désactivée entre-temps),
     et le retour en arrière rendait non lus des articles lus à la main depuis.
+    **Un article remis en non lus pendant que le relevé se fait encore le reste**
+    (1.12.1) : parti avant « Tout lu », ce geste était effacé par lui alors qu'il
+    est le dernier. Il est refait derrière, et sa ligne reste sous Non lus.
+    « Tout lu » touché de nouveau sur le même flux l'emporte à son tour.
     La restauration revérifie serveur et session **avant chaque lot** : un
     changement de serveur en route envoyait les lots suivants au nouveau. Avant
     la reprise d'un lot en échec aussi (1.12.1) : elle partait au nouveau
