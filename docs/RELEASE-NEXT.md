@@ -26,6 +26,28 @@ la release publiée.
 - **Réponses démesurées** : une réponse sans fin d'un fournisseur d'IA, du SSO
   ou d'Instapaper ne remplit plus la mémoire du serveur.
 
+## Interface
+
+- **Chercher un réglage** : un champ en haut des Préférences trouve un réglage
+  par son nom ou un mot courant (« police », « sombre »), et ouvre la page au
+  bon endroit.
+- **Réglages IA par flux** : un choix écrit par ligne, « Comme au-dessus »,
+  « Oui » ou « Non », à la place des icônes et de leur légende.
+- **Barre des serveurs** : avec un seul serveur, elle ne prend plus de place ;
+  elle revient avec un second. Préférences → Mise en page : Automatique,
+  Toujours ou Jamais.
+- **Barre latérale** : un « + » sur Favoris et À lire plus tard remplace les
+  lignes « Nouvelle catégorie ». Sur iPad, les icônes du haut tiennent sur une
+  ligne.
+- **Article** : Favori et Plus tard ne sont colorés que lorsqu'ils sont allumés.
+- **Liste** : l'article ouvert garde un titre bien lisible, et l'aperçu ne
+  commence plus par la légende de la photo.
+- **Recherche** : le titre dit où l'on cherche.
+- « Ouvrir l'original » : le même nom partout pour ouvrir la page d'un article.
+- « Réinitialiser le thème » est en bas de Compte, loin de la croix.
+- Curseurs plus clairs, champ actif de la connexion à la couleur du thème, petits
+  textes de la barre latérale lisibles dans High Contrast.
+
 ## Corrigé
 
 ### Lecture
