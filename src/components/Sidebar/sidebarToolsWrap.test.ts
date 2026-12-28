@@ -42,6 +42,21 @@ describe('rangée d’icônes de la barre latérale — le « + » reste atteign
     expect(css.indexOf(touch)).toBeGreaterThan(css.indexOf(wide));
   });
 
+  it('au doigt, sept colonnes égales tiennent dans la barre par défaut (220 px)', () => {
+    const cols = rule('.sidebar-tools__group', touch).match(/repeat\(auto-fit, minmax\(max\((\d+)px, [\d.]+rem\), 1fr\)\)/);
+    const pad = Number(rule('.sidebar-tools', touch).match(/padding:\s*\d+px (\d+)px/)?.[1]);
+    const add = Number(rule('.sidebar-tools button', touch).match(/min-width:\s*(\d+)px/)?.[1]);
+    expect(rule('.sidebar-tools', touch)).toMatch(/column-gap:\s*0/);
+    expect(rule('.sidebar-tools__group', touch)).toMatch(/gap:\s*0/);
+    // Sous 24 px, une icône n'est plus une cible (WCAG 2.5.8).
+    expect(Number(cols?.[1])).toBeGreaterThanOrEqual(24);
+    expect(7 * Number(cols?.[1]) + add + 2 * pad).toBeLessThanOrEqual(220);
+  });
+
+  it('au doigt, « A A » reste d’un bloc quand la rangée se replie', () => {
+    expect(rule('.sidebar-tools__group > div', touch)).toMatch(/grid-column:\s*span 2/);
+  });
+
   it('« Ajouter un flux » est hors du groupe qui passe à la ligne', () => {
     const group = tsx.indexOf('className="sidebar-tools__group"');
     const spacer = tsx.indexOf('sidebar-tools__spacer');

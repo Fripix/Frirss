@@ -1438,9 +1438,30 @@ html {
 .sidebar-tools__spacer + button { margin-left: auto; }
 @media (pointer: coarse) and (min-width: 768px) {
   .layout-toggle { display: flex; }
-  /* Au doigt, 262 px avec ces deux boutons, pour une barre de 220 : le groupe
-     prend toute la place que le « + » lui laisse, plus large à cet endroit. */
-  .sidebar-tools__group { flex: 1 1 0; max-width: none; }
+  /* Au doigt, sept icônes et le « + » : 262 px au large, pour une barre de 220.
+     Des colonnes égales et jointives les tiennent sur une ligne dès 212 px,
+     sans espace perdu entre deux cibles, et s'élargissent avec la barre. Plus
+     étroite, ou texte agrandi : elles passent à la ligne sous les mêmes
+     colonnes, et « A A » ne se sépare pas. */
+  .sidebar-tools { padding: 6px 8px; column-gap: 0; }
+  .sidebar-tools__group {
+    flex: 1 1 0;
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(24px, 1.125rem), 1fr));
+    gap: 0;
+  }
+  .sidebar-tools__group > div { grid-column: span 2; margin: 0; gap: 0; }
+  /* Tiroir en disposition mobile : trois icônes, et le mot « Ajouter un flux ». */
+  .sidebar-mobile .sidebar-tools__group { max-width: 132px; }
+  .sidebar-tools button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 44px;
+  }
+  .sidebar-tools__group button { flex: 1 1 0; min-width: 0; padding-inline: 0; }
   .sidebar-tools__mode { flex-basis: 100%; }
 }
 

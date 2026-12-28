@@ -721,6 +721,11 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   se replient à sa gauche. Quand tout tient, la rangée ne change pas. Vaut
   aussi sous 768 px, où la disposition bureau peut être forcée.
   Test : `sidebarToolsWrap.test.ts` ; mesuré dans les dix langues.
+  **Au doigt, une seule ligne à la largeur par défaut** (1.12.1) : « A A » se
+  retrouvait seul sur la seconde. Les sept icônes sont des colonnes égales et
+  jointives (`grid`, 24 px au moins, 44 de haut) qui s'élargissent avec la
+  barre. Sous 212 px, ou texte très agrandi, elles passent à la ligne sous les
+  mêmes colonnes, sans séparer « A A ».
 - **Tiroir et barre d'état (app installée)** : la hauteur de la barre d'état
   **s'ajoute** à la marge de l'en-tête (`calc(1.25rem + …)`), sur téléphone
   comme sur tablette droite. Elle la remplaçait (`max(…)`), et le logo
