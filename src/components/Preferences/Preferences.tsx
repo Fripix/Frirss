@@ -13,6 +13,8 @@ import KeyboardTab from './KeyboardTab';
 import AccountTab from './AccountTab';
 import AppearanceTab from './AppearanceTab';
 import LayoutTab from './LayoutTab';
+import SettingsSearch from './SettingsSearch';
+import { controlOf, locateSetting, type Setting } from './settingsIndex';
 import AiTab from './AiTab';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { COLOR_HIGHLIGHT_MAP } from './colorHighlight';
@@ -52,6 +54,11 @@ interface SubSection { el: HTMLElement; label: string }
 const SPY_OFFSET = 96;
 /** Les touches qui font défiler la page : elles rendent la main à l'espion. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+/** Un réglage trouvé par la recherche reste teinté ce temps-là, ou jusqu'à un défilement. */
+const POINT_MS = 4000;
+/** Le temps laissé au serveur pour compléter la page (Administration, IA). */
+const SEEK_MS = 5000;
 
 const NO_SUBS: SubSection[] = [];
 /** Sections d'un seul tenant : sur téléphone, elles s'ouvrent au lieu de se déplier. */
@@ -211,6 +218,16 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   // La teinte s'en va dès qu'on fait défiler jusqu'à une autre sous-partie.
   const [marked, setMarked] = useState<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // « Chercher un réglage » : tant qu'on tape, les résultats prennent la place
+  // de la liste des sections.
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const pendingSetting = useRef<Setting | null>(null);
+  const stopSeek = useRef<(() => void) | null>(null);
+  const unpoint = useRef<(() => void) | null>(null);
+  useEffect(() => () => { stopSeek.current?.(); unpoint.current?.(); }, []);
+  // Rouvertes à une section : la recherche d'avant n'a plus de sens.
+  useEffect(() => { setQuery(''); }, [preferencesOpenId]);
 
   useLayoutEffect(() => {
     const root = scrollRef.current;
@@ -248,6 +265,11 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   useLayoutEffect(() => {
     const pending = pendingSub.current;
     pendingSub.current = null;
+    const sought = pendingSetting.current;
+    pendingSetting.current = null;
+    stopSeek.current?.();
+    unpoint.current?.();
+    if (sought) { seekSetting(sought); return; }
     if (pending) { scrollToSub(pending.el, pending.i, false); return; }
     // Retour à la liste sur téléphone : elle garde la sous-partie où l'on était,
     // et la ramène à l'écran (cachée, la liste a perdu sa position et
@@ -266,6 +288,8 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     setCurrentSub(0);
     setMarked(null);
+    // `seekSetting` : lancé par l'ouverture d'une section, pas par un nouveau rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, showNav, isMobile]);
 
   useEffect(() => {
@@ -293,6 +317,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
         p.timer = setTimeout(() => { p.timer = null; }, 140);
         return;
       }
+      unpoint.current?.();
       if (!raf) raf = requestAnimationFrame(update);
     };
     // Un geste de l'utilisateur met fin au défilement programmé : sans cela,
@@ -424,11 +449,104 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     el.focus({ preventScroll: true });
   }
 
+  /** Un réglage choisi dans la recherche : sa section s'ouvre, la page y va, sa ligne est teintée. */
+  function goToSetting(s: Setting) {
+    setQuery('');
+    const id = s.section;
+    if (id === tab && !(isMobile && showNav)) {
+      stopSeek.current?.();
+      reachSetting(s, true);
+      return;
+    }
+    pendingSetting.current = s;
+    setFresh(null);
+    setVisited((cur) => (cur.has(id) ? cur : new Set(cur).add(id)));
+    setOpenSections((cur) => (autoCollapse ? new Set([id]) : new Set(cur).add(id)));
+    setTab(id);
+    if (isMobile) setShowNav(false);
+  }
+
+  /** Amène un réglage à l'écran. Rend ce qui a été atteint, et sa hauteur dans la page. */
+  function reachSetting(s: Setting, smooth: boolean, last?: { el: HTMLElement | null; top: number }): { el: HTMLElement | null; top: number } {
+    const sc = scrollRef.current;
+    const pane = sc?.querySelector<HTMLElement>(`[data-pane="${s.section}"]`);
+    if (!sc || !pane) return { el: null, top: 0 };
+    const spot = locateSetting(pane, s, (key) => t(key));
+    const heads = Array.from(pane.querySelectorAll<HTMLElement>('[data-pref-sub]'));
+    const i = spot?.sub ? heads.indexOf(spot.sub) : 0;
+    const el = spot?.row ?? spot?.sub ?? null;
+    const place = el ? (spot?.row ? el.getBoundingClientRect().top : flowTop(bandOf(el))) - sc.getBoundingClientRect().top + sc.scrollTop : 0;
+    if (last && last.el === el && Math.abs(last.top - place) < 2) return last;
+    const here = { el, top: place };
+    unpoint.current?.();
+    if (!spot?.row) {
+      if (spot?.sub) { scrollToSub(spot.sub, i, smooth); return here; }
+      // Une section entière, ou une page pas encore remplie : son début.
+      sc.scrollTop = 0;
+      setCurrentSub(0);
+      setMarked(null);
+      Array.from(sc.querySelectorAll<HTMLElement>('.prefs-mobile-bar__title, .prefs-pane:not([hidden]) > .prefs-h2'))[0]?.focus({ preventScroll: true });
+      return here;
+    }
+    const row = spot.row;
+    // Sous la barre « Retour » et le bandeau de sa sous-partie, qui collent en haut.
+    const band = spot.sub && bandOf(spot.sub);
+    const covered = band
+      ? (parseFloat(getComputedStyle(band).top) || 0) + band.offsetHeight
+      : sc.querySelector<HTMLElement>('.prefs-mobile-bar')?.offsetHeight ?? 0;
+    const p = programmatic.current;
+    if (p.timer) clearTimeout(p.timer);
+    p.timer = setTimeout(() => { p.timer = null; }, 900);
+    sc.scrollTo?.({ top: Math.max(0, place - covered - 16), behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto' });
+    setCurrentSub(i);
+    setMarked(null);
+    row.setAttribute('data-pref-pointed', '');
+    const timer = setTimeout(() => unpoint.current?.(), POINT_MS);
+    unpoint.current = () => { clearTimeout(timer); row.removeAttribute('data-pref-pointed'); unpoint.current = null; };
+    // Le focus va sur la commande. Au doigt, pas dans un champ de texte : il
+    // ouvrirait le clavier par-dessus le réglage qu'on vient chercher.
+    const control = controlOf(row);
+    const typed = control?.matches('textarea, input:not([type=range]):not([type=color]):not([type=checkbox])');
+    if (control && !(typed && isMobile)) control.focus({ preventScroll: true });
+    else { row.tabIndex = -1; row.focus({ preventScroll: true }); }
+    return here;
+  }
+
+  /**
+   * Après un changement de section : une page qui attend le serveur
+   * (Administration, IA) se complète ensuite, et pousse le réglage plus bas. On
+   * y retourne tant que rien n'a été touché.
+   */
+  function seekSetting(s: Setting) {
+    let last = reachSetting(s, false);
+    const pane = scrollRef.current?.querySelector(`[data-pane="${s.section}"]`);
+    const panel = modalRef.current;
+    if (!pane || !panel || typeof MutationObserver === 'undefined') return;
+    let raf = 0;
+    const mo = new MutationObserver(() => {
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; last = reachSetting(s, false, last); });
+    });
+    const acts = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+    const stop = () => {
+      mo.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      acts.forEach((type) => panel.removeEventListener(type, stop, true));
+      stopSeek.current = null;
+    };
+    const timer = setTimeout(stop, SEEK_MS);
+    mo.observe(pane, { childList: true, subtree: true });
+    acts.forEach((type) => panel.addEventListener(type, stop, { capture: true, passive: true }));
+    stopSeek.current = stop;
+  }
+
   // L'indicateur de la section active, mesuré dans la liste.
   const [pill, setPill] = useState<{ y: number; h: number } | null>(null);
   const [pillReady, setPillReady] = useState(false);
   const measurePill = useCallback(() => {
     const btn = navListRef.current?.querySelector<HTMLElement>(`[data-section="${tab}"]`);
+    // Liste cachée par la recherche : la pastille garde sa place.
+    if (navListRef.current?.hidden) return;
     setPill((cur) => {
       if (!btn) return null;
       const next = { y: btn.offsetTop, h: btn.offsetHeight };
@@ -633,7 +751,8 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
             style={{ borderRight: isMobile ? undefined : '1px solid var(--panel-border)', background: 'var(--panel-header-bg)' }}
             aria-label={t('preferences.title')}
           >
-            <ul ref={navListRef} className="relative flex flex-col gap-0.5">
+            <SettingsSearch query={query} onQuery={setQuery} sections={sections.map((s) => s.id)} onPick={goToSetting} />
+            <ul ref={navListRef} hidden={searching} className="relative flex flex-col gap-0.5" style={{ display: searching ? 'none' : undefined }}>
               {/* L'indicateur glisse d'une section à l'autre au lieu de sauter :
                   il dit d'où l'on vient. Une pastille teintée, pas un aplat :
                   le libellé garde sa couleur pendant le trajet. */}
@@ -723,7 +842,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
                   </svg>
                   {t('preferences.nav.back')}
                 </button>
-                <h2 className="prefs-mobile-bar__title">{sections.find((x) => x.id === tab)?.label}</h2>
+                <h2 tabIndex={-1} className="prefs-mobile-bar__title">{sections.find((x) => x.id === tab)?.label}</h2>
               </div>
             )}
             <div ref={contentRef} className={`relative isolate ${isMobile ? 'px-4 pt-2 pb-10' : 'px-7 pt-6 pb-16'}`}>
@@ -810,7 +929,7 @@ function Pane({ id, tab, title, children }: { id: string; tab: string; title: st
   const shown = tab === id;
   return (
     <div data-pane={id} className="prefs-pane" hidden={!shown} style={{ display: shown ? undefined : 'none' }}>
-      <h2 className="prefs-h2">{title}</h2>
+      <h2 tabIndex={-1} className="prefs-h2">{title}</h2>
       {children}
     </div>
   );

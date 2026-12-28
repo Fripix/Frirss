@@ -11067,6 +11067,42 @@ téléphone et trois au-delà ; avant, des codes (« FR », « UK », « ZH »).
 réparti entre Lecture, Clavier et Compte ; un nom de section inconnu ouvre
 Lecture.
 
+**« Chercher un réglage »** (1.12.1, `SettingsSearch.tsx`, `settingsIndex.ts`) :
+un champ en haut de la navigation, sur ordinateur comme sur téléphone, collé en
+haut quand la liste défile. Dès la première lettre, les résultats prennent la
+place de la liste des sections, qui revient telle quelle une fois le champ
+vidé. Chaque résultat porte son libellé et son chemin (« Apparence › Tailles ›
+Lecture »). La recherche ignore accents et majuscules
+(`normalizeForSearch`), prend les mots dans n'importe quel ordre, et fouille
+les libellés, les aides, les choix proposés et quelques **mots courants par
+langue** (`preferences.search.words.*` : « police », « sombre », « mdp »…). Le
+libellé passe avant les mots courants, puis les aides ; un nom de section seul
+ne sort pas toute la section, mais précise (« lecture titre »).
+- **Touches** : celles de la palette ⌘K. ↑ ↓ choisissent, Entrée ouvre, Échap
+  efface la recherche (une seconde fois, il ferme le panneau). Le focus reste
+  dans le champ (`role="combobox"`, `aria-activedescendant`), le nombre de
+  résultats ou « Aucun réglage trouvé » est annoncé. 16 px et 44 px au doigt :
+  iOS ne zoome pas.
+- **Choisir un résultat** ouvre la section, amène la ligne sous le bandeau de sa
+  sous-partie, met le focus sur sa commande et **teinte la ligne** quatre
+  secondes, ou jusqu'au premier défilement (`data-pref-pointed`, la teinte d'une
+  sous-partie choisie dans la navigation, sans animation). Sur téléphone, un
+  champ de texte ne prend pas le focus : le clavier s'ouvrirait par-dessus. Une
+  page qui attend le serveur (Administration, IA) se complète après coup : on y
+  retourne pendant cinq secondes, sauf au premier geste.
+- **Ce qu'un compte ne voit pas n'est pas proposé** : administration, IA
+  éteinte, « Mes clés » non permises, mot de passe d'un compte SSO, liaison SSO
+  sans SSO (demandé au serveur à la première recherche seulement). Un réglage
+  caché par un autre (largeur de la colonne, thème clair, champs du SSO) mène à
+  celui dont il dépend (`near`), sinon à sa sous-partie.
+- **La liste ne peut pas dériver en silence** : un réglage y est désigné par la
+  clé de son libellé, et retrouvé dans la page par ce même texte.
+  `settingsIndex.test.tsx` rend les dix sections, tout allumé, et échoue si un
+  titre, un libellé, un interrupteur, un choix, un curseur, une liste ou un
+  champ n'est pas dans l'index, ou si un réglage de l'index ne se trouve pas.
+  Un réglage ajouté se déclare donc dans `SETTINGS`. Interactions :
+  `SettingsSearch.test.tsx`.
+
 **Échap ferme le panneau même quand le focus est retombé sur la page**
 (1.8.0) : la touche est écoutée sur le panneau (`onKeyDown`) ET sur le
 document, mais là seulement quand `document.activeElement` est `<body>`. Un

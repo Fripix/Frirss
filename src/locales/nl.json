@@ -720,6 +720,31 @@
         "focus": "Focusmodus (alleen artikel)",
         "fontSize": "Tekstgrootte (A− / A+)"
       }
+    },
+    "search": {
+      "label": "Instelling zoeken",
+      "results": "Gevonden instellingen",
+      "empty": "Geen instelling gevonden",
+      "clear": "Zoekopdracht wissen",
+      "count_one": "{{count}} instelling",
+      "count_other": "{{count}} instellingen",
+      "words": {
+        "theme": "donker, licht, nacht, zwart, modus",
+        "font": "lettertype, tekst, letters, grootte, zoom",
+        "language": "taal, Nederlands, Engels, vertaling",
+        "password": "beveiliging, inloggen, aanmelden",
+        "offline": "vliegtuig, zonder netwerk, downloaden",
+        "images": "foto’s, opslag, ruimte, cache",
+        "shortcuts": "toetsen, toetsenbord, sneltoetsen",
+        "server": "FreshRSS, adres, URL, inloggegevens, vernieuwen",
+        "order": "sorteren, sortering, volgorde, datum",
+        "toolbar": "knoppen, verbergen, tonen, pictogrammen",
+        "backup": "kopie, exporteren, importeren, reservekopie",
+        "users": "accounts, leden, personen",
+        "ai": "kunstmatige intelligentie, samenvatten, vertalen, ChatGPT, Claude, Mistral",
+        "counts": "tellers, aantallen, ongelezen",
+        "reset": "standaard, herstellen, terugzetten"
+      }
     }
   },
   "login": {

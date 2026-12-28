@@ -720,6 +720,31 @@
         "focus": "Mode Focus (article seul)",
         "fontSize": "Taille du texte (A− / A+)"
       }
+    },
+    "search": {
+      "label": "Chercher un réglage",
+      "results": "Réglages trouvés",
+      "empty": "Aucun réglage trouvé",
+      "clear": "Effacer la recherche",
+      "count_one": "{{count}} réglage",
+      "count_other": "{{count}} réglages",
+      "words": {
+        "theme": "sombre, clair, nuit, noir, apparence",
+        "font": "police, caractères, texte, taille, zoom",
+        "language": "traduction, français, anglais",
+        "password": "mdp, sécurité, connexion",
+        "offline": "avion, sans réseau, sans connexion, télécharger",
+        "images": "photos, stockage, espace, cache",
+        "shortcuts": "touches, clavier, raccourcis",
+        "server": "FreshRSS, adresse, URL, identifiants, actualiser",
+        "order": "trier, tri, classer, date",
+        "toolbar": "boutons, masquer, afficher, icônes",
+        "backup": "copie, exporter, importer, sauvegarder",
+        "users": "comptes, membres, personnes",
+        "ai": "intelligence artificielle, résumer, traduire, ChatGPT, Claude, Mistral",
+        "counts": "compteurs, chiffres, nombre, non lus, badges",
+        "reset": "par défaut, remettre à zéro, restaurer, annuler"
+      }
     }
   },
   "login": {

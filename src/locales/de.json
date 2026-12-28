@@ -720,6 +720,31 @@
         "focus": "Fokusmodus (nur Artikel)",
         "fontSize": "Textgröße (A− / A+)"
       }
+    },
+    "search": {
+      "label": "Einstellung suchen",
+      "results": "Gefundene Einstellungen",
+      "empty": "Keine Einstellung gefunden",
+      "clear": "Suche löschen",
+      "count_one": "{{count}} Einstellung",
+      "count_other": "{{count}} Einstellungen",
+      "words": {
+        "theme": "dunkel, hell, Nacht, schwarz, Dunkelmodus",
+        "font": "Schrift, Text, Buchstaben, Größe, Zoom",
+        "language": "Sprache, Deutsch, Englisch, Übersetzung",
+        "password": "Kennwort, Sicherheit, Anmeldung",
+        "offline": "Flugzeug, ohne Netz, herunterladen",
+        "images": "Fotos, Speicher, Platz, Cache",
+        "shortcuts": "Tasten, Tastatur, Tastenkürzel",
+        "server": "FreshRSS, Adresse, URL, Zugangsdaten, aktualisieren",
+        "order": "sortieren, Sortierung, Reihenfolge, Datum",
+        "toolbar": "Schaltflächen, ausblenden, einblenden, Symbole",
+        "backup": "Kopie, exportieren, importieren, sichern",
+        "users": "Konten, Mitglieder, Personen",
+        "ai": "künstliche Intelligenz, zusammenfassen, übersetzen, ChatGPT, Claude, Mistral",
+        "counts": "Zähler, Zahlen, ungelesen, Anzahl",
+        "reset": "Standard, zurücksetzen, wiederherstellen"
+      }
     }
   },
   "login": {

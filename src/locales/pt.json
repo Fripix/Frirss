@@ -720,6 +720,31 @@
         "focus": "Modo Foco (só o artigo)",
         "fontSize": "Tamanho do texto (A− / A+)"
       }
+    },
+    "search": {
+      "label": "Procurar uma definição",
+      "results": "Definições encontradas",
+      "empty": "Nenhuma definição encontrada",
+      "clear": "Limpar a pesquisa",
+      "count_one": "{{count}} definição",
+      "count_other": "{{count}} definições",
+      "words": {
+        "theme": "escuro, claro, noite, preto, modo",
+        "font": "tipo de letra, texto, tamanho, zoom",
+        "language": "idioma, português, inglês, tradução",
+        "password": "palavra-passe, segurança, sessão",
+        "offline": "avião, sem ligação, sem rede, transferir",
+        "images": "fotos, armazenamento, espaço, cache",
+        "shortcuts": "teclas, teclado, atalhos",
+        "server": "FreshRSS, endereço, URL, credenciais, atualizar",
+        "order": "ordenar, ordem, data",
+        "toolbar": "botões, ocultar, mostrar, ícones",
+        "backup": "cópia, exportar, importar, guardar",
+        "users": "contas, membros, pessoas",
+        "ai": "inteligência artificial, resumir, traduzir, ChatGPT, Claude, Mistral",
+        "counts": "contadores, números, não lidos",
+        "reset": "predefinição, repor, restaurar"
+      }
     }
   },
   "login": {

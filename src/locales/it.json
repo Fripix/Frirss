@@ -720,6 +720,31 @@
         "focus": "Modalità Focus (solo articolo)",
         "fontSize": "Dimensione del testo (A− / A+)"
       }
+    },
+    "search": {
+      "label": "Cerca un’impostazione",
+      "results": "Impostazioni trovate",
+      "empty": "Nessuna impostazione trovata",
+      "clear": "Cancella la ricerca",
+      "count_one": "{{count}} impostazione",
+      "count_other": "{{count}} impostazioni",
+      "words": {
+        "theme": "scuro, chiaro, notte, nero, modalità",
+        "font": "carattere, font, testo, dimensione, zoom",
+        "language": "italiano, inglese, traduzione",
+        "password": "sicurezza, accesso, credenziali",
+        "offline": "aereo, senza rete, scaricare",
+        "images": "foto, spazio, archiviazione, cache",
+        "shortcuts": "tasti, tastiera, scorciatoie",
+        "server": "FreshRSS, indirizzo, URL, credenziali, aggiornare",
+        "order": "ordinare, ordine, data",
+        "toolbar": "pulsanti, nascondere, mostrare, icone",
+        "backup": "copia, esportare, importare, salvare",
+        "users": "account, membri, persone",
+        "ai": "intelligenza artificiale, riassumere, tradurre, ChatGPT, Claude, Mistral",
+        "counts": "contatori, numeri, non letti",
+        "reset": "predefinito, ripristinare, reimpostare"
+      }
     }
   },
   "login": {

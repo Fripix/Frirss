@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const bp = vi.hoisted(() => {
+  if (typeof window !== 'undefined' && !window.matchMedia) {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (q: string) => ({ matches: false, media: q, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }),
+    });
+  }
+  return { value: 'desktop' as 'desktop' | 'mobile' };
+});
+vi.mock('../../hooks/useBreakpoint', () => ({ useBreakpoint: () => bp.value }));
+const admin = vi.hoisted(() => ({ answer: null as null | ((v: unknown) => void) }));
+vi.mock('../../api/backend', async (original) => {
+  const real = await original<Record<string, unknown>>();
+  const never = Object.fromEntries(Object.entries(real).map(([k, v]) => [k, typeof v === 'function' ? vi.fn(() => new Promise(() => {})) : v]));
+  return {
+    ...never,
+    getOidcConfig: vi.fn(async () => ({ enabled: false })),
+    getAdminUsers: vi.fn(async () => []),
+    getAdminSettings: vi.fn(() => new Promise((r) => { admin.answer = r; })),
+  };
+});
+
+import i18n from '../../i18n';
+import { getOidcConfig } from '../../api/backend';
+import { useAuthStore } from '../../stores/authStore';
+import { useThemeStore } from '../../stores/themeStore';
+import { useUiStore } from '../../stores/uiStore';
+import Preferences from './Preferences';
+
+const field = () => screen.getByRole('combobox', { name: 'Chercher un réglage' }) as HTMLInputElement;
+const type = (value: string) => fireEvent.change(field(), { target: { value } });
+const press = (key: string) => fireEvent.keyDown(field(), { key });
+const options = () => Array.from(document.querySelectorAll<HTMLElement>('.prefs-find__item'));
+const selected = () => options().find((o) => o.getAttribute('aria-selected') === 'true');
+const sectionButton = () => document.querySelector<HTMLElement>('[data-section="reading"]')!;
+const pointed = () => Array.from(document.querySelectorAll('[data-pref-pointed]'));
+const status = () => document.querySelector('[role="search"] [role="status"]')!.textContent;
+
+beforeAll(async () => { await i18n.changeLanguage('fr'); });
+beforeEach(() => {
+  bp.value = 'desktop';
+  localStorage.clear();
+  vi.mocked(getOidcConfig).mockClear();
+  useThemeStore.setState({ preferencesTab: null, preferencesOpen: true });
+  useUiStore.setState({ prefsNavAutoCollapse: false });
+  useAuthStore.setState({ backendUser: { id: 2, username: 'alice', role: 'user', auth_provider: 'local' } as never, backendToken: 'tok' });
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('Chercher un réglage', () => {
+  it('au repos, la liste des sections ne change pas et rien n’est demandé au serveur', () => {
+    render(<Preferences />);
+    expect(options()).toEqual([]);
+    expect(status()).toBe('');
+    expect(sectionButton().closest('ul')!.hidden).toBe(false);
+    expect(getOidcConfig).not.toHaveBeenCalled();
+  });
+
+  it('en tapant, les résultats prennent la place des sections, annoncés et avec leur chemin', () => {
+    render(<Preferences />);
+    type('sombre');
+    expect(sectionButton().closest('ul')!.hidden).toBe(true);
+    expect(options()[0].textContent).toBe('Thème sombreApparence › Thème');
+    expect(status()).toBe(`${options().length} réglages`);
+    expect(field().getAttribute('aria-activedescendant')).toBe(options()[0].id);
+    expect(document.getElementById(field().getAttribute('aria-controls')!)?.getAttribute('role')).toBe('listbox');
+    type('zzzz');
+    expect(status()).toBe('Aucun réglage trouvé');
+    expect(field().getAttribute('aria-expanded')).toBe('false');
+    expect(field().getAttribute('aria-activedescendant')).toBeNull();
+  });
+
+  it('↑ ↓ sans sortir de la liste, et retour en haut à chaque frappe', () => {
+    render(<Preferences />);
+    type('police');
+    press('ArrowUp');
+    expect(selected()).toBe(options()[0]);
+    press('ArrowDown');
+    expect(selected()).toBe(options()[1]);
+    for (let i = 0; i < 40; i++) press('ArrowDown');
+    expect(selected()).toBe(options().at(-1));
+    type('polic');
+    expect(selected()).toBe(options()[0]);
+  });
+
+  it('Entrée ouvre la section, met le focus sur la commande et teinte sa ligne un moment', () => {
+    vi.useFakeTimers();
+    render(<Preferences />);
+    type('replier les autres');
+    press('Enter');
+    expect(field().value).toBe('');
+    expect(sectionButton().closest('ul')!.hidden).toBe(false);
+    expect(document.querySelector('[data-section="layout"]')!.getAttribute('aria-current')).toBe('page');
+    expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Replier les autres sections' }));
+    expect(pointed()).toHaveLength(1);
+    expect(pointed()[0].contains(document.activeElement)).toBe(true);
+    // Une seule ligne à la fois.
+    type('marquer lu au défilement');
+    press('Enter');
+    expect(pointed().map((r) => r.textContent)).toEqual([expect.stringContaining('Marquer lu au défilement')]);
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(pointed()).toEqual([]);
+  });
+
+  it('un réglage de la section déjà ouverte y va aussi, au clic', () => {
+    render(<Preferences />);
+    type('ordre des articles');
+    fireEvent.click(options()[0]);
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Récents d’abord' }));
+  });
+
+  it('une sous-partie mène à son titre, une section au sien', () => {
+    render(<Preferences />);
+    type('instapaper');
+    fireEvent.click(options().find((o) => o.textContent === 'InstapaperCompte')!);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Instapaper' }));
+    type('étiquettes');
+    fireEvent.click(options().find((o) => o.textContent === 'Étiquettes')!);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Étiquettes' }));
+    expect(pointed()).toEqual([]);
+  });
+
+  it('Échap efface d’abord, puis ferme le panneau', () => {
+    render(<Preferences />);
+    type('sombre');
+    press('Escape');
+    expect(field().value).toBe('');
+    expect(useThemeStore.getState().preferencesOpen).toBe(true);
+    press('Escape');
+    expect(useThemeStore.getState().preferencesOpen).toBe(false);
+  });
+
+  it('Entrée et Échap laissent finir une saisie chinoise', () => {
+    render(<Preferences />);
+    type('sombre');
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+    expect(field().value).toBe('sombre');
+  });
+
+  it('« Effacer la recherche » rend le focus au champ', () => {
+    render(<Preferences />);
+    type('sombre');
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }));
+    expect(field().value).toBe('');
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('ce que le compte ne voit pas n’est pas proposé', () => {
+    render(<Preferences />);
+    for (const word of ['inscriptions', 'fournisseurs', 'sauvegarde de l', 'connexion par']) {
+      type(word);
+      expect(options().filter((o) => /Administration|^IA|› IA|Connexion par/.test(o.textContent ?? '')), word).toEqual([]);
+    }
+  });
+
+  it('téléphone : la page s’ouvre au réglage, « Retour » retrouve la liste ; pas de clavier ouvert d’office', () => {
+    bp.value = 'mobile';
+    render(<Preferences />);
+    type('mot de passe actuel');
+    press('Enter');
+    expect(document.querySelector<HTMLElement>('.prefs-nav')!.hidden).toBe(true);
+    expect(pointed()).toHaveLength(1);
+    expect(document.activeElement).toBe(pointed()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(document.querySelector<HTMLElement>('.prefs-nav')!.hidden).toBe(false);
+    expect(document.querySelector('[data-section="account"]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(pointed()).toEqual([]);
+  });
+
+  describe('une page qui attend le serveur', () => {
+    const open = async () => {
+      useAuthStore.setState({ backendUser: { id: 1, username: 'root', role: 'admin', auth_provider: 'local' } as never });
+      render(<Preferences />);
+      type('inscriptions');
+      press('Enter');
+      await waitFor(() => expect(admin.answer).toBeTruthy());
+    };
+    const answer = async () => {
+      await act(async () => { admin.answer!({ registrationEnabled: true }); });
+      // La page se complète, puis la recherche y revient à l'image suivante.
+      await screen.findByRole('heading', { name: 'Inscriptions' });
+      await act(async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+    };
+
+    it('y mène une fois remplie', async () => {
+      await open();
+      await answer();
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Inscriptions' }));
+    });
+
+    it('sauf si on a fait autre chose entre-temps', async () => {
+      await open();
+      const elsewhere = sectionButton();
+      fireEvent.pointerDown(elsewhere);
+      elsewhere.focus();
+      await answer();
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
+});

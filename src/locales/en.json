@@ -720,6 +720,31 @@
         "focus": "Focus mode (article only)",
         "fontSize": "Text size (A− / A+)"
       }
+    },
+    "search": {
+      "label": "Find a setting",
+      "results": "Settings found",
+      "empty": "No setting found",
+      "clear": "Clear search",
+      "count_one": "{{count}} setting",
+      "count_other": "{{count}} settings",
+      "words": {
+        "theme": "dark, light, night, black, appearance",
+        "font": "font, text, letters, size, zoom",
+        "language": "translation, English, locale",
+        "password": "security, login, sign in",
+        "offline": "plane, no network, download",
+        "images": "photos, pictures, storage, space, cache",
+        "shortcuts": "keys, keyboard, shortcuts, hotkeys",
+        "server": "FreshRSS, address, URL, credentials, refresh",
+        "order": "sort, sorting, arrange, date",
+        "toolbar": "buttons, hide, show, icons, toolbar",
+        "backup": "copy, export, import, save",
+        "users": "accounts, members, people",
+        "ai": "artificial intelligence, summary, translate, ChatGPT, Claude, Mistral",
+        "counts": "counters, numbers, unread, badges",
+        "reset": "default, restore, revert, undo"
+      }
     }
   },
   "login": {
