@@ -479,3 +479,115 @@ describe('écriture en attente dans la série : contexte revu avant de partir (R
     expect(seen, 'elle part au retour du serveur 1').toEqual(['tout lu@1', 'lu rejoué@1']);
   });
 });
+
+/*
+ * Serveur changé (ou session fermée) pendant un marquage de plage : ses lignes
+ * restaient « en vol » dans le registre des écritures locales. Au retour, elles
+ * s'affichaient lues, donc absentes de Non lus, et refaire le geste les sautait.
+ */
+describe('plage quittée en route : au retour, la liste dit ce que le serveur a gardé', () => {
+  const many = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, i) => item(from - i));
+  type Loaded = Awaited<ReturnType<typeof load>>;
+  const leave = {
+    serveur: async () => {
+      const { useAuthStore } = await import('./authStore');
+      useAuthStore.setState({ activeServerId: '2', serverUrl: 'https://b.example' } as never);
+      return () => useAuthStore.setState({ activeServerId: '1', serverUrl: 'https://a.example' } as never);
+    },
+    session: async () => {
+      const { useAuthStore } = await import('./authStore');
+      useAuthStore.setState({ backendToken: '', backendUser: null, activeServerId: null, isAuthenticated: false } as never);
+      return () => useAuthStore.setState({ backendToken: 'jwt2', backendUser: { id: 7 }, activeServerId: '1', isAuthenticated: true } as never);
+    },
+  };
+  /** La liste relue après le retour : les numéros des lignes non lues. */
+  const unreadBack = async ({ api, useFeedStore }: Loaded, items: ReturnType<typeof item>[]) => {
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items, continuation: null } as never);
+    await useFeedStore.getState().loadArticles();
+    await settled();
+    return useFeedStore.getState().articles.filter((a) => !a.read).map((a) => Number(a.title.slice(1)));
+  };
+  const read = (i: ReturnType<typeof item>) => ({ ...i, categories: ['user/-/state/com.google/read'] as never[] });
+
+  for (const how of ['serveur', 'session'] as const) {
+    it(`${how} : « en dessous » en route, réponse perdue`, async () => {
+      const w = await load();
+      vi.mocked(w.api.getStreamContents).mockResolvedValue({ items: many(4, 1), continuation: null } as never);
+      await w.useFeedStore.getState().loadArticles();
+      let fail!: (e: Error) => void;
+      vi.mocked(w.api.markAllAsRead).mockReturnValueOnce(new Promise<never>((_, rej) => { fail = rej; }));
+      const p = w.useFeedStore.getState().markReadRelative(w.useFeedStore.getState().articles[0], 'below');
+      const back = await leave[how]();
+      fail(new Error('Network Error'));
+      await p;
+      back();
+      expect(await unreadBack(w, many(4, 1))).toEqual([4, 3, 2, 1]);
+      // Refait, le geste reprend toutes les lignes.
+      await w.useFeedStore.getState().markReadRelative(w.useFeedStore.getState().articles[0], 'below');
+      expect(w.useFeedStore.getState().articles.map((a) => a.read)).toEqual([false, true, true, true]);
+    });
+
+    it(`${how} : « en dessous » qui attendait une écriture, jamais parti`, async () => {
+      const w = await load();
+      const slow = deferred();
+      vi.mocked(w.api.markAsRead).mockImplementationOnce(() => slow.promise);
+      const [two] = w.useFeedStore.getState().articles;
+      void w.useFeedStore.getState().toggleRead(two);
+      const p = w.useFeedStore.getState().markReadRelative(two, 'below');
+      const back = await leave[how]();
+      slow.resolve();
+      await p; await settled();
+      expect(w.api.markAllAsRead).not.toHaveBeenCalled();
+      back();
+      expect(await unreadBack(w, [read(item(2)), item(1)])).toEqual([1]);
+    });
+
+    it(`${how} : « au-dessus », premier lot reçu, second jamais parti`, async () => {
+      const w = await load();
+      vi.mocked(w.api.getStreamContents).mockResolvedValue({ items: many(151, 1), continuation: null } as never);
+      await w.useFeedStore.getState().loadArticles();
+      vi.mocked(w.api.itemIdsNewerThanEntry).mockResolvedValue(Array.from({ length: 150 }, (_, i) => String(151 - i)));
+      const slow = deferred();
+      vi.mocked(w.api.markAsRead).mockImplementationOnce(() => slow.promise);
+      const p = w.useFeedStore.getState().markReadRelative(w.useFeedStore.getState().articles[150], 'above');
+      await settled();
+      const back = await leave[how]();
+      slow.resolve();
+      await p;
+      expect(w.api.markAsRead).toHaveBeenCalledTimes(1);
+      back();
+      const left = await unreadBack(w, [...many(151, 52).map(read), ...many(51, 1)]);
+      expect(left).toEqual(many(51, 1).map((i) => Number(i.title.slice(1))));
+    });
+
+    it(`${how} : marquage reçu pendant l’absence, la relecture au retour a le dernier mot`, async () => {
+      const w = await load();
+      const slow = deferred();
+      vi.mocked(w.api.markAllAsRead).mockImplementationOnce(() => slow.promise as never);
+      const p = w.useFeedStore.getState().markReadRelative(w.useFeedStore.getState().articles[0], 'below');
+      const back = await leave[how]();
+      slow.resolve();
+      await p;
+      back();
+      expect(await unreadBack(w, [item(2), read(item(1))])).toEqual([2]);
+      expect(await unreadBack(w, [item(2), item(1)])).toEqual([2, 1]); // rendu non lu sur un autre appareil
+    });
+  }
+
+  it('l’article de même numéro du serveur suivant garde son propre geste en vol', async () => {
+    const w = await load();
+    const slow = deferred();
+    vi.mocked(w.api.markAllAsRead).mockImplementationOnce(() => slow.promise as never);
+    const range = w.useFeedStore.getState().markReadRelative(w.useFeedStore.getState().articles[0], 'below');
+    await leave.serveur();
+    expect(await unreadBack(w, [item(2), item(1)])).toEqual([2, 1]);
+    const mine = deferred();
+    vi.mocked(w.api.markAsRead).mockImplementationOnce(() => mine.promise);
+    const g = w.useFeedStore.getState().toggleRead(w.useFeedStore.getState().articles[1]);
+    slow.resolve();
+    await range;
+    expect(await unreadBack(w, [item(2), item(1)])).toEqual([2]); // toujours en vol : l'écran garde le geste
+    mine.resolve();
+    await g;
+  });
+});

@@ -2551,6 +2551,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       valeur reste celle du dernier geste.
     - **Un rollback** (`localWrites.rollback`, avec la portée du geste) termine
       le vol : sa valeur est la dernière, pour les seules réponses déjà parties.
+      Un marquage de plage quitté en route (serveur changé, session fermée)
+      règle aussi ses lignes (`settleMarks`, 1.12.1) : restées en vol, elles
+      s'affichaient lues au retour, non lues chez FreshRSS, et refaire le geste
+      les sautait.
     - **Une ligne sortie de la vue n'y revient pas** (✓ sous Non lus, retrait
       d'« À lire plus tard ») ; celle qui y est encore y reste, comme l'article
       ouvert sous Non lus.

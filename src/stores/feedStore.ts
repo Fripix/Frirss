@@ -3873,6 +3873,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // `syncCounts`.
     const serveurDemande = String(useAuthStore.getState().activeServerId ?? '');
     const sessionDemandee = !!useAuthStore.getState().backendToken;
+    const scope = offlineScope();
     const memeContexte = () => {
       const auth = useAuthStore.getState();
       return String(auth.activeServerId ?? '') === serveurDemande && !(sessionDemandee && !auth.backendToken);
@@ -3956,6 +3957,15 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // I5 (revue finale) : seuls les identifiants qui n'ont PAS été confirmés
       // par le serveur reviennent — les lots déjà acceptés restent lus.
       const confirmed = new Set<string>();
+      // Le registre des écritures locales ne garde aucune de ces lignes en vol,
+      // même quand le serveur ou la session a changé en route : au retour, elles
+      // restaient lues à l'écran, non lues chez FreshRSS.
+      const settleMarks = () => {
+        for (const id of touchedIds) {
+          if (confirmed.has(versEspaceCommun(id))) localWrites.touch(scope, id, 'read');
+          else localWrites.rollback(scope, id, 'read', false);
+        }
+      };
       const rollbackUnconfirmed = () => {
         const unconfirmed = new Set([...touchedIds].filter((id) => !confirmed.has(versEspaceCommun(id))));
         // ⚠️ Pas de sortie anticipée sur `unconfirmed` : le patch d'ALLER du
@@ -3966,10 +3976,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // réseau — ressortirait des articles lus que FreshRSS a en non-lus.
         // La garde de vue (I1, ci-dessus), elle, ne s'applique qu'aux LIGNES :
         // l'écran n'appartient plus à cette action si la vue a changé.
-        for (const id of unconfirmed) localWrites.rollback(offlineScope(), id, 'read', false);
-        for (const id of touchedIds) {
-          if (!unconfirmed.has(id)) localWrites.touch(offlineScope(), id, 'read');
-        }
+        settleMarks();
         if (unconfirmed.size && viewIdentity(get()) === vueALancement) {
           set((s) => ({
             articles: s.articles.map((a) => (unconfirmed.has(a.id) && a.read ? { ...a, read: false } : a)),
@@ -4026,7 +4033,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             // une suite, tout ce qui est arrivé avant le plus ancien chargé —
             // une borne, comme ci-dessous. Les retenus ne sont pas des lignes :
             // le serveur suffit, ils seront relus à jour en sortant de la réserve.
-            if (!(await parLots(publiee.ids))) return;
+            if (!(await parLots(publiee.ids))) return settleMarks();
             if (publiee.ts !== null) {
               const borne = publiee.ts;
               const parti = await boundInOrder(offlineScope(), async () => {
@@ -4034,7 +4041,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
                 await markAllAsRead(streamId, borne);
                 return true;
               });
-              if (!parti) return;
+              if (!parti) return settleMarks();
             }
             touchedIds.forEach((id) => confirmed.add(versEspaceCommun(id)));
           } else if (direction === 'below') {
@@ -4047,11 +4054,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
               await markAllAsRead(streamId, ts as string);
               return true;
             });
-            if (!parti) return;
+            if (!parti) return settleMarks();
             touchedIds.forEach((id) => confirmed.add(versEspaceCommun(id)));
           } else {
             const ids = await itemIdsNewerThanEntry(streamId, article.id);
-            if (!(await parLots(ids))) return;
+            if (!(await parLots(ids))) return settleMarks();
           }
         } finally {
           readWritesInFlight--;
@@ -4060,7 +4067,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         }
         // Le vol est terminé : comme `settleAction` pour une ligne seule, une
         // lecture partie pendant lui a pu passer au serveur avant les lots.
-        for (const id of touchedIds) localWrites.touch(offlineScope(), id, 'read');
+        for (const id of touchedIds) localWrites.touch(scope, id, 'read');
         if (memeContexte() && touchedIds.size) {
           reportRangeRead(offlineScope(), touchedSources, touche);
           persistCurrentView(get);
@@ -4073,7 +4080,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       } catch (err) {
         // Un échec qui arrive après un changement de serveur ou de session ne
         // concerne plus l'écran ni le corpus : ni retour en arrière, ni message.
-        if (!memeContexte()) return;
+        if (!memeContexte()) return settleMarks();
         rollbackUnconfirmed();
         // Un lot accepté par le serveur avant l'échec d'un lot suivant reste lu
         // côté serveur : seul un relevé fait foi, quoi qu'il soit arrivé aux
