@@ -15,3 +15,58 @@ la release publiée.
 > Pour la 1.4.12, le menu du clic droit passé aux icônes et groupes, et le
 > correctif de la feuille du bas sur iOS, manquaient tous deux au journal : ni
 > l'un ni l'autre n'avait touché `en.json`. Relire aussi `git log`.
+
+## Sécurité
+
+- **Mot de passe changé, ancienne connexion refusée** : une connexion lancée
+  avec l'ancien mot de passe juste avant son changement ne reste plus ouverte.
+  Un administrateur écarté ne peut plus finir une restauration en suspens.
+- **Dernier administrateur protégé** : son compte ne peut plus être rétrogradé,
+  désactivé ou supprimé par une adresse d'API écrite autrement.
+- **Réponses démesurées** : une réponse sans fin d'un fournisseur d'IA, du SSO
+  ou d'Instapaper ne remplit plus la mémoire du serveur.
+
+## Corrigé
+
+### Lecture
+- **Les formules mathématiques s'affichent** dans les articles (Hugging Face,
+  blogs de science). Elles disparaissaient et laissaient un trou dans la phrase.
+- Les articles du blog de GitHub gardent leur dernière phrase.
+- Blog de Docker : toucher le texte n'ouvre plus un autre article, et le début
+  n'est plus coupé.
+- Des vidéos qui manquaient dans certains articles (OpenAI) sont affichées.
+- Plus de grand carré vide au milieu de certains articles.
+
+### Liste, flux et compteurs
+- Si la première ouverture échoue, les flux reviennent d'eux-mêmes dès que le
+  réseau est là.
+- Changer de serveur pendant « Tout lu au-dessus / en dessous » ne cache plus
+  d'articles non lus, et une annulation interrompue ne s'annonce plus réussie.
+- Un article remis en non lu juste après « Tout lu » le reste.
+- Les titres de date restent justes la semaine du changement d'heure.
+- Le nom « À lire plus tard » est refusé pour une catégorie.
+- Hors connexion, les listes de plus de 30 jours ne sont plus effacées.
+- Une horloge d'appareil en avance ne bloque plus la préparation hors ligne.
+
+### Préférences et connexion
+- **Couleurs d'un thème** : enregistrées sous le nom d'un thème livré, elles
+  disparaissaient. FriRSS les garde maintenant sous un nom à part et le dit.
+  Remplacer un autre thème demande confirmation.
+- « Suivre le thème du système » : charger un thème à la main en fait le thème
+  du mode en cours (clair ou sombre), au lieu d'être annulé au retour.
+- Annuler « Ajouter un serveur » pendant la connexion ne le crée plus.
+- Si la liste des serveurs ne peut pas être lue à la connexion, FriRSS le dit
+  et propose de réessayer.
+- Administration : un réglage refusé le dit, vider un e-mail ou un nom
+  fonctionne, une saisie en cours n'est plus perdue.
+- IA : « clé refusée » disparaît quand une nouvelle clé est enregistrée.
+- Hors ligne : la taille des images se tape normalement, entre ses bornes.
+- Catégories : un nom abandonné ne revient plus, « Nouvelle catégorie » a son
+  bouton Annuler.
+- Logo : un fichier que le navigateur ne sait pas lire est signalé.
+- Petits écrans et texte agrandi : noms de couleurs, choix et en-tête restent
+  lisibles.
+
+### Accessibilité
+- Contraste élevé de Windows : interrupteurs, choix et article ouvert se voient.
+- Administration : les boutons des comptes ont chacun leur nom.
