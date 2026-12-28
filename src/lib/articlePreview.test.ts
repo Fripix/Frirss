@@ -52,6 +52,8 @@ describe('previewText', () => {
     ['légendes jamais fermées', (n: number) => '<figcaption>a'.repeat(n / 13)],
     ['légendes vides', (n: number) => '<figcaption></figcaption>'.repeat(n / 25)],
     ['balise au nom sans fin', (n: number) => `<figcaption><${'a'.repeat(n)}`],
+    ['légende et liens « Lire la suite »', (n: number) => `<figcaption>a</figcaption>${'<p>Lire la suite</p>'.repeat(n / 20)}`],
+    ['légende et pied jamais fini', (n: number) => `<figcaption>a</figcaption><p>${'The post a '.repeat(n / 11)}`],
     ['classe jamais fermée', (n: number) => `<p ${'class="'.repeat(n / 7)}><i class="photo-caption">`],
   ])('un résumé piégé se lit en temps linéaire : %s', (_name, make) => {
     expectLinearCpu(previewText, make, 400_000);
@@ -100,13 +102,31 @@ describe('previewText — légendes des photos', () => {
     expect(previewText('<figure><img><figcaption>Le chat a encore gagné.</figcaption></figure><p>&nbsp;</p>')).toContain('Le chat a encore gagné.');
   });
 
-  it('un pied de page plus court que la légende ne prend pas sa place', () => {
-    const photo = '<figure><img><figcaption>Coucher de soleil sur le lac, vu du ponton nord un soir de décembre.</figcaption></figure>';
-    expect(previewText(`${photo}<p>Lire la suite</p>`)).toBe('Coucher de soleil sur le lac, vu du ponton nord un soir de décembre. Lire la suite');
+  const LONG = 'Une longue légende qui dit tout de la photo : le lac gelé, un soir de décembre, vu du ponton nord.';
+  const photo = (caption: string) => `<figure><img src="a.jpg"><figcaption>${caption}</figcaption></figure>`;
+
+  // Le pied automatique de WordPress, souvent plus long que 80 caractères,
+  // prenait la place de la seule phrase utile.
+  it.each([
+    ['anglais', 'The post <a href="/a">Sunset over the lake in winter, a series</a> appeared first on <a href="/">Paysages et Territoires</a>.'],
+    ['français', 'L&#8217;article <a href="/a">Coucher de soleil sur le lac, une série</a> est apparu en premier sur <a href="/">Paysages</a>.'],
+    ['allemand', 'Der Beitrag <a href="/a">Sonnenuntergang</a> erschien zuerst auf <a href="/">Seen</a>.'],
+    ['lire la suite', 'Lire la suite'],
+    ['rien de visible', '&nbsp;</p><p>&nbsp;'.repeat(16)],
+  ])('photo à longue légende et pied automatique : la légende reste (%s)', (_name, footer) => {
+    expect(previewText(`${photo(LONG)}<p>${footer}</p>`).startsWith(LONG)).toBe(true);
   });
 
-  it('un chapeau court passe devant un crédit plus court que lui', () => {
-    expect(previewText('<figure><img><figcaption>Photo : AFP</figcaption></figure><p>Le lac déborde encore.</p>')).toBe('Le lac déborde encore.');
+  it('plusieurs photos et un pied automatique : les légendes restent', () => {
+    const footer = '<p>The post <a href="/a">Winter</a> appeared first on <a href="/">Lakes</a>.</p>';
+    expect(previewText(`${photo('Le ponton nord.')}${photo('Le port gelé.')}${footer}`)).toBe('Le ponton nord. Le port gelé. The post Winter appeared first on Lakes.');
+  });
+
+  it('une seule phrase, même courte, est l’article : elle passe devant la légende', () => {
+    expect(previewText(`${photo('Photo : AFP')}<p>Le lac déborde encore.</p>`)).toBe('Le lac déborde encore.');
+    expect(previewText(`${photo(LONG)}<p>Le lac déborde encore.</p>`)).toBe('Le lac déborde encore.');
+    expect(previewText(`${photo(LONG)}<p>Le lac déborde.</p><p>The post Lac appeared first on Lakes.</p>`)).toBe('Le lac déborde. The post Lac appeared first on Lakes.');
+    expect(previewText(`${photo(LONG)}<p>Le <a href="/l">lac</a> déborde.</p>`)).toBe('Le lac déborde.');
   });
 
   it('dans le doute, le texte reste : légende jamais fermée, classe voisine, titre de tableau', () => {

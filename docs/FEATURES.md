@@ -2067,11 +2067,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   **La légende d'une photo n'y est pas** (1.12.1) : l'aperçu commençait par
   « Photo : Marie Dupont Il est un peu… ». Partent `<figcaption>` et les
   légendes d'anciens gabarits, reconnues à leur classe exacte (WordPress,
-  Blogger, Wikipédia, SPIP). Une légende jamais fermée reste. Quand le texte
-  restant fait moins de 80 caractères et moins que les légendes (dessin, photo
-  seule, « Lire la suite »), l'aperçu garde tout. Un crédit écrit dans un simple
-  paragraphe n'est pas reconnaissable et reste. La recherche lit toujours les
-  légendes : elles sont dans le corps, et l'extrait du résultat les montre.
+  Blogger, Wikipédia, SPIP). Une légende jamais fermée reste. Quand il ne
+  reste aucune phrase de l'article (dessin, photo seule), l'aperçu garde tout :
+  une phrase, même courte, suffit à écarter la légende, mais pas un bloc vide,
+  un lien « Lire la suite » ni la signature automatique de WordPress (« The
+  post… appeared first on… », en neuf langues ; `src/lib/feedTrailer.ts`).
+  Un crédit écrit dans un simple paragraphe n'est pas reconnaissable et reste.
+  La recherche lit toujours les légendes : elles sont dans le corps, et
+  l'extrait du résultat les montre.
 - **L'article ouvert garde son titre foncé** (1.12.1) : ouvrir un article le
   marque lu, et son titre passait au gris des articles lus, sur le fond de la
   ligne choisie. Il reste à la couleur « non lu » tant qu'il est ouvert, dans

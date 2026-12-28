@@ -1,3 +1,4 @@
+import { isFeedTrailer } from './feedTrailer';
 import { mathAsPlain } from './mathText';
 import { decodeEntities } from './searchMatch';
 
@@ -74,8 +75,16 @@ function withoutCaptions(html: string): string {
 const bareText = (html: string): string =>
   html.replace(TAG, (_tag, block) => (block ? ' ' : '')).replace(/[ \t\r\n\f]+/g, ' ').trim();
 
-/** En deçà, un texte plus court que les légendes n'est pas l'article : « Lire la suite », « Paru d'abord sur… ». */
-const SHORT_BODY = 80;
+/**
+ * Reste-t-il une phrase de l'article ? Un bloc suffit, même court. Ne comptent
+ * pas : un bloc sans lettre ni chiffre (`&nbsp;`, « * * * »), et ce que le flux
+ * ajoute de lui-même (« The post… appeared first on… », « Lire la suite »).
+ */
+const hasArticleText = (html: string): boolean =>
+  html.replace(/\s+/g, ' ').replace(TAG, (_tag, block) => (block ? '\n' : '')).split('\n').some((block) => {
+    const text = decodeEntities(block.slice(0, DECODE_WINDOW)).replace(/^[^\p{L}\p{N}]+/u, '');
+    return text !== '' && !isFeedTrailer(text);
+  });
 
 /**
  * L'aperçu d'une carte, en texte : les balises retirées, puis les entités
@@ -87,16 +96,13 @@ const SHORT_BODY = 80;
  * suite » s'affichait « abonnez-vous.La suite ». Les blancs sont réduits.
  *
  * La légende d'une photo n'est pas l'article (« Photo : Marie Dupont Il est un
- * peu… ») : elle part, sauf si l'entrée n'a guère qu'elle à dire (dessin, photo).
+ * peu… ») : elle part, sauf si l'entrée n'a rien d'autre à dire (dessin, photo ;
+ * {@link hasArticleText}).
  */
 export function previewText(html: string | undefined): string {
   if (!html) return '';
   const source = mathAsPlain(html);
   const body = withoutCaptions(source);
-  let text = bareText(body);
-  if (body !== source && text.length < SHORT_BODY) {
-    const whole = bareText(source);
-    if (whole.length - text.length > text.length) text = whole;
-  }
+  const text = bareText(body === source || hasArticleText(body) ? body : source);
   return decodeEntities(text.slice(0, DECODE_WINDOW)).slice(0, PREVIEW_LENGTH);
 }

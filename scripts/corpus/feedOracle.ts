@@ -10,6 +10,7 @@
  * contenu du flux, `compare.mts` mesure les extraits contre lui.
  */
 import { parseHTML } from 'linkedom';
+import { isFeedTrailer } from '../../src/lib/feedTrailer.ts';
 import {
   decodeEntities,
   isFragment,
@@ -207,23 +208,6 @@ export function takeFlag(argv: string[], name: string): { argv: string[]; presen
 }
 
 // ── Oracle ─────────────────────────────────────────────────────────────
-
-const POSTED_FIRST =
-  /^(?:the post|l[’']\s?article|cet article|der beitrag|el artículo|la entrada|l[’']articolo)\s.+?\s(?:appeared first on|first appeared on|est apparu en premier sur|est paru en premier sur|erschien zuerst auf|apareció primero en|è apparso per la prima volta su)\s.+/i;
-const READ_MORE =
-  /^(?:(?:next|previous) (?:article|post)\s*:|(?:read more|continue reading|keep reading|read the (?:full|rest of the|whole) (?:article|story|post)|read full (?:article|story)|lire la suite|lire l[’']article|la suite|weiterlesen|leer más|seguir leyendo|continua a leggere|leia mais)\b)/i;
-
-/**
- * Ce qu'un flux ajoute à l'article et que la page n'a pas à reprendre : la
- * signature WordPress « The post X appeared first on Y », les liens « Read
- * more », « Continue reading », « Lire la suite », et la navigation « Next
- * article: … » / « Previous article: … » (go.dev).
- */
-export function isFeedTrailer(text: string): boolean {
-  const t = text.trim();
-  if (POSTED_FIRST.test(t)) return true;
-  return READ_MORE.test(t) && t.length <= 200;
-}
 
 /** Une phrase coupée par le flux (« … », « […] ») se compare comme un début. */
 function isTruncated(sentence: string): boolean {
