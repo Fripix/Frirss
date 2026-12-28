@@ -139,4 +139,18 @@ describe('ActionBtn — état d’une bascule', () => {
     const c = render(<ActionBtn icon={null} label="Marquer non lu" activeColor="x" active onClick={() => {}} />);
     expect(c.getByRole('button').hasAttribute('aria-pressed')).toBe(false);
   });
+
+  // Un contour jaune et un contour violet permanents faisaient passer Favori et
+  // Plus tard pour allumés.
+  it('éteint, un favori a l’aspect des autres boutons ; allumé, sa couleur et un contour', () => {
+    const look = (props: { highlight?: boolean; active?: boolean }) => {
+      const c = render(<ActionBtn icon={null} label="Favori" activeColor="var(--star-color)" onClick={() => {}} {...props} />);
+      const css = c.getByRole('button').getAttribute('style');
+      c.unmount();
+      return css;
+    };
+    expect(look({ highlight: true })).toBe(look({}));
+    expect(look({ highlight: true })).not.toContain('--star-color');
+    expect(look({ highlight: true, active: true })).toContain('--star-color');
+  });
 });

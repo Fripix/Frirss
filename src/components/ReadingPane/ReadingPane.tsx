@@ -61,6 +61,7 @@ import TranslateMenu from './TranslateMenu';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useBackLayer } from '../../hooks/useAndroidBack';
 import { useToolbarFold } from '../../hooks/useToolbarFold';
+import ReadLaterIcon from '../ReadLaterIcon';
 import { useToolbarShown } from '../../hooks/useToolbarShown';
 import { separatorsBefore } from '../../lib/toolbarItems';
 import { useToolbarCommands, type ToolbarOffer } from '../../lib/toolbarCommands';
@@ -1969,9 +1970,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         {/* Read Later */}
         {showReadLaterBtn && <ActionBtn
           icon={
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <ReadLaterIcon filled={article.labels?.includes(READ_LATER_LABEL)} className="w-4 h-4" strokeWidth={1.5} />
           }
           label={t('readingPane.readLater')}
           active={article.labels?.includes(READ_LATER_LABEL)}
@@ -2624,9 +2623,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
 
           <BarBtn toggle active={article.labels?.includes(READ_LATER_LABEL)} activeColor="var(--readlater-color)" label={t('readingPane.readLater')}
             onClick={() => toggleReadLater(article)}>
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <ReadLaterIcon filled={article.labels?.includes(READ_LATER_LABEL)} className="w-5 h-5" strokeWidth={1.6} />
           </BarBtn>
 
           {article.url && (
@@ -2931,30 +2928,26 @@ export function ActionBtn({ icon, label, active, activeColor, highlight, onClick
         },
       }
     : {};
-  // `highlight` buttons (favourite / read-later) carry their identity color:
-  //  - inactive → outline pill (colored text + thin colored border) = "off"
-  //  - active   → SOLID filled pill with dark text = unmistakably "on"
-  // Regular buttons keep a subtle tint when active.
+  // Éteint, un bouton est gris et sans contour, Favori et Plus tard compris :
+  // leur contour coloré les faisait passer pour allumés. Allumés (`highlight`),
+  // ils prennent leur couleur, un contour franc et une icône pleine ; les
+  // autres, une teinte légère.
   let style: CSSProperties;
-  if (highlight) {
-    style = active
-      ? {
-          color: activeColor,
-          background: `color-mix(in srgb, ${activeColor} 18%, transparent)`,
-          border: `1.5px solid color-mix(in srgb, ${activeColor} 70%, transparent)`,
-          fontWeight: 700,
-          boxShadow: `0 0 0 3px color-mix(in srgb, ${activeColor} 14%, transparent)`,
-        }
-      : {
-          color: activeColor,
-          background: 'transparent',
-          border: `1.5px solid color-mix(in srgb, ${activeColor} 32%, transparent)`,
-        };
+  if (!active) {
+    style = { color: 'var(--reading-meta)', background: 'transparent', border: '1.5px solid transparent' };
+  } else if (highlight) {
+    style = {
+      color: activeColor,
+      background: `color-mix(in srgb, ${activeColor} 18%, transparent)`,
+      border: `1.5px solid color-mix(in srgb, ${activeColor} 70%, transparent)`,
+      fontWeight: 700,
+      boxShadow: `0 0 0 3px color-mix(in srgb, ${activeColor} 14%, transparent)`,
+    };
   } else {
     style = {
-      color: active ? activeColor : 'var(--reading-meta)',
-      background: active ? `color-mix(in srgb, ${activeColor} 12%, transparent)` : 'transparent',
-      border: active ? `1.5px solid color-mix(in srgb, ${activeColor} 30%, transparent)` : '1.5px solid transparent',
+      color: activeColor,
+      background: `color-mix(in srgb, ${activeColor} 12%, transparent)`,
+      border: `1.5px solid color-mix(in srgb, ${activeColor} 30%, transparent)`,
     };
   }
   return (

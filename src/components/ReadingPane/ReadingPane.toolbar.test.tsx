@@ -40,7 +40,7 @@ let breakpoint: 'desktop' | 'tablet' | 'mobile' = 'desktop';
 vi.mock('../../hooks/useBreakpoint', () => ({ useBreakpoint: () => breakpoint, useRawBreakpoint: () => breakpoint }));
 
 import ReadingPane from './ReadingPane';
-import { useFeedStore } from '../../stores/feedStore';
+import { useFeedStore, READ_LATER_LABEL } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { DEFAULT_TOOLBAR_VISIBILITY, TOOLBAR_ITEMS, type ToolbarVisibility } from '../../lib/toolbarItems';
 import { probeToolbarCommands, runToolbarCommand } from '../../lib/toolbarCommands';
@@ -98,6 +98,23 @@ describe('barre du volet — séparateurs', () => {
     const c = await show({ hidden: ['fontSize'] });
     expect(btn(c, 'sidebar.reduceText (14px)')).toBeUndefined();
     expect(toolbar()!.querySelector('.font-size-value')).toBeNull();
+  });
+});
+
+// L'étoile se remplissait, l'horloge non : « Plus tard » allumé ne se voyait
+// qu'à la couleur, surtout quand la barre n'a plus que ses icônes.
+describe('barre du volet — l’icône pleine dit l’état', () => {
+  it.each(['desktop', 'tablet', 'mobile'] as const)('%s : étoile et horloge vides éteintes, pleines allumées', async (format) => {
+    breakpoint = format;
+    const icon = (c: ReturnType<typeof render>, name: string) => btn(c, name).querySelector('svg')!;
+    const off = await show();
+    expect(icon(off, 'readingPane.star').getAttribute('fill')).toBe('none');
+    expect(icon(off, 'readingPane.readLater').getAttribute('fill')).toBe('none');
+    off.unmount();
+    const on = await show({ art: article({ starred: true, labels: [READ_LATER_LABEL] }) });
+    expect(icon(on, 'readingPane.star').getAttribute('fill')).toBe('currentColor');
+    expect(icon(on, 'readingPane.readLater').getAttribute('fill')).toBe('currentColor');
+    expect(btn(on, 'readingPane.readLater').getAttribute('aria-pressed')).toBe('true');
   });
 });
 

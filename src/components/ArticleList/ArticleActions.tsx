@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import SavedCategoryPicker from './SavedCategoryPicker';
+import ReadLaterIcon from '../ReadLaterIcon';
 import { READ_LATER_PREFIX, STARRED_PREFIX } from '../../lib/savedCategories';
 import type { Article } from '../../types';
 import { rowActionSlots, type RowActionSettings } from '../../lib/rowActions';
@@ -131,15 +132,7 @@ function ReadLaterButton({ active, onClick, article }: ReadLaterButtonProps) {
         + (article ? ` — ${t('saved.holdHint')}` : '')
       }
     >
-      <svg
-        className="w-3.5 h-3.5"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={active ? 2.5 : 2}
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
+      <ReadLaterIcon filled={active} className="w-3.5 h-3.5" strokeWidth={2} />
     </button>
     {picking && article && (
       <SavedCategoryPicker prefix={READ_LATER_PREFIX} article={article} anchor={anchor} onClose={() => setPicking(false)} />

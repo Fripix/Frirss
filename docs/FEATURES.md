@@ -4857,6 +4857,13 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   boutons se masque depuis Préférences → Mise en page ; sans aucun bouton,
   la barre disparaît et la progression passe en liseré en haut. Voir
   « Barres personnalisables sur desktop ».
+- **Un bouton éteint est gris, un bouton allumé se voit sans sa couleur**
+  (1.12.1) : Favori et Plus tard étaient jaune et violet, contour compris, même
+  éteints, et passaient pour allumés. Éteints, ils ont l'aspect de leurs voisins
+  (`ActionBtn`) ; allumés, leur couleur, un contour et une icône **pleine**.
+  L'horloge pleine (`src/components/ReadLaterIcon.tsx`) sert aussi à la barre du
+  bas (téléphone, tablette), aux lignes et aux cartes de la liste : seule
+  l'étoile s'y remplissait.
 - **Barre d'action (desktop) — libellés insécables, repli en icônes mesuré**
   : les libellés des boutons (Non lu, Favori, Plus tard, Étiquettes, Article
   complet, Original, Partager, Résumer, Traduire) ne se coupent jamais
