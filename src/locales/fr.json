@@ -651,7 +651,8 @@
       "limitHint": "Centre l’article dans une colonne plus étroite ; ses images et ses vidéos rétrécissent avec elle. Sans effet quand le volet de lecture est déjà plus étroit que la colonne. Propre à cet appareil."
     },
     "resetTheme": "Réinitialiser",
-    "resetThemeTooltip": "Annuler les modifications de couleurs et de tailles faites depuis le dernier enregistrement du thème",
+    "resetThemeHeading": "Réinitialiser le thème",
+    "resetThemeTooltip": "Annuler les modifications de couleurs et de tailles faites depuis le dernier enregistrement du thème.",
     "resetThemeTitle": "Réinitialiser le thème ?",
     "resetThemeMessage": "Les couleurs et les tailles reviennent à celles du thème « {{name}} » tel qu’il a été enregistré. Le reste de vos préférences ne change pas.",
     "resetThemeConfirm": "Réinitialiser",

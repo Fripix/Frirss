@@ -11212,7 +11212,8 @@ article, aléatoire), **Apparence** (identité, thème, couleurs, tailles),
 icônes d'action), **Clavier** (raccourcis, touches et gestes fixes), **Flux**
 (serveurs FreshRSS, catégories), **Étiquettes**, **Hors ligne** (préparer,
 images), **IA** (montrée quand l'IA est activée ou pour un administrateur),
-**Compte** (langue, mot de passe, liaison SSO), puis **Administration** pour les
+**Compte** (langue, mot de passe, liaison SSO, Instapaper, réinitialiser le
+thème), puis **Administration** pour les
 administrateurs. La langue se choisit par son **nom dans sa propre langue**
 (« Français », « Українська », « 简体中文 ») depuis 1.11.2, sur deux colonnes au
 téléphone et trois au-delà ; avant, des codes (« FR », « UK », « ZH »). Dans
@@ -11231,21 +11232,27 @@ une boîte qui a le focus garde la main sur sa touche
 
 ⚠️ **L'en-tête doit garder sa croix de fermeture atteignable.** Le sélecteur de
 thème n'avait aucune contrainte de largeur : sur un écran étroit il poussait
-« Tout réinitialiser » (aujourd'hui « Réinitialiser ») à la ligne, puis la
-croix **hors du panneau** — plus
+un bouton « Tout réinitialiser » (parti depuis, voir ci-dessous) à la ligne, puis
+la croix **hors du panneau** — plus
 aucun moyen de sortir des préférences. Reproduit à 320 px de large (un iPhone
 avec le zoom d'affichage) : la croix tombait à 376 px. Le titre est
 `flex-shrink-0`, le sélecteur cède avant lui sans descendre sous 76 px, et le
 groupe de droite est `flex-shrink-0` pour ne jamais être poussé dehors.
 
-⚠️ **Et ce minimum de 76 px ne suffisait pas.** À 320 px, l'en-tête a 280 px
-utiles : 141 pour « Tout réinitialiser » et la croix (mesures prises avec
-l'ancien libellé, plus long ; « Réinitialiser » n'a fait que gagner de la place), 116 pour le titre et
-l'espacement. Le sélecteur, même réduit, **chevauchait** le bouton — 54 px en
-français, 76 en allemand, mesuré avec `getBoundingClientRect()` sur le vrai
-balisage. Sur téléphone (`useBreakpoint() === 'mobile'`), le raccourci de thème
-n'est donc plus rendu : les thèmes restent tous dans la section Apparence.
-Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
+**Sur téléphone, l'en-tête ne porte que le titre et la croix** : le raccourci de
+thème, même réduit à 76 px, chevauchait le bouton voisin à 320 px. Il n'est plus
+rendu (`useBreakpoint() === 'mobile'`) : les thèmes sont tous dans la section
+Apparence. Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
+
+**« Réinitialiser le thème » est en bas de Compte** (1.12.1,
+`ResetThemeSection`). Il était dans l'en-tête, en rouge à côté de la croix : le
+premier texte qu'on voyait à chaque ouverture, et un voisin risqué au doigt. Son
+titre dit ce qu'il remet à zéro, sa phrase aussi (`resetThemeTooltip`, son
+ancienne infobulle) : les couleurs et les tailles du thème en cours, telles
+qu'il a été enregistré, rien d'autre. Même boîte de confirmation. À ne pas
+confondre avec les trois autres, qui restent où ils sont : « Réinitialiser les
+couleurs » et « Réinitialiser les tailles » (Apparence), et celui des couleurs
+d'étiquettes (Étiquettes). Test : `ResetThemeSection.test.tsx`.
 
 
 - **Où** : `src/components/Preferences/`

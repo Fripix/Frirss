@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
-import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
+import { render, cleanup, screen } from '@testing-library/react';
 
 const bp = vi.hoisted(() => {
   if (typeof window !== 'undefined' && !window.matchMedia) {
@@ -54,37 +53,29 @@ describe('Préférences — en-tête', () => {
     }
   });
 
-  it('drops the theme shortcut on a phone, where it covered « Tout réinitialiser » at 320 px', () => {
-    // Mesuré à 320 px : le sélecteur (137→213) chevauchait le bouton (159→252).
+  it('drops the theme shortcut on a phone: the title and the close button keep the row', () => {
     // Les thèmes restent tous accessibles dans la section Apparence.
     renderAt('mobile');
     expect(themeShortcut()).toBeNull();
-    expect(screen.getByText('preferences.resetTheme')).toBeTruthy();
     expect(screen.getByLabelText('app.close')).toBeTruthy();
   });
 
-  // « Tout réinitialiser » devenait « Confirmer ? » pendant 3 s à la même
-  // place : un double-clic validait. Et il promettait de tout remettre à zéro
-  // (« couleurs, tailles, raccourcis… ») alors qu'il ne rétablit que le thème.
-  it('réinitialiser le thème passe par une confirmation, qu’un double-clic ne valide pas', async () => {
-    renderAt('desktop');
-    const resetToDefault = vi.fn();
-    useThemeStore.setState({ resetToDefault });
-    const button = screen.getByText('preferences.resetTheme');
-    fireEvent.click(button);
-    fireEvent.click(screen.getByRole('button', { name: 'preferences.resetThemeConfirm' }));
-    expect(resetToDefault).not.toHaveBeenCalled();
-    expect(screen.getByText('preferences.resetThemeTitle')).toBeTruthy();
-    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-    fireEvent.click(screen.getByRole('button', { name: 'preferences.resetThemeConfirm' }));
-    expect(resetToDefault).toHaveBeenCalledTimes(1);
+  // En rouge à côté de la croix, « Réinitialiser » attirait l'œil à chaque
+  // ouverture et se touchait en voulant fermer : il est en bas de « Compte ».
+  it('ne porte plus « Réinitialiser », dans aucun format', () => {
+    for (const breakpoint of ['mobile', 'tablet', 'desktop'] as const) {
+      renderAt(breakpoint);
+      const head = document.querySelector('.prefs-panel-head')!;
+      expect([...head.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['app.close']);
+      cleanup();
+    }
   });
 });
 
-// Texte du navigateur à 200 %, téléphone de 390 px : « Réinitialiser » s'écrivait
-// sur « Préférences » (49 px de recouvrement en français, 94 en ukrainien).
+// Texte du navigateur à 200 %, téléphone de 390 px : ce qui suit le titre
+// s'écrivait dessus (49 px de recouvrement en français, 94 en ukrainien).
 describe('Préférences — en-tête, texte agrandi', () => {
-  it('phone: the buttons may go under the title ; elsewhere the theme select shrinks instead', () => {
+  it('phone: the close button may go under the title ; elsewhere the theme select shrinks instead', () => {
     renderAt('mobile');
     expect(document.querySelector('.prefs-panel-head')!.classList.contains('flex-wrap')).toBe(true);
     cleanup();

@@ -681,7 +681,8 @@
       "limitHint": "Wyśrodkowuje artykuł w węższej kolumnie; obrazy i filmy zmniejszają się wraz z nią. Bez efektu, gdy panel czytania jest już węższy niż kolumna. Tylko na tym urządzeniu."
     },
     "resetTheme": "Resetuj",
-    "resetThemeTooltip": "Cofnij zmiany kolorów i rozmiarów od ostatniego zapisania motywu",
+    "resetThemeHeading": "Zresetuj motyw",
+    "resetThemeTooltip": "Cofnij zmiany kolorów i rozmiarów od ostatniego zapisania motywu.",
     "resetThemeTitle": "Zresetować motyw?",
     "resetThemeMessage": "Kolory i rozmiary wracają do motywu „{{name}}” w zapisanej postaci. Pozostałe preferencje się nie zmieniają.",
     "resetThemeConfirm": "Resetuj",

@@ -651,7 +651,8 @@
       "limitHint": "将文章居中显示在更窄的栏中；图片和视频会随栏宽缩小。阅读窗格本身已比栏窄时不起作用。仅限此设备。"
     },
     "resetTheme": "重置",
-    "resetThemeTooltip": "撤销自上次保存主题以来对颜色和尺寸的更改",
+    "resetThemeHeading": "重置主题",
+    "resetThemeTooltip": "撤销自上次保存主题以来对颜色和尺寸的更改。",
     "resetThemeTitle": "重置主题？",
     "resetThemeMessage": "颜色和尺寸将恢复为已保存的“{{name}}”主题。其他偏好设置不变。",
     "resetThemeConfirm": "重置",

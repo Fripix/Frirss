@@ -2,13 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { loadLanguage } from '../../i18n';
 import AccountSection from './AccountSection';
 import InstapaperSection from './InstapaperSection';
+import ResetThemeSection from './ResetThemeSection';
 import { PrefHeading } from './prefsUi';
 import { writeLocal } from '../../lib/localStore';
 
 /**
  * Préférences → Compte : la langue de l'interface, puis le mot de passe et le
  * rattachement au SSO (comptes locaux seulement, voir `AccountSection`), et le
- * jeton Instapaper (tous les comptes, voir `InstapaperSection`).
+ * jeton Instapaper (tous les comptes, voir `InstapaperSection`). Tout en bas,
+ * la remise à zéro du thème (`ResetThemeSection`), loin des gestes courants.
  */
 export default function AccountTab() {
   const { t, i18n } = useTranslation();
@@ -58,6 +60,7 @@ export default function AccountTab() {
       </div>
       <AccountSection />
       <InstapaperSection />
+      <ResetThemeSection />
     </div>
   );
 }

@@ -651,7 +651,8 @@
       "limitHint": "Centra l’articolo in una colonna più stretta; immagini e video si riducono di conseguenza. Nessun effetto se il pannello di lettura è già più stretto della colonna. Solo su questo dispositivo."
     },
     "resetTheme": "Reimposta",
-    "resetThemeTooltip": "Annulla le modifiche a colori e dimensioni fatte dall’ultimo salvataggio del tema",
+    "resetThemeHeading": "Reimposta il tema",
+    "resetThemeTooltip": "Annulla le modifiche a colori e dimensioni fatte dall’ultimo salvataggio del tema.",
     "resetThemeTitle": "Reimpostare il tema?",
     "resetThemeMessage": "Colori e dimensioni tornano a quelli del tema «{{name}}» come è stato salvato. Le altre preferenze non cambiano.",
     "resetThemeConfirm": "Reimposta",

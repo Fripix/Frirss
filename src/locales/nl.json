@@ -651,7 +651,8 @@
       "limitHint": "Centreert het artikel in een smallere kolom; afbeeldingen en video’s krimpen mee. Geen effect als het leesvenster al smaller is dan de kolom. Alleen op dit apparaat."
     },
     "resetTheme": "Opnieuw instellen",
-    "resetThemeTooltip": "Wijzigingen aan kleuren en groottes sinds het laatste opslaan van het thema ongedaan maken",
+    "resetThemeHeading": "Thema opnieuw instellen",
+    "resetThemeTooltip": "Wijzigingen aan kleuren en groottes sinds het laatste opslaan van het thema ongedaan maken.",
     "resetThemeTitle": "Thema opnieuw instellen?",
     "resetThemeMessage": "Kleuren en groottes keren terug naar het thema ‘{{name}}’ zoals het is opgeslagen. Uw overige voorkeuren blijven ongewijzigd.",
     "resetThemeConfirm": "Opnieuw instellen",

@@ -651,7 +651,8 @@
       "limitHint": "Zentriert den Artikel in einer schmaleren Spalte; Bilder und Videos schrumpfen mit. Ohne Wirkung, wenn die Leseansicht schon schmaler als die Spalte ist. Nur für dieses Gerät."
     },
     "resetTheme": "Zurücksetzen",
-    "resetThemeTooltip": "Farb- und Größenänderungen seit dem letzten Speichern des Themes verwerfen",
+    "resetThemeHeading": "Theme zurücksetzen",
+    "resetThemeTooltip": "Farb- und Größenänderungen seit dem letzten Speichern des Themes verwerfen.",
     "resetThemeTitle": "Theme zurücksetzen?",
     "resetThemeMessage": "Farben und Größen kehren zum Theme „{{name}}“ zurück, wie es gespeichert wurde. Ihre übrigen Einstellungen bleiben unverändert.",
     "resetThemeConfirm": "Zurücksetzen",

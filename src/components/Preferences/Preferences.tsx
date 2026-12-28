@@ -16,7 +16,6 @@ import LayoutTab from './LayoutTab';
 import AiTab from './AiTab';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { COLOR_HIGHLIGHT_MAP } from './colorHighlight';
-import ConfirmDialog from '../ConfirmDialog';
 import { useModeThemeNotice } from './useModeThemeNotice';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -114,7 +113,6 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     savedThemes,
     closePreferences,
     loadSavedTheme,
-    resetToDefault,
     resetLabelColors,
     preferencesTab,
   } = useThemeStore();
@@ -159,7 +157,6 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   useEffect(() => {
     modalRef.current?.focus();
   }, [preferencesOpenId]);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   // Compute highlight overlay rects when highlightKey changes
   // Limits to MAX_HIGHLIGHTS visible elements to avoid visual clutter
@@ -181,15 +178,6 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   }, [highlightKey]);
 
   const { t } = useTranslation();
-
-  // Par la boîte de confirmation : le bouton devenait « Confirmer ? » à la
-  // même place pendant 3 s, et un double-clic validait (le piège de l'issue
-  // #17). `resetToDefault` ne rétablit que le thème en cours — couleurs et
-  // tailles — tel qu'il a été chargé ou enregistré : rien d'autre.
-  function confirmResetTheme() {
-    resetToDefault();
-    setConfirmReset(false);
-  }
 
   const isAdmin = useAuthStore((s) => s.backendUser?.role === 'admin');
   const aiOn = useAiStore(aiEnabled);
@@ -270,7 +258,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
         ?? list?.querySelector<HTMLElement>('[aria-current="page"]');
       here?.scrollIntoView?.({ block: 'center' });
       // Après « Retour », le focus revient sur la ligne quittée : il tombait
-      // sur la page, et le Tab suivant repartait de « Réinitialiser ».
+      // sur la page, et le Tab suivant repartait de l'en-tête.
       if (backPressed.current) here?.focus({ preventScroll: true });
       backPressed.current = false;
       return;
@@ -588,24 +576,22 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
       >
         {/* Header */}
         <div
-          // Téléphone, texte du navigateur agrandi (200 %) : les boutons passent
-          // sous le titre au lieu de s'écrire dessus. Ailleurs, le sélecteur se réduit.
+          // Téléphone, texte du navigateur agrandi (200 %) : la croix passe sous
+          // le titre au lieu de s'écrire dessus. Ailleurs, le sélecteur se réduit.
           className={`prefs-panel-head edge-px-5 py-3 flex items-center justify-between flex-shrink-0${isMobile ? ' flex-wrap' : ''}`}
           style={{ borderBottom: '1px solid var(--panel-border)' }}
         >
           {/* ⚠️ `min-w-0` et la troncature ne sont pas cosmétiques : sans eux, le
-              sélecteur de thème pousse « Tout réinitialiser » puis la croix de
-              fermeture HORS du panneau sur un téléphone. Vu sur iPhone : plus
+              sélecteur de thème pousse la croix de fermeture HORS du panneau
+              sur un petit écran. Vu sur iPhone : plus
               aucun moyen de sortir des préférences. */}
           <div className="flex items-center gap-3 min-w-0">
             <h2 className="text-lg font-bold flex-shrink-0" style={{ color: 'var(--list-title)' }}>
               {t('preferences.title')}
             </h2>
-            {/* Raccourci de thème — pas sur téléphone. À 320 px il chevauchait
-                « Tout réinitialiser » dans toutes les langues : 280 px utiles,
-                141 pour le bouton et la croix, 116 pour le titre et l'espace,
-                et le sélecteur ne descend pas sous 76. Les thèmes restent tous
-                dans la section Apparence. */}
+            {/* Raccourci de thème — pas sur téléphone : l'en-tête d'un petit écran
+                garde le titre et la croix, à l'aise même à 320 px. Les thèmes
+                restent tous dans la section Apparence. */}
             {!isMobile && savedThemes.length > 1 && (
               <select
                 value={theme.name}
@@ -627,23 +613,6 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
             )}
           </div>
           <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
-            <button
-              onClick={() => setConfirmReset(true)}
-              className="text-[11px] px-2 py-1 rounded-md transition-colors prefs-tap-btn"
-              style={{ color: 'var(--danger)', background: 'transparent' }}
-              title={t('preferences.resetThemeTooltip')}
-            >
-              {t('preferences.resetTheme')}
-            </button>
-            <ConfirmDialog
-              open={confirmReset}
-              title={t('preferences.resetThemeTitle')}
-              message={t('preferences.resetThemeMessage', { name: theme.name })}
-              confirmLabel={t('preferences.resetThemeConfirm')}
-              danger
-              onConfirm={confirmResetTheme}
-              onCancel={() => setConfirmReset(false)}
-            />
             <button
               onClick={closePreferences}
               aria-label={t('app.close')}

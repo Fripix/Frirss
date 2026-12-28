@@ -651,7 +651,8 @@
       "limitHint": "Centers the article in a narrower column; its images and videos shrink with it. No effect when the reading pane is already narrower than the column. This device only."
     },
     "resetTheme": "Reset",
-    "resetThemeTooltip": "Undo the color and size changes made since the theme was last saved",
+    "resetThemeHeading": "Reset the theme",
+    "resetThemeTooltip": "Undo the color and size changes made since the theme was last saved.",
     "resetThemeTitle": "Reset the theme?",
     "resetThemeMessage": "Colors and sizes go back to the “{{name}}” theme as it was saved. The rest of your preferences doesn’t change.",
     "resetThemeConfirm": "Reset",
