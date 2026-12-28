@@ -114,7 +114,7 @@ export const SETTINGS: readonly Setting[] = [
   ...part('layout', { label: 'preferences.toolbars.listBar', also: ['preferences.search.words.toolbar'] }, ['preferences.toolbars.listBarWhole', ...zone('list')]),
   ...part('layout', { label: 'preferences.toolbars.readingBar', also: ['preferences.search.words.toolbar'] }, zone('reading')),
   ...part('layout', { label: 'preferences.toolbars.shortcutBar', also: ['preferences.search.words.toolbar'] }, ['preferences.toolbars.shortcutBarWhole']),
-  ...part('layout', { label: 'preferences.toolbars.serverBar', also: ['preferences.search.words.toolbar'] }),
+  ...part('layout', { label: 'preferences.toolbars.serverBar', also: ['preferences.search.words.toolbar'] }, ['articleList.showTopbar']),
   ...part('layout', 'preferences.readingColumn.title', [
     'preferences.readingColumn.limit',
     { label: 'preferences.readingColumn.width', near: 'preferences.readingColumn.limit' },
