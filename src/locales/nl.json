@@ -733,7 +733,8 @@
       "count_one": "{{count}} instelling",
       "count_other": "{{count}} instellingen",
       "words": {
-        "theme": "donker, licht, nacht, zwart, modus",
+        "theme": "donker, licht, nacht, zwart, modus, nachtmodus, donkere modus",
+        "accent": "accent, accentkleur",
         "font": "lettertype, tekst, letters, grootte, zoom",
         "language": "taal, Nederlands, Engels, vertaling",
         "password": "beveiliging, inloggen, aanmelden",
@@ -746,6 +747,7 @@
         "backup": "kopie, exporteren, importeren, reservekopie",
         "users": "accounts, leden, personen",
         "ai": "kunstmatige intelligentie, samenvatten, vertalen, ChatGPT, Claude, Mistral",
+        "apiKey": "API-sleutel, OpenAI",
         "counts": "tellers, aantallen, ongelezen",
         "reset": "standaard, herstellen, terugzetten"
       }

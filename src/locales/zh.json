@@ -733,7 +733,8 @@
       "count_one": "{{count}} 项设置",
       "count_other": "{{count}} 项设置",
       "words": {
-        "theme": "深色, 浅色, 夜间, 黑色, 模式",
+        "theme": "深色, 浅色, 夜间, 黑色, 模式, 夜间模式, 深色模式",
+        "accent": "强调色",
         "font": "字体, 文字, 字号, 大小, 缩放",
         "language": "中文, 英文, 翻译, 界面",
         "password": "密码, 安全, 登录",
@@ -746,6 +747,7 @@
         "backup": "备份, 导出, 导入, 保存",
         "users": "账户, 成员, 用户",
         "ai": "人工智能, 摘要, 翻译, ChatGPT, Claude, Mistral",
+        "apiKey": "API 密钥, API密钥, OpenAI",
         "counts": "计数, 数字, 未读",
         "reset": "默认, 重置, 恢复"
       }

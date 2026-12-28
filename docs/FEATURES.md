@@ -11144,7 +11144,8 @@ vidé. Chaque résultat porte son libellé et son chemin (« Apparence › Taill
 Lecture »). La recherche ignore accents et majuscules
 (`normalizeForSearch`), prend les mots dans n'importe quel ordre, et fouille
 les libellés, les aides, les choix proposés et quelques **mots courants par
-langue** (`preferences.search.words.*` : « police », « sombre », « mdp »…). Le
+langue** (`preferences.search.words.*` : « police », « mode nuit »,
+« mdp », « clé API »…). Le
 libellé passe avant les mots courants, puis les aides ; un nom de section seul
 ne sort pas toute la section, mais précise (« lecture titre »).
 - **Touches** : celles de la palette ⌘K. ↑ ↓ choisissent, Entrée ouvre, Échap

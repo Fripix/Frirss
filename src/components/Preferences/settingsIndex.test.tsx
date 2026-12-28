@@ -191,6 +191,22 @@ describe('recherche d’un réglage', () => {
     expect(labels('zzzz')).toEqual([]);
   });
 
+  it('« mode nuit », « clé API » et « accent » mènent au thème, aux clés d’IA et à la couleur, dans les dix langues', () => {
+    const typed: Record<string, [night: string, key: string, accent: string]> = {
+      fr: ['mode nuit', 'clé api', 'accent'], en: ['night mode', 'api key', 'accent'], de: ['Nachtmodus', 'API-Schlüssel', 'Akzentfarbe'],
+      es: ['modo nocturno', 'clave de api', 'acento'], it: ['modalità notturna', 'chiave api', 'accento'], nl: ['nachtmodus', 'API-sleutel', 'accentkleur'],
+      pl: ['tryb nocny', 'klucz api', 'akcent'], pt: ['modo noturno', 'chave de api', 'destaque'], uk: ['нічний режим', 'ключ api', 'акцент'], zh: ['夜间模式', 'API 密钥', '强调色'],
+    };
+    for (const [lang, [night, key, accent]] of Object.entries(typed)) {
+      i18n.addResourceBundle(lang, 'translation', JSON.parse(fs.readFileSync(path.join(process.cwd(), `src/locales/${lang}.json`), 'utf8')));
+      const t = i18n.getFixedT(lang);
+      const find = (word: string) => findSettings(indexSettings((k, o) => t(k, o), (k) => i18n.exists(k, { lng: lang }), FULL), word).map((r) => r.setting.label);
+      expect(find(night), `${lang} ${night}`).toContain('preferences.themes.followSystem');
+      expect(find(key), `${lang} ${key}`).toEqual(expect.arrayContaining(['ai.admin.title', 'ai.keys.title']));
+      expect(find(accent), `${lang} ${accent}`).toContain('preferences.colorKeys.accent');
+    }
+  });
+
   it('les mots courants sont écrits dans les dix langues', async () => {
     const quick: Record<string, string> = { en: 'font', de: 'Schrift', es: 'fuente', it: 'carattere', nl: 'lettertype', pl: 'czcionka', pt: 'tipo de letra', uk: 'шрифт', zh: '字体' };
     for (const [lang, word] of Object.entries(quick)) {

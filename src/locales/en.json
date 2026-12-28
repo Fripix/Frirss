@@ -733,7 +733,8 @@
       "count_one": "{{count}} setting",
       "count_other": "{{count}} settings",
       "words": {
-        "theme": "dark, light, night, black, appearance",
+        "theme": "dark, light, night, black, appearance, dark mode, night mode",
+        "accent": "accent, tint",
         "font": "font, text, letters, size, zoom",
         "language": "translation, English, locale",
         "password": "security, login, sign in",
@@ -746,6 +747,7 @@
         "backup": "copy, export, import, save",
         "users": "accounts, members, people",
         "ai": "artificial intelligence, summary, translate, ChatGPT, Claude, Mistral",
+        "apiKey": "API key, OpenAI",
         "counts": "counters, numbers, unread, badges",
         "reset": "default, restore, revert, undo"
       }

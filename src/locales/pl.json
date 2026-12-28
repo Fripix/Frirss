@@ -765,7 +765,8 @@
       "count_many": "{{count}} ustawień",
       "count_other": "{{count}} ustawienia",
       "words": {
-        "theme": "ciemny, jasny, noc, czarny, tryb",
+        "theme": "ciemny, jasny, noc, czarny, tryb, tryb nocny",
+        "accent": "akcent",
         "font": "czcionka, tekst, litery, rozmiar, zoom",
         "language": "polski, angielski, tłumaczenie",
         "password": "bezpieczeństwo, logowanie",
@@ -778,6 +779,7 @@
         "backup": "kopia, eksport, import, zapis",
         "users": "konta, członkowie, osoby",
         "ai": "sztuczna inteligencja, streszczenie, tłumaczenie, ChatGPT, Claude, Mistral",
+        "apiKey": "klucz API, OpenAI",
         "counts": "liczniki, liczby, nieprzeczytane",
         "reset": "domyślne, przywróć, resetuj"
       }

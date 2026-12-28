@@ -95,7 +95,9 @@ export const SETTINGS: readonly Setting[] = [
   ...part('appearance', 'preferences.appearance.colors'),
   ...COLOR_SECTIONS.flatMap(({ titleKey, keys }) => rows(
     { section: 'appearance', sub: 'preferences.appearance.colors', group: `preferences.colorSections.${titleKey}` },
-    keys.map((key) => `preferences.colorKeys.${key}`),
+    keys.map((key) => (key === 'accent'
+      ? { label: 'preferences.colorKeys.accent', also: ['preferences.search.words.accent'] }
+      : `preferences.colorKeys.${key}`)),
   )),
   ...rows({ section: 'appearance', sub: 'preferences.appearance.colors' }, [{ label: 'preferences.colors.resetColors', also: ['preferences.search.words.reset'] }]),
   ...part('appearance', { label: 'preferences.appearance.sizes', also: ['preferences.search.words.font'] }),
@@ -147,7 +149,7 @@ export const SETTINGS: readonly Setting[] = [
     { label: 'preferences.offline.imagesClear', also: ['preferences.search.words.images'] },
   ]),
 
-  ...part('ai', { label: 'ai.admin.title', when: isAdmin, also: ['preferences.search.words.ai'] }, [
+  ...part('ai', { label: 'ai.admin.title', when: isAdmin, also: ['preferences.search.words.ai', 'preferences.search.words.apiKey'] }, [
     { label: 'ai.admin.enable', also: ['preferences.search.words.ai'] }, 'ai.admin.userKeysAllowed', 'ai.admin.dailyCap',
   ]),
   ...part('ai', { label: 'ai.instructions.title', when: isAdmin, also: ['ai.instructions.intro'] }),
@@ -162,7 +164,7 @@ export const SETTINGS: readonly Setting[] = [
     label: 'ai.routing.title',
     also: ['ai.routing.hint', 'ai.routing.keySummary', 'ai.routing.keyTranslate', 'ai.routing.keySummaryTranslate', 'ai.routing.keyPanel', 'ai.routing.keyProvider'],
   }),
-  ...part('ai', { label: 'ai.keys.title', also: ['ai.keys.hint'], when: (c) => c.ownKeys }),
+  ...part('ai', { label: 'ai.keys.title', also: ['ai.keys.hint', 'preferences.search.words.apiKey'], when: (c) => c.ownKeys }),
 
   ...part('account', { label: 'preferences.branding.language', also: ['preferences.search.words.language'] }),
   ...part('account', { label: 'preferences.account.passwordTitle', also: ['preferences.account.hint', 'preferences.search.words.password'], when: isLocal }, [

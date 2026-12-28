@@ -733,7 +733,8 @@
       "count_one": "{{count}} Einstellung",
       "count_other": "{{count}} Einstellungen",
       "words": {
-        "theme": "dunkel, hell, Nacht, schwarz, Dunkelmodus",
+        "theme": "dunkel, hell, Nacht, schwarz, Dunkelmodus, Nachtmodus",
+        "accent": "Akzent, Akzentfarbe",
         "font": "Schrift, Text, Buchstaben, Größe, Zoom",
         "language": "Sprache, Deutsch, Englisch, Übersetzung",
         "password": "Kennwort, Sicherheit, Anmeldung",
@@ -746,6 +747,7 @@
         "backup": "Kopie, exportieren, importieren, sichern",
         "users": "Konten, Mitglieder, Personen",
         "ai": "künstliche Intelligenz, zusammenfassen, übersetzen, ChatGPT, Claude, Mistral",
+        "apiKey": "API-Schlüssel, API-Key, OpenAI",
         "counts": "Zähler, Zahlen, ungelesen, Anzahl",
         "reset": "Standard, zurücksetzen, wiederherstellen"
       }

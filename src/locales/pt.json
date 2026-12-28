@@ -733,7 +733,8 @@
       "count_one": "{{count}} definição",
       "count_other": "{{count}} definições",
       "words": {
-        "theme": "escuro, claro, noite, preto, modo",
+        "theme": "escuro, claro, noite, preto, modo, modo noturno",
+        "accent": "destaque, realce",
         "font": "tipo de letra, texto, tamanho, zoom",
         "language": "idioma, português, inglês, tradução",
         "password": "palavra-passe, segurança, sessão",
@@ -746,6 +747,7 @@
         "backup": "cópia, exportar, importar, guardar",
         "users": "contas, membros, pessoas",
         "ai": "inteligência artificial, resumir, traduzir, ChatGPT, Claude, Mistral",
+        "apiKey": "chave API, chave de API, OpenAI",
         "counts": "contadores, números, não lidos",
         "reset": "predefinição, repor, restaurar"
       }
