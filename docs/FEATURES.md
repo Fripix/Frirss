@@ -10895,7 +10895,9 @@ réglage clair/sombre du système.
       au serveur, et le rechargement perdait les couleurs.
     - **Supprimer une variante visée par « suivre le système »** ramène ce
       choix au thème livré dont elle vient, aussitôt. Il restait sur un nom
-      absent, et la bascule jour/nuit ne faisait plus rien.
+      absent, et la bascule jour/nuit ne faisait plus rien. Un thème à soi
+      ainsi visé rend le choix au thème livré du mode (Default le jour, Night la
+      nuit).
     - **Remplacer un autre thème** demande confirmation (`replacesAnother`) :
       le nom tapé, ou celui d'un import, est celui d'un thème enregistré qui
       n'est pas celui en cours. Un nom vide ne s'enregistre pas (bouton grisé).
@@ -10927,6 +10929,18 @@ réglage clair/sombre du système.
   tailles de police courantes** — une bascule au coucher du soleil qui
   remettrait aussi le corps de texte à sa valeur d'usine serait une mauvaise
   surprise. « Charger » à la main garde, lui, son remplacement complet.
+  **Charger un thème à la main en fait celui du mode en cours** (1.12.1,
+  `chooseForMode`) : le choix clair si l'appareil est en clair, le choix sombre
+  s'il est en sombre, même pour un thème clair chargé la nuit. L'option reste
+  allumée, l'autre choix ne bouge pas, et l'autre mode garde son thème sur les
+  autres appareils. Enregistrer sous un nouveau nom suit la même règle. Les deux
+  listes d'Apparence le montrent, et un message le dit (« FriRSS Paper » est
+  maintenant le thème clair, `useModeThemeNotice`), parce que le sélecteur de
+  l'en-tête des Préférences sert depuis toutes les sections. Avant, le thème
+  chargé disparaissait sans un mot au premier retour sur l'onglet. Un thème
+  importé n'est visé qu'une fois enregistré. Tests :
+  `themeStore.followLoad.test.ts`, `AppearanceTab.followSystem.test.tsx`,
+  `prefsSync.themeVariant.test.ts` (deux appareils).
   Deux déclencheurs : l'événement `change` de `matchMedia`, et le retour au
   premier plan (`visibilitychange`) — le système bascule souvent pendant que
   l'onglet est masqué, ce qui est le cas courant d'une PWA laissée ouverte.

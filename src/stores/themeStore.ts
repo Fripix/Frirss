@@ -532,6 +532,16 @@ function renameActive(s: ThemeChoice, to: string): Partial<ThemeChoice> {
 }
 
 /**
+ * « Suivre le système » allumé, le thème chargé ou enregistré à la main devient
+ * celui du mode en cours, clair ou sombre. Le choix restait sur l'ancien, et le
+ * premier retour sur l'onglet défaisait le geste sans un mot.
+ */
+function chooseForMode(followSystem: boolean, name: string): Partial<ThemeChoice> {
+  if (!followSystem) return {};
+  return systemPrefersDark() ? { darkThemeName: name } : { lightThemeName: name };
+}
+
+/**
  * Enregistrer remplacerait-il un AUTRE thème que celui qu'on a chargé ? Le nom
  * d'un thème livré n'est jamais remplacé (`saveCurrentTheme`).
  */
@@ -1047,20 +1057,22 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       } else {
         next = [...savedThemes, snapshot];
       }
-      writeLocal('frirss_savedThemes', JSON.stringify(next));
+      const kept = { savedThemes: next, ...chooseForMode(s.followSystem, name) };
+      writeThemeChoice(kept);
       // After saving, the base theme becomes the saved snapshot
-      set({ savedThemes: next, baseTheme: JSON.parse(JSON.stringify(snapshot)) });
+      set({ ...kept, baseTheme: JSON.parse(JSON.stringify(snapshot)) });
       return name;
     },
 
     loadSavedTheme: (name) => {
-      const { savedThemes } = get();
+      const { savedThemes, followSystem } = get();
       const found = savedThemes.find((t) => t.name === name);
       if (found) {
         const loaded: Theme = JSON.parse(JSON.stringify(found)); // deep clone
-        writeLocal('frirss_theme', JSON.stringify(loaded));
+        const chosen = { theme: loaded, ...chooseForMode(followSystem, name) };
+        writeThemeChoice(chosen);
         applyThemeToDOM(loaded);
-        set({ theme: loaded, baseTheme: JSON.parse(JSON.stringify(found)) });
+        set({ ...chosen, baseTheme: JSON.parse(JSON.stringify(found)) });
       }
     },
 
@@ -1068,14 +1080,14 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       // Cannot delete the built-in default theme
       if (name === defaultTheme.name) return;
       const s = get();
-      // Une variante que « suivre le système » visait : le choix revient au
-      // thème livré dont elle vient. Sur un nom absent, plus rien ne basculait.
-      const origin = shippedOrigin(name)?.name ?? name;
-      const target = (n: string) => (n === name ? origin : n);
+      // Un thème que « suivre le système » visait : le choix revient au thème
+      // livré dont il vient, sinon à celui du mode. Sur un nom absent, plus rien
+      // ne basculait.
+      const target = (n: string, fallback: string) => (n === name ? shippedOrigin(name)?.name ?? fallback : n);
       const next = {
         savedThemes: s.savedThemes.filter((t) => t.name !== name),
-        lightThemeName: target(s.lightThemeName),
-        darkThemeName: target(s.darkThemeName),
+        lightThemeName: target(s.lightThemeName, DEFAULT_THEME_NAME),
+        darkThemeName: target(s.darkThemeName, NIGHT_THEME_NAME),
       };
       writeThemeChoice(next);
       set(next);

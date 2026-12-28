@@ -442,6 +442,8 @@
       "deleteTitle": "Delete the “{{name}}” theme?",
       "deleteMessage": "It disappears from the saved themes. The themes shipped with FriRSS can’t be deleted.",
       "savedAs": "Theme saved as “{{name}}”",
+      "nowLight": "“{{name}}” is now the light theme",
+      "nowDark": "“{{name}}” is now the dark theme",
       "replaceTitle": "Replace the “{{name}}” theme?",
       "replaceMessage": "A saved theme already has this name. Its colors and font sizes will be replaced by the current ones.",
       "replace": "Replace"

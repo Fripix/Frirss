@@ -17,6 +17,7 @@ import AiTab from './AiTab';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { COLOR_HIGHLIGHT_MAP } from './colorHighlight';
 import ConfirmDialog from '../ConfirmDialog';
+import { useModeThemeNotice } from './useModeThemeNotice';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 
@@ -117,6 +118,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     resetLabelColors,
     preferencesTab,
   } = useThemeStore();
+  const sayMode = useModeThemeNotice();
   const preferencesOpenId = useThemeStore((s) => s.preferencesOpenId);
 
   const isMobile = useBreakpoint() === 'mobile' || fullScreen;
@@ -606,7 +608,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
               <select
                 value={theme.name}
                 aria-label={t('preferences.appearance.theme')}
-                onChange={(e) => loadSavedTheme(e.target.value)}
+                onChange={(e) => sayMode(() => loadSavedTheme(e.target.value))}
                 className="text-[13px] px-2 py-1 rounded-md appearance-none cursor-pointer pr-6 prefs-tap-row min-w-[76px] flex-shrink truncate"
                 style={{
                   border: '1px solid var(--panel-border)',

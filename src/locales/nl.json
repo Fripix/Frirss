@@ -442,6 +442,8 @@
       "deleteTitle": "Thema ‘{{name}}’ verwijderen?",
       "deleteMessage": "Het verdwijnt uit de opgeslagen thema’s. De thema’s die met FriRSS meekomen, kunnen niet worden verwijderd.",
       "savedAs": "Thema opgeslagen als ‘{{name}}’",
+      "nowLight": "‘{{name}}’ is nu het lichte thema",
+      "nowDark": "‘{{name}}’ is nu het donkere thema",
       "replaceTitle": "Thema ‘{{name}}’ vervangen?",
       "replaceMessage": "Er is al een opgeslagen thema met deze naam. De kleuren en lettergroottes ervan worden vervangen door de huidige.",
       "replace": "Vervangen"

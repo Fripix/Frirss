@@ -442,6 +442,8 @@
       "deleteTitle": "Eliminare il tema «{{name}}»?",
       "deleteMessage": "Scompare dai temi salvati. I temi forniti con FriRSS non si possono eliminare.",
       "savedAs": "Tema salvato con il nome «{{name}}»",
+      "nowLight": "«{{name}}» è ora il tema chiaro",
+      "nowDark": "«{{name}}» è ora il tema scuro",
       "replaceTitle": "Sostituire il tema «{{name}}»?",
       "replaceMessage": "Un tema salvato ha già questo nome. I suoi colori e le dimensioni dei caratteri saranno sostituiti da quelli attuali.",
       "replace": "Sostituisci"

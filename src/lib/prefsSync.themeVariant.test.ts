@@ -169,6 +169,9 @@ describe('supprimer la variante que « suivre le système » visait', () => {
 
   it('supprimer un autre thème ne touche ni aux choix, ni à l’écran', async () => {
     const app = await nightVariant({ viewMode: 'list', followSystem: true });
+    // Réglage éteint le temps de créer l'autre thème : le charger et l'enregistrer
+    // le ferait sinon thème de la nuit (`themeStore.followLoad.test.ts`).
+    app.s().setFollowSystem(false);
     app.s().loadSavedTheme('FriRSS Desk');
     app.s().setColor('accent', '#654321');
     app.s().saveCurrentTheme();
@@ -184,5 +187,39 @@ describe('supprimer la variante que « suivre le système » visait', () => {
     app.s().deleteSavedTheme(`${NIGHT} 2`);
     expect(app.s().theme.colors.accent).toBe(MINE);
     expect(app.s().darkThemeName).toBe(NIGHT);
+  });
+});
+
+// Deux appareils du même compte, l'un en clair, l'autre en sombre : chacun
+// garde son mode, et le thème chargé sur l'un devient le choix de l'autre.
+describe('charger un thème avec « suivre le système », vu d’un autre appareil', () => {
+  it('l’appareil en sombre garde son thème sombre, et trouve l’autre au matin', async () => {
+    const server: Prefs = { viewMode: 'list', followSystem: true };
+    const day = await open(server);
+    day.s().loadSavedTheme('FriRSS Paper');
+    await day.settle();
+    expect(server).toMatchObject({ lightThemeName: 'FriRSS Paper' });
+
+    localStorage.clear();
+    dark = true;
+    const night = await open(server);
+    expect(night.s().theme.name).toBe(NIGHT);
+    expect([night.s().lightThemeName, night.s().darkThemeName]).toEqual(['FriRSS Paper', NIGHT]);
+    night.turn(false);
+    expect(night.s().theme.name).toBe('FriRSS Paper');
+  });
+
+  it('un thème chargé la nuit ne change pas le jour du premier appareil', async () => {
+    const server: Prefs = { viewMode: 'list', followSystem: true };
+    dark = true;
+    const night = await open(server);
+    night.s().loadSavedTheme('FriRSS Desk');
+    await night.settle();
+    localStorage.clear();
+    dark = false;
+    const day = await open(server);
+    expect(day.s().theme.name).toBe(DEFAULT);
+    day.turn(true);
+    expect(day.s().theme.name).toBe('FriRSS Desk');
   });
 });

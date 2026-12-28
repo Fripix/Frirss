@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useThemeStore, replacesAnother, SHIPPED_THEMES } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
+import { useModeThemeNotice } from './useModeThemeNotice';
 import { TabResetButton } from './TabResetButton';
 import { PrefGroupTitle, PrefHeading } from './prefsUi';
 import ConfirmDialog from '../ConfirmDialog';
@@ -80,6 +81,7 @@ function ThemeSection() {
     importTheme,
   } = useThemeStore();
   const pushToast = useUiStore((s) => s.pushToast);
+  const sayMode = useModeThemeNotice();
   const [importError, setImportError] = useState('');
   // Le thème dont la suppression attend confirmation (elle se faisait d'un clic).
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -89,8 +91,10 @@ function ThemeSection() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function save() {
-    const kept = saveCurrentTheme();
-    if (kept && kept !== typedName) pushToast(t('preferences.themes.savedAs', { name: kept }));
+    sayMode(() => {
+      const kept = saveCurrentTheme();
+      if (kept && kept !== typedName) pushToast(t('preferences.themes.savedAs', { name: kept }));
+    });
   }
 
   function handleImport(e: ChangeEvent<HTMLInputElement>) {
@@ -187,7 +191,7 @@ function ThemeSection() {
                   </span>
                   {!isActive && (
                     <button
-                      onClick={() => loadSavedTheme(st.name)}
+                      onClick={() => sayMode(() => loadSavedTheme(st.name))}
                       className="text-[11px] font-medium px-2 py-0.5 rounded"
                       style={{ color: 'var(--accent)', background: 'var(--accent-glow)' }}
                     >
@@ -281,6 +285,7 @@ function ThemePresets() {
   const { t } = useTranslation();
   const theme = useThemeStore((s) => s.theme);
   const loadSavedTheme = useThemeStore((s) => s.loadSavedTheme);
+  const sayMode = useModeThemeNotice();
 
   return (
     <div>
@@ -296,7 +301,7 @@ function ThemePresets() {
           return (
             <button
               key={preset.name}
-              onClick={() => loadSavedTheme(preset.name)}
+              onClick={() => sayMode(() => loadSavedTheme(preset.name))}
               aria-pressed={active}
               className="prefs-tap-row rounded-lg overflow-hidden text-left transition-all"
               style={{

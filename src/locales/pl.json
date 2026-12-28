@@ -452,6 +452,8 @@
       "deleteTitle": "Usunąć motyw „{{name}}”?",
       "deleteMessage": "Zniknie z zapisanych motywów. Motywów dołączonych do FriRSS nie można usunąć.",
       "savedAs": "Motyw zapisano pod nazwą „{{name}}”",
+      "nowLight": "„{{name}}” to teraz motyw jasny",
+      "nowDark": "„{{name}}” to teraz motyw ciemny",
       "replaceTitle": "Zastąpić motyw „{{name}}”?",
       "replaceMessage": "Zapisany motyw ma już taką nazwę. Jego kolory i rozmiary czcionek zostaną zastąpione bieżącymi.",
       "replace": "Zastąp"

@@ -442,6 +442,8 @@
       "deleteTitle": "Supprimer le thème « {{name}} » ?",
       "deleteMessage": "Il disparaît de la liste des thèmes enregistrés. Les thèmes livrés avec FriRSS ne se suppriment pas.",
       "savedAs": "Thème enregistré sous le nom « {{name}} »",
+      "nowLight": "« {{name}} » est maintenant le thème clair",
+      "nowDark": "« {{name}} » est maintenant le thème sombre",
       "replaceTitle": "Remplacer le thème « {{name}} » ?",
       "replaceMessage": "Un thème enregistré porte déjà ce nom. Ses couleurs et ses tailles de police seront remplacées par celles affichées.",
       "replace": "Remplacer"
