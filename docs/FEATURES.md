@@ -540,6 +540,11 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   - **Les deux sites d'appel comptent** : `Login.tsx` (première connexion) et
     `AddServerDialog.tsx` (Préférences → ajouter un serveur) mènent au même
     échec et partagent la fonction.
+  - **Liste des serveurs illisible après la connexion** (1.12.1) : l'écran le
+    dit (`login.errorUnavailable`) et propose « Réessayer » ou de se
+    déconnecter. Il demandait avant d'ajouter un serveur, comme à un compte
+    neuf. Un serveur déjà enregistré (409) est nommé ainsi, comme dans les
+    Préférences. Test : `Login.serverStep.test.tsx`.
 
 - **Deux endroits, un seul complet** : Préférences → Flux liste les serveurs et
   porte toutes les actions — basculer, ajouter, renommer, définir par défaut,

@@ -465,6 +465,13 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
   );
 }
 
+const CARD_STYLE = {
+  background: 'rgba(20,20,24,0.72)',
+  border: '1px solid rgba(255,255,255,0.10)',
+  backdropFilter: 'blur(10px)',
+  WebkitBackdropFilter: 'blur(10px)',
+};
+
 // ═════════════════════════════════════════════════════════════════════
 // Step 2 — Connect a FreshRSS server
 // ═════════════════════════════════════════════════════════════════════
@@ -481,10 +488,13 @@ function ServerStep() {
   const [refreshToken, setRefreshToken] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [checkingExisting, setCheckingExisting] = useState(true);
+  // 'failed' : la liste n'a pas pu être lue. Le formulaire aurait alors demandé
+  // d'ajouter un serveur à un compte qui en a peut-être déjà un.
+  const [existing, setExisting] = useState<'checking' | 'none' | 'failed'>('checking');
 
   // Check if user already has servers → auto-connect to default
   useEffect(() => {
+    if (existing !== 'checking') return;
     let cancelled = false;
     getServers()
       .then((servers) => {
@@ -494,14 +504,14 @@ function ServerStep() {
           // Auto-reconnect (token is injected server-side from the server id)
           setFreshrssAuth(defaultServer.id, defaultServer.url);
         } else {
-          setCheckingExisting(false);
+          setExisting('none');
         }
       })
       .catch(() => {
-        if (!cancelled) setCheckingExisting(false);
+        if (!cancelled) setExisting('failed');
       });
     return () => { cancelled = true; };
-  }, [setFreshrssAuth]);
+  }, [existing, setFreshrssAuth]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -542,13 +552,41 @@ function ServerStep() {
       // 3. Set as active (token now lives only in the backend DB)
       setFreshrssAuth(server.id, normalizedUrl);
     } catch (err) {
-      setError(t(serverConnectErrorKey(err)));
+      const duplicate = (err as { response?: { status?: number } }).response?.status === 409;
+      setError(t(duplicate ? 'servers.errorDuplicate' : serverConnectErrorKey(err)));
     } finally {
       setLoading(false);
     }
   }
 
-  if (checkingExisting) {
+  if (existing === 'failed') {
+    return (
+      <LoginShell>
+        <div className="w-full max-w-sm text-center rounded-xl p-6 space-y-4 shadow-2xl" style={CARD_STYLE}>
+          <p role="alert" className="login-error text-xs rounded-lg py-2 px-3">{t('login.errorUnavailable')}</p>
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setExisting('checking')}
+            className="w-full font-medium py-2.5 rounded-lg text-sm transition-all hover:brightness-110"
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+          >
+            {t('readingPane.retry')}
+          </button>
+          <button
+            type="button"
+            className="text-xs underline hover:brightness-125"
+            style={{ color: 'var(--sidebar-category-text)' }}
+            onClick={logoutBackend}
+          >
+            {t('sidebar.disconnect')}
+          </button>
+        </div>
+      </LoginShell>
+    );
+  }
+
+  if (existing === 'checking') {
     return (
       <LoginShell>
         <div className="text-center">
@@ -587,12 +625,7 @@ function ServerStep() {
         <form
           onSubmit={handleSubmit}
           className="rounded-xl p-6 space-y-4 shadow-2xl"
-          style={{
-            background: 'rgba(20,20,24,0.72)',
-            border: '1px solid rgba(255,255,255,0.10)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-          }}
+          style={CARD_STYLE}
         >
           <InputField
             id="serverUrl"

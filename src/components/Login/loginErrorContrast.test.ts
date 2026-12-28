@@ -24,6 +24,6 @@ describe('écran de connexion — message d’erreur lisible', () => {
   it('la connexion n’emploie plus la couleur de danger du thème', () => {
     const tsx = fs.readFileSync(path.join(ROOT, 'components/Login/Login.tsx'), 'utf8');
     expect(tsx).not.toMatch(/danger-note/);
-    expect(tsx.match(/login-error/g)?.length).toBe(2);
+    expect(tsx.match(/login-error/g)?.length).toBe(3);
   });
 });
