@@ -2112,84 +2112,54 @@ html {
 [data-layout="mobile"] .prefs-color-value { max-width: 120px; }
 
 /* « Par flux et catégorie » (Préférences → IA, `ai/RoutingBlock.tsx`) : une
-   matrice, une ligne par catégorie et par flux. UNE grille pour tout le bloc,
-   reprise par chaque groupe et chaque ligne en `subgrid`, pour que les
-   colonnes tombent les unes sous les autres d'une catégorie à ses flux.
-   Nom : `minmax(0, 1fr)`, il prend ce qui reste et se tronque — c'est ce qui
-   empêche tout débordement horizontal à 320 px. Interrupteurs : au moins
-   `--cell` (32 px à la souris, 40 px au doigt — `data-touch` sur la grille),
-   plus si le mot de l'en-tête est plus large, pour qu'il ne morde jamais sur
-   la colonne voisine. Fournisseur : `auto`, la largeur de son bouton (9 rem
-   au plus). `--cell` vit ici et non en style en ligne : un style en ligne
-   l'emporterait sur la requête de conteneur ci-dessous.
-   Le seuil étroit n'est PAS 640 px : le panneau des préférences ne laisse
-   qu'environ 460 px à son contenu sur un ordinateur, où le nom du
-   fournisseur tient très bien ; 420 px sépare le bureau du téléphone. */
-.ai-routing { container: ai-routing / inline-size; }
-/* Clé de la matrice : les trois états côte à côte, empilés quand le cadre est étroit (320 px). */
-.ai-routing__key { container: ai-routing-key / inline-size; }
-.ai-routing__states-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-@container ai-routing-key (max-width: 459px) {
-  .ai-routing__states-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-}
-.ai-routing__grid {
-  --cell: 32px;
-  --indent: 20px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(4, minmax(var(--cell), max-content)) auto;
-  column-gap: 6px;
-}
-.ai-routing__grid[data-touch] { --cell: 40px; }
-.ai-routing__feed-name { padding-left: var(--indent); }
-.ai-routing__cat-label {
+   ligne par catégorie et par flux, le nom à gauche, le choix écrit à droite.
+   Un nom long prend deux lignes, puis se coupe. Quand le choix ne laisse plus
+   la place du mot le plus long du nom (320 px, texte agrandi), il passe
+   dessous, à droite : `max-width` borne cette place pour une adresse sans
+   espace, qui se coupe alors n'importe où. */
+.ai-routing { display: grid; gap: 8px; }
+.ai-routing > li { min-width: 0; }
+.ai-routing__row {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 36px;
+  padding: 2px 4px 2px 8px;
 }
-.ai-routing__cat-label > * { max-width: 100%; }
-.ai-routing__wide {
+.ai-routing__row--feed { padding-left: 28px; }
+.ai-routing__name {
   display: flex;
   align-items: center;
+  gap: 6px;
+  flex: 1 1 4.5rem;
+  max-width: 100%;
+}
+.ai-routing__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.ai-routing__pick {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
-  min-width: 0;
-  max-width: 9rem;
+  max-width: 100%;
+  min-height: 32px;
+  margin-left: auto;
   padding: 0 6px 0 8px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  cursor: pointer;
 }
-.ai-routing__narrow { display: none; }
-@container ai-routing (max-width: 419px) {
-  /* Le nom d'un flux doit se lire d'un coup d'œil. Quatre colonnes de
-     EXACTEMENT `--cell` (32 px, au doigt aussi) : plus d'en-tête de mots dont
-     la largeur élargissait les colonnes (56 / 45 / 40 mesurés à 320 px), les
-     mots sont portés par la clé au-dessus du bloc (`RoutingKey`).
-     Compte, au plus étroit (grille de 279 px à 320 px d'écran) :
-       279 − 2 (filet du groupe) − 10 (marges de ligne 6 + 4)
-           − 4 × 32 (colonnes) − 4 × 2 (écarts) = 131 px pour la colonne du nom,
-     contre 74 avant (colonnes de 56 / 45 / 40 + 40). Dans une ligne de flux,
-     indentation 8 + favicon 14 + écart 6 = 28 px, il reste ≈ 103 px de texte
-     (13 à 14 caractères), contre ≈ 42-55 avant. */
-  .ai-routing__grid, .ai-routing__grid[data-touch] {
-    --cell: 32px;
-    --indent: 8px;
-    column-gap: 2px;
-    grid-template-columns: minmax(0, 1fr) repeat(4, var(--cell)) var(--cell);
-  }
-  .ai-routing__grid [data-routing-header] { display: none; }
-  .ai-routing__grid [data-routing-row] { padding-left: 6px; padding-right: 4px; }
-  /* Au doigt, la cellule fait 32 px mais la ligne 44 (`min-height` plutôt que
-     `grid-auto-rows` : chaque ligne est un sous-grille, qui ne reprend que les
-     COLONNES de la grille), cellules centrées (`items-center`). La zone de
-     toucher fait 44 px de haut (6 px au-dessus et au-dessous des 32) : deux
-     lignes voisines se touchent sans jamais se recouvrir. Largeur 36 px
-     (2 px de part et d'autre) : les colonnes sont à 34 px, 2 px de chevauchement
-     horizontal, le bord touché reste à l'une des deux. */
-  .ai-routing__grid[data-touch] [data-routing-row] { min-height: 44px; }
-  .ai-routing__grid .ai-routing__hit::before { inset: -6px -2px; }
-  /* L'indentation et l'écart sont déjà serrés : le compte passe sous le nom, la bande fait 44 px au doigt. */
-  .ai-routing__cat-label { flex-direction: column; align-items: flex-start; gap: 0; }
-  .ai-routing__wide, .ai-routing__wide-text { display: none; }
-  .ai-routing__narrow { display: inline-flex; }
-}
+@media (pointer: coarse) { .ai-routing__pick { min-height: 44px; } }
+[data-layout="mobile"] .ai-routing__row { column-gap: 4px; padding: 2px 2px 2px 6px; }
+[data-layout="mobile"] .ai-routing__row--feed { padding-left: 14px; }
+[data-layout="mobile"] .ai-routing__pick { padding: 0 4px; }
 
 /* Actions de ligne révélées au survol (remise à zéro d'une couleur, déplacer /
    renommer / supprimer une étiquette). `opacity: 0` ne retire pas le ciblage :
@@ -3510,25 +3480,6 @@ summary:focus-visible,
     color: HighlightText !important;
   }
 
-  /* « Par flux et catégorie » (IA) et sa clé : quatre aspects (`toggleLook`).
-     Plein : activé ici. Barré : désactivé ici. Cerclé : hérité. */
-  .ai-routing [data-state], [data-sample] {
-    forced-color-adjust: none;
-    background: Canvas !important;
-    color: CanvasText !important;
-    box-shadow: inset 0 0 0 1px CanvasText !important;
-  }
-  .ai-routing [data-state='inherited'], [data-sample='inherited'] { box-shadow: inset 0 0 0 3px Highlight !important; }
-  .ai-routing [data-state='on'], [data-sample='on'] {
-    background: Highlight !important;
-    color: HighlightText !important;
-    box-shadow: none !important;
-  }
-  .ai-routing [data-state='off'], [data-sample='off'] {
-    background: linear-gradient(to top right, Canvas calc(50% - 1px), CanvasText 0 calc(50% + 1px), Canvas 0) !important;
-    box-shadow: inset 0 0 0 1px CanvasText !important;
-  }
-
   /* `data-chosen` : un choix que rien d'autre ne désigne dans la page. */
   [data-chosen],
   .article-row-active,
@@ -3561,5 +3512,5 @@ summary:focus-visible,
   }
 
   /* L'anneau du clavier, sur ce qui garde ses propres couleurs. */
-  :is(.toggle-switch, [role='radio'], [aria-pressed], [data-state]):focus-visible { outline: 2px solid CanvasText !important; outline-offset: 2px !important; }
+  :is(.toggle-switch, [role='radio'], [aria-pressed]):focus-visible { outline: 2px solid CanvasText !important; outline-offset: 2px !important; }
 }

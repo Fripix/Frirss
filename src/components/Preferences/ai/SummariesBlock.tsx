@@ -18,7 +18,7 @@ const NO_PROVIDERS: AiProviderView[] = [];
  * traduction ; grisée, avec « Fixée par la consigne de l'admin », quand
  * l'admin a attribué une consigne de résumé au compte), puis le fournisseur préféré, le repli, le résumé automatique
  * (qu'on n'active qu'après une confirmation de coût, une fois par compte,
- * partagée avec les interrupteurs « Résumer » de « Par flux et catégorie »),
+ * partagée avec le choix « Résumer » de « Par flux et catégorie »),
  * la traduction automatique du résumé (sans confirmation : un court appel
  * sur un résumé déjà là), la visibilité du panneau « Résumé IA » dans la lecture (toujours là, ou
  * seulement avec un résumé) et, quand l'instance

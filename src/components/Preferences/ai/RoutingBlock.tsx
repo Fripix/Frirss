@@ -6,15 +6,15 @@ import { useFeedStore } from '../../../stores/feedStore';
 import { useBreakpoint } from '../../../hooks/useBreakpoint';
 import { groupFeedsByCategory } from '../../../lib/feedCategories';
 import { autoFor, panelFor, type AiAutoPrefs } from '../../../lib/aiAuto';
-import { nextRoutingValue } from '../../../lib/routingLook';
+import { providerChoices } from '../../../lib/aiProviderChoices';
 import { targetLanguage } from '../../../lib/aiLanguages';
 import type { AiProviderView } from '../../../api/backend';
 import type { Subscription } from '../../../types';
 import ConfirmDialog from '../../ConfirmDialog';
 import FeedFavicon from '../../FeedFavicon';
 import { AutoSummaryConfirm, BlockTitle } from './shared';
-import { ProviderPicker, RoutingToggle, type ToggleKind, type ToggleState } from './RoutingControls';
-import RoutingKey from './RoutingKey';
+import { PrefIntro, Segmented } from '../prefsUi';
+import { ChoicePicker, type Choice } from './RoutingControls';
 
 /** Référence stable : un `?? []` dans le sélecteur ferait rerendre sans fin. */
 const NO_PROVIDERS: AiProviderView[] = [];
@@ -23,31 +23,24 @@ const UNCATEGORISED = '__uncategorised';
 
 type AutoKind = 'summary' | 'translate';
 
-/**
- * Une ligne de la grille : elle reprend les colonnes du bloc (`subgrid`), si
- * bien que les interrupteurs d'une catégorie et ceux de ses flux tombent
- * exactement les uns sous les autres, quelle que soit la longueur des noms.
- * Les marges latérales sont les mêmes partout, en-tête compris (qui porte un
- * filet transparent pour compter comme le cadre d'un groupe).
- */
-const rowClass = 'col-span-full grid grid-cols-subgrid items-center pl-2 pr-1.5';
+/** Les quatre réglages en oui / non ; « provider », le cinquième, choisit l'IA. */
+type RowKind = 'summary' | 'translate' | 'summaryTranslate' | 'panel';
+type Setting = RowKind | 'provider';
 
 /**
- * L'état affiché d'un interrupteur et, pour un héritage, sa source : le
- * réglage global (`global`), la catégorie (ni l'un ni l'autre) ou, pour
- * « Résumé FR », la colonne Traduire (`viaTranslate`).
+ * Ce que vaut une ligne pour un réglage : sa valeur propre (`null` : aucune,
+ * elle suit ce qui est au-dessus), ce que donne ce qui est au-dessus, et si
+ * « Traduire » impose un « Oui » (`viaTranslate`, « Résumé traduit » seulement).
  */
-type RowState = { state: ToggleState; global?: boolean; viaTranslate?: boolean };
+type RowState = { own: boolean | null; above: boolean; viaTranslate?: boolean };
 
 /**
- * « Résumé FR » sur une ligne dont l'article est traduit automatiquement : le
- * volet de lecture traduit alors le résumé quoi que dise la colonne
- * (`ReadingPane`, `autoTranslate || …`). Elle l'affiche donc cerclée de vert,
- * « activé par Traduire » — sauf un « activé » propre, qui reste plein. Le
- * clic n'y alterne qu'entre ces deux-là (voir `toggles`).
+ * « Résumé traduit » sur une ligne dont l'article est traduit automatiquement :
+ * le volet de lecture traduit alors le résumé quoi que dise ce réglage
+ * (`ReadingPane`, `autoTranslate || …`). Seul un « Oui » propre garde son nom.
  */
-function withTranslate(kind: ToggleKind, v: RowState, translateOn: boolean): RowState {
-  return kind === 'summaryTranslate' && translateOn && v.state !== 'on' ? { state: 'inherited', viaTranslate: true } : v;
+function withTranslate(kind: RowKind, v: RowState, translateOn: boolean): RowState {
+  return kind === 'summaryTranslate' && translateOn && v.own !== true ? { own: v.own, above: true, viaTranslate: true } : v;
 }
 
 function Chevron({ open }: { open: boolean }) {
@@ -63,40 +56,26 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 /**
- * Bloc « Par flux et catégorie » : l'aperçu de tous les choix de fournisseur
- * et des quatre réglages, en **matrice** — une ligne par catégorie, une
- * ligne par flux, jamais deux. Une seule grille pour tout le bloc :
- * `minmax(0,1fr)` pour le nom, puis quatre colonnes d'interrupteurs (au moins
- * `--cell`, plus si le mot de l'en-tête est plus large) et le fournisseur.
- * Les mots des colonnes (« Résumer », « Traduire », « Résumé traduit »,
- * « Panneau », « IA ») ne sont écrits qu'une fois, en tête : la ligne ne porte
- * que des icônes, et se lit d'un coup d'œil. Au-dessus, la **clé**
- * (`RoutingKey`) : un tableau icône / nom / description des quatre colonnes,
- * puis les trois aspects d'un interrupteur. À l'étroit (< 420 px de
- * conteneur), l'en-tête de mots disparaît — ses mots élargissaient les
- * colonnes aux dépens du nom — et la clé, toujours visible, les porte ; la
- * mise en page étroite vit dans `index.css`.
+ * Bloc « Par flux et catégorie » : on choisit un réglage en tête (Résumer,
+ * Traduire, Résumé traduit, Panneau, IA), et chaque ligne — une par catégorie,
+ * une par flux, jamais deux — porte ce réglage **écrit** : « Comme au-dessus
+ * (oui) », « Oui » ou « Non ». Une phrase sous les onglets dit ce que fait le
+ * réglage montré.
  *
- * Chaque catégorie forme un groupe cerclé : sa **bande** (fond d'en-tête de
- * panneau, nom en gras, « N flux » et « , N réglés » en accent) puis, une fois
- * dépliée, ses flux, indentés, favicon et nom. Les flux sans catégorie forment
- * un dernier groupe, sans réglage de groupe. Un flux l'emporte sur sa
- * catégorie, qui l'emporte sur le réglage global.
+ * Avant (1.8.0 à 1.12.0), une matrice montrait les cinq colonnes d'un coup, en
+ * icônes à quatre aspects : il fallait une légende de dix lignes pour la lire,
+ * et les noms des flux n'avaient plus que 9 à 10 caractères sur téléphone.
  *
- * « Résumer » et « Traduire » lancent l'action à l'ouverture de chaque article
- * de la ligne ; « Résumé traduit » traduit le résumé dès qu'il s'affiche
- * (aussi, sans ce réglage, sur un article traduit automatiquement) ;
- * « Panneau » garde le panneau Résumé IA visible même sans résumé. Les quatre
- * colonnes héritent de la même façon. Un flux affiche sa
- * valeur effective (`autoFor` / `panelFor`), une catégorie la sienne ou le
- * réglage global, et chacun dit d'où elle vient : **plein**, réglé ici (vert
- * activé, gris désactivé) ; **cerclé**, hérité de la catégorie ou du réglage
- * global (vert s'il active, gris sinon). Un clic passe à l'état suivant —
- * désactivé → activé → hérité — si bien qu'une valeur propre se retire
- * comme elle se pose, et qu'éteindre un flux sous une catégorie allumée, ou
- * une catégorie sous un réglage global allumé, tient. Allumer « Traduire »
- * ou « Résumer » demande une fois par compte la confirmation de coût ;
- * « Résumé traduit » (un court appel de plus) et « Panneau » n'en ont pas.
+ * Chaque catégorie forme un groupe cerclé : sa **bande** (nom en gras, « N
+ * flux » et « , N réglés » pour le réglage montré) puis, une fois dépliée, ses
+ * flux. Tout est replié à l'ouverture. Les flux sans catégorie forment un
+ * dernier groupe, sans réglage de groupe. Un flux l'emporte sur sa catégorie,
+ * qui l'emporte sur le réglage général.
+ *
+ * Entre parenthèses, ce que donne « Comme au-dessus » : calculé par les règles
+ * du volet de lecture (`autoFor` / `panelFor`). Passer Traduire ou Résumer à « Oui » demande
+ * une fois par compte la confirmation de coût ; Résumé traduit (un court appel
+ * de plus) et Panneau n'en ont pas.
  *
  * Les catégories sont réglées par **nom** : en renommer une perd son réglage.
  */
@@ -107,7 +86,8 @@ export default function RoutingBlock() {
   // « Résumé FR » : la langue cible, en code court, porte le mot de la colonne sur une ligne.
   const targetCode = (translationLanguage === 'ui' ? targetLanguage(i18n?.language ?? 'fr') : translationLanguage).split('-')[0].toUpperCase();
   // Même partage que les menus du volet de lecture : souris au format bureau, doigt ailleurs.
-  const touch = useBreakpoint() !== 'desktop';
+  const breakpoint = useBreakpoint();
+  const touch = breakpoint !== 'desktop';
   const providers = useAiStore((s) => s.config?.providers) ?? NO_PROVIDERS;
   const subscriptions = useFeedStore((s) => s.subscriptions);
   const categoryProviders = useUiStore((s) => s.aiCategoryProviders);
@@ -136,6 +116,7 @@ export default function RoutingBlock() {
   // Un allumage en attente de la confirmation de coût.
   const [pending, setPending] = useState<{ kind: AutoKind; category: boolean; apply: () => void } | null>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [shown, setShown] = useState<Setting>('summary');
   const { categories, uncategorised } = useMemo(() => groupFeedsByCategory(subscriptions), [subscriptions]);
 
   const toggle = (key: string) =>
@@ -152,31 +133,32 @@ export default function RoutingBlock() {
     feedSettings, aiCategoryAutoSummary: categoryAutoSummary, aiCategoryAutoTranslate: categoryAutoTranslate, aiAutoSummary: autoSummary,
     aiCategoryAutoSummaryTranslate: categorySummaryTranslate, aiAutoSummaryTranslate: summaryTranslate,
   };
-  const panelPrefs = { ...autoPrefs, aiCategoryPanel: categoryPanel, aiPanelAlways: panelAlways };
+  // Ce que donne « Comme au-dessus » pour un flux : les mêmes règles, sans ses propres valeurs.
+  const abovePrefs = { ...autoPrefs, feedSettings: {}, aiCategoryPanel: categoryPanel, aiPanelAlways: panelAlways };
   /**
-   * L'état d'une catégorie, même règle pour les quatre colonnes : sa valeur
-   * propre (pleine : verte activée, grise désactivée), sinon le réglage global
-   * — cerclée de vert s'il l'active, de gris sinon (« hérité du réglage
-   * global »). La traduction de l'article n'a pas de réglage global : sans
-   * valeur propre, elle hérite d'un « désactivé ».
+   * Une catégorie, même règle pour les quatre réglages : sa valeur propre,
+   * sinon le réglage général. La traduction de l'article n'a pas de réglage
+   * général : sans valeur propre, elle est éteinte.
    */
-  const categoryValues = (kind: ToggleKind) => (kind === 'summary' ? categoryAutoSummary : kind === 'translate' ? categoryAutoTranslate
+  const categoryValues = (kind: RowKind) => (kind === 'summary' ? categoryAutoSummary : kind === 'translate' ? categoryAutoTranslate
     : kind === 'summaryTranslate' ? categorySummaryTranslate : categoryPanel);
-  const categoryState = (name: string) => (kind: ToggleKind): RowState => {
+  const categoryState = (name: string, kind: RowKind): RowState => {
     const translateOn = Object.hasOwn(categoryAutoTranslate, name) && categoryAutoTranslate[name] === true;
     const values = categoryValues(kind);
-    if (Object.hasOwn(values, name) && typeof values[name] === 'boolean') return withTranslate(kind, { state: values[name] ? 'on' : 'off' }, translateOn);
+    const own = Object.hasOwn(values, name) && typeof values[name] === 'boolean' ? values[name] : null;
     const global = kind === 'summary' ? autoSummary : kind === 'panel' ? panelAlways : kind === 'summaryTranslate' ? summaryTranslate : false;
-    return withTranslate(kind, { state: global ? 'inherited' : 'inheritedOff', global: true }, translateOn);
+    return withTranslate(kind, { own, above: global }, translateOn);
   };
-  // « N réglés » : un fournisseur ou une valeur propre de résumé / traduction / résumé traduit / panneau.
-  const tuned = (feeds: Subscription[]) => feeds.filter((f) => {
-    const own = feedSettings[f.id];
-    return feedValue(f.id) !== null || typeof own?.aiAutoSummary === 'boolean' || typeof own?.aiAutoTranslate === 'boolean'
-      || typeof own?.aiPanel === 'boolean' || typeof own?.aiAutoSummaryTranslate === 'boolean';
-  }).length;
+  const feedOwn = (feedId: string, kind: RowKind): boolean | null => {
+    const own = feedSettings[feedId];
+    const v = kind === 'summary' ? own?.aiAutoSummary : kind === 'translate' ? own?.aiAutoTranslate
+      : kind === 'summaryTranslate' ? own?.aiAutoSummaryTranslate : own?.aiPanel;
+    return typeof v === 'boolean' ? v : null;
+  };
+  // « N réglés » : les flux qui ont leur propre valeur pour le réglage montré.
+  const tuned = (feeds: Subscription[]) => feeds.filter((f) => (shown === 'provider' ? feedValue(f.id) : feedOwn(f.id, shown)) !== null).length;
   /**
-   * Désactiver ou revenir à l'héritage s'applique tout de suite ; activer
+   * « Non » et « Comme au-dessus » s'appliquent tout de suite ; « Oui » pour
    * Résumer ou Traduire passe d'abord, une fois par compte, par
    * l'avertissement de coût.
    */
@@ -192,160 +174,131 @@ export default function RoutingBlock() {
     else setSummaryConfirmed(true);
     setPending(null);
   };
-  const keyId = `${uid}-key`;
-
-  // `label` : le nom de la colonne dans l'infobulle d'un interrupteur, en toutes lettres.
-  const columns: { kind: ToggleKind; word: string; title: string; aria: string; label?: string }[] = [
-    { kind: 'summary', word: t('ai.routing.autoSummary'), title: t('ai.routing.summaryTitle'), aria: 'ai.routing.autoSummaryFor' },
-    { kind: 'translate', word: t('ai.routing.autoTranslate'), title: t('ai.routing.translateTitle'), aria: 'ai.routing.autoTranslateFor' },
-    { kind: 'summaryTranslate', word: t('ai.routing.summaryTranslateShort', { lang: targetCode }), title: t('ai.routing.summaryTranslateTitle'), aria: 'ai.routing.summaryTranslateFor', label: t('ai.routing.summaryTranslate') },
-    { kind: 'panel', word: t('ai.routing.panel'), title: t('ai.routing.panelTitle'), aria: 'ai.routing.panelFor' },
+  // Marges serrées et espace insécable (« Résumé FR ») : les cinq mots tiennent
+  // sur une ligne. Sur téléphone, trois puis deux : sinon « IA » passait seule
+  // à la ligne.
+  const settings: { value: Setting; label: string; text: string }[] = [
+    { value: 'summary', label: t('ai.routing.autoSummary'), text: t('ai.routing.keySummary') },
+    { value: 'translate', label: t('ai.routing.autoTranslate'), text: t('ai.routing.keyTranslate') },
+    { value: 'summaryTranslate', label: t('ai.routing.summaryTranslateShort', { lang: targetCode }).replace(' ', '\u00a0'), text: t('ai.routing.keySummaryTranslate') },
+    { value: 'panel', label: t('ai.routing.panel'), text: t('ai.routing.keyPanel') },
+    { value: 'provider', label: t('ai.routing.providerColumn'), text: t('ai.routing.keyProvider') },
   ];
-  const stateOn = t('ai.routing.stateOn');
-  const stateOff = t('ai.routing.stateOff');
-  /** « activé », « désactivé », ou pour un héritage sa source puis ce qu'elle donne : « hérité de la catégorie (activé) ». */
-  const stateWord = (v: RowState) => {
-    if (v.viaTranslate) return t('ai.routing.stateViaTranslate');
-    if (v.state === 'on') return stateOn;
-    if (v.state === 'off') return stateOff;
-    const source = v.global ? t('ai.routing.stateGlobal') : t('ai.routing.stateInherited');
-    return `${source} (${v.state === 'inherited' ? stateOn : stateOff})`;
+
+  /**
+   * Le choix écrit d'une ligne, catégorie ou flux, pour un réglage en oui /
+   * non ; `write(null)` retire la valeur propre. Sous « Traduire », un « Non »
+   * ne changerait rien à la lecture : il reste dans la liste, inerte.
+   */
+  const yesNo = (kind: RowKind, name: string, v: RowState, category: boolean, write: (v: boolean | null) => void) => {
+    const inherit = t(v.above ? 'ai.routing.inheritOn' : 'ai.routing.inheritOff');
+    const text = v.viaTranslate ? t('ai.routing.viaTranslate') : v.own === null ? inherit : t(v.own ? 'ai.routing.yes' : 'ai.routing.no');
+    const menuLabel = t(kind === 'summary' ? 'ai.routing.autoSummaryFor' : kind === 'translate' ? 'ai.routing.autoTranslateFor'
+      : kind === 'summaryTranslate' ? 'ai.routing.summaryTranslateFor' : 'ai.routing.panelFor', { name });
+    const choices: Choice<boolean | null>[] = [
+      { value: null, label: inherit },
+      { value: true, label: t('ai.routing.yes') },
+      { value: false, label: t('ai.routing.no'), disabled: v.viaTranslate },
+    ];
+    return (
+      <ChoicePicker
+        key={kind} name={t('ai.routing.labelValue', { label: text, value: menuLabel })} menuLabel={menuLabel} text={text}
+        own={v.own !== null && !v.viaTranslate} choices={choices} value={v.own} touch={touch}
+        onPick={(next) => (kind === 'summary' || kind === 'translate' ? switchAuto(kind, category, next, write) : write(next))}
+      />
+    );
   };
-
-  /**
-   * Les quatre interrupteurs d'une ligne, catégorie ou flux. `value` donne l'état affiché et,
-   * pour un état hérité, d'où il vient (pour le `title`) ; `write` est
-   * l'écriture propre à la ligne — `null` retire la valeur propre. Un clic
-   * écrit l'état suivant (`nextRoutingValue`). Activer Résumer ou Traduire
-   * passe par la confirmation de coût ; Résumé traduit (un court appel, sur
-   * un résumé déjà demandé) et Panneau non.
-   */
-  const toggles = (name: string, category: boolean, value: (k: ToggleKind) => RowState, write: Record<ToggleKind, (v: boolean | null) => void>) =>
-    columns.map((c) => {
-      const v = value(c.kind);
-      // Forcé par Traduire, le seul choix qui change quelque chose est un
-      // « activé » propre (il tient si Traduire s'éteint) : le clic va et vient
-      // entre lui et l'héritage. Calculé sur l'état affiché, le cycle restait
-      // bloqué — « hérité » → `false`, qui s'affichait encore « hérité ».
-      const next = v.viaTranslate ? true : nextRoutingValue(v.state);
-      return (
-        <RoutingToggle
-          key={c.kind} kind={c.kind} state={v.state} touch={touch} describedBy={keyId}
-          ariaLabel={t(c.aria, { name })} title={t('ai.routing.labelValue', { label: c.label ?? c.word, value: stateWord(v) })}
-          onNext={() => (c.kind === 'summary' || c.kind === 'translate' ? switchAuto(c.kind, category, next, write[c.kind]) : write[c.kind](next))}
-        />
-      );
-    });
-
-  /**
-   * L'état d'un flux : sa valeur propre (plein), sinon l'effective (cerclé,
-   * vert ou gris), et sa source : la catégorie si l'une d'elles porte une
-   * valeur propre pour cette colonne, le réglage global sinon.
-   */
-  const feedState = (feed: Subscription) => (kind: ToggleKind): RowState => {
-    const own = feedSettings[feed.id];
-    const ownValue = kind === 'summary' ? own?.aiAutoSummary : kind === 'translate' ? own?.aiAutoTranslate
-      : kind === 'summaryTranslate' ? own?.aiAutoSummaryTranslate : own?.aiPanel;
-    const translateOn = kind === 'summaryTranslate' && autoFor('translate', feed.id, subscriptions, autoPrefs);
-    if (typeof ownValue === 'boolean') return withTranslate(kind, { state: ownValue ? 'on' : 'off' }, translateOn);
-    const on = kind === 'panel' ? panelFor(feed.id, subscriptions, panelPrefs) : autoFor(kind, feed.id, subscriptions, autoPrefs);
-    const values = categoryValues(kind);
-    const fromCategory = (feed.categories ?? []).some((c) => !!c.label && Object.hasOwn(values, c.label) && typeof values[c.label] === 'boolean');
-    return withTranslate(kind, { state: on ? 'inherited' : 'inheritedOff', global: !fromCategory }, translateOn);
+  const defaultLabel = t('ai.routing.default');
+  const provider = (menuLabel: string, value: number | null, write: (v: number | null) => void) => {
+    // La même règle que les sélecteurs : un fournisseur sans clé utilisable est
+    // listé mais inerte, un fournisseur supprimé reste visible tant qu'il est choisi.
+    const choices = providerChoices(providers, value, defaultLabel, t);
+    const text = (choices.find((c) => c.value === value) ?? choices[0]).label;
+    return (
+      <ChoicePicker
+        key="provider" name={t('ai.routing.labelValue', { label: menuLabel, value: text })} menuLabel={menuLabel} text={text}
+        own={value !== null} choices={choices} value={value} touch={touch} onPick={write}
+      />
+    );
+  };
+  const categoryControl = (name: string) => {
+    if (shown === 'provider') return provider(t('ai.routing.categoryProviderFor', { name }), categoryValue(name), (v) => setCategoryProvider(name, v));
+    const write = shown === 'summary' ? setCategoryAutoSummary : shown === 'translate' ? setCategoryAutoTranslate
+      : shown === 'summaryTranslate' ? setCategorySummaryTranslate : setCategoryPanel;
+    return yesNo(shown, name, categoryState(name, shown), true, (v) => write(name, v));
+  };
+  const feedControl = (feed: Subscription, name: string) => {
+    if (shown === 'provider') return provider(t('ai.routing.feedProviderFor', { name }), feedValue(feed.id), (v) => setFeedProvider(feed.id, v));
+    const above = shown === 'panel' ? panelFor(feed.id, subscriptions, abovePrefs) : autoFor(shown, feed.id, subscriptions, abovePrefs);
+    const translateOn = shown === 'summaryTranslate' && autoFor('translate', feed.id, subscriptions, autoPrefs);
+    const write = shown === 'summary' ? setFeedAutoSummary : shown === 'translate' ? setFeedAutoTranslate
+      : shown === 'summaryTranslate' ? setFeedSummaryTranslate : setFeedPanel;
+    return yesNo(shown, name, withTranslate(shown, { own: feedOwn(feed.id, shown), above }, translateOn), false, (v) => write(feed.id, v ?? ''));
   };
 
   const groups: { key: string; label: string; feeds: Subscription[]; category: boolean }[] = [
     ...categories.map((c) => ({ key: c.id, label: c.label, feeds: c.feeds, category: true })),
     ...(uncategorised.length ? [{ key: UNCATEGORISED, label: t('ai.routing.uncategorised'), feeds: uncategorised, category: false }] : []),
   ];
-  const defaultLabel = t('ai.routing.default');
 
   return (
     <section className="space-y-3">
       <BlockTitle navLabel={t('preferences.navShort.routing')}>{t('ai.routing.title')}</BlockTitle>
-      <RoutingKey id={keyId} />
-      <div className="ai-routing">
-        <div data-routing-grid data-touch={touch ? '' : undefined} className="ai-routing__grid">
-          {/* Les mots des colonnes, une fois. Décoratifs : chaque contrôle porte son nom complet ; le `title` dit ce que fait la colonne. */}
-          <div data-routing-header aria-hidden="true" className={`${rowClass} pb-1 border-x border-transparent text-xs leading-tight`} style={{ color: 'var(--list-summary)' }}>
-            <span />
-            {columns.map((c) => <span key={c.kind} title={c.title} className="text-center whitespace-nowrap">{c.word}</span>)}
-            <span className="text-center whitespace-nowrap"><span className="ai-routing__wide-text">{t('ai.routing.providerColumn')}</span></span>
-          </div>
-          <ul className="col-span-full grid grid-cols-subgrid gap-y-2">
-            {groups.map((group, index) => {
-              const expanded = open.has(group.key);
-              const count = tuned(group.feeds);
-              const bodyId = `${uid}-group-${index}`;
-              const name = group.label;
-              return (
-                <li key={group.key} className="col-span-full grid grid-cols-subgrid rounded-lg" style={{ border: '1px solid var(--panel-border)' }}>
-                  <div
-                    data-routing-row="category" className={`${rowClass} py-1 ${expanded ? 'rounded-t-[7px]' : 'rounded-[7px]'}`}
-                    style={{ background: 'var(--panel-header-bg)', borderBottom: expanded ? '1px solid var(--panel-border)' : undefined }}
-                  >
-                    <button
-                      type="button" aria-expanded={expanded} aria-controls={expanded ? bodyId : undefined} onClick={() => toggle(group.key)}
-                      className="prefs-tap-row min-w-0 flex items-center gap-1.5 text-left cursor-pointer"
-                      style={{ color: 'var(--list-title)' }}
-                    >
-                      <Chevron open={expanded} />
-                      <span className="ai-routing__cat-label">
-                        <span className="truncate text-[13px] font-semibold" title={name}>{name}</span>
-                        {/* Le compte cède la place avant le nom (`shrink-[100]`) ; à l'étroit, il passe sous lui. */}
-                        <span className="truncate shrink-[100] text-xs font-normal" style={{ color: 'var(--list-summary)' }}>
-                          {t('ai.routing.feedCount', { count: group.feeds.length })}
-                          {count > 0 && <span style={{ color: 'var(--accent)' }}>{t('ai.routing.overrides', { count })}</span>}
-                        </span>
-                      </span>
-                    </button>
-                    {/* « Sans catégorie » n'est pas une catégorie : rien à y régler, ses flux ont chacun les leurs. */}
-                    {group.category && (
-                      <>
-                        {toggles(name, true, categoryState(name), {
-                          summary: (v) => setCategoryAutoSummary(name, v),
-                          translate: (v) => setCategoryAutoTranslate(name, v),
-                          summaryTranslate: (v) => setCategorySummaryTranslate(name, v),
-                          panel: (v) => setCategoryPanel(name, v),
-                        })}
-                        <ProviderPicker
-                          menuLabel={t('ai.routing.categoryProviderFor', { name })} providers={providers} value={categoryValue(name)}
-                          defaultLabel={defaultLabel} touch={touch} onPick={(v) => setCategoryProvider(name, v)}
-                        />
-                      </>
-                    )}
-                  </div>
-                  {expanded && (
-                    <ul id={bodyId} className="col-span-full grid grid-cols-subgrid py-0.5">
-                      {group.feeds.map((feed) => {
-                        const feedName = feed.title || feed.id;
-                        return (
-                          <li key={feed.id} data-routing-row="feed" className={`${rowClass} py-0.5`}>
-                            <div data-routing-name className="ai-routing__feed-name min-w-0 flex items-center gap-1.5">
-                              <FeedFavicon iconUrl={feed.iconUrl} title={feedName} size={14} />
-                              <span className="truncate text-[13px]" style={{ color: 'var(--list-title)' }} title={feedName}>{feedName}</span>
-                            </div>
-                            {toggles(feedName, false, feedState(feed), {
-                              summary: (v) => setFeedAutoSummary(feed.id, v ?? ''),
-                              translate: (v) => setFeedAutoTranslate(feed.id, v ?? ''),
-                              summaryTranslate: (v) => setFeedSummaryTranslate(feed.id, v ?? ''),
-                              panel: (v) => setFeedPanel(feed.id, v ?? ''),
-                            })}
-                            <ProviderPicker
-                              menuLabel={t('ai.routing.feedProviderFor', { name: feedName })} providers={providers} value={feedValue(feed.id)}
-                              defaultLabel={defaultLabel} touch={touch} onPick={(v) => setFeedProvider(feed.id, v)}
-                            />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
+      <PrefIntro>{t('ai.routing.hint')}</PrefIntro>
+      <Segmented label={t('ai.routing.chooseSetting')} value={shown} options={settings} onChange={setShown} className={`[&>button]:px-2 ${breakpoint === 'mobile' ? '[&>button]:basis-[30%]' : ''}`} />
+      <p data-routing-what className="text-[13px] leading-snug" style={{ color: 'var(--list-title)' }} aria-live="polite">
+        {settings.find((x) => x.value === shown)?.text}
+      </p>
+      <ul className="ai-routing">
+        {groups.map((group, index) => {
+          const expanded = open.has(group.key);
+          const count = tuned(group.feeds);
+          const bodyId = `${uid}-group-${index}`;
+          const name = group.label;
+          return (
+            <li key={group.key} className="rounded-lg" style={{ border: '1px solid var(--panel-border)' }}>
+              <div
+                data-routing-row="category" className={`ai-routing__row ${expanded ? 'rounded-t-[7px]' : 'rounded-[7px]'}`}
+                style={{ background: 'var(--panel-header-bg)', borderBottom: expanded ? '1px solid var(--panel-border)' : undefined }}
+              >
+                <button
+                  type="button" aria-expanded={expanded} aria-controls={expanded ? bodyId : undefined} onClick={() => toggle(group.key)}
+                  className="ai-routing__name prefs-tap-row text-left cursor-pointer"
+                  style={{ color: 'var(--list-title)' }}
+                >
+                  <Chevron open={expanded} />
+                  <span className="min-w-0">
+                    <span className="ai-routing__text font-semibold" title={name}>{name}</span>
+                    {' '}
+                    <span className="block text-xs font-normal" style={{ color: 'var(--list-summary)' }}>
+                      {t('ai.routing.feedCount', { count: group.feeds.length })}
+                      {count > 0 && <span style={{ color: 'var(--accent)' }}>{t('ai.routing.overrides', { count })}</span>}
+                    </span>
+                  </span>
+                </button>
+                {/* « Sans catégorie » n'est pas une catégorie : rien à y régler, ses flux ont chacun les leurs. */}
+                {group.category && categoryControl(name)}
+              </div>
+              {expanded && (
+                <ul id={bodyId} className="py-0.5">
+                  {group.feeds.map((feed) => {
+                    const feedName = feed.title || feed.id;
+                    return (
+                      <li key={feed.id} data-routing-row="feed" className="ai-routing__row ai-routing__row--feed">
+                        <div className="ai-routing__name">
+                          <FeedFavicon iconUrl={feed.iconUrl} title={feedName} size={14} />
+                          <span className="ai-routing__text" style={{ color: 'var(--list-title)' }} title={feedName}>{feedName}</span>
+                        </div>
+                        {feedControl(feed, feedName)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <AutoSummaryConfirm open={pending?.kind === 'summary'} onConfirm={confirmPending} onCancel={() => setPending(null)} />
       <ConfirmDialog
         open={pending?.kind === 'translate'}

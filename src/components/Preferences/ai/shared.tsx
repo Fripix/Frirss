@@ -25,7 +25,7 @@ export function ProviderOptions({ providers, value, defaultLabel }: { providers:
 /**
  * L'avertissement de coût du résumé automatique, une seule rédaction pour ses
  * deux portes d'entrée : l'interrupteur global de « Résumés » et un
- * interrupteur « Résumer » de « Par flux et catégorie ». Confirmer ici, d'où
+ * « Oui » sur « Résumer » dans « Par flux et catégorie ». Confirmer ici, d'où
  * qu'on vienne, vaut pour le compte (`aiAutoSummaryConfirmed`) : c'est à
  * l'appelant de le noter.
  */
