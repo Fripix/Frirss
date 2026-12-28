@@ -588,7 +588,9 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
       >
         {/* Header */}
         <div
-          className="prefs-panel-head edge-px-5 py-3 flex items-center justify-between flex-shrink-0"
+          // Téléphone, texte du navigateur agrandi (200 %) : les boutons passent
+          // sous le titre au lieu de s'écrire dessus. Ailleurs, le sélecteur se réduit.
+          className={`prefs-panel-head edge-px-5 py-3 flex items-center justify-between flex-shrink-0${isMobile ? ' flex-wrap' : ''}`}
           style={{ borderBottom: '1px solid var(--panel-border)' }}
         >
           {/* ⚠️ `min-w-0` et la troncature ne sont pas cosmétiques : sans eux, le
@@ -624,7 +626,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
               </select>
             )}
           </div>
-          <div className="flex items-center gap-1 flex-shrink-0">
+          <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
             <button
               onClick={() => setConfirmReset(true)}
               className="text-[11px] px-2 py-1 rounded-md transition-colors prefs-tap-btn"

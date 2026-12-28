@@ -111,6 +111,10 @@ export function PrefRow({ label, hint, control, stacked, disabled, labelFor, hin
 /**
  * Choix exclusif en segments. Des boutons simples (rôle radio) : un clic
  * compte toujours, sans la double sélection d'un vrai groupe de radios.
+ *
+ * Largeurs égales tant que les mots y tiennent. Un mot long (« Nieprzeczytane »,
+ * « Veröffentlichungsdatum ») prend sa largeur sur ses voisins, et à 320 px
+ * passe à la ligne : jamais de `min-w-0` ici, il débordait de son bouton.
  */
 export function Segmented<T extends string>({ label, value, options, onChange, className = '' }: {
   label: string;
@@ -123,7 +127,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   return (
     <div
       id={id}
-      className={`flex gap-1 p-0.5 rounded-lg ${className}`}
+      className={`flex flex-wrap gap-1 p-0.5 rounded-lg ${className}`}
       role="radiogroup"
       aria-label={label}
       style={{ background: 'var(--panel-header-bg)', border: '1px solid var(--panel-border)' }}
@@ -137,7 +141,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(opt.value)}
-            className="flex-1 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors min-w-0"
+            className="flex-1 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors"
             style={{
               background: selected ? 'var(--accent)' : 'transparent',
               color: selected ? 'var(--on-accent)' : 'var(--list-title)',

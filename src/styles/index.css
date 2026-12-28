@@ -2044,6 +2044,9 @@ html {
    le nom flottait au milieu de la ligne sur téléphone. */
 [data-layout="mobile"] .prefs-tap-btn.text-left { display: flex; justify-content: flex-start; }
 [data-layout="mobile"] .prefs-tap-swatch { width: 44px; height: 44px; }
+/* Une couleur `#rrggbb` tient toujours ; `rgba(255, 255, 255, 0.06)` est coupé,
+   et se lit en entier au toucher (le champ) et dans le nom du bouton. */
+[data-layout="mobile"] .prefs-color-value { max-width: 120px; }
 
 /* « Par flux et catégorie » (Préférences → IA, `ai/RoutingBlock.tsx`) : une
    matrice, une ligne par catégorie et par flux. UNE grille pour tout le bloc,

@@ -395,7 +395,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 className="rounded-md text-sm"
                 style={rowStyle}
               >
-              <div className="flex items-center gap-2 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2">
                 {/* Name + provider badge */}
                 <div className="flex-1 min-w-0">
                   {/* Un `truncate` sur un <span> en ligne ne coupe rien : le nom

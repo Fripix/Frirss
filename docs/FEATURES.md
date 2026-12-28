@@ -11013,10 +11013,26 @@ réglage clair/sombre du système.
   français, hors de l'écran avec des polices plus larges). Mesuré contre la
   feuille construite dans les dix langues : le bouton finit au bord de la
   ligne. Test : `AppearanceTab.narrow.test.tsx`.
+- **Lignes de couleur** (1.12.1) : le nom passe à la ligne au lieu d'être coupé,
+  et sur téléphone une valeur `rgba(…)` est bornée à 120 px
+  (`.prefs-color-value`) ; elle se lit en entier dans le champ qu'ouvre un
+  toucher. « Séparateur (barre latérale) » se lisait « S… » à 320 px. Mesuré
+  dans les dix langues à 320, 390, 768 et 1440 px. Test :
+  `AppearanceTab.colorRow.test.tsx`.
 
 ---
 
 ## Préférences
+
+**Mots longs et texte agrandi** (1.12.1). Les choix en segments (`Segmented`)
+ont des largeurs égales tant que les mots y tiennent ; un mot long prend sa
+largeur sur ses voisins, puis les boutons passent à la ligne
+(« Veröffentlichungsdatum » sortait du sien de 38 px à 320 px,
+« Nieprzeczytane » de 28). Avec le texte du navigateur à 200 % sur un
+téléphone, « Réinitialiser » et la croix passent sous le titre au lieu de
+s'écrire dessus ; la durée du tirage, « Importer », les proportions d'image et
+les lignes de comptes tiennent aussi dans l'écran. À la taille normale, rien ne
+bouge. Tests : `prefsUi.segmented.test.tsx`, `Preferences.header.test.tsx`.
 
 **Navigation dépliable, une page par section** (1.11.0, décision du
 propriétaire). La colonne de gauche liste les sections, chacune avec son

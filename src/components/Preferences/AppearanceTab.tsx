@@ -233,7 +233,7 @@ function ThemeSection() {
         <PrefGroupTitle>
           {t('preferences.themes.share')}
         </PrefGroupTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={exportTheme}
             className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors hover-tint"
@@ -573,7 +573,10 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
       onMouseLeave={selectable ? () => onFocus(null) : undefined}
       onClick={selectable ? onTogglePin : undefined}
     >
-      <label className="text-[13px] flex-1 min-w-0 truncate" style={{ color: 'var(--reading-text)' }}>
+      {/* Un nom long passe à la ligne, et une valeur `rgba(…)` est bornée sur
+          téléphone (`.prefs-color-value`) : elle ne laissait que 17 px au nom à
+          320 px (« S… »). */}
+      <label className="text-[13px] flex-1 min-w-0 break-words" style={{ color: 'var(--reading-text)' }}>
         {label}
         {isModified && (
           <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full align-middle" style={{ background: 'var(--accent)' }} />
@@ -634,7 +637,8 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
           <button
             onClick={() => { setHex(value); setEditing(true); }}
             aria-label={t('app.labelValue', { label, value })}
-            className="text-xs font-mono px-1.5 py-0.5 rounded hover-tint transition-colors"
+            title={value}
+            className="prefs-color-value truncate text-xs font-mono px-1.5 py-0.5 rounded hover-tint transition-colors"
             style={{ color: 'var(--list-summary)' }}
           >
             {value}
@@ -817,7 +821,7 @@ function GridCardsSection() {
             {t('preferences.gridCards.ratio')}
           </span>
           <div
-            className="flex gap-0.5 p-0.5 rounded-md w-[148px] shrink-0"
+            className="flex gap-0.5 p-0.5 rounded-md min-w-[148px] shrink-0"
             role="radiogroup"
             aria-labelledby="grid-image-ratio-label"
             style={{ background: 'var(--panel-header-bg)', border: '1px solid var(--panel-border)' }}

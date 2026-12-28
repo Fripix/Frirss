@@ -80,3 +80,15 @@ describe('Préférences — en-tête', () => {
     expect(resetToDefault).toHaveBeenCalledTimes(1);
   });
 });
+
+// Texte du navigateur à 200 %, téléphone de 390 px : « Réinitialiser » s'écrivait
+// sur « Préférences » (49 px de recouvrement en français, 94 en ukrainien).
+describe('Préférences — en-tête, texte agrandi', () => {
+  it('phone: the buttons may go under the title ; elsewhere the theme select shrinks instead', () => {
+    renderAt('mobile');
+    expect(document.querySelector('.prefs-panel-head')!.classList.contains('flex-wrap')).toBe(true);
+    cleanup();
+    renderAt('desktop');
+    expect(document.querySelector('.prefs-panel-head')!.classList.contains('flex-wrap')).toBe(false);
+  });
+});
