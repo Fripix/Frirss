@@ -89,21 +89,21 @@
  *     revient avec elle, même un crédit répété (REG-246) ; le logo du bouton
  *     « source préférée » de Google ne passe plus dans l'article (REG-247) :
  *     les extraits v14 sont refaits.
- * 16 : 1.11.5 — une page de plus de 2 Mo ne perd plus de texte quand
+ * 16 : 1.12.0 — une page de plus de 2 Mo ne perd plus de texte quand
  *     « <script » est écrit hors d'un vrai script (valeur d'attribut,
  *     `<title>`, `<textarea>`, `<style>` : #43) ; un paragraphe dont le lien
  *     écrit sa propre adresse revient dans le corps (Docker, #6) ; la vidéo
  *     d'un `<lite-youtube>` est montrée (#17) : les extraits v15 sont refaits.
- * 17 : 1.11.5 — les noms d'attributs de la page sont lus en minuscules, comme
+ * 17 : 1.12.0 — les noms d'attributs de la page sont lus en minuscules, comme
  *     le navigateur : le `srcSet` relatif d'un site Next.js devient absolu
  *     (photo d'en-tête cassée d'IamExpat), et le `srcset` d'une image remise
  *     par la garde n'est plus coupé à ses virgules (REG-343) : les extraits
  *     v16 sont refaits.
- * 18 : 1.11.5 (campagne r2) — les cartes de lien de Ghost (`kg-bookmark-card`)
+ * 18 : 1.12.0 (campagne r2) — les cartes de lien de Ghost (`kg-bookmark-card`)
  *     que Readability retire reviennent (selfh.st) ; un script retiré d'une
  *     page de plus de 2 Mo ne recolle plus le texte qui l'entoure
  *     (« 3<<script>…</script>Bob said… ») : les extraits v17 sont refaits.
- * 19 : 1.11.5 (campagne r3) — la vidéo d'un lecteur YouTube `video-id` (blog
+ * 19 : 1.12.0 (campagne r3) — la vidéo d'un lecteur YouTube `video-id` (blog
  *     de Google) est montrée ; les sections qui suivent le corps sous un
  *     intertitre du corps reviennent (CERT-FR) ; l'intertitre écrit dans son
  *     ancre revient (Node.js) ; les infobulles Twoslash au survol sortent du

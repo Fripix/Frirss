@@ -61,8 +61,9 @@ la release publiée.
   l'article que pour vous, connecté à votre FriRSS. Avec plusieurs serveurs,
   l'adresse nomme le serveur et FriRSS bascule dessus (« Serveur … ouvert »).
   Un article introuvable le dit (« Article introuvable »), un échec réseau
-  aussi (« Impossible d'ouvrir l'article »). Les boutons
-  Précédent / Suivant du navigateur ne changent pas. Dix langues.
+  aussi (« Impossible d'ouvrir l'article »). Hors ligne, l'adresse d'un article gardé sur
+  l'appareil l'ouvre aussi. Les boutons Précédent / Suivant du navigateur ne
+  changent pas. Dix langues.
 
 ## Corrigé
 
@@ -179,7 +180,8 @@ la release publiée.
 - **Serveur lent à répondre** : au bout de cinq secondes, l'application le dit
   et propose « Afficher la liste gardée », au lieu de laisser l'écran vide
   jusqu'à plus d'une minute. La réponse ne bouge rien : un bandeau propose de
-  recharger la liste.
+  recharger la liste. Tant que cette liste gardée est affichée, « Tout lu » ne
+  marque rien et le dit.
 
 - **Mot de passe d'API refusé** : une étoile, une étiquette, « À lire plus
   tard » ou la lecture d'un article revenait comme avant sans un mot. Un message
@@ -202,9 +204,8 @@ la release publiée.
 
 - **Étiquettes** : quand le serveur répondait « trop de requêtes » au
   démarrage, les étiquettes manquaient dans la barre latérale jusqu'au retour
-  sur l'onglet ; elles sont relues au relevé suivant. Une étiquette supprimée
-  sur un appareil n'est plus recréée quand un autre, resté ouvert, la coche
-  dans son menu « Étiquettes » : le menu relit la liste à chaque ouverture.
+  sur l'onglet ; elles sont relues au relevé suivant. Le menu « Étiquettes » relit la
+  liste à chaque ouverture.
 
 - **Ordre ou tri changé sur un autre appareil** : au chargement suivant, la
   liste pouvait rester sur son affichage d'attente, ou dans l'ancien ordre.
@@ -267,7 +268,9 @@ la release publiée.
   le menu contextuel d'une ligne et rend le focus à la ligne (le menu restait
   affiché, les raccourcis coupés). Pour un compte sans étiquette, le menu
   « Étiquettes » prend le focus (il fallait dix Tab pour atteindre son champ),
-  et la liste d'étiquettes du volet montre son anneau de focus.
+  et la liste d'étiquettes du volet montre son anneau de focus. Après « Tout
+  marquer comme lu » avec passage au suivant, ou un flux choisi dans la palette,
+  le focus suit le flux ouvert dans la barre latérale.
 
 - **Traductions par l'IA** : le texte traduit ne peut plus changer
   l'apparence de l'application (barre latérale cachée) ni y ajouter des champs
@@ -366,7 +369,8 @@ la release publiée.
   affiché comme auteur, et la barre d'une citation arabe est du bon côté. En
   balayant, l'article suivant montre tout de suite ses étiquettes. Au clavier,
   ← et → font défiler un tableau large au lieu de changer d'article. Dans la
-  liste, l'aperçu ne colle plus deux paragraphes.
+  liste, l'aperçu ne colle plus deux paragraphes. Un bloc de code dans une case
+  de tableau garde ses retours à la ligne.
 
 - **Noms d'étiquettes et de catégories** : une étiquette ou une catégorie
   nommée « constructor » ou « toString » remplaçait toute l'application par un
@@ -387,8 +391,7 @@ la release publiée.
 
 - **Compteurs hors ligne** : relancée sans réseau, l'application tient compte
   de tout ce qui a été lu avant de la fermer, et garde les totaux de Favoris et
-  d'« À lire plus tard ». Les compteurs se mettent aussi à jour dès un
-  désabonnement.
+  d'« À lire plus tard ».
 
 - **Plusieurs comptes dans le même navigateur** : un compte pouvait recevoir,
   et enregistrer sous son nom, les réglages du compte précédent (titre, logo,
@@ -420,10 +423,8 @@ la release publiée.
   visible. Sur iPad, tourner l'écran avec un article ouvert ne pousse plus le
   bouton « + » hors de la barre.
 
-- **Retour Android après un rechargement** : quand Android recharge
-  l'application, un Retour ferme l'article ouvert au lieu de quitter, et les
-  rechargements n'ajoutent plus de Retour sans effet. Un Retour pressé pendant
-  qu'un article venu d'un lien se charge est respecté.
+- **Retour Android après un rechargement** : un rechargement ne laisse plus de
+  Retour sans effet.
 
 - **Tourner l'appareil** garde la place dans l'article au lieu de revenir au
   début.
@@ -469,8 +470,7 @@ la release publiée.
   sans fermer les Préférences.
 - **Lecteurs d'écran** : une connexion refusée est annoncée.
 - **Hors ligne** : fermer l'app juste après avoir fait des centaines de gestes
-  n'en perd presque plus, et recharger la page (ou ouvrir l'adresse d'un
-  article gardé) affiche l'article.
+  n'en perd presque plus.
 - **Connexion SSO** alors qu'un autre compte était ouvert : vous arrivez sur
   votre propre serveur, et non sur une erreur.
 - **Non lus** : charger la suite ne saute plus d'article quand le dernier
@@ -484,21 +484,22 @@ la release publiée.
 - **Article complet** : un échec s'affiche là où vous lisez, sans perdre votre
   place. Une page « Ask HN » de Hacker News donne la question entière, sans la
   liste d'auteurs, et l'appel à s'abonner de Numerama ne ferme plus ses
-  récapitulatifs.
+  récapitulatifs. Un « {} » vide ne s'affiche plus avant le titre
+  (conflagrate.software).
 - **Vignettes** : un bouton « Tweet » ne sert plus d'image aux articles de
   Slashdot.
 - **Mise en page** : dans les Préférences, chaque interrupteur est aligné sur son
   texte ; le bouton « + » reste visible quand la barre latérale est étroite ;
-  sur un téléphone couché, l'article garde une largeur lisible même avec trois
-  colonnes.
+  sur un téléphone, quand trois colonnes ne laissent pas la place de lire,
+  FriRSS en affiche deux ; le réglage ne change pas.
 - **Safari sur iPhone** : la bande de l'heure suit un changement de thème sans
   recharger la page.
 
 ## Sécurité
 
-- **Bibliothèques mises à jour** : `axios` et `domutils` passent aux versions
-  qui corrigent les huit failles annoncées les 22 et 23 décembre 2026. L'image
-  est construite avec Node 26.15.1, qui corrige une faille critique de Node.
+- **Bibliothèques mises à jour** : `axios`, `domutils`, `css-what` et `semver`
+  passent aux versions qui corrigent les failles annoncées en décembre 2026.
+  L'image passe à Node 26.15.1, qui corrige une faille critique de Node.
 - **Connexion SSO** : un lien piégé ne peut plus fermer votre session ni vous
   connecter au compte d'un autre.
 - **Adresse d'un serveur** : une adresse qui contient un nom et un mot de passe
@@ -507,3 +508,7 @@ la release publiée.
 - **Requêtes et sauvegardes piégées** : le serveur y résiste mieux, et l'aperçu
   d'une sauvegarde masque aussi un mot de passe Redis écrit en paramètre ou sans
   schéma.
+- **Adresses réservées** : le serveur refuse aussi d'appeler `192.0.0.0/24` (où
+  Oracle Cloud place ses métadonnées) et les adresses à partir de `224.0.0.0`.
+- **Première installation** : une restauration lancée en même temps que la
+  création du premier compte ne peut plus remplacer ce compte.

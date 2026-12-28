@@ -28,7 +28,7 @@ Only the latest released version receives fixes. Always run an up-to-date image.
 FriRSS holds the credentials to your FreshRSS server, so a few things are not optional:
 
 - FreshRSS passwords and tokens are **encrypted at rest**. Once a server is added they never reach the browser again — not in a response, not in a URL, not in a log — and changing a server's address requires new credentials, so the stored tokens can never be pointed at another host.
-- All FreshRSS traffic goes through the authenticated backend (the **same-origin proxy**, and the feed icon cache, which only requests icons from the account's own FreshRSS server and follows its redirects under the same guard; it keeps 64 MB of icons at most, checked on every write) with an anti-SSRF guard: it rejects targets that *resolve* to a private address, and re-checks every redirect hop.
+- All FreshRSS traffic goes through the authenticated backend (the **same-origin proxy**, and the feed icon cache, which only requests icons from the account's own FreshRSS server and follows its redirects under the same guard; it keeps 64 MB of icons at most, checked on every write) with an anti-SSRF guard: it rejects targets that *resolve* to a private or reserved address, and re-checks every redirect hop.
 - The app page **and its static assets** carry a **Content-Security-Policy** (`script-src 'self'`) along with `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy`.
 - The backend runs **unprivileged** in the container (`PUID`/`PGID`, 1000 by default): code execution inside Node no longer owns the data directory, where the JWT secret and the token-encryption key live. The data directory is adopted on start, so upgrading needs no action.
 - **Registration is closed by default.** Only the very first account — the administrator — can be created without someone opening sign-ups in *Preferences → Administration*.
@@ -37,7 +37,7 @@ FriRSS holds the credentials to your FreshRSS server, so a few things are not op
 - The optional Instapaper token is encrypted at rest like FreshRSS tokens and only ever sent to `www.instapaper.com` (see below).
 - JWT verification is pinned to HS256, and the runtime image ships neither npm nor its dependency tree — nothing there is executed, and it was the source of most reported CVEs.
 
-Dependency and image scans run on every push and can be launched by hand; the current state is in [GitHub Actions](https://github.com/Fripix/Frirss/actions/workflows/security.yml).
+Shipped dependencies are audited every day, and whenever they change on `main`; the audit can also be launched by hand. The current state is in [GitHub Actions](https://github.com/Fripix/Frirss/actions/workflows/security.yml).
 
 ## Notes for self-hosters
 

@@ -8238,7 +8238,8 @@ serveur de développement en 1.4.4.)*
 - **Version de l'extraction** (1.9.0 — `server/extractVersion.ts` et
   `src/lib/extractVersion.ts`, même valeur vérifiée par
   `server/test/cache.test.ts`). À monter à chaque changement du résultat de
-  l'extraction pour une même page. **20** depuis la 1.12.0 (paragraphe
+  l'extraction pour une même page. **28** depuis la 1.12.0 (détail de 20 à 28 dans
+  `server/extractVersion.ts` ; 20 : paragraphe
   `aria-hidden` montré, ancre `aria-hidden` d'un intertitre, texte réservé
   aux lecteurs d'écran hors de la part des liens, sections remises
   entières) ; 19 depuis la campagne 1.11.5-r3 (les

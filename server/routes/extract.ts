@@ -42,7 +42,7 @@ function loggableTarget(url: string): string {
  * La durée est bornée par le refus rapide et le délai du worker
  * (`server/extract.ts`), et l'analyse ne tourne plus sur la boucle principale.
  *
- * Depuis la 1.11.5 (#43), le plafond porte sur la page SANS ses scripts quand
+ * Depuis la 1.12.0 (#43), le plafond porte sur la page SANS ses scripts quand
  * elle le dépasse : des articles ordinaires pèsent 2,1 Mo dont ~96 % de
  * scripts. Une page sous le plafond passe telle quelle. Voir
  * `server/stripScripts.ts` et `MAX_DOWNLOAD_BYTES`.

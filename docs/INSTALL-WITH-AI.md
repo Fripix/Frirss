@@ -122,6 +122,7 @@ Only if they want it:
 - **AI summaries and translations** — configured inside the app, in *Preferences → AI*, by the administrator. No variable. The administrator can also write *summary instructions* there (language, length, style) and assign them per account. With a local Ollama, Ollama itself must run with `OLLAMA_CONTEXT_LENGTH=16384`.
 - **Save to Instapaper** — per user, in *Preferences → Account → Instapaper*, with a personal token the person creates on their own Instapaper account ([steps](https://github.com/Fripix/Frirss/blob/main/docs/CONFIGURATION.md#save-to-instapaper)). No variable, nothing for the administrator. The server needs outbound HTTPS to `www.instapaper.com`.
 - **Single sign-on (OIDC)** — configured inside the app, in *Preferences → Administration*. Set `FRIRSS_BASE_URL` first.
+- **Sign-in portal in front of FriRSS** (Cloudflare Access, Authelia…) — nothing to set up. Keep `/api/` behind it; only `/api/health` may be exempted.
 - **Backups** — *Preferences → Administration → Backup* (an encrypted file with a mandatory passphrase), or a snapshot of the data folder: `docker exec frirss node scripts/backup-db.js /app/data/backups`. Either way, copy the result off that machine.
 - **Updating** — read the [release notes](https://github.com/Fripix/Frirss/releases), back up, then `docker compose pull && docker compose up -d`; with `docker run`, `docker pull ghcr.io/fripix/frirss:latest`, `docker rm -f frirss`, and the same `docker run` again. The data folder stays, as long as `docker run` is started from the same folder as the first time.
 
@@ -180,5 +181,5 @@ All optional. `docker run`: `-e NAME=value` before the image name. Compose: unde
 | `CACHE_SYNC_ACTIVE_DAYS` | Only pre-fetch for users seen in the last N days | `7` |
 | `CACHE_SYNC_PARALLEL_USERS` | Users pre-fetched in parallel | `3` |
 | `FRIRSS_REFRESH_MAX_FEEDS` | Feeds refreshed per press of the refresh button | `1000` |
-| `FRIRSS_PROXY_RATE_LIMIT` | Proxied, extraction and AI requests per user per minute (`0` disables) | `600` |
+| `FRIRSS_PROXY_RATE_LIMIT` | Proxied, extraction, AI and Instapaper requests per user per minute (`0` disables) | `600` |
 | `FRIRSS_DATA_DIR` | SQLite database directory inside the container; leave it at `/app/data` | `/app/data` |

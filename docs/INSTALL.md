@@ -61,7 +61,7 @@ Set your time zone in it (the `TZ=` line), then start it:
 docker compose up -d
 ```
 
-The optional settings are already in the file, commented out: remove the `# ` in front of a `# - NAME=value` line to turn it on.
+The most common optional settings are already in the file, commented out: remove the `# ` in front of a `# - NAME=value` line to turn it on.
 
 ### Unraid
 
