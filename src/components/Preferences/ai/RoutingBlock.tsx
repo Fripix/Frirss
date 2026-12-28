@@ -258,7 +258,7 @@ export default function RoutingBlock() {
     <section className="space-y-3">
       <BlockTitle navLabel={t('preferences.navShort.routing')}>{t('ai.routing.title')}</BlockTitle>
       <PrefIntro>{t('ai.routing.hint')}</PrefIntro>
-      <Segmented label={t('ai.routing.chooseSetting')} value={shown} options={settings} onChange={setShown} className={`[&>button]:px-2 ${breakpoint === 'mobile' ? '[&>button]:basis-[30%]' : ''}`} />
+      <Segmented label={t('ai.routing.chooseSetting')} value={shown} options={settings} onChange={setShown} className={`ai-routing__settings [&>button]:px-2 ${breakpoint === 'mobile' ? '[&>button]:basis-[30%]' : ''}`} />
       <p data-routing-what className="text-[13px] leading-snug" style={{ color: 'var(--list-title)' }} aria-live="polite">
         {settings.find((x) => x.value === shown)?.text}
       </p>

@@ -2224,7 +2224,14 @@ html {
   font-size: 0.8125rem;
   cursor: pointer;
 }
-@media (pointer: coarse) { .ai-routing__pick { min-height: 44px; } }
+/* Une tablette tenue à l'horizontale a la disposition d'ordinateur : boutons et
+   menus ancrés y gardaient les 40 px communs. */
+@media (pointer: coarse) {
+  .ai-routing__settings > button,
+  button.ai-routing__name,
+  .ai-routing__pick,
+  .anchored-menu [role^="menuitem"] { min-height: 44px; }
+}
 [data-layout="mobile"] .ai-routing__row { column-gap: 4px; padding: 2px 2px 2px 6px; }
 [data-layout="mobile"] .ai-routing__row--feed { padding-left: 14px; }
 [data-layout="mobile"] .ai-routing__pick { padding: 0 4px; }

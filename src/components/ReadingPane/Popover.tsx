@@ -94,7 +94,7 @@ export default function Popover({ anchor, onClose, children, header, label }: {
 
   // Trop haut pour l'écran : la liste défile, le champ de filtre reste en vue.
   const scroll = pos.maxHeight === undefined ? '' : 'min-h-0 overflow-y-auto';
-  const boxClass = 'fixed z-[61] min-w-[180px] max-w-[min(280px,calc(100vw-16px))] rounded-lg p-1 shadow-xl';
+  const boxClass = 'anchored-menu fixed z-[61] min-w-[180px] max-w-[min(280px,calc(100vw-16px))] rounded-lg p-1 shadow-xl';
   const boxStyle = { ...pos, background: 'var(--panel-bg)', border: '1px solid var(--panel-border)' };
 
   return (

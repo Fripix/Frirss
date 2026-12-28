@@ -6102,7 +6102,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   complet). À 320 px en français, « Comme au-dessus (non) » laisse 80 px au nom ;
   si le mot le plus long du nom n'y tient pas, ou si le texte est agrandi, le
   choix passe dessous, à droite (`flex-wrap`, `.ai-routing__name`). Au doigt,
-  44 px de haut. Mesuré avec 600 flux dépliés : trois fois moins d'éléments que
+  44 px de haut, les cinq boutons et les lignes des menus ancrés (`Popover`,
+  classe `anchored-menu`) compris, tablette à l'horizontale comprise. Mesuré avec 600 flux dépliés : trois fois moins d'éléments que
   la matrice.
   **Données inchangées** : `aiCategoryAutoSummary` / `aiCategoryAutoTranslate` /
   `aiCategoryAutoSummaryTranslate` / `aiCategoryPanel` (`{ nom: true | false }`)

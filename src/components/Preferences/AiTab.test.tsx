@@ -1373,6 +1373,19 @@ describe('AiTab — « Par flux et catégorie »', () => {
     expect(screen.getByText('ai.routing.hint')).toBeTruthy();
     expect(document.querySelector('[data-routing-key], [data-sample], .ai-routing svg:not([aria-hidden])')).toBeNull();
   });
+  it('on a touch tablet in the desktop layout: 44 px for the five buttons, the rows and the menu', () => {
+    render(<AiTab active />);
+    const tabs = screen.getByRole('radiogroup', { name: 'ai.routing.chooseSetting' });
+    expect(tabs.classList).toContain('ai-routing__settings');
+    fireEvent.click(control('Panel', 'Tech'));
+    expect(screen.getByRole('menu').classList).toContain('anchored-menu');
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/styles/index.css'), 'utf8');
+    const coarse = [...css.matchAll(/@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+    for (const selector of ['.ai-routing__settings > button', 'button.ai-routing__name', '.ai-routing__pick', '.anchored-menu [role^="menuitem"]']) {
+      const rule = coarse.split('}').find((r) => r.split('{')[0].split(',').some((x) => x.trim() === selector));
+      expect(rule, selector).toMatch(/min-height: 44px/);
+    }
+  });
   it('on touch: 44 px targets, and the choices in a bottom sheet named after the setting and the row', () => {
     useUiStore.setState({ layoutMode: 'mobile' });
     render(<AiTab active />);
