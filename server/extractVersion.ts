@@ -155,5 +155,8 @@
  *     la question, pas des auteurs sans leur texte ; des accolades vides
  *     avant le titre n'ouvrent plus l'article (conflagrate.software) : les
  *     extraits v27, servis à l'instance de test, sont refaits.
+ * 29 : 1.12.1 — les formules mathématiques (MathML) s'écrivent en texte dans
+ *     l'extrait gardé par le navigateur, qui les effaçait : les extraits v28
+ *     ont des trous dans leurs phrases, ils sont refaits.
  */
-export const EXTRACT_VERSION = 28;
+export const EXTRACT_VERSION = 29;

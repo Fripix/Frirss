@@ -1,4 +1,5 @@
 import type { Article } from '../types';
+import { mathAsPlain } from './mathText';
 
 /**
  * Règles de correspondance de la recherche côté client.
@@ -99,7 +100,7 @@ const RAW_TEXT = /<(script|style)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi;
  * redeviendrait une balise à retirer.
  */
 export function stripHtml(html: string): string {
-  const text = html.replace(RAW_TEXT, ' ').replace(/<[^<>]*>/g, ' ');
+  const text = mathAsPlain(html).replace(RAW_TEXT, ' ').replace(/<[^<>]*>/g, ' ');
   return decodeEntities(text).replace(/\s+/g, ' ').trim();
 }
 

@@ -16,6 +16,8 @@
 // de trois entrées. `articleBody.displayedHtml()` fabrique le HTML lui-même et
 // choisit la même source ; ici on décide seulement ce que l'écran expose.
 
+import { mathAsPlain } from './mathText';
+
 export interface ReadingBodyInput {
   /** HTML du flux RSS, tel qu'il est venu avec la liste d'articles. */
   rssHtml?: string | null;
@@ -64,7 +66,7 @@ export function hasRenderableContent(html?: string | null): boolean {
  * blancs resserrés.
  */
 function visibleText(html: string): string {
-  return decodeEntities(html
+  return decodeEntities(mathAsPlain(html)
     .replace(/<[^<>]*>/g, ' ')
     .replace(/&nbsp;|&#160;|&#xa0;/gi, ' '))
     .replace(/\s+/g, ' ')

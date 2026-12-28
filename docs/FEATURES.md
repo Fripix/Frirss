@@ -4813,7 +4813,42 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
 - **Piège majeur** : le profil DOMPurify `html: true` **retire `<iframe>` et
   `<svg>`**, silencieusement. Une icône SVG dans le HTML d'un article ressort
   vide — dessiner ces icônes en CSS. Ne **pas** élargir le profil : le HTML des
-  articles vient de sources non fiables.
+  articles vient de sources non fiables. Il retire aussi `<math>` : voir la
+  ligne suivante.
+- **Formules mathématiques en texte** (1.12.1, `src/lib/mathText.ts`) : une
+  formule MathML s'écrit en texte simple **avant** l'assainissement, qui passe
+  ensuite dessus comme sur le reste. Avant, DOMPurify l'effaçait avec son
+  contenu : « Soit β = 0,2 le pas » s'affichait « Soit  le pas ».
+  - **Forme** : indices et exposants en `<sub>` et `<sup>`, fraction
+    `(a + b)/(2c)`, racine `√(x + 1)`, `(√x)²`, matrice `[a, b; c, d]`, équations
+    alignées une par ligne, accents posés sur leur lettre. Le tout dans un
+    `<bdi class="math-text" dir="ltr">`, qui garde son sens dans un article
+    arabe et ne compte pas dans le calcul du sens de l'article. Une formule en
+    bloc passe à la ligne si du texte la touche. Une longue formule se coupe en
+    fin de ligne.
+  - **Sécurité** : rien de la formule n'est recopié, ni balise ni attribut ; la
+    sortie n'est faite que de texte, `<sub>`, `<sup>` et `<br>`. Profondeur (60)
+    et nombre de nœuds (200 000 par document) bornés, comme la longueur d'une
+    formule (20 000 caractères, sans les blancs) : au-delà, le texte seul, en entier. Le coût suit
+    la taille de l'article : l'aperçu se calcule au chargement de la liste.
+  - **Une seule fois** : le LaTeX d'une `<annotation>` ne reste que si la
+    formule n'a que lui. FreshRSS retire la balise et laisse ce LaTeX à nu : il
+    part s'il a les mêmes lettres et chiffres, dans le même ordre, ou des
+    commandes sans un seul mot étranger à la formule. Quand la page montre la
+    formule en image (Wikipédia), c'est l'image qui reste, sauf en texte seul.
+    Le rendu visuel de KaTeX et de MathJax 2 part aussi : il est `aria-hidden`
+    (FreshRSS le garde ; il renomme `class`), n'est fait que de `<span>` ou de
+    `<nobr>`, et a exactement les lettres et chiffres de la formule, dans le même
+    ordre sauf là où le rendu empile (fraction, racine, bornes).
+  - ⚠️ **Dans le doute, les deux restent** : un mot, un lien ou un appel de note
+    à côté d'une formule n'est jamais retiré, une phrase avalée par une formule
+    jamais refermée non plus. Un agrégateur qui retire `aria-hidden` laisse donc
+    voir les formules en double.
+  - **Partout** : `displayedHtml` (volet, balayage, traduction), les trois
+    assainisseurs et `sanitizeExtracted` (copies hors ligne) par `mathAsHtml` ;
+    recherche, aperçu de la liste, durée et résumé par `mathAsPlain`, qui écrit
+    `x_i` et `10^6`. Une formule seule dans son bloc ne part pas en traduction.
+  - Tests : `src/lib/mathText.test.ts`.
 - **Barre d'action (desktop) personnalisable** (1.9.0) : chacun des douze
   boutons se masque depuis Préférences → Mise en page ; sans aucun bouton,
   la barre disparaît et la progression passe en liseré en haut. Voir

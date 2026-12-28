@@ -2,6 +2,7 @@ import { Readability } from '@mozilla/readability';
 import { useAuthStore } from '../stores/authStore';
 import { dropNonVideoIframes } from '../lib/youtube';
 import { absolutizeUrls, resolveSrcset } from './absolutizeUrls';
+import { mathAsHtml } from '../lib/mathText';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { markupTooComplex } from '../lib/markupBounds';
 import { imageIdentity } from '../lib/imageIdentity';
@@ -45,7 +46,7 @@ export interface ExtractedContent {
  * Un stockage qui correspond au contrat d'affichage ne dépend de personne.
  */
 export function sanitizeExtracted(html: string): string {
-  return dropNonVideoIframes(purifyToString(html, {
+  return dropNonVideoIframes(purifyToString(mathAsHtml(html), {
     ADD_TAGS: ['iframe'],
     ADD_ATTR: ['allow', 'allowfullscreen'],
     ALLOW_DATA_ATTR: false,

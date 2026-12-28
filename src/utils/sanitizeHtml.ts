@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import { reserveImgAspect } from '../lib/imageAspect';
 import { markLists } from '../lib/articleLists';
 import { markTallImages } from '../lib/tallImage';
+import { mathAsHtml } from '../lib/mathText';
 import { purifyToString, releaseDocument } from '../lib/parsedDocument';
 import { hasRtl, mostlyRtl, needsRtl, opensRtl, plainLtr, type DirTexts } from '../lib/textDirection';
 
@@ -100,7 +101,7 @@ const CONFIG = {
 export function sanitizeHtml(html: string | null | undefined): string {
   if (!html) return '';
   // Document interne vidé : voir `parsedDocument.ts` (vidéo, `<source media>`).
-  return purifyToString(html, CONFIG);
+  return purifyToString(mathAsHtml(html), CONFIG);
 }
 
 /**
@@ -128,7 +129,7 @@ const TRANSLATION_CONFIG = {
 /** `sanitizeHtml` pour un segment traduit par l'IA (voir `TRANSLATION_CONFIG`). */
 export function sanitizeTranslation(html: string | null | undefined): string {
   if (!html) return '';
-  return purifyToString(html, TRANSLATION_CONFIG);
+  return purifyToString(mathAsHtml(html), TRANSLATION_CONFIG);
 }
 
 /** Un nœud qui ne montre rien : blancs (`&nbsp;` compris) ou `<br>`. */
@@ -230,8 +231,8 @@ export function markLinkCards(body: Element): void {
   }
 }
 
-/** Le code ne dit rien du sens d'un texte. */
-const NOT_PROSE = 'pre, code, kbd, samp, script, style, textarea, button, svg, math';
+/** Le code et les formules (`mathText.ts`) ne disent rien du sens d'un texte. */
+const NOT_PROSE = 'pre, code, kbd, samp, script, style, textarea, button, svg, math, .math-text';
 
 /**
  * Les textes d'`el` pour juger son sens, sur ses `max` premiers caractères.
@@ -339,7 +340,7 @@ export function sanitizeArticleBody(
   if (!html) return { html: '', dir: 'auto' };
   bodyPass = { eagerImages, images: 0, translated, blocks: [] };
   try {
-    const body = DOMPurify.sanitize(html, { ...CONFIG, RETURN_DOM: true }) as Element;
+    const body = DOMPurify.sanitize(mathAsHtml(html), { ...CONFIG, RETURN_DOM: true }) as Element;
     try {
       const dir = applyDirections(body, bodyPass.blocks);
       dropBlankLead(body);

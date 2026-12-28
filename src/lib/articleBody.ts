@@ -17,6 +17,7 @@
 // mémoïse. Rien ici ne connaît React.
 
 import { sanitizeArticleBody, type BodyDir } from '../utils/sanitizeHtml';
+import { mathAsHtml } from './mathText';
 import { articleVideoRef, dropVideoThumbnails, injectVideoFacades, type FacadeLabels } from './youtube';
 import { extractShown, hasRenderableContent } from './readingBody';
 import { imageIdentity } from './imageIdentity';
@@ -77,11 +78,11 @@ export function displayedHtml(
   extractedHtml?: string | null,
   opts: { forced?: boolean } = {},
 ): string {
-  if (!extractedHtml) return rssHtml || '';
+  if (!extractedHtml) return mathAsHtml(rssHtml || '');
   // Un extrait qui n'a pas la moitié du texte du flux est un morceau de la
   // page, pas l'article complet (L-04) : même règle que `readingBodyKind`,
   // `extractShown`. Sauf si le lecteur l'a demandé (`forced`).
-  if (hasRenderableContent(extractedHtml) && !extractShown(rssHtml, extractedHtml, opts.forced)) return rssHtml || '';
+  if (hasRenderableContent(extractedHtml) && !extractShown(rssHtml, extractedHtml, opts.forced)) return mathAsHtml(rssHtml || '');
   let html = extractedHtml;
   const imgMatch = rssHtml?.match(/<img[^>]+src=["']([^"']+)["']/i);
   if (imgMatch && !extractedHtml.includes(imgMatch[1]) && !holdsImage(extractedHtml, imgMatch[1])) {
@@ -93,7 +94,7 @@ export function displayedHtml(
       html = `<img src="${imgMatch[1].replace(/"/g, '&quot;')}" alt=""${said} />` + extractedHtml;
     }
   }
-  return html;
+  return mathAsHtml(html);
 }
 
 /** Une valeur d'attribut recopiée : rien n'en sort. */

@@ -47,6 +47,7 @@ import { instapaperErrorKey } from '../../lib/instapaperErrors';
 import { useAuthStore } from '../../stores/authStore';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { stripMediaForSummary, fitSummaryPayload } from '../../lib/aiPayload';
+import { mathAsPlain } from '../../lib/mathText';
 import { aiErrorMessage } from '../../lib/aiErrorKey';
 import { nextProvider } from '../../lib/aiRetry';
 import { sharedSummaryRequest, sharedTranslationRequest, summaryRequestKey, summaryTranslationKey } from './aiPending';
@@ -1112,7 +1113,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     setAiStatus('loading'); setAiError(null); setAiErrorProvider(undefined);
     try {
       const regenerate = opts?.regenerate === true;
-      const html = fitSummaryPayload(stripMediaForSummary(shownText));
+      const html = fitSummaryPayload(stripMediaForSummary(mathAsPlain(shownText)));
       const key = summaryRequestKey({ user: useAuthStore.getState().backendUser?.id, articleId: id, providerId, html, ratio: aiRatio, regenerate });
       const r = await sharedSummaryRequest(key, () => requestAiSummary({
         articleId: id, title: selectedArticle.title,

@@ -36,8 +36,19 @@ function isBreaker(node: Node): boolean {
   return isElement(node) && (node.matches(`${BREAKERS}, ${SKIPPED}`) || node.querySelector(BREAKERS) !== null);
 }
 
+/** Une formule (`mathText.ts`) part avec sa phrase, jamais seule : elle n'a rien à traduire. */
+const FORMULA = '.math-text';
+function readable(node: Node): boolean {
+  if (node.nodeType === 3) return HAS_LETTER.test(node.nodeValue ?? '');
+  if (!isElement(node) || node.matches(FORMULA)) return false;
+  if (!node.querySelector(FORMULA)) return HAS_LETTER.test(node.textContent ?? '');
+  const rest = node.cloneNode(true) as Element;
+  rest.querySelectorAll(FORMULA).forEach((formula) => formula.remove());
+  return HAS_LETTER.test(rest.textContent ?? '');
+}
+
 function hasLetter(nodes: Node[]): boolean {
-  return nodes.some((n) => (n.nodeType === 1 || n.nodeType === 3) && HAS_LETTER.test(n.textContent ?? ''));
+  return nodes.some(readable);
 }
 
 /** Segments du document dans l'ordre de lecture. Les éléments SKIPPED ne sont jamais descendus. */
@@ -58,7 +69,7 @@ function collectUnits(root: Element): Unit[] {
       const el = node as Element;
       if (el.matches(SKIPPED)) continue;
       if (el.matches(BLOCK_SELECTOR) && !el.querySelector(BREAKERS)) {
-        if (HAS_LETTER.test(el.textContent ?? '')) units.push({ kind: 'block', el });
+        if (readable(el)) units.push({ kind: 'block', el });
       } else {
         walk(el);
       }

@@ -1,3 +1,4 @@
+import { mathAsPlain } from './mathText';
 import { decodeEntities } from './searchMatch';
 
 /** Longueur de l'aperçu d'une carte, en caractères décodés. */
@@ -25,6 +26,6 @@ const TAG = /<(\/?(?:address|article|aside|blockquote|br|caption|center|dd|detai
  */
 export function previewText(html: string | undefined): string {
   if (!html) return '';
-  const text = html.replace(TAG, (_tag, block) => (block ? ' ' : '')).replace(/[ \t\r\n\f]+/g, ' ').trim();
+  const text = mathAsPlain(html).replace(TAG, (_tag, block) => (block ? ' ' : '')).replace(/[ \t\r\n\f]+/g, ' ').trim();
   return decodeEntities(text.slice(0, DECODE_WINDOW)).slice(0, PREVIEW_LENGTH);
 }
