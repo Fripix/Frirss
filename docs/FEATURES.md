@@ -6077,8 +6077,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   traduit automatiquement (catégorie à `true`, ou `autoFor('translate')` pour un
   flux), le volet de lecture traduit le résumé quoi que dise ce réglage. La
   ligne affiche donc « Oui (par « Traduire ») » (`viaTranslate`,
-  `withTranslate`), même par-dessus un « Non » propre, qui reste coché dans la
-  liste mais inerte (`aria-disabled`) : il reprend si Traduire s'éteint. Seul un
+  `withTranslate`), même par-dessus un « Non » propre, et la liste ouverte coche
+  cette même ligne. « Non » y est inerte (`aria-disabled`) ; celui qui était
+  enregistré reste gardé et reprend si Traduire s'éteint. Seul un
   « Oui » propre s'affiche tel quel. « FR » est la langue cible en code court
   (`summaryTranslateShort`, `aiTranslationLanguage` ou la langue d'interface).
   **IA** (le fournisseur) : « Par défaut » en gris, ou le nom du fournisseur.

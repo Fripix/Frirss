@@ -42,7 +42,7 @@ type RowState = { own: boolean | null; above: boolean; by?: string; viaTranslate
  * (`ReadingPane`, `autoTranslate || …`). Seul un « Oui » propre garde son nom.
  */
 function withTranslate(kind: RowKind, v: RowState, translateOn: boolean): RowState {
-  return kind === 'summaryTranslate' && translateOn && v.own !== true ? { own: v.own, above: true, viaTranslate: true } : v;
+  return kind === 'summaryTranslate' && translateOn ? { own: v.own, above: true, viaTranslate: true } : v;
 }
 
 function Chevron({ open }: { open: boolean }) {
@@ -194,9 +194,12 @@ export default function RoutingBlock() {
    * ne changerait rien à la lecture : il reste dans la liste, inerte.
    */
   const yesNo = (kind: RowKind, name: string, v: RowState, category: boolean, write: (v: boolean | null) => void) => {
-    const inherit = v.by === undefined ? t(v.above ? 'ai.routing.inheritOn' : 'ai.routing.inheritOff')
+    const inherit = v.viaTranslate ? t('ai.routing.viaTranslate')
+      : v.by === undefined ? t(v.above ? 'ai.routing.inheritOn' : 'ai.routing.inheritOff')
       : t(v.above ? 'ai.routing.byCategoryOn' : 'ai.routing.byCategoryOff', { name: v.by });
-    const text = v.viaTranslate ? t('ai.routing.viaTranslate') : v.own === null ? inherit : t(v.own ? 'ai.routing.yes' : 'ai.routing.no');
+    // Sous « Traduire », un « Non » enregistré ne vaut pas : la ligne et la liste montrent ce qui s'applique.
+    const value = v.viaTranslate && v.own === false ? null : v.own;
+    const text = value === null ? inherit : t(value ? 'ai.routing.yes' : 'ai.routing.no');
     const menuLabel = t(kind === 'summary' ? 'ai.routing.autoSummaryFor' : kind === 'translate' ? 'ai.routing.autoTranslateFor'
       : kind === 'summaryTranslate' ? 'ai.routing.summaryTranslateFor' : 'ai.routing.panelFor', { name });
     const choices: Choice<boolean | null>[] = [
@@ -209,7 +212,7 @@ export default function RoutingBlock() {
         key={kind} name={t('ai.routing.labelValue', { label: text, value: menuLabel })} menuLabel={menuLabel}
         // Un nom de catégorie sans fin ne prend pas la place du nom du flux : coupé ici, entier dans la liste et l'infobulle.
         text={<span className="block truncate max-w-[10.5rem]">{text}</span>}
-        own={v.own !== null && !v.viaTranslate} choices={choices} value={v.own} touch={touch}
+        own={value !== null} choices={choices} value={value} touch={touch}
         onPick={(next) => (kind === 'summary' || kind === 'translate' ? switchAuto(kind, category, next, write) : write(next))}
       />
     );

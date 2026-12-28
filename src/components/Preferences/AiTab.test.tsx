@@ -1191,13 +1191,21 @@ describe('AiTab — « Par flux et catégorie »', () => {
     render(<AiTab active />);
     fireEvent.click(control('SummaryTranslate', 'Tech'));
     const no = screen.getByRole('menuitemradio', { name: NO });
-    // La valeur enregistrée reste cochée : elle reprend si Traduire s'éteint.
-    expect([no.getAttribute('aria-disabled'), no.getAttribute('aria-checked')]).toEqual(['true', 'true']);
-    fireEvent.click(no);
+    expect(no.getAttribute('aria-disabled')).toBe('true');
+    // La liste coche ce que la ligne affiche ; le « Non » enregistré reprend si Traduire s'éteint.
+    expect(screen.getAllByRole('menuitemradio').filter((x) => x.getAttribute('aria-checked') === 'true').map((x) => x.textContent)).toEqual(['ai.routing.viaTranslate']);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'ai.routing.viaTranslate' }));
+    expect(useUiStore.getState().aiCategoryAutoSummaryTranslate).toEqual({ Tech: false });
+    fireEvent.click(control('SummaryTranslate', 'Tech'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: NO }));
     expect(screen.getByRole('menu')).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitemradio', { name: YES }));
     expect(useUiStore.getState().aiCategoryAutoSummaryTranslate).toEqual({ Tech: true });
-    set('SummaryTranslate', 'Tech', ABOVE_NO);
+    // Sous un « Oui » propre, la liste annonce déjà ce que la ligne dira sans lui, et « Non » reste inerte.
+    fireEvent.click(control('SummaryTranslate', 'Tech'));
+    expect(screen.getAllByRole('menuitemradio').map((x) => [x.textContent, x.getAttribute('aria-checked'), x.getAttribute('aria-disabled')]))
+      .toEqual([['ai.routing.viaTranslate', 'false', null], [YES, 'true', null], [NO, 'false', 'true']]);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'ai.routing.viaTranslate' }));
     expect(useUiStore.getState().aiCategoryAutoSummaryTranslate).toEqual({});
     expect(value('SummaryTranslate', 'Tech')).toBe('ai.routing.viaTranslate');
   });
