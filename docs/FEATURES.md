@@ -12683,7 +12683,9 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
     d'abord qu'à un **aperçu** (nombre de comptes, de serveurs, date de
     création, version d'origine, variables d'environnement d'origine) : le
     remplacement n'est jamais à un clic du choix de fichier, il faut valider
-    l'aperçu.
+    l'aperçu. Changer de fichier ou de phrase pendant « Vérifier » abandonne la
+    vérification en cours (1.12.1) : son aperçu, celui de l'ancien fichier,
+    s'affichait au-dessus d'un bouton qui envoyait le nouveau.
   - Le remplacement **déconnecte** l'utilisateur (les comptes de la session
     courante n'existent plus après restauration) ; il se reconnecte avec le
     mot de passe **de la sauvegarde**, pas celui de l'instance qu'il vient de

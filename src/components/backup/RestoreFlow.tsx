@@ -28,7 +28,17 @@ export default function RestoreFlow({ setup, onRestored }: RestoreFlowProps) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
+  // Le numéro de la vérification en cours : changer de fichier ou de phrase
+  // pendant qu'elle court la dépasse, sa réponse ne parle plus de ce qui est
+  // choisi. « Remplacer » enverrait un fichier dont l'aperçu n'est pas affiché.
+  const checkRun = useRef(0);
+  function dropCheck() {
+    checkRun.current++;
+    setPhase((p) => (p === 'checking' ? 'idle' : p));
+  }
+
   async function pickFile(file: File) {
+    dropCheck();
     setError('');
     setSummary(null);
     setFileName(file.name);
@@ -41,10 +51,13 @@ export default function RestoreFlow({ setup, onRestored }: RestoreFlowProps) {
   }
 
   async function check() {
+    const run = ++checkRun.current;
     setPhase('checking');
     setError('');
     try {
-      setSummary(await previewRestore(envelope, passphrase, setup));
+      const preview = await previewRestore(envelope, passphrase, setup);
+      if (run !== checkRun.current) return;
+      setSummary(preview);
       setPhase('preview');
       // Après le rendu : l'aperçu peut naître hors de l'écran, et un résultat
       // qu'on ne voit pas n'en est pas un. `smooth` seulement si l'utilisateur
@@ -54,6 +67,7 @@ export default function RestoreFlow({ setup, onRestored }: RestoreFlowProps) {
         previewRef.current?.scrollIntoView({ behavior: doux ? 'smooth' : 'auto', block: 'nearest' });
       });
     } catch (err) {
+      if (run !== checkRun.current) return;
       setError(t(backupErrorKey(err)));
       // L'aperçu affiché correspond à la vérification précédente, pas à celle
       // qui vient d'échouer : le vider évite de laisser un bouton de
@@ -157,6 +171,7 @@ export default function RestoreFlow({ setup, onRestored }: RestoreFlowProps) {
           value={passphrase}
           onChange={(e) => {
             setPassphrase(e.target.value);
+            dropCheck();
             // Même raisonnement que pour le choix d'un fichier : l'aperçu
             // affiché correspond à la phrase de passe précédente, pas à
             // celle qui vient d'être modifiée. Le vider évite de laisser un
