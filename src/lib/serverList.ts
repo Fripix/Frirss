@@ -89,6 +89,21 @@ export function serverBarShown(
   return count > 1;
 }
 
+/**
+ * Le réglage après un clic sur le bouton de l'en-tête, qui inverse ce qui est à
+ * l'écran. Revenir à ce que montrerait « Automatique », c'est y revenir : montrer
+ * puis masquer avec un seul serveur laissait « Jamais », et la barre ne revenait
+ * plus avec un second. Le choix explicite, lui, se fait dans les Préférences.
+ */
+export function toggledServerBarMode(
+  prefs: Parameters<typeof serverBarShown>[0],
+  auth: Parameters<typeof serverBarShown>[1],
+): ServerBarMode {
+  const wanted = !serverBarShown(prefs, auth);
+  if (wanted === serverBarShown({ topbarVisible: true, topbarChosen: false }, auth)) return 'auto';
+  return wanted ? 'show' : 'hide';
+}
+
 /** Le dernier serveur ne se supprime pas : le compte resterait sans connexion. */
 /**
  * Peut-on basculer vers ce serveur ?

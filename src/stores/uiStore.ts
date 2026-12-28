@@ -20,7 +20,7 @@ import { GRID_CARD_WIDTH_DEFAULT, normalizeGridCardFill, normalizeGridCardWidth,
 import { LIST_THUMB_WIDTH_DEFAULT, normalizeListThumbWidth } from '../lib/listThumbnail';
 import { READING_COLUMN_WIDTH_DEFAULT, normalizeReadingColumnWidth } from '../lib/readingColumn';
 import { writeLocal } from '../lib/localStore';
-import { serverBarShown, type ServerBarMode } from '../lib/serverList';
+import { toggledServerBarMode, type ServerBarMode } from '../lib/serverList';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -272,7 +272,7 @@ export interface UiState {
   topbarVisible: boolean;
   /** `topbarVisible` a été choisi, pas laissé au défaut (`serverBarMode`). */
   topbarChosen: boolean;
-  /** Montre ou cache la barre des serveurs, selon ce qui est à l'écran : c'est un choix. */
+  /** Montre ou cache la barre des serveurs, selon ce qui est à l'écran (`toggledServerBarMode`). */
   toggleTopbar: () => void;
   setServerBarMode: (mode: ServerBarMode) => void;
   organizeMode: boolean;
@@ -701,7 +701,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   topbarVisible: loadJson('frirss_topbarVisible', true),
   topbarChosen: loadJson<unknown>('frirss_topbarChosen', false) === true,
   toggleTopbar: () => {
-    get().setServerBarMode(serverBarShown(get(), useAuthStore.getState()) ? 'hide' : 'show');
+    get().setServerBarMode(toggledServerBarMode(get(), useAuthStore.getState()));
   },
   setServerBarMode: (mode) => {
     const next = { topbarVisible: mode !== 'hide', topbarChosen: mode !== 'auto' };

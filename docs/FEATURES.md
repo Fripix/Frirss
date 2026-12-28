@@ -560,7 +560,10 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
 - **La barre se montre d'elle-même dès deux serveurs** (1.12.1) : avec un seul,
   elle prenait une ligne entière pour rien. Préférences → Mise en page offre
   trois choix, *Automatique* (défaut), *Toujours*, *Jamais* ; le bouton de la
-  piste d'options inverse ce qui est à l'écran, et c'est un choix. Deux clés
+  piste d'options inverse ce qui est à l'écran, et ne retient un choix que s'il
+  s'écarte d'*Automatique* (`toggledServerBarMode`) : montrer puis masquer avec
+  un seul serveur revient à *Automatique*, et un second la ramène ; masquée avec
+  deux serveurs, elle le reste. Deux clés
   synchronisées : `topbarVisible`, inchangée, et `topbarChosen`.
   `serverBarMode()` (`src/lib/serverList.ts`) les lit : `topbarVisible: false`
   vient toujours d'un clic, *Jamais* ; `true` n'est *Toujours* qu'avec
