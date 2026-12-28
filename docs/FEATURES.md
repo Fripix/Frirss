@@ -13074,11 +13074,12 @@ inconnue sous `/api` répond `404 {"error":"not_found"}` (au lieu de « Cannot G
 … »), un corps JSON mal formé `400 {"error":"invalid_json"}` et un corps
 au-delà de 5 Mo `413 {"error":"payload_too_large"}` (au lieu de « Bad Request »),
 avec `code: 'too_large'` sur les chemins de restauration (au-delà de 64 Mio),
-et un corps compressé `415 {"error":"unsupported_encoding"}`.
+et un corps compressé `415 {"error":"unsupported_encoding"}`. Une adresse mal
+encodée (`/api/servers/%zz`) répond `400 {"error":"invalid_url"}` (1.12.1).
 Le 404 est posé après tous les routeurs `/api` et avant le repli SPA, qui ne
 touche toujours pas aux chemins `/api` ; le gestionnaire d'erreurs, en toute fin
-de `server/index.ts`, ne traite que ces trois erreurs des lecteurs de corps et
-laisse passer les autres. Tests : « api error responses » dans
+de `server/index.ts`, ne traite que cette adresse et les erreurs des lecteurs de
+corps, et laisse passer les autres. Tests : « api error responses » dans
 `server/test/api.test.ts`.
 
 ---

@@ -102,12 +102,15 @@ function handleBackup(req: Request, res: Response) {
   }
 }
 
+/** Autre chose qu'une chaîne est une phrase fausse : `String({ toString: 1 })` lève. */
+const passphraseText = (v: unknown): string => (typeof v === 'string' ? v : '');
+
 function handlePreview(req: Request, res: Response) {
   try {
     const { backup, passphrase } = req.body ?? {};
     // Date et version lues par `readBackup` : authentifiées depuis la version 2
     // de l'enveloppe, plus recopiées telles quelles de l'en-tête en clair.
-    const { payload, createdAt, appVersion } = readBackup(backup, String(passphrase ?? ''));
+    const { payload, createdAt, appVersion } = readBackup(backup, passphraseText(passphrase));
     const summary = summarizeBackup(payload);
     res.json({ summary, createdAt, appVersion });
   } catch (err) {
@@ -118,7 +121,7 @@ function handlePreview(req: Request, res: Response) {
 function handleRestore(req: Request, res: Response) {
   try {
     const { backup, passphrase } = req.body ?? {};
-    const payload = openBackup(backup, String(passphrase ?? ''));
+    const payload = openBackup(backup, passphraseText(passphrase));
     applyBackup(payload);
     res.json({ ok: true });
   } catch (err) {

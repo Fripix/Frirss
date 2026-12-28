@@ -93,6 +93,13 @@ describe('api error responses', () => {
     expect(res.body).toEqual({ error: 'invalid_json', code: 'too_deep' });
   });
 
+  it('answers an undecodable address with JSON 400', async () => {
+    for (const url of ['/api/servers/%zz', '/api/admin/users/%', '/api/admin/ai/providers/%E0%A4%A/test']) {
+      const res = await request(app).delete(url).set('Authorization', `Bearer ${adminToken}`);
+      expect([res.status, res.type, res.body], url).toEqual([400, 'application/json', { error: 'invalid_url' }]);
+    }
+  });
+
   it('answers an oversized body with JSON 413', async () => {
     const res = await request(app).post('/api/auth/login')
       .set('Content-Type', 'application/json')

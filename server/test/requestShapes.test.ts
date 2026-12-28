@@ -64,6 +64,23 @@ describe('types inattendus → 400, pas 500', () => {
     expect(b.status).toBe(400);
   });
 
+  it('phrase de passe d’une sauvegarde : refusée comme fausse, rien de remplacé', { timeout: 30_000 }, async () => {
+    const { sealBackup } = await import('../backupCrypto.js');
+    const { collectBackup } = await import('../backup.js');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const backup = sealBackup(collectBackup(), 'une phrase de passe', '1.0.0');
+    for (const path of ['/api/admin/restore/preview', '/api/admin/restore']) {
+      for (const passphrase of [{ toString: 1 }, ['une phrase de passe'], null]) {
+        const res = await request(app).post(path).set(auth()).send({ backup, passphrase });
+        expect([res.status, res.body.code]).toEqual([422, 'bad_passphrase']);
+      }
+    }
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
+    const good = await request(app).post('/api/admin/restore/preview').set(auth()).send({ backup, passphrase: 'une phrase de passe' });
+    expect(good.status).toBe(200);
+  });
+
   it('changement de mot de passe', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await request(app).post('/api/auth/change-password').set(auth())

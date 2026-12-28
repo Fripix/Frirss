@@ -152,7 +152,8 @@ if (process.env.NODE_ENV === 'production') {
 
 // ── Body-parser errors → JSON ───────────────────────────────────────
 // `express.json()` rejects a malformed or oversized body BEFORE any route runs,
-// and Express renders that as an HTML page. Anything else is left to Express.
+// and Express renders that as an HTML page, as it does an undecodable address.
+// Anything else is left to Express.
 app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
   const type = (err as { type?: string } | null)?.type;
   if (type === 'entity.parse.failed') {
@@ -167,6 +168,9 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
       : { error: 'payload_too_large' });
   } else if (type === 'encoding.unsupported' || type === 'charset.unsupported') {
     res.status(415).json({ error: 'unsupported_encoding' });
+  } else if (err instanceof URIError && req.path.startsWith('/api/')) {
+    // Un identifiant mal encodé (`/api/servers/%zz`), que le routeur décode.
+    res.status(400).json({ error: 'invalid_url' });
   } else {
     next(err);
   }
