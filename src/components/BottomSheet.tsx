@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
+import { useOpeningClick } from '../hooks/useOpeningClick';
 import { prefersReducedMotion } from '../lib/reducedMotion';
 import { createVelocityTracker, releaseDuration, rubberBand, swipeOutcome } from '../lib/swipeGesture';
 
@@ -118,6 +119,8 @@ function leave(root: HTMLElement, ms: number) {
  */
 export default function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
   const armed = useRef(false);
+  // Le second toucher d'un double toucher tombe sur la feuille qui monte : il n'y choisit rien.
+  const echo = useOpeningClick(open);
   useReturnFocus(open);
   const sheetRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -293,7 +296,7 @@ export default function BottomSheet({ open, onClose, title, children }: BottomSh
   const settle = dragging || prefersReducedMotion() ? 'none' : `${EXIT_MS}ms`;
 
   return createPortal(
-    <div ref={rootRef} className="bottom-sheet-root" onClick={onBackdropClick} role="presentation">
+    <div ref={rootRef} className="bottom-sheet-root" onClick={onBackdropClick} role="presentation" {...echo}>
       {/* Pendant un glisser, le voile s'éclaircit avec la feuille qui descend. */}
       <div
         className="bottom-sheet__backdrop"

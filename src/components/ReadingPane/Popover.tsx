@@ -1,12 +1,14 @@
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react';
-import { clampToViewport } from '../../lib/clampToViewport';
+import { placeBeside } from '../../lib/clampToViewport';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useOpeningClick } from '../../hooks/useOpeningClick';
 
 const ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 
 /**
- * Menu ancré sous son déclencheur, ramené dans la fenêtre, fermé par Échap,
+ * Menu ancré sous son déclencheur (au-dessus faute de place, jamais dessus :
+ * `placeBeside`), ramené dans la fenêtre, fermé par Échap,
  * clic extérieur ou redimensionnement (pas celui du clavier virtuel, qui ne
  * change que la hauteur pendant la saisie du filtre). Flèches haut/bas entre
  * les éléments.
@@ -26,7 +28,9 @@ export default function Popover({ anchor, onClose, children, header, label }: {
   useMenuKeys(ref);
   // Android (tablette) : le retour ferme le menu, lui seul (M-08).
   useBackLayer(true, onClose);
-  const [pos, setPos] = useState({ left: 0, top: 0 });
+  // Le second clic d'un double-clic sur le déclencheur ne choisit ni ne ferme rien.
+  const echo = useOpeningClick();
+  const [pos, setPos] = useState<ReturnType<typeof placeBeside>>({ left: 0, top: 0 });
   // Largeur à l'ouverture : voir le `resize` plus bas.
   const openWidth = useRef(window.innerWidth);
 
@@ -36,10 +40,7 @@ export default function Popover({ anchor, onClose, children, header, label }: {
     const r = anchor.getBoundingClientRect();
     const m = box.getBoundingClientRect();
     // Aligné sur le bord droit du déclencheur : il vit à droite de l'en-tête.
-    setPos(clampToViewport({
-      x: r.right - m.width, y: r.bottom + 4, w: m.width, h: m.height,
-      vw: window.innerWidth, vh: window.innerHeight,
-    }));
+    setPos(placeBeside(r, { w: m.width, h: m.height, vw: window.innerWidth, vh: window.innerHeight }));
     (box.querySelector<HTMLElement>('[data-popover-header] input') ?? box.querySelector<HTMLElement>(ITEMS))?.focus();
   }, [anchor]);
 
@@ -91,19 +92,21 @@ export default function Popover({ anchor, onClose, children, header, label }: {
     };
   }, [onClose]);
 
+  // Trop haut pour l'écran : la liste défile, le champ de filtre reste en vue.
+  const scroll = pos.maxHeight === undefined ? '' : 'min-h-0 overflow-y-auto';
   const boxClass = 'fixed z-[61] min-w-[180px] max-w-[min(280px,calc(100vw-16px))] rounded-lg p-1 shadow-xl';
-  const boxStyle = { top: pos.top, left: pos.left, background: 'var(--panel-bg)', border: '1px solid var(--panel-border)' };
+  const boxStyle = { ...pos, background: 'var(--panel-bg)', border: '1px solid var(--panel-border)' };
 
   return (
     <>
-      <div className="fixed inset-0 z-[60]" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 z-[60]" onClick={onClose} aria-hidden="true" {...echo} />
       {header ? (
-        <div ref={ref} className={boxClass} style={boxStyle} data-floating-surface>
+        <div ref={ref} className={`${boxClass} ${scroll && 'flex flex-col'}`} style={boxStyle} data-floating-surface {...echo}>
           <div data-popover-header>{header}</div>
-          <div role="menu" aria-label={label}>{children}</div>
+          <div role="menu" aria-label={label} className={scroll}>{children}</div>
         </div>
       ) : (
-        <div ref={ref} role="menu" aria-label={label} className={boxClass} style={boxStyle} data-floating-surface>
+        <div ref={ref} role="menu" aria-label={label} className={`${boxClass} ${scroll}`} style={boxStyle} data-floating-surface {...echo}>
           {children}
         </div>
       )}

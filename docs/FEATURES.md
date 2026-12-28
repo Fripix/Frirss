@@ -2295,6 +2295,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   compté depuis l'ouverture ne suffit pas** — première tentative, insuffisante :
   l'écho n'arrive pas après l'ouverture mais au **lever du doigt**, donc après
   un appui long de durée quelconque.
+- **Un double-clic n'ouvre et ne choisit pas d'un même geste** (1.12.1,
+  `useOpeningClick`, dans `BottomSheet` et `Popover`). Le second toucher tombait
+  sur la feuille qui monte, et y choisissait une ligne. Un clic au même endroit
+  que celui qui a ouvert (24 px) est ignoré s'il est le second d'un double-clic
+  ou s'il suit de moins de 500 ms (iOS compte chaque toucher pour un premier
+  clic). Un clic ailleurs et le clavier passent toujours.
 - **La feuille redescend, et se tire** (1.11.2). Elle arrivait en glissant et
   disparaissait d'un coup ; sa poignée ne se tirait pas.
   - **Sortie** : à la fermeture — `open` repassé à faux **ou** feuille démontée,
@@ -6311,7 +6317,12 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     tablette Android tenue à l'horizontale (disposition bureau, donc le
     Popover et non la feuille), le focus posé dans le filtre ouvrait le
     clavier, qui raccourcissait la fenêtre, et le menu se refermait aussitôt
-    ouvert (`Popover.resize.test.tsx`). « Traduire avec X »
+    ouvert (`Popover.resize.test.tsx`). Il ne recouvre **jamais son bouton**
+    (`placeBeside`, `lib/clampToViewport.ts`) : dessous s'il y tient, sinon
+    au-dessus, sinon du côté le plus grand, où il défile (le champ de filtre
+    reste en vue). Avant, il remontait par-dessus son bouton près du bas de
+    l'écran, et le second clic d'un double-clic y choisissait une ligne sans
+    rien montrer (`Popover.place.test.tsx`). « Traduire avec X »
     vise la langue de la traduction affichée (sinon la cible) et **garde le
     réglage de repli**, comme « Résumer avec X ». Traduit, le corps montre la
     traduction **en texte** : le résumé part comme un segment HTML (le format

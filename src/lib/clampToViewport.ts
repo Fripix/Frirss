@@ -46,3 +46,26 @@ export function clampToViewport({ x, y, w, h, vw, vh }: ClampInput): { left: num
     top: Math.max(MENU_MARGIN, Math.min(y, vh - h - MENU_MARGIN)),
   };
 }
+
+/** Écart entre un menu ancré et son bouton. */
+const ANCHOR_GAP = 4;
+
+/**
+ * Place un menu à côté du bouton qui l'ouvre, bords droits alignés, sans
+ * jamais le recouvrir : dessous s'il y tient, sinon dessus, sinon du côté le
+ * plus grand, à la hauteur qui reste (`maxHeight` : le menu défile alors).
+ *
+ * `clampToViewport` seul remontait le menu PAR-DESSUS son bouton près du bas
+ * de l'écran : le second clic d'un double-clic tombait sur un choix.
+ */
+export function placeBeside(anchor: Pick<DOMRect, 'top' | 'bottom' | 'right'>, { w, h, vw, vh }: Omit<ClampInput, 'x' | 'y'>): { left: number; top: number; maxHeight?: number } {
+  const { left } = clampToViewport({ x: anchor.right - w, y: 0, w, h, vw, vh });
+  const under = anchor.bottom + ANCHOR_GAP;
+  const below = vh - MENU_MARGIN - under;
+  const above = anchor.top - ANCHOR_GAP - MENU_MARGIN;
+  if (h <= below) return { left, top: under };
+  if (h <= above) return { left, top: anchor.top - ANCHOR_GAP - h };
+  return below >= above
+    ? { left, top: under, maxHeight: below }
+    : { left, top: MENU_MARGIN, maxHeight: above };
+}
