@@ -8952,6 +8952,15 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   passe par Préférences › Étiquettes, qui confirme. Le chevron de la section
   repliée reste visible sans survol (il disparaissait : plus moyen de
   rouvrir).
+- **« Nouvelle catégorie » est un « + » sur la ligne** (1.12.1) de
+  Favoris et d'À lire plus tard, visible sans survol ; elle prenait avant une
+  ligne permanente dans chaque section. Le « + » (`.sidebar-row-add`) se tient
+  entre le nom et le compte, qui reste dans la colonne des autres lignes. Au
+  doigt, sa zone fait 44 × 44 sans mordre sur le compte. Il déplie la section et ouvre le
+  champ, comme le clic droit sur la ligne. Entrée crée, Échap renonce, et le
+  focus revient au « + ». La ligne entière, « + » compris, reçoit toujours un
+  article glissé. **Sans catégorie, plus de chevron** : il ne dépliait que
+  cette ligne. Test : `Sidebar.addCategory.test.tsx`.
 - **Spec** : `docs/superpowers/specs/2026-08-20-saved-categories-design.md`
 - **Piège** : le préfixe est littéral et **en français** (`À lire plus tard/…`)
   quelle que soit la langue de l'interface, par cohérence avec l'identifiant déjà

@@ -288,6 +288,42 @@ html {
 }
 /* Au doigt : voir le bloc `@media (pointer: coarse)` des cibles tactiles. */
 
+/* « + » d'une section de la barre latérale (Favoris, À lire plus tard) :
+   icône | nom | « + » | comptes. Le bouton de la ligne couvre les quatre
+   colonnes (`subgrid`) et le « + » se pose sur la troisième : le nom s'arrête
+   avant lui, et les comptes gardent la colonne des autres lignes. */
+.sidebar-row--add {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 24px auto;
+  align-items: center;
+}
+.sidebar-row-main {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: subgrid;
+  padding-inline: 1rem;
+}
+.sidebar-row-main > :nth-child(2) { margin-left: 0.75rem; }
+.sidebar-row-main > .sidebar-row-counts { grid-column: 4; margin-left: 4px; }
+.sidebar-row-add {
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sidebar-text);
+}
+.sidebar-row-add:active { color: var(--sidebar-text-active); }
+@media (hover: hover) {
+  .sidebar-row-add:hover { color: var(--sidebar-text-active); }
+}
+/* L'anneau vers l'intérieur : il toucherait le compte. */
+.sidebar .sidebar-row-add:focus-visible { outline-offset: -2px; border-radius: 6px; }
+/* Au doigt : voir le bloc `@media (pointer: coarse)` des cibles tactiles. */
+
 .sidebar-scroll::-webkit-scrollbar-thumb {
   background-color: rgba(255, 255, 255, 0.16);
   border: 3.5px solid transparent;
@@ -1332,6 +1368,16 @@ html {
     margin-bottom: -16px;
     margin-left: -16px;
     margin-right: -16px;
+  }
+  /* Le « + » d'une section : 44 × 44, dont 28 px réservés dans la ligne. Le
+     reste déborde de 12 px sur la fin du nom et de 4 px sur le vide avant le
+     compte, qui garde toute sa surface ; en hauteur, sans agrandir la ligne. */
+  .sidebar-row--add { grid-template-columns: auto minmax(0, 1fr) 28px auto; }
+  .sidebar-row-add {
+    align-self: center;
+    width: 44px;
+    height: 44px;
+    margin: -10px -4px -10px -12px;
   }
   /* Text fields were left out of this rule and stayed at 34-42px, below the
      44pt target. Same exclusions as the font-size rule above: a checkbox,

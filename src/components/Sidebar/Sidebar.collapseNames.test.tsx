@@ -23,11 +23,16 @@ vi.mock('../../i18n', () => ({ default: { t: (k: string) => k } }));
 import Sidebar from './Sidebar';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { READ_LATER_PREFIX, STARRED_PREFIX } from '../../lib/savedCategories';
 
 const cat = (name: string) => [{ id: `user/-/label/${name}`, label: name }];
 
 beforeEach(() => {
-  useUiStore.setState({ collapsedCategories: {}, categoryOrder: [], feedOrder: {}, hideReadFeeds: false, organizeMode: false } as never);
+  useUiStore.setState({
+    collapsedCategories: {}, categoryOrder: [], feedOrder: {}, hideReadFeeds: false, organizeMode: false,
+    // Sans catégorie rangée, ces deux lignes n'ont rien à replier ni chevron.
+    savedCategoryNames: { [STARRED_PREFIX]: ['Recettes'], [READ_LATER_PREFIX]: ['Week-end'] },
+  } as never);
   useFeedStore.setState({
     subscriptions: [
       { id: 'feed/1', title: 'Un', categories: cat('Tech EN') },

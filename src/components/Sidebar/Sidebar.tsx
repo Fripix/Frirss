@@ -129,9 +129,13 @@ export default function Sidebar() {
   const savedCollapsed = useUiStore((s) => s.savedCollapsed);
   const toggleSavedCollapsed = useUiStore((s) => s.toggleSavedCollapsed);
   const setSavedCollapsed = useUiStore((s) => s.setSavedCollapsed);
-  // Right-click on Favoris / À lire plus tard starts a new category there.
+  const savedCategoryNames = useUiStore((s) => s.savedCategoryNames);
+  // The « + » of Favoris / À lire plus tard, or a right-click on the row,
+  // starts a new category there.
   const [addingIn, setAddingIn] = useState<string | null>(null);
   const startAdding = (prefix: string) => { setSavedCollapsed(prefix, false); setAddingIn(prefix); };
+  // Sans catégorie, rien à déplier : pas de chevron.
+  const hasSaved = (prefix: string) => savedCategories(labels, prefix, savedCategoryNames[prefix]).length > 0;
   const [refreshing, setRefreshing] = useState(false);
   const [dragItem, setDragItem] = useState<DragItem | null>(null);
   const [addFeedOpen, setAddFeedOpen] = useState(false);
@@ -650,11 +654,12 @@ export default function Sidebar() {
             if (!article.starred) toggleStar(article);
           }}
           onContextMenu={(e) => { e.preventDefault(); startAdding(STARRED_PREFIX); }}
+          onAdd={() => startAdding(STARRED_PREFIX)}
           onToggleCollapse={() => toggleSavedCollapsed(STARRED_PREFIX)}
           collapsed={!!savedCollapsed[STARRED_PREFIX]}
-          hasChildren
+          hasChildren={hasSaved(STARRED_PREFIX)}
         />
-        <SavedCategoryList prefix={STARRED_PREFIX} adding={addingIn === STARRED_PREFIX} onAddingDone={() => setAddingIn(null)} />
+        <SavedCategoryList prefix={STARRED_PREFIX} adding={addingIn === STARRED_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === STARRED_PREFIX ? null : cur))} />
         <FilterItem
           icon={
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -671,11 +676,12 @@ export default function Sidebar() {
             if (!article.labels?.includes(READ_LATER_LABEL)) toggleReadLater(article);
           }}
           onContextMenu={(e) => { e.preventDefault(); startAdding(READ_LATER_PREFIX); }}
+          onAdd={() => startAdding(READ_LATER_PREFIX)}
           onToggleCollapse={() => toggleSavedCollapsed(READ_LATER_PREFIX)}
           collapsed={!!savedCollapsed[READ_LATER_PREFIX]}
-          hasChildren
+          hasChildren={hasSaved(READ_LATER_PREFIX)}
         />
-        <SavedCategoryList prefix={READ_LATER_PREFIX} adding={addingIn === READ_LATER_PREFIX} onAddingDone={() => setAddingIn(null)} />
+        <SavedCategoryList prefix={READ_LATER_PREFIX} adding={addingIn === READ_LATER_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === READ_LATER_PREFIX ? null : cur))} />
 
         {/* User labels section */}
         {labels.length > 0 && (
@@ -1458,7 +1464,7 @@ export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organize
  * so each row is a plain FilterItem — which already accepts an article drop,
  * making drag-to-file work with no extra machinery.
  */
-export function SavedCategoryList({ prefix, adding: forcedAdding, onAddingDone }: { prefix: string; adding?: boolean; onAddingDone?: () => void }) {
+export function SavedCategoryList({ prefix, adding = false, onAddingDone }: { prefix: string; adding?: boolean; onAddingDone?: () => void }) {
   const { t } = useTranslation();
   const labels = useFeedStore((s) => s.labels);
   const selectedFeed = useFeedStore((s) => s.selectedFeed);
@@ -1470,20 +1476,23 @@ export function SavedCategoryList({ prefix, adding: forcedAdding, onAddingDone }
   const addSavedCategory = useUiStore((s) => s.addSavedCategory);
   const removeSavedCategory = useUiStore((s) => s.removeSavedCategory);
 
-  const [selfAdding, setSelfAdding] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
   const [name, setName] = useState('');
   // La catégorie dont la suppression attend confirmation : la croix supprimait
   // l'étiquette sur le serveur d'un seul clic.
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
-  const adding = selfAdding || !!forcedAdding;
-  const stopAdding = () => { setSelfAdding(false); onAddingDone?.(); };
+  const stopAdding = () => { setName(''); onAddingDone?.(); };
+  // Le champ s'en va avec le focus : il retourne au « + » de sa ligne.
+  const backToAdd = () => {
+    listRef.current?.previousElementSibling?.querySelector<HTMLElement>('.sidebar-row-add')?.focus({ preventScroll: true });
+  };
   const cats = useMemo(() => savedCategories(labels, prefix, names), [labels, prefix, names]);
 
   if (collapsed) return null;
 
   return (
-    <div className="ml-5">
+    <div className="ml-5" ref={listRef}>
       {cats.map((cat) => (
         <div key={cat.id} className="group relative flex items-center">
           <div className="flex-1 min-w-0">
@@ -1518,14 +1527,15 @@ export function SavedCategoryList({ prefix, adding: forcedAdding, onAddingDone }
         </div>
       ))}
 
-      {/* Creating a category is possible right here — no article needed first. */}
-      {adding ? (
+      {/* Creating a category is possible right here — no article needed first.
+          Opened by the « + » of the row above. */}
+      {adding && (
         <form
           className="px-4 py-1.5"
           onSubmit={(e) => {
             e.preventDefault();
             addSavedCategory(prefix, name);
-            setName('');
+            backToAdd();
             stopAdding();
           }}
         >
@@ -1534,23 +1544,20 @@ export function SavedCategoryList({ prefix, adding: forcedAdding, onAddingDone }
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => { if (!name.trim()) stopAdding(); }}
+            onKeyDown={(e) => {
+              // Pendant une composition (chinois, japonais), Échap est à elle.
+              if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              e.stopPropagation();
+              backToAdd();
+              stopAdding();
+            }}
             aria-label={t('saved.newCategory')}
             placeholder={t('saved.newCategory')}
             className="w-full px-2 py-1 rounded text-[13px]"
             style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--sidebar-text-active)', border: 'none', outline: 'none' }}
           />
         </form>
-      ) : (
-        <button
-          onClick={() => setSelfAdding(true)}
-          className="w-full flex items-center gap-3 px-4 py-1.5 opacity-60 hover:opacity-100 transition-opacity"
-          style={{ color: 'var(--sidebar-text)', fontSize: 'var(--fs-sidebar-feed)' }}
-        >
-          <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          <span className="text-left">{t('saved.newCategory')}</span>
-        </button>
       )}
       <ConfirmDialog
         open={deleting !== null}
@@ -1585,16 +1592,19 @@ interface FilterItemProps {
   onArticleDrop?: (article: Article) => void;
   /** Right-click handler — used to manage the saved categories. */
   onContextMenu?: (e: ReactMouseEvent) => void;
+  /** « + » au bout de la ligne : une nouvelle catégorie dans cette section. */
+  onAdd?: () => void;
   /** Optional chevron to reveal the saved categories underneath. */
   onToggleCollapse?: () => void;
   collapsed?: boolean;
   hasChildren?: boolean;
 }
 
-export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
+export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onAdd, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
   const { t } = useTranslation();
   const [dragOver, setDragOver] = useState(false);
   const chevronId = useId();
+  const addId = useId();
   const nameId = useId();
 
   function handleDragOver(e: ReactDragEvent) {
@@ -1625,7 +1635,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
 
   return (
     <div
-      className="group/row relative flex items-center"
+      className={`group/row relative ${onAdd ? 'sidebar-row--add' : 'flex items-center'}`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -1633,7 +1643,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
       <button
         onClick={onClick}
         onContextMenu={onContextMenu}
-        className={`flex-1 min-w-0 flex items-center gap-3 px-4 py-2 transition-all ${
+        className={`flex-1 min-w-0 items-center py-2 transition-all ${onAdd ? 'sidebar-row-main' : 'flex gap-3 px-4'} ${
           dragOver ? 'drop-highlight' : active ? 'tint' : 'hover-tint'
         }`}
         data-chosen={(active && !dragOver) || undefined}
@@ -1657,7 +1667,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
             (pastille des flux) puis le total (pastille colorée d'origine),
             rapprochés pour se lire comme une paire. */}
         {!dragOver && ((count ?? 0) > 0 || (badge ?? 0) > 0) && (
-          <span className="flex-shrink-0 flex items-center gap-1.5">
+          <span className="sidebar-row-counts flex-shrink-0 flex items-center gap-1.5">
             {(count ?? 0) > 0 && <UnreadBadge count={count ?? 0} />}
             {(badge ?? 0) > 0 && <SpecialBadge count={badge ?? 0} color={badgeColor} />}
           </span>
@@ -1684,6 +1694,24 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      )}
+      {/* Entre le nom et les comptes, qui restent alignés sur ceux des autres
+          lignes. Hors du bouton de la ligne (pas de bouton dans un bouton) :
+          la grille le place. Masqué, pas retiré, pendant un glisser : l'article
+          se dépose aussi à cet endroit. */}
+      {onAdd && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onAdd(); }}
+          className={`sidebar-row-add ${dragOver ? 'invisible' : ''}`}
+          id={addId}
+          data-tip={t('saved.newCategory')}
+          aria-label={t('saved.newCategory')}
+          aria-labelledby={`${addId} ${nameId}`}
+        >
+          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
         </button>
       )}
