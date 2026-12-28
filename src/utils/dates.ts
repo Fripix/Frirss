@@ -57,6 +57,13 @@ export function groupByDate(articles: Article[]): DateGroup[] {
 }
 
 /**
+ * Le numéro du jour au calendrier local. Deux minuits locaux ne sont pas
+ * toujours à 24 h l'un de l'autre, et minuit n'existe pas partout le jour du
+ * passage à l'heure d'été : les heures ne comptent pas les jours.
+ */
+const calendarDay = (d: Date): number => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+
+/**
  * Libellé d'un bandeau de date.
  *
  * **Toujours une date, en plus du mot.** « MERCREDI » seul ne dit pas de quel
@@ -73,22 +80,17 @@ function getDateLabel(timestamp: number): string | null {
   if (!isValidTime(timestamp)) return null;
   const date = new Date(timestamp);
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const articleDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
+  const daysAgo = calendarDay(now) - calendarDay(date);
   const stamp = formatDate(date, now);
 
-  if (articleDate.getTime() === today.getTime()) {
+  if (daysAgo === 0) {
     return `${i18n.t('dates.today').toUpperCase()} · ${stamp}`;
   }
-  if (articleDate.getTime() === yesterday.getTime()) {
+  if (daysAgo === 1) {
     return `${i18n.t('dates.yesterday').toUpperCase()} · ${stamp}`;
   }
 
-  const diffDays = Math.floor((today.getTime() - articleDate.getTime()) / 86400000);
-  if (diffDays >= 0 && diffDays < 7) return `${formatDay(date)} · ${stamp}`;
+  if (daysAgo > 1 && daysAgo < 7) return `${formatDay(date)} · ${stamp}`;
 
   return stamp;
 }

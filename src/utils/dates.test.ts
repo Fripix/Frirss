@@ -199,3 +199,37 @@ describe('groupByDate — dates hors limites', () => {
     expect(formatArticleDate(8_640_009_504_000_000)).toBe('');
   });
 });
+
+/*
+ * Les jours se comptent au calendrier, pas en tranches de 24 h. La semaine du
+ * passage à l'heure d'été, le lundi d'il y a sept jours disait encore « LUNDI » ;
+ * là où l'heure change à minuit, « Hier » manquait un jour par an. Chaque jour
+ * de l'année y passe : les deux changements d'heure, les fins de mois, le Nouvel An.
+ */
+describe('groupByDate — changements d’heure', () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    vi.useRealTimers();
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  });
+
+  it.each(['UTC', 'Europe/Zurich', 'Africa/Cairo', 'Asia/Beirut', 'America/Santiago', 'America/New_York', 'Australia/Lord_Howe', 'Asia/Kathmandu'])(
+    'aujourd’hui, hier, six jours nommés puis la date seule, toute l’année (%s)', (zone) => {
+      process.env.TZ = zone;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const wrong: string[] = [];
+      for (let n = 0; n < 366; n++) {
+        for (const hour of [0, 9, 23]) {
+          const now = new Date(2026, 0, 1 + n, hour, 30);
+          vi.setSystemTime(now);
+          for (const [ago, start] of [[0, 'DATES.TODAY · '], [1, 'DATES.YESTERDAY · '], [2, 'day'], [6, 'day'], [7, 'date'], [-1, 'date']] as const) {
+            const d = new Date(2026, 0, 1 + n - ago, 12);
+            const got = label([article(d)]) ?? '';
+            const ok = start === 'day' ? got.startsWith(`${weekdayLabel(d)} · `) : start === 'date' ? !got.includes('DATES.') : got.startsWith(start);
+            if (!ok) wrong.push(`${now.toDateString()} ${hour} h, -${ago} j : ${got}`);
+          }
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+});

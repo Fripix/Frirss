@@ -2367,6 +2367,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   désormais de `DateGroup.key` (`src/utils/dates.ts`), **indépendante de la
   position** : le libellé, complété de l'identifiant du premier article quand
   un même jour rouvre une bande plus bas dans la liste.
+  **« Aujourd'hui », « Hier » et le nom des six jours d'avant** se comptent au
+  calendrier (`calendarDay`, 1.12.1), pas en tranches de 24 h : la semaine du
+  passage à l'heure d'été, le jour d'il y a une semaine gardait son nom, et là
+  où l'heure change à minuit (Le Caire, Santiago) « Hier » manquait un jour
+  par an.
 - **Repère « non lu »** : une barre de 3 px à gauche de la ligne, posée en CSS
   depuis l'attribut `data-unread` (`.article-row[data-unread]`), plus la pastille
   du mode Compact. Cette phrase a longtemps été fausse : `--list-unread-bar`
