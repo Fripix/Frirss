@@ -45,7 +45,7 @@ la release publiée.
 - Un article remis en non lu juste après « Tout lu » le reste.
 - Les titres de date restent justes la semaine du changement d'heure.
 - Le nom « À lire plus tard » est refusé pour une catégorie.
-- Hors connexion, les listes de plus de 30 jours ne sont plus effacées.
+- Hors connexion, les listes et les articles complets de plus de 30 jours ne sont plus effacés.
 - Une horloge d'appareil en avance ne bloque plus la préparation hors ligne.
 
 ### Préférences et connexion

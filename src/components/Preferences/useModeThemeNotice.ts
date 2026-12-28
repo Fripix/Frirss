@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useThemeStore } from '../../stores/themeStore';
+import { systemPrefersDark, useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
 
 /**
@@ -16,7 +16,11 @@ export function useModeThemeNotice(): (act: () => void) => void {
     act();
     const { followSystem, lightThemeName, darkThemeName } = useThemeStore.getState();
     if (!followSystem) return;
-    if (darkThemeName !== before.darkThemeName) pushToast(t('preferences.themes.nowDark', { name: darkThemeName }));
-    else if (lightThemeName !== before.lightThemeName) pushToast(t('preferences.themes.nowLight', { name: lightThemeName }));
+    const dark = darkThemeName !== before.darkThemeName;
+    const light = lightThemeName !== before.lightThemeName;
+    // Les deux changent quand ils visaient le même thème livré, devenu une
+    // variante : le message parle alors du mode qu'on a sous les yeux.
+    if (dark && (!light || systemPrefersDark())) pushToast(t('preferences.themes.nowDark', { name: darkThemeName }));
+    else if (light) pushToast(t('preferences.themes.nowLight', { name: lightThemeName }));
   };
 }

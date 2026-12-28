@@ -556,9 +556,10 @@ export function replacesAnother({ theme, baseTheme, savedThemes }: Pick<ThemeSta
 /**
  * Quel thème le système réclame-t-il ? `null` = ne rien changer.
  *
- * Renvoie `null` aussi quand le thème visé n'existe plus dans la liste :
- * mieux vaut laisser le thème courant en place que de basculer vers quelque
- * chose que l'utilisateur n'a pas choisi.
+ * Le thème visé n'existe plus dans la liste (supprimé sur un autre appareil,
+ * ou par une version qui ne ramenait pas le choix) : même repli que
+ * `deleteSavedTheme`, le thème livré dont il vient, sinon celui du mode.
+ * Renvoyer `null` laissait le thème de nuit affiché le jour, sans fin.
  */
 export function pickAutoTheme(
   followSystem: boolean,
@@ -569,7 +570,10 @@ export function pickAutoTheme(
 ): Theme | null {
   if (!followSystem) return null;
   const wanted = prefersDark ? darkThemeName : lightThemeName;
-  return savedThemes.find((t) => t.name === wanted) ?? null;
+  return savedThemes.find((t) => t.name === wanted)
+    ?? shippedOrigin(wanted)
+    ?? shippedTheme(prefersDark ? NIGHT_THEME_NAME : DEFAULT_THEME_NAME)
+    ?? null;
 }
 
 function resolveSchemeName(stored: string | null, fallback: string): string {
@@ -577,7 +581,7 @@ function resolveSchemeName(stored: string | null, fallback: string): string {
   return stored;
 }
 
-function systemPrefersDark(): boolean {
+export function systemPrefersDark(): boolean {
   try {
     if (typeof matchMedia !== 'function') return false;
     return matchMedia('(prefers-color-scheme: dark)').matches;
@@ -990,9 +994,9 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
 
     followSystem: localStorage.getItem('frirss_followSystem') === 'true',
     // Un thème visé qui a été RETIRÉ laisserait « suivre le système » sans
-    // effet et sans rien dire (`pickAutoTheme` renvoie null quand la cible
-    // n'existe plus). Comme c'est notre retrait qui l'aurait cassé, on
-    // ramène le choix sur le préréglage correspondant.
+    // son choix, et les deux listes d'Apparence sur un nom absent. Comme
+    // c'est notre retrait qui l'aurait cassé, on ramène le choix sur le
+    // préréglage correspondant.
     lightThemeName: resolveSchemeName(localStorage.getItem('frirss_lightThemeName'), DEFAULT_THEME_NAME),
     darkThemeName: resolveSchemeName(localStorage.getItem('frirss_darkThemeName'), NIGHT_THEME_NAME),
 

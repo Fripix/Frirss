@@ -9645,9 +9645,10 @@ images consultés restent lisibles sans réseau.
   - **Les listes rangées par l'ancienne version** (clé `:all` préparée, `:oldest`
     servie à l'envers) restent lisibles comme listes exactes, cèdent le pas à
     une préparation plus récente, et partent par éviction (30 jours).
-  - **L'éviction des 30 jours attend le réseau** (`warmOfflineCache`) : après un
-    mois hors ligne, relancer l'app effaçait les seules listes à lire
-    (`feedStore.evictOffline.test.ts`).
+  - **L'éviction des 30 jours attend le réseau** (`warmOfflineCache` pour les
+    listes, `hydrateExtractCache` pour les articles complets) : après un mois
+    hors ligne, relancer l'app effaçait la seule lecture disponible
+    (`feedStore.evictOffline.test.ts`, `extractCache.test.ts`).
   - **La préparation à l'ouverture** (au plus une par heure) ignore une heure
     notée dans le futur par une horloge en avance (`App.offlinePrep.test.tsx`).
   - **Rien à l'écran ne dit qu'une liste est construite** : le bandeau hors ligne
@@ -10911,7 +10912,8 @@ réglage clair/sombre du système.
       choix au thème livré dont elle vient, aussitôt. Il restait sur un nom
       absent, et la bascule jour/nuit ne faisait plus rien. Un thème à soi
       ainsi visé rend le choix au thème livré du mode (Default le jour, Night la
-      nuit).
+      nuit). Même repli quand le nom manque parce que le thème a été supprimé
+      sur un autre appareil (`pickAutoTheme`).
     - **Remplacer un autre thème** demande confirmation (`replacesAnother`) :
       le nom tapé, ou celui d'un import, est celui d'un thème enregistré qui
       n'est pas celui en cours. Un nom vide ne s'enregistre pas (bouton grisé).
@@ -10946,7 +10948,9 @@ réglage clair/sombre du système.
   **Charger un thème à la main en fait celui du mode en cours** (1.12.1,
   `chooseForMode`) : le choix clair si l'appareil est en clair, le choix sombre
   s'il est en sombre, même pour un thème clair chargé la nuit. L'option reste
-  allumée, l'autre choix ne bouge pas, et l'autre mode garde son thème sur les
+  allumée, l'autre choix ne bouge pas (sauf s'il visait le même thème livré,
+  devenu une variante à l'enregistrement : les deux la suivent, et le message
+  parle du mode en cours), et l'autre mode garde son thème sur les
   autres appareils. Enregistrer sous un nouveau nom suit la même règle. Les deux
   listes d'Apparence le montrent, et un message le dit (« FriRSS Paper » est
   maintenant le thème clair, `useModeThemeNotice`), parce que le sélecteur de

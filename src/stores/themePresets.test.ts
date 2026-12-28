@@ -275,10 +275,12 @@ describe('pickAutoTheme', () => {
       .toBe(DEFAULT_THEME_NAME);
   });
 
-  it('returns nothing when the chosen theme no longer exists', () => {
-    // Deleted from the list: better to leave the current theme alone than to
-    // fall back to something the user never picked.
-    expect(pickAutoTheme(true, true, DEFAULT_THEME_NAME, 'Gone', saved)).toBeNull();
+  it('falls back to a shipped theme when the chosen one no longer exists', () => {
+    // Deleted on another device: returning nothing left the night theme on
+    // screen all day. Same fallback as `deleteSavedTheme`.
+    expect(pickAutoTheme(true, true, DEFAULT_THEME_NAME, 'Gone', saved)?.name).toBe(NIGHT_THEME_NAME);
+    expect(pickAutoTheme(true, false, 'Gone', NIGHT_THEME_NAME, saved)?.name).toBe(DEFAULT_THEME_NAME);
+    expect(pickAutoTheme(true, false, 'FriRSS Paper 2', NIGHT_THEME_NAME, saved)?.name).toBe('FriRSS Paper');
   });
 });
 

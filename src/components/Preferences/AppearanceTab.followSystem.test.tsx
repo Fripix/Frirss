@@ -54,6 +54,18 @@ describe('charger un thème avec « suivre le système »', () => {
     expect(toasts()).toEqual([`preferences.themes.nowDark:${PAPER}`]);
   });
 
+  it('le même thème livré visé jour et nuit, retouché et enregistré le jour : le message parle du jour', () => {
+    store().setFollowSystem(true);
+    store().setSchemeTheme('dark', PAPER);
+    store().setSchemeTheme('light', PAPER);
+    store().setColor('accent', '#123456');
+    render(<AppearanceTab onHighlight={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'preferences.themes.save' }));
+    expect([store().lightThemeName, store().darkThemeName]).toEqual([`${PAPER} 2`, `${PAPER} 2`]);
+    expect(toasts()).toContain(`preferences.themes.nowLight:${PAPER} 2`);
+    expect(toasts().join()).not.toContain('nowDark');
+  });
+
   it('réglage éteint : aucun message', () => {
     render(<AppearanceTab onHighlight={() => {}} />);
     preset('Paper');
