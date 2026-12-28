@@ -11424,6 +11424,11 @@ répondu (voir *Extraction du contenu complet*).
   sur un autre schéma que la règle (`http://` pour une règle en `https://`) et
   résolu en privé est désormais refusé (403) ; ajouter une règle pour ce schéma,
   ou corriger l'URL du serveur.
+- **Un `Content-Type` mal formé de FreshRSS ne bloque plus la liste** (1.12.1,
+  `proxyContentType.test.ts`) : avec `REDIS_URL`, la lecture est renvoyée en
+  texte, et Express levait en analysant `application/json;;` pour y poser le
+  charset (500). Le corps part alors en octets avec le type tel quel, comme
+  sans Redis.
 - **Lecture mise en cache bornée** (1.8.0) : avec `REDIS_URL`, une lecture
   greader est lue en entier avant d'être renvoyée et mise en cache. Elle
   s'arrête à `MAX_CACHED_BODY_BYTES` (32 Mo, 502 au-delà, rien en cache), et

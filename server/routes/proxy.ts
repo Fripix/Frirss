@@ -1028,7 +1028,14 @@ router.all('/', async (req, res) => {
     }
     claim.done(Buffer.byteLength(text));
     res.set(UPSTREAM_MARK, '1'); // `cacheable` : c'est le serveur enregistré
-    res.status(upstream.status).send(text);
+    res.status(upstream.status);
+    // `send(texte)` analyse le type pour y poser le charset, et lève, avant
+    // d'avoir rien envoyé, sur un type mal formé (`application/json;;`) : les
+    // octets partent alors avec le type tel quel, comme en flux plus bas.
+    try { res.send(text); } catch (err) {
+      if (res.headersSent) throw err;
+      res.send(Buffer.from(text));
+    }
     if (key) {
       // Une page devenue trop grosse retire l'ancienne : elle restait servie
       // jusqu'au TTL, peinte à chaque ouverture avant la revalidation. Pas un
