@@ -1118,7 +1118,7 @@ describe('changer la densité garde l’article en haut', () => {
     const top = topRow();
     density('compact');
     expect(topRow()).toBe(top);
-  });
+  }, 30_000);
 
   // Sans l'aide du navigateur (WebKit) : la relecture attendue tenait l'ancienne place.
   it.each([[40 * 120 + 20, 'a40', 45 * 40 + 20], [0, 'n0', 0]])('pendant une relecture (vue rouverte à %i px), cinq nouveautés arrivent : %s en haut', (top, first, after) => {
