@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import { getSetting } from './db.js';
+import { readApiJson } from './apiBody.js';
 import { fetchUpstream, type FetchUpstreamOpts } from './routes/proxy.js';
 
 /**
@@ -84,6 +85,9 @@ export function oidcFetch(url: string, opts: FetchUpstreamOpts = {}): Promise<Re
   return fetchUpstream(url, { ...opts, trustedHosts: host ? [host] : [] });
 }
 
+/** Délai de lecture d'une réponse du fournisseur, en-têtes déjà reçus. */
+export const OIDC_BODY_TIMEOUT_MS = 15_000;
+
 /**
  * Fetch (and cache) the OpenID Connect discovery document.
  */
@@ -108,7 +112,7 @@ export async function getDiscovery(): Promise<DiscoveryDoc> {
   if (!res.ok) {
     throw new Error(`OIDC discovery failed (${res.status}) at ${url}`);
   }
-  const doc = (await res.json()) as DiscoveryDoc;
+  const doc = (await readApiJson(res, OIDC_BODY_TIMEOUT_MS)) as DiscoveryDoc;
   discoveryCache = { issuer, doc, fetchedAt: now };
   return doc;
 }

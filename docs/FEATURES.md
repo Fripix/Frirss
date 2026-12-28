@@ -4991,6 +4991,14 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   un littéral IPv6 est reconnu, crochets retirés), `followRedirects: false`,
   délai 60 s par appel (`TIMEOUT_MS`, lecture du corps comprise : le délai de
   `fetchUpstream` s'arrête aux en-têtes, `callProvider` borne aussi la suite).
+  **Corps plafonné à 8 Mio** (1.12.1, `MAX_API_BODY_BYTES`, `server/apiBody.ts`,
+  `apiBodyBounds.test.ts`), erreurs et liste des modèles comprises : une
+  réponse de 400 Mo arrêtait le serveur entier. Au-delà, la connexion est
+  rendue et l'appel échoue en `technical` (« Upstream response too large »),
+  avec repli comme toute panne. Un résumé ou un lot traduit pèse quelques
+  dizaines de Ko. Les réponses du SSO (découverte, jeton, profil ; 15 s de
+  lecture au plus) et d'Instapaper passent par la même lecture ; un refus
+  d'échange du SSO n'écrit plus que ses 500 premiers caractères au journal.
   **Échéance unique de la demande de résumé** :
   `SUMMARY_DEADLINE_MS` = 50 s (`attempt.ts`) pour **tous** les candidats, repli compris ; chacun reçoit
   `min(TIMEOUT_MS, reste)` (`AiCall.timeoutMs`), et sous 2 s de reste on n'en

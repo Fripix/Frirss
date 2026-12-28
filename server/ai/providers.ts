@@ -1,5 +1,6 @@
 // server/ai/providers.ts
 import { fetchUpstream } from '../routes/proxy.js';
+import { readApiText } from '../apiBody.js';
 import { AiError, classifyStatus } from './errors.js';
 import type { AiProvider } from './store.js';
 import { stripTrailingSlashes } from '../validate.js';
@@ -43,18 +44,19 @@ export async function callProvider(provider: AiProvider, key: string | null, cal
   // Le délai de `fetchUpstream` s'arrête aux en-têtes : un corps qui ne vient
   // jamais tiendrait la demande au-delà de son échéance. Même borne, comptée
   // depuis le départ de l'appel.
-  const inTime = <T>(p: Promise<T>): Promise<T> => withTimeout(p, Math.max(0, started + timeoutMs - Date.now()),
-    () => Object.assign(new AiError('technical', `${provider.name}: answer not received in time (timeout)`), { timedOut: true }));
+  const left = () => Math.max(0, started + timeoutMs - Date.now());
   if (!resp.ok) {
     // Masquer AVANT de couper : une coupe au milieu de la clé en laisserait un morceau que `split` ne reconnaît plus.
-    const detail = redact(errorDetail(await inTime(resp.text()).catch(() => '')), key).slice(0, 300);
+    const detail = redact(errorDetail(await readApiText(resp, left()).catch(() => '')), key).slice(0, 300);
     throw new AiError(classifyStatus(resp.status), `${provider.name}: HTTP ${resp.status} ${detail}`);
   }
-  let json: unknown;
-  try { json = await inTime(resp.json()); } catch (err) {
-    if (err instanceof AiError) throw err;
-    throw new AiError('technical', `${provider.name}: non-JSON response`);
+  let text: string;
+  try { text = await readApiText(resp, left()); } catch (err) {
+    if (isAbort(err)) throw Object.assign(new AiError('technical', `${provider.name}: answer not received in time (timeout)`), { timedOut: true });
+    throw new AiError('technical', redact(`${provider.name}: ${transportDetail(err)}`, key));
   }
+  let json: unknown;
+  try { json = JSON.parse(text); } catch { throw new AiError('technical', `${provider.name}: non-JSON response`); }
   const parsed = provider.type === 'anthropic' ? parseAnthropic(json) : parseOpenai(json);
   if (parsed.refused) throw new AiError('refused', `${provider.name} declined the content`);
   if (!parsed.text.trim()) throw new AiError('technical', `${provider.name}: empty answer`);
@@ -133,10 +135,14 @@ async function getJson(url: string, headers: Record<string, string>, host: strin
     throw new AiError('technical', redact(`models: ${transportDetail(err)}`, key));
   }
   if (!resp.ok) {
-    const detail = redact(errorDetail(await resp.text().catch(() => '')), key).slice(0, 300);
+    const detail = redact(errorDetail(await readApiText(resp, LIST_TIMEOUT_MS).catch(() => '')), key).slice(0, 300);
     throw new AiError(classifyStatus(resp.status), `models: HTTP ${resp.status} ${detail}`);
   }
-  try { return await resp.json(); } catch { throw new AiError('technical', 'models: non-JSON response'); }
+  let text: string;
+  try { text = await readApiText(resp, LIST_TIMEOUT_MS); } catch (err) {
+    throw new AiError('technical', redact(`models: ${transportDetail(err)}`, key));
+  }
+  try { return JSON.parse(text); } catch { throw new AiError('technical', 'models: non-JSON response'); }
 }
 
 /** L'hôte à tenir pour sûr ; `assertTargetSafe` compare sans les crochets d'un littéral IPv6. */
@@ -191,12 +197,6 @@ function transportDetail(err: unknown): string {
     : typeof e?.code === 'string' ? e.code
       : e?.name === 'AbortError' || e?.name === 'TimeoutError' ? 'timeout' : '';
   return code ? `${message} (${code})` : message;
-}
-
-function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<never>((_r, reject) => { timer = setTimeout(() => reject(onTimeout()), ms); });
-  return Promise.race([p, expired]).finally(() => clearTimeout(timer));
 }
 
 function redact(text: string, key: string | null): string {

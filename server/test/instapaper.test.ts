@@ -24,10 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** Réponse factice d'Instapaper ; `fetch` est le seul chemin vers l'extérieur. */
 function stubInstapaper(status = 200, body: unknown = { id: 42, username: 'alice@example.com', premium: false }) {
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300, status, headers: new Headers(),
-    json: async () => body,
-  });
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json(body, { status }));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }

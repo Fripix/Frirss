@@ -14,10 +14,7 @@ const openai: AiProvider = { id: 2, name: 'Ollama', type: 'openai', baseUrl: 'ht
 const call = { system: 'sys', user: 'texte' };
 
 function stub(status: number, body: unknown, headers: Record<string, string> = {}) {
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300, status, headers: new Headers(headers),
-    text: async () => JSON.stringify(body), json: async () => body,
-  });
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status, headers }));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -85,7 +82,7 @@ describe('openai adapter', () => {
     const key = 'sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     // La clé chevauche la coupe à 300 : 20 caractères avant, le reste après.
     const body = 'x'.repeat(280) + key + 'y'.repeat(600 - 280 - key.length);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, headers: new Headers(), text: async () => body, json: async () => ({}) }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 401 })));
     const err = await callProvider(openai, key, call).catch((e: Error) => e);
     expect(err).toBeInstanceOf(AiError);
     const msg = (err as Error).message;
@@ -187,9 +184,7 @@ describe('per-call timeout', () => {
   });
   it('bounds the reading of an answer whose headers came but whose body never does', async () => {
     vi.useFakeTimers();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true, status: 200, headers: new Headers(), text: () => new Promise(() => {}), json: () => new Promise(() => {}),
-    }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream())));
     const pending = callProvider(openai, null, { ...call, timeoutMs: 5_000 }).catch((e: Error) => e);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(await pending).toMatchObject({ kind: 'technical', message: 'Ollama: answer not received in time (timeout)', timedOut: true });

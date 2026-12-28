@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('./db.js', () => ({ getSetting: vi.fn() }));
 vi.mock('./routes/proxy.js', () => ({
-  fetchUpstream: vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ issuer: 'x' }) }),
+  fetchUpstream: vi.fn(async () => Response.json({ issuer: 'x' })),
+  readBodyText: (resp: Response) => resp.text(),
 }));
 
 import { getSetting } from './db.js';

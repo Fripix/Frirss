@@ -1150,10 +1150,7 @@ describe('oidc discovery', () => {
     setSetting('oidc_issuer', '');
   });
 
-  const okDoc = (authEndpoint: string) => vi.fn().mockResolvedValue({
-    ok: true, status: 200, headers: new Headers(),
-    json: async () => ({ authorization_endpoint: authEndpoint }),
-  });
+  const okDoc = (authEndpoint: string) => vi.fn(async (_url: string) => Response.json({ authorization_endpoint: authEndpoint }));
 
   it('reaches an issuer on the internal network: the admin chose it (split-DNS)', async () => {
     setSetting('oidc_issuer', 'http://10.0.0.7/application/o/frirss/');

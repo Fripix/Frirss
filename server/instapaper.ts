@@ -1,5 +1,6 @@
 import db from './db.js';
 import { encrypt, decrypt } from './crypto.js';
+import { readApiJson } from './apiBody.js';
 
 /*
  * « Enregistrer sur Instapaper » : le serveur parle à l'API v2 d'Instapaper
@@ -63,7 +64,7 @@ async function call(token: string, method: 'GET' | 'POST', path: string, body?: 
   }
   if (!res.ok) throw new InstapaperError(codeForStatus(res.status));
   try {
-    return await res.json();
+    return await readApiJson(res, TIMEOUT_MS);
   } catch {
     return null;
   }

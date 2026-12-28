@@ -6,7 +6,8 @@ import { randomBytes, createHash } from 'crypto';
 import rateLimit from 'express-rate-limit';
 import db, { getSetting, getJwtSecret, userCount } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { getOidcConfig, getDiscovery, getRedirectUri, isOidcEnabled, oidcFetch } from '../oidc.js';
+import { getOidcConfig, getDiscovery, getRedirectUri, isOidcEnabled, oidcFetch, OIDC_BODY_TIMEOUT_MS } from '../oidc.js';
+import { readApiJson, readApiText } from '../apiBody.js';
 import { parseCookieHeader } from '../cookies.js';
 import { jsonTooDeep } from '../jsonDepth.js';
 import { accountFieldError, isValidEmail, rateLimitIpKey } from '../validate.js';
@@ -562,11 +563,11 @@ router.get('/oidc/callback', oidcCallbackLimiter, async (req, res) => {
     });
 
     if (!tokenRes.ok) {
-      const txt = await tokenRes.text();
+      const txt = (await readApiText(tokenRes, OIDC_BODY_TIMEOUT_MS).catch(() => '')).slice(0, 500);
       console.error('OIDC token exchange failed:', tokenRes.status, txt);
       return res.redirect('/#oidc_error=token_exchange');
     }
-    const tokens = (await tokenRes.json()) as { id_token?: string; access_token?: string };
+    const tokens = (await readApiJson(tokenRes, OIDC_BODY_TIMEOUT_MS)) as { id_token?: string; access_token?: string };
 
     // Verify the id_token nonce matches the one we issued (replay protection)
     if (tokens.id_token) {
@@ -585,7 +586,7 @@ router.get('/oidc/callback', oidcCallbackLimiter, async (req, res) => {
       console.error('OIDC userinfo failed:', userinfoRes.status);
       return res.redirect('/#oidc_error=userinfo');
     }
-    const info = (await userinfoRes.json()) as {
+    const info = (await readApiJson(userinfoRes, OIDC_BODY_TIMEOUT_MS)) as {
       sub?: string; name?: string; preferred_username?: string; email?: string; email_verified?: boolean;
     };
 

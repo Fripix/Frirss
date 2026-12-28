@@ -30,10 +30,7 @@ describe('ai schema', () => {
 });
 
 function stubProvider(text = 'lang: fr\n\nRésumé long.') {
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: true, status: 200, headers: new Headers(),
-    text: async () => '', json: async () => ({ model: 'm', choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: {} }),
-  });
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ model: 'm', choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: {} }));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -153,15 +150,12 @@ describe('ai admin + summary', () => {
   it('maps a provider 500 to 502 ai_failed and a content filter to 422 ai_refused', async () => {
     const post = (id: string) => request(app).post('/api/ai/summary').set('Authorization', `Bearer ${userToken}`)
       .send({ articleId: id, title: 't', html: longHtml, fallback: false });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, headers: new Headers(), text: async () => 'boom', json: async () => ({}) }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
     const fail = await post('art-502');
     expect(fail.status).toBe(502);
     expect(fail.body).toMatchObject({ error: 'ai_failed', kind: 'technical', provider: { id: providerId, name: 'Ollama' } });
     vi.unstubAllGlobals();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true, status: 200, headers: new Headers(), text: async () => '',
-      json: async () => ({ model: 'm', choices: [{ message: { content: '' }, finish_reason: 'content_filter' }], usage: {} }),
-    }));
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ model: 'm', choices: [{ message: { content: '' }, finish_reason: 'content_filter' }], usage: {} })));
     const refused = await post('art-422');
     expect(refused.status).toBe(422);
     expect(refused.body).toEqual({ error: 'ai_refused', provider: { id: providerId, name: 'Ollama' } });
@@ -220,7 +214,7 @@ describe('ai admin + summary', () => {
     expect((await request(app).delete(`/api/admin/ai/providers/${id2}`).set(auth)).status).toBe(200);
   });
   it('the test route reports a failure without throwing', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, headers: new Headers(), text: async () => 'nope', json: async () => ({}) }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })));
     const res = await request(app).post(`/api/admin/ai/providers/${providerId}/test`).set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ ok: false, kind: 'auth' });
@@ -301,7 +295,7 @@ describe('ai model listing', () => {
   const auth = () => ({ Authorization: `Bearer ${adminToken}` });
   const list = (body: object) => request(app).post('/api/admin/ai/models').set(auth()).send(body);
   function stubModels(body: unknown = { data: [{ id: 'gpt-5-mini', created: 2 }, { id: 'text-embedding-3-small', created: 3 }, { id: 'gpt-5', created: 1 }] }, status = 200) {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: status < 300, status, headers: new Headers(), text: async () => JSON.stringify(body), json: async () => body });
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json(body, { status }));
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
@@ -442,7 +436,7 @@ describe('ai personal keys', () => {
     expect((await put(id, { key: null })).status).toBe(200);
   });
   it('says ownKey when the refused key was the user\'s own, and only then', async () => {
-    const refuse = () => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, headers: new Headers(), text: async () => 'nope', json: async () => ({}) }));
+    const refuse = () => vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })));
     await allow(true);
     expect((await put(id, { key: 'mine' })).status).toBe(200);
     refuse();

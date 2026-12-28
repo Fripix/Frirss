@@ -11,10 +11,7 @@ vi.mock('dns', () => {
 function stubSeq(...responses: { status: number; body: unknown; headers?: Record<string, string> }[]) {
   const fetchMock = vi.fn();
   for (const r of responses) {
-    fetchMock.mockResolvedValueOnce({
-      ok: r.status >= 200 && r.status < 300, status: r.status, headers: new Headers(r.headers ?? {}),
-      text: async () => JSON.stringify(r.body), json: async () => r.body,
-    });
+    fetchMock.mockResolvedValueOnce(Response.json(r.body, { status: r.status, headers: r.headers }));
   }
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;

@@ -36,10 +36,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** Le fournisseur simulé ; rend ce qu'il a reçu comme consigne (`system`). */
 function stubProvider() {
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: true, status: 200, headers: new Headers(),
-    text: async () => '', json: async () => ({ model: 'm', choices: [{ message: { content: 'lang: fr\n\nRésumé long.' }, finish_reason: 'stop' }], usage: {} }),
-  });
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ model: 'm', choices: [{ message: { content: 'lang: fr\n\nRésumé long.' }, finish_reason: 'stop' }], usage: {} }));
   vi.stubGlobal('fetch', fetchMock);
   const systemOf = (n = 0): string => {
     const body = JSON.parse(String((fetchMock.mock.calls[n][1] as { body: string }).body)) as { messages: { role: string; content: string }[] };
