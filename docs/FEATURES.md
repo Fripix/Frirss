@@ -9328,6 +9328,11 @@ images consultés restent lisibles sans réseau.
   `src/components/OfflineBanner.tsx`, `src/components/UpdatePrompt.tsx`
 - **Réglages** : préparation manuelle, mise à jour à l'ouverture, budget d'images
   (aucune / légère / standard / maximale)
+- **Taille de chaque budget d'images** : enregistrée en quittant le champ, par
+  Entrée, ou à la fermeture des Préférences (1.12.1, `useNumberDraft`, partagé
+  avec le nombre d'articles au hasard), ramenée entre 50 et 20 480 Mo. Un champ
+  laissé vide revient à la taille conseillée. À chaque frappe, vider le champ
+  la ramenait sous les doigts : « 5 » donnait 5005. Test : `OfflineTab.test.tsx`.
 - **Nouvelle version** (`UpdatePrompt`, `registerType: 'prompt'`) : un rideau
   « Mise à jour… » (`update.updating`) s'affiche 700 ms, puis
   `updateServiceWorker(true)` active le nouveau service worker et recharge.

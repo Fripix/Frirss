@@ -7,7 +7,7 @@ import {
   RANDOM_DEFAULT_COUNT, type RandomWindowUnit,
 } from '../lib/randomDraw';
 import { normalizeStartupView, type StartupView } from '../lib/startupView';
-import type { OfflineImagePreset, OfflineImageSized, OfflineImageSizes } from '../lib/offlineImages';
+import { clampEditMb, type OfflineImagePreset, type OfflineImageSized, type OfflineImageSizes } from '../lib/offlineImages';
 import { normalizeRowActions, type RowActionKind, type RowActionSettings } from '../lib/rowActions';
 import {
   normalizeToolbarVisibility, resetToolbarZone as resetZone,
@@ -1107,7 +1107,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
     set((state) => {
       const next = { ...state.offlineImageSizes };
       // A cleared/zero field means "follow the suggestion" — drop the entry.
-      if (mb > 0) next[preset] = Math.round(mb);
+      if (mb > 0) next[preset] = clampEditMb(mb);
       else delete next[preset];
       writeLocal('frirss_offlineImageSizes', JSON.stringify(next));
       return { offlineImageSizes: next };

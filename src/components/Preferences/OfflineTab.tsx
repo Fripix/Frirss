@@ -6,10 +6,12 @@ import ToggleSwitch from '../ToggleSwitch';
 import {
   imageBudget, defaultPresetMb, OFFLINE_IMAGE_PRESETS,
   type OfflineImageSized,
+  EDIT_MAX_MB, EDIT_MIN_MB,
 } from '../../lib/offlineImages';
 import { getStorageEstimate, formatBytes, clearImageCache } from '../../lib/storageEstimate';
 import { cachedImageStats, type CachedImageStats } from '../../lib/imageCache';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useNumberDraft } from '../../hooks/useNumberDraft';
 import ConfirmDialog from '../ConfirmDialog';
 import { PrefCard, PrefHeading, PrefIntro, PrefRow } from './prefsUi';
 import { prepRemainingMs, etaMessage } from '../../lib/offlinePrepEta';
@@ -271,17 +273,11 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
                     <span className="block text-[11px] opacity-60">{t('preferences.offline.imagesLightHint')}</span>
                   )}
                 </button>
-                <input
-                  type="number"
-                  min={50}
-                  max={20480}
-                  step={50}
-                  disabled={imagesOff}
+                <ImageSizeInput
+                  label={presetLabels[id]}
                   value={offlineImageSizes[id] ?? suggested}
-                  onChange={(e) => setOfflineImageSize(id, Number(e.target.value))}
-                  className="w-24 px-2 py-1 rounded-md text-[13px] text-right"
-                  style={{ border: '1px solid var(--panel-border)', background: 'var(--panel-header-bg)', color: 'var(--list-title)' }}
-                  aria-label={presetLabels[id]}
+                  disabled={imagesOff}
+                  onCommit={(mb) => setOfflineImageSize(id, mb)}
                 />
                 <span className="text-xs w-6" style={{ color: 'var(--list-summary)' }}>
                   {t('preferences.offline.imagesMb')}
@@ -358,5 +354,26 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
         />
       </div>
     </div>
+  );
+}
+
+/** Une taille en Mo, validée en quittant le champ ou par Entrée. Vidée, elle revient au conseil. */
+function ImageSizeInput({ label, value, disabled, onCommit }: { label: string; value: number; disabled: boolean; onCommit: (mb: number) => void }) {
+  const size = useNumberDraft((v) => onCommit(Number(v)));
+  return (
+    <input
+      type="number"
+      min={EDIT_MIN_MB}
+      max={EDIT_MAX_MB}
+      step={50}
+      disabled={disabled}
+      value={size.draft ?? String(value)}
+      onChange={(e) => size.onChange(e.target)}
+      onBlur={(e) => size.onBlur(e.target)}
+      onKeyDown={(e) => { if (e.key === 'Enter') size.commit(); }}
+      className="w-24 px-2 py-1 rounded-md text-[13px] text-right"
+      style={{ border: '1px solid var(--panel-border)', background: 'var(--panel-header-bg)', color: 'var(--list-title)' }}
+      aria-label={label}
+    />
   );
 }

@@ -19,6 +19,7 @@ vi.mock('../../lib/imageCache', () => ({
 
 import OfflineTab from './OfflineTab';
 import { useFeedStore } from '../../stores/feedStore';
+import { useUiStore } from '../../stores/uiStore';
 import { clearImageCache } from '../../lib/storageEstimate';
 import { cachedImageStats } from '../../lib/imageCache';
 import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
@@ -92,6 +93,67 @@ describe('Préférences › Hors ligne', () => {
     await act(async () => { render(<OfflineTab />); });
     expect(screen.getByText(/imagesDeviceFull/)).toBeTruthy();
     expect(screen.queryByText(/imagesBudgetStopped/)).toBeNull();
+  });
+
+  // Chaque frappe s'enregistrait : vider le champ ramenait la taille conseillée
+  // sous les doigts (« 5 » donnait 5005), et le maximum ne s'appliquait pas.
+  describe('taille des images : validée en quittant le champ ou par Entrée', () => {
+    const field = () => screen.getByRole('spinbutton', { name: 'preferences.offline.imagesStandard' }) as HTMLInputElement;
+    const stored = () => useUiStore.getState().offlineImageSizes.standard;
+    const type = (value: string) => fireEvent.change(field(), { target: { value } });
+    let view!: ReturnType<typeof render>;
+    beforeEach(async () => {
+      useUiStore.setState({ offlineImageSizes: { standard: 800 }, offlineImagePreset: 'standard' });
+      await act(async () => { view = render(<OfflineTab />); });
+    });
+    afterEach(() => useUiStore.setState({ offlineImageSizes: {}, offlineImagePreset: 'standard' }));
+
+    it('vidé puis retapé : rien ne revient sous les doigts, rien ne s’enregistre en route', () => {
+      type('');
+      expect(field().value).toBe('');
+      type('5');
+      expect(field().value).toBe('5');
+      expect(stored()).toBe(800);
+      type('500');
+      fireEvent.blur(field());
+      expect(stored()).toBe(500);
+    });
+
+    it('Entrée valide aussi, et la suite de la saisie repart de là', () => {
+      type('1200');
+      fireEvent.keyDown(field(), { key: 'Enter' });
+      expect(stored()).toBe(1200);
+      type('1300');
+      fireEvent.blur(field());
+      expect(stored()).toBe(1300);
+    });
+
+    it.each([['99999999', 20480], ['5', 50], ['612.4', 612]])('%s est ramené à %s, et le champ le montre', (value, kept) => {
+      type(value);
+      fireEvent.blur(field());
+      expect(stored()).toBe(kept);
+      expect(field().value).toBe(String(kept));
+    });
+
+    it('laissé vide : la taille conseillée revient', () => {
+      type('');
+      fireEvent.blur(field());
+      expect(stored()).toBeUndefined();
+      expect(field().value).toBe('500');
+    });
+
+    it('fermer les Préférences sans quitter le champ garde la saisie', () => {
+      type('900');
+      view.unmount();
+      expect(stored()).toBe(900);
+    });
+
+    it('un passage dans le champ sans rien changer n’enregistre rien', () => {
+      useUiStore.setState({ offlineImageSizes: {} });
+      fireEvent.focus(field());
+      fireEvent.blur(field());
+      expect(useUiStore.getState().offlineImageSizes).toEqual({});
+    });
   });
 
   // Idées de la campagne 1.9.0 : une préparation de 6 000 articles dure ~40 min,

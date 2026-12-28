@@ -19,8 +19,9 @@ export interface ImageBudget {
 }
 
 /** An edited value is still kept within something the browser can hold. */
-const EDIT_MIN_MB = 50;
-const EDIT_MAX_MB = 20480;
+export const EDIT_MIN_MB = 50;
+export const EDIT_MAX_MB = 20480;
+export const clampEditMb = (mb: number): number => Math.min(EDIT_MAX_MB, Math.max(EDIT_MIN_MB, Math.round(mb)));
 
 // Share of the device quota each preset targets, with floor/ceiling so a tiny
 // or enormous quota still yields a sensible number.
@@ -65,7 +66,7 @@ export function imageBudget(
   const s = shapeOf(preset);
   const edited = sizes[preset];
   const mb = edited
-    ? Math.min(EDIT_MAX_MB, Math.max(EDIT_MIN_MB, Math.round(edited)))
+    ? clampEditMb(edited)
     : defaultPresetMb(preset, quotaBytes);
   return { bytes: mb * MB, perArticle: s.perArticle };
 }
