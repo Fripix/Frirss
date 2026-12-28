@@ -900,6 +900,17 @@ issue). Les défauts reproduisent exactement la grille d'avant.
   La section « Grille » l'est aussi depuis la 1.11.4 (`AppearanceTab.grid.test.tsx`) ;
   la « Colonne de lecture » de Mise en page est une `section` nommée par son
   titre. Test : `namedGroups.test.tsx`.
+- **Piste des curseurs** (1.12.1) : dessinée par FriRSS (`RangeInput`, classe
+  `.prefs-range`), pas par le navigateur. Avec un accent clair, Chromium
+  peignait la partie vide presque en noir : elle se voyait plus que la partie
+  choisie. Elle prend la couleur des bordures (`--panel-border`), avec un filet
+  un peu plus soutenu qui la garde visible dans les thèmes sombres et sur le
+  fond vert d'une sous-partie choisie. Si les bordures du thème sont foncées
+  (contraste de 3:1 ou plus avec le panneau : High Contrast), la partie vide
+  reste claire et seul le filet est foncé (`data-hollow`). Couleurs forcées : les
+  couleurs du système. **iPhone et iPad gardent le curseur du système**, déjà
+  gris clair, dont le bouton est plus large sous le doigt. Tout nouveau curseur
+  passe par `RangeInput`. Test : `RangeInput.test.tsx`.
 - **Libellé long à la ligne** (1.11.4, idée de la campagne 1.9.2) : le
   libellé d'un `FontRow` passe à la ligne au lieu d'être tronqué
   (« Larghezza della colonna » perdait sa fin à 320 px), et la valeur

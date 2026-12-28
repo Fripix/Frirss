@@ -1,4 +1,6 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useThemeStore } from '../../stores/themeStore';
+import { contrastRatio } from '../../lib/readableText';
 
 /**
  * Briques communes du panneau Préférences.
@@ -152,5 +154,30 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Un curseur. Chromium peint lui-même la partie vide, et la fait presque noire
+ * dès que l'accent est clair : elle se voyait plus que la partie choisie. La
+ * piste est donc dessinée ici (`.prefs-range`, `index.css`). WebKit et Chromium
+ * n'ont pas d'accroche pour la partie remplie : sa longueur passe par `--fill`.
+ *
+ * Bordures foncées (thème à fort contraste, ou réglé ainsi) : pleine de leur
+ * couleur, la partie vide redeviendrait la plus voyante. Elle reste alors
+ * claire, cernée du filet (`data-hollow`).
+ */
+export function RangeInput({ min, max, value, className = '', ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'min' | 'max' | 'value' | 'style'> & {
+  min: number; max: number; value: number | string;
+}) {
+  const hollow = useThemeStore((s) => contrastRatio(s.theme.colors['panel-border'], s.theme.colors['panel-bg']) >= 3);
+  const share = max > min ? Math.min(1, Math.max(0, (Number(value) - min) / (max - min))) : 0;
+  return (
+    <input
+      {...rest} type="range" min={min} max={max} value={value}
+      data-hollow={hollow || undefined}
+      className={`prefs-range accent-[var(--accent)] ${className}`}
+      style={{ '--fill': Number.isFinite(share) ? share : 0 } as CSSProperties}
+    />
   );
 }

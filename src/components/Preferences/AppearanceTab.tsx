@@ -5,7 +5,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useModeThemeNotice } from './useModeThemeNotice';
 import { TabResetButton } from './TabResetButton';
-import { PrefGroupTitle, PrefHeading } from './prefsUi';
+import { PrefGroupTitle, PrefHeading, RangeInput } from './prefsUi';
 import ConfirmDialog from '../ConfirmDialog';
 import ThemePreview from './ThemePreview';
 import ToggleSwitch from '../ToggleSwitch';
@@ -865,16 +865,15 @@ export function FontRow({ label, value, min, max, step, onChange }: { label: str
       <label htmlFor={id} className="text-[13px] leading-snug flex-1 min-w-0 break-words" style={{ color: 'var(--reading-text)' }}>
         {label}
       </label>
-      <input
+      <RangeInput
         id={id}
-        type="range"
         min={min}
         max={max}
         step={step}
         value={value}
         aria-valuetext={`${value}px`}
         onChange={(e) => onChange(e.target.value)}
-        className="w-24 accent-[var(--accent)]"
+        className="w-24"
       />
       <span
         aria-hidden="true"

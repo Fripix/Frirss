@@ -6,7 +6,7 @@ import { useAuthStore } from '../../../stores/authStore';
 import type { AiProviderView } from '../../../api/backend';
 import ToggleSwitch from '../../ToggleSwitch';
 import { AutoSummaryConfirm, BlockTitle, ProviderOptions } from './shared';
-import { PrefCard, PrefIntro, PrefRow } from '../prefsUi';
+import { PrefCard, PrefIntro, PrefRow, RangeInput } from '../prefsUi';
 import { inputClass, inputStyle } from './styles';
 
 /** Référence stable : un `?? []` dans le sélecteur ferait rerendre sans fin. */
@@ -93,12 +93,12 @@ export default function SummariesBlock({ showIntro }: { showIntro: boolean }) {
           hint={ratioFixed ? t('ai.ratioFixedHint') : t('ai.ratioHint')}
           hintId={`${uid}-ratio-hint`}
           control={(
-            <input
-              id={`${uid}-ratio`} type="range" min={5} max={50} step={5} value={ratio}
+            <RangeInput
+              id={`${uid}-ratio`} min={5} max={50} step={5} value={ratio}
               disabled={ratioFixed}
               aria-label={t('ai.user.ratio')} aria-valuetext={ratioFixed ? t('ai.ratioFixedHint') : shown} aria-describedby={`${uid}-ratio-hint`}
               onChange={(e) => setRatio(Number(e.target.value))}
-              className="prefs-tap-row w-full cursor-pointer accent-[var(--accent)] disabled:opacity-40 disabled:cursor-default"
+              className="prefs-tap-row w-full cursor-pointer disabled:opacity-40 disabled:cursor-default"
             />
           )}
         />

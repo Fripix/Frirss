@@ -1244,6 +1244,63 @@ html {
   transform: translateX(16px);
 }
 
+/* ── Curseurs (`RangeInput`) ──────────────────────────────────────── */
+/* La partie vide a la couleur des bordures, et un filet un peu plus soutenu qui
+   la garde visible sur un fond teinté ou sombre. Piste de 8 px et bouton de
+   16 px : ceux que Chromium dessinait. iPhone et iPad gardent le curseur du
+   système, déjà gris clair, avec son bouton plus large. */
+@supports not (-webkit-touch-callout: none) {
+  .prefs-range {
+    --range-empty: var(--panel-border);
+    --range-line: color-mix(in srgb, var(--list-title) 30%, var(--panel-border));
+    --range-full: var(--accent);
+    --range-thumb: var(--accent);
+    -webkit-appearance: none;
+    appearance: none;
+    height: 16px;
+    background: transparent;
+  }
+  .prefs-range[data-hollow] { --range-empty: var(--panel-header-bg); }
+  .prefs-range::-webkit-slider-runnable-track {
+    box-sizing: border-box;
+    height: 8px;
+    border-radius: 4px;
+    border: 1px solid var(--range-line);
+    /* Jusqu'au centre du bouton, qui ne parcourt pas toute la piste. */
+    background:
+      linear-gradient(var(--range-full), var(--range-full)) 0 0 / calc(8px + (100% - 16px) * var(--fill)) 100% no-repeat border-box,
+      var(--range-empty) border-box;
+  }
+  .prefs-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--range-thumb);
+  }
+  .prefs-range::-moz-range-track {
+    box-sizing: border-box;
+    height: 8px;
+    border-radius: 4px;
+    border: 1px solid var(--range-line);
+    background: var(--range-empty);
+  }
+  .prefs-range::-moz-range-progress {
+    height: 8px;
+    border-radius: 4px 0 0 4px;
+    background: var(--range-full);
+  }
+  .prefs-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--range-thumb);
+  }
+}
+
 /* ── Touch devices: comfortable tap targets for buttons ──────────── */
 /* Article rows are <div>; their inline action buttons stay compact to
    preserve the dense list layout. The label colour grid is exempted for a
@@ -3490,6 +3547,14 @@ summary:focus-visible,
   /* Une couleur à choisir ou à reconnaître reste elle-même : effacées, les
      pastilles et les vignettes de thèmes étaient toutes pareilles. */
   .label-swatch-grid button, .prefs-keep-colors { forced-color-adjust: none; }
+  /* Le dégradé de la partie remplie serait effacé : les couleurs du système, posées à la main. */
+  .prefs-range, .prefs-range[data-hollow] {
+    forced-color-adjust: none;
+    --range-empty: Canvas;
+    --range-line: CanvasText;
+    --range-full: Highlight;
+    --range-thumb: CanvasText;
+  }
   .label-swatch-grid button[aria-pressed='true'] {
     outline: 3px solid Highlight;
     outline-offset: 1px;
