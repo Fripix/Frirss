@@ -134,6 +134,7 @@
     "savedListUpdate": "Recarregar a lista",
     "clearSearch": "Limpar pesquisa",
     "searchHeading": "Pesquisa",
+    "searchHeadingIn": "Pesquisa em {{scope}}",
     "untitled": "Sem título",
     "random": "Aleatório",
     "randomOffline": "Aleatório: indisponível offline",

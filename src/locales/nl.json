@@ -134,6 +134,7 @@
     "savedListUpdate": "Lijst opnieuw laden",
     "clearSearch": "Zoekopdracht wissen",
     "searchHeading": "Zoekopdracht",
+    "searchHeadingIn": "Zoekopdracht in {{scope}}",
     "untitled": "Zonder titel",
     "random": "Willekeurig",
     "randomOffline": "Willekeurig: offline niet beschikbaar",

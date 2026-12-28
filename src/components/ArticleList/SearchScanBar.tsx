@@ -6,6 +6,8 @@ interface Props {
   results: number;
   /** La vue ne montre que les non lus : les résultats, eux, comprennent les lus. */
   includesRead?: boolean;
+  /** Le nom entier de la vue fouillée, là où le titre peut le couper sans infobulle. */
+  scope?: string | null;
   onStop: () => void;
   onRetry: () => void;
 }
@@ -23,14 +25,16 @@ interface Props {
  * (choix de la spec). Le compte qui subsiste est la seule chose qui dise, une
  * fois le balayage terminé, que ce qu'on lit est le produit d'une recherche.
  */
-export default function SearchScanBar({ scan, results, includesRead, onStop, onRetry }: Props) {
+export default function SearchScanBar({ scan, results, includesRead, scope, onStop, onRetry }: Props) {
   const { t } = useTranslation();
   if (!scan.running && !scan.done && !scan.stopped && !scan.error) return null;
 
   if (scan.done && !scan.error) {
-    const done = includesRead
-      ? `${t('articleList.scanResults', { count: results })} · ${t('articleList.scanIncludesRead')}`
-      : t('articleList.scanResults', { count: results });
+    const done = [
+      t('articleList.scanResults', { count: results }),
+      includesRead && t('articleList.scanIncludesRead'),
+      scope,
+    ].filter(Boolean).join(' · ');
     return (
       <div className="search-scan-bar" role="status" aria-live="polite">
         <span>{done}</span>

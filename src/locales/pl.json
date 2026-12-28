@@ -142,6 +142,7 @@
     "savedListUpdate": "Wczytaj listę ponownie",
     "clearSearch": "Wyczyść wyszukiwanie",
     "searchHeading": "Wyszukiwanie",
+    "searchHeadingIn": "Wyszukiwanie w „{{scope}}”",
     "untitled": "Bez tytułu",
     "random": "Losowo",
     "randomOffline": "Losowo: niedostępne offline",

@@ -134,6 +134,7 @@
     "savedListUpdate": "Liste neu laden",
     "clearSearch": "Suche löschen",
     "searchHeading": "Suche",
+    "searchHeadingIn": "Suche in „{{scope}}“",
     "untitled": "Ohne Titel",
     "random": "Zufällig",
     "randomOffline": "Zufällig: offline nicht verfügbar",

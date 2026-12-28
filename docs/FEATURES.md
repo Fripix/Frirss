@@ -4399,6 +4399,15 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   rendu de `SearchBar`). L'en-tête dit « Recherche : … » (`articleList.searchHeading`,
   le nom ; « Rechercher » est le verbe du bouton) et la pastille de non-lus de
   la vue se tait pendant une recherche.
+  **Le titre dit où l'on cherche** (1.12.1) : « Recherche dans Orbite : lune »
+  dans un flux, une catégorie, une étiquette, « À lire plus tard » ou Favoris
+  (`articleList.searchHeadingIn`) ; « Recherche : lune » partout ailleurs, « Non
+  lus » compris, où la recherche prend aussi les lus. En allemand, polonais,
+  ukrainien et chinois le nom est entre guillemets, pour ne pas avoir à
+  l'accorder. Deux lignes au plus ; sur téléphone, 124 px de large, sinon les
+  boutons voisins rétrécissaient (40 à 22 px à 375 px). Un nom coupé se lit en
+  entier dans l'infobulle et, sur téléphone et tablette, sur la ligne des
+  résultats (« 12 résultats · Orbite », `SearchScanBar`).
 - **Ce que le volet montre** (1.4.10) : `src/lib/readingBody.ts`
   (`readingBodyKind`, `showsSkeleton`, `showsReadingTime`), testé à part.
   L'extraction si elle est là, **sinon le contenu du flux** — qui est déjà en

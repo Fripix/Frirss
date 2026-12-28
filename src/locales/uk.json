@@ -142,6 +142,7 @@
     "savedListUpdate": "Перезавантажити список",
     "clearSearch": "Очистити пошук",
     "searchHeading": "Пошук",
+    "searchHeadingIn": "Пошук у «{{scope}}»",
     "untitled": "Без назви",
     "random": "Випадково",
     "randomOffline": "Випадково: недоступно офлайн",

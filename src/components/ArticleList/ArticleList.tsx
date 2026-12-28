@@ -1367,16 +1367,13 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     ? (selectedFeed.id === ALL_LABELS_STREAM ? t('sidebar.allLabels') : selectedFeed.title)
     : null;
   const feedName = viewName ?? t('articleList.allFeeds');
+  // Ce qu'une recherche fouille quand ce n'est pas tout : un flux, une
+  // catégorie, une étiquette, « À lire plus tard » ou les Favoris. Sous « Non
+  // lus », elle cherche partout, articles lus compris : rien à préciser.
+  const searchedView = viewName
+    ?? (filter === 'readlater' ? t('sidebar.readLater') : filter === 'starred' ? t('sidebar.starred') : null);
   // The view a search is scoped to — shown in the search placeholder.
-  const searchScope = viewName
-    ? viewName
-    : filter === 'readlater'
-      ? t('sidebar.readLater')
-      : filter === 'starred'
-        ? t('sidebar.starred')
-        : filter === 'unread'
-          ? t('sidebar.unread')
-          : t('articleList.allFeeds');
+  const searchScope = searchedView ?? t(filter === 'unread' ? 'sidebar.unread' : 'articleList.allFeeds');
   // No "— Favoris/Non lus" suffix: the active filter is already shown by the
   // highlighted toolbar button. "À lire plus tard" keeps its name (no toolbar
   // toggle for it). Otherwise just the feed name / "Tous les flux".
@@ -1388,7 +1385,16 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   // Le nom (« Recherche : … »), pas le verbe du bouton (« Rechercher : … »).
   // Pendant une recherche, la pastille des non-lus de la vue se tait : à côté
   // de « 471 résultats », son 4 973 ne parlait pas de ce qu'on voit.
-  const heading = searchQuery ? t('app.labelValue', { label: t('articleList.searchHeading'), value: searchQuery }) : title;
+  const heading = searchQuery
+    ? t('app.labelValue', {
+        label: searchedView ? t('articleList.searchHeadingIn', { scope: searchedView }) : t('articleList.searchHeading'),
+        value: searchQuery,
+      })
+    : title;
+  // « Recherche dans Orbite : lune » a deux lignes : sur une seule, à côté des
+  // boutons du téléphone, il n'en restait que « Recherche d… ». Là, 124 px au
+  // plus, la largeur de « Recherche : lune » : au-delà, les boutons rétrécissent.
+  const headingClass = `font-bold min-w-0 ${searchQuery ? 'line-clamp-2 [overflow-wrap:anywhere]' : 'truncate'}`;
 
   // Dans un tirage, les dates se suivent au hasard : une seule suite, sans bande,
   // sinon « Aujourd'hui » et « Hier » alterneraient à chaque ligne.
@@ -1617,7 +1623,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                 </svg>
               </button>
             )}
-            <h2 className="text-[15px] font-bold truncate min-w-0" title={heading} style={{ color: 'var(--list-title)' }}>
+            <h2 className={`text-[15px] ${headingClass} ${searchQuery ? 'leading-tight max-w-[124px]' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
               {heading}
             </h2>
             {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -1681,7 +1687,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
 
             {/* 6rem : le titre ne se réduit pas à rien avant que la ligne déborde. */}
             <div className="min-w-[6rem] flex items-center gap-2">
-              <h2 className="text-[16px] font-bold truncate min-w-0" title={heading} style={{ color: 'var(--list-title)' }}>
+              <h2 className={`text-[16px] ${headingClass} ${searchQuery ? 'leading-tight' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
                 {heading}
               </h2>
               {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -1753,7 +1759,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
               )}
 
               <div className="min-w-[8rem] flex-1 flex items-center gap-2">
-                <h2 className="text-[16px] font-bold truncate" title={heading} style={{ color: 'var(--list-title)' }}>
+                <h2 className={`text-[16px] ${headingClass}`} title={heading} style={{ color: 'var(--list-title)' }}>
                   {heading}
                 </h2>
                 {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -1936,6 +1942,9 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
         scan={searchScan}
         results={searchResults.length}
         includesRead={filter === 'unread'}
+        // Au doigt, pas d'infobulle : un long nom de flux coupé dans le titre se
+        // lit ici en entier (la recherche, elle, est dans le champ).
+        scope={isDesktop ? null : searchedView}
         onStop={stopSearch}
         onRetry={retrySearch}
       />

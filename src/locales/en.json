@@ -134,6 +134,7 @@
     "savedListUpdate": "Reload the list",
     "clearSearch": "Clear search",
     "searchHeading": "Search",
+    "searchHeadingIn": "Search in {{scope}}",
     "untitled": "Untitled",
     "random": "Random",
     "randomOffline": "Random: unavailable offline",
