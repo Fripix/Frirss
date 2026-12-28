@@ -8929,6 +8929,10 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   porter le nouveau nom et plus l'ancien : FreshRSS dit « OK » même quand il
   n'a rien renommé. Les articles ne changent d'étiquette qu'après cette
   vérification.
+  **« À lire plus tard » est pris lui aussi** (1.12.1), même s'il n'est pas dans
+  la liste des étiquettes : un flux « déplacé » vers une catégorie de ce nom ne
+  bougeait pas, et l'écran annonçait le déplacement. Ses groupes
+  (`À lire plus tard/Nom`) restent des étiquettes ordinaires.
 - **Une catégorie vide n'est jamais une étiquette** (1.9.0) : `tag/list`
   la donne en `folder` ; elle apparaissait (« Sans catégorie » en double), se
   cochait, et rien n'était enregistré. `userLabels` écarte tout `folder`, et

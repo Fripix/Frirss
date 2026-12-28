@@ -113,6 +113,19 @@ describe('renameCategory — collisions et résultat réel (L-14)', () => {
   });
 });
 
+// FreshRSS ne crée pas une catégorie au nom d'une étiquette, et répond « OK » :
+// le flux ne bougeait pas, et l'écran disait « déplacé ».
+describe('« À lire plus tard » : ni catégorie, ni étiquette ordinaire', () => {
+  it('rien ne part, quel que soit le chemin', async () => {
+    const s = useFeedStore.getState();
+    expect(await s.moveFeedToCategory('feed/1', 'À lire plus tard')).toBe(false);
+    expect(await s.renameCategory(L('Tech'), 'à lire plus tard')).toBe(false);
+    expect(await s.renameLabel(L('Veille'), 'À lire plus tard')).toBe(false);
+    expect(await s.addFeed('https://example.com/rss', '', L('À lire plus tard'), 'À lire plus tard')).toBe(false);
+    for (const call of [api.editFeed, api.renameTag, api.subscribeFeed]) expect(call).not.toHaveBeenCalled();
+  });
+});
+
 describe('moveFeedToCategory — pas de catégorie au nom d’une étiquette (L-14)', () => {
   it('refusé sans rien envoyer : l’étiquette homonyme aurait disparu de la liste', async () => {
     expect(await useFeedStore.getState().moveFeedToCategory('feed/1', 'veille')).toBe(false);

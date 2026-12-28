@@ -1,5 +1,6 @@
 import type { Tag } from '../types';
 import { isValidCategoryName } from './feedCategories';
+import { READ_LATER_LABEL } from './viewLists';
 
 /**
  * Noms d'étiquettes et de catégories : un seul espace de noms.
@@ -18,7 +19,7 @@ import { isValidCategoryName } from './feedCategories';
 export type NameOwner = 'label' | 'category';
 
 export interface NameOwners {
-  /** Identifiants des étiquettes de l'utilisateur. */
+  /** Identifiants des étiquettes de l'utilisateur, « À lire plus tard » comprise. */
   labels: string[];
   /** Identifiants des catégories, vides comprises. */
   categories: string[];
@@ -51,7 +52,7 @@ export function takenBy(name: string, owners: NameOwners, selfId?: string): Name
  */
 export function nameOwners(state: { labels: Pick<Tag, 'id'>[]; categoryIds: string[]; folderIds: string[] }): NameOwners {
   return {
-    labels: state.labels.map((l) => l.id),
+    labels: [...state.labels.map((l) => l.id), READ_LATER_LABEL],
     categories: [...new Set([...state.categoryIds, ...state.folderIds])],
   };
 }
