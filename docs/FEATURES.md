@@ -6058,7 +6058,12 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   `no`). « Au-dessus » : la catégorie pour un flux, les réglages généraux pour
   une catégorie ou un flux sans catégorie (une ligne d'aide le dit,
   `ai.routing.hint`) ; la parenthèse dit ce que cela donne **en ce moment**,
-  même dans la liste d'une ligne qui a sa propre valeur. Une valeur propre est
+  même dans la liste d'une ligne qui a sa propre valeur. Un flux rangé dans
+  **deux catégories** peut suivre l'autre que celle affichée au-dessus (un
+  « Oui » l'emporte sur un « Non ») : elle est alors nommée, « Oui (par
+  Culture) » (`byCategoryOn` / `byCategoryOff`, `decidingCategory` de
+  `lib/aiAuto.ts`). Un nom trop long est coupé sur la ligne, entier dans la
+  liste. Une valeur propre est
   en demi-gras et couleur de titre, un « Comme au-dessus » en gris : les mots
   portent l'état, l'aspect aide seulement à repérer les lignes réglées. Le
   bouton ouvre la liste **par portail** : `Popover` (des `menuitemradio`) au

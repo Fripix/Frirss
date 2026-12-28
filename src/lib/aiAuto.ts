@@ -12,21 +12,22 @@ export interface AiAutoPrefs {
 }
 
 /**
- * Les catégories d'un flux départagées comme le fait `panelFor` : vrai dès
- * qu'UNE est explicitement vraie, sinon faux dès qu'une est explicitement
- * fausse, sinon `null` (aucune ne dit rien : au réglage global de décider).
+ * La catégorie qui décide pour un flux, départagée comme le fait `panelFor` :
+ * la première explicitement vraie, sinon la première explicitement fausse,
+ * sinon `null` (aucune ne dit rien : au réglage global de décider).
  */
-function fromCategories(sub: Subscription | undefined, values: Record<string, boolean>): boolean | null {
-  let anyOff = false;
-  for (const cat of sub?.categories ?? []) {
-    const name = cat.label;
+export function decidingCategory(sub: Subscription | undefined, values: Record<string, boolean>): { name: string; on: boolean } | null {
+  let off: string | null = null;
+  for (const { label: name } of sub?.categories ?? []) {
     if (!name || !Object.hasOwn(values, name)) continue;
-    const v = values[name];
-    if (v === true) return true;
-    if (v === false) anyOff = true;
+    if (values[name] === true) return { name, on: true };
+    if (values[name] === false) off ??= name;
   }
-  return anyOff ? false : null;
+  return off === null ? null : { name: off, on: false };
 }
+
+const fromCategories = (sub: Subscription | undefined, values: Record<string, boolean>): boolean | null =>
+  decidingCategory(sub, values)?.on ?? null;
 
 /**
  * Faut-il résumer / traduire / traduire le résumé automatiquement pour ce flux ?

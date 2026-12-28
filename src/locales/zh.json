@@ -1262,6 +1262,8 @@
       "chooseSetting": "要显示的设置",
       "inheritOn": "同上（是）",
       "inheritOff": "同上（否）",
+      "byCategoryOn": "是（由“{{name}}”决定）",
+      "byCategoryOff": "否（由“{{name}}”决定）",
       "yes": "是",
       "no": "否",
       "viaTranslate": "是（由“翻译”开启）"

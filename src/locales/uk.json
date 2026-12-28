@@ -1328,6 +1328,8 @@
       "chooseSetting": "Показане налаштування",
       "inheritOn": "Як вище (так)",
       "inheritOff": "Як вище (ні)",
+      "byCategoryOn": "Так (категорія {{name}})",
+      "byCategoryOff": "Ні (категорія {{name}})",
       "yes": "Так",
       "no": "Ні",
       "viaTranslate": "Так (через «Переклад»)"

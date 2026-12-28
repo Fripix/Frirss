@@ -1262,6 +1262,8 @@
       "chooseSetting": "Setting to show",
       "inheritOn": "Same as above (yes)",
       "inheritOff": "Same as above (no)",
+      "byCategoryOn": "Yes (through {{name}})",
+      "byCategoryOff": "No (through {{name}})",
       "yes": "Yes",
       "no": "No",
       "viaTranslate": "Yes (through “Translate”)"

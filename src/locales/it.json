@@ -1262,6 +1262,8 @@
       "chooseSetting": "Impostazione da mostrare",
       "inheritOn": "Come sopra (sì)",
       "inheritOff": "Come sopra (no)",
+      "byCategoryOn": "Sì (da {{name}})",
+      "byCategoryOff": "No (da {{name}})",
       "yes": "Sì",
       "no": "No",
       "viaTranslate": "Sì (da «Traduci»)"

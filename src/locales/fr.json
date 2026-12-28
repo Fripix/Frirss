@@ -1262,6 +1262,8 @@
       "chooseSetting": "Réglage à montrer",
       "inheritOn": "Comme au-dessus (oui)",
       "inheritOff": "Comme au-dessus (non)",
+      "byCategoryOn": "Oui (par {{name}})",
+      "byCategoryOff": "Non (par {{name}})",
       "yes": "Oui",
       "no": "Non",
       "viaTranslate": "Oui (par « Traduire »)"

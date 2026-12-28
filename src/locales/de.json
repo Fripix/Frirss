@@ -1262,6 +1262,8 @@
       "chooseSetting": "Angezeigte Einstellung",
       "inheritOn": "Wie oben (ja)",
       "inheritOff": "Wie oben (nein)",
+      "byCategoryOn": "Ja (durch {{name}})",
+      "byCategoryOff": "Nein (durch {{name}})",
       "yes": "Ja",
       "no": "Nein",
       "viaTranslate": "Ja (durch „Übersetzen“)"

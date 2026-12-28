@@ -1328,6 +1328,8 @@
       "chooseSetting": "Wyświetlane ustawienie",
       "inheritOn": "Jak wyżej (tak)",
       "inheritOff": "Jak wyżej (nie)",
+      "byCategoryOn": "Tak (kategoria {{name}})",
+      "byCategoryOff": "Nie (kategoria {{name}})",
       "yes": "Tak",
       "no": "Nie",
       "viaTranslate": "Tak (przez „Tłumacz”)"

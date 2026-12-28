@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, within, screen, act } from '@testing-library/react';
 // Le nom passé à ces clés est ce que l'on vérifie : il est rendu après la clé.
-const NAMED = new Set(['ai.user.preferredDefault', 'ai.translation.uiLanguage', 'ai.routing.autoSummaryFor', 'ai.routing.autoTranslateFor', 'ai.routing.summaryTranslateFor', 'ai.routing.panelFor', 'ai.routing.categoryProviderFor', 'ai.routing.feedProviderFor', 'ai.admin.editTitle']);
+const NAMED = new Set(['ai.user.preferredDefault', 'ai.translation.uiLanguage', 'ai.routing.autoSummaryFor', 'ai.routing.autoTranslateFor', 'ai.routing.summaryTranslateFor', 'ai.routing.panelFor', 'ai.routing.categoryProviderFor', 'ai.routing.feedProviderFor', 'ai.routing.byCategoryOn', 'ai.routing.byCategoryOff', 'ai.admin.editTitle']);
 // « Libellé — valeur » : les deux moitiés sont rendues, c'est leur assemblage qu'on vérifie.
 const tMock = (k: string, o?: Record<string, unknown>) =>
   k === 'ai.routing.labelValue' ? `${String(o?.label)} — ${String(o?.value)}` : NAMED.has(k) ? `${k}:${String(o?.name)}` : k;
@@ -1117,6 +1117,51 @@ describe('AiTab — « Par flux et catégorie »', () => {
     expect(useUiStore.getState().feedSettings['feed/1']).toBeUndefined();
     expect(value('Summary', 'Flux 1')).toBe(ABOVE_YES);
     expect(screen.queryByText('ai.routing.overrides')).toBeNull();
+  });
+  describe('a feed in two categories', () => {
+    const two = () => {
+      useFeedStore.setState({ subscriptions: [sub(1, [cat('Actualités'), cat('Culture')]), sub(2, [cat('Actualités')]), sub(3, [cat('Culture')])] });
+      render(<AiTab active />);
+      for (const name of [/^Actualités/, /^Culture/]) fireEvent.click(screen.getByRole('button', { name }));
+    };
+    const under = (group: RegExp) => within(band(group).closest('li')!).getByRole('button', { name: /:Flux 1$/ });
+    const BY = (on: boolean, name: string) => `ai.routing.${on ? 'byCategoryOn' : 'byCategoryOff'}:${name}`;
+
+    it('names the category that decides when it is not the one shown above, on the row, in its name and in the list', () => {
+      useUiStore.setState({ aiCategoryAutoSummary: { Actualités: false, Culture: true } });
+      two();
+      const row = under(/^Actualités/);
+      expect(row.textContent).toBe(BY(true, 'Culture'));
+      expect(row.getAttribute('aria-label')).toContain(BY(true, 'Culture'));
+      expect(under(/^Culture/).textContent).toBe(ABOVE_YES);
+      // Un flux de cette seule catégorie suit bien ce qui est au-dessus.
+      expect(value('Summary', 'Flux 2')).toBe(ABOVE_NO);
+      fireEvent.click(row);
+      expect(screen.getByRole('menuitemradio', { name: BY(true, 'Culture') }).getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('names it too under a category without a value, for a « Non » as for a « Oui », and for each setting', () => {
+      useUiStore.setState({ aiCategoryPanel: { Culture: false }, aiCategoryAutoTranslate: { Culture: true }, aiCategoryAutoSummaryTranslate: { Culture: true } });
+      two();
+      show(LABEL.Panel);
+      expect(under(/^Actualités/).textContent).toBe(BY(false, 'Culture'));
+      show(LABEL.Translate);
+      expect(under(/^Actualités/).textContent).toBe(BY(true, 'Culture'));
+      show(LABEL.SummaryTranslate);
+      // « Traduire » impose déjà le résumé traduit : c'est lui qui est nommé.
+      expect(under(/^Actualités/).textContent).toBe('ai.routing.viaTranslate');
+    });
+
+    it('says « Comme au-dessus » when both categories agree or say nothing, and keeps its own value first', () => {
+      useUiStore.setState({ aiCategoryAutoSummary: { Actualités: true, Culture: true } });
+      two();
+      expect(under(/^Actualités/).textContent).toBe(ABOVE_YES);
+      expect(under(/^Culture/).textContent).toBe(ABOVE_YES);
+      act(() => { useUiStore.setState({ aiCategoryAutoSummary: {} }); });
+      expect(under(/^Actualités/).textContent).toBe(ABOVE_NO);
+      act(() => { useUiStore.setState({ aiCategoryAutoSummary: { Culture: true }, feedSettings: { 'feed/1': { aiAutoSummary: false } } }); });
+      expect(under(/^Actualités/).textContent).toBe(NO);
+    });
   });
   it('the row set here stands out by weight, the words say the state', () => {
     useUiStore.setState({ aiCategoryPanel: { Tech: false } });

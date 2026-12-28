@@ -1262,6 +1262,8 @@
       "chooseSetting": "Ajuste que se muestra",
       "inheritOn": "Como arriba (sí)",
       "inheritOff": "Como arriba (no)",
+      "byCategoryOn": "Sí (por {{name}})",
+      "byCategoryOff": "No (por {{name}})",
       "yes": "Sí",
       "no": "No",
       "viaTranslate": "Sí (por «Traducir»)"

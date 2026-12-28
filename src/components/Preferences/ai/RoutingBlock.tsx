@@ -5,7 +5,7 @@ import { useAiStore } from '../../../stores/aiStore';
 import { useFeedStore } from '../../../stores/feedStore';
 import { useBreakpoint } from '../../../hooks/useBreakpoint';
 import { groupFeedsByCategory } from '../../../lib/feedCategories';
-import { autoFor, panelFor, type AiAutoPrefs } from '../../../lib/aiAuto';
+import { autoFor, decidingCategory, panelFor, type AiAutoPrefs } from '../../../lib/aiAuto';
 import { providerChoices } from '../../../lib/aiProviderChoices';
 import { targetLanguage } from '../../../lib/aiLanguages';
 import type { AiProviderView } from '../../../api/backend';
@@ -29,10 +29,12 @@ type Setting = RowKind | 'provider';
 
 /**
  * Ce que vaut une ligne pour un réglage : sa valeur propre (`null` : aucune,
- * elle suit ce qui est au-dessus), ce que donne ce qui est au-dessus, et si
- * « Traduire » impose un « Oui » (`viaTranslate`, « Résumé traduit » seulement).
+ * elle suit ce qui est au-dessus), ce que donne ce qui est au-dessus, la
+ * catégorie qui en décide quand ce n'est pas celle affichée au-dessus (`by`),
+ * et si « Traduire » impose un « Oui » (`viaTranslate`, « Résumé traduit »
+ * seulement).
  */
-type RowState = { own: boolean | null; above: boolean; viaTranslate?: boolean };
+type RowState = { own: boolean | null; above: boolean; by?: string; viaTranslate?: boolean };
 
 /**
  * « Résumé traduit » sur une ligne dont l'article est traduit automatiquement :
@@ -59,8 +61,9 @@ function Chevron({ open }: { open: boolean }) {
  * Bloc « Par flux et catégorie » : on choisit un réglage en tête (Résumer,
  * Traduire, Résumé traduit, Panneau, IA), et chaque ligne — une par catégorie,
  * une par flux, jamais deux — porte ce réglage **écrit** : « Comme au-dessus
- * (oui) », « Oui » ou « Non ». Une phrase sous les onglets dit ce que fait le
- * réglage montré.
+ * (oui) », « Oui » ou « Non » ; « Oui (par Culture) » quand un flux de deux
+ * catégories suit l'autre que celle affichée au-dessus. Une phrase sous les
+ * onglets dit ce que fait le réglage montré.
  *
  * Avant (1.8.0 à 1.12.0), une matrice montrait les cinq colonnes d'un coup, en
  * icônes à quatre aspects : il fallait une légende de dix lignes pour la lire,
@@ -191,7 +194,8 @@ export default function RoutingBlock() {
    * ne changerait rien à la lecture : il reste dans la liste, inerte.
    */
   const yesNo = (kind: RowKind, name: string, v: RowState, category: boolean, write: (v: boolean | null) => void) => {
-    const inherit = t(v.above ? 'ai.routing.inheritOn' : 'ai.routing.inheritOff');
+    const inherit = v.by === undefined ? t(v.above ? 'ai.routing.inheritOn' : 'ai.routing.inheritOff')
+      : t(v.above ? 'ai.routing.byCategoryOn' : 'ai.routing.byCategoryOff', { name: v.by });
     const text = v.viaTranslate ? t('ai.routing.viaTranslate') : v.own === null ? inherit : t(v.own ? 'ai.routing.yes' : 'ai.routing.no');
     const menuLabel = t(kind === 'summary' ? 'ai.routing.autoSummaryFor' : kind === 'translate' ? 'ai.routing.autoTranslateFor'
       : kind === 'summaryTranslate' ? 'ai.routing.summaryTranslateFor' : 'ai.routing.panelFor', { name });
@@ -202,7 +206,9 @@ export default function RoutingBlock() {
     ];
     return (
       <ChoicePicker
-        key={kind} name={t('ai.routing.labelValue', { label: text, value: menuLabel })} menuLabel={menuLabel} text={text}
+        key={kind} name={t('ai.routing.labelValue', { label: text, value: menuLabel })} menuLabel={menuLabel}
+        // Un nom de catégorie sans fin ne prend pas la place du nom du flux : coupé ici, entier dans la liste et l'infobulle.
+        text={<span className="block truncate max-w-[10.5rem]">{text}</span>}
         own={v.own !== null && !v.viaTranslate} choices={choices} value={v.own} touch={touch}
         onPick={(next) => (kind === 'summary' || kind === 'translate' ? switchAuto(kind, category, next, write) : write(next))}
       />
@@ -227,13 +233,17 @@ export default function RoutingBlock() {
       : shown === 'summaryTranslate' ? setCategorySummaryTranslate : setCategoryPanel;
     return yesNo(shown, name, categoryState(name, shown), true, (v) => write(name, v));
   };
-  const feedControl = (feed: Subscription, name: string) => {
+  const feedControl = (feed: Subscription, name: string, group: string) => {
     if (shown === 'provider') return provider(t('ai.routing.feedProviderFor', { name }), feedValue(feed.id), (v) => setFeedProvider(feed.id, v));
     const above = shown === 'panel' ? panelFor(feed.id, subscriptions, abovePrefs) : autoFor(shown, feed.id, subscriptions, abovePrefs);
+    // Rangé aussi ailleurs, un flux peut suivre une autre catégorie que celle affichée au-dessus : la nommer.
+    const values = categoryValues(shown);
+    const decider = decidingCategory(feed, values);
+    const by = decider && !(Object.hasOwn(values, group) && values[group] === decider.on) ? decider.name : undefined;
     const translateOn = shown === 'summaryTranslate' && autoFor('translate', feed.id, subscriptions, autoPrefs);
     const write = shown === 'summary' ? setFeedAutoSummary : shown === 'translate' ? setFeedAutoTranslate
       : shown === 'summaryTranslate' ? setFeedSummaryTranslate : setFeedPanel;
-    return yesNo(shown, name, withTranslate(shown, { own: feedOwn(feed.id, shown), above }, translateOn), false, (v) => write(feed.id, v ?? ''));
+    return yesNo(shown, name, withTranslate(shown, { own: feedOwn(feed.id, shown), above, by }, translateOn), false, (v) => write(feed.id, v ?? ''));
   };
 
   const groups: { key: string; label: string; feeds: Subscription[]; category: boolean }[] = [
@@ -289,7 +299,7 @@ export default function RoutingBlock() {
                           <FeedFavicon iconUrl={feed.iconUrl} title={feedName} size={14} />
                           <span className="ai-routing__text" style={{ color: 'var(--list-title)' }} title={feedName}>{feedName}</span>
                         </div>
-                        {feedControl(feed, feedName)}
+                        {feedControl(feed, feedName, name)}
                       </li>
                     );
                   })}

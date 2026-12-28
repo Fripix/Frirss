@@ -1262,6 +1262,8 @@
       "chooseSetting": "Definição a mostrar",
       "inheritOn": "Como acima (sim)",
       "inheritOff": "Como acima (não)",
+      "byCategoryOn": "Sim (por {{name}})",
+      "byCategoryOff": "Não (por {{name}})",
       "yes": "Sim",
       "no": "Não",
       "viaTranslate": "Sim (por «Traduzir»)"

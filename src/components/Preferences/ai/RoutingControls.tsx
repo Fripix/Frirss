@@ -56,7 +56,7 @@ export function ChoicePicker<T extends string | number | boolean | null>({ name,
         <span aria-hidden="true" className="w-3.5 flex-shrink-0">
           {checked && <svg className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
         </span>
-        <span className="truncate">{c.label}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{c.label}</span>
       </button>
     );
   });

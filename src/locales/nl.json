@@ -1262,6 +1262,8 @@
       "chooseSetting": "Getoonde instelling",
       "inheritOn": "Zoals hierboven (ja)",
       "inheritOff": "Zoals hierboven (nee)",
+      "byCategoryOn": "Ja (via {{name}})",
+      "byCategoryOff": "Nee (via {{name}})",
       "yes": "Ja",
       "no": "Nee",
       "viaTranslate": "Ja (via ‘Vertalen’)"
