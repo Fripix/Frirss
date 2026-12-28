@@ -211,7 +211,7 @@ export default function RoutingBlock() {
       <ChoicePicker
         key={kind} name={t('ai.routing.labelValue', { label: text, value: menuLabel })} menuLabel={menuLabel}
         // Un nom de catégorie sans fin ne prend pas la place du nom du flux : coupé ici, entier dans la liste et l'infobulle.
-        text={<span className="block truncate max-w-[10.5rem]">{text}</span>}
+        text={v.by === undefined ? text : <span className="block truncate max-w-[9.25rem]">{text}</span>}
         own={value !== null} choices={choices} value={value} touch={touch}
         onPick={(next) => (kind === 'summary' || kind === 'translate' ? switchAuto(kind, category, next, write) : write(next))}
       />
