@@ -875,6 +875,23 @@ describe('feedStore.loadSubscriptions — arrivées du bandeau « nouveaux artic
     expect(useFeedStore.getState().newInView).toBe(2);
   });
 
+  // Voulu : la liste ouverte ne se recharge pas d'elle-même, dans un sens (le
+  // bandeau annonce les arrivées) comme dans l'autre.
+  it('moving a feed out of the open category leaves the list alone until the next read', async () => {
+    const loadArticles = vi.fn();
+    const rows = [{ id: 'b1', sourceId: 'feed/B', read: false, labels: [] }] as never;
+    useFeedStore.setState({ selectedFeed: { id: 'user/-/label/Tech', title: 'Tech' } as never, articles: rows, loadArticles: loadArticles as never });
+    vi.mocked(api.getSubscriptionList).mockResolvedValue([feedA, feedB] as never);
+    vi.mocked(api.getUnreadCounts).mockResolvedValue(counts({ 'feed/A': 2, 'feed/B': 1 }));
+    await useFeedStore.getState().moveFeedToCategory('feed/B', 'News');
+    expect(useFeedStore.getState().articles).toBe(rows);
+    expect(loadArticles).not.toHaveBeenCalled();
+    useFeedStore.setState({ loadArticles: real.loadArticles });
+    vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null } as never);
+    await useFeedStore.getState().silentRefresh();
+    expect(useFeedStore.getState().articles).toEqual([]);
+  });
+
   it('adding a feed with 30 unread does not announce 30 new articles', async () => {
     vi.mocked(api.getSubscriptionList).mockResolvedValue([feedA, feedB, feedC] as never);
     // Une vraie arrivée sur A (+1) ET le stock du flux ajouté (30).

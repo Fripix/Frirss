@@ -8765,6 +8765,10 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   suppression. `moveFeedToCategory` n'envoie que `a=` (ajouter à la catégorie),
   ce qui vaut déplacement parce que FreshRSS n'accorde qu'une catégorie par
   flux — mais on recharge derrière plutôt que de le supposer.
+  **La liste ouverte, elle, attend la lecture suivante** : sortir un flux de la
+  catégorie affichée y laisse ses articles jusqu'au retour sur l'onglet ou au
+  prochain chargement, comme en ranger un dedans n'annonce que ses arrivées
+  (bandeau). La recharger ferait perdre la position de lecture.
 - **Pas de « retirer d'une catégorie »** : cela demanderait le paramètre `r=`,
   que `editFeed` n'envoie pas. Un flux sans catégorie apparaît dans le groupe
   « Sans catégorie », qui n'est ni renommable ni supprimable.
