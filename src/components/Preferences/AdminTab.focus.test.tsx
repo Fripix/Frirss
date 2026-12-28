@@ -9,7 +9,7 @@ import { getAdminUsers, getAdminSettings, updateAdminUser, deleteAdminUser } fro
 import type { User } from '../../types';
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string, o?: { name?: string }) => (o?.name ? `${k}:${o.name}` : k) }),
+  useTranslation: () => ({ t: (k: string, o?: { name?: string; label?: string; value?: string }) => (k === 'app.labelValue' ? `${o?.label} : ${o?.value}` : o?.name ? `${k}:${o.name}` : k) }),
 }));
 vi.mock('../../api/backend', () => ({
   getAdminUsers: vi.fn(), getAdminSettings: vi.fn(), createAdminUser: vi.fn(),
@@ -89,7 +89,7 @@ describe('Administration — le focus après la suppression d’un compte', () =
   it('désactiver (la carte reste) : le focus garde le bouton, devenu « Réactiver »', async () => {
     vi.mocked(updateAdminUser).mockResolvedValue({ ...bob, active: false } as User);
     render(<AdminTab />);
-    await ouvrirEtValider('admin.deactivateUser:Bob', 'admin.confirmDeactivate');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'admin.activateUser:Bob' }));
+    await ouvrirEtValider('admin.active : admin.deactivateUser:Bob', 'admin.confirmDeactivate');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'admin.inactive : admin.activateUser:Bob' }));
   });
 });

@@ -11413,7 +11413,8 @@ thème (garde-fou `src/components/noEmojiIcons.test.ts`, toute l'interface).
   et « Actif » — d'apparence de simples étiquettes — agissaient au premier
   clic, et la croix devenait « ? » pendant 5 s : le second clic d'un
   double-clic supprimait le compte. Les pastilles portent un nom accessible
-  qui dit l'action (`admin.demoteUserName`, `admin.deactivateUser`…).
+  fait du mot affiché puis de l'action (« Actif : Désactiver le compte de
+  Bob ») : la commande vocale appelle un bouton par le mot qu'on y lit.
 - **Un échec se dit** : un chargement en échec affiche `admin.errorLoad` (il
   montrait « 0 utilisateur » comme une liste vide), une action refusée un
   toast `admin.errorUpdate` — le compte n'est pas changé à l'écran. Test :

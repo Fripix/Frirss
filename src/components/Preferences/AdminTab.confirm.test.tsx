@@ -9,7 +9,7 @@ import { getAdminUsers, getAdminSettings, updateAdminUser, deleteAdminUser, unli
 import type { User } from '../../types';
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string, o?: { name?: string }) => (o?.name ? `${k}:${o.name}` : k) }),
+  useTranslation: () => ({ t: (k: string, o?: { name?: string; label?: string; value?: string }) => (k === 'app.labelValue' ? `${o?.label} : ${o?.value}` : o?.name ? `${k}:${o.name}` : k) }),
 }));
 vi.mock('../../api/backend', () => ({
   getAdminUsers: vi.fn(), getAdminSettings: vi.fn(), createAdminUser: vi.fn(),
@@ -42,7 +42,7 @@ async function confirmer(label: string) {
 describe('Administration — les actions sur un compte se confirment', () => {
   it('retirer les droits d’administrateur demande confirmation', async () => {
     render(<AdminTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.demoteUserName:Bob' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'admin.admin : admin.demoteUserName:Bob' }));
     expect(updateAdminUser).not.toHaveBeenCalled();
     expect(screen.getByText('admin.confirmDemoteTitle:Bob')).toBeTruthy();
     vi.mocked(updateAdminUser).mockResolvedValue({ ...bob, role: 'user' } as User);
@@ -52,7 +52,7 @@ describe('Administration — les actions sur un compte se confirment', () => {
 
   it('désactiver un compte demande confirmation', async () => {
     render(<AdminTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.deactivateUser:Bob' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'admin.active : admin.deactivateUser:Bob' }));
     expect(updateAdminUser).not.toHaveBeenCalled();
     vi.mocked(updateAdminUser).mockResolvedValue({ ...bob, active: false } as User);
     await confirmer('admin.confirmDeactivate');
@@ -73,7 +73,7 @@ describe('Administration — les actions sur un compte se confirment', () => {
 
   it('un échec le dit, au lieu de laisser croire que c’est fait', async () => {
     render(<AdminTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.deactivateUser:Bob' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'admin.active : admin.deactivateUser:Bob' }));
     vi.mocked(updateAdminUser).mockRejectedValue(new Error('HTTP 500'));
     await confirmer('admin.confirmDeactivate');
     expect(useUiStore.getState().toasts.map((x) => x.message)).toContain('admin.errorUpdate');
@@ -103,7 +103,7 @@ describe('Administration — rattachements SSO', () => {
 
   it('ne propose pas de délier un compte qui n’est pas lié', async () => {
     render(<AdminTab />);
-    await screen.findByRole('button', { name: 'admin.deactivateUser:Bob' });
+    await screen.findByRole('button', { name: 'admin.active : admin.deactivateUser:Bob' });
     expect(screen.queryByRole('button', { name: 'admin.unlinkSsoName:Bob' })).toBeNull();
   });
 });

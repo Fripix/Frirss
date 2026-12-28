@@ -426,7 +426,12 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 <button
                   onClick={() => !isSelf && setPending({ kind: user.role === 'admin' ? 'demote' : 'promote', user })}
                   disabled={isSelf}
-                  aria-label={isSelf ? undefined : t(user.role === 'admin' ? 'admin.demoteUserName' : 'admin.promoteUserName', { name: user.display_name || user.username })}
+                  // Le mot affiché d'abord : la commande vocale appelle un bouton par
+                  // ce qu'on y lit (« Admin »), l'action ensuite.
+                  aria-label={isSelf ? undefined : t('app.labelValue', {
+                    label: t(user.role === 'admin' ? 'admin.admin' : 'admin.user'),
+                    value: t(user.role === 'admin' ? 'admin.demoteUserName' : 'admin.promoteUserName', { name: user.display_name || user.username }),
+                  })}
                   className="text-[11px] font-medium px-2 py-0.5 rounded-full"
                   style={{
                     background: user.role === 'admin' ? 'var(--accent)' : 'var(--panel-border)',
@@ -443,7 +448,10 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 {!isSelf && (
                   <button
                     onClick={() => setPending({ kind: user.active ? 'deactivate' : 'activate', user })}
-                    aria-label={t(user.active ? 'admin.deactivateUser' : 'admin.activateUser', { name: user.display_name || user.username })}
+                    aria-label={t('app.labelValue', {
+                      label: t(user.active ? 'admin.active' : 'admin.inactive'),
+                      value: t(user.active ? 'admin.deactivateUser' : 'admin.activateUser', { name: user.display_name || user.username }),
+                    })}
                     title={t(user.active ? 'admin.deactivateUser' : 'admin.activateUser', { name: user.display_name || user.username })}
                     className="text-[11px] px-2 py-0.5 rounded-full"
                     style={{
