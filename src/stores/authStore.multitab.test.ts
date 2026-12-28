@@ -35,6 +35,22 @@ describe('déconnexion d’un onglet resté sur un ancien compte', () => {
   });
 });
 
+// REG-007 : sans cet appel, un jeton capturé restait valable jusqu'à son
+// expiration. Le serveur, lui, est dans `server/test/sessionTokens.test.ts`.
+describe('se déconnecter', () => {
+  it('ferme la session côté serveur, avec le jeton qu’on quitte', () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', send);
+    useAuthStore.setState({ backendToken: 'jwtA', backendUser: { id: 1 } as never });
+    useAuthStore.getState().logout();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer jwtA' } });
+    // Déjà déconnecté : plus de jeton, plus d'appel.
+    useAuthStore.getState().logout();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('session fermée par le serveur', () => {
   beforeEach(() => {
     localStorage.clear();

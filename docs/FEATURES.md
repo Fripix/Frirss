@@ -3930,7 +3930,9 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   il ne peut pas en avoir, ces deux vues étant des sélections transversales et
   non des flux qu'on vide. Le bouton y était rendu quand même : un contrôle qui
   se lit « marquer ces articles comme lus » marquait TOUTE la liste de lecture.
-  Aucun raccourci clavier n'y mène, le bouton était la seule porte.
+  L'action du store s'y refuse elle aussi depuis la 1.12.1, comme
+  `markReadRelative` : un nouveau chemin vers elle ne rouvrirait pas le bug
+  (`feedStore.markRange.test.ts`).
 - **Spec** : `docs/superpowers/specs/2026-08-15-optional-mark-all-read-confirm-design.md`
 
 ### Recherche

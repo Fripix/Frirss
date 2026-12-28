@@ -1,0 +1,67 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import Database from 'better-sqlite3';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+/*
+ * REG-008 (1.4.1) : `scripts/` n'était pas copié dans l'image, et les scripts
+ * de sauvegarde et de mot de passe échouaient en MODULE_NOT_FOUND, le jour où
+ * on en avait besoin. Ici, `/app` est reconstitué avec les seuls fichiers que
+ * le Dockerfile copie depuis le dépôt, puis les scripts y sont lancés.
+ */
+const root = process.cwd();
+let app = '';
+let data = '';
+
+beforeAll(() => {
+  app = mkdtempSync(path.join(tmpdir(), 'frirss-image-'));
+  data = path.join(app, 'data');
+  mkdirSync(data);
+  const finalStage = readFileSync(path.join(root, 'Dockerfile'), 'utf8').split(/^FROM /m).at(-1)!;
+  for (const [, args] of finalStage.matchAll(/^COPY (?!--from)(.+)$/gm)) {
+    const parts = args.trim().split(/\s+/);
+    const dest = parts.pop()!;
+    if (path.isAbsolute(dest)) continue; // nginx et le script de démarrage, hors de /app
+    for (const from of parts) {
+      const to = path.join(app, dest, dest.endsWith('/') ? path.basename(from) : '');
+      cpSync(path.join(root, from), to, { recursive: true });
+    }
+  }
+  symlinkSync(path.join(root, 'node_modules'), path.join(app, 'node_modules'));
+  const db = new Database(path.join(data, 'frirss.db'));
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT, auth_provider TEXT);
+    INSERT INTO users VALUES (1, 'alice', 'ancien', 'local');`);
+  db.close();
+});
+afterAll(() => rmSync(app, { recursive: true, force: true }));
+
+const run = (...args: string[]) => spawnSync(process.execPath, args, {
+  cwd: app, env: { ...process.env, FRIRSS_DATA_DIR: data }, input: '', encoding: 'utf8', timeout: 30_000,
+});
+
+describe('les scripts de secours, tels que l’image les contient', () => {
+  it('la sauvegarde se fait', () => {
+    const res = run('scripts/backup-db.js', path.join(app, 'sauvegardes'));
+    expect(res.stderr).toBe('');
+    expect(res.status).toBe(0);
+    const [file] = readdirSync(path.join(app, 'sauvegardes'));
+    const copy = new Database(path.join(app, 'sauvegardes', file), { readonly: true });
+    expect(copy.prepare('SELECT username FROM users').all()).toEqual([{ username: 'alice' }]);
+    copy.close();
+  });
+
+  it('la réinitialisation du mot de passe démarre, et demande un terminal', () => {
+    const res = run('scripts/reset-password.js', 'alice');
+    expect(res.stderr).not.toMatch(/MODULE_NOT_FOUND|Cannot find/);
+    expect(res.stderr).toContain('docker exec -it');
+    expect(res.status).toBe(1);
+  });
+
+  it('.dockerignore ne retire pas ce dossier de la construction', () => {
+    expect(existsSync(path.join(app, 'scripts', 'lib'))).toBe(true);
+    const ignored = readFileSync(path.join(root, '.dockerignore'), 'utf8').split('\n').map((l) => l.trim());
+    for (const line of ignored) expect(line).not.toMatch(/^\/?(\*\*?\/)?(scripts|lib|\*\.js|\*)(\/|$)/);
+  });
+});

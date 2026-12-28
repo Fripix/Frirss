@@ -231,6 +231,28 @@ describe('markReadRelative — périmètre refusé (C1)', () => {
   });
 });
 
+// REG-011 (1.4.4) : la même garde, pour « Tout lu ». Le bouton n'est pas rendu
+// dans ces vues, mais l'action ignorait le filtre : appelée de là, elle marquait
+// lue toute la liste de lecture et mettait les compteurs à zéro.
+describe('markAllAsRead — périmètre refusé (REG-011)', () => {
+  const counters = { 'feed/1': 3, 'user/-/state/com.google/reading-list': 40 };
+
+  it.each<Filter>(['starred', 'readlater'])('ne fait rien depuis %s', async (filter) => {
+    useFeedStore.setState({ filter, selectedFeed: null, unreadCounts: counters } as never);
+    useFeedStore.getState().prepareMarkAllUndo();
+    await useFeedStore.getState().markAllAsRead();
+    expect(markAllAsRead).not.toHaveBeenCalled();
+    expect(useFeedStore.getState().articles.map((a) => a.read)).toEqual([false, false, false]);
+    expect(useFeedStore.getState().unreadCounts).toEqual(counters);
+  });
+
+  it.each<Filter>(['all', 'unread'])('marque depuis %s', async (filter) => {
+    useFeedStore.setState({ filter, selectedFeed: null } as never);
+    await useFeedStore.getState().markAllAsRead();
+    expect(markAllAsRead).toHaveBeenCalledTimes(1);
+  });
+});
+
 // I1 (revue finale du 25/09) : le retour en arrière des LIGNES doit porter sa
 // propre garde de vue, comme le corpus porte la sienne (`corpusModifie`
 // plus bas) — b91a246 l'avait posée (`vueALancement`, capturée avant l'appel

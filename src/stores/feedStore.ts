@@ -3554,6 +3554,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   markAllAsRead: async () => {
     // L'écran montre un tirage, l'écriture viderait la vue entière.
     if (get().randomView) return;
+    // Favoris, À lire plus tard : l'écriture ignore le filtre et viderait toute
+    // la liste de lecture. Le bouton n'y est pas rendu ; l'action s'y refuse
+    // aussi, comme `markReadRelative`.
+    if (!canMarkAllRead(get().filter)) { undoSnapshot = null; return; }
     // Hors ligne, « Tout lu » ne passe pas par la file (documenté) : il le
     // dit, au lieu de ne rien faire en silence (L-23).
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
