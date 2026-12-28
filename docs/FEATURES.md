@@ -93,7 +93,11 @@ qu'un autre onglet avait ouvert depuis.
 - **Types vérifiés avant usage** (1.9.0, `server/test/requestShapes.test.ts`) :
   connexion et changement de mot de passe exigent des chaînes. Un objet ou un
   tableau levait dans SQLite ou bcrypt : un 500 et une ligne « Internal server
-  error » au journal pour une faute du client ; c'est un 400.
+  error » au journal pour une faute du client ; c'est un 400. Un corps absent
+  ou qui n'est pas du JSON vaut un corps vide (1.12.1, `missingBody.test.ts`) :
+  l'inscription et les routes de compte de l'admin répondaient 500, en HTML pour
+  ces dernières. Deux créations du même nom à la fois par l'admin : un compte,
+  et 409 « nom pris » pour l'autre.
 - **Changer un mot de passe chasse aussi qui se connecte à cet instant**
   (1.12.1, `server/test/passwordRace.test.ts`) : vérifier ou hacher un mot de
   passe prend ~0,2 s, pendant lesquelles d'autres requêtes passent. Une

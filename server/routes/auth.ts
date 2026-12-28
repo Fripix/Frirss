@@ -109,7 +109,7 @@ interface LocalUserRow {
 // ── POST /api/auth/register ─────────────────────────────────────────
 router.post('/register', registerLimiter, authLimiter, async (req, res) => {
   try {
-    const { username, password, displayName, email } = req.body;
+    const { username, password, displayName, email } = req.body ?? {};
 
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password required' });

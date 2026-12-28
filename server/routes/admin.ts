@@ -18,7 +18,7 @@ router.param('id', strictId('User not found'));
 // ── POST /api/admin/users ───────────────────────────────────────────
 // Admin manually creates a local account (bypasses the registration toggle)
 router.post('/users', async (req, res) => {
-  const { username, password, email, displayName, role } = req.body;
+  const { username, password, email, displayName, role } = req.body ?? {};
 
   const fieldError = accountFieldError({ username, password, displayName });
   if (fieldError) {
@@ -44,6 +44,10 @@ router.post('/users', async (req, res) => {
 
   const hash = await bcrypt.hash(password, SALT_ROUNDS);
   if (!isAdminSession(req.token)) return res.status(403).json({ error: 'Admin access required' });
+  // Revérifié après l'attente, comme à l'inscription : le même nom a pu être créé.
+  if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) {
+    return res.status(409).json({ error: 'Username already taken' });
+  }
   const result = db.prepare(`
     INSERT INTO users (username, email, password_hash, display_name, role, auth_provider)
     VALUES (?, ?, ?, ?, ?, 'local')
@@ -75,7 +79,7 @@ router.get('/users', (req, res) => {
 // Update user role or active status
 router.put('/users/:id', (req, res) => {
   const { id } = req.params;
-  const { role, active, displayName, email } = req.body;
+  const { role, active, displayName, email } = req.body ?? {};
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
   if (!user) {
@@ -151,7 +155,7 @@ router.put('/users/:id', (req, res) => {
 // Admin sets a new password for a local user
 router.put('/users/:id/password', async (req, res) => {
   const { id } = req.params;
-  const { password } = req.body;
+  const { password } = req.body ?? {};
 
   const fieldError = accountFieldError({ password });
   if (fieldError) {
