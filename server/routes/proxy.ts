@@ -8,7 +8,7 @@ import db from '../db.js';
 import { decrypt } from '../crypto.js';
 import { requireAuth } from '../middleware/auth.js';
 import { cacheEnabled, cacheGet, cacheSet, cacheDel, cacheKey, serverCacheIdentity, cacheableEntry, claimCacheRead, MAX_CACHED_ENTRY_BYTES } from '../cache.js';
-import { stripTrailingSlashes } from '../validate.js';
+import { parseId, stripTrailingSlashes } from '../validate.js';
 import { EXTRACT_USER_AGENT } from '../userAgent.js';
 import {
   WRITE_TOKEN_PLACEHOLDER, MAX_WRITE_TOKEN_BYTES, WriteTokenRefusedError,
@@ -783,7 +783,7 @@ router.all('/', async (req, res) => {
   // we look up that server's (encrypted) token and attach it — but ONLY when
   // the target is that server's own URL, never an external article URL
   // (extraction), so the token can't leak to third-party sites.
-  const serverId = req.header('x-server-id');
+  const serverId = parseId(req.header('x-server-id'));
   // La cible est-elle un serveur du compte ? Décide aussi de la mise en cache.
   let ownServerTarget = false;
   // Empreinte de ce qui produit le jeton d'écriture (voir `../writeToken.ts`).

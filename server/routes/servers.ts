@@ -4,6 +4,7 @@ import { encrypt, decrypt } from '../crypto.js';
 import { buildActualizeRequest, refreshMaxFeeds } from '../actualizeRequest.js';
 import { startJob, getJob, isRefreshKind, REFRESH_TIMEOUT_MS } from '../refreshJobs.js';
 import { requireAuth } from '../middleware/auth.js';
+import { strictId } from '../middleware/strictId.js';
 import { fetchUpstream, proxyRateLimiter } from './proxy.js';
 import { stripTrailingSlashes } from '../validate.js';
 import { cachePurgeServer } from '../cache.js';
@@ -91,6 +92,7 @@ interface ServerRow {
 
 // All routes require authentication
 router.use(requireAuth);
+router.param('id', strictId('Server not found'));
 
 // ── GET /api/servers ────────────────────────────────────────────────
 router.get('/', (req, res) => {

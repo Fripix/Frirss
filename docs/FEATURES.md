@@ -11211,6 +11211,13 @@ thème (garde-fou `src/components/noEmojiIcons.test.ts`, toute l'interface).
   testait `active === false` quand l'écriture désactivait pour toute valeur
   fausse : `{"active":0}` passait, et un admin seul rendait l'instance sans
   administrateur (seule issue : éditer SQLite).
+- **Un identifiant n'a qu'une écriture** (1.12.1, `parseId` et `strictId`,
+  `server/test/strictIds.test.ts`) : l'entier positif en décimal. Tout le reste
+  (`1%00`, `01`, `1.0`…) est une ligne inconnue, 404, sur toutes les routes
+  numériques : comptes, serveurs, fournisseurs et clés IA, et `X-Server-Id` du
+  proxy. SQLite lisait `1\0` comme 1 là où la garde « pas votre propre compte »
+  lisait NaN : le seul admin pouvait se rétrograder ou se supprimer. Une
+  consigne de résumé garde son identifiant en texte.
 - **Chaque action sur un compte se confirme** (1.8.0, décision du
   propriétaire) : donner ou retirer les droits d'administrateur, désactiver ou
   réactiver, supprimer passent par `ConfirmDialog` (bouton rouge pour retirer,

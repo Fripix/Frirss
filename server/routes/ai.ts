@@ -12,6 +12,7 @@ import { isAiLanguage } from '../ai/languages.js';
 import { AiError } from '../ai/errors.js';
 import { DEFAULT_SUMMARY_RATIO } from '../ai/prompts.js';
 import { summaryStyleFor } from '../ai/summaryProfiles.js';
+import { parseId } from '../validate.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -64,8 +65,8 @@ const MAX_KEY_CHARS = 4096;
 router.put('/keys/:providerId', (req, res) => {
   if (!isAiEnabled()) return res.status(404).json({ error: 'ai_disabled' });
   if (!userKeysAllowed()) return res.status(403).json({ error: 'user_keys_disabled' });
-  const providerId = Number(req.params.providerId);
-  if (!Number.isInteger(providerId) || providerId <= 0 || !getProvider(providerId)) return res.status(404).json({ error: 'not_found' });
+  const providerId = parseId(req.params.providerId);
+  if (providerId === null || !getProvider(providerId)) return res.status(404).json({ error: 'not_found' });
   const { key } = req.body ?? {};
   if (key !== null && typeof key !== 'string') return res.status(400).json({ error: 'invalid_key' });
   const clean = key === null ? '' : key.trim();

@@ -10,6 +10,17 @@ import { isIPv4, isIPv6 } from 'node:net';
  * boucle d'événements pendant des heures — la première sans même un compte.
  */
 
+/**
+ * L'identifiant d'une ligne, venu d'une adresse ou d'un en-tête : l'écriture
+ * décimale d'un entier positif, et elle seule. `null` pour tout le reste.
+ * SQLite lit « 1\0 », « 01 » ou « 1.0 » comme 1 quand JavaScript y voit NaN ou
+ * une autre chaîne : une garde comparait l'un, l'écriture visait l'autre.
+ */
+export function parseId(v: unknown): number | null {
+  if (typeof v !== 'string' || !/^[1-9]\d{0,14}$/.test(v)) return null;
+  return Number(v);
+}
+
 /** Longueur maximale d'une adresse (RFC 5321). */
 const EMAIL_MAX = 254;
 // Le domaine est découpé par ses points, sans chevauchement : un seul chemin

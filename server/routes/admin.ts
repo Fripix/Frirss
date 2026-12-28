@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import db, { getSetting, setSetting } from '../db.js';
 import { requireAuth, requireAdmin, isAdminSession } from '../middleware/auth.js';
+import { strictId } from '../middleware/strictId.js';
 import { clearDiscoveryCache, getRedirectUri } from '../oidc.js';
 import { accountFieldError, isValidEmail } from '../validate.js';
 import { cachePurgeUser } from '../cache.js';
@@ -12,6 +13,7 @@ const SALT_ROUNDS = 12;
 
 // All routes require admin
 router.use(requireAuth, requireAdmin);
+router.param('id', strictId('User not found'));
 
 // ── POST /api/admin/users ───────────────────────────────────────────
 // Admin manually creates a local account (bypasses the registration toggle)
@@ -215,7 +217,6 @@ router.delete('/users/:id', (req, res) => {
 
   // CASCADE will remove sessions, servers, preferences
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
-  // L'identifiant lu en base, pas celui de l'URL (`05` supprime le compte 5).
   void cachePurgeUser((user as { id: number }).id); // ses listes en cache partent avec lui
   forgetSummaryProfileOf((user as { id: number }).id); // et son attribution de consigne de résumé
 

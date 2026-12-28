@@ -8,6 +8,7 @@ import {
 } from '../ai/store.js';
 import { callProvider, listModels } from '../ai/providers.js';
 import { AiError } from '../ai/errors.js';
+import { parseId } from '../validate.js';
 import { DEFAULT_SUMMARY_STYLE } from '../ai/prompts.js';
 import {
   SUMMARY_PROFILE_LIMITS, SummaryProfileError, readSummaryProfiles, createSummaryProfile, updateSummaryProfile,
@@ -80,20 +81,20 @@ router.put('/ai/providers/order', (req, res) => {
 router.put('/ai/providers/:id', (req, res) => {
   const input = parseInput(req.body, true);
   if (!input) return res.status(400).json({ error: 'invalid_provider' });
-  const p = updateProvider(Number(req.params.id), input);
+  const p = updateProvider(parseId(req.params.id) ?? 0, input);
   if (!p) return res.status(404).json({ error: 'not_found' });
   res.json({ provider: p });
 });
 
 router.delete('/ai/providers/:id', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parseId(req.params.id) ?? 0;
   if (!deleteProvider(id)) return res.status(404).json({ error: 'not_found' });
   if (defaultProviderId() === id) setSetting('ai_default_provider', '');
   res.json({ ok: true });
 });
 
 router.post('/ai/providers/:id/test', async (req, res) => {
-  const p = getProvider(Number(req.params.id));
+  const p = getProvider(parseId(req.params.id) ?? 0);
   if (!p) return res.status(404).json({ error: 'not_found' });
   try {
     const r = await callProvider(p, adminKeyFor(p.id), { system: 'Reply with the single word OK.', user: 'ping', maxTokens: 16 });
