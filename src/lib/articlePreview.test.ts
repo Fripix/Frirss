@@ -49,6 +49,10 @@ describe('previewText', () => {
     ['chevrons ouvrants', (n: number) => '<'.repeat(n)],
     ['balise jamais fermée', (n: number) => `<p ${'a '.repeat(n / 2)}`],
     ['blancs', (n: number) => ' '.repeat(n)],
+    ['légendes jamais fermées', (n: number) => '<figcaption>a'.repeat(n / 13)],
+    ['légendes vides', (n: number) => '<figcaption></figcaption>'.repeat(n / 25)],
+    ['balise au nom sans fin', (n: number) => `<figcaption><${'a'.repeat(n)}`],
+    ['classe jamais fermée', (n: number) => `<p ${'class="'.repeat(n / 7)}><i class="photo-caption">`],
   ])('un résumé piégé se lit en temps linéaire : %s', (_name, make) => {
     expectLinearCpu(previewText, make, 400_000);
   });
@@ -65,5 +69,50 @@ describe('previewText', () => {
   it('vide sans résumé', () => {
     expect(previewText(undefined)).toBe('');
     expect(previewText('')).toBe('');
+  });
+});
+
+describe('previewText — légendes des photos', () => {
+  const BODY = 'Il est un peu plus de sept heures quand les premiers curieux arrivent. Le jour se lève à peine.';
+
+  it.each([
+    ['figure', `<figure><img src="a.jpg"><figcaption>Photo : Marie Dupont</figcaption></figure><p>${BODY}</p>`],
+    ['bloc WordPress', `<figure class="wp-block-image"><img src="a.jpg"><figcaption class="wp-element-caption">Une <em>vue</em> du lac</figcaption></figure><p>${BODY}</p>`],
+    ['ancien WordPress', `<div class="wp-caption aligncenter"><img src="a.jpg"><p class="wp-caption-text">Photo : Marie Dupont</p></div><p>${BODY}</p>`],
+    ['classe renommée par FreshRSS', `<div><img src="a.jpg"><p data-sanitized-class="wp-caption-text">Photo : Marie Dupont</p></div><p>${BODY}</p>`],
+    ['Blogger', `<table class="tr-caption-container"><tbody><tr><td><img src="a.jpg"></td></tr><tr><td class="tr-caption" style="text-align: center;">Photo : Marie Dupont</td></tr></tbody></table>${BODY}`],
+    ['Wikipédia', `<div class="thumb"><div class="thumbinner"><img src="a.jpg"><div class="thumbcaption"><div class="magnify"><a></a></div>Le lac</div></div></div><p>${BODY}</p>`],
+    ['SPIP', `<dl class="spip_document_1 spip_documents"><dt><img src="a.jpg"></dt><dt class="crayon spip_doc_titre"><strong>Le lac</strong></dt><dd class="spip_doc_descriptif">En hiver</dd></dl><p>${BODY}</p>`],
+    ['légende non fermée avant la fin de la figure', `<figure><img src="a.jpg"><figcaption>Photo : Marie Dupont</figure><p>${BODY}</p>`],
+    ['paragraphe de légende non fermé', `<div><img src="a.jpg"><p class=wp-caption-text>Photo : Marie Dupont<p>${BODY}</p></div>`],
+    ['plusieurs photos', `<figure><img><figcaption>Un</figcaption></figure><figure><img><FIGCAPTION>Deux</FIGCAPTION></figure><p>${BODY}</p>`],
+  ])('la légende n’est plus dans l’aperçu : %s', (_name, html) => {
+    expect(previewText(html)).toBe(BODY);
+  });
+
+  it('une légende entre deux paragraphes part sans coller leurs mots', () => {
+    expect(previewText(`<p>${BODY}</p><figure><img><figcaption>Photo</figcaption></figure><p>Suite</p>`)).toBe(`${BODY} Suite`);
+    expect(previewText(`${BODY}<figcaption>Photo</figcaption>Suite`)).toBe(`${BODY} Suite`);
+  });
+
+  it('une entrée qui n’est qu’une photo ou un dessin garde sa légende', () => {
+    expect(previewText('<figure><img src="a.png"><figcaption>Le chat a encore gagné.</figcaption></figure>')).toBe('Le chat a encore gagné.');
+    expect(previewText('<figure><img><figcaption>Le chat a encore gagné.</figcaption></figure><p>&nbsp;</p>')).toContain('Le chat a encore gagné.');
+  });
+
+  it('un pied de page plus court que la légende ne prend pas sa place', () => {
+    const photo = '<figure><img><figcaption>Coucher de soleil sur le lac, vu du ponton nord un soir de décembre.</figcaption></figure>';
+    expect(previewText(`${photo}<p>Lire la suite</p>`)).toBe('Coucher de soleil sur le lac, vu du ponton nord un soir de décembre. Lire la suite');
+  });
+
+  it('un chapeau court passe devant un crédit plus court que lui', () => {
+    expect(previewText('<figure><img><figcaption>Photo : AFP</figcaption></figure><p>Le lac déborde encore.</p>')).toBe('Le lac déborde encore.');
+  });
+
+  it('dans le doute, le texte reste : légende jamais fermée, classe voisine, titre de tableau', () => {
+    expect(previewText(`<figcaption>Photo<p>${BODY}</p>`)).toBe(`Photo ${BODY}`);
+    expect(previewText(`<div class="post has-caption captioned">${BODY}</div>`)).toBe(BODY);
+    expect(previewText(`<img class="photo-caption"><p>${BODY}</p>`)).toBe(BODY);
+    expect(previewText(`<table><caption>Les prix</caption><tr><td>${BODY}</td></tr></table>`)).toBe(`Les prix ${BODY}`);
   });
 });

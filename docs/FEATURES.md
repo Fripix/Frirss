@@ -2020,7 +2020,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   s'efface sans espace (`<b>mot</b>.` ne devient pas « mot . ») ; celle d'un
   bloc ou un `<br>` en laisse une, et les blancs sont réduits (1.12.0 : deux
   paragraphes se collaient, « subscribe.Subscribe nowHow »). Une liste
-  déjà rangée hors ligne garde ses entités brutes jusqu'à sa relecture.
+  déjà rangée hors ligne garde son ancien aperçu jusqu'à sa relecture.
+  **La légende d'une photo n'y est pas** (1.12.1) : l'aperçu commençait par
+  « Photo : Marie Dupont Il est un peu… ». Partent `<figcaption>` et les
+  légendes d'anciens gabarits, reconnues à leur classe exacte (WordPress,
+  Blogger, Wikipédia, SPIP). Une légende jamais fermée reste. Quand le texte
+  restant fait moins de 80 caractères et moins que les légendes (dessin, photo
+  seule, « Lire la suite »), l'aperçu garde tout. Un crédit écrit dans un simple
+  paragraphe n'est pas reconnaissable et reste. La recherche lit toujours les
+  légendes : elles sont dans le corps, et l'extrait du résultat les montre.
 - **Une longue liste se monte par tranches** (1.8.0, `src/lib/listWindow.ts`,
   `ArticleList.window.test.tsx`). 50 lignes (`ROW_SLICE`), puis 50 de plus à
   l'approche du bas. Le store garde toute la liste : « article suivant », « Tout
