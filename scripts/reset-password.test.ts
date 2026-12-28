@@ -34,8 +34,7 @@ const sessions = (db: Database.Database) =>
   (db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n;
 
 /** Un terminal simulé : chaque élément de `chunks` arrive d'un bloc, après la question suivante. */
-async function typeAt(chunks: string[]) {
-  const { db } = makeDb();
+async function typeAt(chunks: string[], db = makeDb().db) {
   const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => {} });
   let screen = '';
   let errors = '';
@@ -148,6 +147,23 @@ describe('reset-password — saisie au terminal', () => {
     expectUntouched(run);
     expect(run.errors).toContain('rien n’a été changé');
   }, 2000);
+});
+
+describe('reset-password — écriture', () => {
+  it('sessions impossibles à fermer : le mot de passe n’est pas changé non plus', async () => {
+    const { db } = makeDb();
+    db.exec("CREATE TRIGGER refus BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'refus'); END");
+    await expect(typeAt([`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`], db)).rejects.toThrow('refus');
+    expect(stored(db)).toBe('ancien');
+    expect(sessions(db)).toBe(1);
+  });
+
+  it('un compte remplacé pendant la saisie n’est pas touché', async () => {
+    const { db } = makeDb();
+    const run = typeAt([`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`], db);
+    db.exec("UPDATE users SET username = 'bob' WHERE id = 1");
+    expectUntouched(await run);
+  });
 });
 
 describe('reset-password — sans terminal', () => {

@@ -94,6 +94,23 @@ qu'un autre onglet avait ouvert depuis.
   connexion et changement de mot de passe exigent des chaînes. Un objet ou un
   tableau levait dans SQLite ou bcrypt : un 500 et une ligne « Internal server
   error » au journal pour une faute du client ; c'est un 400.
+- **Changer un mot de passe chasse aussi qui se connecte à cet instant**
+  (1.12.1, `server/test/passwordRace.test.ts`) : vérifier ou hacher un mot de
+  passe prend ~0,2 s, pendant lesquelles d'autres requêtes passent. Une
+  connexion commencée avec l'ancien mot de passe ouvrait sa session APRÈS que
+  le changement avait fermé les autres : qui se reconnectait en boucle restait
+  connecté 30 jours. `createSession` écrit la session en une seule instruction
+  SQL, à condition que le compte existe, soit actif et porte encore le hachage
+  vérifié (401 sinon, 403 si le compte vient d'être désactivé) ; une relecture
+  avant l'écriture laisserait un trou, le script de réinitialisation étant un
+  autre processus. Même règle partout où une attente précède une écriture :
+  le changement de mot de passe n'écrit que par-dessus celui qu'il a vérifié
+  et depuis une session encore ouverte (l'intrus posait sinon le sien
+  par-dessus celui de l'admin) ; un admin écarté pendant sa requête ne crée
+  plus de compte et ne remplace plus de mot de passe (`isAdminSession`, 403), et
+  une restauration revérifie l'admin une fois le corps reçu : un envoi gardé
+  en suspens remplaçait toute l'instance. Le script change le mot de passe et
+  ferme les sessions ensemble, ou rien.
 - **Limites « par adresse » regroupées par /56 en IPv6** (1.8.0,
   `rateLimitIpKey`) : connexion, inscription et sauvegardes. Depuis que nginx
   transmet l'adresse réelle, un client IPv6 changeait d'adresse dans sa /64 à

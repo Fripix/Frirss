@@ -110,9 +110,15 @@ export async function resetPassword({ db, username, input, output, errorOutput }
   if (error) return fail(error, code);
 
   const hash = await bcrypt.hash(password, SALT_ROUNDS);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
-  // Invalide les sessions existantes par sécurité
-  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+  // Ensemble ou pas du tout : le serveur tourne à côté, et un échec entre les
+  // deux laissait les anciennes sessions ouvertes sous le nouveau mot de passe.
+  const changed = db.transaction(() => {
+    const { changes } = db.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND username = ?')
+      .run(hash, user.id, user.username);
+    if (changes) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+    return changes > 0;
+  }).immediate();
+  if (!changed) return fail(`Utilisateur local introuvable : ${username}`);
 
   output.write(`\n✅ Mot de passe mis à jour pour « ${user.username} ». Tu peux te connecter.\n`);
   return 0;

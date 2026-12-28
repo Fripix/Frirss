@@ -174,7 +174,9 @@ export const adminBackupRouter = Router();
 adminBackupRouter.use(requireAuth, requireAdmin);
 adminBackupRouter.post('/backup', backupLimiter, handleBackup);
 adminBackupRouter.post('/restore/preview', oneRestoreAtATime, backupLimiter, restoreJson, handlePreview);
-adminBackupRouter.post('/restore', oneRestoreAtATime, backupLimiter, restoreJson, handleRestore);
+// Revérifié après la lecture du corps, comme plus bas : un envoi gardé en
+// suspens remplaçait toute l'instance après que son admin avait été écarté.
+adminBackupRouter.post('/restore', oneRestoreAtATime, backupLimiter, restoreJson, requireAuth, requireAdmin, handleRestore);
 
 export const setupBackupRouter = Router();
 setupBackupRouter.use(requireEmptyInstance);

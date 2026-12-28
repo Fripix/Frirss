@@ -165,7 +165,9 @@ router.post('/register', registerLimiter, authLimiter, async (req, res) => {
     const userId = result.lastInsertRowid;
 
     // Create session
-    const { token, expiresAt } = createSession(userId);
+    const session = createSession(userId);
+    if (!session) return res.status(401).json({ error: 'Invalid credentials' });
+    const { token, expiresAt } = session;
 
     // `auth_provider` : le client en a besoin pour proposer « Changer le mot de passe ».
     const user = db.prepare('SELECT id, username, email, display_name, role, auth_provider FROM users WHERE id = ?').get(userId);
@@ -211,7 +213,17 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Account disabled' });
     }
 
-    const { token, expiresAt } = createSession(user.id);
+    // Le mot de passe a pu changer, ou le compte être désactivé ou supprimé,
+    // pendant la comparaison : seul le hachage vérifié ouvre une session.
+    const session = createSession(user.id, user.password_hash);
+    if (!session) {
+      const now = db.prepare('SELECT active FROM users WHERE id = ? AND password_hash = ?')
+        .get(user.id, user.password_hash) as { active: number } | undefined;
+      return now && !now.active
+        ? res.status(403).json({ error: 'Account disabled' })
+        : res.status(401).json({ error: 'Invalid credentials' });
+    }
+    const { token, expiresAt } = session;
 
     res.json({
       token,
@@ -275,10 +287,21 @@ router.post('/change-password', requireAuth, passwordLimiter, async (req, res) =
     }
 
     const hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, req.user.id);
-
-    // Invalidate all other sessions
-    db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, req.token);
+    // Rien n'est écrit si le mot de passe vérifié n'est plus le bon, ou si cette
+    // session a été fermée entre-temps : l'intrus qu'on chassait posait sinon le
+    // sien par-dessus celui que l'admin ou le titulaire venait de choisir.
+    const changed = db.transaction(() => {
+      const { changes } = db.prepare(`
+        UPDATE users SET password_hash = ?
+        WHERE id = ? AND password_hash = ? AND EXISTS (SELECT 1 FROM sessions WHERE token = ? AND user_id = users.id)
+      `).run(hash, req.user.id, user?.password_hash, req.token);
+      // Invalidate all other sessions
+      if (changes) db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, req.token);
+      return changes > 0;
+    })();
+    if (!changed) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
 
     res.json({ ok: true });
   } catch (err) {
@@ -641,7 +664,9 @@ router.get('/oidc/callback', oidcCallbackLimiter, async (req, res) => {
 
     // Create a FriRSS session and hand the token to the SPA via URL fragment
     // (fragments are never sent to the server, so the token stays out of logs)
-    const { token } = createSession(user.id);
+    const session = createSession(user.id);
+    if (!session) return res.redirect('/#oidc_error=account_disabled');
+    const { token } = session;
     // Lisible par la page, qui n'ouvre la session que si CE navigateur vient de
     // la recevoir : un lien fabriqué fermait sinon celle de qui l'ouvrait.
     const proof = returnCookieName(token);
@@ -672,7 +697,15 @@ router.post('/oidc/return', (req, res) => {
 });
 
 // ── Helper ──────────────────────────────────────────────────────────
-function createSession(userId: number | bigint): { token: string; expiresAt: string } {
+/**
+ * Ouvre une session, ou rend `null` si le compte n'existe plus, est désactivé,
+ * ou si `passwordHash` (celui qu'on vient de vérifier) n'est plus le sien.
+ * Contrôle et écriture tiennent en UNE instruction : comparer un mot de passe
+ * prend ~0,2 s, et le changer pendant ce temps ferme les sessions d'avant,
+ * jamais celle qui s'ouvrait juste après. Le script de réinitialisation est un
+ * autre processus : une relecture suivie d'une écriture laisserait un trou.
+ */
+function createSession(userId: number | bigint, passwordHash: string | null = null): { token: string; expiresAt: string } | null {
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
   // jti makes each token unique even when two sessions are created within the
   // same second (JWT `iat` has 1s resolution) — otherwise the token strings
@@ -683,9 +716,12 @@ function createSession(userId: number | bigint): { token: string; expiresAt: str
     { expiresIn: `${SESSION_DAYS}d` }
   );
 
-  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+  const { changes } = db.prepare(`
+    INSERT INTO sessions (token, user_id, expires_at)
+    SELECT ?, id, ? FROM users WHERE id = ? AND active = 1 AND password_hash IS COALESCE(?, password_hash)
+  `).run(token, expiresAt, userId, passwordHash);
 
-  return { token, expiresAt };
+  return changes ? { token, expiresAt } : null;
 }
 
 export default router;

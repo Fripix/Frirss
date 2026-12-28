@@ -54,6 +54,18 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 }
 
 /**
+ * La session est-elle encore celle d'un admin actif ? À redemander après une
+ * attente (hachage d'un mot de passe) : un admin écarté entre-temps écrivait
+ * encore.
+ */
+export function isAdminSession(token: string): boolean {
+  return !!db.prepare(`
+    SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token = ? AND u.active = 1 AND u.role = 'admin'
+  `).get(token);
+}
+
+/**
  * Admin-only middleware. Must be used AFTER requireAuth.
  */
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {

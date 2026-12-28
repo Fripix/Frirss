@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import db, { getSetting, setSetting } from '../db.js';
-import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { requireAuth, requireAdmin, isAdminSession } from '../middleware/auth.js';
 import { clearDiscoveryCache, getRedirectUri } from '../oidc.js';
 import { accountFieldError, isValidEmail } from '../validate.js';
 import { cachePurgeUser } from '../cache.js';
@@ -41,6 +41,7 @@ router.post('/users', async (req, res) => {
   }
 
   const hash = await bcrypt.hash(password, SALT_ROUNDS);
+  if (!isAdminSession(req.token)) return res.status(403).json({ error: 'Admin access required' });
   const result = db.prepare(`
     INSERT INTO users (username, email, password_hash, display_name, role, auth_provider)
     VALUES (?, ?, ?, ?, ?, 'local')
@@ -167,7 +168,9 @@ router.put('/users/:id/password', async (req, res) => {
   }
 
   const hash = await bcrypt.hash(password, SALT_ROUNDS);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, id);
+  if (!isAdminSession(req.token)) return res.status(403).json({ error: 'Admin access required' });
+  const { changes } = db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, id);
+  if (!changes) return res.status(404).json({ error: 'User not found' });
 
   // Force re-login everywhere except the admin's current session
   if (Number(id) === req.user.id) {
