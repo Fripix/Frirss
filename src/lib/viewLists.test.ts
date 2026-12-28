@@ -289,6 +289,13 @@ describe('markStreamRead', () => {
     expect(out.map((a) => a.id)).toEqual(['1']);
   });
 
+  it('au-delà de la borne, rien n’est touché ni retiré', () => {
+    const dated = [row('30'), row('20'), row('10')];
+    const mark = { whole: true, sourceIds: new Set<string>(), upTo: '20' };
+    expect(markStreamRead(dated, { ...mark, drop: false }).map((a) => a.read)).toEqual([false, true, true]);
+    expect(markStreamRead(dated, { ...mark, drop: true }).map((a) => a.id)).toEqual(['30']);
+  });
+
   it('rend la même liste quand rien ne change', () => {
     const read = [row('1', { read: true })];
     expect(markStreamRead(read, { whole: true, sourceIds: new Set(), drop: false })).toBe(read);

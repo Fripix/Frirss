@@ -64,6 +64,7 @@ la release publiée.
   réseau est là.
 - Changer de serveur pendant « Tout lu au-dessus / en dessous » ne cache plus
   d'articles non lus, et une annulation interrompue ne s'annonce plus réussie.
+- « Tout lu » ne marque plus les articles arrivés après l'affichage de la liste.
 - Un article remis en non lu juste après « Tout lu » le reste.
 - Les titres de date restent justes la semaine du changement d'heure.
 - Le nom « À lire plus tard » est refusé pour une catégorie.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry } from './entryId';
+import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry, newestEntryId } from './entryId';
 
 // Identifiant réel relevé sur un compte FreshRSS : 1 788 386 439 680 550 µs,
 // soit le 2 septembre 2026.
@@ -48,5 +48,14 @@ describe('isOlderEntry', () => {
   it('range un identifiant illisible comme « pas plus ancien » : dans le doute, on ne marque pas', () => {
     expect(isOlderEntry('inconnu', ID)).toBe(false);
     expect(isOlderEntry(ID, 'inconnu')).toBe(false);
+  });
+});
+
+describe('newestEntryId', () => {
+  it('compare des formes mêlées et écarte ce qui ne se lit pas', () => {
+    expect(newestEntryId([PLUS_ANCIEN, 'inconnu', null, ID])).toBe('1788386439680550');
+    expect(newestEntryId(['0', undefined])).toBe('0');
+    expect(newestEntryId(['inconnu'])).toBeNull();
+    expect(newestEntryId([])).toBeNull();
   });
 });

@@ -1042,6 +1042,7 @@
     "markAllOffline": "离线：没有任何文章被标为已读。联网后请重试。",
     "markAllSavedList": "这是保存在此设备上的列表：未标记任何文章为已读。请先重新加载列表。",
     "markAllFailed": "“全部标为已读”未成功，请重试。",
+    "markAllOnlyNew": "没有可标记的文章：未读文章是在列表显示之后才收到的。请重新加载列表查看。",
     "labelRecreated": "FreshRSS 中已没有标签“{{name}}”，一个待处理的操作重新创建了它。",
     "labelsRecreated": "FreshRSS 中已没有这些标签：{{names}}。待处理的操作重新创建了它们。",
     "labelsRecreatedCount_one": "FreshRSS 中已没有 {{count}} 个标签，一个待处理的操作重新创建了它。",

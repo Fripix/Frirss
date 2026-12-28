@@ -226,6 +226,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const pushToast = useUiStore((s) => s.pushToast);
   const showNewArticlesPill = useUiStore((s) => s.showNewArticlesPill);
   const newInView = useFeedStore((s) => s.newInView);
+  const markAllCount = useFeedStore((s) => s.markAllCount);
   const listFailed = useFeedStore((s) => s.listFailed);
   const serverRefused = useFeedStore((s) => s.serverRefused);
   const serverSlow = useFeedStore((s) => s.serverSlow);
@@ -1335,8 +1336,10 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
    * second clic d'un double-clic le validait. Une boîte a son bouton
    * ailleurs, et elle annonce ce qui va être marqué.
    *
-   * Le compte vient du compteur de non-lus de la vue, pas des articles
-   * chargés : le serveur vide TOUT le flux, pas seulement la page affichée.
+   * Le compte est celui de ce qui sera marqué (`markAllCount`) : tout le flux,
+   * pas seulement la page affichée, mais rien de ce qui est arrivé depuis
+   * l'affichage de la liste. En attendant FreshRSS, le compteur de la vue moins
+   * les arrivées déjà annoncées.
    * Le retour en arrière, lui, vit dans le store (`markAllAsRead` relève les
    * non-lus avant d'appeler) et s'offre par un bandeau.
    */
@@ -1360,6 +1363,9 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     }
     markAllAsRead();
   }
+
+  // Ce que la question annonce : ce que « Tout lu » marquera.
+  const toMark = markAllCount ?? Math.max(0, (headerUnread ?? 0) - newInView);
 
   // « Toutes les étiquettes » est nommée par FriRSS : son nom se traduit ici, à
   // l'affichage. Le titre posé au clic (et gardé dans la dernière vue) restait
@@ -1913,13 +1919,13 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
         title={
           ask?.kind === 'above' ? t('dialog.markAboveTitle')
             : ask?.kind === 'below' ? t('dialog.markBelowTitle')
-              : headerUnread ? t('dialog.markAllTitle', { count: headerUnread })
+              : toMark ? t('dialog.markAllTitle', { count: toMark })
                 : t('dialog.markAllTitleAll')
         }
         message={title}
         // L'avertissement ne vaut que pour le vidage complet : une plage est
         // annulable par `markReadRelative`, qui connaît ses identifiants.
-        warning={ask?.kind === 'all' && (headerUnread ?? 0) >= UNDO_CAP
+        warning={ask?.kind === 'all' && toMark >= UNDO_CAP
           ? t('dialog.markAllNoUndo', { count: UNDO_CAP })
           : undefined}
         confirmLabel={t('dialog.markAllConfirm')}

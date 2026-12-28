@@ -3807,6 +3807,39 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
 Confirmation optionnelle avant de vider une vue entière, **par une boîte de
 dialogue**, et **retour en arrière** une fois l'action faite.
 
+- **S'arrête à ce qui était là quand la liste s'est affichée** (1.12.1, décision
+  du mainteneur, REG-634). Tout le plus ancien est marqué, chargé ou non ; les
+  articles arrivés depuis restent non lus. Avant : 3 à l'écran, 4 arrivés
+  depuis, 7 marqués.
+  - **La borne** (`ViewList.bound`, `listBound` pour la liste affichée) est
+    l'identifiant d'entrée le plus haut que FreshRSS avait pour la vue quand la
+    liste a été lue, envoyé dans `ts`. Elle vient de la première page : sa
+    ligne la plus récente, réserve du tri par publication comprise. « Plus
+    anciens d'abord » : la page ne le dit pas, `newestItemId` le demande en
+    même temps qu'elle (une requête sans contenu ; refusée, « Tout lu » s'en
+    tient aux lignes affichées). Vue vide : `0`, et rien n'est envoyé
+    (FreshRSS lit `ts=0` comme « maintenant »).
+  - ⚠️ **Ni l'heure de l'appareil, ni celle du serveur** (`updated`) : FreshRSS
+    numérote un article quand il le lit, et ne le montre qu'à la fin de la
+    relève. Une heure prise au milieu couvrirait des articles encore invisibles.
+  - Elle suit la liste partout : cache mémoire, liste rangée hors ligne,
+    recherche par-dessus la vue. Elle monte quand des arrivées **entrent** dans
+    la liste (relecture, bandeau, page suivante en « Plus anciens d'abord »),
+    jamais pour des arrivées seulement **annoncées**, et ne redescend pas.
+  - **Au moment du geste** : borne, relevé et compteurs datent du clic, ou de
+    l'ouverture de la question (`planMarkAll`). Un article arrivé pendant qu'on
+    la lit est épargné, et reste à l'écran s'il y est entré.
+  - **Tout le reste s'accorde** : compte de la question (`markAllCount`) et du
+    bandeau, « Annuler », caches des autres vues (`upTo`), article ouvert. Les
+    compteurs gardent les arrivées, FreshRSS est relu aussitôt et le bandeau
+    « N nouveaux articles » les annonce (`tellArrivals`).
+  - **Rien que des arrivées** (second clic, liste Non lus vide) : rien n'est
+    marqué, `toast.markAllOnlyNew` le dit, et on ne passe pas au flux suivant.
+  - **Borne inconnue** : liste rangée par une version d'avant, ses lignes font
+    foi ; aucune liste encore affichée, ce que FreshRSS a au moment du geste ;
+    et si ce relevé échoue aussi, rien n'est marqué (`toast.markAllFailed`).
+  - Tests : `feedStore.markAllBound.test.ts` (FreshRSS simulé,
+    `src/test/fakeFreshrss.ts`), `ArticleList.markAllCount.test.tsx`.
 - **Passer au suivant** (issue #35, réglage `markAllJumpNext`, désactivé par
   défaut, synchronisé ; Préférences → Lecture → Marquer comme lu). Après un
   « Tout lu » réussi sur un **flux**, `selectNextUnreadFeed` ouvre le flux
@@ -4346,7 +4379,8 @@ catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
   Favoris et d'« À lire plus tard ») : le store les fournit
   (`provideAllLabelsSources`) ; avant qu'il les ait (vue rouverte au
   démarrage), elles sont demandées à FreshRSS (`tag/list`).
-- **Marquer tout comme lu** marque chaque étiquette, une après l'autre ; une
+- **Marquer tout comme lu** marque chaque étiquette, une après l'autre, avec la
+  même borne (la plus récente de toutes) ; une
   étiquette que FreshRSS ne connaît plus (400, supprimée ailleurs) est passée,
   toute autre erreur arrête là. Le retour en arrière relève les non-lus de
   toutes, sans doublon.

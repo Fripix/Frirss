@@ -1042,6 +1042,7 @@
     "markAllOffline": "Offline: nada foi marcado como lido. Tente novamente quando estiver ligado.",
     "markAllSavedList": "Esta é a lista guardada neste dispositivo: nada foi marcado como lido. Recarregue primeiro a lista.",
     "markAllFailed": "«Tudo lido» não foi concluído. Tente novamente.",
+    "markAllOnlyNew": "Nada para marcar: os artigos não lidos chegaram depois de a lista ser apresentada. Recarregue-a para os ver.",
     "labelRecreated": "A etiqueta «{{name}}» já não existia no FreshRSS. Uma ação pendente voltou a criá-la.",
     "labelsRecreated": "Estas etiquetas já não existiam no FreshRSS: {{names}}. As ações pendentes voltaram a criá-las.",
     "labelsRecreatedCount_one": "{{count}} etiqueta já não existia no FreshRSS. Uma ação pendente voltou a criá-la.",

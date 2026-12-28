@@ -75,6 +75,7 @@ describe('feedStore — accueil et visibilité FreshRSS', () => {
 
   it('« Tout lu » sur l’accueil ne vise que le flux principal', async () => {
     useFeedStore.setState({ subscriptions: modern, unreadCounts: { 'feed/1': 2, 'feed/2': 5 } });
+    vi.mocked(api.getUnreadItemIds).mockResolvedValueOnce({ ids: ['12'], complete: true });
     await useFeedStore.getState().markAllAsRead();
     expect(vi.mocked(api.markAllAsRead)).toHaveBeenCalled();
     expect(vi.mocked(api.markAllAsRead).mock.calls[0][0]).toBe(MAIN);

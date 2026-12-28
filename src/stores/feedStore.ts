@@ -26,7 +26,7 @@ import {
 } from '../api/feeds';
 import { isAllLabelsStream, provideAllLabelsSources } from '../lib/allLabelsStream';
 import { isSavedCategory } from '../lib/savedCategories';
-import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry } from '../lib/entryId';
+import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry, newestEntryId } from '../lib/entryId';
 import { continuationAfterRemoval } from '../lib/removedFeedContinuation';
 import { unreadPageStart } from '../lib/unreadPageStart';
 import { articleHaystack, parseQuery, matchesTerms } from '../lib/searchMatch';
@@ -373,8 +373,52 @@ function receptionFlag(
   return viewOrder(s.selectedFeed) !== 'published' || !!list?.receptionOrder;
 }
 /** Une liste à garder, avec son état de réception seulement s'il est vrai. */
-const keptList = (articles: Article[], continuation: string | null, receptionOrder: boolean | undefined): ViewList =>
-  (receptionOrder ? { articles, continuation, receptionOrder: true } : { articles, continuation });
+const keptList = (articles: Article[], continuation: string | null, receptionOrder: boolean | undefined, bound?: string | null): ViewList =>
+  ({ articles, continuation, ...(receptionOrder ? { receptionOrder: true } : {}), ...(bound ? { bound } : {}) });
+
+/**
+ * Jusqu'où va une première page (`ViewList.bound`) : ce que FreshRSS a dit
+ * avoir de plus récent, sinon la plus récente de ses lignes.
+ */
+const pageBound = (page: GReaderStream): string | null => page.newest ?? newestEntryId(page.items.map((i) => i.id));
+/**
+ * La borne de la liste affichée ne redescend jamais : sous Non lus, la relecture
+ * ne porte plus un article lu à la main, qui reste connu de l'utilisateur.
+ */
+const higherBound = (a: string | null, b: string | null): string | null => newestEntryId([a, b]);
+
+/**
+ * « Plus anciens d'abord » : la première page ne dit pas ce que FreshRSS a de
+ * plus récent, et s'arrêter à ses lignes laisserait non lu tout ce qui n'est
+ * pas chargé. On le demande en même temps qu'elle (une référence, sans
+ * contenu) ; la liste ne l'attend pas. Sans réponse, « Tout lu » s'en tient
+ * aux lignes affichées.
+ */
+async function askNewest(filter: Filter, feed: Subscription | null): Promise<string | null> {
+  if (viewOrder(feed) !== 'oldest' || !canMarkAllRead(filter)) return null;
+  try {
+    const streamId = resolveSearchStreamId(feed, filter, useFeedStore.getState().subscriptions);
+    return await newestItemId(streamId, filter === 'unread' ? 'user/-/state/com.google/read' : null);
+  } catch {
+    return null;
+  }
+}
+/**
+ * La réponse d'`askNewest`, posée sur la liste que cette lecture a affichée, et
+ * sur sa copie gardée si la lecture l'a rangée (`stored`).
+ */
+function raiseBound(key: string, asked: Promise<string | null>, stored = true): void {
+  void asked.then((id) => {
+    if (id === null) return;
+    const s = useFeedStore.getState();
+    if (viewKey(s.selectedFeed, s.filter) === key) useFeedStore.setState({ listBound: higherBound(s.listBound, id) });
+    const kept = stored ? memGet(key) : undefined;
+    if (!kept) return;
+    const bound = higherBound(kept.bound ?? null, id);
+    memCache.set(key, { ...kept, ...(bound ? { bound } : {}) });
+    listPut(key, kept.articles, kept.continuation, kept.at, kept.receptionOrder, bound).catch(() => {});
+  });
+}
 
 /**
  * La liste est-elle tout en haut ? Publiée par `ArticleList` à chaque
@@ -520,12 +564,13 @@ function memRemoveFromViews(articleId: string, filter: Filter): void {
 // liste préparée comprise, et de l'accueil : lire une liste de préparation par
 // flux pour un « Tout lu » de l'accueil chargerait des centaines de listes, pour
 // un état qu'une relecture en ligne remet d'aplomb.
-function markStreamReadInViews(marked: string, sourceIds: ReadonlySet<string>, skipKey: string | null): void {
+function markStreamReadInViews(marked: string, sourceIds: ReadonlySet<string>, skipKey: string | null, upTo: string | null): void {
   const scope = offlineScope();
   const patch = (v: ViewAddress) => ({
     whole: v.feedId === marked && (v.filter === 'all' || v.filter === 'unread'),
     sourceIds,
     drop: v.filter === 'unread',
+    upTo,
   });
   for (const [key, view] of memCache) {
     const v = parseViewKey(key);
@@ -545,7 +590,7 @@ function markStreamReadInViews(marked: string, sourceIds: ReadonlySet<string>, s
           if (offlineScope() !== scope) return;
           if (!stored) continue;
           const articles = markStreamRead(stored.articles, patch(v));
-          if (articles !== stored.articles) await listPut(key, articles, stored.continuation, undefined, stored.receptionOrder);
+          if (articles !== stored.articles) await listPut(key, articles, stored.continuation, undefined, stored.receptionOrder, stored.bound);
         }
       }
     }
@@ -553,7 +598,7 @@ function markStreamReadInViews(marked: string, sourceIds: ReadonlySet<string>, s
     const key = preparedListKey(scope, marked);
     const stored = await listGet(key);
     if (!stored || offlineScope() !== scope) return;
-    const articles = markStreamRead(stored.articles, { whole: true, sourceIds, drop: false });
+    const articles = markStreamRead(stored.articles, { whole: true, sourceIds, drop: false, upTo });
     // Sa date reste celle de sa lecture : un « Tout lu » ne la fait pas passer
     // devant une liste visitée après elle.
     if (articles !== stored.articles) await listPut(key, articles, null, stored.cachedAt);
@@ -617,7 +662,7 @@ async function keptArticle(decimalId: string): Promise<Article | undefined> {
   return kept && localWrites.overlay(scope, applyQueued([kept], scope), 0)[0];
 }
 const asStored = (record: Awaited<ReturnType<typeof listGet>>): StoredView | undefined =>
-  record && { ...keptList(record.articles, record.continuation, record.receptionOrder), at: record.cachedAt ?? 0 };
+  record && { ...keptList(record.articles, record.continuation, record.receptionOrder, record.bound), at: record.cachedAt ?? 0 };
 
 // Re-persist the current view's list to the offline store after ANY optimistic
 // change, so an offline return to it reflects the latest state. Longtemps
@@ -654,17 +699,17 @@ function persistCurrentView(get: () => FeedState): void {
     const scope = offlineScope();
     const rows = localWrites.overlay(scope, applyQueued(cached.articles, scope), 0);
     memPatch(key, cached, rows);
-    listPut(key, rows, cached.continuation, undefined, cached.receptionOrder).catch(() => {});
+    listPut(key, rows, cached.continuation, undefined, cached.receptionOrder, cached.bound).catch(() => {});
     return;
   }
   // La suite va avec ses lignes : gardée d'avant une relecture, elle sautait, au
   // retour sur la vue, les articles entre les deux.
-  if (cached) memPatch(key, { ...cached, continuation: s.continuation }, s.articles);
+  if (cached) memPatch(key, { ...cached, continuation: s.continuation, ...(s.listBound ? { bound: s.listBound } : {}) }, s.articles);
   if (rebuiltViews.has(key)) return;
   // Ni recherche ni tirage ici : pour une vue `published`, l'état affiché est
   // celui de la liste. Pour les autres, il ne se garde pas.
   const reception = viewOrder(s.selectedFeed) === 'published' && s.listReceptionOrder;
-  listPut(key, s.articles, s.continuation, undefined, reception).catch(() => {});
+  listPut(key, s.articles, s.continuation, undefined, reception, s.listBound).catch(() => {});
 }
 
 // Incrémentée par un « Tout lu » : la page suivante en vol est celle d'une liste
@@ -708,7 +753,7 @@ function watchSlowAnswer(): void {
  */
 function answerBehindSavedList(key: string, list: ViewList): void {
   memSet(key, list);
-  listPut(key, list.articles, list.continuation, undefined, list.receptionOrder).catch(() => {});
+  listPut(key, list.articles, list.continuation, undefined, list.receptionOrder, list.bound).catch(() => {});
   useFeedStore.setState((s) => {
     const same = s.articles.length === list.articles.length && s.continuation === list.continuation
       && s.articles.every((a, i) => {
@@ -717,7 +762,7 @@ function answerBehindSavedList(key: string, list: ViewList): void {
       });
     return {
       savedList: same ? null : 'answered', serverRefused: false,
-      ...(same ? { listReceptionOrder: receptionFlag(s, list) } : {}),
+      ...(same ? { listReceptionOrder: receptionFlag(s, list), listBound: list.bound ?? null } : {}),
     };
   });
 }
@@ -1350,6 +1395,13 @@ export interface FeedState {
   refreshResult: { totalNew: number; newByFeed: Record<string, number> } | null;
   /** Articles arrivés dans la vue affichée depuis son chargement (bandeau, discussion #14). */
   newInView: number;
+  /** La borne de la liste affichée, voir `ViewList.bound` ; `null` : inconnue. */
+  listBound: string | null;
+  /**
+   * Ce que « Tout lu » marquerait, compté pendant que la question est à
+   * l'écran ; `null` tant que FreshRSS n'a pas répondu, ou trop d'articles.
+   */
+  markAllCount: number | null;
   /**
    * Le réglage demande la date de publication, mais la liste affichée est en
    * ordre de réception : « Plus anciens d'abord », renoncement de la lecture
@@ -2064,6 +2116,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   randomDraw: 0,
   refreshResult: null,
   newInView: 0,
+  listBound: null,
+  markAllCount: null,
   listReceptionOrder: false,
   refreshPhase: 'idle',
   hasRefreshToken: false,
@@ -2095,7 +2149,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const randomView = canRandomView(filter) && opensRandom(get().selectedFeed);
     const c = randomView ? undefined : memGet(viewKey(get().selectedFeed, filter));
     const listReceptionOrder = receptionFlag({ selectedFeed: get().selectedFeed, searchQuery: '', randomView }, c);
-    set({ filter, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, savedList: null, listReceptionOrder });
+    set({ filter, randomView, articles: c?.articles || [], continuation: c?.continuation || null, listBound: c?.bound ?? null, selectedArticle: null, savedList: null, listReceptionOrder });
     get().loadArticles();
   },
 
@@ -2122,7 +2176,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // « Tous les flux ». Ouvrir un flux ne la change pas.
     const homeEntry: HomeEntry = feed ? get().homeEntry : filter === 'unread' ? 'unread' : 'all';
     const listReceptionOrder = receptionFlag({ selectedFeed: feed ?? null, searchQuery: '', randomView }, c);
-    set({ selectedFeed: feed ?? null, filter: f, homeEntry, randomView, articles: c?.articles || [], continuation: c?.continuation || null, selectedArticle: null, savedList: null, listReceptionOrder });
+    set({ selectedFeed: feed ?? null, filter: f, homeEntry, randomView, articles: c?.articles || [], continuation: c?.continuation || null, listBound: c?.bound ?? null, selectedArticle: null, savedList: null, listReceptionOrder });
     get().loadArticles();
   },
 
@@ -2447,7 +2501,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // fait pas relire 50 + 200 + 1 000 articles par flux survolé.
       const result = await fetchArticleStream(filter, feed, PAGE_SIZE, null, false, true);
       if (result && useAuthStore.getState().activeServerId === serverId && !memGet(key)) {
-        memSet(key, keptList(reconcile(result.items.map(normalizeArticle), filter, since), result.continuation, result.receptionOrder));
+        memSet(key, keptList(reconcile(result.items.map(normalizeArticle), filter, since), result.continuation, result.receptionOrder, pageBound(result)));
       }
     } catch { /* best-effort */ } finally {
       prefetchInFlight.delete(key);
@@ -2864,14 +2918,15 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         .then((c) => {
           if (!c || !sameView() || !get().loading) return;
           const articles = reconcile(c.items.map(normalizeArticle), filter, since);
-          memSet(key, keptList(articles, c.continuation, c.receptionOrder));
-          set({ articles, continuation: c.continuation, loading: false, listReceptionOrder: receptionFlag(get(), c) });
+          memSet(key, keptList(articles, c.continuation, c.receptionOrder, pageBound(c)));
+          set({ articles, continuation: c.continuation, loading: false, listBound: pageBound(c), listReceptionOrder: receptionFlag(get(), c) });
         })
         .catch(() => {});
     }
 
     // 2. Live request — authoritative; updates the view + memory cache.
     try {
+      const newest = askNewest(filter, selectedFeed);
       const result = await fetchArticleStream(filter, selectedFeed, PAGE_SIZE, null);
       await ensureQueue();
       if (!sameView()) {
@@ -2886,11 +2941,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (!result) { set({ loading: false, revalidating: false }); return; }
       const articles = reconcile(result.items.map(normalizeArticle), filter, since);
       if (get().savedList && savedFor && load <= savedFor.load) {
-        answerBehindSavedList(key, keptList(articles, result.continuation, result.receptionOrder));
+        answerBehindSavedList(key, keptList(articles, result.continuation, result.receptionOrder, pageBound(result)));
+        raiseBound(key, newest);
         return;
       }
-      memSet(key, keptList(articles, result.continuation, result.receptionOrder));
-      listPut(key, articles, result.continuation, undefined, result.receptionOrder).catch(() => {}); // persist for offline
+      const bound = higherBound(get().listBound, pageBound(result));
+      memSet(key, keptList(articles, result.continuation, result.receptionOrder, bound));
+      listPut(key, articles, result.continuation, undefined, result.receptionOrder, bound).catch(() => {}); // persist for offline
       warmExtracts(articles, viewIdentity(get())); // background: extract the whole page for offline
       set((state) => {
         const newErrors = { ...state.feedErrors };
@@ -2913,9 +2970,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         }
         return {
           articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts, serverRefused: false, savedList: null,
-          listReceptionOrder: receptionFlag(state, result),
+          listBound: bound, listReceptionOrder: receptionFlag(state, result),
         };
       });
+      raiseBound(key, newest);
     } catch (err) {
       if (!sameView()) return;
       // FreshRSS a refusé (401 de lui, ni de FriRSS ni d'un portail) : le mot de
@@ -2932,12 +2990,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Demandée entre-temps (`showSavedList`) : la même est déjà là.
       if (!sameView() || get().savedList) return;
       if (served) {
-        memSet(key, keptList(served.articles, served.continuation, served.receptionOrder));
+        memSet(key, keptList(served.articles, served.continuation, served.receptionOrder, served.bound));
         if (served.rebuilt) rebuiltViews.add(key);
         // La liste gardée masquerait le refus : il se dit une fois.
         if (refused && !get().serverRefused) void pushI18nToast('emptyState.serverRefusedHint', { tone: 'error' });
         set({
           articles: served.articles, continuation: served.continuation, loading: false, revalidating: false, serverRefused: refused,
+          listBound: served.bound ?? null,
           listReceptionOrder: receptionFlag(get(), served),
         });
         return readFailure(err);
@@ -2977,7 +3036,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     savedFor = { key, load };
     set({
       articles: served.articles, continuation: served.continuation, loading: false, revalidating: false,
-      serverSlow: null, savedList: 'waiting', listReceptionOrder: receptionFlag(s, served),
+      serverSlow: null, savedList: 'waiting', listBound: served.bound ?? null, listReceptionOrder: receptionFlag(s, served),
     });
     // La barre latérale avec : ses compteurs et ses étiquettes attendaient eux
     // aussi la réponse.
@@ -3074,9 +3133,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Une page qui prolonge la liste gardée (`savedList`) ne se range pas en
     // mémoire, ni par-dessus la page que le serveur a rendue depuis.
     const keep = (rows: Article[], next: string | null) => {
-      const saved = get().savedList;
-      if (!saved) memSet(key, keptList(rows, next, reception));
-      if (!saved || !memGet(key)) listPut(key, rows, next, undefined, reception).catch(() => {});
+      const { savedList: saved, listBound: bound } = get();
+      if (!saved) memSet(key, keptList(rows, next, reception, bound));
+      if (!saved || !memGet(key)) listPut(key, rows, next, undefined, reception, bound).catch(() => {});
     };
     const finish = (nothingBeyond = false) => set((state) => {
       keep(state.articles, null);
@@ -3119,6 +3178,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // même suite en parallèle.
         const duplicate = page.length > 0 && articles.length === get().articles.length && next !== null;
         reception = order === 'published' && (reception || !!result.receptionOrder);
+        // Du plus ancien au plus récent, la suite peut porter des arrivées : elles
+        // sont à l'écran, « Tout lu » va jusqu'à elles.
+        if (order === 'oldest') set({ listBound: higherBound(get().listBound, newestEntryId(page.map((a) => a.id))) });
         keep(articles, next); // persist extended list
         set((state) => ({
           articles, continuation: next, loadingMore: duplicate, ...(reception ? { listReceptionOrder: true } : {}),
@@ -3547,15 +3609,16 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
    * le relevé est simplement abandonné — il n'a rien écrit.
    */
   prepareMarkAllUndo: () => {
-    const { selectedFeed, subscriptions } = get();
-    const streamId = selectedFeed ? selectedFeed.id : homeStreamId(subscriptions);
-    undoSnapshot = { streamId, ids: snapshotUnread(streamId) };
+    const plan = planMarkAll();
+    markAllAsked = plan;
+    set({ markAllCount: null });
+    void plan.reading.then(({ count }) => { if (markAllAsked === plan) set({ markAllCount: count }); });
   },
 
   // La question annulée, son relevé l'est aussi : gardé, il servait au « Tout
   // lu » suivant du même flux (confirmation désactivée entre-temps), et le
   // retour en arrière rendait non lus des articles lus à la main depuis.
-  cancelMarkAllUndo: () => { undoSnapshot = null; },
+  cancelMarkAllUndo: () => { markAllAsked = null; set({ markAllCount: null }); },
 
   // Mark all as read
   markAllAsRead: async () => {
@@ -3564,7 +3627,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Favoris, À lire plus tard : l'écriture ignore le filtre et viderait toute
     // la liste de lecture. Le bouton n'y est pas rendu ; l'action s'y refuse
     // aussi, comme `markReadRelative`.
-    if (!canMarkAllRead(get().filter)) { undoSnapshot = null; return; }
+    if (!canMarkAllRead(get().filter)) { markAllAsked = null; return; }
     // Hors ligne, « Tout lu » ne passe pas par la file (documenté) : il le
     // dit, au lieu de ne rien faire en silence (L-23).
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -3583,8 +3646,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // et seuls les articles non lus à cet instant doivent pouvoir redevenir
     // non lus. Un échec ou un plafond atteint ne retient pas l'action — ils
     // retirent seulement la proposition de défaire (issue #17).
-    const prepare = undoSnapshot;
-    undoSnapshot = null;
+    const plan = markAllAsked?.streamId === streamId ? markAllAsked : planMarkAll();
+    markAllAsked = null;
     // Même garde que les marquages de plage : les identifiants de flux se
     // recouvrent d'un FreshRSS à l'autre, donc un changement de serveur (ou une
     // déconnexion) pendant le relevé aurait vidé `feed/12` sur un AUTRE
@@ -3619,9 +3682,20 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     for (const [since, of] of unreadSinceMarkAll) if (of === flux) since.clear();
     unreadSinceMarkAll.set(remisDepuis, flux);
     try {
-      const avant = await (prepare?.streamId === streamId ? prepare.ids : snapshotUnread(streamId));
+      const { bound, ids: avant, count, later, failed } = await plan.reading;
       unreadSinceMarkAll.delete(remisDepuis); // la suite attend derrière la borne
       if (!memeContexte()) return;
+      // Ni liste affichée ni relevé : rien ne dit ce que l'utilisateur a pu voir.
+      // Marquer quand même prendrait ce qui vient d'arriver.
+      if (failed && bound === null) {
+        await pushI18nToast('toast.markAllFailed', { tone: 'error' });
+        return;
+      }
+      /** Arrivé après la borne : jamais vu, il reste non lu partout. */
+      const epargne = (id: string) => bound !== null && isOlderEntry(bound, id);
+      // Rien n'était là : aucun envoi. Une borne nulle vaudrait « maintenant »
+      // pour FreshRSS, et prendrait les arrivées.
+      const rien = bound === '0' || (bound === null && count === 0);
       let parti: boolean;
       try {
         // Après les écritures « lu » en vol de la portée, et devant celles qui
@@ -3630,7 +3704,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // chez FreshRSS, lu à l'écran. Le contexte est revu après l'attente.
         parti = await boundInOrder(scopeDemandee, async () => {
           if (!memeContexte()) return false;
-          await markAllAsRead(streamId);
+          if (!rien) await (bound === null ? markAllAsRead(streamId) : markAllAsRead(streamId, bound));
           return true;
         });
       } catch (err) {
@@ -3661,6 +3735,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const emptied = filter === 'unread';
       const vueActive = memeVue();
       const remis = vueActive ? get().articles.filter((a) => !a.read && remisDepuis.has(a.id)) : [];
+      // Sous Non lus la vue se vide, sauf des arrivées déjà à l'écran (entrées
+      // pendant que la question était posée).
+      const restent = vueActive && emptied && !searching ? get().articles.filter((a) => epargne(a.id)) : [];
       // Une page en vol partait du même flux, sans ce marquage : ses lignes, jamais
       // affichées, sont inconnues du registre, et sous Non lus la liste vidée les
       // aurait reçues, puis rangées.
@@ -3669,7 +3746,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         const key = viewKey(selectedFeed, filter);
         memCache.delete(key);
         rebuiltViews.delete(key);
-        listPut(key, [], null).catch(() => {});
+        listPut(key, restent, null, undefined, false, vueActive ? get().listBound : bound).catch(() => {});
       } else if (!vueActive) {
         // La liste lue de cette vue n'est plus à l'écran : un retour sur elle
         // la relira du serveur plutôt que de repeindre des lignes non lues.
@@ -3677,40 +3754,48 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }
       // Les autres vues du flux, et celles de l'accueil : sans cela, basculer
       // de Non lus à Tous repeignait les lignes non lues jusqu'à la réponse.
-      markStreamReadInViews(selectedFeed?.id ?? '', markedSources(selectedFeed, subscriptions), emptied ? viewKey(selectedFeed, filter) : null);
+      markStreamReadInViews(selectedFeed?.id ?? '', markedSources(selectedFeed, subscriptions), emptied ? viewKey(selectedFeed, filter) : null, bound);
       // Une lecture encore en vol rapporte ces lignes comme non lues.
-      if (vueActive) for (const a of get().articles) noteConfirmed(offlineScope(), a.id, 'read', true);
-      // Update local state
-      const emptyCounts = (counts: Record<string, number>) => {
+      if (vueActive) for (const a of get().articles) if (!epargne(a.id)) noteConfirmed(offlineScope(), a.id, 'read', true);
+      // Les compteurs ne gardent que les arrivées : celles que le relevé a vues
+      // après la borne, ou celles que les compteurs ont vues depuis le geste. Le
+      // relevé ne dit pas de quel flux elles sont ; chaque flux d'une catégorie
+      // ou de l'accueil garde donc au plus ce qu'il affichait, et les compteurs
+      // de FreshRSS, demandés juste après, tranchent.
+      const remisDans = (id: string) => remis.filter((a) => id === selectedFeed?.id || a.sourceId === id).length;
+      const depuis = (counts: Record<string, number>, id: string) =>
+        Math.max(0, (counts[id] ?? 0) - (plan.counts[id] ?? 0) - remisDans(id));
+      // Une catégorie : ses flux aussi, ceux qu'elle montre. Seule sa clé
+      // passait à zéro ; ses flux gardaient leur compteur jusqu'au relevé
+      // suivant, et le saut au suivant (issue #35) repartait vers une
+      // catégorie déjà lue. Une étiquette ne porte aucun flux : rien ne bouge.
+      // Home: only the feeds the home view shows. FreshRSS left a category-only
+      // feed untouched, and zeroing its badge here claimed otherwise until
+      // the next poll. Derived keys (labels, totals) are not zeroed either;
+      // the poll reconciles them within the minute.
+      const couverts = selectedFeed ? categoryStreamFeedIds(subscriptions, selectedFeed.id) : mainStreamFeedIds(subscriptions);
+      const countsLeft = (counts: Record<string, number>) => {
         const newCounts = { ...counts };
-        if (selectedFeed) {
-          newCounts[selectedFeed.id] = 0;
-          // Une catégorie : ses flux aussi, ceux qu'elle montre. Seule sa clé
-          // passait à zéro ; ses flux gardaient leur compteur jusqu'au relevé
-          // suivant, et le saut au suivant (issue #35) repartait vers une
-          // catégorie déjà lue. Une étiquette ne porte aucun flux : rien ne bouge.
-          for (const id of categoryStreamFeedIds(subscriptions, selectedFeed.id)) newCounts[id] = 0;
-        } else {
-          // Only the feeds the home view shows: FreshRSS left a category-only
-          // feed untouched, and zeroing its badge here claimed otherwise until
-          // the next poll. Derived keys (labels, totals) are not zeroed either;
-          // the poll reconciles them within the minute.
-          for (const id of mainStreamFeedIds(subscriptions)) newCounts[id] = 0;
-        }
+        for (const id of couverts) newCounts[id] = Math.min(counts[id] ?? 0, Math.max(later, depuis(counts, id)));
+        if (selectedFeed) newCounts[selectedFeed.id] = Math.max(later, depuis(counts, selectedFeed.id));
         return newCounts;
       };
-      void keptUnread.patch(scopeDemandee, emptyCounts); // et la copie du hors ligne
+      const arrivees = later > 0 || failed
+        || [...couverts, ...(selectedFeed ? [selectedFeed.id] : [])].some((id) => depuis(get().unreadCounts, id) > 0);
+      // Le plancher à zéro d'un flux lu en entier cacherait ses arrivées.
+      if (later && selectedFeed) setZeroFloor(selectedFeed.id, false);
+      void keptUnread.patch(scopeDemandee, countsLeft); // et la copie du hors ligne
       set((state) => {
-        const newCounts = emptyCounts(state.unreadCounts);
+        const newCounts = countsLeft(state.unreadCounts);
         if (!vueActive) return { unreadCounts: newCounts };
-        const updated = (emptied ? remis : state.articles).map((a) => ({ ...a, read: true }));
+        const updated = (emptied ? [...restent, ...remis] : state.articles).map((a) => (epargne(a.id) ? a : { ...a, read: true }));
         return {
           articles: updated,
           continuation: emptied ? null : state.continuation,
           unreadCounts: newCounts,
-          selectedArticle: state.selectedArticle
+          selectedArticle: state.selectedArticle && !epargne(state.selectedArticle.id)
             ? { ...state.selectedArticle, read: true }
-            : null,
+            : state.selectedArticle,
         };
       });
       bumpCountsEpoch(); // écriture locale — voir la garde en tête de fichier
@@ -3734,18 +3819,26 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // mémoire — lu, puisqu'on vient de tout marquer — puis du serveur.
         const cached = memGet(viewKey(selectedFeed, filter));
         set({
-          articles: cached ? cached.articles.map((a) => ({ ...a, read: true })) : [],
+          articles: cached ? cached.articles.map((a) => (epargne(a.id) ? a : { ...a, read: true })) : [],
           continuation: cached?.continuation ?? null,
+          listBound: cached?.bound ?? null,
           listReceptionOrder: receptionFlag(get(), cached),
         });
         void get().loadArticles();
       }
       // Remis en non lus depuis le clic : le geste est refait, derrière celui-ci.
       for (const a of remis) void get().toggleRead({ ...a, read: true });
+      if (arrivees) void tellArrivals(viewIdentity(get()), later);
       // Le bandeau vit ICI et non dans la barre d'outils : c'est le store qui
       // sait combien d'articles étaient non lus (le relevé) et si le retour en
       // arrière est possible.
       const { default: i18n } = await import('../i18n');
+      // Il n'y avait que des arrivées : le dire, au lieu d'annoncer un marquage
+      // qui n'a rien changé, et rester là où elles sont.
+      if (count === 0 && later) {
+        useUiStore.getState().pushToast(i18n.t('toast.markAllOnlyNew'));
+        return;
+      }
       // L'identifiant est capturé pour que l'annulation écrive DANS ce
       // bandeau-là plutôt que d'en empiler un autre.
       let toastId = 0;
@@ -4825,12 +4918,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const owns = !get().revalidating;
       if (owns) set({ revalidating: true });
       try {
+        const newest = askNewest(filter, selectedFeed);
         const result = await fetchArticleStream(filter, selectedFeed, PAGE_SIZE, null);
         if (!result) return;
         if (viewKey(get().selectedFeed, get().filter) !== key || get().searchQuery || get().randomView) return;
         const newArticles = reconcile(result.items.map(normalizeArticle), filter, since);
         if (get().savedList) {
-          answerBehindSavedList(key, keptList(newArticles, result.continuation, result.receptionOrder));
+          answerBehindSavedList(key, keptList(newArticles, result.continuation, result.receptionOrder, pageBound(result)));
+          raiseBound(key, newest);
           return;
         }
         rebuiltViews.delete(key); // une vraie réponse : la liste affichée n'est plus construite
@@ -4845,6 +4940,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             if (listAtTop && !state.selectedArticle) {
               return {
                 articles: newArticles, continuation: result.continuation, newInView: 0,
+                listBound: higherBound(state.listBound, pageBound(result)),
                 listFailed: false, serverRefused: false, listReceptionOrder: receptionFlag(state, result),
               };
             }
@@ -4892,12 +4988,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             selectedArticle: updatedSelected,
             // La liste vient d'être rechargée : plus rien de nouveau à signaler.
             newInView: 0,
+            listBound: higherBound(state.listBound, pageBound(result)),
             // … et plus d'échec à afficher, même si elle revient vide.
             listFailed: false,
             serverRefused: false,
             listReceptionOrder: receptionFlag(state, result),
           };
         });
+        raiseBound(key, newest, false);
       } catch { /* ignore */ } finally {
         if (owns && viewKey(get().selectedFeed, get().filter) === key && !get().randomView) set({ revalidating: false });
       }
@@ -4912,7 +5010,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // suite, puis se relit comme une vue rouverte.
     const { savedList, selectedFeed, filter } = get();
     const c = savedList && memGet(viewKey(selectedFeed, filter));
-    if (c) set({ articles: c.articles, continuation: c.continuation, savedList: null, listReceptionOrder: receptionFlag(get(), c) });
+    if (c) set({ articles: c.articles, continuation: c.continuation, listBound: c.bound ?? null, savedList: null, listReceptionOrder: receptionFlag(get(), c) });
     await get().loadArticles();
   },
 
@@ -4949,9 +5047,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const before = new Set(get().articles.map((a) => a.id));
       const next = appendPage(get().articles, page);
       const key = viewKey(selectedFeed, filter);
-      memSet(key, keptList(next, null, false));
-      listPut(key, next, null, undefined, false).catch(() => {});
-      set((s) => ({ articles: next, newInView: s.newInView + ids.length - wanted.length }));
+      const bound = higherBound(get().listBound, newestEntryId(wanted));
+      memSet(key, keptList(next, null, false, bound));
+      listPut(key, next, null, undefined, false, bound).catch(() => {});
+      set((s) => ({ articles: next, listBound: bound, newInView: s.newInView + ids.length - wanted.length }));
       warmExtracts(next, viewIdentity(get()));
       return next.find((a) => !before.has(a.id))?.id ?? null;
     } catch {
@@ -4979,7 +5078,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     listGeneration++;
     const c = memGet(viewKey(get().selectedFeed, get().filter));
     set({
-      articles: c?.articles || [], continuation: c?.continuation || null, loading: !c, savedList: null,
+      articles: c?.articles || [], continuation: c?.continuation || null, listBound: c?.bound ?? null, loading: !c, savedList: null,
       listReceptionOrder: receptionFlag(get(), c),
     });
     void get().loadArticles();
@@ -5366,6 +5465,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       unreadCounts: {},
       articles: [],
       continuation: null,
+      listBound: null,
       selectedFeed: null,
       selectedArticle: null,
       // L'accueil du nouveau serveur s'ouvre comme au démarrage : filtré si la
@@ -5478,26 +5578,88 @@ const UNDO_BATCH = 100;
  */
 const unreadSinceMarkAll = new Map<Set<string>, string>();
 
+/** Les non-lus du flux avant un « Tout lu », partagés par la borne. */
+interface UnreadReading {
+  /** Jusqu'où marquer ; `null` : aucun identifiant lisible, ou relevé en échec sans liste. */
+  bound: string | null;
+  /** Ceux qui seront marqués, à rendre si on annule ; `null` quand rien ne peut être promis. */
+  ids: string[] | null;
+  /** Combien seront marqués, `null` si le relevé n'est pas allé au bout. */
+  count: number | null;
+  /** Combien sont arrivés après la borne : ils restent non lus. */
+  later: number;
+  failed: boolean;
+}
+
 /**
- * Le relevé lancé pendant que la question est à l'écran, s'il y en a un.
+ * Un « Tout lu » tel qu'il a été demandé : la borne, les compteurs et le relevé
+ * datent du geste (le clic, ou l'ouverture de la question), pas de la
+ * validation. Un article arrivé pendant qu'on lit la question est épargné.
  *
  * Il porte SON périmètre : annuler la boîte, changer de flux puis marquer
  * ailleurs consommerait sinon le relevé de la vue précédente, et le retour en
  * arrière rendrait non lus des articles qu'on n'a pas marqués.
  */
-let undoSnapshot: { streamId: string; ids: Promise<string[] | null> } | null = null;
+interface MarkAllPlan { streamId: string; counts: Record<string, number>; reading: Promise<UnreadReading> }
+
+/** Le « Tout lu » dont la question est à l'écran, s'il y en a un. */
+let markAllAsked: MarkAllPlan | null = null;
+
+function planMarkAll(): MarkAllPlan {
+  const s = useFeedStore.getState();
+  const streamId = s.selectedFeed ? s.selectedFeed.id : homeStreamId(s.subscriptions);
+  // Une liste dont on ignore la borne (rangée par une version d'avant) :
+  // ses lignes, et rien de plus récent qu'elles. Pendant une recherche, ce sont
+  // celles de la vue recouverte, pas les résultats.
+  const rows = s.searchQuery ? memGet(viewKey(s.selectedFeed, s.filter))?.articles ?? [] : s.articles;
+  const bound = s.listBound ?? newestEntryId(rows.map((a) => a.id));
+  return { streamId, counts: s.unreadCounts, reading: readUnread(streamId, bound) };
+}
 
 /**
- * Les non-lus du flux avant un « tout lu », ou `null` quand rien ne peut être
- * promis — relevé impossible, ou interrompu par la borne de pages.
+ * Relève les non-lus du flux. Rien n'est encore affiché (`bound` nul, la liste
+ * se charge) : la borne est ce que FreshRSS a de plus récent à cet instant.
  */
-async function snapshotUnread(streamId: string): Promise<string[] | null> {
+async function readUnread(streamId: string, shown: string | null): Promise<UnreadReading> {
   try {
     const { ids, complete } = await getUnreadItemIds(streamId);
-    return complete && ids.length ? ids : null;
+    const bound = shown ?? newestEntryId(ids);
+    const within = bound === null ? ids : ids.filter((id) => !isOlderEntry(bound, id));
+    return {
+      bound,
+      ids: complete && within.length ? within : null,
+      count: complete ? within.length : null,
+      later: ids.length - within.length,
+      failed: false,
+    };
   } catch {
-    return null;
+    return { bound: shown, ids: null, count: null, later: 0, failed: true };
   }
+}
+
+/**
+ * Après un « Tout lu » qui a épargné des arrivées : les compteurs de FreshRSS
+ * tout de suite, sans attendre le relevé de la minute, puis le bandeau
+ * « nouveaux articles ». Tout le reste de la vue est lu : ce que son compteur
+ * porte encore, et que la liste ne montre pas, ce sont elles.
+ */
+async function tellArrivals(view: string, later: number): Promise<void> {
+  const announce = (count: (feedIds: string[]) => number) => {
+    const s = useFeedStore.getState();
+    // Une relecture en vol va les montrer : les annoncer ferait doublon.
+    if (viewIdentity(s) !== view || s.loading || s.revalidating || s.randomView) return;
+    const feedIds = viewFeedIds({ feedId: s.selectedFeed?.id ?? null, filter: s.filter, searching: !!s.searchQuery }, s.subscriptions);
+    if (!feedIds) return;
+    const visible = s.articles.filter((a) => !a.read).length;
+    useFeedStore.setState({ newInView: Math.max(0, count(feedIds) - visible) });
+  };
+  // D'abord ce que le relevé des non-lus a vu, au cas où les compteurs ne répondent pas.
+  const known = useFeedStore.getState().newInView;
+  if (later > known) announce(() => later);
+  const before = useFeedStore.getState().unreadCounts;
+  await useFeedStore.getState().syncCounts();
+  const { unreadCounts } = useFeedStore.getState();
+  if (unreadCounts !== before) announce((feedIds) => feedIds.reduce((sum, id) => sum + (unreadCounts[id] ?? 0), 0));
 }
 
 /**
@@ -5879,7 +6041,7 @@ function showRandomView(on: boolean): void {
   listGeneration++;
   const c = on ? undefined : memGet(viewKey(selectedFeed, filter));
   useFeedStore.setState({
-    randomView: on, articles: c?.articles || [], continuation: c?.continuation || null, loading: !c, savedList: null,
+    randomView: on, articles: c?.articles || [], continuation: c?.continuation || null, listBound: c?.bound ?? null, loading: !c, savedList: null,
     listReceptionOrder: receptionFlag({ selectedFeed, searchQuery: '', randomView: on }, c),
   });
   void loadArticles();

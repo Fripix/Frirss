@@ -56,6 +56,6 @@ describe('getStreamContents — réponse qui n’est pas du JSON', () => {
 
   it('accepte une liste vide légitime', async () => {
     get.mockResolvedValue({ status: 200, data: { items: [] } } as never);
-    await expect(getStreamContents('feed/1')).resolves.toEqual({ items: [], continuation: null });
+    await expect(getStreamContents('feed/1')).resolves.toEqual({ items: [], continuation: null, newest: '0' });
   });
 });

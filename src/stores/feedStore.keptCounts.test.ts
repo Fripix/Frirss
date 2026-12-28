@@ -147,6 +147,7 @@ describe('compteurs gardés : les gestes confirmés depuis le dernier relevé co
 
   it('un « Tout lu » refusé ne change rien', async () => {
     const app = await onlineSession(START);
+    vi.mocked(app.api.getUnreadItemIds).mockResolvedValueOnce({ ids: ['12'], complete: true });
     vi.mocked(app.api.markAllAsRead).mockRejectedValueOnce(refused());
     await app.useFeedStore.getState().markAllAsRead();
     await flush();

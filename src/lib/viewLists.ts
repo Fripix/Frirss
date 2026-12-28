@@ -29,6 +29,13 @@ export interface ViewList {
    * avec elle, en mémoire et hors ligne ; absent : triée, ou sans objet.
    */
   receptionOrder?: true;
+  /**
+   * L'identifiant d'entrée le plus haut que FreshRSS avait pour la vue quand
+   * cette liste a été lue (`0` : aucun article). « Tout lu » s'y arrête : ce qui
+   * est arrivé depuis, l'utilisateur ne l'a pas vu. Il suit la liste partout où
+   * elle se garde. Absent : inconnu (liste rangée avant lui, liste préparée).
+   */
+  bound?: string;
 }
 
 /** Une liste, et le moment où elle a été lue ou touchée pour la dernière fois. */
@@ -210,7 +217,8 @@ export function offlineViewList(
   // La préparation est en ordre de réception : sous une vue `published`, elle
   // s'affiche telle quelle et le dit. Sinon la liste exacte garde son état.
   const reception = view.order === 'published' && (preparedWins || !!base!.receptionOrder);
-  return reception ? { articles, continuation, rebuilt, receptionOrder: true } : { articles, continuation, rebuilt };
+  const bound = preparedWins ? undefined : base!.bound;
+  return { articles, continuation, rebuilt, ...(reception ? { receptionOrder: true } : {}), ...(bound ? { bound } : {}) };
 }
 
 /** Ce qu'un « Tout lu » touche dans une liste. */
@@ -221,11 +229,13 @@ export interface StreamMark {
   sourceIds: ReadonlySet<string>;
   /** Liste « Non lus » : les lignes marquées en sortent. */
   drop: boolean;
+  /** Le marquage s'arrêtait à cet identifiant d'entrée ; `null` : sans borne. */
+  upTo?: string | null;
 }
 
 /** Rend la MÊME liste quand rien ne change : l'appelant n'écrit alors rien. */
-export function markStreamRead(articles: Article[], { whole, sourceIds, drop }: StreamMark): Article[] {
-  const marked = (a: Article) => whole || sourceIds.has(a.sourceId);
+export function markStreamRead(articles: Article[], { whole, sourceIds, drop, upTo = null }: StreamMark): Article[] {
+  const marked = (a: Article) => (whole || sourceIds.has(a.sourceId)) && !(upTo !== null && isOlderEntry(upTo, a.id));
   if (drop) {
     const kept = articles.filter((a) => !marked(a));
     return kept.length === articles.length ? articles : kept;

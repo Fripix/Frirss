@@ -293,13 +293,15 @@ describe('markAllAsRead — retour en arrière', () => {
     expect(apres.message).toContain('toast.undoDone');
   });
 
-  /** Le relevé est un confort : son échec ne doit pas retenir l'action. */
+  /** Le relevé est un confort : son échec ne doit pas retenir l'action, bornée par la liste. */
   it('marque quand même si le relevé échoue, sans proposer de défaire', async () => {
     (getUnreadItemIds as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('réseau'));
+    useFeedStore.setState({ listBound: '1700000000000000' });
 
     await useFeedStore.getState().markAllAsRead();
+    useFeedStore.setState({ listBound: null });
 
-    expect(apiMarkAllAsRead).toHaveBeenCalled();
+    expect(apiMarkAllAsRead).toHaveBeenCalledWith(expect.any(String), '1700000000000000');
     expect(useUiStore.getState().toasts.at(-1)?.action).toBeFalsy();
   });
 });

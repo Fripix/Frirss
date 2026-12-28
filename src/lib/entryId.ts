@@ -44,6 +44,16 @@ export function entryIdUsec(articleId: string): string | null {
   return DEC.test(id) ? id : null;
 }
 
+/** Le plus haut de ces identifiants, en décimal, ou `null` si aucun ne se lit. */
+export function newestEntryId(ids: Iterable<string | null | undefined>): string | null {
+  let top: bigint | null = null;
+  for (const id of ids) {
+    const usec = id ? entryIdUsec(id) : null;
+    if (usec !== null && (top === null || BigInt(usec) > top)) top = BigInt(usec);
+  }
+  return top === null ? null : top.toString();
+}
+
 /** Borne « strictement plus ancien que cet article », pour `ts`. */
 export function exclusiveOlderThanEntryId(articleId: string): string | null {
   const usec = entryIdUsec(articleId);

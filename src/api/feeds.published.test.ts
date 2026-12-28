@@ -396,19 +396,20 @@ describe('getStreamContents — tri par date de publication', () => {
     expect(plain!.items).toHaveLength(50);
   });
 
-  it('order newest ou oldest : aucun appel de plus, réponse intacte', async () => {
+  it('order newest ou oldest : aucun appel de plus, réponse intacte, et la première page dit son plus récent article', async () => {
     const items = mixedStream();
     setStreams({ [FEED]: items });
     const newest = await getStreamContents(FEED, 50, null, null, { order: 'newest' });
     expect(get).toHaveBeenCalledTimes(1);
     expect(post).not.toHaveBeenCalled();
-    expect(newest).toStrictEqual({ items: items.slice(0, 50).map(copy), continuation: entryIdUsec(items[49].id) });
+    expect(newest).toStrictEqual({ items: items.slice(0, 50).map(copy), continuation: entryIdUsec(items[49].id), newest: entryIdUsec(items[0].id) });
 
     get.mockClear();
     get.mockResolvedValueOnce({ status: 200, data: { items: [{ id: 'x', published: 5 }], continuation: 'C2' } } as never);
     const oldest = await getStreamContents(FEED, 50, null, null, { order: 'oldest' });
     expect(get).toHaveBeenCalledTimes(1);
     expect(post).not.toHaveBeenCalled();
+    // Dans ce sens, une page qui a une suite ne sait pas ce qu'il y a de plus récent.
     expect(oldest).toStrictEqual({ items: [{ id: 'x', published: 5 }], continuation: 'C2' });
   });
 });

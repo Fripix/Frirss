@@ -1042,6 +1042,7 @@
     "markAllOffline": "Offline: nothing was marked as read. Try again once connected.",
     "markAllSavedList": "This is the list saved on this device: nothing was marked as read. Reload the list first.",
     "markAllFailed": "“All read” did not go through. Try again.",
+    "markAllOnlyNew": "Nothing to mark: the unread articles arrived after the list was shown. Reload it to see them.",
     "labelRecreated": "The tag “{{name}}” no longer existed in FreshRSS. A pending action recreated it.",
     "labelsRecreated": "These tags no longer existed in FreshRSS: {{names}}. Pending actions recreated them.",
     "labelsRecreatedCount_one": "{{count}} tag no longer existed in FreshRSS. A pending action recreated it.",

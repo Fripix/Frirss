@@ -1042,6 +1042,7 @@
     "markAllOffline": "Offline: niente è stato segnato come letto. Riprova quando sei connesso.",
     "markAllSavedList": "Questa è la lista salvata su questo dispositivo: nulla è stato segnato come letto. Ricarica prima la lista.",
     "markAllFailed": "«Tutto letto» non è andato a buon fine. Riprova.",
+    "markAllOnlyNew": "Niente da segnare: gli articoli non letti sono arrivati dopo la visualizzazione dell’elenco. Ricaricalo per vederli.",
     "labelRecreated": "L’etichetta «{{name}}» non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata.",
     "labelsRecreated": "Queste etichette non esistevano più in FreshRSS: {{names}}. Le azioni in attesa le hanno ricreate.",
     "labelsRecreatedCount_one": "{{count}} etichetta non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata.",

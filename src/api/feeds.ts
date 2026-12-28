@@ -1,7 +1,7 @@
 import client from './client';
 import type { ArticleOrder, ListOrder } from '../lib/effectiveOrder';
 import type { FeedPriority } from '../types';
-import { entryIdUsec, isOlderEntry } from '../lib/entryId';
+import { entryIdUsec, isOlderEntry, newestEntryId } from '../lib/entryId';
 import type { Subscription, Tag, UnreadCount, GReaderItem, GReaderStream } from '../types';
 import { UNDO_PAGE, UNDO_PAGES } from '../lib/markAllRead';
 import { fromFreshrssName } from '../lib/freshrssText';
@@ -120,10 +120,19 @@ export async function getStreamContents(
   const { status, data } = await client.get<{ items?: GReaderItem[]; continuation?: string | null }>(url, config);
   if (cacheOnly && (status === 204 || !data)) return null; // cache miss
   expectJson(data);
-  return {
-    items: data.items || [],
-    continuation: data.continuation || null,
-  };
+  const page: GReaderStream = { items: data.items || [], continuation: data.continuation || null };
+  return continuation ? page : withNewest(page, order);
+}
+
+/**
+ * La première page d'une vue, avec l'identifiant le plus haut qu'elle prouve :
+ * du plus récent au plus ancien, le sien ; dans l'autre sens, seulement si
+ * elle porte toute la vue.
+ */
+function withNewest(page: GReaderStream, order: ListOrder): GReaderStream {
+  if (order === 'oldest' && page.continuation !== null) return page;
+  const newest = page.items.length ? newestEntryId(page.items.map((i) => i.id)) : '0';
+  return newest === null ? page : { ...page, newest };
 }
 
 const READ_STATE = 'user/-/state/com.google/read';
@@ -201,12 +210,16 @@ async function publishedPage(
     items: receptionNewestFirst(inHand),
     continuation: c,
     receptionOrder: true,
+    ...(newest === undefined ? {} : { newest }),
   });
 
   // La première lecture a la taille demandée : c'est l'adresse d'aujourd'hui,
   // celle que le cache du serveur connaît.
   let from = cursor?.c ?? null;
   let size = count;
+  // Les pages de FreshRSS se lisent du plus récent au plus ancien : la première
+  // dit ce qu'il avait de plus récent, retenus compris.
+  let newest: string | undefined;
   const out: GReaderItem[] = [];
   // Les retenus se relisent en même temps que la première page : un aller-
   // retour de moins à chaque reprise. Une erreur de l'un ou de l'autre est
@@ -217,6 +230,7 @@ async function publishedPage(
     cursor?.held.length ? getItemsByIds(cursor.held) : Promise.resolve([] as GReaderItem[]),
     read(from, size),
   ]);
+  if (!continuation) newest = firstPage?.newest;
   let held = heldItems.filter((item) => heldStillInView(item, streamId, excludeTag));
   let pending: GReaderStream | null | undefined = firstPage;
   for (;;) {
@@ -251,9 +265,11 @@ async function publishedPage(
 
   // L'heure affichée et les séparateurs de date suivent la clé du tri.
   const items = out.map((item) => ({ ...item, published: sortKeySec(item) }));
-  if (!from) return { items, continuation: null };
+  const seen = newest === undefined ? {} : { newest };
+  if (!from) return { items, continuation: null, ...seen };
   return {
     items,
+    ...seen,
     continuation: encodePublishedCursor({ c: from, held: held.map((item) => entryIdUsec(item.id)!) }),
   };
 }
@@ -274,6 +290,8 @@ async function allLabelsPage(
   const cursors = decodeLabelCursors(continuation, sources);
   const live = sources.filter((s) => cursors[s] !== '');
   const done = sources.filter((s) => cursors[s] === '');
+  // Le plus récent de toutes les étiquettes, si chacune a dit le sien.
+  const tops: (string | undefined)[] = [];
   const pages = await eachLimited(live, LABEL_FANOUT, async (source): Promise<LabelPage | null> => {
     let from = cursors[source];
     // Une page relue (curseur `{ c, after }`) peut n'avoir plus rien de neuf :
@@ -283,6 +301,7 @@ async function allLabelsPage(
     for (let hop = 0; ; hop++) {
       const page = await read(source, cursorRequest(from));
       if (!page) return null;
+      if (!continuation) tops.push(page.newest);
       const items = itemsAfter(page.items, from, order);
       if (items.length || !page.continuation || hop >= LABEL_REREAD_HOPS) {
         return { source, from, items, continuation: page.continuation };
@@ -292,7 +311,12 @@ async function allLabelsPage(
   });
   if (pages.some((p) => p === null)) return null;
   const merged = mergeLabelPages(pages as LabelPage[], count, order, done);
-  return { items: merged.items, continuation: merged.more ? encodeLabelCursors(merged.cursors) : null };
+  const newest = continuation || tops.includes(undefined) ? null : newestEntryId(['0', ...tops]);
+  return {
+    items: merged.items,
+    continuation: merged.more ? encodeLabelCursors(merged.cursors) : null,
+    ...(newest === null ? {} : { newest }),
+  };
 }
 
 /**

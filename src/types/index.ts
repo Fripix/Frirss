@@ -85,6 +85,13 @@ export interface GReaderStream {
   continuation: string | null;
   /** La vue demandait le tri par publication, mais cette page est en ordre de réception. */
   receptionOrder?: true;
+  /**
+   * Première page seulement : l'identifiant d'entrée le plus haut que FreshRSS
+   * avait pour la vue à cette lecture (`0` : aucun article). Absent quand la
+   * page ne le dit pas (« plus anciens d'abord » avec une suite). Sert de borne
+   * à « Tout lu » (`ViewList.bound`).
+   */
+  newest?: string;
 }
 
 // ── Thèmes ───────────────────────────────────────────────────────────
