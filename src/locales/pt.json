@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "Traduzir automaticamente o resumo dos artigos de {{name}}",
       "panelFor": "Painel de resumo IA sempre visível para {{name}}",
       "translateConfirmTitle": "Traduzir automaticamente?",
-      "translateConfirmMessage": "Traduzir um artigo inteiro custa cinco a quinze vezes mais do que um resumo, e cada artigo deste feed será traduzido ao abrir. Consoante o fornecedor e a sua subscrição, pode ser-lhe cobrado. Um modelo local como o Ollama não custa nada."
+      "translateConfirmMessage": "Traduzir um artigo inteiro custa cinco a quinze vezes mais do que um resumo, e cada artigo deste feed será traduzido ao abrir. Consoante o fornecedor e a sua subscrição, pode ser-lhe cobrado. Um modelo local como o Ollama não custa nada.",
+      "translateConfirmMessageCategory": "Traduzir um artigo inteiro custa cinco a quinze vezes mais do que um resumo, e cada artigo de todos os feeds desta categoria será traduzido ao abrir. Consoante o fornecedor e a sua subscrição, pode ser-lhe cobrado. Um modelo local como o Ollama não custa nada."
     },
     "keys": {
       "title": "As minhas chaves",

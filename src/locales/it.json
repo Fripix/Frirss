@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "Traduci automaticamente il riassunto degli articoli di {{name}}",
       "panelFor": "Pannello Riassunto IA sempre visibile per {{name}}",
       "translateConfirmTitle": "Tradurre automaticamente?",
-      "translateConfirmMessage": "Tradurre un intero articolo costa da cinque a quindici volte un riassunto, e ogni articolo di questo feed verrà tradotto all'apertura. A seconda del fornitore e dell'abbonamento, potrebbe esserti addebitato. Un modello locale come Ollama non costa nulla."
+      "translateConfirmMessage": "Tradurre un intero articolo costa da cinque a quindici volte un riassunto, e ogni articolo di questo feed verrà tradotto all'apertura. A seconda del fornitore e dell'abbonamento, potrebbe esserti addebitato. Un modello locale come Ollama non costa nulla.",
+      "translateConfirmMessageCategory": "Tradurre un intero articolo costa da cinque a quindici volte un riassunto, e ogni articolo di tutti i feed di questa categoria verrà tradotto all'apertura. A seconda del fornitore e dell'abbonamento, potrebbe esserti addebitato. Un modello locale come Ollama non costa nulla."
     },
     "keys": {
       "title": "Le mie chiavi",

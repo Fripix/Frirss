@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "Traducir automáticamente el resumen de los artículos de {{name}}",
       "panelFor": "Panel de resumen IA siempre visible para {{name}}",
       "translateConfirmTitle": "¿Traducir automáticamente?",
-      "translateConfirmMessage": "Traducir un artículo entero cuesta de cinco a quince veces lo que un resumen, y cada artículo de esta fuente se traducirá al abrirlo. Según el proveedor y su suscripción, es posible que se le facture. Un modelo local como Ollama no cuesta nada."
+      "translateConfirmMessage": "Traducir un artículo entero cuesta de cinco a quince veces lo que un resumen, y cada artículo de esta fuente se traducirá al abrirlo. Según el proveedor y su suscripción, es posible que se le facture. Un modelo local como Ollama no cuesta nada.",
+      "translateConfirmMessageCategory": "Traducir un artículo entero cuesta de cinco a quince veces lo que un resumen, y cada artículo de todas las fuentes de esta categoría se traducirá al abrirlo. Según el proveedor y su suscripción, es posible que se le facture. Un modelo local como Ollama no cuesta nada."
     },
     "keys": {
       "title": "Mis claves",

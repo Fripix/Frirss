@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "De samenvatting van artikelen van {{name}} automatisch vertalen",
       "panelFor": "AI-samenvattingspaneel altijd zichtbaar voor {{name}}",
       "translateConfirmTitle": "Automatisch vertalen?",
-      "translateConfirmMessage": "Een volledig artikel vertalen kost vijf tot vijftien keer zoveel als een samenvatting, en elk artikel van deze feed wordt bij openen vertaald. Afhankelijk van de aanbieder en uw abonnement kan dit in rekening worden gebracht. Een lokaal model zoals Ollama kost niets."
+      "translateConfirmMessage": "Een volledig artikel vertalen kost vijf tot vijftien keer zoveel als een samenvatting, en elk artikel van deze feed wordt bij openen vertaald. Afhankelijk van de aanbieder en uw abonnement kan dit in rekening worden gebracht. Een lokaal model zoals Ollama kost niets.",
+      "translateConfirmMessageCategory": "Een volledig artikel vertalen kost vijf tot vijftien keer zoveel als een samenvatting, en elk artikel van alle feeds in deze categorie wordt bij openen vertaald. Afhankelijk van de aanbieder en uw abonnement kan dit in rekening worden gebracht. Een lokaal model zoals Ollama kost niets."
     },
     "keys": {
       "title": "Mijn sleutels",

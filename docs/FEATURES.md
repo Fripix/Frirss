@@ -6090,7 +6090,8 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   **Confirmations, une fois par compte** : allumer « Traduire » sans
   `aiAutoTranslateConfirmed` ouvre « Traduire automatiquement ? » (« Traduire
   un article entier coûte cinq à quinze fois un résumé, et chaque article de
-  ce flux sera traduit à l'ouverture… »), même texte pour une catégorie ;
+  ce flux sera traduit à l'ouverture… » ; sur une catégorie, « chaque article
+  de tous les flux de cette catégorie », 1.12.1) ;
   « Activer » écrit la valeur **et** pose le drapeau, « Annuler » ne change
   rien. Allumer « Résumer » quand le résumé automatique global est éteint et
   que `aiAutoSummaryConfirmed` est faux ouvre la boîte du global

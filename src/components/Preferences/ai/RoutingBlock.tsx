@@ -134,7 +134,7 @@ export default function RoutingBlock() {
   const translateConfirmed = useUiStore((s) => s.aiAutoTranslateConfirmed);
   const setTranslateConfirmed = useUiStore((s) => s.setAiAutoTranslateConfirmed);
   // Un allumage en attente de la confirmation de coût.
-  const [pending, setPending] = useState<{ kind: AutoKind; apply: () => void } | null>(null);
+  const [pending, setPending] = useState<{ kind: AutoKind; category: boolean; apply: () => void } | null>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const { categories, uncategorised } = useMemo(() => groupFeedsByCategory(subscriptions), [subscriptions]);
 
@@ -180,9 +180,9 @@ export default function RoutingBlock() {
    * Résumer ou Traduire passe d'abord, une fois par compte, par
    * l'avertissement de coût.
    */
-  const switchAuto = (kind: AutoKind, value: boolean | null, apply: (v: boolean | null) => void) => {
+  const switchAuto = (kind: AutoKind, category: boolean, value: boolean | null, apply: (v: boolean | null) => void) => {
     const ask = value === true && (kind === 'translate' ? !translateConfirmed : !autoSummary && !summaryConfirmed);
-    if (ask) setPending({ kind, apply: () => apply(true) });
+    if (ask) setPending({ kind, category, apply: () => apply(true) });
     else apply(value);
   };
   const confirmPending = () => {
@@ -213,14 +213,14 @@ export default function RoutingBlock() {
   };
 
   /**
-   * Les quatre interrupteurs d'une ligne. `value` donne l'état affiché et,
+   * Les quatre interrupteurs d'une ligne, catégorie ou flux. `value` donne l'état affiché et,
    * pour un état hérité, d'où il vient (pour le `title`) ; `write` est
    * l'écriture propre à la ligne — `null` retire la valeur propre. Un clic
    * écrit l'état suivant (`nextRoutingValue`). Activer Résumer ou Traduire
    * passe par la confirmation de coût ; Résumé traduit (un court appel, sur
    * un résumé déjà demandé) et Panneau non.
    */
-  const toggles = (name: string, value: (k: ToggleKind) => RowState, write: Record<ToggleKind, (v: boolean | null) => void>) =>
+  const toggles = (name: string, category: boolean, value: (k: ToggleKind) => RowState, write: Record<ToggleKind, (v: boolean | null) => void>) =>
     columns.map((c) => {
       const v = value(c.kind);
       // Forcé par Traduire, le seul choix qui change quelque chose est un
@@ -232,7 +232,7 @@ export default function RoutingBlock() {
         <RoutingToggle
           key={c.kind} kind={c.kind} state={v.state} touch={touch} describedBy={keyId}
           ariaLabel={t(c.aria, { name })} title={t('ai.routing.labelValue', { label: c.label ?? c.word, value: stateWord(v) })}
-          onNext={() => (c.kind === 'summary' || c.kind === 'translate' ? switchAuto(c.kind, next, write[c.kind]) : write[c.kind](next))}
+          onNext={() => (c.kind === 'summary' || c.kind === 'translate' ? switchAuto(c.kind, category, next, write[c.kind]) : write[c.kind](next))}
         />
       );
     });
@@ -302,7 +302,7 @@ export default function RoutingBlock() {
                     {/* « Sans catégorie » n'est pas une catégorie : rien à y régler, ses flux ont chacun les leurs. */}
                     {group.category && (
                       <>
-                        {toggles(name, categoryState(name), {
+                        {toggles(name, true, categoryState(name), {
                           summary: (v) => setCategoryAutoSummary(name, v),
                           translate: (v) => setCategoryAutoTranslate(name, v),
                           summaryTranslate: (v) => setCategorySummaryTranslate(name, v),
@@ -325,7 +325,7 @@ export default function RoutingBlock() {
                               <FeedFavicon iconUrl={feed.iconUrl} title={feedName} size={14} />
                               <span className="truncate text-[13px]" style={{ color: 'var(--list-title)' }} title={feedName}>{feedName}</span>
                             </div>
-                            {toggles(feedName, feedState(feed), {
+                            {toggles(feedName, false, feedState(feed), {
                               summary: (v) => setFeedAutoSummary(feed.id, v ?? ''),
                               translate: (v) => setFeedAutoTranslate(feed.id, v ?? ''),
                               summaryTranslate: (v) => setFeedSummaryTranslate(feed.id, v ?? ''),
@@ -350,7 +350,7 @@ export default function RoutingBlock() {
       <ConfirmDialog
         open={pending?.kind === 'translate'}
         title={t('ai.routing.translateConfirmTitle')}
-        message={t('ai.routing.translateConfirmMessage')}
+        message={t(pending?.category ? 'ai.routing.translateConfirmMessageCategory' : 'ai.routing.translateConfirmMessage')}
         confirmLabel={t('ai.user.autoConfirm')}
         onConfirm={confirmPending}
         onCancel={() => setPending(null)}

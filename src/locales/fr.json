@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "Traduire automatiquement le résumé des articles de {{name}}",
       "panelFor": "Panneau Résumé IA toujours visible pour {{name}}",
       "translateConfirmTitle": "Traduire automatiquement ?",
-      "translateConfirmMessage": "Traduire un article entier coûte cinq à quinze fois un résumé, et chaque article de ce flux sera traduit à l’ouverture. Selon le fournisseur et votre abonnement, cela peut vous être facturé. Un modèle local comme Ollama ne coûte rien."
+      "translateConfirmMessage": "Traduire un article entier coûte cinq à quinze fois un résumé, et chaque article de ce flux sera traduit à l’ouverture. Selon le fournisseur et votre abonnement, cela peut vous être facturé. Un modèle local comme Ollama ne coûte rien.",
+      "translateConfirmMessageCategory": "Traduire un article entier coûte cinq à quinze fois un résumé, et chaque article de tous les flux de cette catégorie sera traduit à l’ouverture. Selon le fournisseur et votre abonnement, cela peut vous être facturé. Un modèle local comme Ollama ne coûte rien."
     },
     "keys": {
       "title": "Mes clés",

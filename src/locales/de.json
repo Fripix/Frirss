@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "Die Zusammenfassung der Artikel von {{name}} automatisch übersetzen",
       "panelFor": "KI-Zusammenfassungsfeld immer sichtbar für {{name}}",
       "translateConfirmTitle": "Automatisch übersetzen?",
-      "translateConfirmMessage": "Einen ganzen Artikel zu übersetzen kostet fünf- bis fünfzehnmal so viel wie eine Zusammenfassung, und jeder Artikel dieses Feeds wird beim Öffnen übersetzt. Je nach Anbieter und Tarif kann Ihnen das in Rechnung gestellt werden. Ein lokales Modell wie Ollama kostet nichts."
+      "translateConfirmMessage": "Einen ganzen Artikel zu übersetzen kostet fünf- bis fünfzehnmal so viel wie eine Zusammenfassung, und jeder Artikel dieses Feeds wird beim Öffnen übersetzt. Je nach Anbieter und Tarif kann Ihnen das in Rechnung gestellt werden. Ein lokales Modell wie Ollama kostet nichts.",
+      "translateConfirmMessageCategory": "Einen ganzen Artikel zu übersetzen kostet fünf- bis fünfzehnmal so viel wie eine Zusammenfassung, und jeder Artikel aller Feeds dieser Kategorie wird beim Öffnen übersetzt. Je nach Anbieter und Tarif kann Ihnen das in Rechnung gestellt werden. Ein lokales Modell wie Ollama kostet nichts."
     },
     "keys": {
       "title": "Meine Schlüssel",

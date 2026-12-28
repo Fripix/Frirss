@@ -1242,7 +1242,8 @@
       "summaryTranslateFor": "自动翻译 {{name}} 文章的摘要",
       "panelFor": "始终为 {{name}} 显示 AI 摘要面板",
       "translateConfirmTitle": "自动翻译？",
-      "translateConfirmMessage": "翻译整篇文章的费用是摘要的五到十五倍，且此订阅源的每篇文章都会在打开时被翻译。根据服务商和你的订阅，可能会向你收费。像 Ollama 这样的本地模型不产生任何费用。"
+      "translateConfirmMessage": "翻译整篇文章的费用是摘要的五到十五倍，且此订阅源的每篇文章都会在打开时被翻译。根据服务商和你的订阅，可能会向你收费。像 Ollama 这样的本地模型不产生任何费用。",
+      "translateConfirmMessageCategory": "翻译整篇文章的费用是摘要的五到十五倍，且此分类中所有订阅源的每篇文章都会在打开时被翻译。根据服务商和你的订阅，可能会向你收费。像 Ollama 这样的本地模型不产生任何费用。"
     },
     "keys": {
       "title": "我的密钥",

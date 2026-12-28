@@ -1306,7 +1306,8 @@
       "summaryTranslateFor": "Tłumacz automatycznie podsumowanie artykułów z {{name}}",
       "panelFor": "Panel podsumowania AI zawsze widoczny dla {{name}}",
       "translateConfirmTitle": "Tłumaczyć automatycznie?",
-      "translateConfirmMessage": "Przetłumaczenie całego artykułu kosztuje od pięciu do piętnastu razy więcej niż podsumowanie, a każdy artykuł z tego kanału będzie tłumaczony po otwarciu. W zależności od dostawcy i abonamentu może to być płatne. Model lokalny, taki jak Ollama, nic nie kosztuje."
+      "translateConfirmMessage": "Przetłumaczenie całego artykułu kosztuje od pięciu do piętnastu razy więcej niż podsumowanie, a każdy artykuł z tego kanału będzie tłumaczony po otwarciu. W zależności od dostawcy i abonamentu może to być płatne. Model lokalny, taki jak Ollama, nic nie kosztuje.",
+      "translateConfirmMessageCategory": "Przetłumaczenie całego artykułu kosztuje od pięciu do piętnastu razy więcej niż podsumowanie, a każdy artykuł ze wszystkich kanałów w tej kategorii będzie tłumaczony po otwarciu. W zależności od dostawcy i abonamentu może to być płatne. Model lokalny, taki jak Ollama, nic nie kosztuje."
     },
     "keys": {
       "title": "Moje klucze",

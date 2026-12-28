@@ -1301,7 +1301,8 @@ describe('AiTab — « Par flux et catégorie »', () => {
     expect(useUiStore.getState().aiCategoryAutoTranslate).toEqual({});
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('ai.routing.translateConfirmTitle')).toBeTruthy();
-    expect(within(dialog).getByText('ai.routing.translateConfirmMessage')).toBeTruthy();
+    // « Chaque article de ce flux » était faux pour une catégorie entière.
+    expect(within(dialog).getByText('ai.routing.translateConfirmMessageCategory')).toBeTruthy();
     await waitFor(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'ai.user.autoConfirm' }));
       expect(useUiStore.getState().aiCategoryAutoTranslate).toEqual({ Tech: true });
@@ -1323,6 +1324,7 @@ describe('AiTab — « Par flux et catégorie »', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
     fireEvent.click(sw('Translate', 'Flux 1'));
     expect(within(screen.getByRole('dialog')).getByText('ai.routing.translateConfirmTitle')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText('ai.routing.translateConfirmMessage')).toBeTruthy();
     expect(useUiStore.getState().feedSettings['feed/1']).toBeUndefined();
   });
   it('cancelling leaves the switch off', async () => {
