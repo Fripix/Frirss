@@ -23,7 +23,9 @@ if (typeof document !== 'undefined') {
  * celui qui l'a ouverte est ignoré s'il est le second d'un double-clic
  * (`detail`, au délai réglé dans le système) ou s'il suit de près — iOS compte
  * chaque toucher pour un premier clic. Un clic ailleurs, si rapide soit-il, et
- * le clavier passent toujours.
+ * le clavier passent toujours. Dès qu'un clic a été accepté, la garde s'efface :
+ * « Agrandir le texte » se touche plusieurs fois de suite, là même où était le
+ * bouton qui a ouvert la feuille.
  */
 export function useOpeningClick(open = true) {
   const opener = useRef<Click | null>(null);
@@ -34,8 +36,12 @@ export function useOpeningClick(open = true) {
   const drop = (e: MouseEvent) => {
     const from = opener.current;
     const { detail, clientX, clientY, timeStamp } = e.nativeEvent;
-    if (!from || detail < 1 || Math.hypot(clientX - from.x, clientY - from.y) > ECHO_PX) return;
-    if (detail === 1 && timeStamp - from.at > ECHO_MS) return;
+    if (!from || detail < 1) return;
+    const samePlace = Math.hypot(clientX - from.x, clientY - from.y) <= ECHO_PX;
+    if (!samePlace || (detail !== 2 && timeStamp - from.at > ECHO_MS)) {
+      opener.current = null;
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
   };

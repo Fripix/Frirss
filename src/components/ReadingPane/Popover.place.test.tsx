@@ -94,6 +94,16 @@ describe.each([['popover', false], ['feuille du bas', true]])('Second clic du do
     fireEvent.click(screen.getByText('ouvrir'), { detail: 1, clientX: 950, clientY: 310 });
   };
 
+  /** Un clic au même endroit, tant de millisecondes après celui qui a ouvert. */
+  const clickAfterOpening = () => {
+    const opened = new MouseEvent('click').timeStamp;
+    return (detail: number, ms: number) => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: 950, clientY: 310 });
+      Object.defineProperty(e, 'timeStamp', { value: opened + ms });
+      fireEvent(screen.getByText('Oui'), e);
+    };
+  };
+
   it('chooses nothing, wherever the menu landed, and leaves it open', () => {
     const onPick = vi.fn();
     open(onPick);
@@ -109,6 +119,23 @@ describe.each([['popover', false], ['feuille du bas', true]])('Second clic du do
     const veil = sheet ? document.querySelector('.bottom-sheet-root')! : box().previousElementSibling!;
     fireEvent.click(veil, { detail: 2, clientX: 951, clientY: 310 });
     expect(screen.queryByText('Oui')).not.toBeNull();
+  });
+
+  // « Agrandir le texte » se touche plusieurs fois de suite, là où était « … ».
+  it('counts every click of a quick series once the opening double click is over', () => {
+    const onPick = vi.fn();
+    open(onPick);
+    const at = clickAfterOpening();
+    at(1, 2500); at(2, 2650); at(3, 2800); at(4, 2950);
+    expect(onPick).toHaveBeenCalledTimes(4);
+  });
+
+  it('gives in to a series started right after opening', () => {
+    const onPick = vi.fn();
+    open(onPick);
+    const at = clickAfterOpening();
+    at(2, 300); at(3, 700); at(4, 900);
+    expect(onPick).toHaveBeenCalledTimes(2);
   });
 
   it('lets a quick click elsewhere, a double click on the row and the keyboard choose', () => {
