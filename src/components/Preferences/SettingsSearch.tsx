@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getOidcConfig } from '../../api/backend';
+import { useBackLayer } from '../../hooks/useAndroidBack';
 import { useAiStore } from '../../stores/aiStore';
 import { useAuthStore } from '../../stores/authStore';
 import { findSettings, indexSettings, type Setting } from './settingsIndex';
@@ -77,6 +78,9 @@ export default function SettingsSearch({ query, onQuery, sections, onPick }: {
     setCursor(0);
     onQuery(value);
   }
+
+  // Android : le retour efface d'abord la recherche, comme Échap.
+  useBackLayer(searching, () => type(''));
 
   function onKeyDown(e: KeyboardEvent) {
     // Entrée et Échap valident ou annulent d'abord une saisie en cours (chinois).

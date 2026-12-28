@@ -29,6 +29,7 @@ import { getOidcConfig } from '../../api/backend';
 import { useAuthStore } from '../../stores/authStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
+import { resetBackLayers } from '../../hooks/useAndroidBack';
 import Preferences from './Preferences';
 
 const field = () => screen.getByRole('combobox', { name: 'Chercher un réglage' }) as HTMLInputElement;
@@ -132,6 +133,42 @@ describe('Chercher un réglage', () => {
     expect(useThemeStore.getState().preferencesOpen).toBe(true);
     press('Escape');
     expect(useThemeStore.getState().preferencesOpen).toBe(false);
+  });
+
+  describe('retour d’Android', () => {
+    beforeEach(() => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 17; Pixel) AppleWebKit/537.36 Chrome/145.0 Mobile Safari/537.36');
+      vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+      vi.spyOn(window.history, 'go').mockImplementation(() => {});
+      resetBackLayers();
+      bp.value = 'mobile';
+    });
+    afterEach(() => { cleanup(); resetBackLayers(); vi.restoreAllMocks(); });
+    const settle = () => act(async () => { await Promise.resolve(); });
+    const back = () => act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
+
+    it('efface la recherche, comme Échap, sans fermer le panneau', async () => {
+      render(<Preferences />);
+      type('sombre');
+      await settle();
+      expect(window.history.pushState).toHaveBeenCalledTimes(1);
+      type('sombr');
+      await settle();
+      expect(window.history.pushState).toHaveBeenCalledTimes(1);
+      back();
+      expect(field().value).toBe('');
+      expect(useThemeStore.getState().preferencesOpen).toBe(true);
+      expect(sectionButton().closest('ul')!.hidden).toBe(false);
+    });
+
+    it('un réglage choisi rend sa place : le retour suivant n’est plus celui de la recherche', async () => {
+      render(<Preferences />);
+      type('mot de passe actuel');
+      await settle();
+      press('Enter');
+      await settle();
+      expect(window.history.go).toHaveBeenCalledWith(-1);
+    });
   });
 
   it('Entrée et Échap laissent finir une saisie chinoise', () => {

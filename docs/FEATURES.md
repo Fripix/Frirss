@@ -1594,7 +1594,8 @@ d'adopter la disposition mobile.
     désabonnement…), `Popover`, `ArticleContextMenu` flottant,
     `FeedContextMenu`, le menu du sélecteur de serveurs, `SavedCategoryPicker`,
     `AddFeedDialog`, la palette de commandes, l'aide des raccourcis, la liste
-    d'étiquettes du volet et le sélecteur de couleur des étiquettes.
+    d'étiquettes du volet, le sélecteur de couleur des étiquettes et une
+    recherche de réglage en cours (le retour l'efface).
     `src/lib/backLayerCoverage.test.ts` échoue si un composant rend une
     surface par portail sans la brancher (seul un `Popover` portalisé en est
     dispensé : il la porte). Avant la 1.9.0, seules les trois couches fixes
@@ -11146,7 +11147,8 @@ langue** (`preferences.search.words.*` : « police », « sombre », « mdp »�
 libellé passe avant les mots courants, puis les aides ; un nom de section seul
 ne sort pas toute la section, mais précise (« lecture titre »).
 - **Touches** : celles de la palette ⌘K. ↑ ↓ choisissent, Entrée ouvre, Échap
-  efface la recherche (une seconde fois, il ferme le panneau). Le focus reste
+  efface la recherche (une seconde fois, il ferme le panneau), et le retour
+  d'Android fait de même (`useBackLayer`). Le focus reste
   dans le champ (`role="combobox"`, `aria-activedescendant`). Entrée tenue
   enfoncée ouvre le réglage sans le changer : ses répétitions sont ignorées
   jusqu'au relâchement (`ignoreHeldKey`). Le nombre de
