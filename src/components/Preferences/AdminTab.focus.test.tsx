@@ -64,7 +64,7 @@ describe('Administration — le focus après la suppression d’un compte', () =
     vi.mocked(deleteAdminUser).mockResolvedValue(undefined as never);
     render(<AdminTab />);
     await ouvrirEtValider('admin.deleteUserName:Bob', 'admin.confirmDelete');
-    const own = screen.getByRole('button', { name: 'admin.editUser' });
+    const own = screen.getByRole('button', { name: 'admin.editUserName:Root' });
     expect(document.activeElement).toBe(own);
   });
 

@@ -132,6 +132,9 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
   }, [focusCard]);
   const [saved, setSaved] = useState(false);
   const [oidcForm, setOidcForm] = useState<Record<string, string>>({});
+  // Une saisie SSO pas encore enregistrée : la relecture au retour sur la
+  // section l'effaçait.
+  const oidcDirty = useRef<Record<string, string> | null>(null);
   const oidcIds = useId();
 
   // New-user form
@@ -152,6 +155,9 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
   const [editDraft, setEditDraft] = useState({ displayName: '', email: '' });
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  // L'éditeur ouvert (profil ou mot de passe) au départ d'une requête : la
+  // réponse ne ferme que lui, pas celui d'un autre compte ouvert depuis.
+  const editSeq = useRef(0);
 
   // La section reste montée une fois visitée : revenir dessus doit être
   // instantané. On revalide donc à chaque retour, mais sans toucher à
@@ -163,12 +169,14 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
       .then(([u, s]) => {
         setUsers(u);
         setSettings(s as AdminSettings);
-        setOidcForm({
-          oidcIssuer: (s.oidcIssuer as string) || '',
-          oidcClientId: (s.oidcClientId as string) || '',
-          oidcClientSecret: '',
-          oidcButtonLabel: (s.oidcButtonLabel as string) || 'Authentik',
-        });
+        if (!oidcDirty.current) {
+          setOidcForm({
+            oidcIssuer: (s.oidcIssuer as string) || '',
+            oidcClientId: (s.oidcClientId as string) || '',
+            oidcClientSecret: '',
+            oidcButtonLabel: (s.oidcButtonLabel as string) || 'Authentik',
+          });
+        }
         setLoadFailed(false);
       })
       // Sans ce `catch`, un échec affichait « 0 utilisateur » comme une liste vide.
@@ -204,6 +212,9 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
   }
 
   function togglePwEditor(user: User) {
+    editSeq.current++;
+    setPwSaving(false);
+    setEditSaving(false);
     setPwError('');
     setPwDone(false);
     setPwValue('');
@@ -212,6 +223,9 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
   }
 
   function toggleEditor(user: User) {
+    editSeq.current++;
+    setPwSaving(false);
+    setEditSaving(false);
     setEditError('');
     setPwUserId(null);
     setEditUserId((prev) => {
@@ -226,18 +240,22 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
     if (editDraft.email && !EMAIL_RE.test(editDraft.email)) {
       return setEditError(t('admin.errorEmailInvalid'));
     }
+    const seq = editSeq.current;
     setEditSaving(true);
     try {
+      // Un champ vidé part vide : tu, il laissait l'ancienne valeur, et
+      // l'éditeur se fermait comme si elle avait été effacée.
       const updated = await updateAdminUser(user.id, {
-        displayName: editDraft.displayName.trim() || undefined,
-        email: editDraft.email.trim() || undefined,
+        displayName: editDraft.displayName.trim(),
+        email: editDraft.email.trim(),
       });
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setEditUserId(null);
+      if (editSeq.current === seq) setEditUserId(null);
     } catch {
-      setEditError(t('admin.errorUpdate'));
+      if (editSeq.current === seq) setEditError(t('admin.errorUpdate'));
+      else pushToast(t('admin.errorUpdate'), { tone: 'error' });
     } finally {
-      setEditSaving(false);
+      if (editSeq.current === seq) setEditSaving(false);
     }
   }
 
@@ -246,17 +264,21 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
     if (pwValue.length < 6) {
       return setPwError(t('admin.errorPasswordShort'));
     }
+    const seq = editSeq.current;
     setPwSaving(true);
     try {
       await setAdminUserPassword(user.id, pwValue);
-      setPwUserId(null);
-      setPwValue('');
+      if (editSeq.current === seq) {
+        setPwUserId(null);
+        setPwValue('');
+      }
       setPwDone(true);
       setTimeout(() => setPwDone(false), 2500);
     } catch {
-      setPwError(t('admin.errorPasswordReset'));
+      if (editSeq.current === seq) setPwError(t('admin.errorPasswordReset'));
+      else pushToast(t('admin.errorPasswordReset'), { tone: 'error' });
     } finally {
-      setPwSaving(false);
+      if (editSeq.current === seq) setPwSaving(false);
     }
   }
 
@@ -295,35 +317,46 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
     }
   }
 
-  async function toggleRegistration() {
-    const next = !settings.registrationEnabled;
-    await updateAdminSettings({ registrationEnabled: next });
-    setSettings((s) => ({ ...s, registrationEnabled: next }));
+  /** Écrit un réglage. Refusé, il le dit et l'écran garde la valeur du serveur. */
+  async function saveSettings(patch: AdminSettings): Promise<boolean> {
+    try {
+      await updateAdminSettings(patch as Record<string, unknown>);
+      return true;
+    } catch {
+      pushToast(t('admin.errorUpdate'), { tone: 'error' });
+      return false;
+    }
   }
+
+  async function applySettings(patch: AdminSettings): Promise<boolean> {
+    const ok = await saveSettings(patch);
+    if (ok) setSettings((s) => ({ ...s, ...patch }));
+    return ok;
+  }
+
+  const toggleRegistration = () => applySettings({ registrationEnabled: !settings.registrationEnabled });
+  const toggleSso = () => applySettings({ oidcEnabled: !settings.oidcEnabled });
+  const setSsoOnly = (next: boolean) => applySettings({ ssoOnly: next });
 
   async function changeLoginAnimation(v: string) {
     if (v === settings.loginAnimation) return;
-    await updateAdminSettings({ loginAnimation: v });
-    setSettings((s) => ({ ...s, loginAnimation: v }));
     // Refresh the client cache so the next login uses the new choice immediately
-    writeLocal('frirss_loginAnimation', v);
+    if (await applySettings({ loginAnimation: v })) writeLocal('frirss_loginAnimation', v);
   }
 
-  async function toggleSso() {
-    const next = !settings.oidcEnabled;
-    await updateAdminSettings({ oidcEnabled: next });
-    setSettings((s) => ({ ...s, oidcEnabled: next }));
-  }
-
-  async function setSsoOnly(next: boolean) {
-    await updateAdminSettings({ ssoOnly: next });
-    setSettings((s) => ({ ...s, ssoOnly: next }));
+  function editOidc(key: string, value: string) {
+    const next = { ...oidcForm, [key]: value };
+    oidcDirty.current = next;
+    setOidcForm(next);
   }
 
   async function saveOidc() {
+    const sent = oidcDirty.current;
     const payload = { ...oidcForm };
     if (!payload.oidcClientSecret) delete payload.oidcClientSecret;
-    await updateAdminSettings(payload);
+    if (!(await saveSettings(payload))) return;
+    // Ce qui a été tapé pendant l'envoi reste à enregistrer.
+    if (oidcDirty.current === sent) oidcDirty.current = null;
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }
@@ -428,7 +461,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                   className="p-1 rounded hover-tint inline-flex"
                   style={{ color: editUserId === user.id ? 'var(--accent)' : 'var(--list-summary)' }}
                   title={t('admin.editUser')}
-                  aria-label={t('admin.editUser')}
+                  aria-label={t('admin.editUserName', { name: user.display_name || user.username })}
                   aria-expanded={editUserId === user.id}
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -443,7 +476,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                     className="p-1 rounded hover-tint inline-flex"
                     style={{ color: pwUserId === user.id ? 'var(--accent)' : 'var(--list-summary)' }}
                     title={t('admin.resetPassword')}
-                    aria-label={t('admin.resetPassword')}
+                    aria-label={t('admin.resetPasswordName', { name: user.display_name || user.username })}
                     aria-expanded={pwUserId === user.id}
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -730,7 +763,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                   autoComplete={field.type === 'password' ? 'new-password' : 'off'}
                   type={field.type || 'text'}
                   value={oidcForm[field.key] || ''}
-                  onChange={(e) => setOidcForm((f) => ({ ...f, [field.key]: e.target.value }))}
+                  onChange={(e) => editOidc(field.key, e.target.value)}
                   placeholder={field.placeholder || ''}
                   className="w-full px-3 py-1.5 text-sm rounded-md"
                   style={{

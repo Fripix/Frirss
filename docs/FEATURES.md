@@ -11282,6 +11282,18 @@ thème (garde-fou `src/components/noEmojiIcons.test.ts`, toute l'interface).
   propre compte, sans Supprimer) au premier bouton utilisable de la carte.
   Un échec garde la carte, et la boîte rend le focus à son bouton. Test :
   `AdminTab.focus.test.tsx`.
+- **Les réglages aussi disent leur échec** (1.12.1) : inscriptions, animation,
+  SSO, mode d'authentification et formulaire SSO affichent le toast
+  `admin.errorUpdate`, et l'écran reste à la valeur du serveur. Ils se
+  taisaient. Une saisie SSO pas encore enregistrée survit à un passage par une
+  autre section ; intact ou enregistré, le formulaire se relit au retour.
+- **Éditeurs de compte** (1.12.1) : un champ vidé s'efface vraiment (l'adresse
+  devient `NULL`, le nom affiché reprend l'identifiant ; absent ou `null`, un
+  champ ne change pas). La réponse porte les mêmes colonnes que la liste,
+  `sso_linked` compris. Une réponse lente ne ferme plus l'éditeur d'un autre
+  compte, ouvert entre-temps ; un échec qui arrive alors se dit par un toast.
+  « Modifier » et « Mot de passe » nomment leur compte au lecteur d'écran.
+  Tests : `AdminTab.saves.test.tsx`, `server/test/adminUserEdit.test.ts`.
 
 ---
 
