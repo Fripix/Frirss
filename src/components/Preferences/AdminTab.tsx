@@ -396,8 +396,10 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                 style={rowStyle}
               >
               <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-                {/* Name + provider badge */}
-                <div className="flex-1 min-w-0">
+                {/* Name + provider badge. Une largeur de départ, jamais zéro : sinon
+                    les boutons ne passaient pas à la ligne, et l'adresse
+                    s'écrivait lettre sous lettre (REG-627). */}
+                <div className="grow shrink basis-20 min-w-0">
                   {/* Un `truncate` sur un <span> en ligne ne coupe rien : le nom
                       passe dans un flex dont il est l'enfant rétractable. */}
                   <div className="flex items-baseline gap-1 min-w-0">
@@ -422,6 +424,8 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                   </div>
                 </div>
 
+                {/* Les boutons passent ensemble sous le nom quand la place manque. */}
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                 {/* Role badge — bascule après confirmation */}
                 <button
                   onClick={() => !isSelf && setPending({ kind: user.role === 'admin' ? 'demote' : 'promote', user })}
@@ -524,6 +528,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                     </svg>
                   </button>
                 )}
+                </div>
               </div>
 
               {/* Inline profile editor */}

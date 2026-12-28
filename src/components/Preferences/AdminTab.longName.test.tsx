@@ -60,6 +60,19 @@ describe('Administration › Utilisateurs — noms très longs', () => {
     expect(hasClass(you, 'shrink-0')).toBe(true);
   });
 
+  // jsdom ne met rien en page : on vérifie ce qui déclenche le passage à la
+  // ligne. Mesuré dans Chromium à 320 px : 18 px de nom avant, 261 après.
+  it('la colonne du nom part d’une vraie largeur, et les boutons passent dessous ensemble', async () => {
+    render(<AdminTab />);
+    const column = (await screen.findByText('@bob')).parentElement!.parentElement!;
+    expect(hasClass(column, 'basis-20')).toBe(true);
+    expect(hasClass(column.parentElement!, 'flex-wrap')).toBe(true);
+    expect(column.parentElement!.children).toHaveLength(2);
+    const buttons = column.nextElementSibling!;
+    expect(hasClass(buttons, 'flex-wrap')).toBe(true);
+    expect(buttons.querySelector('[data-admin-delete]')).toBeTruthy();
+  });
+
   it('un nom court garde son texte tel quel', async () => {
     render(<AdminTab />);
     expect((await screen.findByText('Bob')).textContent).toBe('Bob');

@@ -69,4 +69,5 @@ la release publiée.
 
 ### Accessibilité
 - Contraste élevé de Windows : interrupteurs, choix et article ouvert se voient.
-- Administration : les boutons des comptes ont chacun leur nom.
+- Administration : les boutons des comptes ont chacun leur nom, et passent sous
+  celui du compte sur un écran étroit au lieu de l'écraser.
