@@ -150,6 +150,8 @@ export default function CommandPalette() {
       ['prefsReading', t('preferences.sections.reading'), () => openPreferences('reading')],
       ['prefsAppearance', t('preferences.sections.appearance'), () => openPreferences('appearance')],
       ['prefsFeeds', t('preferences.sections.feeds'), () => openPreferences('feeds')],
+      // Le « + » de la barre des serveurs, masquée d'office avec un seul serveur.
+      ['addServer', t('servers.addTitle'), () => openPreferences('feeds', 'addServer')],
     ];
     // Résumer ou traduire l'article ouvert : n'a de sens que s'il y en a un et
     // que l'IA est utilisable. Le libellé est celui du raccourci — c'est la

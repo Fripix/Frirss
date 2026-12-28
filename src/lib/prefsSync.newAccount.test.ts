@@ -20,7 +20,7 @@ const label = (name: string) => `user/-/label/${name}`;
  * ajoutée aux listes synchronisées sans l'être ici fait échouer le premier test.
  */
 const ALICE_PREFS: Prefs = {
-  viewMode: 'compact', showFavicons: false, topbarVisible: false,
+  viewMode: 'compact', showFavicons: false, topbarVisible: false, topbarChosen: true,
   categoryOrder: [label('Avocat')], feedOrder: { [label('Avocat')]: ['feed/9'] }, labelOrder: [label('Divorce')], labelSortAlpha: false,
   showLabelCounts: false, showLabelUnread: true, showSpecialTotals: false, showSpecialUnread: true,
   showDateSeparators: false, gridDateSeparators: true, showSourceInFeed: false, showSourceInAll: false,

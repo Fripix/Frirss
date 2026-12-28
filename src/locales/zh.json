@@ -694,6 +694,10 @@
       "shortcutBarWhole": "显示快捷键栏",
       "showAll": "全部重新显示",
       "serverBar": "服务器栏",
+      "serverBarHint": "自动：有两个服务器时才显示。",
+      "serverBarAuto": "自动",
+      "serverBarAlways": "始终",
+      "serverBarNever": "从不",
       "items": {
         "search": "搜索",
         "unreadFilter": "未读",

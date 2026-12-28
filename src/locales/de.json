@@ -694,6 +694,10 @@
       "shortcutBarWhole": "Tastenkürzel-Leiste anzeigen",
       "showAll": "Alles wieder anzeigen",
       "serverBar": "Serverleiste",
+      "serverBarHint": "Automatisch: Sie erscheint, sobald es zwei Server gibt.",
+      "serverBarAuto": "Automatisch",
+      "serverBarAlways": "Immer",
+      "serverBarNever": "Nie",
       "items": {
         "search": "Suchen",
         "unreadFilter": "Ungelesen",

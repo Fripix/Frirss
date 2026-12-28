@@ -36,6 +36,10 @@ export interface AuthState {
   serverUrl: string;
   activeServerId: string | number | null;
   servers: ServerConnection[];
+  /** Combien de serveurs a ce compte, retenu d'un lancement à l'autre (`servers`
+   *  est vide jusqu'à la première réponse) : la barre des serveurs n'a pas à
+   *  surgir après coup chez qui en a plusieurs. */
+  serverCount: number;
   setServers: (servers: ServerConnection[]) => void;
   switchServer: (server: { id?: string | number; url: string } | null | undefined) => boolean;
   isAuthenticated: boolean;
@@ -69,12 +73,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     if (left) {
       localStorage.removeItem('frirss_serverUrl');
       localStorage.removeItem('frirss_activeServerId');
+      localStorage.removeItem('frirss_serverCount');
     }
     set({
       backendToken: token,
       backendUser: user,
       sessionEnded: false,
-      ...(left ? { serverUrl: '', activeServerId: null, servers: [], isAuthenticated: false } : {}),
+      ...(left ? { serverUrl: '', activeServerId: null, servers: [], serverCount: 0, isAuthenticated: false } : {}),
     });
     return kept;
   },
@@ -102,6 +107,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       localStorage.removeItem('frirss_backendUser');
       localStorage.removeItem('frirss_serverUrl');
       localStorage.removeItem('frirss_activeServerId');
+      localStorage.removeItem('frirss_serverCount');
     }
     set({
       backendToken: null,
@@ -109,6 +115,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       serverUrl: '',
       isAuthenticated: false,
       activeServerId: null,
+      servers: [],
+      serverCount: 0,
       // Comparé, pas pris tel quel : `onClick={logout}` passerait l'événement.
       sessionEnded: reason === 'session_ended',
     });
@@ -120,7 +128,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   // List of the user's FreshRSS servers (loaded from the backend)
   servers: [],
-  setServers: (servers) => set({ servers }),
+  serverCount: Number(localStorage.getItem('frirss_serverCount')) || 0,
+  setServers: (servers) => {
+    writeLocal('frirss_serverCount', String(servers.length));
+    set({ servers, serverCount: servers.length });
+  },
 
   // Switch the active FreshRSS server. The token is resolved server-side from
   // the server id, so we only need id + url here.

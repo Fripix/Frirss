@@ -4,10 +4,11 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { ROW_ACTION_ORDER } from '../../lib/rowActions';
 import { TOOLBAR_ITEMS, type ToolbarZone } from '../../lib/toolbarItems';
+import { serverBarMode } from '../../lib/serverList';
 import { commandKeyLabel } from '../../lib/platformKeys';
 import ToggleSwitch from '../ToggleSwitch';
 import { FontRow } from './AppearanceTab';
-import { PrefCard, PrefHeading, PrefIntro, PrefRow } from './prefsUi';
+import { PrefCard, PrefHeading, PrefIntro, PrefRow, Segmented } from './prefsUi';
 import { READING_COLUMN_WIDTH_MAX, READING_COLUMN_WIDTH_MIN, READING_COLUMN_WIDTH_STEP } from '../../lib/readingColumn';
 
 /**
@@ -31,8 +32,8 @@ export default function LayoutTab() {
   const visibility = useUiStore((s) => s.toolbarVisibility);
   const setToolbarVisible = useUiStore((s) => s.setToolbarVisible);
   const resetToolbarZone = useUiStore((s) => s.resetToolbarZone);
-  const topbarVisible = useUiStore((s) => s.topbarVisible);
-  const toggleTopbar = useUiStore((s) => s.toggleTopbar);
+  const serverBar = useUiStore((s) => serverBarMode(s.topbarVisible, s.topbarChosen));
+  const setServerBarMode = useUiStore((s) => s.setServerBarMode);
   const rowActions = useUiStore((s) => s.rowActions);
   const limitColumn = useUiStore((s) => s.limitReadingColumn);
   const setLimitColumn = useUiStore((s) => s.setLimitReadingColumn);
@@ -94,7 +95,23 @@ export default function LayoutTab() {
       <section>
         <PrefHeading>{t('preferences.toolbars.serverBar')}</PrefHeading>
         <PrefCard>
-          <Row label={t('preferences.toolbars.serverBar')} checked={topbarVisible} onChange={() => toggleTopbar()} />
+          <PrefRow
+            label={t('articleList.showTopbar')}
+            hint={t('preferences.toolbars.serverBarHint')}
+            stacked
+            control={
+              <Segmented
+                label={t('articleList.showTopbar')}
+                value={serverBar}
+                onChange={setServerBarMode}
+                options={[
+                  { value: 'auto', label: t('preferences.toolbars.serverBarAuto') },
+                  { value: 'show', label: t('preferences.toolbars.serverBarAlways') },
+                  { value: 'hide', label: t('preferences.toolbars.serverBarNever') },
+                ]}
+              />
+            }
+          />
         </PrefCard>
       </section>
 

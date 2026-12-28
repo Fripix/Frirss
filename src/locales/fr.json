@@ -694,6 +694,10 @@
       "shortcutBarWhole": "Afficher la barre des raccourcis",
       "showAll": "Tout réafficher",
       "serverBar": "Barre des serveurs",
+      "serverBarHint": "Automatique : elle apparaît dès qu’il y a deux serveurs.",
+      "serverBarAuto": "Automatique",
+      "serverBarAlways": "Toujours",
+      "serverBarNever": "Jamais",
       "items": {
         "search": "Rechercher",
         "unreadFilter": "Non lus",

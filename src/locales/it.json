@@ -694,6 +694,10 @@
       "shortcutBarWhole": "Mostra la barra delle scorciatoie",
       "showAll": "Mostra di nuovo tutto",
       "serverBar": "Barra dei server",
+      "serverBarHint": "Automatico: appare non appena ci sono due server.",
+      "serverBarAuto": "Automatico",
+      "serverBarAlways": "Sempre",
+      "serverBarNever": "Mai",
       "items": {
         "search": "Cerca",
         "unreadFilter": "Non letti",

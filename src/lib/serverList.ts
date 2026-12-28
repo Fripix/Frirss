@@ -58,6 +58,37 @@ export function nextServerAfterDelete(
   return next?.has_token ? next : null;
 }
 
+/** Quand montrer la barre des serveurs. `auto` : personne n'a choisi. */
+export type ServerBarMode = 'auto' | 'show' | 'hide';
+
+/**
+ * Le réglage de la barre des serveurs, lu dans ses deux clés synchronisées.
+ *
+ * `topbarVisible` seule ne le dit pas : la 1.12.0 envoyait `true` au serveur
+ * pour tout compte neuf, choisi ou non. `false`, lui, vient toujours d'un clic.
+ * `topbarChosen` (1.12.1) dit que `true` a été voulu ; une version antérieure
+ * l'ignore et ne l'écrit pas. `topbarVisible` garde donc son sens d'avant, et
+ * deux appareils de versions différentes ne se corrigent jamais l'un l'autre.
+ */
+export function serverBarMode(topbarVisible: boolean, topbarChosen: boolean): ServerBarMode {
+  if (!topbarVisible) return 'hide';
+  return topbarChosen ? 'show' : 'auto';
+}
+
+/** La barre des serveurs est-elle à l'écran ? Sans choix : dès deux serveurs. */
+export function serverBarShown(
+  prefs: { topbarVisible: boolean; topbarChosen: boolean },
+  auth: { servers: ServerConnection[]; serverCount: number; activeServerId: string | number | null; serverUrl: string },
+): boolean {
+  const mode = serverBarMode(prefs.topbarVisible, prefs.topbarChosen);
+  if (mode !== 'auto') return mode === 'show';
+  // Avant la première réponse (ou hors ligne), le nombre retenu.
+  const count = auth.servers.length
+    ? displayServers(auth.servers, auth.activeServerId, auth.serverUrl).length
+    : auth.serverCount;
+  return count > 1;
+}
+
 /** Le dernier serveur ne se supprime pas : le compte resterait sans connexion. */
 /**
  * Peut-on basculer vers ce serveur ?

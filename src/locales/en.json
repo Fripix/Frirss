@@ -694,6 +694,10 @@
       "shortcutBarWhole": "Show the shortcut bar",
       "showAll": "Show all again",
       "serverBar": "Server bar",
+      "serverBarHint": "Automatic: it appears once there are two servers.",
+      "serverBarAuto": "Automatic",
+      "serverBarAlways": "Always",
+      "serverBarNever": "Never",
       "items": {
         "search": "Search",
         "unreadFilter": "Unread",

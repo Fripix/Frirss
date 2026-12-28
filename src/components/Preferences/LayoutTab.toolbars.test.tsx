@@ -18,7 +18,7 @@ const itemSwitches = (c: ReturnType<typeof render>, zone: 'list' | 'reading') =>
 beforeEach(() => {
   bp.value = 'desktop';
   localStorage.clear();
-  useUiStore.setState({ toolbarVisibility: { ...DEFAULT_TOOLBAR_VISIBILITY }, topbarVisible: true });
+  useUiStore.setState({ toolbarVisibility: { ...DEFAULT_TOOLBAR_VISIBILITY }, topbarVisible: true, topbarChosen: false });
 });
 afterEach(cleanup);
 
@@ -70,10 +70,18 @@ describe('LayoutTab — barres sur ordinateur', () => {
 });
 
 describe('LayoutTab — sur tous les écrans', () => {
-  it('la barre des serveurs se règle ici aussi', () => {
+  it('la barre des serveurs se règle ici aussi : automatique, toujours ou jamais', () => {
     const c = render(<LayoutTab />);
-    fireEvent.click(toggle(c, 'preferences.toolbars.serverBar'));
-    expect(useUiStore.getState().topbarVisible).toBe(false);
+    const choice = (k: string) => c.getByRole('radio', { name: `preferences.toolbars.serverBar${k}` });
+    const stored = () => { const { topbarVisible, topbarChosen } = useUiStore.getState(); return { topbarVisible, topbarChosen }; };
+    expect(choice('Auto').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(choice('Never'));
+    expect(stored()).toEqual({ topbarVisible: false, topbarChosen: true });
+    fireEvent.click(choice('Always'));
+    expect(choice('Always').getAttribute('aria-checked')).toBe('true');
+    expect(stored()).toEqual({ topbarVisible: true, topbarChosen: true });
+    fireEvent.click(choice('Auto'));
+    expect(stored()).toEqual({ topbarVisible: true, topbarChosen: false });
   });
 
   it('les quatre icônes des lignes restent là', () => {

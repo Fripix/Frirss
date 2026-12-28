@@ -694,6 +694,10 @@
       "shortcutBarWhole": "Sneltoetsbalk tonen",
       "showAll": "Alles weer tonen",
       "serverBar": "Serverbalk",
+      "serverBarHint": "Automatisch: hij verschijnt zodra er twee servers zijn.",
+      "serverBarAuto": "Automatisch",
+      "serverBarAlways": "Altijd",
+      "serverBarNever": "Nooit",
       "items": {
         "search": "Zoeken",
         "unreadFilter": "Ongelezen",

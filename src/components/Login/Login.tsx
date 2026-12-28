@@ -499,6 +499,8 @@ function ServerStep() {
     getServers()
       .then((servers) => {
         if (cancelled) return;
+        // La barre des serveurs sait tout de suite s'il y en a plusieurs.
+        useAuthStore.getState().setServers(servers);
         const defaultServer = servers.find((s) => s.is_default) || servers[0];
         if (defaultServer?.has_token) {
           // Auto-reconnect (token is injected server-side from the server id)

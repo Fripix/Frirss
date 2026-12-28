@@ -7,6 +7,8 @@ import {
   canSwitchTo,
   type DisplayServer,
   shouldShowServerList,
+  serverBarMode,
+  serverBarShown,
 } from './serverList';
 import type { ServerConnection } from '../types';
 
@@ -146,5 +148,36 @@ describe('canSwitchTo', () => {
 
   it('allows switching when nothing is active yet', () => {
     expect(canSwitchTo(srv(), null)).toBe(true);
+  });
+});
+
+describe('barre des serveurs — montrée d’office dès deux serveurs', () => {
+  const auto = { topbarVisible: true, topbarChosen: false };
+  const auth = (servers: ServerConnection[], over = {}) => ({
+    servers, serverCount: servers.length, activeServerId: servers[0]?.id ?? null, serverUrl: servers[0]?.url ?? '', ...over,
+  });
+
+  it('sans choix : masquée avec un serveur, montrée avec deux', () => {
+    expect(serverBarShown(auto, auth([srv({ id: 1 })]))).toBe(false);
+    expect(serverBarShown(auto, auth([srv({ id: 1 }), srv({ id: 2 })]))).toBe(true);
+  });
+
+  it('un choix l’emporte dans les deux sens', () => {
+    expect(serverBarShown({ topbarVisible: true, topbarChosen: true }, auth([srv({ id: 1 })]))).toBe(true);
+    expect(serverBarShown({ topbarVisible: false, topbarChosen: true }, auth([srv({ id: 1 }), srv({ id: 2 })]))).toBe(false);
+  });
+
+  it('réglage venu de la 1.12.0 : « vrai » n’est pas un choix, « faux » en est un', () => {
+    expect(serverBarMode(true, false)).toBe('auto');
+    expect(serverBarMode(false, false)).toBe('hide');
+  });
+
+  it('avant la première réponse, le nombre retenu du dernier lancement', () => {
+    expect(serverBarShown(auto, auth([], { serverCount: 2, activeServerId: 1, serverUrl: 'https://a.example' }))).toBe(true);
+    expect(serverBarShown(auto, auth([], { activeServerId: 1, serverUrl: 'https://a.example' }))).toBe(false);
+  });
+
+  it('une connexion sans enregistrement compte : on peut vouloir en partir', () => {
+    expect(serverBarShown(auto, auth([srv({ id: 1 })], { activeServerId: 'ancien', serverUrl: 'https://ancien.example' }))).toBe(true);
   });
 });

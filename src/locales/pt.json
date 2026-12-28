@@ -694,6 +694,10 @@
       "shortcutBarWhole": "Mostrar a barra de atalhos",
       "showAll": "Mostrar tudo novamente",
       "serverBar": "Barra de servidores",
+      "serverBarHint": "Automático: aparece assim que houver dois servidores.",
+      "serverBarAuto": "Automático",
+      "serverBarAlways": "Sempre",
+      "serverBarNever": "Nunca",
       "items": {
         "search": "Pesquisar",
         "unreadFilter": "Não lidos",

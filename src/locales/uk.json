@@ -724,6 +724,10 @@
       "shortcutBarWhole": "Показувати панель скорочень",
       "showAll": "Показати все знову",
       "serverBar": "Панель серверів",
+      "serverBarHint": "Автоматично: з’являється, щойно є два сервери.",
+      "serverBarAuto": "Автоматично",
+      "serverBarAlways": "Завжди",
+      "serverBarNever": "Ніколи",
       "items": {
         "search": "Пошук",
         "unreadFilter": "Непрочитані",

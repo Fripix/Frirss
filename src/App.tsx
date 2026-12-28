@@ -40,6 +40,7 @@ import MobileDrawer from './components/MobileDrawer';
 import MobileStack from './components/MobileStack';
 import { useArticleFocusReturn } from './hooks/useArticleFocusReturn';
 import { useArticleLink, markStartupViewReady, markPrefsApplied } from './hooks/useArticleLink';
+import { useServerBarShown } from './hooks/useServerBarShown';
 import AppMain from './components/AppMain';
 import { writeLocal } from './lib/localStore';
 
@@ -68,7 +69,7 @@ export default function App() {
   const sidebarVisible = useUiStore((s) => s.sidebarVisible);
   const readingFocus = useUiStore((s) => s.readingFocus);
   const setSidebarVisible = useUiStore((s) => s.setSidebarVisible);
-  const topbarVisible = useUiStore((s) => s.topbarVisible);
+  const topbarVisible = useServerBarShown();
 
   const breakpoint = useBreakpoint();
   const isMobile = breakpoint === 'mobile';
@@ -389,7 +390,7 @@ export default function App() {
 
   // ── Can the active server do a REAL feed refresh? ────────────────
   // Resolved here rather than in ServerSwitcher: that component renders only
-  // while the topbar is shown, and the topbar is a one-click user preference.
+  // while the topbar is shown: never with a single server, unless asked for.
   // With it hidden, nothing ever set the flag — Refresh silently fell back to
   // a read-only sync and the banner offered to "enable feed refreshing" to
   // someone who had configured it long ago. ServerList, RefreshTokenField and

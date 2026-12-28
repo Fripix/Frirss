@@ -20,6 +20,7 @@ import { GRID_CARD_WIDTH_DEFAULT, normalizeGridCardFill, normalizeGridCardWidth,
 import { LIST_THUMB_WIDTH_DEFAULT, normalizeListThumbWidth } from '../lib/listThumbnail';
 import { READING_COLUMN_WIDTH_DEFAULT, normalizeReadingColumnWidth } from '../lib/readingColumn';
 import { writeLocal } from '../lib/localStore';
+import { serverBarShown, type ServerBarMode } from '../lib/serverList';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -269,7 +270,11 @@ export interface UiState {
   setReadingFocus: (v: boolean) => void;
   toggleReadingFocus: () => void;
   topbarVisible: boolean;
+  /** `topbarVisible` a été choisi, pas laissé au défaut (`serverBarMode`). */
+  topbarChosen: boolean;
+  /** Montre ou cache la barre des serveurs, selon ce qui est à l'écran : c'est un choix. */
   toggleTopbar: () => void;
+  setServerBarMode: (mode: ServerBarMode) => void;
   organizeMode: boolean;
   setOrganizeMode: (v: boolean) => void;
   categoryOrder: string[];
@@ -691,14 +696,18 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   setReadingFocus: (v) => set({ readingFocus: v }),
   toggleReadingFocus: () => set((s) => ({ readingFocus: !s.readingFocus })),
 
-  // Server switcher topbar visibility
+  // Barre des serveurs. Les composants lisent `useServerBarShown`, jamais
+  // `topbarVisible` : sans choix, tout dépend du nombre de serveurs.
   topbarVisible: loadJson('frirss_topbarVisible', true),
+  topbarChosen: loadJson<unknown>('frirss_topbarChosen', false) === true,
   toggleTopbar: () => {
-    set((state) => {
-      const next = !state.topbarVisible;
-      writeLocal('frirss_topbarVisible', JSON.stringify(next));
-      return { topbarVisible: next };
-    });
+    get().setServerBarMode(serverBarShown(get(), useAuthStore.getState()) ? 'hide' : 'show');
+  },
+  setServerBarMode: (mode) => {
+    const next = { topbarVisible: mode !== 'hide', topbarChosen: mode !== 'auto' };
+    writeLocal('frirss_topbarVisible', JSON.stringify(next.topbarVisible));
+    writeLocal('frirss_topbarChosen', JSON.stringify(next.topbarChosen));
+    set(next);
   },
 
   // Sidebar organize mode
@@ -1420,7 +1429,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
 
     // JSON keys — state field name matches the localStorage suffix
     const jsonKeys = [
-      'showFavicons', 'topbarVisible', 'categoryOrder', 'feedOrder',
+      'showFavicons', 'topbarVisible', 'topbarChosen', 'categoryOrder', 'feedOrder',
       'labelOrder', 'labelSortAlpha', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread', 'showDateSeparators', 'gridDateSeparators',
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts',
       'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
@@ -1452,7 +1461,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
           : k === 'startupView' ? normalizeStartupView(prefs[k])
           // A non-boolean (older or foreign client) leaves the current value alone.
           : k === 'autoExtractDefault' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().autoExtractDefault)
-          : k === 'unreadOnlyAll' ? prefs[k] === true
+          : k === 'unreadOnlyAll' || k === 'topbarChosen' ? prefs[k] === true
           : k === 'showNewArticlesPill' ? prefs[k] !== false
           : k === 'aiPanelCollapsed' ? prefs[k] === true
           : k === 'aiSummaryRatio' ? normalizeAiSummaryRatio(prefs[k])
@@ -1501,7 +1510,7 @@ export function isUnreadOnly(key: string): boolean {
 // Keys synced to the server (logical prefs — NOT geometric: panel widths,
 // 2/3-column layout and sidebar visibility stay local to each device).
 export const UI_SYNC_KEYS = [
-  'viewMode', 'showFavicons', 'topbarVisible',
+  'viewMode', 'showFavicons', 'topbarVisible', 'topbarChosen',
   'categoryOrder', 'feedOrder', 'labelOrder', 'labelSortAlpha', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread',
   'showDateSeparators', 'gridDateSeparators', 'showSourceInFeed', 'showSourceInAll',
   'feedSettings', 'appTitle', 'appLogo', 'logoMode', 'shortcuts',

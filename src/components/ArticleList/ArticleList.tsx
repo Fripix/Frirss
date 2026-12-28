@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId, noteListAtTop, viewSortsByPublication } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
+import { useServerBarShown } from '../../hooks/useServerBarShown';
 import { groupByDate, dateLocale } from '../../utils/dates';
 import { markAllReadAction, canMarkAllRead, UNDO_CAP } from '../../lib/markAllRead';
 import { showEndOfListMarkAll } from '../../lib/endOfList';
@@ -264,7 +265,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const listThumbWidth = useUiStore((s) => s.listThumbWidth);
   const toggleGridDateSeparators = useUiStore((s) => s.toggleGridDateSeparators);
   const confirmMarkAllRead = useUiStore((s) => s.confirmMarkAllRead);
-  const topbarVisible = useUiStore((s) => s.topbarVisible);
+  const topbarVisible = useServerBarShown();
   const toggleTopbar = useUiStore((s) => s.toggleTopbar);
   const breakpoint = useBreakpoint();
   const isDesktop = breakpoint === 'desktop';
@@ -3046,7 +3047,7 @@ function DateSepToggle({ active, onClick }: ToggleProps) {
 
 function TopbarToggle() {
   const { t } = useTranslation();
-  const topbarVisible = useUiStore((s) => s.topbarVisible);
+  const topbarVisible = useServerBarShown();
   const toggleTopbar = useUiStore((s) => s.toggleTopbar);
   return (
     <button

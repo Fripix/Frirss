@@ -724,6 +724,10 @@
       "shortcutBarWhole": "Pokaż pasek skrótów",
       "showAll": "Pokaż wszystko ponownie",
       "serverBar": "Pasek serwerów",
+      "serverBarHint": "Automatycznie: pojawia się, gdy są co najmniej dwa serwery.",
+      "serverBarAuto": "Automatycznie",
+      "serverBarAlways": "Zawsze",
+      "serverBarNever": "Nigdy",
       "items": {
         "search": "Szukaj",
         "unreadFilter": "Nieprzeczytane",

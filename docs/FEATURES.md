@@ -551,6 +551,22 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   supprimer, et le jeton maître de chaque serveur. La barre du haut ne fait que
   basculer ; son `+` et son clic droit sont des raccourcis vers Préférences,
   ils n'exécutent rien.
+- **La barre se montre d'elle-même dès deux serveurs** (1.12.1) : avec un seul,
+  elle prenait une ligne entière pour rien. Préférences → Mise en page offre
+  trois choix, *Automatique* (défaut), *Toujours*, *Jamais* ; le bouton de la
+  piste d'options inverse ce qui est à l'écran, et c'est un choix. Deux clés
+  synchronisées : `topbarVisible`, inchangée, et `topbarChosen`.
+  `serverBarMode()` (`src/lib/serverList.ts`) les lit : `topbarVisible: false`
+  vient toujours d'un clic, *Jamais* ; `true` n'est *Toujours* qu'avec
+  `topbarChosen`, car la 1.12.0 envoyait `true` pour tout compte neuf. Une
+  version antérieure ignore la seconde clé et rien n'est réécrit à la lecture :
+  deux versions côte à côte ne se corrigent pas l'une l'autre. **Limite** : qui
+  avait masqué puis remontré la barre avant la 1.12.1 ne se distingue pas du
+  défaut. Les composants lisent `useServerBarShown`, jamais `topbarVisible`.
+  Le nombre de serveurs est retenu (`frirss_serverCount`, oublié avec la
+  session) : la barre ne surgit pas après coup au lancement, ni ne manque hors
+  ligne. Sans elle, « Ajouter un serveur » reste dans Préférences → Flux et
+  dans la palette. Test : `uiStore.serverBar.test.ts`.
 - **Jeton par serveur** : le jeton maître se configure et s'éprouve depuis la
   ligne de n'importe quel serveur, sans y basculer — les routes sont adressées
   par `/:id`. Le drapeau global `hasRefreshToken` ne décrit que le serveur
@@ -11178,10 +11194,10 @@ d'étiquettes (Étiquettes). Test : `ResetThemeSection.test.tsx`.
   sous-parties. Les trois barres du format desktop (liste, volet de lecture,
   raccourcis ; voir « Barres personnalisables sur desktop » ci-dessous)
   portent l'étiquette **« Sur ordinateur »** à côté de leur titre. Les trois
-  autres valent pour tous les écrans : la barre des serveurs (`topbarVisible`,
-  la même bascule que dans la piste d'options), la colonne de lecture et les
-  icônes d'une ligne ; les ranger sous « Sur ordinateur » laisserait croire le
-  contraire. Les icônes d'une ligne : quatre
+  autres valent pour tous les écrans : la barre des serveurs (*Automatique*,
+  *Toujours*, *Jamais* ; voir « Deux endroits, un seul complet »), la colonne
+  de lecture et les icônes d'une ligne ; les ranger sous « Sur ordinateur »
+  laisserait croire le contraire. Les icônes d'une ligne : quatre
   interrupteurs, un par icône de la barre d'actions d'une ligne d'article
   (favori, à lire plus tard, ouvrir l'original, ✓) — toutes actives par
   défaut. Un seul objet en stockage (`useUiStore(s => s.rowActions)`,
