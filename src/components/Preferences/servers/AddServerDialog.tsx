@@ -144,6 +144,7 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
             onChange={setFreshrssUser}
             placeholder="admin"
             required
+            verbatim
           />
           <div>
             <Field
@@ -242,9 +243,11 @@ interface FieldProps {
   placeholder?: string;
   required?: boolean;
   autoFocus?: boolean;
+  /** Un identifiant : tapé tel quel, sans majuscule ni correction du clavier (comme `Login.tsx`). */
+  verbatim?: boolean;
 }
 
-function Field({ label, type = 'text', value, onChange, placeholder, required, autoFocus }: FieldProps) {
+function Field({ label, type = 'text', value, onChange, placeholder, required, autoFocus, verbatim }: FieldProps) {
   const id = useId();
   const handleChange: ReactEventHandler<HTMLInputElement> = (e) =>
     onChange((e.target as HTMLInputElement).value);
@@ -262,6 +265,7 @@ function Field({ label, type = 'text', value, onChange, placeholder, required, a
         required={required}
         autoFocus={autoFocus}
         autoComplete={type === 'password' ? 'current-password' : undefined}
+        {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
         className="w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 transition-all"
         style={{
           background: 'rgba(0,0,0,0.04)',

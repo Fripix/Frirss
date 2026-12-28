@@ -34,6 +34,19 @@ describe('AddServerDialog', () => {
     expect(backdrop.parentElement).toBe(document.body);
   });
 
+  // Même champ qu'à la connexion (REG-287) : le clavier de l'iPhone mettait une
+  // majuscule à l'identifiant FreshRSS et proposait de le corriger.
+  it('l’identifiant est tapé tel quel : ni majuscule automatique, ni correction', () => {
+    render(<AddServerDialog onClose={() => {}} onAdded={() => {}} />);
+    const attrs = (label: string) => {
+      const el = screen.getByLabelText(label);
+      return ['autocapitalize', 'autocorrect', 'spellcheck'].map((a) => el.getAttribute(a));
+    };
+    expect(attrs('login.freshrssUser')).toEqual(['none', 'off', 'false']);
+    // Le nom du serveur, lui, est du texte libre.
+    expect(attrs('login.serverName')).toEqual([null, null, null]);
+  });
+
   // Android : le Retour ferme la fenêtre, pas les Préférences derrière elle.
   it('le Retour Android ferme la fenêtre', async () => {
     const onClose = vi.fn();
