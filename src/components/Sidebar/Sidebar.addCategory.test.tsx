@@ -109,17 +109,39 @@ describe('barre latérale — ajouter une catégorie depuis la ligne de la secti
     expect(field()).toBeNull();
   });
 
-  it('« + » entre le nom et le compte, qui garde la colonne des autres lignes', () => {
-    const css = fs.readFileSync(path.resolve(__dirname, '../../styles/index.css'), 'utf8');
-    const rule = (sel: string) => css.match(new RegExp(`\\n${sel.replace(/[.>]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
-    expect(rule('.sidebar-row--add')).toMatch(/grid-template-columns: auto minmax\(0, 1fr\) 24px auto/);
+  // jsdom ne met rien en page : ces tests gardent le mécanisme, la matrice
+  // (dix langues, un à quatre chiffres) se mesure dans un navigateur.
+  const css = fs.readFileSync(path.resolve(__dirname, '../../styles/index.css'), 'utf8');
+  const rule = (sel: string) => css.match(new RegExp(`\\n${sel.replace(/[.>:*()[\]]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
+
+  it('au repos, le nom garde sa place de la 1.12.0 : le « + » ne lui réserve rien', () => {
+    // Trois colonnes, icône | nom | comptes : aucune n'est au « + ».
+    expect(rule('.sidebar-row--add')).toMatch(/grid-template-columns: auto minmax\(0, 1fr\) auto;/);
     expect(rule('.sidebar-row-main')).toMatch(/grid-template-columns: subgrid;\s*padding-inline: 1rem/);
-    expect(rule('.sidebar-row-add')).toMatch(/grid-column: 3;/);
-    // 24 px pour le « + », rien de plus : à quatre chiffres, « À lire plus tard »
-    // tient tout juste dans la barre par défaut.
-    expect(rule('.sidebar-row-main > .sidebar-row-counts')).toMatch(/^\s*grid-column: 4;\s*$/);
+    expect(rule('.sidebar-row-main > :nth-child(2):not(:last-child)')).toMatch(/margin-right: var\(--name-end, 0\.75rem\)/);
+  });
+
+  it('le « + » passe à la ligne, coupée, quand le nom ne lui laisse pas la place', () => {
+    const slot = rule('.sidebar-row-slot');
+    expect(slot).toMatch(/flex-wrap: var\(--slot-wrap, wrap\)/);
+    // `clip`, pas `hidden` : le focus y ferait défiler ; ni `display: none`.
+    expect(slot).toMatch(/overflow: clip/);
+    // Invisible ou non, seul le « + » lui-même reçoit un clic.
+    expect(slot).toMatch(/pointer-events: none/);
+    expect(rule('.sidebar-row-slot::before')).toMatch(/content: attr\(data-name\)[^}]*visibility: hidden/);
     render(<Sidebar />);
-    expect(add('starred').parentElement!.className).toContain('sidebar-row--add');
-    expect(add('starred').previousElementSibling!.className).toContain('sidebar-row-main');
+    const box = add('starred').parentElement!;
+    expect(box.className).toBe('sidebar-row-slot');
+    expect(box.getAttribute('data-name')).toBe('sidebar.starred');
+    expect(box.previousElementSibling!.className).toContain('sidebar-row-main');
+  });
+
+  it('survol, clavier, et section ouverte au doigt font la place au « + »', () => {
+    const reveal = [...css.matchAll(/\n( *)(\.sidebar-row--add[^{},]*) \{ --slot-wrap: nowrap; --name-end: var\(--add\); \}/g)].map((m) => m[2]);
+    expect(reveal).toEqual(['.sidebar-row--add:hover', '.sidebar-row--add:has(:focus-visible)', '.sidebar-row--add[data-open]']);
+    act(() => { useFeedStore.setState({ filter: 'starred' } as never); });
+    render(<Sidebar />);
+    expect(add('starred').closest('.sidebar-row--add')!.hasAttribute('data-open')).toBe(true);
+    expect(add('readLater').closest('.sidebar-row--add')!.hasAttribute('data-open')).toBe(false);
   });
 });

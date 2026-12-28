@@ -1636,6 +1636,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
   return (
     <div
       className={`group/row relative ${onAdd ? 'sidebar-row--add' : 'flex items-center'}`}
+      data-open={(onAdd && active) || undefined}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -1697,23 +1698,24 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
           </svg>
         </button>
       )}
-      {/* Entre le nom et les comptes, qui restent alignés sur ceux des autres
-          lignes. Hors du bouton de la ligne (pas de bouton dans un bouton) :
-          la grille le place. Masqué, pas retiré, pendant un glisser : l'article
-          se dépose aussi à cet endroit. */}
+      {/* Entre le nom et les comptes, sans rien prendre au nom : voir
+          `.sidebar-row-slot`. Hors du bouton de la ligne (pas de bouton dans un
+          bouton). Masqué, pas retiré, pendant un glisser. */}
       {onAdd && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onAdd(); }}
-          className={`sidebar-row-add ${dragOver ? 'invisible' : ''}`}
-          id={addId}
-          data-tip={t('saved.newCategory')}
-          aria-label={t('saved.newCategory')}
-          aria-labelledby={`${addId} ${nameId}`}
-        >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-        </button>
+        <div className="sidebar-row-slot" data-name={label}>
+          <button
+            onClick={(e) => { e.stopPropagation(); onAdd(); }}
+            className={`sidebar-row-add ${dragOver ? 'invisible' : ''}`}
+            id={addId}
+            data-tip={t('saved.newCategory')}
+            aria-label={t('saved.newCategory')}
+            aria-labelledby={`${addId} ${nameId}`}
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </button>
+        </div>
       )}
     </div>
   );

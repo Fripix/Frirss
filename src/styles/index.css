@@ -289,12 +289,16 @@ html {
 /* Au doigt : voir le bloc `@media (pointer: coarse)` des cibles tactiles. */
 
 /* « + » d'une section de la barre latérale (Favoris, À lire plus tard) :
-   icône | nom | « + » | comptes. Le bouton de la ligne couvre les quatre
-   colonnes (`subgrid`) et le « + » se pose sur la troisième : le nom s'arrête
-   avant lui, et les comptes gardent la colonne des autres lignes. */
+   icône | nom | comptes. Le « + » n'a pas de colonne : au repos, le nom garde
+   toute sa place. `.sidebar-row-slot`, posé sur le nom, contient une copie
+   invisible de ce nom, puis le « + ». S'il ne tient pas à côté, il passe à la
+   ligne, et cette seconde ligne est coupée : invisible, hors d'atteinte d'un
+   clic, mais toujours là pour Tab et les lecteurs d'écran. Survol, clavier ou,
+   au doigt, section ouverte : le nom lui fait la place. */
 .sidebar-row--add {
+  --add: 24px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 24px auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
 }
 .sidebar-row-main {
@@ -304,17 +308,48 @@ html {
   grid-template-columns: subgrid;
   padding-inline: 1rem;
 }
-.sidebar-row-main > :nth-child(2) { margin-left: 0.75rem; }
-.sidebar-row-main > .sidebar-row-counts { grid-column: 4; }
-.sidebar-row-add {
+.sidebar-row-main > :nth-child(2) { margin-left: 0.75rem; margin-right: var(--name-end, 0); }
+.sidebar-row-main > :nth-child(2):not(:last-child) { margin-right: var(--name-end, 0.75rem); }
+.sidebar-row-slot {
   position: relative;
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1;
   align-self: stretch;
+  min-width: 0;
+  margin-left: 0.75rem;
+  display: flex;
+  flex-wrap: var(--slot-wrap, wrap);
+  align-content: flex-start;
+  overflow: clip;
+  pointer-events: none;
+  font-size: var(--fs-sidebar-feed);
+  font-weight: 500;
+}
+.sidebar-row-slot::before {
+  content: attr(data-name);
+  visibility: hidden;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .sidebar-row--add:hover { --slot-wrap: nowrap; --name-end: var(--add); }
+}
+.sidebar-row--add:has(:focus-visible) { --slot-wrap: nowrap; --name-end: var(--add); }
+@media (hover: none), (pointer: coarse) {
+  .sidebar-row--add[data-open] { --slot-wrap: nowrap; --name-end: var(--add); }
+}
+.sidebar-row-add {
+  flex: 0 0 auto;
+  width: var(--add);
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--sidebar-text);
+  pointer-events: auto;
 }
 .sidebar-row-add:active { color: var(--sidebar-text-active); }
 @media (hover: hover) {
@@ -1369,17 +1404,12 @@ html {
     margin-left: -16px;
     margin-right: -16px;
   }
-  /* Le « + » d'une section : 44 × 44, dont 28 px réservés dans la ligne. Le
-     reste déborde de 12 px sur la fin du nom et de 4 px sur le vide avant le
-     compte, qui garde toute sa surface ; en hauteur, sans agrandir la ligne. */
-  .sidebar-row--add { grid-template-columns: auto minmax(0, 1fr) 28px auto; }
-  .sidebar-row-main > .sidebar-row-counts { margin-left: 4px; }
-  .sidebar-row-add {
-    align-self: center;
-    width: 44px;
-    height: 44px;
-    margin: -10px -4px -10px -12px;
-  }
+  /* Le « + » d'une section : 44 × 44, dont 32 px pris dans la ligne ; les 12
+     autres débordent sur la fin de la place du nom, rien sur le compte. En
+     hauteur, sans agrandir la ligne. */
+  .sidebar-row--add { --add: 32px; }
+  .sidebar-row-slot { align-self: center; height: 44px; margin-block: -10px; }
+  .sidebar-row-add { width: 44px; margin-left: -12px; }
   /* Text fields were left out of this rule and stayed at 34-42px, below the
      44pt target. Same exclusions as the font-size rule above: a checkbox,
      radio, colour swatch or slider is not a text field and has its own

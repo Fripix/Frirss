@@ -8991,11 +8991,16 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   repliée reste visible sans survol (il disparaissait : plus moyen de
   rouvrir).
 - **« Nouvelle catégorie » est un « + » sur la ligne** (1.12.1) de
-  Favoris et d'À lire plus tard, visible sans survol ; elle prenait avant une
-  ligne permanente dans chaque section. Le « + » (`.sidebar-row-add`) se tient
-  entre le nom et le compte, qui reste dans la colonne des autres lignes. Au
-  doigt, sa zone fait 44 × 44 sans mordre sur le compte. Il déplie la section et ouvre le
-  champ, comme le clic droit sur la ligne. Entrée crée, Échap renonce, et le
+  Favoris et d'À lire plus tard ; elle prenait avant une ligne permanente dans
+  chaque section. Le « + » (`.sidebar-row-add`) se tient entre le nom et les
+  comptes, qui restent dans la colonne des autres lignes. **Au repos, il ne
+  coupe jamais le nom plus qu'en 1.12.0** : il est visible si le nom lui laisse
+  la place, sinon il n'apparaît qu'au survol de la ligne, au clavier, et au
+  doigt quand la section est ouverte. Sans JavaScript : `.sidebar-row-slot`
+  contient une copie invisible du nom puis le « + », qui passe à la ligne
+  suivante, coupée, s'il ne tient pas ; caché, il ne prend aucun clic, mais Tab
+  et les lecteurs d'écran l'atteignent. Au doigt, sa zone fait 44 × 44 sans
+  mordre sur le compte. Il déplie la section et ouvre le champ, comme le clic droit sur la ligne. Entrée crée, Échap renonce, et le
   focus revient au « + ». La ligne entière, « + » compris, reçoit toujours un
   article glissé. **Sans catégorie, plus de chevron** : il ne dépliait que
   cette ligne. Test : `Sidebar.addCategory.test.tsx`.
