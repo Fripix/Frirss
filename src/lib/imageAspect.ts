@@ -60,6 +60,9 @@ export function normalizeImageUrl(url: string): string {
 const usable = (m: ImageMeasure | null): m is ImageMeasure =>
   !!m && m.width > 0 && m.height > 0;
 
+/** Une image de mesure d'audience (1 × 1, 2 × 2), ou de fausses dimensions. */
+const tiny = (width: number, height: number): boolean => width <= 2 && height <= 2;
+
 /** Les chiffres en tête d'un attribut `width`/`height` (`"800px"` → `800`). */
 const leadingDigits = (value: string | null): string | null =>
   value?.match(/^(\d{1,5})/)?.[1] ?? null;
@@ -76,13 +79,19 @@ const leadingDigits = (value: string | null): string | null =>
  * format réel l'emporte, comme le fait le navigateur avec les seuls attributs.
  * Un flux annonçait `width="1600" height="1200"` pour une image de 1600 × 889 :
  * l'`aspect-ratio:1600/1200` écrit en dur l'étirait en 4:3.
+ *
+ * Une taille minuscule n'est pas un format : une image de mesure d'audience
+ * qui ne se charge pas laissait un carré vide de la largeur de la colonne
+ * (1.12.1). `auto` seul, et non rien : sans lui le navigateur tire le même
+ * 1/1 des attributs. Chargée, l'image garde son format réel.
  */
 export function aspectDecl(img: Element, measure: ImageMeasure | null): string | null {
   const w = leadingDigits(img.getAttribute('width'));
   const h = leadingDigits(img.getAttribute('height'));
-  if (w && h && +w > 0 && +h > 0) return `aspect-ratio:auto ${w}/${h}`;
-  if (usable(measure)) return `aspect-ratio:auto ${measure.width}/${measure.height}`;
-  return null;
+  const declared = !!w && !!h && +w > 0 && +h > 0;
+  if (declared && !tiny(+w, +h)) return `aspect-ratio:auto ${w}/${h}`;
+  if (usable(measure) && !tiny(measure.width, measure.height)) return `aspect-ratio:auto ${measure.width}/${measure.height}`;
+  return declared || usable(measure) ? 'aspect-ratio:auto' : null;
 }
 
 /**

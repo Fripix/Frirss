@@ -75,6 +75,37 @@ describe('aspectDecl', () => {
   });
 });
 
+describe('une image déclarée minuscule (mesure d’audience, faux 1 × 1)', () => {
+  const pixel = (size: string) => el(`<img src="https://ex.com/p" ${size}>`);
+
+  it('n’a plus de format : ni le nôtre, ni celui que le navigateur tire des attributs', () => {
+    for (const size of ['width="1" height="1"', 'width="2" height="2"', 'width="1px" height="1px"', 'width="1" height="2"']) {
+      expect(aspectDecl(pixel(size), null)).toBe('aspect-ratio:auto');
+    }
+  });
+
+  it('une vraie image au faux 1 × 1 prend sa mesure', () => {
+    expect(aspectDecl(pixel('width="1" height="1"'), { width: 800, height: 400 })).toBe('aspect-ratio:auto 800/400');
+  });
+
+  it('une mesure minuscule ne réserve rien non plus', () => {
+    expect(aspectDecl(pixel('width="1" height="1"'), { width: 1, height: 1 })).toBe('aspect-ratio:auto');
+    expect(aspectDecl(pixel(''), { width: 1, height: 1 })).toBe('aspect-ratio:auto');
+  });
+
+  it('une image fine ou petite garde son format', () => {
+    for (const [w, h] of [[600, 1], [1, 600], [3, 3], [16, 16], [100, 100]]) {
+      expect(aspectDecl(pixel(`width="${w}" height="${h}"`), null)).toBe(`aspect-ratio:auto ${w}/${h}`);
+    }
+  });
+
+  it('l’image, son adresse, ses attributs et son style restent', () => {
+    const img = el('<img src="https://ex.com/p" srcset="https://ex.com/p2 2x" width="1" height="1" style="border:none">');
+    reserveImgAspect(img);
+    expect(img.outerHTML).toBe('<img src="https://ex.com/p" srcset="https://ex.com/p2 2x" width="1" height="1" style="border:none;aspect-ratio:auto">');
+  });
+});
+
 describe('reserveImgAspect', () => {
   it('ajoute un style quand l’image n’en a pas', () => {
     const img = el('<img src="a.jpg" width="4" height="3">');

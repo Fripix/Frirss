@@ -4530,6 +4530,10 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   `reserveImgAspect()` (`imageAspect.ts`) tire ses dimensions des attributs
   `width`/`height` de l'image, puis — depuis la 1.4.10 — des mesures relevées
   par le réchauffage en avant. Sans l'une ni l'autre, l'image ressort intacte.
+  Une taille minuscule (2 pixels ou moins des deux côtés) n'est pas un format
+  (1.12.1) : une image de mesure d'audience qui ne se charge pas laissait un
+  grand carré vide. Elle reçoit `aspect-ratio: auto`, sinon le navigateur tire
+  le même carré des attributs. Une vraie photo au faux 1 × 1 s'affiche entière.
   **Une balise qui porte `is="…"`** garde son contenu (1.12.0) : avec
   `RETURN_DOM`, DOMPurify retirait la balise entière, texte et photo compris.
   L'attribut est vidé avant lui, pour toutes les passes (`parsedDocument.ts`).
