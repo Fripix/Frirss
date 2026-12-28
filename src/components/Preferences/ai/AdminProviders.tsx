@@ -48,6 +48,7 @@ export default function AdminProviders({ active }: { active: boolean }) {
   const editSeq = useRef(0);
   const draftRef = useRef<AiProviderInput | null>(null);
   const [tests, setTests] = useState<Record<number, TestState>>({});
+  const testRun = useRef<Record<number, number>>({});
   const [capDraft, setCapDraft] = useState('50');
   const [toDelete, setToDelete] = useState<AiProviderAdmin | null>(null);
   const [toClearKey, setToClearKey] = useState<AiProviderAdmin | null>(null);
@@ -128,14 +129,17 @@ export default function AdminProviders({ active }: { active: boolean }) {
 
   async function saveSettings(patch: Partial<AiAdminSettings>) {
     const before = settings;
-    setSettings({ ...settings, ...patch });
+    setSettings((s) => ({ ...s, ...patch }));
     setError('');
     try {
       await updateAiSettings(patch);
       reloadConfig();
     } catch {
-      setSettings(before);
-      setCapDraft(String(before.dailyCap));
+      // Seul ce qui a échoué revient : un autre réglage, changé entre-temps, a
+      // pu être gardé par le serveur.
+      const keys = Object.keys(patch) as (keyof AiAdminSettings)[];
+      setSettings((s) => ({ ...s, ...Object.fromEntries(keys.filter((k) => s[k] === patch[k]).map((k) => [k, before[k]])) }));
+      if ('dailyCap' in patch) setCapDraft(String(before.dailyCap));
       setError(t('ai.admin.saveError'));
     }
   }
@@ -166,6 +170,7 @@ export default function AdminProviders({ active }: { active: boolean }) {
     try {
       const result = editing.id === null ? await createAiProvider(payload as AiProviderInput) : await updateAiProvider(editing.id, payload);
       setProviders((list) => (editing.id === null ? [...list, result] : list.map((p) => (p.id === result.id ? result : p))));
+      if (editing.id !== null) forgetTest(editing.id);
       reloadConfig();
       if (editSeq.current !== seq) return;
       // L'éditeur reste ouvert sur le fournisseur enregistré, clé vidée : on peut
@@ -204,6 +209,7 @@ export default function AdminProviders({ active }: { active: boolean }) {
     try {
       const result = await updateAiProvider(p.id, { adminKey: null });
       setProviders((list) => list.map((x) => (x.id === result.id ? result : x)));
+      forgetTest(p.id);
       // La liste de modèles a été demandée avec l'ancienne clé enregistrée.
       dropModels();
       reloadConfig();
@@ -231,13 +237,26 @@ export default function AdminProviders({ active }: { active: boolean }) {
     }
   }
 
+  /**
+   * Le résultat d'un test ne vaut que pour la clé et l'adresse d'alors : une
+   * fois changées, « clé refusée » restait à côté d'« Enregistré ». Un test
+   * encore en route est oublié aussi.
+   */
+  function forgetTest(id: number) {
+    testRun.current[id] = (testRun.current[id] ?? 0) + 1;
+    setTests((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== String(id))));
+  }
+
   async function test(id: number) {
     setError('');
+    const run = testRun.current[id] = (testRun.current[id] ?? 0) + 1;
     setTests((m) => ({ ...m, [id]: { state: 'busy' } }));
     try {
       const r = await testAiProvider(id);
+      if (testRun.current[id] !== run) return;
       setTests((m) => ({ ...m, [id]: r.ok ? { state: 'ok' } : { state: 'fail', kind: r.kind, message: r.message } }));
     } catch {
+      if (testRun.current[id] !== run) return;
       setTests((m) => ({ ...m, [id]: { state: 'fail' } }));
     }
   }

@@ -5611,6 +5611,11 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   compris une clé OpenAI sans crédits, dont l'URL, le modèle et la clé étaient
   justes.)* ⚠️ Un abonnement ChatGPT ne donne **aucun** crédit d'API : une clé
   d'un compte sans crédits prépayés liste les modèles mais répond 429 à tout appel.
+  Enregistrer le fournisseur ou effacer sa clé **oublie** le résultat, même
+  celui d'un test encore en route : « clé refusée » restait à côté
+  d'« Enregistré » (1.12.1). Un réglage du bloc refusé par le serveur revient
+  seul en arrière, sans toucher à ceux changés entre-temps. Test :
+  `ai/AdminProviders.stale.test.tsx`.
 - **Interface — Préférences** : section **« IA »** (un mot, comme les autres)
   des Préférences. **Pour l'admin seul, le bloc « Fournisseurs » ouvre la
   section** (voir plus bas). Viennent ensuite, pour tous (admin compris), le
