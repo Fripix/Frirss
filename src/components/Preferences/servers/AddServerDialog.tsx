@@ -184,7 +184,7 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
                 placeholder={t('preferences.refresh.tokenLabel')}
                 aria-label={t('preferences.refresh.tokenLabel')}
                 onChange={(e) => setRefreshToken(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 transition-all"
+                className="w-full rounded-lg px-3 py-2 text-sm"
                 style={{
                   background: 'var(--panel-header-bg)',
                   border: '1px solid var(--panel-border)',
@@ -266,7 +266,7 @@ function Field({ label, type = 'text', value, onChange, placeholder, required, a
         autoFocus={autoFocus}
         autoComplete={type === 'password' ? 'current-password' : undefined}
         {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
-        className="w-full rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 transition-all"
+        className="w-full rounded-lg px-3 py-2 text-sm"
         style={{
           background: 'rgba(0,0,0,0.04)',
           border: '1px solid var(--panel-border)',

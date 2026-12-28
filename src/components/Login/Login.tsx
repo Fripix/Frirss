@@ -32,7 +32,7 @@ function LoginShell({ children }: { children: ReactNode }) {
       // `screen-min-height` : la hauteur de la coque (`--app-height` sur Android,
       // où Chrome fige le `100vh` de la feuille ; `100vh` en PWA iOS, où `dvh`
       // laisse une bande claire en bas).
-      className="screen-min-height relative flex items-center justify-center px-4 overflow-hidden"
+      className="login-screen screen-min-height relative flex items-center justify-center px-4 overflow-hidden"
       style={{ background: 'var(--sidebar-bg)' }}
     >
       <MatrixRain />
@@ -693,7 +693,7 @@ function ServerStep() {
                 aria-label={t('preferences.refresh.tokenLabel')}
                 placeholder={t('preferences.refresh.tokenLabel')}
                 onChange={(e) => setRefreshToken(e.target.value)}
-                className="w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 transition-all"
+                className="w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500"
                 style={{
                   background: 'rgba(255,255,255,0.06)',
                   border: '1px solid rgba(255,255,255,0.1)',
@@ -787,7 +787,7 @@ function InputField({ id, label, type = 'text', value, onChange, placeholder, re
           autoFocus={autoFocus}
           autoComplete={autoComplete ?? (isPassword ? 'current-password' : undefined)}
           {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
-          className={`w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 transition-all ${isPassword ? 'pr-11' : ''}`}
+          className={`w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 ${isPassword ? 'pr-11' : ''}`}
           style={{
             background: 'rgba(255,255,255,0.06)',
             border: '1px solid rgba(255,255,255,0.1)',

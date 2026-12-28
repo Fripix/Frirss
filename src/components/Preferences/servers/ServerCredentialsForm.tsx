@@ -139,7 +139,7 @@ export default function ServerCredentialsForm({ server, isActive, onSaved, onClo
           aria-describedby={hintId}
           autoFocus
           required
-          className="w-full text-sm px-2.5 py-1.5 rounded-lg outline-none focus:ring-2"
+          className="w-full text-sm px-2.5 py-1.5 rounded-lg"
           style={inputStyle}
         />
         <p id={hintId} className="mt-1 text-[11px]" style={{ color: 'var(--list-summary)' }}>

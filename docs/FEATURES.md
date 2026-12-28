@@ -357,6 +357,12 @@ Trois étapes : compte FriRSS, puis serveur FreshRSS, puis identifiants FreshRSS
 Animation de connexion configurable (aucune / portail / scanline).
 
 - **Où** : `src/components/Login/` (`Login.tsx`, `LoginTransition.tsx`, `MatrixRain.tsx`)
+- **Champ actif** (1.12.1) : l'anneau commun de l'application, plus le cadre
+  bleu de Tailwind. L'écran étant sombre dans tous les thèmes, `.login-screen`
+  prend l'accent de la barre latérale (`--sidebar-badge-text`), pour les champs
+  comme pour les boutons et les liens. Les formulaires de serveur des
+  Préférences ont perdu le même cadre bleu. Garde-fou sur tout `src` :
+  `loginFocus.test.ts`.
 - **Couleur d'erreur fixe** (1.8.0) : `.login-error` (#f87171), pas
   `--danger`. La carte est sombre quel que soit le thème, et le rouge foncé
   des thèmes clairs (Papier, Riso, Contraste) y tombait à 2,7:1

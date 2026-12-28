@@ -2680,6 +2680,16 @@ summary:focus-visible,
   outline-color: var(--accent);
 }
 
+/* L'écran de connexion est sombre dans tous les thèmes : mêlé au texte du
+   panneau, l'anneau s'y éteignait, et ses champs avaient à la place un cadre
+   bleu. L'accent, éclairci s'il est trop sombre pour ce fond. */
+.login-screen a:focus-visible,
+.login-screen button:focus-visible,
+.login-screen input:focus-visible,
+.login-screen summary:focus-visible {
+  outline-color: var(--sidebar-badge-text);
+}
+
 /* ── Mouvement réduit — le reste des animations ───────────────────── */
 /* Les blocs `prefers-reduced-motion` plus haut ne couvraient que le bandeau
    de relève, la pulsation de flux, les cartes de la grille, la façade vidéo,
