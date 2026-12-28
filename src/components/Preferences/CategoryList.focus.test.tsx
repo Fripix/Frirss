@@ -76,6 +76,51 @@ describe('Préférences › Flux › Catégories — le focus après Renommer et
     expect(document.activeElement).toBe(renameBtn('Tech'));
   });
 
+  // Le texte abandonné revenait à la réouverture, prêt à être enregistré.
+  it.each([
+    ['Annuler', () => fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.cancel' }))],
+    ['Échap', () => fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })],
+  ])('%s, puis rouvrir : le champ repart du nom actuel', (_name, cancel) => {
+    render(<CategoryList />);
+    fireEvent.click(renameBtn('Tech'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Abandonné' } });
+    cancel();
+    fireEvent.click(renameBtn('Tech'));
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Tech');
+  });
+
+  it('deux Entrée rapides : une seule demande, un seul message', async () => {
+    let done: (ok: boolean) => void = () => {};
+    const renameCategory = vi.fn(() => new Promise<boolean>((r) => { done = r; }));
+    useFeedStore.setState({ renameCategory } as never);
+    render(<CategoryList />);
+    fireEvent.click(renameBtn('Tech'));
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'Tech EN' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await act(async () => { done(true); });
+    expect(renameCategory).toHaveBeenCalledTimes(1);
+    expect(useUiStore.getState().toasts.map((x) => x.message)).toEqual(['preferences.categories.renamed']);
+  });
+
+  // Seul Échap sortait de « Nouvelle catégorie » : au doigt, on y restait bloqué.
+  it.each([
+    ['Annuler', () => fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.cancel' }))],
+    ['Échap', () => fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })],
+  ])('Nouvelle catégorie → %s : rien ne bouge, le sélecteur du flux reprend le focus, le nom est oublié', (_name, cancel) => {
+    render(<CategoryList />);
+    expand('Tech');
+    fireEvent.change(moveSelect('Un'), { target: { value: '__new__' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Abandonnée' } });
+    cancel();
+    expect(useFeedStore.getState().moveFeedToCategory).not.toHaveBeenCalled();
+    expect((moveSelect('Un') as HTMLSelectElement).value).toBe('Tech');
+    expect(document.activeElement).toBe(moveSelect('Un'));
+    fireEvent.change(moveSelect('Un'), { target: { value: '__new__' } });
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('');
+  });
+
   it('un renommage refusé laisse le champ ouvert, et le focus y revient', async () => {
     useFeedStore.setState({ renameCategory: vi.fn(async () => { dropFocus(); return false; }) } as never);
     render(<CategoryList />);

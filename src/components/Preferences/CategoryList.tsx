@@ -79,6 +79,10 @@ export default function CategoryList() {
     );
   }
 
+  // « Nouvelle catégorie » abandonnée : le flux n'a pas bougé, son sélecteur
+  // revient à la place du champ.
+  const cancelMove = (feedId: string) => focusNext(['data-feed-move', feedId]);
+
   async function run(action: () => Promise<boolean>, okKey: string) {
     setBusy(true);
     const ok = await action();
@@ -149,6 +153,7 @@ export default function CategoryList() {
                 }
               }}
               onMove={(feedId, name) => moveFrom(group, feedId, name)}
+              onCancelMove={cancelMove}
             />
           ))}
 
@@ -166,6 +171,7 @@ export default function CategoryList() {
               confirming={false}
               onToggle={() => setExpanded((c) => (c === '__none__' ? null : '__none__'))}
               onMove={(feedId, name) => moveFrom(noneGroup, feedId, name)}
+              onCancelMove={cancelMove}
             />
           )}
         </div>
@@ -193,11 +199,12 @@ interface CategoryRowProps {
   onCancelDelete?: () => void;
   onDelete?: () => void;
   onMove: (feedId: string, categoryName: string) => void;
+  onCancelMove: (feedId: string) => void;
 }
 
 function CategoryRow({
   group, first, names, owners, busy, readOnly, expanded, renaming, confirming,
-  onToggle, onStartRename, onCancelRename, onRename, onAskDelete, onCancelDelete, onDelete, onMove,
+  onToggle, onStartRename, onCancelRename, onRename, onAskDelete, onCancelDelete, onDelete, onMove, onCancelMove,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(group.label);
@@ -237,7 +244,8 @@ function CategoryRow({
         {!readOnly && !renaming && (
           <>
             <button
-              onClick={onStartRename}
+              // Un nom abandonné la fois d'avant ne revient pas.
+              onClick={() => { setDraft(group.label); onStartRename?.(); }}
               data-cat-rename={group.id}
               disabled={busy}
               className="prefs-row-action prefs-tap-btn p-1 rounded opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
@@ -276,7 +284,7 @@ function CategoryRow({
             aria-invalid={!!issue || undefined}
             aria-describedby={refusalId}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && isValidCategoryName(draft) && !issue) onRename?.(draft);
+              if (e.key === 'Enter' && !busy && isValidCategoryName(draft) && !issue) onRename?.(draft);
               if (e.key === 'Escape') { e.stopPropagation(); onCancelRename?.(); }
             }}
             aria-label={t('preferences.categories.rename')}
@@ -327,6 +335,7 @@ function CategoryRow({
               owners={owners}
               busy={busy}
               onMove={onMove}
+              onCancelMove={onCancelMove}
             />
           ))}
         </div>
@@ -338,8 +347,11 @@ function CategoryRow({
 const NEW_CATEGORY = '__new__';
 
 function FeedRow({
-  feed, current, names, owners, busy, onMove,
-}: { feed: Subscription; current: string; names: string[]; owners: NameOwners; busy: boolean; onMove: (id: string, name: string) => void }) {
+  feed, current, names, owners, busy, onMove, onCancelMove,
+}: {
+  feed: Subscription; current: string; names: string[]; owners: NameOwners; busy: boolean;
+  onMove: (id: string, name: string) => void; onCancelMove: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
@@ -351,12 +363,15 @@ function FeedRow({
   const issue = found === 'category' ? null : found;
   const wanted = draft.trim().toLowerCase();
   const target = owners.categories.map(nameOf).find((n) => n.toLowerCase() === wanted) ?? draft.trim();
-  const canMove = isValidCategoryName(draft) && !issue;
+  const canMove = !busy && isValidCategoryName(draft) && !issue;
+  const cancel = () => { setCreating(false); onCancelMove(feed.id); };
 
   return (
     <div style={{ borderTop: '1px solid var(--panel-border)' }}>
-    <div className="prefs-tap-row flex items-center gap-2 px-3 py-1.5 pl-8">
-      <span className="flex-1 min-w-0 text-[13px] truncate" style={{ color: 'var(--list-title)' }}>
+    {/* Sur un écran étroit, les deux boutons de « Nouvelle catégorie » passent
+        sous le champ : à 320 px, ils ne tiennent pas à côté. */}
+    <div className={`prefs-tap-row flex items-center gap-2 px-3 py-1.5 pl-8 ${creating ? 'flex-wrap' : ''}`}>
+      <span className={`flex-1 text-[13px] truncate ${creating ? 'min-w-[72px]' : 'min-w-0'}`} style={{ color: 'var(--list-title)' }}>
         {feed.title}
       </span>
 
@@ -370,21 +385,30 @@ function FeedRow({
             aria-describedby={refusalId}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && canMove) { onMove(feed.id, target); setCreating(false); }
-              if (e.key === 'Escape') { e.stopPropagation(); setCreating(false); }
+              if (e.key === 'Escape') { e.stopPropagation(); cancel(); }
             }}
             placeholder={t('preferences.categories.newName')}
             aria-label={t('preferences.categories.newName')}
             className="w-40 px-2 py-1 text-[13px] rounded-md"
             style={{ border: '1px solid var(--panel-border)', color: 'var(--list-title)', background: 'var(--panel-header-bg)' }}
           />
-          <button
-            onClick={() => { if (canMove) { onMove(feed.id, target); setCreating(false); } }}
-            disabled={busy || !canMove}
-            className="prefs-tap-btn px-2 py-1 text-[13px] font-medium rounded-md disabled:opacity-40"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
-          >
-            {t('preferences.categories.move')}
-          </button>
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              onClick={() => { if (canMove) { onMove(feed.id, target); setCreating(false); } }}
+              disabled={!canMove}
+              className="prefs-tap-btn px-2 py-1 text-[13px] font-medium rounded-md disabled:opacity-40"
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+            >
+              {t('preferences.categories.move')}
+            </button>
+            <button
+              onClick={cancel}
+              className="prefs-tap-btn px-2 py-1 text-[13px] rounded-md"
+              style={{ color: 'var(--list-summary)' }}
+            >
+              {t('preferences.categories.cancel')}
+            </button>
+          </div>
         </>
       ) : (
         <select
@@ -392,7 +416,7 @@ function FeedRow({
           data-feed-move={feed.id}
           disabled={busy}
           onChange={(e) => {
-            if (e.target.value === NEW_CATEGORY) { setCreating(true); return; }
+            if (e.target.value === NEW_CATEGORY) { setDraft(''); setCreating(true); return; }
             if (e.target.value !== current) onMove(feed.id, e.target.value);
           }}
           aria-label={t('app.labelValue', { label: t('preferences.categories.moveTo'), value: feed.title })}

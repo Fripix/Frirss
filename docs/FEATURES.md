@@ -8734,6 +8734,12 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   catégorie », où ses flux sont passés ; refusée, la boîte le rend à
   « Supprimer ». Seulement si le focus est perdu (`src/lib/focusWhenLost.ts`).
   Test : `CategoryList.focus.test.tsx`.
+- **Abandonner une saisie** (1.12.1) : « Nouvelle catégorie » a un bouton
+  Annuler, comme Renommer (seul Échap en sortait, rien au doigt) ; le focus
+  revient au sélecteur du flux. Rouvrir l'un ou l'autre repart d'un champ
+  propre, sans le nom abandonné. Deux Entrée rapides n'envoient qu'une demande.
+  À 320 px, les deux boutons passent sous le champ : mesuré contre la feuille
+  construite, dans les dix langues, rien ne déborde.
 - **Supprimer une catégorie ne supprime aucun flux** : ils se retrouvent sans
   catégorie. La confirmation le dit **avant**, avec le nombre de flux
   concernés — c'est la question que pose toute suppression de catégorie, et y
