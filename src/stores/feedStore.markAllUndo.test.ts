@@ -161,6 +161,41 @@ describe('markAllAsRead — retour en arrière', () => {
     useAuthStore.setState({ activeServerId: '1' });
   });
 
+  // Un lot muet échoue au bout de 75 s : la reprise revoit elle aussi à qui
+  // elle parle, et le bandeau ne compte que ce qui a été rendu.
+  it.each([
+    ['serveur changé', { activeServerId: '2' }],
+    ['session fermée', { backendToken: '' }],
+  ])('la reprise d’un lot en échec ne part pas ailleurs (%s)', async (_name, left) => {
+    (getUnreadItemIds as ReturnType<typeof vi.fn>).mockResolvedValue({ ids: ids(150), complete: true });
+    useAuthStore.setState({ activeServerId: '1', backendToken: 't' });
+    await useFeedStore.getState().markAllAsRead();
+    const said = vi.spyOn(useUiStore.getState(), 'updateToast');
+    (markAsUnread as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(async () => { useAuthStore.setState(left); throw new Error('timeout'); });
+    await useUiStore.getState().toasts.at(-1)!.action!.run();
+    expect(markAsUnread).toHaveBeenCalledTimes(2);
+    expect(said).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ message: 'toast.undoPartial', tone: 'error', progress: undefined }));
+    expect(useFeedStore.getState().bulkWork).toBeNull();
+    said.mockRestore();
+    useAuthStore.setState({ activeServerId: '1', backendToken: 't' });
+  });
+
+  it('revenu sur le même serveur avant l’échec : la reprise part, tout est rendu', async () => {
+    (getUnreadItemIds as ReturnType<typeof vi.fn>).mockResolvedValue({ ids: ids(3), complete: true });
+    useAuthStore.setState({ activeServerId: '1', backendToken: 't' });
+    await useFeedStore.getState().markAllAsRead();
+    (markAsUnread as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      useAuthStore.setState({ activeServerId: '2' });
+      useAuthStore.setState({ activeServerId: '1' });
+      throw new Error('timeout');
+    });
+    await useUiStore.getState().toasts.at(-1)!.action!.run();
+    expect(markAsUnread).toHaveBeenCalledTimes(2);
+    expect(useUiStore.getState().toasts.at(-1)!.message).toBe('toast.undoDone');
+  });
+
   /**
    * Ce qui s'est passé sur l'instance de dev le 2026-09-30, relevé dans les
    * journaux du conteneur : un lot de 500 écritures a mis FreshRSS à genoux

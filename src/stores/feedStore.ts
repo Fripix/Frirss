@@ -5529,7 +5529,8 @@ async function restoreUnread(ids: readonly string[], toastId: number): Promise<v
         } catch {
           // Une seule reprise, comme les écritures d'article : un 504 vient
           // d'une base occupée, pas d'une demande invalide — elle passe souvent
-          // au second essai.
+          // au second essai. L'échec a pu prendre 75 s : le contexte est revu.
+          if (!memeContexte()) return 'stop' as const;
           try {
             await markAsUnread(lot);
           } catch {

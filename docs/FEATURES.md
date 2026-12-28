@@ -3910,7 +3910,9 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     au « Tout lu » suivant du même flux (confirmation désactivée entre-temps),
     et le retour en arrière rendait non lus des articles lus à la main depuis.
     La restauration revérifie serveur et session **avant chaque lot** : un
-    changement de serveur en route envoyait les lots suivants au nouveau. Mesuré sur l'instance de dev le 2026-09-28 :
+    changement de serveur en route envoyait les lots suivants au nouveau. Avant
+    la reprise d'un lot en échec aussi (1.12.1) : elle partait au nouveau
+    serveur, et le bandeau disait tout remis en non lus. Mesuré sur l'instance de dev le 2026-09-28 :
     **1 020 non lus = 2 requêtes, ~1 s chacune**.
   - **L'annulation s'affiche DANS SON BANDEAU** : le bandeau cliqué ne
     disparaît pas, il devient l'avancement — « Annulation… 300/1 200 » et une
