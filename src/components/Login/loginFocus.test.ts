@@ -24,6 +24,16 @@ describe('champ actif — un seul anneau dans toute l’application', () => {
     expect(sources.filter(({ text }) => /focus(-visible|-within)?:(ring|outline|shadow)/.test(text)).map(({ f }) => f)).toEqual([]);
   });
 
+  it('aucun `outline: none` en ligne : il l’emporterait sur l’anneau commun', () => {
+    expect(sources.filter(({ text }) => /outline(Style|Width)?: *(['"](none|0)|0\b)/.test(text)).map(({ f }) => f)).toEqual([]);
+  });
+
+  it('un conteneur qui reçoit le focus n’a jamais le cadre bleu du navigateur', () => {
+    // Sans spécificité : `.outline-none` l'écarte là où le conteneur n'a rien à montrer.
+    expect(css).toMatch(/:where\(\[tabindex='-1'\]:focus-visible\) \{\s*outline: 2px solid color-mix\(in srgb, var\(--accent\)/);
+    expect(sources.find(({ f }) => f.endsWith('ShortcutHelp.tsx'))?.text).toMatch(/className="shortcut-help outline-none"/);
+  });
+
   it('un cadre `ring-2` dit toujours sa couleur : sans elle, Tailwind le peint en bleu', () => {
     const bare = sources.filter(({ text }) => (text.match(/\bring-[1248]\b/g)?.length ?? 0) > (text.match(/--tw-ring-color|ring-\[var\(--accent\)\]/g)?.length ?? 0));
     expect(bare.map(({ f }) => f)).toEqual([]);

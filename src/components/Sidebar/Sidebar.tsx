@@ -1555,7 +1555,7 @@ export function SavedCategoryList({ prefix, adding = false, onAddingDone }: { pr
             aria-label={t('saved.newCategory')}
             placeholder={t('saved.newCategory')}
             className="w-full px-2 py-1 rounded text-[13px]"
-            style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--sidebar-text-active)', border: 'none', outline: 'none' }}
+            style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--sidebar-text-active)', border: 'none' }}
           />
         </form>
       )}

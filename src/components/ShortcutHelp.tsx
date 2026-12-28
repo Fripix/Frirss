@@ -86,7 +86,7 @@ export default function ShortcutHelp() {
         role="dialog"
         aria-modal="true"
         aria-label={t('preferences.shortcuts.helpTitle')}
-        className="shortcut-help"
+        className="shortcut-help outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shortcut-help__head">
