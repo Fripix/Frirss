@@ -8,6 +8,26 @@ import { findSettings, indexSettings, type Setting } from './settingsIndex';
 const NO_RESULTS: ReturnType<typeof findSettings> = [];
 
 /**
+ * Entrée ouvre un réglage et le focus passe sur sa commande : tenue enfoncée,
+ * la touche s'y répète et l'allumait et l'éteignait. Entrée et Espace répétées
+ * sont donc ignorées jusqu'à ce qu'on relâche, ou à la frappe suivante.
+ */
+function ignoreHeldKey() {
+  const onDown = (e: globalThis.KeyboardEvent) => {
+    if (!e.repeat) { stop(); return; }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const stop = () => {
+    window.removeEventListener('keydown', onDown, true);
+    window.removeEventListener('keyup', stop, true);
+  };
+  window.addEventListener('keydown', onDown, true);
+  window.addEventListener('keyup', stop, true);
+}
+
+/**
  * « Chercher un réglage », en haut de la navigation des Préférences. Même champ
  * que la recherche d'articles ; mêmes touches que la palette de commandes : le
  * focus reste dans le champ, ↑ ↓ choisissent, Entrée ouvre, Échap efface (une
@@ -63,7 +83,7 @@ export default function SettingsSearch({ query, onQuery, sections, onPick }: {
     if (!searching || e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown') setCursor(Math.min(active + 1, results.length - 1));
     else if (e.key === 'ArrowUp') setCursor(Math.max(active - 1, 0));
-    else if (e.key === 'Enter') { if (results[active]) onPick(results[active].setting); }
+    else if (e.key === 'Enter') { if (results[active] && !e.repeat) { ignoreHeldKey(); onPick(results[active].setting); } }
     else if (e.key === 'Escape') type('');
     else return;
     // Échap est traité : le panneau reste ouvert.

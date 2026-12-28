@@ -141,6 +141,30 @@ describe('Chercher un réglage', () => {
     expect(field().value).toBe('sombre');
   });
 
+  it('Entrée tenue enfoncée : elle ouvre le réglage, puis ne le change plus jusqu’à être relâchée', () => {
+    render(<Preferences />);
+    type('replier les autres');
+    press('Enter');
+    const knob = screen.getByRole('switch', { name: 'Replier les autres sections' });
+    expect(document.activeElement).toBe(knob);
+    const heard = vi.fn();
+    knob.addEventListener('keydown', heard);
+    // `false` : la touche est annulée, le navigateur n'en fait pas un clic.
+    for (const key of ['Enter', 'Enter', ' ']) expect(fireEvent.keyDown(knob, { key, repeat: true })).toBe(false);
+    expect(heard).not.toHaveBeenCalled();
+    fireEvent.keyUp(knob, { key: 'Enter' });
+    for (const [key, repeat] of [['Enter', false], ['Enter', true], [' ', false]] as const) expect(fireEvent.keyDown(knob, { key, repeat })).toBe(true);
+  });
+
+  it('un relâchement perdu (fenêtre quittée) ne bloque pas la frappe suivante', () => {
+    render(<Preferences />);
+    type('replier les autres');
+    press('Enter');
+    const knob = screen.getByRole('switch', { name: 'Replier les autres sections' });
+    expect(fireEvent.keyDown(knob, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(knob, { key: 'Enter', repeat: true })).toBe(true);
+  });
+
   it('« Effacer la recherche » rend le focus au champ', () => {
     render(<Preferences />);
     type('sombre');
@@ -188,6 +212,13 @@ describe('Chercher un réglage', () => {
 
     it('y mène une fois remplie', async () => {
       await open();
+      await answer();
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Inscriptions' }));
+    });
+
+    it('même si Entrée est restée enfoncée', async () => {
+      await open();
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true });
       await answer();
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Inscriptions' }));
     });

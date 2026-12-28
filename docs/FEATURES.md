@@ -11147,7 +11147,9 @@ libellé passe avant les mots courants, puis les aides ; un nom de section seul
 ne sort pas toute la section, mais précise (« lecture titre »).
 - **Touches** : celles de la palette ⌘K. ↑ ↓ choisissent, Entrée ouvre, Échap
   efface la recherche (une seconde fois, il ferme le panneau). Le focus reste
-  dans le champ (`role="combobox"`, `aria-activedescendant`), le nombre de
+  dans le champ (`role="combobox"`, `aria-activedescendant`). Entrée tenue
+  enfoncée ouvre le réglage sans le changer : ses répétitions sont ignorées
+  jusqu'au relâchement (`ignoreHeldKey`). Le nombre de
   résultats ou « Aucun réglage trouvé » est annoncé. 16 px et 44 px au doigt :
   iOS ne zoome pas.
 - **Choisir un résultat** ouvre la section, amène la ligne sous le bandeau de sa
