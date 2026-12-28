@@ -61,18 +61,24 @@ router.post('/users', async (req, res) => {
   res.status(201).json({ user });
 });
 
+// Les colonnes d'un compte, pour la liste comme pour la réponse d'une
+// modification, qui remplace la ligne à l'écran : sans `sso_linked`, « Local +
+// SSO » y devenait « Local », et « Délier » disparaissait.
+const USER_COLUMNS = `id, username, email, display_name, role, active, auth_provider, created_at,
+      oidc_sub IS NOT NULL AS sso_linked`;
+const publicUser = (u: { sso_linked: number }) => ({ ...u, sso_linked: !!u.sso_linked });
+
 // ── GET /api/admin/users ────────────────────────────────────────────
 router.get('/users', (req, res) => {
   const users = db.prepare(`
-    SELECT id, username, email, display_name, role, active, auth_provider, created_at,
-      oidc_sub IS NOT NULL AS sso_linked
+    SELECT ${USER_COLUMNS}
     FROM users ORDER BY created_at ASC
   `).all() as { sso_linked: number }[];
 
   // Rattachements SSO visibles : sans cela, une identité rattachée à un compte
   // (par l'ancien rattachement d'office, ou par une session volée) ne se
   // voyait nulle part.
-  res.json({ users: users.map((u) => ({ ...u, sso_linked: !!u.sso_linked })) });
+  res.json({ users: users.map(publicUser) });
 });
 
 // ── PUT /api/admin/users/:id ────────────────────────────────────────
@@ -123,16 +129,19 @@ router.put('/users/:id', (req, res) => {
     return res.status(400).json({ error: 'A valid email is required' });
   }
 
+  // Un champ vidé s'efface : l'adresse devient NULL, le nom affiché reprend
+  // l'identifiant, comme à la création. Absent ou nul, il ne change pas.
   db.prepare(`
     UPDATE users
     SET role = COALESCE(?, role),
         active = COALESCE(?, active),
-        display_name = COALESCE(?, display_name),
-        email = COALESCE(?, email)
+        display_name = COALESCE(NULLIF(?, ''), CASE WHEN ? = '' THEN username ELSE display_name END),
+        email = NULLIF(COALESCE(?, email), '')
     WHERE id = ?
   `).run(
     role ?? null,
     active !== undefined ? (active ? 1 : 0) : null,
+    displayName ?? null,
     displayName ?? null,
     email ?? null,
     id
@@ -144,11 +153,11 @@ router.put('/users/:id', (req, res) => {
   }
 
   const updated = db.prepare(`
-    SELECT id, username, email, display_name, role, active, auth_provider, created_at
+    SELECT ${USER_COLUMNS}
     FROM users WHERE id = ?
-  `).get(id);
+  `).get(id) as { sso_linked: number };
 
-  res.json({ user: updated });
+  res.json({ user: publicUser(updated) });
 });
 
 // ── PUT /api/admin/users/:id/password ───────────────────────────────
