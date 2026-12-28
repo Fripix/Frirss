@@ -439,7 +439,11 @@
       "savedThemes_one": "Tema guardado ({{count}})",
       "savedThemes_other": "Temas guardados ({{count}})",
       "deleteTitle": "Eliminar o tema «{{name}}»?",
-      "deleteMessage": "Desaparece dos temas guardados. Os temas incluídos no FriRSS não podem ser eliminados."
+      "deleteMessage": "Desaparece dos temas guardados. Os temas incluídos no FriRSS não podem ser eliminados.",
+      "savedAs": "Tema guardado com o nome «{{name}}»",
+      "replaceTitle": "Substituir o tema «{{name}}»?",
+      "replaceMessage": "Já existe um tema guardado com este nome. As suas cores e os seus tamanhos de letra serão substituídos pelos atuais.",
+      "replace": "Substituir"
     },
     "shortcuts": {
       "title": "Navegação por teclado",

@@ -439,7 +439,11 @@
       "savedThemes_one": "Thème enregistré ({{count}})",
       "savedThemes_other": "Thèmes enregistrés ({{count}})",
       "deleteTitle": "Supprimer le thème « {{name}} » ?",
-      "deleteMessage": "Il disparaît de la liste des thèmes enregistrés. Les thèmes livrés avec FriRSS ne se suppriment pas."
+      "deleteMessage": "Il disparaît de la liste des thèmes enregistrés. Les thèmes livrés avec FriRSS ne se suppriment pas.",
+      "savedAs": "Thème enregistré sous le nom « {{name}} »",
+      "replaceTitle": "Remplacer le thème « {{name}} » ?",
+      "replaceMessage": "Un thème enregistré porte déjà ce nom. Ses couleurs et ses tailles de police seront remplacées par celles affichées.",
+      "replace": "Remplacer"
     },
     "shortcuts": {
       "title": "Navigation clavier",

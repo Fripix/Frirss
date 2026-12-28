@@ -439,7 +439,11 @@
       "savedThemes_one": "Opgeslagen thema ({{count}})",
       "savedThemes_other": "Opgeslagen thema’s ({{count}})",
       "deleteTitle": "Thema ‘{{name}}’ verwijderen?",
-      "deleteMessage": "Het verdwijnt uit de opgeslagen thema’s. De thema’s die met FriRSS meekomen, kunnen niet worden verwijderd."
+      "deleteMessage": "Het verdwijnt uit de opgeslagen thema’s. De thema’s die met FriRSS meekomen, kunnen niet worden verwijderd.",
+      "savedAs": "Thema opgeslagen als ‘{{name}}’",
+      "replaceTitle": "Thema ‘{{name}}’ vervangen?",
+      "replaceMessage": "Er is al een opgeslagen thema met deze naam. De kleuren en lettergroottes ervan worden vervangen door de huidige.",
+      "replace": "Vervangen"
     },
     "shortcuts": {
       "title": "Toetsenbordnavigatie",

@@ -439,7 +439,11 @@
       "savedThemes_one": "Tema salvato ({{count}})",
       "savedThemes_other": "Temi salvati ({{count}})",
       "deleteTitle": "Eliminare il tema «{{name}}»?",
-      "deleteMessage": "Scompare dai temi salvati. I temi forniti con FriRSS non si possono eliminare."
+      "deleteMessage": "Scompare dai temi salvati. I temi forniti con FriRSS non si possono eliminare.",
+      "savedAs": "Tema salvato con il nome «{{name}}»",
+      "replaceTitle": "Sostituire il tema «{{name}}»?",
+      "replaceMessage": "Un tema salvato ha già questo nome. I suoi colori e le dimensioni dei caratteri saranno sostituiti da quelli attuali.",
+      "replace": "Sostituisci"
     },
     "shortcuts": {
       "title": "Navigazione da tastiera",

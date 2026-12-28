@@ -439,7 +439,11 @@
       "savedThemes_one": "已保存主题（{{count}}）",
       "savedThemes_other": "已保存主题（{{count}}）",
       "deleteTitle": "删除主题“{{name}}”？",
-      "deleteMessage": "它会从已保存的主题中消失。FriRSS 自带的主题无法删除。"
+      "deleteMessage": "它会从已保存的主题中消失。FriRSS 自带的主题无法删除。",
+      "savedAs": "主题已保存为“{{name}}”",
+      "replaceTitle": "替换主题“{{name}}”？",
+      "replaceMessage": "已有同名的已保存主题。它的颜色和字号将被当前的替换。",
+      "replace": "替换"
     },
     "shortcuts": {
       "title": "键盘导航",

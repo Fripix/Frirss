@@ -10747,7 +10747,7 @@ réglage clair/sombre du système.
   **thèmes enregistrés** : `ensureShippedThemes()` garantit leur présence en
   tête de la liste — comme le thème par défaut l'était déjà — et « Charger »
   les applique sans machinerie nouvelle. Un préréglage modifié par
-  l'utilisateur n'est jamais écrasé ; un préréglage supprimé revient au
+  l'utilisateur s'enregistre sous un autre nom (voir plus bas) ; un préréglage supprimé revient au
   chargement suivant, parce que « suivre le système » a besoin d'eux.
   *Avant : le moteur savait tout faire — 36 couleurs, export, import, partage —
   mais ne livrait qu'un thème. Atteindre un thème sombre demandait de régler 36
@@ -10765,9 +10765,28 @@ réglage clair/sombre du système.
     copie enregistrée l'emportait, sans aucun moyen de s'en sortir depuis
     l'interface. Un correctif de préréglage doit atteindre tout le monde.
     Sans risque pour les personnalisations : régler une couleur modifie le
-    thème **actif** (`frirss_theme`), pas l'entrée enregistrée — celle-ci ne
-    change que si on appuie sur « Enregistrer » sous ce nom. Une variante
-    personnelle se garde donc sous son propre nom.
+    thème **actif** (`frirss_theme`), pas l'entrée enregistrée.
+  - **Enregistrer sous le nom d'un thème livré** (1.12.1) : des réglages
+    rangés sous ce nom étaient perdus au chargement suivant. S'ils diffèrent du
+    thème livré, `saveCurrentTheme()` les garde sous le premier nom libre
+    (« FriRSS Night 2 »), un message dit lequel, et le thème actif prend ce
+    nom : le réenregistrer ne dit plus rien. « Suivre le système » allumé, le
+    choix clair ou sombre qui visait le thème livré passe à la variante, sinon
+    le retour au premier plan remettrait le thème livré. Un thème livré intact
+    s'enregistre sous son nom, sans effet.
+    - **Déjà enregistré ainsi par une version d'avant** : rien n'est repris au
+      démarrage, l'affichage garde ces couleurs comme avant, et les enregistrer
+      de nouveau crée la variante. Une reprise automatique a été essayée et
+      retirée : faite pendant la lecture des préférences, elle ne partait pas
+      au serveur, et le rechargement perdait les couleurs.
+    - **Supprimer une variante visée par « suivre le système »** ramène ce
+      choix au thème livré dont elle vient, aussitôt. Il restait sur un nom
+      absent, et la bascule jour/nuit ne faisait plus rien.
+    - **Remplacer un autre thème** demande confirmation (`replacesAnother`) :
+      le nom tapé, ou celui d'un import, est celui d'un thème enregistré qui
+      n'est pas celui en cours. Un nom vide ne s'enregistre pas (bouton grisé).
+    Tests : `themeStore.saveVariant.test.ts`, `AppearanceTab.saveTheme.test.tsx`,
+    `prefsSync.themeVariant.test.ts` (serveur et rechargements compris).
   - **Migrations** : `migrateColors` ne concerne plus que les thèmes
     **personnels**, les préréglages venant du code. Le premier terme de chaque
     entrée est une **liste** d'anciens défauts : une couleur peut en avoir eu
@@ -10783,7 +10802,9 @@ réglage clair/sombre du système.
     égale à celle de ce thème est laissée telle quelle : le violet « À lire
     plus tard » de Night (`#a78bfa`) est aussi un ancien défaut, et il
     s'assombrissait en `#8b5cf6` à chaque ouverture
-    (`themeStore.shippedReload.test.ts`, tous les thèmes livrés).
+    (`themeStore.shippedReload.test.ts`, tous les thèmes livrés). Même règle
+    pour ses variantes, reconnues à leur nom (« FriRSS Night 2 »,
+    `shippedOrigin`), à l'écran comme dans la liste (1.12.1).
   - **Règle de hiérarchie** : la barre latérale reste *plus sombre* que les
     panneaux. En thème sombre elle descend sous eux (`#151410` contre
     `#201f1b`) ; l'inverse la fait flotter.

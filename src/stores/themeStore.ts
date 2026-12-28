@@ -99,14 +99,19 @@ const COLOR_DEFAULT_MIGRATIONS: Record<string, [string[], string]> = {
   'ai-border': [['#bfe9d8'], '#a9e0cb'],
 };
 
+/** « FriRSS Night » pour lui-même et pour ses variantes (« FriRSS Night 2 », voir `freeVariantName`). */
+function shippedOrigin(name: string | undefined): Theme | undefined {
+  return SHIPPED_THEMES.find((t) => t.name === name || t.name === name?.replace(/ \d+$/, ''));
+}
+
 /**
- * `name` : la couleur actuelle du thème livré de ce nom n'est pas un ancien
+ * `name` : la couleur actuelle du thème livré de ce nom, ou dont ce thème est une variante, n'est pas un ancien
  * défaut, même si elle en a la valeur. Le violet « À lire plus tard » de
  * « Night » est l'ancien violet du thème par défaut : il s'assombrissait à
  * chaque ouverture.
  */
 function migrateColors(colors: Record<string, string>, name?: string): Record<string, string> {
-  const own = SHIPPED_THEMES.find((t) => t.name === name)?.colors;
+  const own = shippedOrigin(name)?.colors;
   const out = { ...colors };
   for (const key in COLOR_DEFAULT_MIGRATIONS) {
     const [oldValues, newVal] = COLOR_DEFAULT_MIGRATIONS[key];
@@ -469,10 +474,8 @@ const RETIRED_THEME_NAMES = [
  * monde.
  *
  * Sans risque pour les personnalisations : régler une couleur modifie le thème
- * **actif** (`frirss_theme`), pas l'entrée enregistrée — celle-ci ne change que
- * si on appuie explicitement sur « Enregistrer » sous ce nom. Une variante
- * personnelle se garde donc sous son propre nom, ce que l'interface propose
- * déjà.
+ * **actif** (`frirss_theme`), pas l'entrée enregistrée, et « Enregistrer » sous
+ * un nom livré garde les réglages sous un nom libre (`saveCurrentTheme`).
  *
  * Un préréglage supprimé revient au chargement suivant — c'était déjà le
  * comportement du thème par défaut, et une liste amputée casserait le choix
@@ -490,13 +493,54 @@ export function ensureShippedThemes(list: Theme[] | null | undefined): Theme[] {
         // que l'utilisateur a réellement choisie n'est jamais touchée — les
         // migrations ne remplacent qu'un ancien défaut exact.
         .filter((t) => !RETIRED_THEME_NAMES.includes(t.name))
-        .map((t) => ({ ...t, colors: migrateColors(withAiColors(t.colors, t.name)) }))
+        .map((t) => ({ ...t, colors: migrateColors(withAiColors(t.colors, t.name), t.name) }))
     : [];
   const shipped = SHIPPED_THEMES.map(
     (s) => ({ ...s, colors: { ...s.colors }, fontSizes: { ...s.fontSizes } })
   );
   const rest = existing.filter((t) => !SHIPPED_THEMES.some((s) => s.name === t.name));
   return [...shipped, ...rest];
+}
+
+const shippedTheme = (name: string | undefined): Theme | undefined => SHIPPED_THEMES.find((t) => t.name === name);
+
+/** Mêmes couleurs et mêmes tailles, quel que soit le nom. */
+function sameLook(a: Theme, b: Theme): boolean {
+  return Object.keys(defaultTheme.colors).every((k) => a.colors[k] === b.colors[k])
+    && Object.keys(defaultTheme.fontSizes).every((k) => String(a.fontSizes?.[k]) === String(b.fontSizes?.[k]));
+}
+
+/** « FriRSS Night » → « FriRSS Night 2 », ou le premier numéro libre. */
+function freeVariantName(name: string, list: Theme[]): string {
+  let n = 2;
+  while (list.some((t) => t.name === `${name} ${n}`)) n++;
+  return `${name} ${n}`;
+}
+
+/** Les thèmes d'un état : ce qui est affiché, la liste, et les deux choix du système. */
+type ThemeChoice = Pick<ThemeState, 'theme' | 'savedThemes' | 'followSystem' | 'lightThemeName' | 'darkThemeName'>;
+
+/**
+ * Le thème affiché prend le nom de sa variante. « Suivre le système » le suit
+ * s'il visait l'ancien nom : il remettrait sinon le thème livré à la première
+ * bascule, ou au simple retour au premier plan.
+ */
+function renameActive(s: ThemeChoice, to: string): Partial<ThemeChoice> {
+  const from = s.theme.name;
+  const target = (name: string) => (s.followSystem && name === from ? to : name);
+  return { theme: { ...s.theme, name: to }, lightThemeName: target(s.lightThemeName), darkThemeName: target(s.darkThemeName) };
+}
+
+/**
+ * Enregistrer remplacerait-il un AUTRE thème que celui qu'on a chargé ? Le nom
+ * d'un thème livré n'est jamais remplacé (`saveCurrentTheme`).
+ */
+export function replacesAnother({ theme, baseTheme, savedThemes }: Pick<ThemeState, 'theme' | 'baseTheme' | 'savedThemes'>): boolean {
+  const name = theme.name.trim();
+  const there = savedThemes.find((t) => t.name === name);
+  if (!there || shippedTheme(name) || sameLook(there, theme)) return false;
+  // Un import peut porter le nom d'un thème enregistré sans en venir.
+  return baseTheme.name !== name || !sameLook(baseTheme, there);
 }
 
 /**
@@ -555,6 +599,13 @@ function loadSavedThemes(): Theme[] {
   } catch {
     return ensureShippedThemes([]);
   }
+}
+
+function writeThemeChoice(s: Partial<ThemeChoice>): void {
+  if (s.theme) writeLocal('frirss_theme', JSON.stringify(s.theme));
+  if (s.savedThemes) writeLocal('frirss_savedThemes', JSON.stringify(s.savedThemes));
+  if (s.lightThemeName) writeLocal('frirss_lightThemeName', s.lightThemeName);
+  if (s.darkThemeName) writeLocal('frirss_darkThemeName', s.darkThemeName);
 }
 
 /**
@@ -873,7 +924,11 @@ export interface ThemeState {
   setColor: (key: string, value: string) => void;
   setFontSize: (key: string, value: string) => void;
   setThemeName: (name: string) => void;
-  saveCurrentTheme: () => void;
+  /**
+   * Rend le nom sous lequel le thème a été gardé — celui d'une variante quand le
+   * nom tapé est celui d'un thème livré —, ou `null` sans nom.
+   */
+  saveCurrentTheme: () => string | null;
   loadSavedTheme: (name: string) => void;
   deleteSavedTheme: (name: string) => void;
   exportTheme: () => void;
@@ -968,9 +1023,23 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     },
 
     saveCurrentTheme: () => {
-      const { theme, savedThemes } = get();
-      const snapshot: Theme = JSON.parse(JSON.stringify(theme));
-      const exists = savedThemes.findIndex((t) => t.name === theme.name);
+      const s = get();
+      const { baseTheme, savedThemes } = s;
+      const typed = s.theme.name.trim();
+      if (!typed) return null;
+      // Les thèmes livrés sont remis à neuf à chaque chargement : des réglages
+      // rangés sous leur nom seraient perdus. Ils prennent un nom libre.
+      const shipped = shippedTheme(typed);
+      const name = shipped && !sameLook(s.theme, shipped) ? freeVariantName(typed, savedThemes) : typed;
+      if (name !== typed && baseTheme.name === typed) {
+        const renamed = renameActive({ ...s, theme: { ...s.theme, name: typed } }, name);
+        writeThemeChoice(renamed);
+        set(renamed);
+      } else if (name !== s.theme.name) {
+        get().setThemeName(name);
+      }
+      const snapshot: Theme = JSON.parse(JSON.stringify(get().theme));
+      const exists = savedThemes.findIndex((t) => t.name === name);
       let next: Theme[];
       if (exists >= 0) {
         next = [...savedThemes];
@@ -981,6 +1050,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       writeLocal('frirss_savedThemes', JSON.stringify(next));
       // After saving, the base theme becomes the saved snapshot
       set({ savedThemes: next, baseTheme: JSON.parse(JSON.stringify(snapshot)) });
+      return name;
     },
 
     loadSavedTheme: (name) => {
@@ -997,11 +1067,19 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     deleteSavedTheme: (name) => {
       // Cannot delete the built-in default theme
       if (name === defaultTheme.name) return;
-      set((state) => {
-        const next = state.savedThemes.filter((t) => t.name !== name);
-        writeLocal('frirss_savedThemes', JSON.stringify(next));
-        return { savedThemes: next };
-      });
+      const s = get();
+      // Une variante que « suivre le système » visait : le choix revient au
+      // thème livré dont elle vient. Sur un nom absent, plus rien ne basculait.
+      const origin = shippedOrigin(name)?.name ?? name;
+      const target = (n: string) => (n === name ? origin : n);
+      const next = {
+        savedThemes: s.savedThemes.filter((t) => t.name !== name),
+        lightThemeName: target(s.lightThemeName),
+        darkThemeName: target(s.darkThemeName),
+      };
+      writeThemeChoice(next);
+      set(next);
+      if (next.lightThemeName !== s.lightThemeName || next.darkThemeName !== s.darkThemeName) get().syncSystemTheme();
     },
 
     exportTheme: () => {

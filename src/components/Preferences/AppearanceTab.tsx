@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useId, type ChangeEvent, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useThemeStore, SHIPPED_THEMES } from '../../stores/themeStore';
+import { useThemeStore, replacesAnother, SHIPPED_THEMES } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { TabResetButton } from './TabResetButton';
@@ -79,10 +79,19 @@ function ThemeSection() {
     exportTheme,
     importTheme,
   } = useThemeStore();
+  const pushToast = useUiStore((s) => s.pushToast);
   const [importError, setImportError] = useState('');
   // Le thème dont la suppression attend confirmation (elle se faisait d'un clic).
   const [deleting, setDeleting] = useState<string | null>(null);
+  // Enregistrer sous le nom d'un AUTRE thème le remplacerait : on demande.
+  const [replacing, setReplacing] = useState(false);
+  const typedName = theme.name.trim();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function save() {
+    const kept = saveCurrentTheme();
+    if (kept && kept !== typedName) pushToast(t('preferences.themes.savedAs', { name: kept }));
+  }
 
   function handleImport(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -124,13 +133,23 @@ function ThemeSection() {
             }}
           />
           <button
-            onClick={saveCurrentTheme}
-            className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 text-[13px] font-medium rounded-md"
+            onClick={() => (replacesAnother(useThemeStore.getState()) ? setReplacing(true) : save())}
+            disabled={!typedName}
+            className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 text-[13px] font-medium rounded-md disabled:opacity-50"
             style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
           >
             {t('preferences.themes.save')}
           </button>
         </div>
+        <ConfirmDialog
+          open={replacing}
+          title={t('preferences.themes.replaceTitle', { name: typedName })}
+          message={t('preferences.themes.replaceMessage')}
+          confirmLabel={t('preferences.themes.replace')}
+          danger
+          onConfirm={() => { setReplacing(false); save(); }}
+          onCancel={() => setReplacing(false)}
+        />
       </div>
 
       {/* Saved themes list */}
