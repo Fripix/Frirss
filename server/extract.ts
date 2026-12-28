@@ -2548,6 +2548,17 @@ const BOXES = 'details, nav';
 /** Le bloc qui porte le résultat de Readability (`div.page`), ou la racine. */
 const resultPage = (root: Element) => (root.children.length === 1 ? root.firstElementChild! : root);
 
+/**
+ * Readability n'a gardé que des cartes : toutes les phrases du résultat sont
+ * dans un lien (blog de Docker). Rien de ce résultat n'est l'article, même un
+ * extrait qui en reprend le début : le premier paragraphe de « My 2026 in
+ * Agents », lu dans la carte de l'article lui-même, manquait en tête (1.12.1).
+ */
+function onlyLinkedCards(root: Element, base: string): boolean {
+  const said = unitsOf(resultPage(root), base).filter((unit) => unit.tracked.length > 0);
+  return said.length > 0 && said.every((unit) => unit.el.closest('a[href]'));
+}
+
 /** Chaque bloc du résultat, dans son ordre, et sa place dans le conteneur. */
 function locate(root: Element, index: FrameIndex, base: string): Placed[] {
   const placed: Placed[] = [];
@@ -2795,6 +2806,10 @@ function placeInResult(root: Element, picked: Array<{ el: Element; place: number
       if (twin ? !twin.contains(source) : !source.closest(box.tagName.toLowerCase())) ref = box;
       twin = twin?.parentElement?.closest(BOXES) ?? null;
     }
+    // Un lien non plus : tout le corps d'un article de Docker tombait dans celui
+    // d'une carte « à lire aussi », dont l'extrait reprend l'article (1.12.1).
+    const link = ref.parentElement?.closest('a');
+    if (link && page.contains(link) && !units[place].el.closest('a')?.contains(source)) ref = link;
     return ref;
   };
   /** Le dernier bloc versé après un bloc du résultat (ou en tête) : le suivant va après lui. */
@@ -2947,6 +2962,7 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
   if (!frame) return pass.article;
   const { units } = frame;
   const root = parse(pass.article.content);
+  const onlyCards = onlyLinkedCards(root, base);
   const kept = keptOf(root, base);
   const title = ` ${normalized(decodedEntities(pass.article.title, parse))} `;
   const scan: Scan = { left: SCAN_FACTOR * (normalizedLength(pass.textContent) + frameLength(units)) + SCAN_FLOOR };
@@ -3160,7 +3176,10 @@ function withoutLoss(pass: Pass, parse: (html: string) => Element, base: string)
     // écarte (« rss » dans son id) et que la garde tenait pour lu (campagne
     // 1.12.0-r2). Avant le corps et après lui, la règle commune.
     if (first < i && i < last && lostHeading(i)) { wanted.push(i); whole.add(i); continue; }
-    if ((text(i) && imagesRead(kept, unit)) || retouched(i)) {
+    // Un paragraphe que seule une carte cite n'est pas lu : il revient entier.
+    const quoted = onlyCards && unit.tracked.length > 0 && !HEADING_TAG.test(unit.el.tagName) && !unit.el.closest('a') && (text(i) || retouched(i));
+    if (quoted) whole.add(i);
+    else if ((text(i) && imagesRead(kept, unit)) || retouched(i)) {
       // Un intertitre remis ne reste pas orphelin : le bloc qui le suit, que
       // le résultat lit ailleurs sans l'avoir à cette place (un encadré « Key
       // points » qui reprend une phrase du corps), revient avec lui, entier —

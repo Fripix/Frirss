@@ -1517,4 +1517,65 @@ export function defineRecoveredTextCases(api: FidelityApi): void {
       expect(textOf(extract(footer))).not.toContain('Ready to try it?');
     });
   });
+
+  // ── Le corps versé dans une carte en lien (blog de Docker) ───────────
+  // Readability n'y garde que les cartes « articles liés », dont l'extrait
+  // reprend l'article : le corps remis se plaçait DANS le lien de la carte.
+  describe(`${prefix}garde de non-perte — un bloc remis n’entre pas dans un lien où la page ne le met pas`, () => {
+    const linked = (html: string) => all(html, 'a').map((a) => norm(a.textContent)).join(' | ');
+
+    it('l’article remis avant une carte reste hors de son lien', () => {
+      const lede = sentence(1, 'Chapeau');
+      const card = `<div class="card"><a href="https://example.com/autre"><h3>Un autre article du blog</h3><p>${lede}</p></a></div>`;
+      const html = guard(`<p>${lede}</p>${paragraphs(2, 4)}${card}`, card);
+      expect(linked(html)).not.toContain(sentence(2, 'Paragraphe'));
+      for (let i = 2; i <= 5; i++) expect(occurrences(textOf(html), sentence(i, 'Paragraphe'))).toBe(1);
+      expect(all(html, 'a[href="https://example.com/autre"] h3')).toHaveLength(1);
+    });
+
+    it('le premier paragraphe, que la carte de l’article cite aussi, revient en tête avec son intertitre', () => {
+      const lede = sentence(1, 'Chapeau');
+      const card = `<div class="card"><a href="https://example.com/page"><h3>La carte de cet article même</h3><p>${lede} ${sentence(9, 'Suite')}</p></a></div>`;
+      const html = guard(`<p>${lede}</p><h2>La carte</h2>${paragraphs(2, 4)}${card}`, card);
+      const outside = bodyOf(html);
+      outside.querySelectorAll('a').forEach((a) => a.remove());
+      const text = norm(outside.textContent);
+      expect(text.indexOf(lede)).toBe(0);
+      expect(headings(outside.innerHTML)).toEqual(['La carte']);
+      expect(occurrences(textOf(html), lede)).toBe(2);
+    });
+
+    it('un résultat qui porte du texte hors d’une carte garde la règle commune : pas de doublon', () => {
+      const card = `<div class="card"><a href="https://example.com/autre"><h3>Un autre article du blog</h3><p>${sentence(2, 'Paragraphe')} ${sentence(102, 'Paragraphe')}</p></a></div>`;
+      const html = guard(`${paragraph(1)}${paragraph(2)}${paragraph(3)}${card}`, `${paragraph(1)}${paragraph(3)}${card}`);
+      expect(occurrences(textOf(html), sentence(2, 'Paragraphe'))).toBe(1);
+    });
+
+    it('la suite d’un intertitre tout en lien, la légende d’une photo en lien et le bloc d’avant vont à côté du lien', () => {
+      const title = '<a href="https://example.com/source"><h2>Un intertitre entier en lien, assez long pour compter</h2></a>';
+      const html = guard(`${paragraph(1)}${title}${paragraph(2)}${paragraph(3)}`, `${paragraph(1)}${title}${paragraph(3)}`);
+      expect(linked(html)).not.toContain(sentence(2, 'Paragraphe'));
+      expect(textOf(html).indexOf(sentence(2, 'Paragraphe'))).toBeGreaterThan(textOf(html).indexOf('Un intertitre entier'));
+      const photo = '<a href="https://example.com/grande.jpg"><img src="https://example.com/petite.jpg"></a>';
+      const both = guard(`${paragraph(1)}${paragraph(2)}<div>${photo}</div>${paragraph(3)}${paragraph(4)}`, `${paragraph(1)}<div>${photo}</div>${paragraph(4)}`);
+      expect(linked(both)).toBe('');
+      const text = textOf(both);
+      for (let i = 1; i < 4; i++) expect(text.indexOf(sentence(i, 'Paragraphe'))).toBeLessThan(text.indexOf(sentence(i + 1, 'Paragraphe')));
+    });
+
+    it('un bloc que la page met dans le lien y reste', () => {
+      const inner = (all_: boolean) => `<a href="https://example.com/dossier">${paragraph(2)}${all_ ? paragraph(3) : ''}${paragraph(4)}</a>`;
+      // Un bloc fait de liens ne revient que si la page le certifie.
+      const page = post(`${paragraph(1)}${inner(true)}${paragraph(5)}`).replace('</title>', `</title><meta name="description" content="${sentence(3, 'Paragraphe')}">`);
+      const html = guardForTests({ page, result: result(`${paragraph(1)}${inner(false)}${paragraph(5)}`), title: TITLE, base: URL_ }).content;
+      expect(linked(html)).toContain(sentence(3, 'Paragraphe'));
+    });
+
+    it('un bloc d’une réponse repliée reste dans sa réponse', () => {
+      const faq = (all_: boolean) => `<details><summary>Une question assez longue pour compter ici ?</summary><a href="https://example.com/r">${paragraph(2)}</a>${all_ ? paragraph(3) : ''}</details>`;
+      const html = guard(`${paragraph(1)}${faq(true)}${paragraph(5)}`, `${paragraph(1)}${faq(false)}${paragraph(5)}`);
+      expect(textOf(all(html, 'details').map((d) => d.innerHTML).join(''))).toContain(sentence(3, 'Paragraphe'));
+      expect(linked(html)).not.toContain(sentence(3, 'Paragraphe'));
+    });
+  });
 }

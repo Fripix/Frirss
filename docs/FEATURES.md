@@ -8107,7 +8107,12 @@ serveur de développement en 1.4.4.)*
   un sommaire (`<nav>`) où la page ne le met pas : le chapeau, la date et la
   photo de tech-wd tombaient dans son sommaire fermé, et la conclusion de
   Clubic dans la dernière réponse de sa FAQ ; la fin d'une réponse remise
-  reste dans sa réponse (1.12.0). Le résultat n'est **jamais remplacé**.
+  reste dans sa réponse (1.12.0). Il n'entre pas non plus dans un **lien** où la
+  page ne le met pas : sur le blog de Docker, tout le corps tombait dans le lien
+  d'une carte « à lire aussi ». Et quand le résultat n'est fait que de cartes en
+  lien (`onlyLinkedCards`), un paragraphe que seule une carte cite revient à sa
+  place : l'article y perdait son début (1.12.1). Le résultat n'est **jamais
+  remplacé**.
 - **Notes de bas de page** (`notesOf`, `withNotes`, 1.12.0) : un appel court
   (« 1 », « [12] », « * ») dont l'ancre porte un nom de note (`fn1`, `footnote-1`,
   `cite_note-3`), ou en exposant si l'ancre porte son numéro (`_ftn1`, Word)
