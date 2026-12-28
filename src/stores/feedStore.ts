@@ -877,6 +877,8 @@ function bumpCountsEpoch(): void { countsEpoch++; writeEpoch++; }
 let skipNextArrivals = false;
 /** La dernière lecture de `tag/list` a échoué : le prochain relevé la refait. */
 let labelsReadFailed = false;
+/** Les abonnements n'ont pas pu être lus et aucune copie n'est à l'écran : pareil. */
+let subsReadFailed = false;
 /** Numéro de la dernière lecture de `tag/list` partie (`loadLabels`). */
 let labelsReadSeq = 0;
 /** La portée dont le serveur a donné la liste des étiquettes, même vide. */
@@ -2298,6 +2300,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // before choosing the view (see `restoreSubscriptionsSnapshot`).
     void get().restoreSubscriptionsSnapshot();
     set({ syncing: true });
+    subsReadFailed = false;
     // Pris avant l'attente réseau, comme dans `syncCounts`.
     const reading = beginCountsReading();
     try {
@@ -2375,7 +2378,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         set({ subscriptions: persisted, categoryIds: catIds });
         get().loadLabels();
         await restoreKeptCounts(set);
-      }
+      } else if (String(useAuthStore.getState().activeServerId) === String(reading.serverId)) subsReadFailed = true;
       return readFailure(err);
     } finally {
       // L'indicateur appartient au chargement du serveur actif : celui d'un
@@ -4736,6 +4739,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // FreshRSS accepte de nouveau : mot de passe réparé dans un autre onglet,
       // sur un autre appareil ou chez FreshRSS. L'écran de refus restait.
       if (opts?.recover && get().serverRefused) void reloadRefusedView();
+      // Première ouverture ratée (réseau, 502, 429) : la barre latérale restait
+      // vide jusqu'au retour sur l'onglet.
+      else if (opts?.recover && subsReadFailed && !get().subscriptions.length) void get().loadSubscriptions();
     } catch { /* ignore */ }
   },
 

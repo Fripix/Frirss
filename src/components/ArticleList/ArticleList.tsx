@@ -2066,7 +2066,10 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
               // « Nouveau tirage » et « Réessayer » disparaissent sous le
               // squelette : le focus passe à la liste, comme au pied du tirage.
               listRef.current?.focus({ preventScroll: true });
-              void useFeedStore.getState().loadArticles();
+              const { loadArticles, loadSubscriptions, subscriptions } = useFeedStore.getState();
+              void loadArticles();
+              // Première ouverture ratée : la barre latérale est vide aussi.
+              if (bodyState === 'failed' && !subscriptions.length) void loadSubscriptions();
             }}
             awaitingPage={bodyState === 'empty-more'}
             loadMoreBusy={loadMoreBusy}

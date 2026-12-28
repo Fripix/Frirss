@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -61,5 +61,15 @@ describe('liste en échec — FreshRSS refuse le mot de passe d’API', () => {
   it('« Réessayer » reste proposé', () => {
     const c = show({ serverRefused: true });
     expect(c.queryByText('emptyState.loadFailedAction')).not.toBeNull();
+  });
+
+  // Première ouverture ratée : la barre latérale est vide elle aussi.
+  it.each([[[], 1], [[{ id: 'feed/1', title: 'Un' }], 0]])('« Réessayer » relit aussi les flux quand il n’y en a aucun (%j)', (subscriptions, times) => {
+    const loadArticles = vi.fn(async () => {});
+    const loadSubscriptions = vi.fn(async () => {});
+    const c = show({ subscriptions, loadArticles, loadSubscriptions });
+    fireEvent.click(c.getByText('emptyState.loadFailedAction'));
+    expect(loadArticles).toHaveBeenCalledTimes(1);
+    expect(loadSubscriptions).toHaveBeenCalledTimes(times);
   });
 });

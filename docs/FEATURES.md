@@ -2660,7 +2660,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     onglet, autre appareil, FreshRSS lui-même) : le relevé des compteurs de
     chaque minute, dès qu'il aboutit, recharge la vue (`reloadRefusedView`,
     1.12.0) ; avant, l'écran de refus restait jusqu'à « Réessayer ». Des lignes
-    gardées à l'écran sont complétées comme au retour sur l'onglet. Le 401 d'un portail d'accès
+    gardées à l'écran sont complétées comme au retour sur l'onglet. **Une
+    première ouverture ratée** (réseau, 502, 429) laissait aussi la barre
+    latérale vide, sans copie à montrer : le même relevé relit les abonnements
+    (`subsReadFailed`, 1.12.1), une fois, et « Réessayer » aussi. La liste, elle,
+    attend toujours « Réessayer ». Le 401 d'un portail d'accès
     placé devant FriRSS n'en est pas un (1.12.0, voir « De qui vient un
     refus ») : c'est un échec ordinaire.
     Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`,
