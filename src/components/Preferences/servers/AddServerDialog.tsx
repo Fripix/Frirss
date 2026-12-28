@@ -12,12 +12,14 @@ import type { ServerConnection } from '../../../types';
 interface AddServerDialogProps {
   onClose: () => void;
   onAdded: (server: ServerConnection) => void;
+  /** Le serveur a été créé alors que la fenêtre était déjà fermée : la liste est à relire. */
+  onAddedAfterClose?: () => void;
 }
 
 // ═════════════════════════════════════════════════════════════════════
 // Modal to connect a new FreshRSS server (reuses the login ServerStep logic)
 // ═════════════════════════════════════════════════════════════════════
-export default function AddServerDialog({ onClose, onAdded }: AddServerDialogProps) {
+export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }: AddServerDialogProps) {
   const { t } = useTranslation();
   const [serverUrl, setServerUrl] = useState('');
   const [freshrssUser, setFreshrssUser] = useState('');
@@ -46,6 +48,15 @@ export default function AddServerDialog({ onClose, onAdded }: AddServerDialogPro
     return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
+  // Annuler, Échap ou les Préférences fermées démontent la fenêtre, sans arrêter
+  // la connexion en cours : la suite relit ce drapeau avant de créer le
+  // serveur, puis avant d'y basculer.
+  const closedRef = useRef(false);
+  useEffect(() => {
+    closedRef.current = false;
+    return () => { closedRef.current = true; };
+  }, []);
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
@@ -53,12 +64,14 @@ export default function AddServerDialog({ onClose, onAdded }: AddServerDialogPro
     try {
       const normalizedUrl = serverUrl.replace(/\/+$/, '');
       const freshrssToken = await freshrssLogin(normalizedUrl, freshrssUser, freshrssPassword);
+      if (closedRef.current) return;
       const server = await apiAddServer({
         name: serverName || normalizedUrl,
         url: normalizedUrl,
         freshrssUser,
         freshrssToken,
       });
+      if (closedRef.current) return onAddedAfterClose?.();
       // Master token is optional and saved separately: POST /api/servers
       // deliberately doesn't accept it (see updateServer call below). The
       // server itself is already created and usable at this point, so a
@@ -69,13 +82,14 @@ export default function AddServerDialog({ onClose, onAdded }: AddServerDialogPro
       if (refreshToken) {
         try {
           await updateServer(server.id, { refreshToken });
-          useFeedStore.getState().setHasRefreshToken(true);
+          if (!closedRef.current) useFeedStore.getState().setHasRefreshToken(true);
         } catch {
           // Not fatal: the server connection itself succeeded. Swallow so
           // the user isn't stuck re-submitting a server that already
           // exists (a retry here would 409).
         }
       }
+      if (closedRef.current) return onAddedAfterClose?.();
       // Hand back the created server. The token stays in the backend; the
       // server is now usable (has_token) and switchable by id.
       onAdded({ ...server, has_token: true });

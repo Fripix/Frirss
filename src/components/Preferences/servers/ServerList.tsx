@@ -212,7 +212,7 @@ export default function ServerList() {
         {t('servers.addTitle')}
       </button>
 
-      {addOpen && <AddServerDialog onClose={() => setAddOpen(false)} onAdded={handleAdded} />}
+      {addOpen && <AddServerDialog onClose={() => setAddOpen(false)} onAdded={handleAdded} onAddedAfterClose={() => { void reload(); }} />}
     </div>
   );
 }

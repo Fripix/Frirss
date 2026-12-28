@@ -8805,6 +8805,11 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   pour « Ajouter un serveur » (`AddServerDialog`, qui la permettait jusqu'en
   1.8.0 et perdait l'adresse, l'identifiant et le mot de passe saisis) :
   Annuler ou Échap ferment. Test : `AddServerDialog.test.tsx`.
+- **Annuler « Ajouter un serveur » pendant la connexion** (1.12.1), par
+  Annuler, Échap ou en fermant les Préférences : aucun serveur n'est créé.
+  Si sa création était déjà partie, il apparaît dans la liste, sans que FriRSS
+  bascule dessus. Avant, il était créé et ouvert malgré l'annulation. Test :
+  `ServerList.cancelAdd.test.tsx`.
 - **« Ajouter un serveur » s'affiche sous `<body>`** (portail), comme les autres
   boîtes. Rendue dans le corps des Préférences (`isolate`), elle passait sous le
   menu des sections, sur ordinateur et tablette couchée : un clic dans la moitié
