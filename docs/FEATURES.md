@@ -5839,6 +5839,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     Un nom déjà pris est dit en clair, un nom à caractère invisible ou de
     contrôle aussi ; la saisie reste. Un second clic sur
     « Enregistrer » ne crée pas une seconde consigne.
+    Une réponse lente ne ferme que l'éditeur qui l'a demandée : une autre
+    consigne ouverte entre-temps garde sa saisie, et un échec s'affiche alors
+    en tête du bloc (1.12.1).
   - **« Qui utilise quelle consigne »** : une ligne par compte (tous, dans
     l'ordre de l'onglet Administration ; un compte désactivé est marqué), avec
     une liste déroulante « Consigne de FriRSS » + les consignes. Le choix

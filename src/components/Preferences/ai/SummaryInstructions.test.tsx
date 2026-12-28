@@ -120,6 +120,35 @@ describe('SummaryInstructions — bloc admin des consignes de résumé', () => {
     await waitFor(() => expect(getAiConfig).toHaveBeenCalled());
   });
 
+  // Annuler puis ouvrir une autre consigne pendant l'enregistrement : la réponse
+  // fermait la seconde et perdait ce qui venait d'y être tapé.
+  it.each([
+    ['réussie', true],
+    ['refusée', false],
+  ])('une réponse lente (%s) ne touche pas l’éditeur ouvert depuis', async (_name, ok) => {
+    vi.mocked(getAiSummaryProfiles).mockResolvedValue(state({ profiles: [P('a', 'Un'), P('b', 'Deux')] }));
+    let done: (p: { id: string; name: string; text: string }) => void = () => {};
+    let fail: (e: unknown) => void = () => {};
+    vi.mocked(updateAiSummaryProfile).mockReturnValueOnce(new Promise((res, rej) => { done = res; fail = rej; }));
+    const { findByRole, getByLabelText, getByRole, queryByRole } = render(<SummaryInstructions active />);
+    fireEvent.click(await findByRole('button', { name: 'ai.admin.edit — Un' }));
+    fireEvent.click(getByRole('button', { name: 'ai.admin.save' }));
+    fireEvent.click(getByRole('button', { name: 'ai.instructions.cancel' }));
+    fireEvent.click(getByRole('button', { name: 'ai.admin.edit — Deux' }));
+    fireEvent.change(getByLabelText('ai.instructions.text'), { target: { value: 'Un long texte.' } });
+    await act(async () => { if (ok) done(P('a', 'Un bis')); else fail(httpError('duplicate_name')); });
+    expect((getByLabelText('ai.instructions.text') as HTMLTextAreaElement).value).toBe('Un long texte.');
+    const group = getByRole('group');
+    if (ok) {
+      expect(getByRole('button', { name: 'ai.admin.edit — Un bis' })).toBeTruthy();
+      expect(queryByRole('alert')).toBeNull();
+    } else {
+      // L'échec se dit, mais hors de l'éditeur, qui n'y est pour rien.
+      expect(group.contains(getByRole('alert'))).toBe(false);
+    }
+    expect((getByRole('button', { name: 'ai.admin.save' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('le compteur suit la saisie, et un texte trop long ou vide ne s’enregistre pas', async () => {
     const { findByRole, getByLabelText, getByRole, getByText } = render(<SummaryInstructions active />);
     fireEvent.click(await findByRole('button', { name: 'ai.instructions.add' }));

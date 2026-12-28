@@ -48,6 +48,8 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   // Un enregistrement en cours : un second clic créait une seconde consigne.
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  // L'éditeur ouvert au départ d'un enregistrement : la réponse ne ferme que lui.
+  const editSeq = useRef(0);
   const [saved, setSaved] = useState(false);
   const [toDelete, setToDelete] = useState<AiSummaryProfile | null>(null);
   // Les comptes dont l'attribution est en route : leur liste attend la réponse.
@@ -118,14 +120,17 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   const atLimit = profiles.length >= limits.maxProfiles;
 
   function open(profile: AiSummaryProfile | null, opener: HTMLElement) {
+    editSeq.current++;
     openerRef.current = opener;
     setEditorError('');
+    setBlockError('');
     setSaved(false);
     setDraft(profile ? { id: profile.id, name: profile.name, text: profile.text } : { id: null, name: '', text: data?.defaultText ?? '' });
   }
   function close() {
     // Le focus revient d'où l'éditeur a été ouvert ; pour une nouvelle
     // consigne, au bouton d'ajout, qui se remonte à la fermeture.
+    editSeq.current++;
     focusAfter.current = openerRef.current ?? 'add';
     setDraft(null);
     setEditorError('');
@@ -138,6 +143,7 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
 
   async function save() {
     if (!draft || !canSave || savingRef.current) return;
+    const seq = editSeq.current;
     savingRef.current = true;
     setSaving(true);
     setEditorError('');
@@ -149,15 +155,18 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
         ...d,
         profiles: draft.id === null ? [...d.profiles, profile] : d.profiles.map((p) => (p.id === profile.id ? profile : p)),
       });
-      setSaved(true);
-      close();
+      if (editSeq.current === seq) {
+        setSaved(true);
+        close();
+      }
       // Le texte de sa propre consigne a pu changer : rien à recharger côté
       // curseur, mais la configuration reste la source de « longueur fixée ».
       reloadConfig();
     } catch (err) {
       // Clés écrites en toutes lettres : la couverture des traductions les lit dans le source.
       const code = errorCode(err);
-      setEditorError(code === 'too_many_profiles' ? t('ai.instructions.limit', { max: limits.maxProfiles })
+      const say = editSeq.current === seq ? setEditorError : setBlockError;
+      say(code === 'too_many_profiles' ? t('ai.instructions.limit', { max: limits.maxProfiles })
         : code === 'invalid_name' ? t('ai.instructions.errors.invalid_name', { max: limits.maxNameChars })
         : code === 'invalid_name_chars' ? t('ai.instructions.errors.invalid_name_chars')
           : code === 'invalid_text' ? t('ai.instructions.errors.invalid_text', { max: limits.maxTextChars })
