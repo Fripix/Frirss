@@ -159,6 +159,6 @@
  *     l'extrait gardé par le navigateur, qui les effaçait : les extraits v28
  *     ont des trous dans leurs phrases, ils sont refaits. Avec elles, la
  *     dernière phrase des articles du blog de GitHub, et le corps de ceux de
- *     Docker hors du lien d'une carte.
+ *     Docker hors du lien d'une carte ; une vidéo donnée dans un `<noscript>`.
  */
 export const EXTRACT_VERSION = 29;

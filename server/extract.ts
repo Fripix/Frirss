@@ -4025,6 +4025,43 @@ export function resolveLazyMedia(root: Element): void {
       el.appendChild(block);
     }
   }
+  // Une vidéo d'article que la page ne donne que dans un `<noscript>`, son
+  // lecteur venant d'un script (OpenAI, 1.12.1) : avec des commandes et sans
+  // lecture automatique (une vidéo de fond n'en a pas), seule dans son
+  // `<noscript>`, ni à côté d'une autre vidéo, ni déjà dans la page — après les
+  // éléments personnalisés, dont nous venons de montrer la vidéo. Sans
+  // `crossorigin` : l'hôte peut n'autoriser que son propre site.
+  const filesOf = (video: Element) => [video, ...Array.from(video.querySelectorAll('source')) as Element[]]
+    .flatMap((el) => [webAddress(el.getAttribute('src')), webAddress(el.getAttribute('data-src'))])
+    // Le même fichier, quel que soit son paramètre (`film.mp4?v=1`).
+    .flatMap((src) => (src ? [VIDEO_FILE.test(src) ? src.replace(/[?#].*$/, '') : src] : []));
+  const films = (Array.from(root.querySelectorAll('noscript')) as Element[]).filter((noscript) => {
+    const video = noscript.firstElementChild;
+    return !!video && noscript.children.length === 1 && video.tagName.toLowerCase() === 'video'
+      && video.hasAttribute('controls') && !video.hasAttribute('autoplay')
+      && !(noscript.textContent || '').trim()
+      && [video, ...Array.from(video.querySelectorAll('source')) as Element[]].some((el) => !!webAddress(el.getAttribute('src')));
+  });
+  if (films.length) {
+    const shownFiles = new Set<string>();
+    /** Le parent d'une vidéo, et sa boîte : le `<noscript>` peut suivre l'un ou l'autre. */
+    const besideMedia = new Set<Element>();
+    for (const media of Array.from(root.querySelectorAll('video, iframe')) as Element[]) {
+      if (media.closest('noscript')) continue;
+      const box = media.parentElement;
+      if (box) besideMedia.add(box);
+      if (box?.parentElement && box.children.length === 1) besideMedia.add(box.parentElement);
+      for (const file of filesOf(media)) shownFiles.add(file);
+    }
+    for (const noscript of films) {
+      const video = noscript.firstElementChild!;
+      const files = filesOf(video);
+      if ((noscript.parentElement && besideMedia.has(noscript.parentElement)) || files.some((file) => shownFiles.has(file))) continue;
+      for (const file of files) shownFiles.add(file);
+      video.removeAttribute('crossorigin');
+      noscript.replaceWith(video);
+    }
+  }
 }
 
 /**

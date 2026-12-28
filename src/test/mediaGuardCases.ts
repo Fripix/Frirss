@@ -91,6 +91,47 @@ export function defineMediaCases(api: MediaApi): void {
       expect(ad.querySelector('iframe:not(noscript iframe)')).toBeNull();
     });
 
+    it('une vidéo que la page ne donne que dans un `<noscript>` est montrée, à sa place et une fois (OpenAI)', () => {
+      const film = (n: number) => `<div><figure aria-label="Étude ${n}"><div class="monitor"><noscript><video controls="" muted="" playsinline="" preload="none" crossorigin="anonymous" poster="https://cdn.example.com/${n}.webp"><source media="(max-width: 760px)" src="https://cdn.example.com/petit-${n}.mp4"/><source src="https://cdn.example.com/film-${n}.mp4"/></video></noscript><div class="screen"></div></div></figure></div>`;
+      const html = doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}${film(1)}${paragraphs(4, 3)}${film(2)}${paragraphs(7, 3)}</article>`);
+      const out = extractArticle(URL_, html)!.content;
+      const videos = all(out, 'video');
+      expect(videos.map((v) => v.getAttribute('poster'))).toEqual(['https://cdn.example.com/1.webp', 'https://cdn.example.com/2.webp']);
+      expect(videos[0].hasAttribute('controls')).toBe(true);
+      // Demandée en CORS, elle échoue chez un hôte qui n'autorise que son site.
+      expect(videos[0].hasAttribute('crossorigin')).toBe(false);
+      expect(Array.from(videos[0].querySelectorAll('source')).map((s) => s.getAttribute('src'))).toEqual(['https://cdn.example.com/petit-1.mp4', 'https://cdn.example.com/film-1.mp4']);
+      for (let n = 1; n <= 9; n += 1) expect(occurrences(textOf(out), sentence(n, 'Paragraphe')), `paragraphe ${n}`).toBe(1);
+    });
+
+    it('la vidéo d’un `<noscript>` reste cachée si la page la montre déjà, ou si elle n’est pas une vidéo d’article', () => {
+      const file = 'https://cdn.example.com/film.mp4';
+      const hidden = (video: string, around = '') => resolved(`<div>${around}<noscript>${video}</noscript></div>`).querySelector('noscript video');
+      const player = `<video controls src="${file}"></video>`;
+      expect(hidden(player)).toBeNull();
+      // Déjà là : à côté, ou ailleurs dans la page.
+      expect(hidden(player, '<video data-src="x"></video>')).not.toBeNull();
+      expect(hidden(player, '<iframe src="https://www.youtube.com/embed/0CqlEgWYWUY"></iframe>')).not.toBeNull();
+      expect(resolved(`<section><p><video controls><source src="${file}"></video></p></section><div><noscript>${player}</noscript></div>`).querySelector('noscript video')).not.toBeNull();
+      // Un lecteur personnalisé que nous montrons déjà, un autre paramètre, un fichier différé, une boîte voisine.
+      expect(resolved(`<figure><my-player video-url="${file}"></my-player><noscript>${player}</noscript></figure>`).querySelectorAll('video:not(noscript video)')).toHaveLength(1);
+      for (const shown of [`<video controls src="${file}?v=1"></video>`, `<video controls data-src="${file}"></video>`]) {
+        expect(resolved(`<div>${shown}</div><section><div><noscript>${player}</noscript></div></section>`).querySelector('noscript video'), shown).not.toBeNull();
+      }
+      expect(hidden(player, '<div><iframe src="https://www.youtube.com/embed/0CqlEgWYWUY"></iframe></div>')).not.toBeNull();
+      // Une adresse qui ne diffère que par son paramètre, sans nom de fichier : une autre vidéo.
+      expect(resolved('<div><video controls src="https://e.com/play?id=1"></video></div><div><noscript><video controls src="https://e.com/play?id=2"></video></noscript></div>').querySelector('noscript video')).toBeNull();
+      // Deux fois le même fichier : une seule vidéo.
+      expect(resolved(`<div><noscript>${player}</noscript></div><div><noscript>${player}</noscript></div>`).querySelectorAll('noscript video')).toHaveLength(1);
+      // Une vidéo de fond (Google DeepMind), sans commandes, sans adresse, ou un repli plus long.
+      expect(hidden(`<video autoplay loop muted src="${file}"></video>`)).not.toBeNull();
+      expect(hidden(`<video autoplay controls loop muted src="${file}"></video>`)).not.toBeNull();
+      expect(hidden(`<video src="${file}"></video>`)).not.toBeNull();
+      expect(hidden('<video controls></video>')).not.toBeNull();
+      expect(hidden('<video controls src="javascript:alert(1)"></video>')).not.toBeNull();
+      expect(hidden(`<p>Activez JavaScript.</p>${player}`)).not.toBeNull();
+    });
+
     it('les vidéos et les citations que des éléments personnalisés portent dans leurs attributs sont montrées (blog de Google, REG-242)', () => {
       const video = (n: number) => `<section class="uni-inline-image-section"><uni-inline-image alt-text="Démonstration ${n}" or-mp4-video-url="https://storage.example.com/videos/Demo_${n}.mp4" poster-image-url="https://storage.example.com/images/poster_${n}.width-1200.format-webp.webp"><div slot="caption-slot"><div class="rich-text"><p>${sentence(n, 'Légende de la démonstration')}</p></div></div></uni-inline-image></section>`;
       const quote = (n: number) => `<uni-media-carousel-slide data-index="${n}"><div slot="content"><script type="application/json">{"by":"By"}</script><uni-quote-media-carousel quote="Citation de client numéro ${n} : nous avons réalisé en un jour ce qui prenait une semaine." author-name="Personne ${n}" author-title="Directrice, Société ${n}"></uni-quote-media-carousel></div></uni-media-carousel-slide>`;

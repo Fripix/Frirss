@@ -8290,6 +8290,10 @@ serveur de développement en 1.4.4.)*
     parent (relecture : 15 000 `<noscript>` dépassaient le délai du
     worker) — seulement une vidéo (`VIDEO_FRAME`) ; une publicité reste sans
     adresse (REG-241) ;
+  - une **`<video>` donnée seulement dans un `<noscript>`** (blog d'OpenAI) est
+    montrée à sa place (1.12.1) : seule dans le `<noscript>`, avec `controls`,
+    sans `autoplay`, sans autre vidéo à côté, et si la page ne montre pas déjà
+    le même fichier (au paramètre près, élément personnalisé compris). Une vidéo de fond (Google DeepMind) reste cachée ;
   - un **élément personnalisé** (balise à tiret) qui porte un fichier vidéo
     dans un attribut (`or-mp4-video-url` du blog de Google) reçoit une
     `<video controls>` avec l'affiche qu'il porte (`poster-image-url`), sauf
