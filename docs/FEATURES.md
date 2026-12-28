@@ -10963,9 +10963,10 @@ réglage clair/sombre du système.
   premier plan (`visibilitychange`) — le système bascule souvent pendant que
   l'onglet est masqué, ce qui est le cas courant d'une PWA laissée ouverte.
   Un thème visé qui n'existe plus laisse la place au thème livré dont il vient,
-  sinon à celui du mode (1.12.1). Préférences ouvertes, le thème visé retouché
-  sous un nom pas encore enregistré reste à l'écran ; une vraie bascule
-  jour/nuit passe quand même.
+  sinon à celui du mode (1.12.1). **Limite** : un thème retouché puis renommé,
+  pas encore enregistré, est remplacé si l'on change d'application. Une garde a
+  été essayée et retirée : elle laissait un thème sombre à l'écran en plein jour
+  quand le thème affiché n'était pas dans la liste.
 - **Les surfaces de lecture sont NEUTRES.** Décision prise à l'essai, après
   deux tentatives de teinte : `panel-bg` `#ffffff`, `panel-header-bg`
   `#fafafa`, `panel-border` `#e8e8ec`, `list-active` `#f0f0f0`. La revue

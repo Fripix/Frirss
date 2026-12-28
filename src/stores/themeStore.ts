@@ -1280,14 +1280,9 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     },
 
     syncSystemTheme: () => {
-      const { followSystem, lightThemeName, darkThemeName, savedThemes, theme, baseTheme, preferencesOpen } = get();
+      const { followSystem, lightThemeName, darkThemeName, savedThemes, theme } = get();
       const target = pickAutoTheme(followSystem, systemPrefersDark(), lightThemeName, darkThemeName, savedThemes);
       if (!target || target.name === theme.name) return;
-      // Le thème visé est à l'écran, en cours de retouche sous un nouveau nom
-      // pas encore enregistré : changer d'application et revenir le remettait
-      // à neuf, couleurs perdues sans un mot. Une vraie bascule vise un autre
-      // thème, et passe.
-      if (preferencesOpen && target.name === baseTheme.name) return;
       // Les tailles de police courantes sont conservées : une bascule
       // automatique au coucher du soleil qui remettrait aussi la taille du
       // corps de texte à sa valeur d'usine serait une mauvaise surprise.

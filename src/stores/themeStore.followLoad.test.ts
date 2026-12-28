@@ -52,21 +52,6 @@ describe('charger un thème à la main avec « suivre le système »', () => {
     expect(app.back(false)).toBe(PAPER);
   });
 
-  it('retouché sous un nouveau nom, Préférences ouvertes : changer d’application ne perd pas les couleurs', async () => {
-    const app = await start();
-    app.s().loadSavedTheme(PAPER);
-    app.s().openPreferences('appearance');
-    app.s().setColor('accent', '#123456');
-    app.s().setThemeName('Mon thème');
-    expect(app.back()).toBe('Mon thème');
-    expect(app.s().theme.colors.accent).toBe('#123456');
-    expect(app.s().saveCurrentTheme()).toBe('Mon thème');
-    expect(app.choices()).toEqual(['Mon thème', NIGHT]);
-    // Une vraie bascule jour/nuit passe toujours.
-    app.s().setThemeName('Autre nom');
-    expect(app.back(true)).toBe(NIGHT);
-  });
-
   it('un thème clair chargé la nuit devient le thème sombre, le choix clair ne bouge pas', async () => {
     dark = true;
     const app = await start();

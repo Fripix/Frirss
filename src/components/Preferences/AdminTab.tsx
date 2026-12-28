@@ -398,7 +398,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
               <div className="flex flex-wrap items-center gap-2 px-3 py-2">
                 {/* Name + provider badge. Une largeur de départ, jamais zéro : sinon
                     les boutons ne passaient pas à la ligne, et l'adresse
-                    s'écrivait lettre sous lettre (REG-627). */}
+                    s'écrivait lettre sous lettre (REG-626). */}
                 <div className="grow shrink basis-20 min-w-0">
                   {/* Un `truncate` sur un <span> en ligne ne coupe rien : le nom
                       passe dans un flex dont il est l'enfant rétractable. */}
