@@ -104,9 +104,11 @@ export async function putExtract(
 }
 
 /** App start: evict content older than the retention window, then warm the
- *  in-memory LRU with the most recent entries so reads are instant. */
+ *  in-memory LRU with the most recent entries so reads are instant. Offline,
+ *  nothing is evicted: after a month without network, these are the only full
+ *  articles left to read (same rule as `warmOfflineCache` for the lists). */
 export async function hydrateExtractCache(): Promise<void> {
-  await dbEvictOlderThan(Date.now() - RETENTION_MS);
+  if (!isOffline()) await dbEvictOlderThan(Date.now() - RETENTION_MS);
   const recent = await dbRecent(MEM_MAX);
   for (const rec of recent) {
     if (!mem.has(rec.id) && isCurrent(rec)) mem.set(rec.id, toContent(rec));

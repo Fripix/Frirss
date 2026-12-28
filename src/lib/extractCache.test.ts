@@ -11,7 +11,9 @@ vi.mock('./extractStore', async (importActual) => {
     dbGet: async (id: string) => rows.get(id),
     dbPut: async (rec: ExtractRecord) => { rows.set(rec.id, rec); },
     dbRecent: async (limit: number) => [...rows.values()].sort((a, b) => b.cachedAt - a.cachedAt).slice(0, limit),
-    dbEvictOlderThan: async () => {},
+    dbEvictOlderThan: async (cutoff: number) => {
+      for (const [id, rec] of rows) if (rec.cachedAt < cutoff && !rec.pinned) rows.delete(id);
+    },
   };
 });
 
@@ -117,5 +119,23 @@ describe('extractCache — la langue de la page', () => {
     await revalidateIfStale('l4', 'https://example.com/l4');
     expect(rows.get('l4')?.lang).toBe('de');
     expect(peekExtract('l4')?.lang).toBe('de');
+  });
+});
+
+// Après un mois hors ligne, relancer l'app effaçait les seuls articles
+// complets à lire, alors que les listes, elles, restaient.
+describe('extractCache — l’éviction des 30 jours attend le réseau', () => {
+  const old = Date.now() - 31 * 24 * 60 * 60 * 1000;
+
+  it('ne retire rien hors ligne, et retire en ligne', async () => {
+    rows.set('e1', { ...outdated('e1'), cachedAt: old });
+    rows.set('e2', { ...outdated('e2', true), cachedAt: old });
+    vi.stubGlobal('navigator', { onLine: false });
+    await hydrateExtractCache();
+    expect(rows.has('e1')).toBe(true);
+    vi.stubGlobal('navigator', { onLine: true });
+    await hydrateExtractCache();
+    expect(rows.has('e1')).toBe(false);
+    expect(rows.has('e2')).toBe(true);
   });
 });
