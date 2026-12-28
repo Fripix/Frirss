@@ -305,7 +305,7 @@ html {
   padding-inline: 1rem;
 }
 .sidebar-row-main > :nth-child(2) { margin-left: 0.75rem; }
-.sidebar-row-main > .sidebar-row-counts { grid-column: 4; margin-left: 4px; }
+.sidebar-row-main > .sidebar-row-counts { grid-column: 4; }
 .sidebar-row-add {
   position: relative;
   grid-column: 3;
@@ -1373,6 +1373,7 @@ html {
      reste déborde de 12 px sur la fin du nom et de 4 px sur le vide avant le
      compte, qui garde toute sa surface ; en hauteur, sans agrandir la ligne. */
   .sidebar-row--add { grid-template-columns: auto minmax(0, 1fr) 28px auto; }
+  .sidebar-row-main > .sidebar-row-counts { margin-left: 4px; }
   .sidebar-row-add {
     align-self: center;
     width: 44px;

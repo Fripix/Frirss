@@ -115,7 +115,9 @@ describe('barre latérale — ajouter une catégorie depuis la ligne de la secti
     expect(rule('.sidebar-row--add')).toMatch(/grid-template-columns: auto minmax\(0, 1fr\) 24px auto/);
     expect(rule('.sidebar-row-main')).toMatch(/grid-template-columns: subgrid;\s*padding-inline: 1rem/);
     expect(rule('.sidebar-row-add')).toMatch(/grid-column: 3;/);
-    expect(rule('.sidebar-row-main > .sidebar-row-counts')).toMatch(/grid-column: 4;/);
+    // 24 px pour le « + », rien de plus : à quatre chiffres, « À lire plus tard »
+    // tient tout juste dans la barre par défaut.
+    expect(rule('.sidebar-row-main > .sidebar-row-counts')).toMatch(/^\s*grid-column: 4;\s*$/);
     render(<Sidebar />);
     expect(add('starred').parentElement!.className).toContain('sidebar-row--add');
     expect(add('starred').previousElementSibling!.className).toContain('sidebar-row-main');
