@@ -10941,6 +10941,12 @@ réglage clair/sombre du système.
   (0,62, ou 0,85 dans ce cas) estompe une carte lue de la grille ; et
   `color-scheme` (`dark` ou `light` selon le fond du panneau), que suivent les
   listes déroulantes et les cases dessinées par le système.
+  Dans ce même thème (1.12.1), les petits textes de la barre latérale ne sont
+  plus estompés : `--sidebar-dim: 1` (version, totaux, nom du serveur) et
+  `--sidebar-accent-text` (version de test, mot « Organisation »), et l'encre
+  des pastilles compte leur voile et celui de la ligne choisie (`badgeInkOn`).
+  Mesuré, au pire : 3,1 → 4,5. Les autres thèmes n'ont pas ces deux variables :
+  chaque texte y garde l'estompage écrit à côté de lui.
 - **Piège** : `--sidebar-header-from` / `--sidebar-header-to` sont des **clés de
   thème**, pas des variables CSS ; seul `--sidebar-header-bg` est publié.
 - **Ligne « Enregistrer le thème actuel » à 320 px** (1.9.0) : le champ du

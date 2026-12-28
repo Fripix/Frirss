@@ -148,6 +148,28 @@ export function readableOn(background: string, color: string): string {
   return toHex(target);
 }
 
+/**
+ * L'encre d'une pastille de la barre latérale, dans un thème à fort contraste.
+ *
+ * `readableOn` compte sur le fond nu ; la pastille, elle, s'écrit sur un voile
+ * de sa propre couleur (`veil`), posé sur le voile clair de la ligne choisie
+ * ou survolée. Il en manquait un peu : 4,3:1, et 3,3:1 sur la ligne choisie.
+ * L'encre est éclaircie jusqu'à passer dans ce pire cas.
+ */
+export function badgeInkOn(sidebar: string, color: string, veil: number): string {
+  const bg = parseHex(sidebar);
+  const fg = parseHex(color);
+  if (!bg || !fg) return color;
+  const target: [number, number, number] = relativeLuminance(bg) < 0.5 ? [255, 255, 255] : [0, 0, 0];
+  // Le voile de la ligne choisie (`.tint`, 12 % du texte actif).
+  const row = mix(bg, target, 0.12);
+  for (let step = 0; step <= 20; step++) {
+    const ink = mix(fg, target, step / 20);
+    if (ratioOfLuminance(relativeLuminance(ink), relativeLuminance(mix(row, ink, veil))) >= READABLE) return toHex(ink);
+  }
+  return toHex(target);
+}
+
 export function readableTextOn(background: string | undefined | null): string {
   const rgb = parseHex(background);
   if (!rgb) return LIGHT_INK;

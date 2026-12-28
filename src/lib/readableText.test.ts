@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readableTextOn, readableOn, contrastRatio, inactiveIconOn, isHighContrast, DARK_INK, LIGHT_INK } from './readableText';
+import { readableTextOn, readableOn, contrastRatio, inactiveIconOn, isHighContrast, badgeInkOn, DARK_INK, LIGHT_INK } from './readableText';
 
 describe('readableTextOn', () => {
   it('puts dark text on the star yellow', () => {
@@ -104,5 +104,23 @@ describe('inactiveIconOn', () => {
     expect(isHighContrast('#ffffff', '#3d3d3d')).toBe(true);
     expect(isHighContrast('#ffffff', '#8b8d9a')).toBe(false);
     expect(isHighContrast('nope', '#3d3d3d')).toBe(false);
+  });
+});
+
+/* Une pastille s'écrit sur un voile de sa couleur, lui-même sur le voile de la
+ * ligne choisie : comptée sur le fond nu, son encre y tombait à 3,3:1. */
+describe('badgeInkOn', () => {
+  it('passe 4,5:1 sur la ligne choisie, voile compris', () => {
+    for (const [color, veil] of [['#067a52', 0.12], ['#8a6100', 0.15], ['#5b21b6', 0.15]] as const) {
+      const ink = badgeInkOn('#000000', color, veil);
+      const n = (i: number) => parseInt(ink.slice(i, i + 2), 16);
+      // 12 % de blanc sur noir, puis le voile de l'encre.
+      const over = [1, 3, 5].map((i) => Math.round(31 * (1 - veil) + n(i) * veil).toString(16).padStart(2, '0')).join('');
+      expect(contrastRatio(ink, `#${over}`), color).toBeGreaterThanOrEqual(4.45);
+    }
+  });
+
+  it('rend telle quelle une couleur qu’il ne sait pas lire', () => {
+    expect(badgeInkOn('#000000', 'var(--accent)', 0.12)).toBe('var(--accent)');
   });
 });

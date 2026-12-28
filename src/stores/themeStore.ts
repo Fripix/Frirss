@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useUiStore } from './uiStore';
 import { useAuthStore } from './authStore';
-import { readableTextOn, readableOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
+import { readableTextOn, readableOn, badgeInkOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
 import type { Theme, LabelColor } from '../types';
 import { writeLocal } from '../lib/localStore';
 
@@ -682,16 +682,31 @@ function applyThemeToDOM(theme: Theme): void {
   // non-lus y disparaissait dans tous les thèmes clairs sauf celui par défaut,
   // dont l'accent est clair par chance. `readableOn` éclaircit juste assez, en
   // gardant la teinte.
-  const sidebarAccent = readableOn(theme.colors['sidebar-bg'], theme.colors['accent']);
+  const strong = isHighContrast(theme.colors['panel-bg'], theme.colors['list-title-read']);
+  const sidebarInk = (key: string, veil: number) => {
+    const ink = readableOn(theme.colors['sidebar-bg'], theme.colors[key]);
+    return strong ? badgeInkOn(theme.colors['sidebar-bg'], ink, veil) : ink;
+  };
+  const sidebarAccent = sidebarInk('accent', 0.12);
   root.style.setProperty('--sidebar-badge-text', sidebarAccent);
   root.style.setProperty('--sidebar-badge-bg', hexToGlow(sidebarAccent));
   // Favoris et « à lire plus tard » comptent aussi dans la barre latérale.
-  root.style.setProperty('--sidebar-star', readableOn(theme.colors['sidebar-bg'], theme.colors['star-color']));
-  root.style.setProperty('--sidebar-readlater', readableOn(theme.colors['sidebar-bg'], theme.colors['readlater-color']));
+  root.style.setProperty('--sidebar-star', sidebarInk('star-color', 0.15));
+  root.style.setProperty('--sidebar-readlater', sidebarInk('readlater-color', 0.15));
+  // Les petits textes estompés de la barre latérale (version, totaux, serveur) :
+  // pleins dans un thème à fort contraste. Ailleurs les deux variables n'existent
+  // pas, et chaque texte garde l'estompage écrit à côté de lui.
+  if (strong) {
+    root.style.setProperty('--sidebar-dim', '1');
+    root.style.setProperty('--sidebar-accent-text', sidebarAccent);
+  } else {
+    root.style.removeProperty('--sidebar-dim');
+    root.style.removeProperty('--sidebar-accent-text');
+  }
   // Commandes éteintes d'une ligne, et cartes lues de la grille : le gris fixe
   // et l'estompage de 0,62 effaçaient l'un et l'autre dans « Contraste élevé ».
   root.style.setProperty('--star-inactive', inactiveIconOn(theme.colors['panel-bg'], theme.colors['list-title-read']));
-  root.style.setProperty('--card-read-opacity', isHighContrast(theme.colors['panel-bg'], theme.colors['list-title-read']) ? '0.85' : '0.62');
+  root.style.setProperty('--card-read-opacity', strong ? '0.85' : '0.62');
   root.style.setProperty('--resize-handle-hover', theme.colors['accent']);
 
   // Ce que le système dessine lui-même (listes déroulantes, cases, remplissage

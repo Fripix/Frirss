@@ -439,7 +439,7 @@ export default function Sidebar() {
                     filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.18))',
                   }}
                 >{appTitle}</p>
-                <p className="text-[11px] truncate text-white/70">
+                <p className="text-[11px] truncate" style={{ color: 'rgb(255 255 255 / var(--sidebar-dim, 0.7))' }}>
                   {serverName}
                 </p>
               </div>
@@ -607,7 +607,7 @@ export default function Sidebar() {
           </svg>
         </button>
         {organizeMode && (
-          <span className="sidebar-tools__mode text-[9px] ml-1 uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+          <span className="sidebar-tools__mode text-[9px] ml-1 uppercase tracking-wider" style={{ color: 'var(--sidebar-accent-text, var(--accent))' }}>
             {t('sidebar.organizing')}
           </span>
         )}
@@ -806,8 +806,8 @@ export default function Sidebar() {
           className="text-[10px]"
           style={
             __APP_DEV_VERSION__
-              ? { color: 'var(--accent)', opacity: 0.85 }
-              : { color: 'var(--sidebar-text)', opacity: 0.45 }
+              ? { color: 'var(--sidebar-accent-text, var(--accent))', opacity: 'var(--sidebar-dim, 0.85)' }
+              : { color: 'var(--sidebar-text)', opacity: 'var(--sidebar-dim, 0.45)' }
           }
         >
           {resolveVersionLabel(__APP_DEV_VERSION__, __APP_VERSION__)}
@@ -1799,7 +1799,7 @@ function CategoryBadge({ count, kind }: { count: number; kind: 'unread' | 'items
   // positionné il se rapporte à la page, échappe au rognage de la barre
   // latérale et allonge le document, qui devient défilable tout entier.
   return (
-    <span className="relative flex-shrink-0 text-[10px] font-semibold tabular-nums opacity-50" style={{ color: 'var(--sidebar-text)' }}>
+    <span className="relative flex-shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: 'var(--sidebar-text)', opacity: 'var(--sidebar-dim, 0.5)' }}>
       <span aria-hidden="true">{count}</span>
       <span className="sr-only">{t(kind === 'unread' ? 'sidebar.unreadCount' : 'sidebar.itemCount', { count })}</span>
     </span>

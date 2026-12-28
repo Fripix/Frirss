@@ -308,4 +308,16 @@ describe('ce qui découle du thème appliqué', () => {
     expect(root().getPropertyValue('--star-inactive')).not.toBe('#d0d1da');
     expect(root().getPropertyValue('--card-read-opacity')).toBe('0.85');
   });
+
+  it('n’estompe plus les petits textes de la barre latérale en fort contraste, et là seulement', () => {
+    useThemeStore.getState().loadSavedTheme(CONTRAST_THEME_NAME);
+    expect(root().getPropertyValue('--sidebar-dim')).toBe('1');
+    expect(root().getPropertyValue('--sidebar-accent-text')).toBe(root().getPropertyValue('--sidebar-badge-text'));
+    for (const { name } of SHIPPED_THEMES) {
+      if (name === CONTRAST_THEME_NAME) continue;
+      useThemeStore.getState().loadSavedTheme(name);
+      expect(root().getPropertyValue('--sidebar-dim'), name).toBe('');
+      expect(root().getPropertyValue('--sidebar-accent-text'), name).toBe('');
+    }
+  });
 });
