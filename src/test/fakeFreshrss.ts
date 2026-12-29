@@ -19,8 +19,8 @@ export class FakeFreshrss {
   marks: { stream: string; ts: string | null }[] = [];
   /** Ce qui échoue, par morceau d'adresse. */
   failing = new Set<string>();
-  /** Appelé avant chaque réponse : de quoi faire arriver un article en plein vol. */
-  before: (path: string) => void | Promise<void> = () => {};
+  /** Appelé avant chaque réponse : de quoi faire arriver un article en plein vol, ou refuser en levant une erreur. */
+  before: (path: string, params: Record<string, unknown>) => void | Promise<void> = () => {};
 
   /** Un article arrive à la seconde `at` : son identifiant d'entrée, et sa date sauf si `more` en donne une autre. */
   add(at: number, feed: string, more: Partial<FakeEntry> = {}): string {
@@ -59,7 +59,7 @@ export class FakeFreshrss {
 
   private async answer(url: string, params: Record<string, unknown>, body?: URLSearchParams): Promise<unknown> {
     const path = url.split('/reader/api/0')[1] ?? url;
-    await this.before(path);
+    await this.before(path, params);
     if ([...this.failing].some((f) => path.includes(f))) throw Object.assign(new Error('502'), { response: { status: 502 } });
     if (path.startsWith('/stream/contents/')) {
       const { rows, continuation } = this.page(decodeURIComponent(path.slice('/stream/contents/'.length)), params);

@@ -54,6 +54,11 @@ async function open(feed: Subscription | null, filter: 'all' | 'unread' = 'unrea
   await vi.waitFor(() => { expect(store().loading || store().revalidating).toBe(false); });
   await settle();
 }
+/** Pareil, « plus anciens d'abord » : jusqu'à la réponse de la petite demande qui suit la page. */
+async function openKnown(feed: Subscription | null, filter: 'all' | 'unread' = 'unread') {
+  await open(feed, filter);
+  await vi.waitFor(() => { expect(store().listBound).not.toBeNull(); }, { timeout: 2000 });
+}
 /** Quatre arrivées, que le relevé des compteurs a vues ou non. */
 async function arrive(ats: number[], { polled = true, feed = 'feed/1', labels = [] as string[] } = {}) {
   for (const t of ats) server.add(t, feed, { labels });
@@ -110,7 +115,7 @@ describe('« Tout lu » s’arrête à ce qui était là quand la liste s’est 
   it('plus anciens d’abord : ce qui était là au-delà de la page est marqué, pas les arrivées', async () => {
     useUiStore.setState({ articleOrder: 'oldest' });
     for (let t = 1; t <= 130; t++) server.add(t, 'feed/1');
-    await open(f1);
+    await openKnown(f1);
     expect(shown()[0]).toBe(1);
     await arrive([500, 501, 502]);
     await store().markAllAsRead();
@@ -120,25 +125,13 @@ describe('« Tout lu » s’arrête à ce qui était là quand la liste s’est 
   it('plus anciens d’abord : une arrivée affichée en défilant est marquée avec le reste', async () => {
     useUiStore.setState({ articleOrder: 'oldest' });
     for (let t = 1; t <= 60; t++) server.add(t, 'feed/1');
-    await open(f1);
+    await openKnown(f1);
     await arrive([500]);
     await store().loadMore();
     expect(shown().at(-1)).toBe(500);
     await arrive([600]);
     await store().markAllAsRead();
     expect(server.unread()).toEqual([600]);
-  });
-
-  it('plus anciens d’abord, article le plus récent inconnu (demande refusée) : s’en tient à l’écran', async () => {
-    useUiStore.setState({ articleOrder: 'oldest' });
-    for (let t = 1; t <= 60; t++) server.add(t, 'feed/1');
-    server.failing.add('/stream/items/ids');
-    await open(f1);
-    server.failing.clear();
-    await store().markAllAsRead();
-    expect(server.unread()).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60]);
-    await settle();
-    expect(store().unreadCounts['feed/1']).toBe(10);
   });
 
   it('tri par publication : une arrivée datée d’il y a longtemps est épargnée', async () => {
@@ -290,7 +283,7 @@ describe('la borne suit la vue', () => {
   it('liste rangée sur l’appareil, servie quand FreshRSS échoue', async () => {
     useUiStore.setState({ articleOrder: 'oldest' });
     for (let t = 1; t <= 60; t++) server.add(t, 'feed/1');
-    await open(f1);
+    await openKnown(f1);
     const kept = [...disk.entries()].find(([k]) => k.includes('feed/1:unread'))!;
     // Autre portée : rien en mémoire, seul le disque a la liste.
     useAuthStore.setState({ activeServerId: '9001' });
@@ -358,7 +351,7 @@ describe('la borne suit la vue', () => {
     await open(f1);
     await store().markAllAsRead();
     expect(server.marks).toEqual([]);
-    expect(lastToast()?.message).toBe('toast.markAllFailed');
+    expect(lastToast()?.message).toBe('toast.markAllUnknown');
   });
 });
 
@@ -401,5 +394,224 @@ describe('ce qui suit s’accorde avec la borne', () => {
     expect(store().selectedFeed?.id).toBe('feed/2');
     await settle();
     expect(store().unreadCounts['feed/1']).toBe(1);
+  });
+});
+
+/**
+ * « Plus anciens d'abord » : la première page ne dit pas ce que FreshRSS a de
+ * plus récent. Une petite demande le lui fait dire, sans jamais passer devant
+ * une liste ; tant qu'on l'ignore, le bouton n'oublie aucun ancien article.
+ */
+describe('plus anciens d’abord : jusqu’où aller se demande à part', () => {
+  const isAsk = (path: string, params: Record<string, unknown>) => path === '/stream/items/ids' && Number(params.n) === 1;
+  let calls: string[];
+  /** Ce qu'une demande reçoit avant sa réponse : rien, une attente, un refus. */
+  let onAsk: () => void | Promise<void>;
+  let onPage: () => void | Promise<void>;
+  const asks = () => calls.filter((c) => c.startsWith('demande'));
+  const refuse = () => { throw new Error('502'); };
+  const pause = () => new Promise((r) => setTimeout(r, 450));
+
+  beforeEach(() => {
+    useUiStore.setState({ articleOrder: 'oldest' });
+    calls = []; onAsk = () => {}; onPage = () => {};
+    server.before = (path, params) => {
+      if (isAsk(path, params)) { calls.push(`demande ${String(params.s)}`); return onAsk(); }
+      if (path.startsWith('/stream/contents/')) { calls.push('page'); return onPage(); }
+    };
+    for (let t = 1; t <= 170; t++) server.add(t, 'feed/1');
+  });
+
+  it('la demande part après la page, une seule fois', async () => {
+    let free!: () => void;
+    onPage = () => new Promise<void>((r) => { free = r; });
+    store().selectView(f1, 'unread');
+    await pause();
+    expect(calls).toEqual(['page']);
+    free();
+    await vi.waitFor(() => { expect(store().listBound).not.toBeNull(); });
+    await pause();
+    expect(calls).toEqual(['page', 'demande feed/1']);
+  });
+
+  it('quatre changements de flux rapides : seule la vue où l’on reste la demande', async () => {
+    for (const f of [f1, f2, f1, { id: 'feed/3', title: 'Trois' } as Subscription, f1]) { store().selectView(f, 'unread'); await settle(); }
+    await pause();
+    expect(asks()).toEqual(['demande feed/1']);
+  });
+
+  it('la vue quittée pendant la demande : elle est abandonnée', async () => {
+    const get = vi.spyOn(server.client, 'get');
+    onAsk = () => new Promise<void>(() => {});
+    await open(f1);
+    await vi.waitFor(() => { expect(asks()).toHaveLength(1); });
+    const signal = () => (get.mock.calls.map((c) => c[1]).find((c) => c?.params?.n === 1) as { signal?: AbortSignal }).signal;
+    expect(signal()?.aborted).toBe(false);
+    store().selectView(f2, 'unread');
+    expect(signal()?.aborted).toBe(true);
+  });
+
+  it('un flux préchauffé ne demande rien ; ouvert et « Tout lu » aussitôt, tout est marqué', async () => {
+    await store().prefetchView(f1);
+    await pause();
+    expect(asks()).toEqual([]);
+    onPage = () => new Promise<void>(() => {});
+    store().selectView(f1, 'all');
+    expect(shown()).toHaveLength(50);
+    store().prepareMarkAllUndo();
+    await vi.waitFor(() => { expect(store().markAllCount).toBe(170); });
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([]);
+    await settle();
+    expect(store().newInView).toBe(0);
+    expect(lastToast()?.message).toBe('toast.markedRead:170');
+  });
+
+  it('« Tout lu » pendant la demande : il l’attend, et s’arrête à sa réponse', async () => {
+    let free!: () => void;
+    onAsk = () => new Promise<void>((r) => { free = r; });
+    await open(f1);
+    await vi.waitFor(() => { expect(asks()).toHaveLength(1); });
+    store().prepareMarkAllUndo();
+    await settle();
+    expect(store().markAllCount).toBeNull(); // pas « 50 »
+    free();
+    await vi.waitFor(() => { expect(store().markAllCount).toBe(170); });
+    server.add(500, 'feed/1');
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([500]);
+  });
+
+  it('demande refusée : le geste la refait, et un second clic épargne les arrivées', async () => {
+    onAsk = refuse;
+    await store().syncCounts();
+    await open(f1);
+    await vi.waitFor(() => { expect(asks()).toHaveLength(1); });
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([]);
+    expect(lastToast()?.message).toBe('toast.markedRead:170');
+    server.add(500, 'feed/1');
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([500]);
+    expect(lastToast()?.message).toBe('toast.markAllOnlyNew');
+  });
+
+  it('tout est refusé : rien n’est marqué, aucun chiffre faux, et c’est dit', async () => {
+    onAsk = refuse;
+    await store().syncCounts();
+    await open(f1);
+    await vi.waitFor(() => { expect(asks()).toHaveLength(1); });
+    server.failing.add('/stream/items/ids');
+    store().prepareMarkAllUndo();
+    await settle();
+    expect(store().markAllCount).toBeNull();
+    await store().markAllAsRead();
+    expect(server.marks).toEqual([]);
+    expect(lastToast()?.message).toBe('toast.markAllUnknown');
+    expect(shown()).toHaveLength(50);
+    expect(store().unreadCounts['feed/1']).toBe(170);
+    expect(store().newInView).toBe(0);
+  });
+
+  it('page suivante chargée sans borne connue : elle ne passe pas pour la fin', async () => {
+    onAsk = refuse;
+    await open(f1);
+    await store().loadMore();
+    expect(shown()).toHaveLength(100);
+    expect(store().listBound).toBeNull();
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([]);
+  });
+
+  it('page suivante demandée pendant la demande : elle passe devant, la demande se refait après', async () => {
+    onAsk = () => new Promise<void>(() => {});
+    await open(f1);
+    await vi.waitFor(() => { expect(asks()).toHaveLength(1); });
+    onAsk = () => {};
+    await store().loadMore();
+    expect(asks()).toHaveLength(1);
+    await vi.waitFor(() => { expect(store().listBound).not.toBeNull(); });
+    server.add(500, 'feed/1');
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([500]);
+  });
+
+  it('retour sur l’onglet : les arrivées du bas, ni chargées ni annoncées, restent non lues', async () => {
+    await openKnown(f1);
+    server.add(500, 'feed/1');
+    await store().silentRefresh();
+    await pause();
+    expect(asks()).toHaveLength(1); // rien de plus à demander
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([500]);
+  });
+
+  it.each([
+    ['vue rouverte', async () => { await open(f2); await openKnown(f1); }],
+    ['liste tirée', async () => { await store().silentRefresh(true); await vi.waitFor(() => { expect(store().listBound).not.toBeNull(); }); }],
+    ['bouton Rafraîchir', async () => { await store().loadArticles(); await vi.waitFor(() => { expect(store().listBound).not.toBeNull(); }); }],
+  ])('%s : les arrivées d’avant comptent', async (_n, again) => {
+    await openKnown(f1);
+    server.add(500, 'feed/1');
+    await again();
+    server.add(600, 'feed/1');
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([600]);
+  });
+
+  it('vue rouverte et « Tout lu » avant sa réponse : ce qui est arrivé entre les deux visites est marqué', async () => {
+    await openKnown(f1);
+    await open(f2);
+    server.add(500, 'feed/1');
+    onPage = () => new Promise<void>(() => {});
+    store().selectView(f1, 'unread');
+    expect(shown()).toHaveLength(50);
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([]);
+  });
+
+  it('une arrivée que la relecture montre est marquée avec le reste', async () => {
+    server.entries.length = 0;
+    for (const t of [10, 20]) server.add(t, 'feed/1');
+    await open(f1);
+    server.add(40, 'feed/1');
+    await store().silentRefresh();
+    expect(shown()).toEqual([10, 20, 40]);
+    server.add(50, 'feed/1');
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([50]);
+  });
+});
+
+describe('quand FreshRSS ne répond qu’à moitié', () => {
+  it('compteurs refusés : l’accueil n’annonce pas plus d’articles qu’il n’en est arrivé', async () => {
+    const feeds = Array.from({ length: 12 }, (_, i) => ({ id: `feed/${i + 1}`, title: `${i}`, categories: [] }) as unknown as Subscription);
+    useFeedStore.setState({ subscriptions: feeds });
+    feeds.forEach((f, i) => { for (let k = 0; k < 20; k++) server.add(1 + i * 20 + k, f.id); });
+    await store().syncCounts();
+    await open(null);
+    await arrive([5000, 5001], { feed: 'feed/3' });
+    await arrive([5002, 5003], { feed: 'feed/7' });
+    server.failing.add('/unread-count');
+    await store().markAllAsRead();
+    await settle();
+    expect(feeds.reduce((n, f) => n + (store().unreadCounts[f.id] ?? 0), 0)).toBe(4);
+  });
+
+  it('liste vide et relevé refusé : aucun envoi, donc aucun « marqués comme lus »', async () => {
+    await open(f1);
+    await arrive([40, 50, 60, 70]);
+    server.failing.add('/stream/items/ids');
+    await store().markAllAsRead();
+    expect(server.marks).toEqual([]);
+    expect(lastToast()?.message).toBe('toast.markAllUnknown');
+  });
+
+  it('rien de non lu nulle part : c’est dit, sans annoncer un marquage', async () => {
+    server.add(10, 'feed/1', { read: true });
+    await open(f1);
+    await store().markAllAsRead();
+    expect(server.marks).toEqual([]);
+    expect(lastToast()?.message).toBe('toast.markAllNothing');
   });
 });

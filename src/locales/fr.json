@@ -1043,6 +1043,8 @@
     "markAllSavedList": "Vous lisez la liste gardée sur cet appareil : rien n’a été marqué comme lu. Rechargez d’abord la liste.",
     "markAllFailed": "« Tout lu » n’a pas abouti. Réessayez.",
     "markAllOnlyNew": "Rien à marquer : les articles non lus sont arrivés après l’affichage de la liste. Rechargez-la pour les voir.",
+    "markAllUnknown": "Rien n’a été marqué comme lu : FreshRSS n’a pas donné la liste des articles non lus. Réessayez.",
+    "markAllNothing": "Rien à marquer : tout est déjà lu.",
     "labelRecreated": "L’étiquette « {{name}} » n’existait plus dans FreshRSS. Une action en attente l’a recréée.",
     "labelsRecreated": "Ces étiquettes n’existaient plus dans FreshRSS : {{names}}. Des actions en attente les ont recréées.",
     "labelsRecreatedCount_one": "{{count}} étiquette n’existait plus dans FreshRSS. Une action en attente l’a recréée.",

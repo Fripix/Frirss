@@ -989,7 +989,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
           ? thenInSession(redraw)
           : !searching && (viewSortsByPublication() || useFeedStore.getState().savedList)
             ? thenInSession(loadNewArticles)
-            : silentRefresh();
+            : silentRefresh(true);
         Promise.resolve(reload).finally(() => {
           refreshingRef.current = false;
           setRefreshing(false);

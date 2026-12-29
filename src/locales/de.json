@@ -1043,6 +1043,8 @@
     "markAllSavedList": "Das ist die auf diesem Gerät gespeicherte Liste: Es wurde nichts als gelesen markiert. Laden Sie zuerst die Liste neu.",
     "markAllFailed": "„Alle gelesen“ ist nicht durchgegangen. Bitte erneut versuchen.",
     "markAllOnlyNew": "Nichts zu markieren: Die ungelesenen Artikel sind nach dem Anzeigen der Liste eingetroffen. Laden Sie die Liste neu, um sie zu sehen.",
+    "markAllUnknown": "Nichts wurde als gelesen markiert: FreshRSS hat die Liste der ungelesenen Artikel nicht geliefert. Bitte erneut versuchen.",
+    "markAllNothing": "Nichts zu markieren: Alles ist bereits gelesen.",
     "labelRecreated": "Das Label „{{name}}“ gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",
     "labelsRecreated": "Diese Labels gab es in FreshRSS nicht mehr: {{names}}. Ausstehende Aktionen haben sie neu angelegt.",
     "labelsRecreatedCount_one": "{{count}} Label gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",

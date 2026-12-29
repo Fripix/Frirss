@@ -539,14 +539,14 @@ export async function fetchStreamPage(
  * article sans relire toute sa queue (RO-03, `loadMore`). `stream/items/ids`
  * rend les identifiants du plus récent au plus ancien.
  */
-export async function newestItemId(streamId: string, excludeTag: string | null): Promise<string | null> {
+export async function newestItemId(streamId: string, excludeTag: string | null, signal?: AbortSignal): Promise<string | null> {
   if (isAllLabelsStream(streamId)) {
-    const ids = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => newestItemId(s, excludeTag));
+    const ids = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => newestItemId(s, excludeTag, signal));
     return unionIdsNewestFirst([ids.filter((id): id is string => id !== null)])[0] ?? null;
   }
   const params: Record<string, string | number> = { output: 'json', n: 1, s: streamId };
   if (excludeTag) params.xt = excludeTag;
-  const { data } = await client.get<{ itemRefs?: { id: string }[] }>(`${BASE}/stream/items/ids`, { params });
+  const { data } = await client.get<{ itemRefs?: { id: string }[] }>(`${BASE}/stream/items/ids`, { params, ...(signal ? { signal } : {}) });
   expectJson(data);
   return data.itemRefs?.[0]?.id ?? null;
 }

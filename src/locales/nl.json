@@ -1043,6 +1043,8 @@
     "markAllSavedList": "Dit is de op dit apparaat bewaarde lijst: er is niets als gelezen gemarkeerd. Laad de lijst eerst opnieuw.",
     "markAllFailed": "‘Alles gelezen’ is niet gelukt. Probeer het opnieuw.",
     "markAllOnlyNew": "Niets te markeren: de ongelezen artikelen zijn binnengekomen nadat de lijst werd getoond. Laad de lijst opnieuw om ze te zien.",
+    "markAllUnknown": "Er is niets als gelezen gemarkeerd: FreshRSS heeft de lijst met ongelezen artikelen niet gegeven. Probeer het opnieuw.",
+    "markAllNothing": "Niets te markeren: alles is al gelezen.",
     "labelRecreated": "Het label ‘{{name}}’ bestond niet meer in FreshRSS. Een actie in de wachtrij heeft het opnieuw aangemaakt.",
     "labelsRecreated": "Deze labels bestonden niet meer in FreshRSS: {{names}}. Acties in de wachtrij hebben ze opnieuw aangemaakt.",
     "labelsRecreatedCount_one": "{{count}} label bestond niet meer in FreshRSS. Een actie in de wachtrij heeft het opnieuw aangemaakt.",

@@ -3814,11 +3814,16 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   - **La borne** (`ViewList.bound`, `listBound` pour la liste affichée) est
     l'identifiant d'entrée le plus haut que FreshRSS avait pour la vue quand la
     liste a été lue, envoyé dans `ts`. Elle vient de la première page : sa
-    ligne la plus récente, réserve du tri par publication comprise. « Plus
-    anciens d'abord » : la page ne le dit pas, `newestItemId` le demande en
-    même temps qu'elle (une requête sans contenu ; refusée, « Tout lu » s'en
-    tient aux lignes affichées). Vue vide : `0`, et rien n'est envoyé
-    (FreshRSS lit `ts=0` comme « maintenant »).
+    ligne la plus récente, réserve du tri par publication comprise. Vue vide :
+    `0`, et rien n'est envoyé (FreshRSS lit `ts=0` comme « maintenant »).
+  - **« Plus anciens d'abord »** : une page suivie d'une autre ne dit pas la
+    borne, qui reste **inconnue** (`null`, jamais ses lignes). `learnBound` la
+    demande (`newestItemId`, une référence sans contenu, une par étiquette pour
+    « Toutes les étiquettes ») **après** la page, si la vue reste affichée
+    300 ms ; une seule à la fois, abandonnée quand la vue change ou qu'une page
+    suivante est demandée. Les lectures se suivent une par une
+    (`proxyReadUrl`) : partie avant la page, elle doublait le temps
+    d'ouverture. Un flux préchauffé ne demande rien.
   - ⚠️ **Ni l'heure de l'appareil, ni celle du serveur** (`updated`) : FreshRSS
     numérote un article quand il le lit, et ne le montre qu'à la fin de la
     relève. Une heure prise au milieu couvrirait des articles encore invisibles.
@@ -3826,6 +3831,10 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     recherche par-dessus la vue. Elle monte quand des arrivées **entrent** dans
     la liste (relecture, bandeau, page suivante en « Plus anciens d'abord »),
     jamais pour des arrivées seulement **annoncées**, et ne redescend pas.
+    « Plus anciens d'abord », une relecture **de fond** (retour d'onglet,
+    minuterie) ne la monte pas : les arrivées sont en bas, ni chargées ni
+    annoncées. Rouvrir la vue, Rafraîchir ou tirer la liste, si
+    (`silentRefresh(true)`).
   - **Au moment du geste** : borne, relevé et compteurs datent du clic, ou de
     l'ouverture de la question (`planMarkAll`). Un article arrivé pendant qu'on
     la lit est épargné, et reste à l'écran s'il y est entré.
@@ -3835,9 +3844,19 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     « N nouveaux articles » les annonce (`tellArrivals`).
   - **Rien que des arrivées** (second clic, liste Non lus vide) : rien n'est
     marqué, `toast.markAllOnlyNew` le dit, et on ne passe pas au flux suivant.
-  - **Borne inconnue** : liste rangée par une version d'avant, ses lignes font
-    foi ; aucune liste encore affichée, ce que FreshRSS a au moment du geste ;
-    et si ce relevé échoue aussi, rien n'est marqué (`toast.markAllFailed`).
+  - **Borne inconnue au moment du geste** (liste en chargement, demande pas
+    encore partie ou refusée) : aucun ancien article n'est oublié. Le geste
+    attend la demande en vol, sinon prend ce que FreshRSS a à cet instant
+    (relevé des non-lus, puis une dernière demande). Une arrivée d'entre
+    l'affichage et le geste est alors marquée aussi : accepté. Sans aucune
+    réponse, rien n'est marqué et `toast.markAllUnknown` le dit ; la question
+    garde le compte de la vue, jamais celui des seules lignes chargées. Une
+    liste « plus récents d'abord » rangée par une version d'avant : sa première
+    ligne fait foi.
+  - **Aucun envoi, aucun « marqués comme lus »** : tout est déjà lu,
+    `toast.markAllNothing`. Catégorie ou accueil, compteurs muets : le total
+    restant est celui des arrivées, réparti au mieux entre les flux jusqu'au
+    relevé suivant.
   - Tests : `feedStore.markAllBound.test.ts` (FreshRSS simulé,
     `src/test/fakeFreshrss.ts`), `ArticleList.markAllCount.test.tsx`.
 - **Passer au suivant** (issue #35, réglage `markAllJumpNext`, désactivé par
