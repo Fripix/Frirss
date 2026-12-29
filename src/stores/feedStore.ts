@@ -432,8 +432,10 @@ function learnBound(): void {
   const current = () => boundAsk === ask && offlineScope() === scope;
   setTimeout(() => {
     if (!current()) return;
-    if (useFeedStore.getState().listBound !== null) { boundAsk = null; return; } // un « Tout lu » l'a apprise
-    const streamId = resolveSearchStreamId(feed, filter, useFeedStore.getState().subscriptions);
+    const then = useFeedStore.getState();
+    // Un « Tout lu » l'a apprise, ou un tirage a pris l'écran : plus rien à demander.
+    if (then.listBound !== null || then.randomView) { boundAsk = null; return; }
+    const streamId = resolveSearchStreamId(feed, filter, then.subscriptions);
     ask.asked = newestItemId(streamId, filter === 'unread' ? 'user/-/state/com.google/read' : null, ask.abort.signal)
       .then((id) => id ?? '0', () => null);
     void ask.asked.then((id) => {
@@ -5665,10 +5667,13 @@ let markAllAsked: MarkAllPlan | null = null;
 function planMarkAll(): MarkAllPlan {
   const s = useFeedStore.getState();
   const streamId = s.selectedFeed ? s.selectedFeed.id : homeStreamId(s.subscriptions);
-  const top = newestRow(viewRows(s));
+  const rows = viewRows(s);
+  const top = newestRow(rows);
   // Du plus récent au plus ancien, la première ligne est la borne. Dans un autre
-  // ordre les lignes ne la disent pas : elle se demande.
-  const bound = s.listBound ?? (viewOrder(s.selectedFeed) === 'newest' ? top : null);
+  // ordre les lignes ne la disent pas : elle se demande. Pareil juste après un
+  // changement d'ordre, tant que les lignes à l'écran sont celles de l'ancien.
+  const topFirst = viewOrder(s.selectedFeed) === 'newest' && !!rows.length && entryIdUsec(rows[0].id) === top;
+  const bound = s.listBound ?? (topFirst ? top : null);
   let asked: Promise<string | null> | null = null;
   if (bound === null && boundAsk?.asked && boundAsk.key === viewKey(s.selectedFeed, s.filter)) {
     boundAsk.held = true;

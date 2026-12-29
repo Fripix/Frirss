@@ -434,6 +434,21 @@ describe('plus anciens d’abord : jusqu’où aller se demande à part', () => 
     expect(calls).toEqual(['page', 'demande feed/1']);
   });
 
+  it('un tirage aléatoire prend l’écran pendant la pause : rien ne part', async () => {
+    await open(f1);
+    useFeedStore.setState({ randomView: true });
+    await pause();
+    expect(asks()).toEqual([]);
+  });
+
+  it('ordre changé, anciennes lignes encore à l’écran : « Tout lu » ne s’arrête pas à elles', async () => {
+    await open(f1);
+    expect(store().listBound).toBeNull();
+    useUiStore.setState({ articleOrder: 'newest' });
+    await store().markAllAsRead();
+    expect(server.unread()).toEqual([]);
+  });
+
   it('quatre changements de flux rapides : seule la vue où l’on reste la demande', async () => {
     for (const f of [f1, f2, f1, { id: 'feed/3', title: 'Trois' } as Subscription, f1]) { store().selectView(f, 'unread'); await settle(); }
     await pause();

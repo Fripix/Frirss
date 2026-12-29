@@ -13,6 +13,7 @@ vi.mock('../api/backend', () => ({
   startActualize: vi.fn(), getActualizeStatus: vi.fn(),
 }));
 vi.mock('../api/feeds', () => ({
+  newestItemId: vi.fn(() => new Promise(() => {})), // jamais de réponse : sa minuterie déborderait sur l'essai suivant
   getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(async () => []), getStreamContents: vi.fn(),
   getStarredItems: vi.fn(async () => ({ items: [], continuation: null })),
   markAsRead: vi.fn(async () => {}), markAsUnread: vi.fn(async () => {}),

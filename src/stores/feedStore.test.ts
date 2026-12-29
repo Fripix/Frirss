@@ -5,6 +5,7 @@ import { publishListCanScroll, resetListCanScroll, listCanScroll } from '../lib/
 
 // Mock the FreshRSS API layer so the store never hits the network.
 vi.mock('../api/feeds', () => ({
+  newestItemId: vi.fn(() => new Promise(() => {})), // jamais de réponse : sa minuterie déborderait sur l'essai suivant
   getSubscriptionList: vi.fn(),
   getUnreadCounts: vi.fn(),
   getStreamContents: vi.fn(),

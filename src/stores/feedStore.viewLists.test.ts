@@ -25,6 +25,7 @@ vi.mock('../lib/offlineStore', () => ({
   queuePut: vi.fn(async () => {}),
 }));
 vi.mock('../api/feeds', () => ({
+  newestItemId: vi.fn(() => new Promise(() => {})), // jamais de réponse : sa minuterie déborderait sur l'essai suivant
   getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(async () => []), getStreamContents: vi.fn(),
   getStarredItems: vi.fn(async () => ({ items: [], continuation: null })),
   markAsRead: vi.fn(async () => {}), markAsUnread: vi.fn(async () => {}), markAsStarred: vi.fn(), removeStarred: vi.fn(),

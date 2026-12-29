@@ -35,6 +35,8 @@ vi.mock('../api/feeds', () => ({
   getTagList: vi.fn(async () => []), getStreamItemCount: vi.fn(), setArticleLabel: vi.fn(async () => {}),
   renameTag: vi.fn(), deleteTag: vi.fn(), clearWriteToken: vi.fn(), itemIdsNewerThanEntry: vi.fn(async () => []),
   getStreamIdsSince: vi.fn(), getItemsByIds: vi.fn(),
+  // Sans réponse : partie après une pause, elle rangerait sinon sa liste pendant l'essai suivant.
+  newestItemId: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));

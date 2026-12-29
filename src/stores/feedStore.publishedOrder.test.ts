@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Article, Subscription } from '../types';
 
 vi.mock('../api/feeds', () => ({
+  newestItemId: vi.fn(() => new Promise(() => {})), // jamais de réponse : sa minuterie déborderait sur l'essai suivant
   getSubscriptionList: vi.fn(),
   getUnreadCounts: vi.fn(),
   getStreamContents: vi.fn(),
