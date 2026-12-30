@@ -2259,7 +2259,7 @@ html {
   visibility: hidden;
   font-weight: 600;
 }
-.ai-routing__toggle[aria-checked='false'] > span { padding-inline: 7px; }
+.ai-routing__toggle[aria-checked='false'] > span { padding-inline: 7.5px; }
 .ai-routing__toggle {
   --look: color-mix(in srgb, var(--list-title) 6%, transparent);
   position: relative;
@@ -2268,7 +2268,7 @@ html {
   justify-content: center;
   gap: 4px;
   min-height: 28px;
-  padding: 2px 4px;
+  padding: 2px;
   border-radius: 7px;
   background: var(--look);
   color: color-mix(in srgb, var(--list-title) 72%, transparent);
@@ -2278,7 +2278,7 @@ html {
 }
 .ai-routing__row--category .ai-routing__toggle { --look: var(--panel-bg); min-height: 32px; }
 .ai-routing__toggle[data-own] { --look: color-mix(in srgb, var(--list-title) 24%, transparent); color: var(--list-title); font-weight: 600; }
-.ai-routing__toggle[aria-checked='true'] { --look: color-mix(in srgb, var(--accent) 20%, var(--panel-bg)); color: color-mix(in srgb, var(--accent) 35%, var(--list-title)); }
+.ai-routing__toggle[aria-checked='true'] { --look: color-mix(in srgb, var(--accent) 30%, var(--panel-bg)); color: color-mix(in srgb, var(--accent) 35%, var(--list-title)); }
 .ai-routing__toggle[aria-checked='true'][data-own] { --look: var(--accent); color: var(--on-accent); }
 .ai-routing__toggle[aria-disabled] { cursor: default; }
 @media (hover: hover) {
@@ -2302,7 +2302,8 @@ html {
 [data-layout="mobile"] .ai-routing__row { padding-inline: 8px; }
 [data-layout="mobile"] .ai-routing__row--feed { margin-left: 12px; padding-left: 0; }
 [data-layout="mobile"] .ai-routing__toggles { gap: 5px; }
-[data-layout="mobile"] .ai-routing__toggle { gap: 3px; padding-inline: 3px; font-size: 0.75rem; }
+[data-layout="mobile"] .ai-routing__toggle { gap: 3px; font-size: 0.75rem; }
+[data-layout="mobile"] .ai-routing__toggle[aria-checked='false'] > span { padding-inline: 7px; }
 /* Couleurs forcées : le fond disparaît, la coche dit « allumé » et le gras « réglé ici ». */
 @media (forced-colors: active) {
   .ai-routing__toggle { border: 1px solid ButtonText; }
