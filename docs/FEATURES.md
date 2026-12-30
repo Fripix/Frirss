@@ -6089,80 +6089,75 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   et elles reviennent intactes dès qu'il la rend. Mobile : nom et état sur une
   ligne qui passe à la ligne, champ pleine largeur, boutons dessous (tient à
   320 px), cibles de 44 pt.
-- **Interface — « Par flux et catégorie »** (`ai/RoutingBlock.tsx`, bouton de
-  choix dans `ai/RoutingControls.tsx`, juste sous « Traduction », pour tous,
+- **Interface — « Par flux et catégorie »** (`ai/RoutingBlock.tsx`, boutons
+  dans `ai/RoutingControls.tsx`, juste sous « Traduction », pour tous,
   admin compris) : le fournisseur et les quatre automatismes, réglés par
-  catégorie et par flux. **Un réglage à la fois** (1.12.1) : en tête, cinq
-  boutons (`Segmented` : « Résumer », « Traduire », « Résumé FR »,
-  « Panneau », « IA ») choisissent le réglage montré, une phrase dit ce qu'il
-  fait (`keySummary`, `keyTranslate`, `keySummaryTranslate`, `keyPanel`,
-  `keyProvider`), et chaque ligne porte ce réglage **écrit en toutes
-  lettres**. Toujours **une ligne par catégorie, une ligne par flux, jamais
-  deux** (demande du propriétaire, 2026-10-22). Changer de réglage garde les
-  catégories dépliées.
-  **Pourquoi** : de 1.8.0 à 1.12.0, une matrice montrait les cinq colonnes d'un
-  coup, en icônes à quatre aspects (plein ou cerclé, vert ou gris) qui
-  changeaient d'état à chaque clic. Il fallait une légende de dix lignes pour
-  la lire, et les colonnes prenaient la place des noms : 37 px pour « La
-  Gazette du Lac » sur un ordinateur en français, 0 en ukrainien. La légende
-  (`RoutingKey`), les icônes et le cycle au clic sont partis avec elle. Ce
-  qu'on perd : voir les cinq réglages d'un flux d'un seul regard.
-  **Le choix** (`ChoicePicker`) : « Comme au-dessus (oui) » / « Comme au-dessus
-  (non) », « Oui », « Non » (`ai.routing.inheritOn` / `inheritOff` / `yes` /
-  `no`). « Au-dessus » : la catégorie pour un flux, les réglages généraux pour
-  une catégorie ou un flux sans catégorie (une ligne d'aide le dit,
-  `ai.routing.hint`) ; la parenthèse dit ce que cela donne **en ce moment**,
-  même dans la liste d'une ligne qui a sa propre valeur. Un flux rangé dans
-  **deux catégories** peut suivre l'autre que celle affichée au-dessus (un
-  « Oui » l'emporte sur un « Non ») : elle est alors nommée, « Oui (par
-  Culture) » (`byCategoryOn` / `byCategoryOff`, `decidingCategory` de
-  `lib/aiAuto.ts`). Un nom trop long est coupé sur la ligne, entier dans la
-  liste. Une valeur propre est
-  en demi-gras et couleur de titre, un « Comme au-dessus » en gris : les mots
-  portent l'état, l'aspect aide seulement à repérer les lignes réglées. Le
-  bouton ouvre la liste **par portail** : `Popover` (des `menuitemradio`) au
-  format bureau, `BottomSheet` (de simples boutons, `aria-current` sur le choix
-  en cours) ailleurs ; le focus revient au bouton à la fermeture, choix fait ou
-  non. Reprendre le choix en cours n'écrit rien. Son nom accessible commence par
-  ce qui est écrit, puis dit le réglage et la ligne : « Non — Résumer
-  automatiquement les articles de X » (`autoSummaryFor`, `autoTranslateFor`,
-  `summaryTranslateFor`, `panelFor`).
+  catégorie et par flux. **Tout se voit d'un coup, tout se change en un clic**
+  (1.12.1) : chaque catégorie et chaque flux a son nom et son IA sur une
+  ligne, et dessous quatre boutons qui portent leur **mot** : « Résumer »,
+  « Traduire », « Résumé FR », « Panneau » (`SettingToggle`, `role="switch"`).
+  Une phrase dit comment les lire (`ai.routing.hint`), et « Que fait chaque
+  bouton ? » (`ai.routing.help`, un `<details>` replié) ce que fait chacun
+  (`keySummary`, `keyTranslate`, `keySummaryTranslate`, `keyPanel`,
+  `keyProvider`) ; la bulle d'un bouton dit sa valeur, d'où elle vient, et ce
+  qu'il fait.
+  **Pourquoi** : de 1.8.0 à 1.12.0, une matrice d'icônes demandait une légende
+  de dix lignes et prenait la place des noms (37 px pour « La Gazette du Lac »
+  sur un ordinateur). Une version intermédiaire, jamais publiée, montrait un
+  seul réglage à la fois : les noms tenaient, mais plus la vue d'ensemble.
+  **Aspects** : allumé, vert avec une **coche** ; éteint, gris. **Couleur
+  pleine et demi-gras** : réglé sur cette ligne (`data-own`). **Couleur pâle** :
+  la ligne suit ce qui est au-dessus — la catégorie pour un flux, les réglages
+  généraux pour une catégorie ou un flux sans catégorie. Contraste d'au moins
+  4,5:1 dans les six thèmes livrés.
+  **Un clic** inverse ce qui est montré. S'il ramène à ce que donne
+  « au-dessus », la valeur propre est retirée et la ligne **suit de nouveau** ;
+  sinon elle est écrite. On ne peut donc plus fixer une valeur égale à celle du
+  dessus ; une telle valeur déjà enregistrée est gardée et montrée comme réglée.
+  Un flux rangé dans **deux catégories** peut suivre l'autre que celle affichée
+  au-dessus (un « Oui » l'emporte sur un « Non ») : une ligne sous ses boutons
+  la nomme, « Traduire — Oui (par Culture) » (`byCategoryOn` / `byCategoryOff`,
+  `decidingCategory` de `lib/aiAuto.ts`).
   **« Résumé FR » suit aussi « Traduire »** : sur une ligne dont l'article est
   traduit automatiquement (catégorie à `true`, ou `autoFor('translate')` pour un
-  flux), le volet de lecture traduit le résumé quoi que dise ce réglage. La
-  ligne affiche donc « Oui (par « Traduire ») » (`viaTranslate`,
-  `withTranslate`), même par-dessus un « Non » propre, et la liste ouverte coche
-  cette même ligne. « Non » y est inerte (`aria-disabled`) ; celui qui était
-  enregistré reste gardé et reprend si Traduire s'éteint. Seul un
-  « Oui » propre s'affiche tel quel. « FR » est la langue cible en code court
-  (`summaryTranslateShort`, `aiTranslationLanguage` ou la langue d'interface).
-  **IA** (le fournisseur) : « Par défaut » en gris, ou le nom du fournisseur.
+  flux), le volet de lecture traduit le résumé quoi que dise ce réglage. Le
+  bouton est donc allumé, pâle, même par-dessus un « Non » propre
+  (`withTranslate`) ; un clic n'écrit rien et l'explique dans un message,
+  « Résumé FR — Oui (par « Traduire ») » (`viaTranslate`, `aria-disabled`). Le
+  « Non » enregistré reste gardé et reprend si Traduire s'éteint. « FR » est la
+  langue cible en code court (`summaryTranslateShort`, `aiTranslationLanguage`
+  ou la langue d'interface).
+  **IA** (le fournisseur, `ChoicePicker`) : « Par défaut » en gris, ou le nom du
+  fournisseur en demi-gras. Le bouton ouvre la liste **par portail** : `Popover`
+  (des `menuitemradio`) au format bureau, `BottomSheet` (de simples boutons,
+  `aria-current` sur le choix en cours) ailleurs ; le focus revient au bouton à
+  la fermeture, choix fait ou non.
   Les choix suivent `providerChoices` (`lib/aiProviderChoices.ts`), **la même
   règle que `ProviderOptions`** : « Par défaut » (retire le réglage), un
   fournisseur sans clé utilisable listé mais **inerte** (`aria-disabled`, pas
   `disabled` : les flèches du popover s'y bloqueraient), « Fournisseur
   supprimé » tant que la valeur enregistrée n'existe plus. Précédence : **flux >
   catégorie > fournisseur préféré** (voir « Résolution »).
-  **Groupes** : chaque catégorie et ses flux sont cerclés, 8 px entre groupes,
+  **Groupes** : chaque catégorie et ses flux sont cerclés, 12 px entre groupes,
   dans l'ordre de `groupFeedsByCategory`, **tout replié à l'ouverture** — un flux
-  n'est rendu que déplié. La **bande** porte le bouton de dépli
-  (`aria-expanded`, `aria-controls` tant qu'il est déplié), le nom en gras, « N
-  flux » et « , N réglés » en `--accent` : les flux qui ont leur propre valeur
-  **pour le réglage montré**. Le dernier groupe, « Sans catégorie », n'a pas de
-  choix de groupe. Un flux rangé dans deux catégories apparaît sous chacune, et
-  « Comme au-dessus » y tient compte des deux.
-  **Place** : un nom prend jusqu'à deux lignes puis se coupe (`title` = nom
-  complet). À 320 px en français, « Comme au-dessus (non) » laisse 80 px au nom ;
-  si le mot le plus long du nom n'y tient pas, ou si le texte est agrandi, le
-  choix passe dessous, à droite (`flex-wrap`, `.ai-routing__name`). Au doigt,
-  44 px de haut, les cinq boutons et les lignes des menus ancrés (`Popover`,
-  classe `anchored-menu`) compris, tablette à l'horizontale comprise. Mesuré avec 600 flux dépliés : trois fois moins d'éléments que
-  la matrice.
+  n'est rendu que déplié. La catégorie est une **bande de titre** : fond marqué,
+  nom plus grand et gras, boutons plus hauts ; ses flux sont **en retrait**
+  dessous, sur le fond de la page. La bande porte le bouton de dépli
+  (`aria-expanded`, `aria-controls` tant qu'il est déplié), « N flux » et
+  « , N réglés » : les flux qui montrent au moins une valeur propre. Le dernier
+  groupe, « Sans catégorie », n'a pas de réglage de groupe. Un flux rangé dans
+  deux catégories apparaît sous chacune.
+  **Place** : un nom prend jusqu'à quatre lignes (`title` = nom complet). Les
+  boutons vont par deux paires : une rangée de quatre, ou deux rangées de deux
+  quand les mots ne tiennent pas (320 px, ou une langue aux mots longs). Chacun
+  réserve la place de sa coche et de son gras (`data-word`), pour que rien ne
+  bouge au clic. Au doigt, 44 px à toucher, tablette à l'horizontale comprise ;
+  un bouton n'en montre que 36, le reste déborde autour (`::before`).
   **Données inchangées** : `aiCategoryAutoSummary` / `aiCategoryAutoTranslate` /
   `aiCategoryAutoSummaryTranslate` / `aiCategoryPanel` (`{ nom: true | false }`)
   et `aiCategoryProviders`, `feedSettings[id].aiAutoSummary` / `.aiAutoTranslate`
   / `.aiAutoSummaryTranslate` / `.aiPanel` / `.aiProvider`, tous synchronisés ;
-  « Comme au-dessus » retire la valeur. Un fournisseur est relu par
+  suivre ce qui est au-dessus retire la valeur. Un fournisseur est relu par
   `normalizeAiProviderId` (une valeur corrompue vaut « par défaut »), un nom de
   catégorie par clé propre (`Object.hasOwn`). Priorité : **flux > catégorie >
   général**, par les mêmes règles que le volet de lecture (`autoFor`,
@@ -6174,17 +6169,17 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   « Résumer » et « Traduire » : chaque article de la ligne est résumé ou traduit
   **à l'ouverture**. « Résumé FR » : le résumé est traduit dès qu'il s'affiche
   (voir « Traduction automatique du résumé » plus bas). « Panneau » : le panneau
-  « Résumé IA » reste visible même sans résumé ; à « Non », il n'apparaît
+  « Résumé IA » reste visible même sans résumé ; éteint, il n'apparaît
   qu'avec une demande ou un résumé (voir « Interface — panneau »).
-  **Confirmations, une fois par compte** : passer « Traduire » à « Oui » sans
+  **Confirmations, une fois par compte** : allumer « Traduire » sans
   `aiAutoTranslateConfirmed` ouvre « Traduire automatiquement ? » (« Traduire
   un article entier coûte cinq à quinze fois un résumé, et chaque article de
   ce flux sera traduit à l'ouverture… » ; sur une catégorie, « chaque article
   de tous les flux de cette catégorie », 1.12.1) ;
   « Activer » écrit la valeur **et** pose le drapeau, « Annuler » ne change
-  rien. Passer « Résumer » à « Oui » quand le résumé automatique général est
+  rien. Allumer « Résumer » quand le résumé automatique général est
   éteint et que `aiAutoSummaryConfirmed` est faux ouvre la boîte du général
-  (`AutoSummaryConfirm`), avec le même effet. « Non » et « Comme au-dessus » ne
+  (`AutoSummaryConfirm`), avec le même effet. Éteindre et suivre de nouveau ne
   demandent jamais rien, et ni « Panneau » (il ne coûte rien) ni « Résumé FR »
   (un court appel sur un résumé déjà demandé) n'ont de confirmation. Les deux
   drapeaux sont synchronisés. Tests : `AiTab.test.tsx`.

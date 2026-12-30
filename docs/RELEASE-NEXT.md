@@ -31,8 +31,9 @@ la release publiée.
 - **Chercher un réglage** : un champ en haut des Préférences trouve un réglage
   par son nom ou un mot courant (« police », « sombre »), et ouvre la page au
   bon endroit.
-- **Réglages IA par flux** : un choix écrit par ligne, « Comme au-dessus »,
-  « Oui » ou « Non », à la place des icônes et de leur légende.
+- **Réglages IA par flux** : les quatre réglages de chaque ligne se voient d'un
+  coup, en toutes lettres, et s'allument ou s'éteignent d'un clic. Les noms des
+  flux sont entiers, et les icônes avec leur légende ont disparu.
 - **Barre des serveurs** : avec un seul serveur, elle ne prend plus de place ;
   elle revient avec un second. Préférences → Mise en page : Automatique,
   Toujours ou Jamais.

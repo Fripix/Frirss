@@ -4,14 +4,38 @@ import BottomSheet from '../../BottomSheet';
 import Popover from '../../ReadingPane/Popover';
 
 /**
- * Le choix d'une ligne de « Par flux et catégorie » : un bouton qui porte la
- * valeur en toutes lettres et ouvre la liste — en popover sous le bouton à la
- * souris, en feuille du bas au doigt, les deux rendus par portail sous
- * `<body>` (le tiroir mobile rognerait un `fixed` rendu ici).
+ * Un réglage en oui / non d'une ligne : son mot, avec une coche et du vert
+ * quand il est allumé. `own` : réglé sur cette ligne (couleur pleine) ; sinon
+ * la ligne suit ce qui est au-dessus (couleur pâle).
+ */
+export function SettingToggle({ word, name, title, on, own, inert, onToggle }: {
+  /** Ce qui est écrit : le nom court du réglage. */
+  word: string;
+  /** Nom accessible : le mot écrit, puis la ligne. */
+  name: string;
+  /** Ce que vaut le réglage et d'où il vient, puis ce qu'il fait. */
+  title: string;
+  on: boolean; own: boolean; inert?: boolean; onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={on} aria-label={name} title={title} aria-disabled={inert || undefined}
+      data-own={own || undefined} onClick={onToggle} className="ai-routing__toggle"
+    >
+      {on && <svg className="ai-routing__tick" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
+      <span data-word={word}>{word}</span>
+    </button>
+  );
+}
+
+/**
+ * Le choix de l'IA d'une ligne : un bouton qui porte la valeur en toutes
+ * lettres et ouvre la liste — en popover sous le bouton à la souris, en
+ * feuille du bas au doigt, les deux rendus par portail sous `<body>` (le
+ * tiroir mobile rognerait un `fixed` rendu ici).
  *
  * `own` : la ligne a sa propre valeur (texte de titre, demi-gras) ; sinon elle
- * suit ce qui est au-dessus (gris). L'état est dans les mots, l'aspect
- * n'aide qu'à repérer les lignes réglées.
+ * suit ce qui est au-dessus (gris).
  */
 export interface Choice<T> { value: T; label: string; disabled?: boolean }
 
@@ -68,7 +92,6 @@ export function ChoicePicker<T extends string | number | boolean | null>({ name,
         aria-haspopup={touch ? 'dialog' : 'menu'} aria-expanded={open} data-own={own || undefined}
         onClick={() => setOpen(true)}
         className="ai-routing__pick prefs-tap-row hover-tint"
-        style={{ color: own ? 'var(--list-title)' : 'var(--list-summary)', fontWeight: own ? 600 : undefined }}
       >
         <span className="truncate">{text}</span>
         <ChevronDown />

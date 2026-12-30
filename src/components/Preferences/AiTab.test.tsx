@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, within, screen, act } from '@testing-library/react';
 // Le nom passé à ces clés est ce que l'on vérifie : il est rendu après la clé.
-const NAMED = new Set(['ai.user.preferredDefault', 'ai.translation.uiLanguage', 'ai.routing.autoSummaryFor', 'ai.routing.autoTranslateFor', 'ai.routing.summaryTranslateFor', 'ai.routing.panelFor', 'ai.routing.categoryProviderFor', 'ai.routing.feedProviderFor', 'ai.routing.byCategoryOn', 'ai.routing.byCategoryOff', 'ai.admin.editTitle']);
+const NAMED = new Set(['ai.user.preferredDefault', 'ai.translation.uiLanguage', 'ai.routing.categoryProviderFor', 'ai.routing.feedProviderFor', 'ai.routing.byCategoryOn', 'ai.routing.byCategoryOff', 'ai.admin.editTitle']);
 // « Libellé — valeur » : les deux moitiés sont rendues, c'est leur assemblage qu'on vérifie.
 const tMock = (k: string, o?: Record<string, unknown>) =>
   k === 'ai.routing.labelValue' ? `${String(o?.label)} — ${String(o?.value)}` : NAMED.has(k) ? `${k}:${String(o?.name)}` : k;
@@ -951,29 +951,20 @@ describe('AiTab — « Par flux et catégorie »', () => {
   const LABEL: Record<Kind, string> = {
     Summary: 'ai.routing.autoSummary', Translate: 'ai.routing.autoTranslate', SummaryTranslate: 'ai.routing.summaryTranslateShort', Panel: 'ai.routing.panel',
   };
-  const FOR: Record<Kind, string> = {
-    Summary: 'ai.routing.autoSummaryFor', Translate: 'ai.routing.autoTranslateFor', SummaryTranslate: 'ai.routing.summaryTranslateFor', Panel: 'ai.routing.panelFor',
-  };
-  /** Montre un réglage : un seul à la fois, choisi en tête du bloc. */
-  const show = (label: string) => fireEvent.click(screen.getByRole('radio', { name: label }));
-  const showProvider = () => show('ai.routing.providerColumn');
-  /** Le bouton d'une ligne : son nom dit la valeur, le réglage et la ligne. */
-  const control = (kind: Kind, name: string) => {
-    show(LABEL[kind]);
-    return screen.getByRole('button', { name: new RegExp(` — ${FOR[kind].replace(/\./g, '\\.')}:${name}$`) });
-  };
-  const value = (kind: Kind, name: string) => control(kind, name).textContent;
-  const [YES, NO, ABOVE_YES, ABOVE_NO] = ['ai.routing.yes', 'ai.routing.no', 'ai.routing.inheritOn', 'ai.routing.inheritOff'];
+  /** L'interrupteur d'une ligne : son nom commence par le mot écrit, puis dit la ligne. */
+  const control = (kind: Kind, name: string, inside = document.body) => within(inside).getByRole('switch', { name: `${LABEL[kind]} — ${name}` });
+  /** Allumé ou éteint, en majuscules quand c'est réglé sur la ligne même. */
+  const look = (el: HTMLElement) => { const x = el.getAttribute('aria-checked') === 'true' ? 'oui' : 'non'; return el.dataset.own ? x.toUpperCase() : x; };
+  const value = (kind: Kind, name: string) => look(control(kind, name));
+  const press = (kind: Kind, name: string) => fireEvent.click(control(kind, name));
+  const says = (el: HTMLElement) => el.getAttribute('title')!.split('\n')[0].split(' — ')[1];
   /** Le bouton de fournisseur d'une ligne : son nom dit la ligne ET la valeur. */
-  const providerBtn = (name: string, category = false) => {
-    showProvider();
-    return screen.getByRole('button', { name: new RegExp(`^ai\\.routing\\.${category ? 'category' : 'feed'}ProviderFor:${name} — `) });
-  };
+  const providerBtn = (name: string, category = false) =>
+    screen.getByRole('button', { name: new RegExp(`^ai\\.routing\\.${category ? 'category' : 'feed'}ProviderFor:${name} — `) });
   const pick = (button: HTMLElement, option: string) => {
     fireEvent.click(button);
     fireEvent.click(screen.getByRole('menuitemradio', { name: option }));
   };
-  const set = (kind: Kind, name: string, option: string) => pick(control(kind, name), option);
   const band = (name: RegExp) => screen.getByRole('button', { name }).closest('[data-routing-row]') as HTMLElement;
   beforeEach(() => {
     reset();
@@ -986,35 +977,29 @@ describe('AiTab — « Par flux et catégorie »', () => {
     useAiStore.setState({ config: null });
   });
 
-  it('shows one setting at a time, chosen at the top, with what it does; categories collapsed with their feed count', () => {
-    useUiStore.setState({ feedSettings: { 'feed/2': { aiProvider: 1 } } });
+  it('shows every setting of a category at once, categories collapsed with their feed count', () => {
     render(<AiTab active />);
     expect(screen.getByText('ai.routing.title')).toBeTruthy();
-    const group = screen.getByRole('radiogroup', { name: 'ai.routing.chooseSetting' });
-    expect(within(group).getAllByRole('radio').map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([
-      ['ai.routing.autoSummary', 'true'], ['ai.routing.autoTranslate', 'false'], ['ai.routing.summaryTranslateShort', 'false'],
-      ['ai.routing.panel', 'false'], ['ai.routing.providerColumn', 'false'],
+    expect(within(band(/^Tech/)).getAllByRole('switch').map((b) => [b.textContent, look(b)])).toEqual([
+      ['ai.routing.autoSummary', 'non'], ['ai.routing.autoTranslate', 'non'], ['ai.routing.summaryTranslateShort', 'non'], ['ai.routing.panel', 'oui'],
     ]);
-    const what = () => document.querySelector('[data-routing-what]')!.textContent;
-    const seen = [what()];
-    for (const label of ['ai.routing.autoTranslate', 'ai.routing.summaryTranslateShort', 'ai.routing.panel', 'ai.routing.providerColumn']) { show(label); seen.push(what()); }
-    expect(seen).toEqual(['ai.routing.keySummary', 'ai.routing.keyTranslate', 'ai.routing.keySummaryTranslate', 'ai.routing.keyPanel', 'ai.routing.keyProvider']);
+    expect(providerBtn('Tech', true).textContent).toBe('ai.routing.default');
     expect(screen.getByRole('button', { name: /^Tech/ }).getAttribute('aria-expanded')).toBe('false');
     expect(within(band(/^Tech/)).getByText('ai.routing.feedCount')).toBeTruthy();
     expect(document.querySelectorAll('[data-routing-row="feed"]')).toHaveLength(0);
   });
-  it('« N réglés » counts the feeds tuned for the setting shown, not for another one', () => {
-    useUiStore.setState({ feedSettings: { 'feed/2': { aiProvider: 1 } } });
+  it('says what each button does in a folded help, and on the button itself', () => {
     render(<AiTab active />);
-    expect(screen.queryByText('ai.routing.overrides')).toBeNull();
-    showProvider();
-    expect(within(band(/^Tech/)).getByText('ai.routing.overrides')).toBeTruthy();
+    const help = document.querySelector<HTMLDetailsElement>('[data-routing-help]')!;
+    expect(help.open).toBe(false);
+    expect([...help.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['ai.routing.keySummary', 'ai.routing.keyTranslate', 'ai.routing.keySummaryTranslate', 'ai.routing.keyPanel', 'ai.routing.keyProvider']);
+    expect(control('Summary', 'Tech').getAttribute('title')).toBe('ai.routing.autoSummary — ai.routing.inheritOff\nai.routing.keySummary');
   });
-  it('keeps the open categories when another setting is shown', () => {
+  it.each([{ aiProvider: 1 }, { aiAutoSummary: false }, { aiAutoTranslate: true }, { aiAutoSummaryTranslate: true }, { aiPanel: false }])('« N réglés » counts a feed with %o', (own) => {
+    useUiStore.setState({ feedSettings: { 'feed/2': own } });
     render(<AiTab active />);
-    fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    show('ai.routing.panel');
-    expect(document.querySelectorAll('[data-routing-row="feed"]')).toHaveLength(2);
+    expect(within(band(/^Tech/)).getByText('ai.routing.overrides')).toBeTruthy();
+    expect(within(band(/^ai\.routing\.uncategorised/)).queryByText('ai.routing.overrides')).toBeNull();
   });
   it('sets the category provider from its band, through a menu, and gives the focus back', () => {
     render(<AiTab active />);
@@ -1044,19 +1029,19 @@ describe('AiTab — « Par flux et catégorie »', () => {
     expect(document.activeElement).toBe(button);
     expect(useUiStore.getState().aiCategoryProviders).toEqual({});
   });
-  it('one written choice per row, named with its value, its setting and its row; the uncategorised band has none', () => {
+  it('« N réglés » leaves out a stored « Non » that Translate overrides, since nothing shows it', () => {
+    useUiStore.setState({ feedSettings: { 'feed/2': { aiAutoSummaryTranslate: false } }, aiCategoryAutoTranslate: { Tech: true } });
     render(<AiTab active />);
-    for (const kind of ['Summary', 'Translate', 'SummaryTranslate', 'Panel'] as const) {
-      const button = control(kind, 'Tech');
-      expect(button.parentElement).toBe(band(/^Tech/));
-      expect(button.getAttribute('aria-label')).toBe(`${button.textContent} — ${FOR[kind]}:Tech`);
-      expect(button.getAttribute('title')).toBe(button.getAttribute('aria-label'));
-      expect(document.querySelectorAll('.ai-routing__pick')).toHaveLength(1);
-    }
-    // « Sans catégorie » n'a rien à régler au niveau du groupe.
+    expect(screen.queryByText('ai.routing.overrides')).toBeNull();
+    act(() => { useUiStore.setState({ aiCategoryAutoTranslate: {} }); });
+    expect(screen.getByText('ai.routing.overrides')).toBeTruthy();
+  });
+  it('the uncategorised band has nothing to set', () => {
+    render(<AiTab active />);
+    expect(within(band(/^ai\.routing\.uncategorised/)).queryAllByRole('switch')).toHaveLength(0);
     expect(band(/^ai\.routing\.uncategorised/).querySelector('.ai-routing__pick')).toBeNull();
   });
-  it('gives long names two lines and keeps the full name in a title', () => {
+  it('lets long names wrap and keeps the full name in a title', () => {
     const url = 'https://example.com/a-very-long-feed-address-without-any-space/feed.xml';
     const long = 'Une catégorie au nom vraiment très long, bien plus que la ligne';
     useFeedStore.setState({ subscriptions: [{ ...sub(1, [cat(long)]), title: url }] });
@@ -1069,54 +1054,46 @@ describe('AiTab — « Par flux et catégorie »', () => {
     }
     const css = fs.readFileSync(path.join(process.cwd(), 'src/styles/index.css'), 'utf8');
     const at = css.indexOf('.ai-routing__text {');
-    expect(css.slice(at, css.indexOf('}', at))).toMatch(/-webkit-line-clamp: 2;[^}]*overflow-wrap: break-word;/);
+    expect(css.slice(at, css.indexOf('}', at))).toMatch(/-webkit-line-clamp: 4;[^}]*overflow-wrap: anywhere;/);
   });
-  it('shows one row per feed: the name and one choice, in the body the band controls', () => {
+  it('shows one row per feed, with its four settings and its AI, in the body the band controls', () => {
     render(<AiTab active />);
     const toggle = screen.getByRole('button', { name: /^Tech/ });
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const rows = document.querySelectorAll('[data-routing-row="feed"]');
     expect(rows).toHaveLength(2);
-    expect(rows[0].children).toHaveLength(2);
-    expect(control('Summary', 'Flux 1').parentElement).toBe(rows[0]);
+    expect(within(rows[0] as HTMLElement).getAllByRole('switch').map((b) => b.getAttribute('aria-label'))).toEqual(Object.values(LABEL).map((label) => `${label} — Flux 1`));
+    expect(rows[0].contains(providerBtn('Flux 1'))).toBe(true);
     expect(document.getElementById(toggle.getAttribute('aria-controls') as string)?.contains(rows[0])).toBe(true);
     fireEvent.click(toggle);
     expect(document.querySelectorAll('[data-routing-row="feed"]')).toHaveLength(0);
     expect(toggle.getAttribute('aria-controls')).toBeNull();
   });
-  it('the menu offers « Comme au-dessus », « Oui », « Non », marks the current one, and picking it again writes nothing', () => {
+  it('one click turns a feed off under its category, the next one makes it follow again', () => {
     useUiStore.setState({ aiCategoryAutoSummary: { Tech: true }, aiAutoSummaryConfirmed: true });
     render(<AiTab active />);
-    fireEvent.click(control('Summary', 'Tech'));
-    // « Comme au-dessus » dit ce qu'il donnerait, même quand la ligne a sa propre valeur.
-    expect(within(screen.getByRole('menu', { name: 'ai.routing.autoSummaryFor:Tech' })).getAllByRole('menuitemradio').map((o) => [o.textContent, o.getAttribute('aria-checked')]))
-      .toEqual([[ABOVE_NO, 'false'], [YES, 'true'], [NO, 'false']]);
-    const before = useUiStore.getState().aiCategoryAutoSummary;
-    fireEvent.click(screen.getByRole('menuitemradio', { name: YES }));
-    expect(useUiStore.getState().aiCategoryAutoSummary).toBe(before);
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.activeElement).toBe(control('Summary', 'Tech'));
-  });
-  it('a feed under a category says what it follows, and writes its own value until sent back above', () => {
-    useUiStore.setState({ aiCategoryAutoSummary: { Tech: true }, aiAutoSummaryConfirmed: true });
-    render(<AiTab active />);
-    expect(value('Summary', 'Tech')).toBe(YES);
+    expect(value('Summary', 'Tech')).toBe('OUI');
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    expect(value('Summary', 'Flux 1')).toBe(ABOVE_YES);
-    set('Summary', 'Flux 1', NO);
+    expect([value('Summary', 'Flux 1'), says(control('Summary', 'Flux 1'))]).toEqual(['oui', 'ai.routing.inheritOn']);
+    press('Summary', 'Flux 1');
     expect(useUiStore.getState().feedSettings['feed/1'].aiAutoSummary).toBe(false);
-    expect(value('Summary', 'Flux 1')).toBe(NO);
-    set('Summary', 'Flux 1', YES);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(useUiStore.getState().feedSettings['feed/1'].aiAutoSummary).toBe(true);
-    expect(value('Summary', 'Flux 1')).toBe(YES);
-    expect(value('Summary', 'Flux 2')).toBe(ABOVE_YES);
+    expect([value('Summary', 'Flux 1'), says(control('Summary', 'Flux 1')), value('Summary', 'Flux 2')]).toEqual(['NON', 'ai.routing.no', 'oui']);
     expect(screen.getByText('ai.routing.overrides')).toBeTruthy();
-    set('Summary', 'Flux 1', ABOVE_YES);
+    press('Summary', 'Flux 1');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(useUiStore.getState().feedSettings['feed/1']).toBeUndefined();
-    expect(value('Summary', 'Flux 1')).toBe(ABOVE_YES);
+    expect(value('Summary', 'Flux 1')).toBe('oui');
     expect(screen.queryByText('ai.routing.overrides')).toBeNull();
+  });
+  it('a click always flips what is shown, even from a value equal to the one above', () => {
+    useUiStore.setState({ aiCategoryPanel: { Tech: true }, feedSettings: { 'feed/1': { aiPanel: true }, 'feed/2': { aiAutoSummaryTranslate: false } } });
+    render(<AiTab active />);
+    fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
+    press('Panel', 'Flux 1');
+    expect(value('Panel', 'Flux 1')).toBe('NON');
+    press('SummaryTranslate', 'Flux 2');
+    expect(value('SummaryTranslate', 'Flux 2')).toBe('OUI');
   });
   describe('a feed in two categories', () => {
     const two = () => {
@@ -1124,119 +1101,98 @@ describe('AiTab — « Par flux et catégorie »', () => {
       render(<AiTab active />);
       for (const name of [/^Actualités/, /^Culture/]) fireEvent.click(screen.getByRole('button', { name }));
     };
-    const under = (group: RegExp) => within(band(group).closest('li')!).getByRole('button', { name: /:Flux 1$/ });
+    const under = (kind: Kind, group: RegExp) => control(kind, 'Flux 1', band(group).closest('li')!);
+    const notes = (group: RegExp) => [...band(group).closest('li')!.querySelectorAll('[data-routing-elsewhere]')].map((x) => x.textContent);
     const BY = (on: boolean, name: string) => `ai.routing.${on ? 'byCategoryOn' : 'byCategoryOff'}:${name}`;
 
-    it('names the category that decides when it is not the one shown above, on the row, in its name and in the list', () => {
+    it('names the category that decides when it is not the one shown above, written on the row and on the button', () => {
       useUiStore.setState({ aiCategoryAutoSummary: { Actualités: false, Culture: true } });
       two();
-      const row = under(/^Actualités/);
-      expect(row.textContent).toBe(BY(true, 'Culture'));
-      expect(row.getAttribute('aria-label')).toContain(BY(true, 'Culture'));
-      expect(under(/^Culture/).textContent).toBe(ABOVE_YES);
+      expect([look(under('Summary', /^Actualités/)), says(under('Summary', /^Actualités/))]).toEqual(['oui', BY(true, 'Culture')]);
+      expect(notes(/^Actualités/)).toEqual([`${LABEL.Summary} — ${BY(true, 'Culture')}`]);
+      expect(says(under('Summary', /^Culture/))).toBe('ai.routing.inheritOn');
+      expect(notes(/^Culture/)).toEqual([]);
       // Un flux de cette seule catégorie suit bien ce qui est au-dessus.
-      expect(value('Summary', 'Flux 2')).toBe(ABOVE_NO);
-      fireEvent.click(row);
-      expect(screen.getByRole('menuitemradio', { name: BY(true, 'Culture') }).getAttribute('aria-checked')).toBe('true');
+      expect(value('Summary', 'Flux 2')).toBe('non');
     });
 
-    it('names it too under a category without a value, for a « Non » as for a « Oui », and for each setting', () => {
+    it('names it too under a category without a value, for an off as for an on, and for each setting', () => {
       useUiStore.setState({ aiCategoryPanel: { Culture: false }, aiCategoryAutoTranslate: { Culture: true }, aiCategoryAutoSummaryTranslate: { Culture: true } });
       two();
-      show(LABEL.Panel);
-      expect(under(/^Actualités/).textContent).toBe(BY(false, 'Culture'));
-      show(LABEL.Translate);
-      expect(under(/^Actualités/).textContent).toBe(BY(true, 'Culture'));
-      show(LABEL.SummaryTranslate);
       // « Traduire » impose déjà le résumé traduit : c'est lui qui est nommé.
-      expect(under(/^Actualités/).textContent).toBe('ai.routing.viaTranslate');
+      expect(says(under('SummaryTranslate', /^Actualités/))).toBe('ai.routing.viaTranslate');
+      expect(notes(/^Actualités/)).toEqual([`${LABEL.Translate} — ${BY(true, 'Culture')}`, `${LABEL.Panel} — ${BY(false, 'Culture')}`]);
     });
 
-    it('says « Comme au-dessus » when both categories agree or say nothing, and keeps its own value first', () => {
+    it('says nothing more when both categories agree or say nothing, nor when the feed has its own value', () => {
       useUiStore.setState({ aiCategoryAutoSummary: { Actualités: true, Culture: true } });
       two();
-      expect(under(/^Actualités/).textContent).toBe(ABOVE_YES);
-      expect(under(/^Culture/).textContent).toBe(ABOVE_YES);
+      expect([look(under('Summary', /^Actualités/)), look(under('Summary', /^Culture/)), notes(/^Actualités/)]).toEqual(['oui', 'oui', []]);
       act(() => { useUiStore.setState({ aiCategoryAutoSummary: {} }); });
-      expect(under(/^Actualités/).textContent).toBe(ABOVE_NO);
+      expect([look(under('Summary', /^Actualités/)), notes(/^Actualités/)]).toEqual(['non', []]);
       act(() => { useUiStore.setState({ aiCategoryAutoSummary: { Culture: true }, feedSettings: { 'feed/1': { aiAutoSummary: false } } }); });
-      expect(under(/^Actualités/).textContent).toBe(NO);
+      expect([look(under('Summary', /^Actualités/)), notes(/^Actualités/)]).toEqual(['NON', []]);
     });
   });
-  it('the row set here stands out by weight, the words say the state', () => {
-    useUiStore.setState({ aiCategoryPanel: { Tech: false } });
-    render(<AiTab active />);
-    fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    const [own, above] = [control('Panel', 'Tech'), control('Panel', 'Flux 1')];
-    expect([own.style.fontWeight, own.style.color, own.dataset.own]).toEqual(['600', 'var(--list-title)', 'true']);
-    expect([above.style.fontWeight, above.style.color, above.dataset.own]).toEqual(['', 'var(--list-summary)', undefined]);
-  });
-  it('« Résumé traduit » says « Oui (par Traduire) » on a row whose article is translated automatically', () => {
+  it('« Résumé traduit » is on, by Translate, on a row whose article is translated automatically', () => {
     useUiStore.setState({ aiCategoryAutoTranslate: { Tech: true }, aiCategoryAutoSummaryTranslate: {}, aiAutoSummaryTranslate: false });
     render(<AiTab active />);
-    expect(value('SummaryTranslate', 'Tech')).toBe('ai.routing.viaTranslate');
+    const row = (name: string) => [value('SummaryTranslate', name), says(control('SummaryTranslate', name))];
+    expect(row('Tech')).toEqual(['oui', 'ai.routing.viaTranslate']);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
     // Même un « Non » propre cède : le volet de lecture traduit quand même.
-    expect(value('SummaryTranslate', 'Flux 1')).toBe('ai.routing.viaTranslate');
+    expect(row('Flux 1')).toEqual(['oui', 'ai.routing.viaTranslate']);
     act(() => { useUiStore.setState({ feedSettings: { 'feed/1': { aiAutoSummaryTranslate: false } } }); });
-    expect(value('SummaryTranslate', 'Flux 1')).toBe('ai.routing.viaTranslate');
+    expect(row('Flux 1')).toEqual(['oui', 'ai.routing.viaTranslate']);
     act(() => { useUiStore.setState({ feedSettings: { 'feed/1': { aiAutoSummaryTranslate: true } } }); });
-    expect(value('SummaryTranslate', 'Flux 1')).toBe(YES);
+    expect(row('Flux 1')).toEqual(['OUI', 'ai.routing.yes']);
     // Traduire coupé sur le flux : le réglage retrouve ce qui est au-dessus.
     act(() => { useUiStore.setState({ feedSettings: { 'feed/1': { aiAutoTranslate: false } } }); });
-    expect(value('SummaryTranslate', 'Flux 1')).toBe(ABOVE_NO);
+    expect(row('Flux 1')).toEqual(['non', 'ai.routing.inheritOff']);
   });
-  it('« Résumé traduit » forced by Translate: « Non » is listed but inert, « Oui » and back above still work', () => {
+  it('« Résumé traduit » forced by Translate: a click says why and writes nothing; the stored « Non » is kept', () => {
+    const pushToast = vi.spyOn(useUiStore.getState(), 'pushToast');
     useUiStore.setState({ aiCategoryAutoTranslate: { Tech: true }, aiCategoryAutoSummaryTranslate: { Tech: false } });
     render(<AiTab active />);
-    fireEvent.click(control('SummaryTranslate', 'Tech'));
-    const no = screen.getByRole('menuitemradio', { name: NO });
-    expect(no.getAttribute('aria-disabled')).toBe('true');
-    // La liste coche ce que la ligne affiche ; le « Non » enregistré reprend si Traduire s'éteint.
-    expect(screen.getAllByRole('menuitemradio').filter((x) => x.getAttribute('aria-checked') === 'true').map((x) => x.textContent)).toEqual(['ai.routing.viaTranslate']);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'ai.routing.viaTranslate' }));
+    expect(control('SummaryTranslate', 'Tech').getAttribute('aria-disabled')).toBe('true');
+    press('SummaryTranslate', 'Tech');
+    expect(pushToast).toHaveBeenCalledWith(`${LABEL.SummaryTranslate} — ai.routing.viaTranslate`);
     expect(useUiStore.getState().aiCategoryAutoSummaryTranslate).toEqual({ Tech: false });
-    fireEvent.click(control('SummaryTranslate', 'Tech'));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: NO }));
-    expect(screen.getByRole('menu')).toBeTruthy();
-    fireEvent.click(screen.getByRole('menuitemradio', { name: YES }));
-    expect(useUiStore.getState().aiCategoryAutoSummaryTranslate).toEqual({ Tech: true });
-    // Sous un « Oui » propre, la liste annonce déjà ce que la ligne dira sans lui, et « Non » reste inerte.
-    fireEvent.click(control('SummaryTranslate', 'Tech'));
-    expect(screen.getAllByRole('menuitemradio').map((x) => [x.textContent, x.getAttribute('aria-checked'), x.getAttribute('aria-disabled')]))
-      .toEqual([['ai.routing.viaTranslate', 'false', null], [YES, 'true', null], [NO, 'false', 'true']]);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'ai.routing.viaTranslate' }));
+    // Un « Oui » propre s'enlève, puis Traduire l'impose encore.
+    act(() => { useUiStore.setState({ aiCategoryAutoSummaryTranslate: { Tech: true } }); });
+    expect([value('SummaryTranslate', 'Tech'), control('SummaryTranslate', 'Tech').getAttribute('aria-disabled')]).toEqual(['OUI', null]);
+    press('SummaryTranslate', 'Tech');
+    expect(pushToast).toHaveBeenCalledTimes(2);
     expect(useUiStore.getState().aiCategoryAutoSummaryTranslate).toEqual({});
-    expect(value('SummaryTranslate', 'Tech')).toBe('ai.routing.viaTranslate');
+    expect(value('SummaryTranslate', 'Tech')).toBe('oui');
+    pushToast.mockRestore();
   });
   it('a feed without a category follows the general settings', () => {
     render(<AiTab active />);
     fireEvent.click(screen.getByRole('button', { name: /^ai\.routing\.uncategorised/ }));
     // Le panneau est allumé d'origine (aiPanelAlways), Traduire n'a pas de réglage général.
-    expect(value('Panel', 'Flux 3')).toBe(ABOVE_YES);
-    expect(value('Translate', 'Flux 3')).toBe(ABOVE_NO);
+    expect(value('Panel', 'Flux 3')).toBe('oui');
+    expect(value('Translate', 'Flux 3')).toBe('non');
   });
-  it('« Panneau » and « Résumé traduit » write an explicit value without a cost confirmation, on a category and on a feed', () => {
+  it('« Panneau » and « Résumé traduit » switch without a cost confirmation, on a category and on a feed', () => {
     useUiStore.setState({ aiPanelAlways: false, aiAutoSummaryTranslate: true });
     render(<AiTab active />);
-    expect(value('Panel', 'Tech')).toBe(ABOVE_NO);
-    set('Panel', 'Tech', YES);
-    expect(value('SummaryTranslate', 'Tech')).toBe(ABOVE_YES);
-    set('SummaryTranslate', 'Tech', NO);
+    expect([value('Panel', 'Tech'), value('SummaryTranslate', 'Tech')]).toEqual(['non', 'oui']);
+    press('Panel', 'Tech');
+    press('SummaryTranslate', 'Tech');
     expect([useUiStore.getState().aiCategoryPanel, useUiStore.getState().aiCategoryAutoSummaryTranslate]).toEqual([{ Tech: true }, { Tech: false }]);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    set('Panel', 'Flux 1', NO);
-    set('SummaryTranslate', 'Flux 1', YES);
+    press('Panel', 'Flux 1');
+    press('SummaryTranslate', 'Flux 1');
     expect(useUiStore.getState().feedSettings['feed/1']).toMatchObject({ aiPanel: false, aiAutoSummaryTranslate: true });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect([value('Panel', 'Flux 1'), value('Panel', 'Flux 2'), value('SummaryTranslate', 'Flux 2')]).toEqual([NO, ABOVE_YES, ABOVE_NO]);
-    set('Panel', 'Tech', ABOVE_NO);
+    expect([value('Panel', 'Flux 1'), value('Panel', 'Flux 2'), value('SummaryTranslate', 'Flux 2')]).toEqual(['NON', 'oui', 'non']);
+    press('Panel', 'Tech');
     expect(useUiStore.getState().aiCategoryPanel).toEqual({});
   });
   it('a feed provider is set and set back to default from its row', () => {
     render(<AiTab active />);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    showProvider();
     expect(screen.getAllByRole('button', { name: /^ai\.routing\.feedProviderFor/ })).toHaveLength(2);
     pick(providerBtn('Flux 1'), 'Ollama');
     expect(useUiStore.getState().feedSettings['feed/1'].aiProvider).toBe(1);
@@ -1277,7 +1233,6 @@ describe('AiTab — « Par flux et catégorie »', () => {
     useFeedStore.setState({ subscriptions: [sub(1, [cat('constructor')]), sub(2, [cat('Tech')])] });
     useUiStore.setState({ feedSettings: { 'feed/2': { aiProvider: '3' as unknown as number } } });
     render(<AiTab active />);
-    showProvider();
     for (const b of screen.getAllByRole('button', { name: /^(constructor|Tech)/ })) fireEvent.click(b);
     for (const b of screen.getAllByRole('button', { name: /^ai\.routing\.(category|feed)ProviderFor/ })) {
       expect(b.getAttribute('aria-label')).toMatch(/ — ai\.routing\.default$/);
@@ -1287,7 +1242,7 @@ describe('AiTab — « Par flux et catégorie »', () => {
   it('a category « Traduire » asks for confirmation once, then not again', async () => {
     useFeedStore.setState({ subscriptions: [sub(1, [cat('Tech')]), sub(2, [cat('Science')])] });
     render(<AiTab active />);
-    set('Translate', 'Tech', YES);
+    press('Translate', 'Tech');
     expect(useUiStore.getState().aiCategoryAutoTranslate).toEqual({});
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('ai.routing.translateConfirmTitle')).toBeTruthy();
@@ -1299,45 +1254,45 @@ describe('AiTab — « Par flux et catégorie »', () => {
     });
     expect(useUiStore.getState().aiAutoTranslateConfirmed).toBe(true);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(value('Translate', 'Tech')).toBe(YES);
-    set('Translate', 'Science', YES);
+    expect(value('Translate', 'Tech')).toBe('OUI');
+    press('Translate', 'Science');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useUiStore.getState().aiCategoryAutoTranslate).toEqual({ Tech: true, Science: true });
     // Revenir au-dessus ne demande rien.
-    set('Translate', 'Tech', ABOVE_NO);
+    press('Translate', 'Tech');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useUiStore.getState().aiCategoryAutoTranslate).toEqual({ Science: true });
   });
   it('a feed « Traduire » asks for the cost confirmation the first time too', () => {
     render(<AiTab active />);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    set('Translate', 'Flux 1', YES);
+    press('Translate', 'Flux 1');
     expect(within(screen.getByRole('dialog')).getByText('ai.routing.translateConfirmTitle')).toBeTruthy();
     expect(within(screen.getByRole('dialog')).getByText('ai.routing.translateConfirmMessage')).toBeTruthy();
     expect(useUiStore.getState().feedSettings['feed/1']).toBeUndefined();
   });
   it('cancelling leaves the row as it was', async () => {
     render(<AiTab active />);
-    set('Translate', 'Tech', YES);
+    press('Translate', 'Tech');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'dialog.cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(useUiStore.getState().aiCategoryAutoTranslate).toEqual({});
     expect(useUiStore.getState().aiAutoTranslateConfirmed).toBe(false);
-    expect(value('Translate', 'Tech')).toBe(ABOVE_NO);
+    expect(value('Translate', 'Tech')).toBe('non');
   });
-  it('« Non » on a feed under a translated category is an explicit false, without a question', () => {
+  it('turning a feed off under a translated category is an explicit false, without a question', () => {
     useUiStore.setState({ aiCategoryAutoTranslate: { Tech: true } });
     render(<AiTab active />);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    set('Translate', 'Flux 1', NO);
+    press('Translate', 'Flux 1');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useUiStore.getState().feedSettings['feed/1'].aiAutoTranslate).toBe(false);
-    expect([value('Translate', 'Flux 1'), value('Translate', 'Flux 2')]).toEqual([NO, ABOVE_YES]);
+    expect([value('Translate', 'Flux 1'), value('Translate', 'Flux 2')]).toEqual(['NON', 'oui']);
   });
   it('a feed « Résumer » opens the global confirmation when never confirmed', async () => {
     render(<AiTab active />);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    set('Summary', 'Flux 1', YES);
+    press('Summary', 'Flux 1');
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('ai.user.autoConfirmMessage')).toBeTruthy();
     expect(useUiStore.getState().feedSettings['feed/1']).toBeUndefined();
@@ -1349,162 +1304,55 @@ describe('AiTab — « Par flux et catégorie »', () => {
     // Le réglage global n'est pas touché : seul ce flux est résumé.
     expect(useUiStore.getState().aiAutoSummary).toBe(false);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    set('Summary', 'Tech', YES);
+    press('Summary', 'Tech');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useUiStore.getState().aiCategoryAutoSummary).toEqual({ Tech: true });
   });
-  it('under a global auto-summary: rows say « Comme au-dessus (oui) », no confirmation, and a category can be turned off', () => {
+  it('under a global auto-summary: rows are on without a confirmation, and a category can be turned off', () => {
     // Retour du propriétaire : « Panneau » suivait le global, « Résumer » non.
     useUiStore.setState({ aiAutoSummary: true, aiPanelAlways: true });
     render(<AiTab active />);
     fireEvent.click(screen.getByRole('button', { name: /^Tech/ }));
-    expect([value('Summary', 'Tech'), value('Panel', 'Tech'), value('Summary', 'Flux 1')]).toEqual([ABOVE_YES, ABOVE_YES, ABOVE_YES]);
+    expect([value('Summary', 'Tech'), value('Panel', 'Tech'), value('Summary', 'Flux 1')]).toEqual(['oui', 'oui', 'oui']);
     // Traduire n'a pas de réglage général.
-    expect(value('Translate', 'Tech')).toBe(ABOVE_NO);
-    set('Summary', 'Tech', NO);
+    expect(value('Translate', 'Tech')).toBe('non');
+    press('Summary', 'Tech');
     expect(useUiStore.getState().aiCategoryAutoSummary).toEqual({ Tech: false });
-    expect([value('Summary', 'Tech'), value('Summary', 'Flux 1')]).toEqual([NO, ABOVE_NO]);
-    set('Summary', 'Tech', YES);
+    expect([value('Summary', 'Tech'), value('Summary', 'Flux 1')]).toEqual(['NON', 'non']);
+    press('Summary', 'Tech');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(useUiStore.getState().aiCategoryAutoSummary).toEqual({ Tech: true });
+    expect(useUiStore.getState().aiCategoryAutoSummary).toEqual({});
   });
-  it('no legend is left: one line says what « Comme au-dessus » follows', () => {
+  it('the state never rests on colour alone: a tick when on', () => {
     render(<AiTab active />);
+    expect([control('Panel', 'Tech'), control('Summary', 'Tech')].map((b) => b.querySelectorAll('.ai-routing__tick').length)).toEqual([1, 0]);
     expect(screen.getByText('ai.routing.hint')).toBeTruthy();
-    expect(document.querySelector('[data-routing-key], [data-sample], .ai-routing svg:not([aria-hidden])')).toBeNull();
   });
-  it('on a touch tablet in the desktop layout: 44 px for the five buttons, the rows and the menu', () => {
+  it('on a touch tablet in the desktop layout: 44 px to touch for the names, the choices, the switches and the menu', () => {
     render(<AiTab active />);
-    const tabs = screen.getByRole('radiogroup', { name: 'ai.routing.chooseSetting' });
-    expect(tabs.classList).toContain('ai-routing__settings');
-    fireEvent.click(control('Panel', 'Tech'));
+    fireEvent.click(providerBtn('Tech', true));
     expect(screen.getByRole('menu').classList).toContain('anchored-menu');
     const css = fs.readFileSync(path.join(process.cwd(), 'src/styles/index.css'), 'utf8');
     const coarse = [...css.matchAll(/@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
-    for (const selector of ['.ai-routing__settings > button', 'button.ai-routing__name', '.ai-routing__pick', '.anchored-menu [role^="menuitem"]']) {
-      const rule = coarse.split('}').find((r) => r.split('{')[0].split(',').some((x) => x.trim() === selector));
-      expect(rule, selector).toMatch(/min-height: 44px/);
+    const rule = (selector: string) => coarse.split('}').find((r) => r.replace(/\/\*[\s\S]*?\*\//g, '').split('{')[0].split(',').some((x) => x.trim() === selector));
+    for (const selector of ['button.ai-routing__name', '.ai-routing__pick', '.ai-routing__help', '.anchored-menu [role^="menuitem"]']) {
+      expect(rule(selector), selector).toMatch(/min-height: 44px/);
     }
+    // Un interrupteur fait 36 px à l'œil, et déborde de 4 px en haut et en bas au doigt.
+    expect(rule('.ai-routing__row .ai-routing__toggle')).toMatch(/min-height: 36px/);
+    expect(rule('.ai-routing__toggle::before')).toMatch(/inset: -4px -2px/);
   });
-  it('on touch: 44 px targets, and the choices in a bottom sheet named after the setting and the row', () => {
+  it('on touch: the AI is chosen in a bottom sheet named after the row', () => {
     useUiStore.setState({ layoutMode: 'mobile' });
     render(<AiTab active />);
-    for (const el of [control('Panel', 'Tech'), screen.getByRole('button', { name: /^Tech/ })]) {
-      expect(el.classList.contains('prefs-tap-row')).toBe(true);
-    }
-    const button = control('Panel', 'Tech');
+    const button = providerBtn('Tech', true);
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(button);
-    const sheet = screen.getByRole('dialog', { name: 'ai.routing.panelFor:Tech' });
-    expect(within(sheet).getByRole('button', { name: ABOVE_YES }).getAttribute('aria-current')).toBe('true');
-    fireEvent.click(within(sheet).getByRole('button', { name: NO }));
-    expect(useUiStore.getState().aiCategoryPanel).toEqual({ Tech: false });
+    const sheet = screen.getByRole('dialog', { name: 'ai.routing.categoryProviderFor:Tech' });
+    expect(within(sheet).getByRole('button', { name: 'ai.routing.default' }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Ollama' }));
+    expect(useUiStore.getState().aiCategoryProviders).toEqual({ Tech: 1 });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(button);
-  });
-});
-
-describe('AiTab — « Mes clés »', () => {
-  const provider = (id: number, name: string, hasUserKey = false): AiProviderView =>
-    ({ id, name, type: 'openai', hasAdminKey: false, shared: false, hasUserKey, available: hasUserKey });
-  const config = (providers: AiProviderView[], userKeysAllowed = true): AiConfig =>
-    ({ enabled: true, providers, userKeysAllowed, dailyCap: 0, usageToday: 0, defaultProvider: null });
-  beforeEach(() => {
-    useAuthStore.setState({ backendUser: user });
-    // Le rechargement à l'affichage reste en attente ; celui qui suit un
-    // enregistrement répond.
-    vi.mocked(getAiConfig)
-      .mockReturnValueOnce(new Promise(() => {}))
-      .mockResolvedValue(config([provider(1, 'Claude', true), provider(2, 'Ollama')]));
-    useAiStore.setState({ config: config([provider(1, 'Claude'), provider(2, 'Ollama')]) });
-  });
-  afterEach(() => useAiStore.setState({ config: null }));
-  // Le rechargement à l'affichage est oublié : les assertions sur `getAiConfig`
-  // ne portent que sur celui qui suit l'enregistrement ou l'effacement.
-  const renderTab = () => { const r = render(<AiTab active />); vi.mocked(getAiConfig).mockClear(); return r; };
-
-  it('is absent while personal keys are not allowed', () => {
-    useAiStore.setState({ config: config([provider(1, 'Claude')], false) });
-    const { queryByText } = renderTab();
-    expect(queryByText('ai.keys.title')).toBeNull();
-  });
-  it('shows one row per provider, with its state and a password field', () => {
-    useAiStore.setState({ config: config([provider(1, 'Claude', true), provider(2, 'Ollama')]) });
-    const { getByText, getAllByLabelText, getAllByText, queryAllByRole } = renderTab();
-    expect(getByText('ai.keys.title')).toBeTruthy();
-    expect(getByText('ai.keys.hint')).toBeTruthy();
-    expect(getAllByText('ai.keys.set')).toHaveLength(1);
-    expect(getAllByText('ai.keys.none')).toHaveLength(1);
-    const fields = getAllByLabelText('ai.keys.field') as HTMLInputElement[];
-    expect(fields).toHaveLength(2);
-    for (const f of fields) {
-      expect([f.type, f.autocomplete, f.value]).toEqual(['password', 'new-password', '']);
-    }
-    // « Effacer » n'existe que sur la ligne qui a une clé.
-    expect(queryAllByRole('button', { name: 'ai.keys.clear' })).toHaveLength(1);
-  });
-  it('keeps « Enregistrer » disabled while the field is empty', () => {
-    const { getAllByRole } = renderTab();
-    for (const b of getAllByRole('button', { name: 'ai.keys.save' }) as HTMLButtonElement[]) expect(b.disabled).toBe(true);
-  });
-  it('saves a typed key, empties the field and reloads the config', async () => {
-    vi.mocked(setAiUserKey).mockResolvedValue({ ok: true, hasUserKey: true });
-    const { getAllByLabelText, getAllByRole, queryByDisplayValue } = renderTab();
-    fireEvent.change(getAllByLabelText('ai.keys.field')[0], { target: { value: 'sk-mine' } });
-    fireEvent.click(getAllByRole('button', { name: 'ai.keys.save' })[0]);
-    await waitFor(() => expect(setAiUserKey).toHaveBeenCalledWith(1, 'sk-mine'));
-    // Une région de statut par fournisseur, montée en permanence : celle de
-    // la ligne enregistrée dit « Enregistrée ».
-    await waitFor(() => expect(getAllByRole('status').some((s) => s.textContent === 'ai.keys.saved')).toBe(true));
-    expect((getAllByLabelText('ai.keys.field')[0] as HTMLInputElement).value).toBe('');
-    expect(getAiConfig).toHaveBeenCalled();
-    // La clé tapée n'est répétée nulle part.
-    expect(queryByDisplayValue('sk-mine')).toBeNull();
-    expect(document.body.textContent).not.toContain('sk-mine');
-  });
-  it('keeps what was typed in another row while one row saves', async () => {
-    vi.mocked(setAiUserKey).mockResolvedValue({ ok: true, hasUserKey: true });
-    const { getAllByLabelText, getAllByRole } = renderTab();
-    fireEvent.change(getAllByLabelText('ai.keys.field')[0], { target: { value: 'sk-one' } });
-    fireEvent.change(getAllByLabelText('ai.keys.field')[1], { target: { value: 'sk-two' } });
-    fireEvent.click(getAllByRole('button', { name: 'ai.keys.save' })[0]);
-    await waitFor(() => expect(setAiUserKey).toHaveBeenCalledWith(1, 'sk-one'));
-    await waitFor(() => expect((getAllByLabelText('ai.keys.field')[0] as HTMLInputElement).value).toBe(''));
-    expect((getAllByLabelText('ai.keys.field')[1] as HTMLInputElement).value).toBe('sk-two');
-  });
-  it('disables the row buttons while its request is in flight', async () => {
-    useAiStore.setState({ config: config([provider(1, 'Claude', true), provider(2, 'Ollama')]) });
-    let done: (v: { ok: true; hasUserKey: boolean }) => void = () => {};
-    vi.mocked(setAiUserKey).mockReturnValue(new Promise((r) => { done = r; }));
-    const { getAllByLabelText, getAllByRole } = renderTab();
-    fireEvent.change(getAllByLabelText('ai.keys.field')[0], { target: { value: 'sk-mine' } });
-    fireEvent.click(getAllByRole('button', { name: 'ai.keys.save' })[0]);
-    expect((getAllByRole('button', { name: 'ai.keys.save' })[0] as HTMLButtonElement).disabled).toBe(true);
-    expect((getAllByRole('button', { name: 'ai.keys.clear' })[0] as HTMLButtonElement).disabled).toBe(true);
-    done({ ok: true, hasUserKey: true });
-    await waitFor(() => expect(getAiConfig).toHaveBeenCalled());
-  });
-  it('clears a saved key', async () => {
-    useAiStore.setState({ config: config([provider(1, 'Claude', true)]) });
-    vi.mocked(setAiUserKey).mockResolvedValue({ ok: true, hasUserKey: false });
-    const { getByRole, findByRole } = renderTab();
-    fireEvent.click(getByRole('button', { name: 'ai.keys.clear' }));
-    // L'effacement se confirme (la clé serait à recoller).
-    const confirm = within(getByRole('dialog')).getByRole('button', { name: 'ai.keys.clear' });
-    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-    await act(async () => { fireEvent.click(confirm); });
-    await waitFor(() => expect(setAiUserKey).toHaveBeenCalledWith(1, null));
-    expect((await findByRole('status')).textContent).toBe('ai.keys.cleared');
-    expect(getAiConfig).toHaveBeenCalled();
-  });
-  it('says so when saving fails, and keeps the typed key for a retry', async () => {
-    vi.mocked(setAiUserKey).mockRejectedValue(new Error('boom'));
-    const { getAllByLabelText, getAllByRole, findByRole } = renderTab();
-    fireEvent.change(getAllByLabelText('ai.keys.field')[0], { target: { value: 'sk-mine' } });
-    fireEvent.click(getAllByRole('button', { name: 'ai.keys.save' })[0]);
-    const alert = await findByRole('alert');
-    expect(alert.textContent).toBe('ai.keys.error');
-    expect((getAllByLabelText('ai.keys.field')[0] as HTMLInputElement).value).toBe('sk-mine');
-    expect(getAiConfig).not.toHaveBeenCalled();
   });
 });

@@ -2209,62 +2209,104 @@ html {
    et se lit en entier au toucher (le champ) et dans le nom du bouton. */
 [data-layout="mobile"] .prefs-color-value { max-width: 120px; }
 
-/* « Par flux et catégorie » (Préférences → IA, `ai/RoutingBlock.tsx`) : une
-   ligne par catégorie et par flux, le nom à gauche, le choix écrit à droite.
-   Un nom long prend deux lignes, puis se coupe. Quand le choix ne laisse plus
-   la place du mot le plus long du nom (320 px, texte agrandi), il passe
-   dessous, à droite : `max-width` borne cette place pour une adresse sans
-   espace, qui se coupe alors n'importe où. */
-.ai-routing { display: grid; gap: 8px; }
-.ai-routing > li { min-width: 0; }
-.ai-routing__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 6px;
-  min-height: 36px;
-  padding: 2px 4px 2px 8px;
-}
-.ai-routing__row--feed { padding-left: 28px; }
-.ai-routing__name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 4.5rem;
-  max-width: 100%;
-}
+/* « Par flux et catégorie » (Préférences → IA, `ai/RoutingBlock.tsx`) : le nom
+   et l'IA sur une ligne, les quatre réglages dessous. La catégorie est une
+   bande de titre (fond, nom plus grand, boutons plus hauts) ; ses flux sont en
+   retrait sur le fond de la page. */
+.ai-routing { display: grid; gap: 12px; }
+.ai-routing__group { min-width: 0; border: 1px solid color-mix(in srgb, var(--list-title) 16%, transparent); border-radius: 8px; }
+.ai-routing__row { padding: 8px 10px 10px; }
+.ai-routing__row--category { background: color-mix(in srgb, var(--list-title) 9%, transparent); }
+.ai-routing__row--feed { margin-left: 22px; padding-left: 0; }
+.ai-routing__row--feed + .ai-routing__row--feed { border-top: 1px solid var(--panel-border); }
+.ai-routing__head { display: flex; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 28px; }
+.ai-routing__name { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 auto; }
 .ai-routing__text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   overflow: hidden;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   font-size: 0.8125rem;
   line-height: 1.3;
 }
+.ai-routing__row--category .ai-routing__text { font-size: 0.9375rem; font-weight: 700; }
+.ai-routing__count { display: block; font-size: 0.75rem; color: color-mix(in srgb, var(--list-title) 72%, transparent); }
+.ai-routing__count > span { color: color-mix(in srgb, var(--accent) 38%, var(--list-title)); font-weight: 600; }
 .ai-routing__pick {
+  color: color-mix(in srgb, var(--list-title) 72%, transparent);
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 4px;
-  max-width: 100%;
-  min-height: 32px;
-  margin-left: auto;
-  padding: 0 6px 0 8px;
+  max-width: 52%;
+  min-height: 28px;
+  padding: 0 4px;
   border-radius: 6px;
   font-size: 0.8125rem;
   cursor: pointer;
 }
-/* Une tablette tenue à l'horizontale a la disposition d'ordinateur : boutons et
-   menus ancrés y gardaient les 40 px communs. */
+.ai-routing__pick[data-own] { color: var(--list-title); font-weight: 600; }
+.ai-routing__toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ai-routing__pair { display: grid; grid-template-columns: 1fr 1fr; gap: inherit; flex: 1 1 auto; width: min-content; }
+/* Chaque mot réserve la place de sa coche et de son gras : toutes les lignes se
+   rangent pareil, et rien ne bouge au clic. */
+.ai-routing__toggle > span::after {
+  content: attr(data-word);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+.ai-routing__toggle[aria-checked='false'] > span { padding-inline: 7px; }
+.ai-routing__toggle {
+  --look: color-mix(in srgb, var(--list-title) 6%, transparent);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: 7px;
+  background: var(--look);
+  color: color-mix(in srgb, var(--list-title) 72%, transparent);
+  font-size: 0.78125rem;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.ai-routing__row--category .ai-routing__toggle { --look: var(--panel-bg); min-height: 32px; }
+.ai-routing__toggle[data-own] { --look: color-mix(in srgb, var(--list-title) 24%, transparent); color: var(--list-title); font-weight: 600; }
+.ai-routing__toggle[aria-checked='true'] { --look: color-mix(in srgb, var(--accent) 20%, var(--panel-bg)); color: color-mix(in srgb, var(--accent) 35%, var(--list-title)); }
+.ai-routing__toggle[aria-checked='true'][data-own] { --look: var(--accent); color: var(--on-accent); }
+.ai-routing__toggle[aria-disabled] { cursor: default; }
+@media (hover: hover) {
+  .ai-routing__toggle:not([aria-disabled]):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--list-title) 35%, transparent); }
+}
+.ai-routing__tick { width: 11px; height: 11px; flex: none; }
+.ai-routing__elsewhere { margin-top: 5px; font-size: 0.75rem; line-height: 1.3; color: color-mix(in srgb, var(--list-title) 72%, transparent); }
+/* Une tablette tenue à l'horizontale a la disposition d'ordinateur : le doigt
+   compte, pas la largeur. Les boutons y prennent toute leur hauteur. */
 @media (pointer: coarse) {
-  .ai-routing__settings > button,
   button.ai-routing__name,
   .ai-routing__pick,
+  .ai-routing__help,
   .anchored-menu [role^="menuitem"] { min-height: 44px; }
+  .ai-routing__help { padding-block: 12px; }
+  /* 36 px à l'œil, 44 au doigt : chaque flux a déjà deux lignes. */
+  .ai-routing__row .ai-routing__toggle { min-height: 36px; }
+  .ai-routing__toggle::before { content: ''; position: absolute; inset: -4px -2px; }
+  .ai-routing__toggles { margin-top: 2px; }
 }
-[data-layout="mobile"] .ai-routing__row { column-gap: 4px; padding: 2px 2px 2px 6px; }
-[data-layout="mobile"] .ai-routing__row--feed { padding-left: 14px; }
-[data-layout="mobile"] .ai-routing__pick { padding: 0 4px; }
+[data-layout="mobile"] .ai-routing__row { padding-inline: 8px; }
+[data-layout="mobile"] .ai-routing__row--feed { margin-left: 12px; padding-left: 0; }
+[data-layout="mobile"] .ai-routing__toggles { gap: 5px; }
+[data-layout="mobile"] .ai-routing__toggle { gap: 3px; padding-inline: 3px; font-size: 0.75rem; }
+/* Couleurs forcées : le fond disparaît, la coche dit « allumé » et le gras « réglé ici ». */
+@media (forced-colors: active) {
+  .ai-routing__toggle { border: 1px solid ButtonText; }
+}
 
 /* Actions de ligne révélées au survol (remise à zéro d'une couleur, déplacer /
    renommer / supprimer une étiquette). `opacity: 0` ne retire pas le ciblage :
