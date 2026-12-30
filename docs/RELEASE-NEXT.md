@@ -39,7 +39,7 @@ la release publiée.
   confirmation, une petite flèche à côté de « Tout lu » l'ouvre.
 - **Fin d'un article** : l'article suivant, l'original et le retour à la liste
   sont à portée, sans remonter.
-- **Liste plus serrée** : l'aperçu ne répète plus le titre, et disparaît quand il
+- **Liste plus claire** : l'aperçu ne répète plus le titre, et disparaît quand il
   n'a rien d'autre à dire (Developpez.com, Hacker News).
 - **Étiquettes sous les flux** : un réglage, dans Préférences → Étiquettes, place
   les flux en premier dans la barre latérale.

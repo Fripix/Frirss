@@ -2063,7 +2063,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   haut (voir « Trier par date de réception ou de publication »).
 - **L'aperçu ne répète pas le titre** (1.12.1, `src/lib/repeatedPreview.ts`,
   lignes et cartes). Le titre en tête du texte est retiré ; s'il ne reste pas 40
-  caractères, l'aperçu disparaît et la ligne raccourcit. Pareil pour un aperçu
+  caractères, l'aperçu disparaît (la ligne garde au moins la hauteur de ses
+  icônes). Pareil pour un aperçu
   fait seulement d'adresses, celui de Hacker News (« Article URL: … ») et le mot
   « Comments » seul. Restent entiers : une phrase qui commence par les mots du
   titre (« Rust 1.90 est sorti… », « Rust 1.90, la version… »), un titre de moins
