@@ -140,7 +140,8 @@
     "randomOffline": "随机：离线时不可用",
     "randomAgain": "重新抽取",
     "randomEmpty": "此次抽取没有文章。",
-    "randomEmptyHint": "请重新抽取，或在“偏好设置 › 阅读 › 随机”中调整最长时间范围。"
+    "randomEmptyHint": "请重新抽取，或在“偏好设置 › 阅读 › 随机”中调整最长时间范围。",
+    "markOlder": "将较早的文章标为已读…"
   },
   "articleRow": {
     "markRead": "标为已读",
@@ -212,7 +213,9 @@
     "videoOffline": "离线时视频不可用",
     "share": "分享",
     "copyLink": "复制链接",
-    "extractUnavailable": "无法获取全文：显示订阅源中的内容。"
+    "extractUnavailable": "无法获取全文：显示订阅源中的内容。",
+    "upNext": "下一篇",
+    "backToList": "返回列表"
   },
   "preferences": {
     "title": "偏好设置",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "显示收藏和稍后阅读的未读数",
       "nameIsCategory": "“{{name}}”已经是一个分类。",
       "nameIsLabel": "“{{name}}”已经是一个标签。",
-      "sortAlpha": "按字母顺序排序"
+      "sortAlpha": "按字母顺序排序",
+      "afterFeeds": "标签显示在订阅源下方",
+      "afterFeedsHint": "在侧边栏中，分类及其订阅源排在最前面。"
     },
     "labelSwatches": {
       "red": "红色",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "FreshRSS 中已没有标签“{{name}}”，一个待处理的操作重新创建了它。",
     "labelsRecreated": "FreshRSS 中已没有这些标签：{{names}}。待处理的操作重新创建了它们。",
     "labelsRecreatedCount_one": "FreshRSS 中已没有 {{count}} 个标签，一个待处理的操作重新创建了它。",
-    "labelsRecreatedCount_other": "FreshRSS 中已没有 {{count}} 个标签，待处理的操作重新创建了它们。"
+    "labelsRecreatedCount_other": "FreshRSS 中已没有 {{count}} 个标签，待处理的操作重新创建了它们。",
+    "markAllNoneOlder": "没有这么早的未读文章。"
   },
   "palette": {
     "title": "命令面板",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "超过 {{count}} 篇文章后将无法撤销。",
     "markAllConfirm": "标为已读",
     "markAboveTitle": "将上方的文章标为已读？",
-    "markBelowTitle": "将下方的文章标为已读？"
+    "markBelowTitle": "将下方的文章标为已读？",
+    "markAllScope": "要标记的文章",
+    "markAllEvery": "所有文章",
+    "olderThan1": "早于 1 天",
+    "olderThan3": "早于 3 天",
+    "olderThan7": "早于 1 周",
+    "markOlderTitle": "将较早的文章标为已读？"
   },
   "ai": {
     "summarize": "AI 摘要",

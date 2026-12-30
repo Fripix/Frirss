@@ -21,7 +21,7 @@ const label = (name: string) => `user/-/label/${name}`;
  */
 const ALICE_PREFS: Prefs = {
   viewMode: 'compact', showFavicons: false, topbarVisible: false, topbarChosen: true,
-  categoryOrder: [label('Avocat')], feedOrder: { [label('Avocat')]: ['feed/9'] }, labelOrder: [label('Divorce')], labelSortAlpha: false,
+  categoryOrder: [label('Avocat')], feedOrder: { [label('Avocat')]: ['feed/9'] }, labelOrder: [label('Divorce')], labelSortAlpha: false, labelsAfterFeeds: true,
   showLabelCounts: false, showLabelUnread: true, showSpecialTotals: false, showSpecialUnread: true,
   showDateSeparators: false, gridDateSeparators: true, showSourceInFeed: false, showSourceInAll: false,
   feedSettings: { '7|feed/9': { layout: 'grid', order: 'oldest' } }, appTitle: 'Journal d’Alice', appLogo: 'data:image/png;base64,QUxJQ0U=', logoMode: 'small',

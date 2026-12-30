@@ -1,3 +1,4 @@
+import { previewBeyondTitle } from './repeatedPreview';
 import { normalizeForSearch, stripHtml } from './searchMatch';
 
 /**
@@ -133,11 +134,11 @@ export function snippet(text: string, terms: readonly string[]): string | null {
  * le résumé — une ligne sans explication reste préférable à une ligne vide.
  */
 export function resultSummary(
-  article: { summary: string; content: string },
+  article: { title: string; summary: string; content: string },
   terms: readonly string[],
   visible = VISIBLE_SUMMARY,
 ): string {
-  if (!terms.length) return article.summary;
+  if (!terms.length) return previewBeyondTitle(article.title, article.summary);
   const inSummary = hitRanges(article.summary, terms)[0];
   // Le résumé porte le terme, mais l'y laisser ne suffit pas : au-delà des deux
   // lignes rendues, il est aussi invisible que s'il n'y était pas. Même

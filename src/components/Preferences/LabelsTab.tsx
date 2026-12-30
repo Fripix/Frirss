@@ -32,7 +32,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   // `labelNames.ts`) : un nom pris est refusé avant l'envoi, avec son motif.
   const owners = useMemo(() => nameOwners({ labels, categoryIds, folderIds }), [labels, categoryIds, folderIds]);
   const { labelColors, setLabelColor, toggleLabelInherit, removeLabelColor, getLabelColor, renameLabelColor } = useThemeStore();
-  const { labelOrder, setLabelOrder, labelSortAlpha, setLabelSortAlpha, showLabelCounts, setShowLabelCounts, showLabelUnread, setShowLabelUnread } = useUiStore();
+  const { labelOrder, setLabelOrder, labelSortAlpha, setLabelSortAlpha, labelsAfterFeeds, setLabelsAfterFeeds, showLabelCounts, setShowLabelCounts, showLabelUnread, setShowLabelUnread } = useUiStore();
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [dropGroupTarget, setDropGroupTarget] = useState<string | null>(null); // group name being hovered ('' = standalone)
@@ -210,6 +210,11 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
         <PrefRow
           label={t('preferences.labels.sortAlpha')}
           control={<ToggleSwitch checked={labelSortAlpha} onChange={setLabelSortAlpha} ariaLabel={t('preferences.labels.sortAlpha')} />}
+        />
+        <PrefRow
+          label={t('preferences.labels.afterFeeds')}
+          hint={t('preferences.labels.afterFeedsHint')}
+          control={<ToggleSwitch checked={labelsAfterFeeds} onChange={setLabelsAfterFeeds} ariaLabel={t('preferences.labels.afterFeeds')} />}
         />
         <PrefRow
           label={t('preferences.labels.showCounts')}

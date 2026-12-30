@@ -1,4 +1,5 @@
 import type { Filter } from '../types';
+import { isOlderEntry } from './entryId';
 
 export type MarkAllAction = 'mark' | 'ask';
 
@@ -41,4 +42,24 @@ export function markAllReadAction(confirmEnabled: boolean): MarkAllAction {
  */
 export function canMarkAllRead(filter: Filter): boolean {
   return filter !== 'starred' && filter !== 'readlater';
+}
+
+/** « Plus vieux que… » proposé par « Tout lu », en jours. `0` : tout. */
+export const OLDER_DAYS = [1, 3, 7] as const;
+export type MarkAllDays = 0 | (typeof OLDER_DAYS)[number];
+
+const DAY_MS = 86_400_000;
+
+/**
+ * La borne d'un « plus vieux que `days` jours », comptée depuis `now` : un
+ * identifiant d'entrée FreshRSS est un instant en microsecondes (`entryId.ts`).
+ * C'est celui de l'arrivée de l'article dans FreshRSS, pas sa publication.
+ */
+export function olderThanBound(now: number, days: number): string {
+  return (BigInt(Math.floor(now) - days * DAY_MS) * 1000n).toString();
+}
+
+/** Combien de ces identifiants sont à la borne ou avant. */
+export function countUpTo(ids: readonly string[], bound: string): number {
+  return ids.filter((id) => !isOlderEntry(bound, id)).length;
 }

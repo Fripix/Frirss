@@ -38,7 +38,7 @@ import {
   patchCorpusArticle, patchCorpusByEntry, inEntryRange, applyArticlePatch, withLabel,
   type Corpus, type CorpusEntry, type ArticlePatch, type EntryRange,
 } from '../lib/searchCorpus';
-import { canMarkAllRead } from '../lib/markAllRead';
+import { canMarkAllRead, countUpTo, OLDER_DAYS, olderThanBound, type MarkAllDays } from '../lib/markAllRead';
 import { afterReadChange, afterMembershipChange, type SpecialUnread } from '../lib/specialUnread';
 import { labelUnreadFromServer, afterLabelMembershipChange } from '../lib/labelUnread';
 import { useAuthStore } from './authStore';
@@ -1370,7 +1370,8 @@ export interface FeedState {
   retrySearch: () => Promise<void>;
   /** Montre la tranche de résultats suivante — purement local, aucun réseau. */
   showMoreSearchResults: () => void;
-  markAllAsRead: () => Promise<void>;
+  /** `days` : seulement ce que FreshRSS a reçu il y a plus de tant de jours ; `0`, tout. */
+  markAllAsRead: (days?: MarkAllDays) => Promise<void>;
   /** Prépare le retour en arrière pendant que la confirmation est à l'écran. */
   prepareMarkAllUndo: () => void;
   /** La question de « Tout lu » annulée : son relevé est abandonné. */
@@ -1439,6 +1440,8 @@ export interface FeedState {
    * l'écran ; `null` tant que FreshRSS n'a pas répondu, ou trop d'articles.
    */
   markAllCount: number | null;
+  /** Pareil pour chaque « plus vieux que… » (`OLDER_DAYS`), `null` tant que le relevé n'a rien dit. */
+  markAllOlder: Record<number, number> | null;
   /**
    * Le réglage demande la date de publication, mais la liste affichée est en
    * ordre de réception : « Plus anciens d'abord », renoncement de la lecture
@@ -2155,6 +2158,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   newInView: 0,
   listBound: null,
   markAllCount: null,
+  markAllOlder: null,
   listReceptionOrder: false,
   refreshPhase: 'idle',
   hasRefreshToken: false,
@@ -3658,17 +3662,24 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   prepareMarkAllUndo: () => {
     const plan = planMarkAll();
     markAllAsked = plan;
-    set({ markAllCount: null });
-    void plan.reading.then(({ count }) => { if (markAllAsked === plan) set({ markAllCount: count }); });
+    set({ markAllCount: null, markAllOlder: null });
+    void plan.reading.then(({ count, ids }) => {
+      if (markAllAsked !== plan) return;
+      set({
+        markAllCount: count,
+        markAllOlder: count === null ? null
+          : Object.fromEntries(OLDER_DAYS.map((d) => [d, countUpTo(ids ?? [], olderThanBound(plan.at, d))])),
+      });
+    });
   },
 
   // La question annulée, son relevé l'est aussi : gardé, il servait au « Tout
   // lu » suivant du même flux (confirmation désactivée entre-temps), et le
   // retour en arrière rendait non lus des articles lus à la main depuis.
-  cancelMarkAllUndo: () => { markAllAsked = null; set({ markAllCount: null }); },
+  cancelMarkAllUndo: () => { markAllAsked = null; set({ markAllCount: null, markAllOlder: null }); },
 
   // Mark all as read
-  markAllAsRead: async () => {
+  markAllAsRead: async (days = 0) => {
     // L'écran montre un tirage, l'écriture viderait la vue entière.
     if (get().randomView) return;
     // Favoris, À lire plus tard : l'écriture ignore le filtre et viderait toute
@@ -3729,7 +3740,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     for (const [since, of] of unreadSinceMarkAll) if (of === flux) since.clear();
     unreadSinceMarkAll.set(remisDepuis, flux);
     try {
-      const { bound, ids: avant, count, later, failed } = await plan.reading;
+      const { bound, ids: avant, count, later, failed } = days ? olderOnly(await plan.reading, plan.at, days) : await plan.reading;
       unreadSinceMarkAll.delete(remisDepuis); // la suite attend derrière la borne
       if (!memeContexte()) return;
       // FreshRSS n'a pas dit ce qu'il a de non lu, et l'écran ne permet pas de le
@@ -3742,7 +3753,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const epargne = (id: string) => bound !== null && isOlderEntry(bound, id);
       // Rien n'était là : aucun envoi. Une borne nulle vaudrait « maintenant »
       // pour FreshRSS, et prendrait les arrivées.
-      const rien = bound === '0' || (bound === null && count === 0);
+      const rien = bound === '0' || (count === 0 && (bound === null || days > 0));
       let parti: boolean;
       try {
         // Après les écritures « lu » en vol de la portée, et devant celles qui
@@ -3779,7 +3790,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // bas et la vue nue est rechargée, vidée elle aussi sous Non lus.
       const filter = filtreDemande;
       const searching = !!rechercheDemandee;
-      const emptied = filter === 'unread';
+      const emptied = filter === 'unread' && !days;
       const vueActive = memeVue();
       const remis = vueActive ? get().articles.filter((a) => !a.read && remisDepuis.has(a.id)) : [];
       // Sous Non lus la vue se vide, sauf des arrivées déjà à l'écran (entrées
@@ -3794,7 +3805,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         memCache.delete(key);
         rebuiltViews.delete(key);
         listPut(key, restent, null, undefined, false, vueActive ? higherBound(get().listBound, bound) : bound).catch(() => {});
-      } else if (!vueActive) {
+      } else if (!vueActive && !days) {
         // La liste lue de cette vue n'est plus à l'écran : un retour sur elle
         // la relira du serveur plutôt que de repeindre des lignes non lues.
         memCache.delete(viewKey(selectedFeed, filter));
@@ -3822,6 +3833,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // the poll reconciles them within the minute.
       const couverts = selectedFeed ? categoryStreamFeedIds(subscriptions, selectedFeed.id) : mainStreamFeedIds(subscriptions);
       const countsLeft = (counts: Record<string, number>) => {
+        // « Plus vieux que… » laisse des non-lus partout, et le relevé ne dit pas
+        // dans quels flux : hors d'un flux seul, les compteurs de FreshRSS,
+        // relus juste après, le disent.
+        if (days && (failed || count === null || !selectedFeed || couverts.length > 1)) return counts;
         const newCounts = { ...counts };
         for (const id of couverts) newCounts[id] = Math.min(counts[id] ?? 0, depuis(counts, id));
         // Le reste des arrivées se place où il y a de quoi, jamais deux fois : le
@@ -3843,13 +3858,17 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       set((state) => {
         const newCounts = countsLeft(state.unreadCounts);
         if (!vueActive) return { unreadCounts: newCounts };
-        const updated = (emptied ? [...restent, ...remis] : state.articles).map((a) => (epargne(a.id) ? a : { ...a, read: true }));
+        const lignes = emptied ? [...restent, ...remis]
+          : days && filter === 'unread' ? state.articles.filter((a) => epargne(a.id))
+            : state.articles;
+        const updated = lignes.map((a) => (epargne(a.id) ? a : { ...a, read: true }));
         return {
           articles: updated,
           continuation: emptied ? null : state.continuation,
           unreadCounts: newCounts,
           // Le geste a pu l'apprendre : un second clic épargne les arrivées.
-          listBound: higherBound(state.listBound, bound),
+          // Pas la borne d'un « plus vieux que… » : le « Tout lu » suivant s'y arrêterait.
+          listBound: days ? state.listBound : higherBound(state.listBound, bound),
           selectedArticle: state.selectedArticle && !epargne(state.selectedArticle.id)
             ? { ...state.selectedArticle, read: true }
             : state.selectedArticle,
@@ -3885,13 +3904,22 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }
       // Remis en non lus depuis le clic : le geste est refait, derrière celui-ci.
       for (const a of remis) void get().toggleRead({ ...a, read: true });
-      if (arrivees) void tellArrivals(viewIdentity(get()), later);
+      if (days) {
+        // Ce qui reste n'est pas une arrivée : aucun bandeau, seulement les compteurs.
+        void get().syncCounts();
+        // La liste a pu perdre son début (« Plus anciens d'abord ») : relue du serveur.
+        if (vueActive && !searching && !rien && filter === 'unread' && viewOrder(selectedFeed) !== 'newest') void get().loadArticles();
+      } else if (arrivees) void tellArrivals(viewIdentity(get()), later);
       // Le bandeau vit ICI et non dans la barre d'outils : c'est le store qui
       // sait combien d'articles étaient non lus (le relevé) et si le retour en
       // arrière est possible.
       const { default: i18n } = await import('../i18n');
       // Il n'y avait que des arrivées : le dire, au lieu d'annoncer un marquage
       // qui n'a rien changé, et rester là où elles sont.
+      if (days && rien) {
+        useUiStore.getState().pushToast(i18n.t('toast.markAllNoneOlder'));
+        return;
+      }
       if ((count === 0 || rien) && later) {
         useUiStore.getState().pushToast(i18n.t('toast.markAllOnlyNew'));
         return;
@@ -3909,7 +3937,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Issue #35 : vider un flux et passer au suivant, en une seule action.
       // Seulement si l'utilisateur est resté sur la vue vidée ; le bandeau
       // « Annuler » reste valable (il défait par identifiants, pas par vue).
-      if (vueActive && useUiStore.getState().markAllJumpNext) get().selectNextUnreadFeed({ afterMarkAll: true });
+      if (vueActive && !days && useUiStore.getState().markAllJumpNext) get().selectNextUnreadFeed({ afterMarkAll: true });
     } catch { /* ignore */ } finally {
       unreadSinceMarkAll.delete(remisDepuis);
       endBulk();
@@ -5659,7 +5687,7 @@ interface UnreadReading {
  * ailleurs consommerait sinon le relevé de la vue précédente, et le retour en
  * arrière rendrait non lus des articles qu'on n'a pas marqués.
  */
-interface MarkAllPlan { streamId: string; counts: Record<string, number>; reading: Promise<UnreadReading> }
+interface MarkAllPlan { streamId: string; at: number; counts: Record<string, number>; reading: Promise<UnreadReading> }
 
 /** Le « Tout lu » dont la question est à l'écran, s'il y en a un. */
 let markAllAsked: MarkAllPlan | null = null;
@@ -5679,7 +5707,19 @@ function planMarkAll(): MarkAllPlan {
     boundAsk.held = true;
     asked = boundAsk.asked;
   }
-  return { streamId, counts: s.unreadCounts, reading: readUnread(streamId, bound, top, asked) };
+  return { streamId, at: Date.now(), counts: s.unreadCounts, reading: readUnread(streamId, bound, top, asked) };
+}
+
+/**
+ * Le même relevé, réduit à ce qui a plus de `days` jours au moment du geste.
+ * Jamais au-delà de la borne de la liste : une horloge en avance n'y change rien.
+ */
+function olderOnly(read: UnreadReading, at: number, days: number): UnreadReading {
+  const cut = olderThanBound(at, days);
+  const bound = read.bound === null || isOlderEntry(cut, read.bound) ? cut : read.bound;
+  if (!read.ids) return { ...read, bound };
+  const ids = read.ids.filter((id) => !isOlderEntry(bound, id));
+  return { ...read, bound, ids: ids.length ? ids : null, count: ids.length, later: read.later + read.ids.length - ids.length };
 }
 
 /**

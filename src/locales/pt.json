@@ -140,7 +140,8 @@
     "randomOffline": "Aleatório: indisponível offline",
     "randomAgain": "Nova seleção",
     "randomEmpty": "Sem artigos nesta seleção.",
-    "randomEmptyHint": "Faça uma nova seleção ou altere a idade máxima em Preferências › Leitura › Aleatório."
+    "randomEmptyHint": "Faça uma nova seleção ou altere a idade máxima em Preferências › Leitura › Aleatório.",
+    "markOlder": "Marcar como lidos os artigos antigos…"
   },
   "articleRow": {
     "markRead": "Marcar como lido",
@@ -212,7 +213,9 @@
     "videoOffline": "Vídeo indisponível offline",
     "share": "Partilhar",
     "copyLink": "Copiar ligação",
-    "extractUnavailable": "Artigo completo indisponível: a mostrar o conteúdo do feed."
+    "extractUnavailable": "Artigo completo indisponível: a mostrar o conteúdo do feed.",
+    "upNext": "A seguir",
+    "backToList": "Voltar à lista"
   },
   "preferences": {
     "title": "Preferências",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "Mostrar os não lidos de Favoritos e Ler mais tarde",
       "nameIsCategory": "«{{name}}» já é uma categoria.",
       "nameIsLabel": "«{{name}}» já é uma etiqueta.",
-      "sortAlpha": "Ordenar alfabeticamente"
+      "sortAlpha": "Ordenar alfabeticamente",
+      "afterFeeds": "Etiquetas abaixo dos feeds",
+      "afterFeedsHint": "Na barra lateral, as categorias e os seus feeds vêm primeiro."
     },
     "labelSwatches": {
       "red": "Vermelho",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "A etiqueta «{{name}}» já não existia no FreshRSS. Uma ação pendente voltou a criá-la.",
     "labelsRecreated": "Estas etiquetas já não existiam no FreshRSS: {{names}}. As ações pendentes voltaram a criá-las.",
     "labelsRecreatedCount_one": "{{count}} etiqueta já não existia no FreshRSS. Uma ação pendente voltou a criá-la.",
-    "labelsRecreatedCount_other": "{{count}} etiquetas já não existiam no FreshRSS. As ações pendentes voltaram a criá-las."
+    "labelsRecreatedCount_other": "{{count}} etiquetas já não existiam no FreshRSS. As ações pendentes voltaram a criá-las.",
+    "markAllNoneOlder": "Nenhum artigo não lido é tão antigo."
   },
   "palette": {
     "title": "Paleta de comandos",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "Acima de {{count}} artigos, não será possível desfazer.",
     "markAllConfirm": "Marcar como lido",
     "markAboveTitle": "Marcar como lidos os artigos acima?",
-    "markBelowTitle": "Marcar como lidos os artigos abaixo?"
+    "markBelowTitle": "Marcar como lidos os artigos abaixo?",
+    "markAllScope": "Artigos a marcar",
+    "markAllEvery": "Todos os artigos",
+    "olderThan1": "Com mais de um dia",
+    "olderThan3": "Com mais de 3 dias",
+    "olderThan7": "Com mais de uma semana",
+    "markOlderTitle": "Marcar os artigos antigos como lidos?"
   },
   "ai": {
     "summarize": "Resumo IA",

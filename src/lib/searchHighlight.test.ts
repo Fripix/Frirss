@@ -91,7 +91,7 @@ describe('resultSummary', () => {
   const terms = ['docker'];
 
   it('garde le résumé quand il porte déjà le terme', () => {
-    const article = { summary: 'Un guide Docker pas à pas', content: '<p>peu importe</p>' };
+    const article = { title: '', summary: 'Un guide Docker pas à pas', content: '<p>peu importe</p>' };
     expect(resultSummary(article, terms)).toBe('Un guide Docker pas à pas');
   });
 
@@ -104,6 +104,7 @@ describe('resultSummary', () => {
    */
   it('recadre le résumé quand le terme y est trop loin pour rester visible', () => {
     const article = {
+      title: '',
       summary: `${'x'.repeat(150)} docker ${'y'.repeat(40)}`,
       content: '<p>peu importe</p>',
     };
@@ -114,6 +115,7 @@ describe('resultSummary', () => {
 
   it('montre un extrait du corps quand le résumé ne dit pas pourquoi la ligne est là', () => {
     const article = {
+      title: '',
       summary: 'Retour d’expérience sur mon serveur maison',
       content: `<p>${'x'.repeat(120)} tout tourne sous docker compose ${'y'.repeat(120)}</p>`,
     };
@@ -124,12 +126,12 @@ describe('resultSummary', () => {
   });
 
   it('retombe sur le résumé quand rien ne correspond nulle part', () => {
-    const article = { summary: 'Retour d’expérience', content: '<p>rien de pertinent</p>' };
+    const article = { title: '', summary: 'Retour d’expérience', content: '<p>rien de pertinent</p>' };
     expect(resultSummary(article, terms)).toBe('Retour d’expérience');
   });
 
   it('rend le résumé tel quel hors recherche', () => {
-    const article = { summary: 'Retour d’expérience', content: '<p>docker</p>' };
+    const article = { title: '', summary: 'Retour d’expérience', content: '<p>docker</p>' };
     expect(resultSummary(article, [])).toBe('Retour d’expérience');
   });
 });
@@ -142,7 +144,7 @@ describe('resultSummary', () => {
  */
 describe('resultSummary — colonne étroite (ligne à vignette, I3)', () => {
   const terms = ['electrique'];
-  const at = (n: number) => ({ summary: `${'x'.repeat(n)} electrique ${'y'.repeat(80)}`, content: '<p>peu importe</p>' });
+  const at = (n: number) => ({ title: '', summary: `${'x'.repeat(n)} electrique ${'y'.repeat(80)}`, content: '<p>peu importe</p>' });
 
   it('le terme au 56ᵉ caractère est recadré au début', () => {
     const rendu = resultSummary(at(55), terms, NARROW_SUMMARY);
@@ -167,14 +169,14 @@ describe('resultSummary — colonne étroite (ligne à vignette, I3)', () => {
   });
 
   it('un mot accentué cherché sans accent est recadré lui aussi, texte d’origine rendu', () => {
-    const article = { summary: `${'x'.repeat(60)} électrique ${'y'.repeat(80)}`, content: '' };
+    const article = { title: '', summary: `${'x'.repeat(60)} électrique ${'y'.repeat(80)}`, content: '' };
     const rendu = resultSummary(article, terms, NARROW_SUMMARY);
     expect(rendu.indexOf('électrique')).toBeGreaterThan(0);
     expect(rendu.indexOf('électrique')).toBeLessThanOrEqual(25);
   });
 
   it('le terme absent du résumé : l’extrait du corps, comme pour une ligne large', () => {
-    const article = { summary: 'Rien ici', content: `<p>${'x'.repeat(100)} voiture electrique ${'y'.repeat(100)}</p>` };
+    const article = { title: '', summary: 'Rien ici', content: `<p>${'x'.repeat(100)} voiture electrique ${'y'.repeat(100)}</p>` };
     expect(resultSummary(article, terms, NARROW_SUMMARY)).toBe(resultSummary(article, terms));
   });
 
@@ -183,7 +185,7 @@ describe('resultSummary — colonne étroite (ligne à vignette, I3)', () => {
   });
 
   it('un résumé court qui porte le terme n’est pas recadré (rien à couper)', () => {
-    const article = { summary: 'Une voiture electrique', content: '' };
+    const article = { title: '', summary: 'Une voiture electrique', content: '' };
     expect(resultSummary(article, terms, NARROW_SUMMARY)).toBe('Une voiture electrique');
   });
 });

@@ -40,6 +40,7 @@ import FeedFavicon from '../FeedFavicon';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
 import { fillSwipeGhost, removeSwipeGhost, type GhostAi, type GhostLabel } from './swipeGhost';
 import { expandOnFirstSummary } from './aiPanelExpand';
+import ArticleEnd from './ArticleEnd';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { requestAiSummary, requestAiTranslation, saveToInstapaper, instapaperErrorCode, type AiSummaryResult, type AiProviderView } from '../../api/backend';
 import { useInstapaperStore, instapaperConnected, INSTAPAPER_SAVE_EVENT } from '../../stores/instapaperStore';
@@ -190,6 +191,11 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const openOriginalKey = useUiStore((s) => s.shortcuts.openOriginal);
   const autoExtractDefault = useUiStore((s) => s.autoExtractDefault);
   const readingFocus = useUiStore((s) => s.readingFocus);
+  // Le même que la flèche bas et le balayage (`selectNextArticle`).
+  const nextInList = useFeedStore((s) => {
+    const at = s.selectedArticle ? s.articles.findIndex((a) => a.id === s.selectedArticle?.id) : -1;
+    return at < 0 ? null : s.articles[at + 1] ?? null;
+  });
   // L'icône du flux dans l'en-tête de l'article suit celle de la liste (#38) :
   // coupée dans la liste, elle l'est aussi ici.
   const showListFavicons = useUiStore((s) => s.showListFavicons);
@@ -2579,6 +2585,18 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                 {t('readingPane.retry')}
               </button>
             </p>
+          )}
+          {!showSkeleton && (
+            <ArticleEnd
+              article={article}
+              next={nextInList}
+              onNext={(next) => {
+                // La carte change d'article sous le focus, tout en bas : il repart du haut.
+                scrollContainerRef.current?.focus({ preventScroll: true });
+                selectArticle(next);
+              }}
+              onBack={showBack ? () => selectArticle(null) : undefined}
+            />
           )}
         </article>
         </div>

@@ -140,7 +140,8 @@
     "randomOffline": "Casuale: non disponibile offline",
     "randomAgain": "Nuova estrazione",
     "randomEmpty": "Nessun articolo in questa estrazione.",
-    "randomEmptyHint": "Fai una nuova estrazione o modifica l’età massima in Preferenze › Lettura › Casuale."
+    "randomEmptyHint": "Fai una nuova estrazione o modifica l’età massima in Preferenze › Lettura › Casuale.",
+    "markOlder": "Segna come letti gli articoli più vecchi…"
   },
   "articleRow": {
     "markRead": "Segna come letto",
@@ -212,7 +213,9 @@
     "videoOffline": "Video non disponibile offline",
     "share": "Condividi",
     "copyLink": "Copia link",
-    "extractUnavailable": "Articolo completo non disponibile: ecco il contenuto del feed."
+    "extractUnavailable": "Articolo completo non disponibile: ecco il contenuto del feed.",
+    "upNext": "A seguire",
+    "backToList": "Torna all'elenco"
   },
   "preferences": {
     "title": "Preferenze",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "Mostra i non letti di Preferiti e Leggi più tardi",
       "nameIsCategory": "«{{name}}» è già una categoria.",
       "nameIsLabel": "«{{name}}» è già un’etichetta.",
-      "sortAlpha": "Ordina alfabeticamente"
+      "sortAlpha": "Ordina alfabeticamente",
+      "afterFeeds": "Etichette sotto i feed",
+      "afterFeedsHint": "Nella barra laterale, le categorie e i loro feed vengono prima."
     },
     "labelSwatches": {
       "red": "Rosso",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "L’etichetta «{{name}}» non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata.",
     "labelsRecreated": "Queste etichette non esistevano più in FreshRSS: {{names}}. Le azioni in attesa le hanno ricreate.",
     "labelsRecreatedCount_one": "{{count}} etichetta non esisteva più in FreshRSS. Un’azione in attesa l’ha ricreata.",
-    "labelsRecreatedCount_other": "{{count}} etichette non esistevano più in FreshRSS. Le azioni in attesa le hanno ricreate."
+    "labelsRecreatedCount_other": "{{count}} etichette non esistevano più in FreshRSS. Le azioni in attesa le hanno ricreate.",
+    "markAllNoneOlder": "Nessun articolo non letto è così vecchio."
   },
   "palette": {
     "title": "Palette dei comandi",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "Oltre {{count}} articoli, l’operazione non è annullabile.",
     "markAllConfirm": "Segna come letto",
     "markAboveTitle": "Segnare come letti gli articoli sopra?",
-    "markBelowTitle": "Segnare come letti gli articoli sotto?"
+    "markBelowTitle": "Segnare come letti gli articoli sotto?",
+    "markAllScope": "Articoli da segnare",
+    "markAllEvery": "Tutti gli articoli",
+    "olderThan1": "Più vecchi di un giorno",
+    "olderThan3": "Più vecchi di 3 giorni",
+    "olderThan7": "Più vecchi di una settimana",
+    "markOlderTitle": "Segnare gli articoli più vecchi come letti?"
   },
   "ai": {
     "summarize": "Riassunto IA",

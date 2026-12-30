@@ -140,7 +140,8 @@
     "randomOffline": "Zufällig: offline nicht verfügbar",
     "randomAgain": "Neue Auswahl",
     "randomEmpty": "Keine Artikel in dieser Auswahl.",
-    "randomEmptyHint": "Starten Sie eine neue Auswahl oder ändern Sie das maximale Alter unter Einstellungen › Lesen › Zufällig."
+    "randomEmptyHint": "Starten Sie eine neue Auswahl oder ändern Sie das maximale Alter unter Einstellungen › Lesen › Zufällig.",
+    "markOlder": "Ältere Artikel als gelesen markieren…"
   },
   "articleRow": {
     "markRead": "Als gelesen markieren",
@@ -212,7 +213,9 @@
     "videoOffline": "Video offline nicht verfügbar",
     "share": "Teilen",
     "copyLink": "Link kopieren",
-    "extractUnavailable": "Vollständiger Artikel nicht verfügbar: Hier ist der Feed-Inhalt."
+    "extractUnavailable": "Vollständiger Artikel nicht verfügbar: Hier ist der Feed-Inhalt.",
+    "upNext": "Als Nächstes",
+    "backToList": "Zurück zur Liste"
   },
   "preferences": {
     "title": "Einstellungen",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "Ungelesene für Favoriten und Später lesen anzeigen",
       "nameIsCategory": "„{{name}}“ ist bereits eine Kategorie.",
       "nameIsLabel": "„{{name}}“ ist bereits ein Label.",
-      "sortAlpha": "Alphabetisch sortieren"
+      "sortAlpha": "Alphabetisch sortieren",
+      "afterFeeds": "Labels unter den Feeds",
+      "afterFeedsHint": "In der Seitenleiste stehen die Kategorien und ihre Feeds zuerst."
     },
     "labelSwatches": {
       "red": "Rot",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "Das Label „{{name}}“ gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",
     "labelsRecreated": "Diese Labels gab es in FreshRSS nicht mehr: {{names}}. Ausstehende Aktionen haben sie neu angelegt.",
     "labelsRecreatedCount_one": "{{count}} Label gab es in FreshRSS nicht mehr. Eine ausstehende Aktion hat es neu angelegt.",
-    "labelsRecreatedCount_other": "{{count}} Labels gab es in FreshRSS nicht mehr. Ausstehende Aktionen haben sie neu angelegt."
+    "labelsRecreatedCount_other": "{{count}} Labels gab es in FreshRSS nicht mehr. Ausstehende Aktionen haben sie neu angelegt.",
+    "markAllNoneOlder": "Kein ungelesener Artikel ist so alt."
   },
   "palette": {
     "title": "Befehlspalette",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "Ab {{count}} Artikeln lässt sich das nicht rückgängig machen.",
     "markAllConfirm": "Als gelesen markieren",
     "markAboveTitle": "Die Artikel darüber als gelesen markieren?",
-    "markBelowTitle": "Die Artikel darunter als gelesen markieren?"
+    "markBelowTitle": "Die Artikel darunter als gelesen markieren?",
+    "markAllScope": "Zu markierende Artikel",
+    "markAllEvery": "Alle Artikel",
+    "olderThan1": "Älter als ein Tag",
+    "olderThan3": "Älter als 3 Tage",
+    "olderThan7": "Älter als eine Woche",
+    "markOlderTitle": "Die älteren Artikel als gelesen markieren?"
   },
   "ai": {
     "summarize": "KI-Zusammenfassung",

@@ -66,3 +66,45 @@ describe('le compte de la question « Tout lu »', () => {
     expect(ask({ markAllCount: 0, newInView: 4 })).toContain('dialog.markAllTitleAll');
   });
 });
+
+describe('« Tout lu » : tous, ou seulement les anciens', () => {
+  const older = { 1: 3, 3: 2, 7: 0 };
+  const open = (confirm: boolean, name: string) => {
+    const markAllAsRead = vi.fn(async () => {});
+    useUiStore.setState({ confirmMarkAllRead: confirm } as never);
+    useFeedStore.setState({
+      articles: rows(3), filter: 'all', selectedFeed: feed, subscriptions: [feed], searchQuery: '', randomView: false,
+      loading: false, revalidating: false, continuation: null, listFailed: false, unreadCounts: { 'feed/1': 5 }, newInView: 0,
+      prepareMarkAllUndo: vi.fn(), loadArticles: vi.fn(async () => {}), markAllAsRead, markAllCount: 5, markAllOlder: older,
+    } as never);
+    const c = render(<ArticleList />);
+    fireEvent.click(c.getAllByRole('button', { name })[0]);
+    return { c, markAllAsRead };
+  };
+
+  it('la question donne le nombre de chaque choix, et marque celui qui est coché', async () => {
+    const { c, markAllAsRead } = open(true, 'articleList.markAllRead');
+    expect(c.getAllByRole('radio').map((r) => [r.closest('label')!.textContent, (r as HTMLInputElement).checked])).toEqual([
+      ['dialog.markAllEvery5', true], ['dialog.olderThan13', false], ['dialog.olderThan32', false], ['dialog.olderThan70', false],
+    ]);
+    fireEvent.click(c.getAllByRole('radio')[2]);
+    expect(c.getByRole('dialog').textContent).toContain('dialog.markAllTitle:2');
+    await vi.waitFor(() => { expect(c.getByRole('button', { name: 'dialog.markAllConfirm' }).getAttribute('aria-disabled')).toBeNull(); });
+    fireEvent.click(c.getByRole('button', { name: 'dialog.markAllConfirm' }));
+    expect(markAllAsRead).toHaveBeenCalledWith(3);
+  });
+
+  it('confirmation éteinte : « Tout lu » agit aussitôt, la flèche pose la question', () => {
+    const { c, markAllAsRead } = open(false, 'articleList.markAllRead');
+    expect(markAllAsRead).toHaveBeenCalledTimes(1);
+    expect(c.queryByRole('dialog')).toBeNull();
+    fireEvent.click(c.getAllByRole('button', { name: 'articleList.markOlder' })[0]);
+    expect((c.getAllByRole('radio')[1] as HTMLInputElement).checked).toBe(true);
+    expect(markAllAsRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('confirmation allumée : pas de flèche, le choix est dans la question', () => {
+    const { c } = open(true, 'articleList.markAllRead');
+    expect(c.queryByRole('button', { name: 'articleList.markOlder' })).toBeNull();
+  });
+});

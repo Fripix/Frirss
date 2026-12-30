@@ -285,6 +285,9 @@ export interface UiState {
   setLabelOrder: (order: string[]) => void;
   labelSortAlpha: boolean;
   setLabelSortAlpha: (v: boolean) => void;
+  /** Étiquettes après les catégories dans la barre latérale, au lieu d'avant. */
+  labelsAfterFeeds: boolean;
+  setLabelsAfterFeeds: (v: boolean) => void;
   /** Total des étiquettes dans la sidebar (le chiffre historique, lus compris). */
   showLabelCounts: boolean;
   setShowLabelCounts: (v: boolean) => void;
@@ -742,6 +745,11 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   setLabelSortAlpha: (v) => {
     writeLocal('frirss_labelSortAlpha', JSON.stringify(v));
     set({ labelSortAlpha: v });
+  },
+  labelsAfterFeeds: loadJson('frirss_labelsAfterFeeds', false),
+  setLabelsAfterFeeds: (v) => {
+    writeLocal('frirss_labelsAfterFeeds', JSON.stringify(v));
+    set({ labelsAfterFeeds: v });
   },
   // Show the article count next to each label in the sidebar.
   showLabelCounts: loadJson('frirss_showLabelCounts', true),
@@ -1430,7 +1438,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
     // JSON keys — state field name matches the localStorage suffix
     const jsonKeys = [
       'showFavicons', 'topbarVisible', 'topbarChosen', 'categoryOrder', 'feedOrder',
-      'labelOrder', 'labelSortAlpha', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread', 'showDateSeparators', 'gridDateSeparators',
+      'labelOrder', 'labelSortAlpha', 'labelsAfterFeeds', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread', 'showDateSeparators', 'gridDateSeparators',
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts',
       'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
       'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons', 'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed',
@@ -1477,6 +1485,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
           : k === 'aiPanelAlways' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().aiPanelAlways)
           : k === 'showSpecialTotals' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().showSpecialTotals)
           : k === 'showSpecialUnread' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().showSpecialUnread)
+          : k === 'labelsAfterFeeds' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().labelsAfterFeeds)
           : k === 'showLabelUnread' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().showLabelUnread)
           // Like autoExtractDefault: a non-boolean leaves the current value alone.
           : k === 'shortcuts' ? withDefaultShortcuts(prefs[k])
@@ -1511,7 +1520,7 @@ export function isUnreadOnly(key: string): boolean {
 // 2/3-column layout and sidebar visibility stay local to each device).
 export const UI_SYNC_KEYS = [
   'viewMode', 'showFavicons', 'topbarVisible', 'topbarChosen',
-  'categoryOrder', 'feedOrder', 'labelOrder', 'labelSortAlpha', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread',
+  'categoryOrder', 'feedOrder', 'labelOrder', 'labelSortAlpha', 'labelsAfterFeeds', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread',
   'showDateSeparators', 'gridDateSeparators', 'showSourceInFeed', 'showSourceInAll',
   'feedSettings', 'appTitle', 'appLogo', 'logoMode', 'shortcuts',
   'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',

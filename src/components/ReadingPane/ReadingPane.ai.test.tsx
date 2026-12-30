@@ -243,7 +243,8 @@ describe('ReadingPane — Résumé IA', () => {
         const row = getByRole('button', { name: 'ai.summarizeAction' });
         expect(row.classList.contains('sheet-row')).toBe(true);
         // Première rangée : avant « Ouvrir l'original ».
-        const original = getByRole('link', { name: 'readingPane.openOriginal' });
+        // Celui de la feuille : l'article en a un autre, tout en bas.
+        const original = within(row.closest('[role="dialog"]') as HTMLElement).getByRole('link', { name: 'readingPane.openOriginal' });
         expect(row.compareDocumentPosition(original) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         // Juste après le titre de la feuille (un `h2` depuis la 1.9.0).
         expect(row.previousElementSibling?.tagName).toBe('H2');

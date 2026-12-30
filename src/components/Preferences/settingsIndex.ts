@@ -138,6 +138,7 @@ export const SETTINGS: readonly Setting[] = [
 
   ...rows({ section: 'labels' }, [
     { label: 'preferences.labels.sortAlpha', also: ['preferences.search.words.order'] },
+    { label: 'preferences.labels.afterFeeds', also: ['preferences.labels.afterFeedsHint', 'preferences.search.words.order'] },
     ...['showCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread'].map((key) => ({ label: `preferences.labels.${key}`, also: ['preferences.search.words.counts'] })),
     { label: 'preferences.labels.resetColors', also: ['preferences.search.words.reset'] },
   ]),

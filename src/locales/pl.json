@@ -148,7 +148,8 @@
     "randomOffline": "Losowo: niedostępne offline",
     "randomAgain": "Nowe losowanie",
     "randomEmpty": "Brak artykułów w tym losowaniu.",
-    "randomEmptyHint": "Wykonaj nowe losowanie lub zmień maksymalny wiek w Preferencje › Czytanie › Losowo."
+    "randomEmptyHint": "Wykonaj nowe losowanie lub zmień maksymalny wiek w Preferencje › Czytanie › Losowo.",
+    "markOlder": "Oznacz starsze artykuły jako przeczytane…"
   },
   "articleRow": {
     "markRead": "Oznacz jako przeczytane",
@@ -220,7 +221,9 @@
     "videoOffline": "Wideo niedostępne offline",
     "share": "Udostępnij",
     "copyLink": "Kopiuj link",
-    "extractUnavailable": "Pełny artykuł niedostępny: wyświetlana jest treść kanału."
+    "extractUnavailable": "Pełny artykuł niedostępny: wyświetlana jest treść kanału.",
+    "upNext": "Następny",
+    "backToList": "Wróć do listy"
   },
   "preferences": {
     "title": "Preferencje",
@@ -400,7 +403,9 @@
       "showSpecialUnread": "Pokaż nieprzeczytane w Ulubionych i Do przeczytania później",
       "nameIsCategory": "„{{name}}” to już kategoria.",
       "nameIsLabel": "„{{name}}” to już etykieta.",
-      "sortAlpha": "Sortuj alfabetycznie"
+      "sortAlpha": "Sortuj alfabetycznie",
+      "afterFeeds": "Etykiety pod kanałami",
+      "afterFeedsHint": "Na pasku bocznym najpierw są kategorie i ich kanały."
     },
     "labelSwatches": {
       "red": "Czerwony",
@@ -1102,7 +1107,8 @@
     "labelsRecreatedCount_one": "{{count}} etykieta już nie istniała w FreshRSS. Oczekująca akcja utworzyła ją ponownie.",
     "labelsRecreatedCount_few": "{{count}} etykiety już nie istniały w FreshRSS. Oczekujące akcje utworzyły je ponownie.",
     "labelsRecreatedCount_many": "{{count}} etykiet już nie istniało w FreshRSS. Oczekujące akcje utworzyły je ponownie.",
-    "labelsRecreatedCount_other": "{{count}} etykiety już nie istniały w FreshRSS. Oczekujące akcje utworzyły je ponownie."
+    "labelsRecreatedCount_other": "{{count}} etykiety już nie istniały w FreshRSS. Oczekujące akcje utworzyły je ponownie.",
+    "markAllNoneOlder": "Żaden nieprzeczytany artykuł nie jest tak stary."
   },
   "palette": {
     "title": "Paleta poleceń",
@@ -1138,7 +1144,13 @@
     "markAllNoUndo": "Powyżej {{count}} artykułów nie da się tego cofnąć.",
     "markAllConfirm": "Oznacz jako przeczytane",
     "markAboveTitle": "Oznaczyć artykuły powyżej jako przeczytane?",
-    "markBelowTitle": "Oznaczyć artykuły poniżej jako przeczytane?"
+    "markBelowTitle": "Oznaczyć artykuły poniżej jako przeczytane?",
+    "markAllScope": "Artykuły do oznaczenia",
+    "markAllEvery": "Wszystkie artykuły",
+    "olderThan1": "Starsze niż dzień",
+    "olderThan3": "Starsze niż 3 dni",
+    "olderThan7": "Starsze niż tydzień",
+    "markOlderTitle": "Oznaczyć starsze artykuły jako przeczytane?"
   },
   "ai": {
     "summarize": "Podsumowanie AI",

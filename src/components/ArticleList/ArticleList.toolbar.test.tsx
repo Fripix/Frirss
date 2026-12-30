@@ -82,7 +82,7 @@ describe('barre de la liste — 3 colonnes', () => {
     const c = show();
     const row = c.container.querySelector('.list-actions')!;
     expect(rowShape(row)).toEqual([
-      'articleList.search', '|', 'articleList.unread', 'articleList.random', 'articleList.starred', '|', 'articleList.markAllRead',
+      'articleList.search', '|', 'articleList.unread', 'articleList.random', 'articleList.starred', '|', 'articleList.markAllRead', 'articleList.markOlder',
     ]);
   });
 
@@ -98,7 +98,7 @@ describe('barre de la liste — 3 colonnes', () => {
 
   it('les trois filtres masqués : un seul séparateur entre Rechercher et Tout lu', () => {
     const row = show({ hidden: ['unreadFilter', 'random', 'starredFilter'] }).container.querySelector('.list-actions')!;
-    expect(rowShape(row)).toEqual(['articleList.search', '|', 'articleList.markAllRead']);
+    expect(rowShape(row)).toEqual(['articleList.search', '|', 'articleList.markAllRead', 'articleList.markOlder']);
   });
 
   it('tout masqué sauf la barre : ni rangée d’actions, ni piste d’options, le titre reste', () => {

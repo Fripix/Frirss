@@ -7,7 +7,8 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useServerBarShown } from '../../hooks/useServerBarShown';
 import { groupByDate, dateLocale } from '../../utils/dates';
-import { markAllReadAction, canMarkAllRead, UNDO_CAP } from '../../lib/markAllRead';
+import { markAllReadAction, canMarkAllRead, UNDO_CAP, type MarkAllDays } from '../../lib/markAllRead';
+import MarkAllScope from './MarkAllScope';
 import { showEndOfListMarkAll } from '../../lib/endOfList';
 import { canRandomView } from '../../lib/randomDraw';
 import { markSmallThumb } from '../../lib/smallThumb';
@@ -227,6 +228,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const showNewArticlesPill = useUiStore((s) => s.showNewArticlesPill);
   const newInView = useFeedStore((s) => s.newInView);
   const markAllCount = useFeedStore((s) => s.markAllCount);
+  const markAllOlder = useFeedStore((s) => s.markAllOlder);
   const listFailed = useFeedStore((s) => s.listFailed);
   const serverRefused = useFeedStore((s) => s.serverRefused);
   const serverSlow = useFeedStore((s) => s.serverSlow);
@@ -389,7 +391,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   // boîte (demande du propriétaire, 2026-09-30) — le menu ne confirme plus
   // sur place, où un double-clic validait tout seul.
   const [ask, setAsk] = useState<
-    | { kind: 'all' }
+    | { kind: 'all'; days: MarkAllDays }
     | { kind: 'above' | 'below'; article: Article }
     | null
   >(null);
@@ -1344,6 +1346,13 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
    * non-lus avant d'appeler) et s'offre par un bandeau.
    */
   function handleMarkAllRead() {
+    askMarkAll(0, confirmMarkAllRead);
+  }
+  /** « Marquer lus les anciens articles… » : la même question, posée même quand la confirmation est éteinte. */
+  function handleMarkOlder() {
+    askMarkAll(1, true);
+  }
+  function askMarkAll(days: MarkAllDays, confirm: boolean) {
     // Hors ligne, pas de question pour une action qui ne peut pas avoir lieu :
     // le store refuse et le dit (L-23 — la boîte s'ouvrait, et sa validation
     // ne faisait rien, sans un mot).
@@ -1352,20 +1361,22 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
       void markAllAsRead();
       return;
     }
-    if (markAllReadAction(confirmMarkAllRead) === 'ask') {
+    if (markAllReadAction(confirm) === 'ask') {
       // Le relevé des non-lus part MAINTENANT, pendant que la question est
       // lue : il coûte une requête par millier d'articles, et ce temps ne doit
       // pas s'ajouter après la validation. Annuler l'abandonne, il n'a rien
       // écrit.
       useFeedStore.getState().prepareMarkAllUndo();
-      setAsk({ kind: 'all' });
+      setAsk({ kind: 'all', days });
       return;
     }
     markAllAsRead();
   }
 
   // Ce que la question annonce : ce que « Tout lu » marquera.
-  const toMark = markAllCount ?? Math.max(0, (headerUnread ?? 0) - newInView);
+  const everyUnread = markAllCount ?? Math.max(0, (headerUnread ?? 0) - newInView);
+  const askDays = ask?.kind === 'all' ? ask.days : 0;
+  const toMark = askDays ? markAllOlder?.[askDays] ?? 0 : everyUnread;
 
   // « Toutes les étiquettes » est nommée par FriRSS : son nom se traduit ici, à
   // l'affichage. Le titre posé au clic (et gardé dans la dernière vue) restait
@@ -1445,6 +1456,14 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const showRandomBtn = !!randomButton && shown('random');
   const showStarredBtn = shown('starredFilter');
   const showMarkAllBtn = canMarkAll && shown('markAllRead');
+  // Confirmation éteinte : « Tout lu » agit aussitôt, sans la question où se
+  // choisit l'âge. La flèche l'ouvre.
+  const markAllBtn = (
+    <>
+      <ToolbarBtn icon={<MarkAllReadIcon />} label={t('articleList.markAllRead')} onClick={handleMarkAllRead} />
+      {!confirmMarkAllRead && <ToolbarBtn iconOnly icon={<ChevronDownIcon />} label={t('articleList.markOlder')} onClick={handleMarkOlder} />}
+    </>
+  );
   const optShown = {
     source: shown('optSource'), favicons: shown('optFavicons'),
     dateSep: shown('optDateSeparators'), serverBar: shown('optServerBar'),
@@ -1479,7 +1498,10 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     // Comme les filtres : le libellé dit l'effet. « Aléatoire » tout court, une
     // fois dans le tirage, en faisait sortir sans le dire.
     if (randomButton && !randomButton.disabled) offers.push({ command: 'random', item: 'random', label: t(randomView ? 'palette.randomOff' : 'palette.randomOn') });
-    if (canMarkAll) offers.push({ command: 'markAllRead', item: 'markAllRead', label: t('articleList.markAllRead') });
+    if (canMarkAll) {
+      offers.push({ command: 'markAllRead', item: 'markAllRead', label: t('articleList.markAllRead') });
+      offers.push({ command: 'markOlder', item: 'markAllRead', label: t('articleList.markOlder') });
+    }
     if (!gridLayout) {
       // Pas la densité déjà active : la proposer ne ferait rien.
       for (const [mode, key] of densityModes) {
@@ -1492,6 +1514,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     else if (command === 'starredFilter') toggleStarredFilter();
     else if (command === 'random') randomButton?.onClick();
     else if (command === 'markAllRead') handleMarkAllRead();
+    else if (command === 'markOlder') handleMarkOlder();
     else if (command === 'optSource') toggleSource();
     else if (command === 'optFavicons') toggleShowListFavicons();
     else if (command === 'optDateSeparators') toggleDateSep();
@@ -1663,6 +1686,13 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                 onClick={toggleDateSep} />
               <SheetRow icon={<TopbarGlyph on={topbarVisible} />} label={t('articleList.serverBar')} active={topbarVisible}
                 onClick={toggleTopbar} />
+              {canMarkAll && !confirmMarkAllRead && (
+                <>
+                  <SheetDivider />
+                  <SheetRow icon={<MarkAllReadIcon />} label={t('articleList.markOlder')}
+                    onClick={() => { setOptionsOpen(false); handleMarkOlder(); }} />
+                </>
+              )}
 
               {!gridLayout && (
                 <>
@@ -1714,7 +1744,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                   {showStarredBtn && <ToolbarBtn icon={<StarIcon filled={filter === 'starred'} />} label={t('articleList.starred')} active={filter === 'starred'} pressed={filter === 'starred'}
                     onClick={toggleStarredFilter} />}
                   {sep2MarkAll && <ToolbarSep />}
-                  {showMarkAllBtn && <ToolbarBtn icon={<MarkAllReadIcon />} label={t('articleList.markAllRead')} onClick={handleMarkAllRead} />}
+                  {showMarkAllBtn && markAllBtn}
                 </div>
               </>
             )}
@@ -1813,7 +1843,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
               {showStarredBtn && <ToolbarBtn icon={<StarIcon filled={filter === 'starred'} />} label={t('articleList.starred')} active={filter === 'starred'} pressed={filter === 'starred'}
                 onClick={toggleStarredFilter} />}
               {sep3MarkAll && <ToolbarSep />}
-              {showMarkAllBtn && <ToolbarBtn icon={<MarkAllReadIcon />} label={t('articleList.markAllRead')} onClick={handleMarkAllRead} />}
+              {showMarkAllBtn && markAllBtn}
             </div>
             )}
           </>
@@ -1920,7 +1950,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
           ask?.kind === 'above' ? t('dialog.markAboveTitle')
             : ask?.kind === 'below' ? t('dialog.markBelowTitle')
               : toMark ? t('dialog.markAllTitle', { count: toMark })
-                : t('dialog.markAllTitleAll')
+                : t(askDays ? 'dialog.markOlderTitle' : 'dialog.markAllTitleAll')
         }
         message={title}
         // L'avertissement ne vaut que pour le vidage complet : une plage est
@@ -1935,7 +1965,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
           if (ask?.kind === 'above' || ask?.kind === 'below') {
             await markReadRelative(ask.article, entryDirection(ask.kind, order));
           } else {
-            await markAllAsRead();
+            await markAllAsRead(askDays);
           }
           setAsk(null);
         }}
@@ -1943,7 +1973,11 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
           if (ask?.kind === 'all') useFeedStore.getState().cancelMarkAllUndo();
           setAsk(null);
         }}
-      />
+      >
+        {ask?.kind === 'all' && (
+          <MarkAllScope days={ask.days} onChange={(days) => setAsk({ kind: 'all', days })} total={everyUnread} older={markAllOlder} />
+        )}
+      </ConfirmDialog>
 
       <SearchScanBar
         scan={searchScan}
@@ -2347,6 +2381,14 @@ function MarkAllReadIcon() {
   );
 }
 
+function ChevronDownIcon() {
+  return (
+    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+    </svg>
+  );
+}
+
 function StarIcon({ filled }: { filled?: boolean }) {
   return (
     <svg
@@ -2725,6 +2767,8 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
   // La graisse, elle, dit toujours « lu ».
   const titleColor = article.read && !active ? 'list-title-read' : 'list-title';
   const thumbnail = viewMode === 'preview' ? extractImageFromContent(article.content) : null;
+  // La vignette rétrécit la colonne : le terme cherché doit venir plus tôt.
+  const preview = viewMode !== 'compact' && resultSummary(article, searchTerms ?? [], thumbnail ? NARROW_SUMMARY : undefined);
   // Décalage d'apparition. Le seuil et le droit d'animer sont décidés en
   // amont (`staggerIndexes`) : une ligne déjà rendue n'en reçoit pas, sans
   // quoi elle rejouerait l'animation d'entrée en clignotant dès qu'un retrait
@@ -2906,10 +2950,9 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           </TitleLink>
         </h3>
 
-        {viewMode !== 'compact' && (
+        {preview && (
           <p dir="auto" className="text-start line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
-            {/* La vignette rétrécit la colonne : le terme doit venir plus tôt. */}
-            <Highlighted text={resultSummary(article, searchTerms ?? [], thumbnail ? NARROW_SUMMARY : undefined)} terms={searchTerms} />
+            <Highlighted text={preview} terms={searchTerms} />
           </p>
         )}
       </div>

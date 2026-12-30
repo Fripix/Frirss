@@ -1083,6 +1083,14 @@ filtre Non lus à chaque ouverture.
 - Favoris et À lire plus tard ne sont pas proposés : non demandés, faciles à
   ajouter.
 
+### Fin de l'article
+Sous le texte (`src/components/ReadingPane/ArticleEnd.tsx`, 1.12.1) : « À
+suivre », l'article d'après dans la liste (le même que la flèche bas et le
+balayage), puis « Ouvrir l'original » et, quand l'article cache la liste
+(téléphone, tablette, deux colonnes, grille), « Retour à la liste ». Dernier
+article chargé : sans « À suivre ». Rien pendant le squelette de chargement. Le
+focus repart en haut du volet. Test : `ArticleEnd.test.tsx`.
+
 ### Adresse d'un article (lien direct)
 L'adresse du navigateur suit l'article ouvert, et une adresse d'article rouvre
 cet article : on peut la copier, la mettre en favori, ou l'ouvrir depuis une
@@ -2053,6 +2061,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   repris par le système remet la liste à sa place sans rafraîchir. Dans une
   liste triée par date de publication, le geste recharge la liste depuis le
   haut (voir « Trier par date de réception ou de publication »).
+- **L'aperçu ne répète pas le titre** (1.12.1, `src/lib/repeatedPreview.ts`,
+  lignes et cartes). Le titre en tête du texte est retiré ; s'il ne reste pas 40
+  caractères, l'aperçu disparaît et la ligne raccourcit. Pareil pour un aperçu
+  fait seulement d'adresses, celui de Hacker News (« Article URL: … ») et le mot
+  « Comments » seul. Restent entiers : une phrase qui commence par les mots d'un
+  titre court (« Rust 1.90 est sorti… »), une écriture sans majuscules, un titre
+  de moins de 12 lettres, et tout résultat de recherche. Le titre n'est jamais
+  coupé. Tests : `repeatedPreview.test.ts`.
 - **L'aperçu d'une carte est du texte** (`src/lib/articlePreview.ts`, appelé
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
   balises retirées puis entités décodées par `decodeEntities`, le décodeur de
@@ -3859,6 +3875,23 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     relevé suivant.
   - Tests : `feedStore.markAllBound.test.ts` (FreshRSS simulé,
     `src/test/fakeFreshrss.ts`), `ArticleList.markAllCount.test.tsx`.
+- **« De plus d'un jour, de 3 jours, d'une semaine »** (1.12.1). La boîte porte
+  le choix (`MarkAllScope`, « Tous les articles » coché), avec le nombre de
+  chacun, compté sur le relevé des non-lus déjà parti (`markAllOlder`).
+  Confirmation éteinte : « Tout lu » agit toujours aussitôt, et une flèche à
+  côté (téléphone : une ligne de la feuille « Options ») ouvre la question, un
+  jour coché. Palette : « Marquer lus les anciens articles… », dans les deux cas.
+  - La borne (`olderThanBound`) est un instant : l'identifiant d'une entrée est
+    celui de son **arrivée dans FreshRSS**, pas sa date de publication. Jamais
+    au-delà de la borne de la liste : une horloge en avance ne marque pas les
+    arrivées.
+  - `markAllAsRead(days)` : la liste garde ses lignes récentes et sa suite, et la
+    borne de la vue ne bouge pas (le « Tout lu » suivant va jusqu'au bout). Ni
+    bandeau « nouveaux articles », ni saut au flux suivant. Dans une catégorie
+    ou à l'accueil, les compteurs viennent du relevé de FreshRSS, demandé aussitôt :
+    rien ne dit ici à quel flux sont les articles marqués.
+  - Rien d'aussi ancien : aucun envoi, `toast.markAllNoneOlder`.
+  - Tests : `feedStore.markOlder.test.ts`, `ArticleList.markAllCount.test.tsx`.
 - **Passer au suivant** (issue #35, réglage `markAllJumpNext`, désactivé par
   défaut, synchronisé ; Préférences → Lecture → Marquer comme lu). Après un
   « Tout lu » réussi sur un **flux**, `selectNextUnreadFeed` ouvre le flux
@@ -9076,6 +9109,10 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   `loadLabelCounts`), pas au relevé périodique, et **après un désabonnement**
   (1.12.0, `removeFeed`) : FreshRSS supprime les articles du flux, que le total
   comptait sinon jusqu'au rechargement.
+- **« Étiquettes sous les flux »** (1.12.1, désactivé par défaut, clé
+  `labelsAfterFeeds`, synchronisée ; Préférences → Étiquettes) : la section passe
+  après les catégories. Beaucoup d'étiquettes remplissaient le premier écran du
+  tiroir au téléphone. Test : `Sidebar.labelsPlace.test.tsx`.
 - **« Afficher les non-lus des étiquettes »** (désactivé par défaut, clé
   `showLabelUnread`) : le nombre d'articles non lus portant l'étiquette, avec
   la **pastille des flux** (`UnreadBadge`). Un groupe additionne ses enfants ;

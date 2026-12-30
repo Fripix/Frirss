@@ -34,6 +34,15 @@ la release publiée.
 - **Réglages IA par flux** : les quatre réglages de chaque ligne se voient d'un
   coup, en toutes lettres, et s'allument ou s'éteignent d'un clic. Les noms des
   flux sont entiers, et les icônes avec leur légende ont disparu.
+- **« Tout lu », ou seulement les anciens** : la question propose aussi les
+  articles de plus d'un jour, de 3 jours ou d'une semaine, avec leur nombre. Sans
+  confirmation, une petite flèche à côté de « Tout lu » l'ouvre.
+- **Fin d'un article** : l'article suivant, l'original et le retour à la liste
+  sont à portée, sans remonter.
+- **Liste plus serrée** : l'aperçu ne répète plus le titre, et disparaît quand il
+  n'a rien d'autre à dire (Developpez.com, Hacker News).
+- **Étiquettes sous les flux** : un réglage, dans Préférences → Étiquettes, place
+  les flux en premier dans la barre latérale.
 - **Barre des serveurs** : avec un seul serveur, elle ne prend plus de place ;
   elle revient avec un second. Préférences → Mise en page : Automatique,
   Toujours ou Jamais.

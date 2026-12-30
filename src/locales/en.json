@@ -140,7 +140,8 @@
     "randomOffline": "Random: unavailable offline",
     "randomAgain": "New draw",
     "randomEmpty": "No articles in this draw.",
-    "randomEmptyHint": "Make a new draw, or change the maximum age in Preferences › Reading › Random."
+    "randomEmptyHint": "Make a new draw, or change the maximum age in Preferences › Reading › Random.",
+    "markOlder": "Mark older articles as read…"
   },
   "articleRow": {
     "markRead": "Mark as read",
@@ -212,7 +213,9 @@
     "videoOffline": "Video unavailable offline",
     "share": "Share",
     "copyLink": "Copy link",
-    "extractUnavailable": "Full article unavailable: showing the feed content."
+    "extractUnavailable": "Full article unavailable: showing the feed content.",
+    "upNext": "Up next",
+    "backToList": "Back to the list"
   },
   "preferences": {
     "title": "Preferences",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "Show unread for Favorites and Read later",
       "nameIsCategory": "“{{name}}” is already a category.",
       "nameIsLabel": "“{{name}}” is already a tag.",
-      "sortAlpha": "Sort alphabetically"
+      "sortAlpha": "Sort alphabetically",
+      "afterFeeds": "Tags below the feeds",
+      "afterFeedsHint": "In the sidebar, the categories and their feeds come first."
     },
     "labelSwatches": {
       "red": "Red",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "The tag “{{name}}” no longer existed in FreshRSS. A pending action recreated it.",
     "labelsRecreated": "These tags no longer existed in FreshRSS: {{names}}. Pending actions recreated them.",
     "labelsRecreatedCount_one": "{{count}} tag no longer existed in FreshRSS. A pending action recreated it.",
-    "labelsRecreatedCount_other": "{{count}} tags no longer existed in FreshRSS. Pending actions recreated them."
+    "labelsRecreatedCount_other": "{{count}} tags no longer existed in FreshRSS. Pending actions recreated them.",
+    "markAllNoneOlder": "No unread article is that old."
   },
   "palette": {
     "title": "Command palette",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "Beyond {{count}} articles, this cannot be undone.",
     "markAllConfirm": "Mark as read",
     "markAboveTitle": "Mark the articles above as read?",
-    "markBelowTitle": "Mark the articles below as read?"
+    "markBelowTitle": "Mark the articles below as read?",
+    "markAllScope": "Articles to mark",
+    "markAllEvery": "All articles",
+    "olderThan1": "Older than a day",
+    "olderThan3": "Older than 3 days",
+    "olderThan7": "Older than a week",
+    "markOlderTitle": "Mark the older articles as read?"
   },
   "ai": {
     "summarize": "AI summary",

@@ -101,6 +101,7 @@ export default function Sidebar() {
   const {
     showFavicons,
     toggleFavicons,
+    labelsAfterFeeds,
     organizeMode,
     setOrganizeMode,
     categoryOrder,
@@ -402,6 +403,25 @@ export default function Sidebar() {
     }
   })();
 
+  /** Avant les catégories, ou après (réglage `labelsAfterFeeds`). */
+  const labelSection = labels.length > 0 && (
+    <>
+      <div className="h-px mx-3 my-3" style={{ background: 'var(--sidebar-divider)' }} />
+      <LabelSection
+        labels={labels}
+        selectedFeed={selectedFeed}
+        selectLabel={(label) => { selectView(label); closeDrawer(); }}
+        allSelected={selectedFeed?.id === ALL_LABELS_STREAM}
+        onViewAll={() => { selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription); closeDrawer(); }}
+        onArticleDrop={(article, labelId) => {
+          if (!article.labels?.includes(labelId)) {
+            toggleArticleLabel(article, labelId);
+          }
+        }}
+      />
+    </>
+  );
+
   return (
     <div className={`sidebar h-full flex flex-col ${isMobile ? 'sidebar-mobile' : ''}`} style={{ background: 'var(--sidebar-bg)' }}>
       {/* Header — gradient vert */}
@@ -683,24 +703,7 @@ export default function Sidebar() {
         />
         <SavedCategoryList prefix={READ_LATER_PREFIX} adding={addingIn === READ_LATER_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === READ_LATER_PREFIX ? null : cur))} />
 
-        {/* User labels section */}
-        {labels.length > 0 && (
-          <>
-            <div className="h-px mx-3 my-3" style={{ background: 'var(--sidebar-divider)' }} />
-            <LabelSection
-              labels={labels}
-              selectedFeed={selectedFeed}
-              selectLabel={(label) => { selectView(label); closeDrawer(); }}
-              allSelected={selectedFeed?.id === ALL_LABELS_STREAM}
-              onViewAll={() => { selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription); closeDrawer(); }}
-              onArticleDrop={(article, labelId) => {
-                if (!article.labels?.includes(labelId)) {
-                  toggleArticleLabel(article, labelId);
-                }
-              }}
-            />
-          </>
-        )}
+        {!labelsAfterFeeds && labelSection}
 
         <div className="h-px mx-3 my-3" style={{ background: 'var(--sidebar-divider)' }} />
 
@@ -797,6 +800,8 @@ export default function Sidebar() {
             </div>
           );
         })}
+
+        {labelsAfterFeeds && labelSection}
       </nav>
 
       {/* App version. Dev/test builds show a beta label (e.g. "v1.3.4b3") in the

@@ -140,7 +140,8 @@
     "randomOffline": "Aléatoire : indisponible hors ligne",
     "randomAgain": "Nouveau tirage",
     "randomEmpty": "Aucun article dans ce tirage.",
-    "randomEmptyHint": "Faites un nouveau tirage, ou modifiez l’ancienneté maximale dans Préférences › Lecture › Aléatoire."
+    "randomEmptyHint": "Faites un nouveau tirage, ou modifiez l’ancienneté maximale dans Préférences › Lecture › Aléatoire.",
+    "markOlder": "Marquer lus les anciens articles…"
   },
   "articleRow": {
     "markRead": "Marquer lu",
@@ -212,7 +213,9 @@
     "videoOffline": "Vidéo indisponible hors ligne",
     "share": "Partager",
     "copyLink": "Copier le lien",
-    "extractUnavailable": "Article complet indisponible : voici le contenu du flux."
+    "extractUnavailable": "Article complet indisponible : voici le contenu du flux.",
+    "upNext": "À suivre",
+    "backToList": "Retour à la liste"
   },
   "preferences": {
     "title": "Préférences",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "Afficher les non-lus des Favoris et d’À lire plus tard",
       "nameIsCategory": "« {{name}} » est déjà une catégorie.",
       "nameIsLabel": "« {{name}} » est déjà une étiquette.",
-      "sortAlpha": "Trier par ordre alphabétique"
+      "sortAlpha": "Trier par ordre alphabétique",
+      "afterFeeds": "Étiquettes sous les flux",
+      "afterFeedsHint": "Dans la barre latérale, les catégories et leurs flux passent en premier."
     },
     "labelSwatches": {
       "red": "Rouge",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "L’étiquette « {{name}} » n’existait plus dans FreshRSS. Une action en attente l’a recréée.",
     "labelsRecreated": "Ces étiquettes n’existaient plus dans FreshRSS : {{names}}. Des actions en attente les ont recréées.",
     "labelsRecreatedCount_one": "{{count}} étiquette n’existait plus dans FreshRSS. Une action en attente l’a recréée.",
-    "labelsRecreatedCount_other": "{{count}} étiquettes n’existaient plus dans FreshRSS. Des actions en attente les ont recréées."
+    "labelsRecreatedCount_other": "{{count}} étiquettes n’existaient plus dans FreshRSS. Des actions en attente les ont recréées.",
+    "markAllNoneOlder": "Aucun article non lu aussi ancien."
   },
   "palette": {
     "title": "Palette de commandes",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "Au-delà de {{count}} articles, cette action ne pourra pas être annulée.",
     "markAllConfirm": "Marquer lu",
     "markAboveTitle": "Marquer comme lus les articles au-dessus ?",
-    "markBelowTitle": "Marquer comme lus les articles en dessous ?"
+    "markBelowTitle": "Marquer comme lus les articles en dessous ?",
+    "markAllScope": "Articles à marquer",
+    "markAllEvery": "Tous les articles",
+    "olderThan1": "De plus d’un jour",
+    "olderThan3": "De plus de 3 jours",
+    "olderThan7": "De plus d’une semaine",
+    "markOlderTitle": "Marquer les anciens articles comme lus ?"
   },
   "ai": {
     "summarize": "Résumé IA",

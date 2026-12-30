@@ -140,7 +140,8 @@
     "randomOffline": "Aleatorio: no disponible sin conexión",
     "randomAgain": "Nueva selección",
     "randomEmpty": "No hay artículos en esta selección.",
-    "randomEmptyHint": "Haz una nueva selección o cambia la antigüedad máxima en Preferencias › Lectura › Aleatorio."
+    "randomEmptyHint": "Haz una nueva selección o cambia la antigüedad máxima en Preferencias › Lectura › Aleatorio.",
+    "markOlder": "Marcar como leídos los artículos antiguos…"
   },
   "articleRow": {
     "markRead": "Marcar como leído",
@@ -212,7 +213,9 @@
     "videoOffline": "Vídeo no disponible sin conexión",
     "share": "Compartir",
     "copyLink": "Copiar enlace",
-    "extractUnavailable": "Artículo completo no disponible: se muestra el contenido del feed."
+    "extractUnavailable": "Artículo completo no disponible: se muestra el contenido del feed.",
+    "upNext": "A continuación",
+    "backToList": "Volver a la lista"
   },
   "preferences": {
     "title": "Preferencias",
@@ -392,7 +395,9 @@
       "showSpecialUnread": "Mostrar los no leídos de Favoritos y Leer más tarde",
       "nameIsCategory": "«{{name}}» ya es una categoría.",
       "nameIsLabel": "«{{name}}» ya es una etiqueta.",
-      "sortAlpha": "Ordenar alfabéticamente"
+      "sortAlpha": "Ordenar alfabéticamente",
+      "afterFeeds": "Etiquetas debajo de los feeds",
+      "afterFeedsHint": "En la barra lateral, las categorías y sus feeds van primero."
     },
     "labelSwatches": {
       "red": "Rojo",
@@ -1048,7 +1053,8 @@
     "labelRecreated": "La etiqueta «{{name}}» ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear.",
     "labelsRecreated": "Estas etiquetas ya no existían en FreshRSS: {{names}}. Las acciones pendientes las han vuelto a crear.",
     "labelsRecreatedCount_one": "{{count}} etiqueta ya no existía en FreshRSS. Una acción pendiente la ha vuelto a crear.",
-    "labelsRecreatedCount_other": "{{count}} etiquetas ya no existían en FreshRSS. Las acciones pendientes las han vuelto a crear."
+    "labelsRecreatedCount_other": "{{count}} etiquetas ya no existían en FreshRSS. Las acciones pendientes las han vuelto a crear.",
+    "markAllNoneOlder": "Ningún artículo no leído es tan antiguo."
   },
   "palette": {
     "title": "Paleta de comandos",
@@ -1082,7 +1088,13 @@
     "markAllNoUndo": "Por encima de {{count}} artículos, esto no se podrá deshacer.",
     "markAllConfirm": "Marcar como leído",
     "markAboveTitle": "¿Marcar como leídos los artículos de arriba?",
-    "markBelowTitle": "¿Marcar como leídos los artículos de abajo?"
+    "markBelowTitle": "¿Marcar como leídos los artículos de abajo?",
+    "markAllScope": "Artículos que marcar",
+    "markAllEvery": "Todos los artículos",
+    "olderThan1": "De más de un día",
+    "olderThan3": "De más de 3 días",
+    "olderThan7": "De más de una semana",
+    "markOlderTitle": "¿Marcar los artículos antiguos como leídos?"
   },
   "ai": {
     "summarize": "Resumen con IA",

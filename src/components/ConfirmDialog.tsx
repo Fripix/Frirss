@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
 import { createPortal } from 'react-dom';
@@ -19,6 +19,8 @@ interface Props {
   title: string;
   /** Le périmètre, ou ce que l'action va toucher. */
   message?: string;
+  /** Un choix à faire dans la question, entre le périmètre et les boutons. */
+  children?: ReactNode;
   confirmLabel: string;
   /** Prévient que l'action ne pourra pas être défaite. */
   warning?: string;
@@ -44,7 +46,7 @@ interface Props {
  * fermait plus le panneau. Seulement si le focus s'est perdu (sur <body> ou
  * dans la boîte) et si le déclencheur existe encore.
  */
-export default function ConfirmDialog({ open, title, message, confirmLabel, warning, danger, onConfirm, onCancel }: Props) {
+export default function ConfirmDialog({ open, title, message, children, confirmLabel, warning, danger, onConfirm, onCancel }: Props) {
   const { t } = useTranslation();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -118,6 +120,7 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, warn
       >
         <h2 id={titleId} className="confirm-dialog__title">{title}</h2>
         {message && <p className="confirm-dialog__message">{message}</p>}
+        {children && <fieldset disabled={busy}>{children}</fieldset>}
         {warning && <p className="confirm-dialog__warning">{warning}</p>}
         <div className="confirm-dialog__actions">
           <button type="button" ref={cancelRef} className="confirm-dialog__cancel" onClick={onCancel} disabled={busy}>
