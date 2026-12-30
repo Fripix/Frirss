@@ -3,7 +3,7 @@
 // La question de « Tout lu » annonce ce qui sera marqué : 3, pas 7, quand 4
 // articles sont arrivés depuis l'affichage de la liste.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import type { Article } from '../../types';
 
 vi.mock('react-i18next', () => ({
@@ -92,6 +92,17 @@ describe('« Tout lu » : tous, ou seulement les anciens', () => {
     await vi.waitFor(() => { expect(c.getByRole('button', { name: 'dialog.markAllConfirm' }).getAttribute('aria-disabled')).toBeNull(); });
     fireEvent.click(c.getByRole('button', { name: 'dialog.markAllConfirm' }));
     expect(markAllAsRead).toHaveBeenCalledWith(3);
+  });
+
+  it('dans une catégorie : pas de zéro en attendant, et l’avertissement quand rien ne s’annulera', () => {
+    const { c } = open(true, 'articleList.markAllRead');
+    act(() => useFeedStore.setState({ selectedFeed: { id: 'user/-/label/Presse', title: 'Presse' }, markAllCount: null, markAllOlder: null, markAllUnsure: null } as never));
+    const texts = () => c.getAllByRole('radio').map((r) => r.closest('label')!.textContent);
+    expect(texts()).toEqual(['dialog.markAllEvery…', 'dialog.olderThan1…', 'dialog.olderThan3…', 'dialog.olderThan7…']);
+    expect(c.getByRole('dialog').textContent).not.toContain('dialog.markAllNoUndo');
+    act(() => useFeedStore.setState({ markAllUnsure: 'capped' }));
+    expect(texts()).toEqual(['dialog.markAllEvery', 'dialog.olderThan1', 'dialog.olderThan3', 'dialog.olderThan7']);
+    expect(c.getByRole('dialog').textContent).toContain('dialog.markAllNoUndo');
   });
 
   it('confirmation éteinte : « Tout lu » agit aussitôt, la flèche pose la question', () => {

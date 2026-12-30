@@ -2065,9 +2065,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   lignes et cartes). Le titre en tête du texte est retiré ; s'il ne reste pas 40
   caractères, l'aperçu disparaît et la ligne raccourcit. Pareil pour un aperçu
   fait seulement d'adresses, celui de Hacker News (« Article URL: … ») et le mot
-  « Comments » seul. Restent entiers : une phrase qui commence par les mots d'un
-  titre court (« Rust 1.90 est sorti… »), une écriture sans majuscules, un titre
-  de moins de 12 lettres, et tout résultat de recherche. Le titre n'est jamais
+  « Comments » seul. Restent entiers : une phrase qui commence par les mots du
+  titre (« Rust 1.90 est sorti… », « Rust 1.90, la version… »), un titre de moins
+  de 12 lettres, et tout résultat de recherche. Sous 80 caractères, le titre n'est
+  retiré que devant une ponctuation de fin, ou une majuscule à partir de 40. Le titre n'est jamais
   coupé. Tests : `repeatedPreview.test.ts`.
 - **L'aperçu d'une carte est du texte** (`src/lib/articlePreview.ts`, appelé
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
@@ -3890,7 +3891,12 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     bandeau « nouveaux articles », ni saut au flux suivant. Dans une catégorie
     ou à l'accueil, les compteurs viennent du relevé de FreshRSS, demandé aussitôt :
     rien ne dit ici à quel flux sont les articles marqués.
-  - Rien d'aussi ancien : aucun envoi, `toast.markAllNoneOlder`.
+  - Rien d'aussi ancien : aucun envoi, `toast.markAllNoneOlder`. Non-lus
+    illisibles : rien ne part (`toast.markAllUnknown`), faute de pouvoir compter et
+    rendre. Au-delà de 25 000, pas de nombre, et l'avertissement « ne pourra pas
+    être annulée » s'affiche (`markAllUnsure`).
+  - L'âge se compte à l'horloge de l'appareil : trop en avance, elle marque des
+    articles plus récents que demandé, jamais ceux d'après l'affichage.
   - Tests : `feedStore.markOlder.test.ts`, `ArticleList.markAllCount.test.tsx`.
 - **Passer au suivant** (issue #35, réglage `markAllJumpNext`, désactivé par
   défaut, synchronisé ; Préférences → Lecture → Marquer comme lu). Après un

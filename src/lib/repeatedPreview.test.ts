@@ -15,7 +15,7 @@ describe('previewBeyondTitle', () => {
   it('un titre court répété puis du texte : la suite, sans le titre', () => {
     expect(p('Rust 1.101 est disponible', 'RUST 1.101 est disponible — Le projet a publié une nouvelle version du langage ce matin.'))
       .toBe('Le projet a publié une nouvelle version du langage ce matin.');
-    expect(p('Rust 1.101 est disponible', 'Rust 1.101 est disponible « Une version majeure », selon le projet et ses contributeurs.'))
+    expect(p('Rust 1.101 est disponible pour tous les systèmes', 'Rust 1.101 est disponible pour tous les systèmes « Une version majeure », selon le projet et ses contributeurs.'))
       .toBe('« Une version majeure », selon le projet et ses contributeurs.');
   });
 
@@ -23,6 +23,13 @@ describe('previewBeyondTitle', () => {
     for (const [title, text] of [
       ['Rust 1.101 beta', 'Rust 1.101 beta est sorti ce matin avec des contrôles plus précis.'],
       ['新しいカメラが発売されました今日', '新しいカメラが発売されました今日から全国の店舗で販売されます。'],
+      ['Grand Theft Auto VI', 'Grand Theft Auto VI, the next game from Rockstar, has a new release date this year.'],
+      ['Apple launches iPhone', 'Apple launches iPhone 19 in Europe, with a price that has not changed since last year.'],
+      ['Apple launches iPhone', 'Apple launches iPhone Air in Europe, with a price that has not changed since last year.'],
+      ['Star Wars Outlaws', '« Star Wars Outlaws » est le meilleur jeu de la série depuis plus de dix ans, dit le studio.'],
+      ['Donald Trump Jr', 'Donald Trump Jr’s company has announced a new product for the American market today.'],
+      ['Emmanuel Macron', 'Emmanuel Macron (Renaissance) a démissionné.'],
+      ['Node.js version 24.1', 'Node.js version 24.1.2 corrige une faille qui touchait tous les serveurs depuis un mois.'],
       ['IA', 'IA : ce que change la loi pour les entreprises européennes cette année.'],
     ]) expect(p(title, text)).toBe(text);
   });

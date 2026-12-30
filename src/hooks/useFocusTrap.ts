@@ -16,6 +16,16 @@ function outOfTabOrder(el: HTMLElement): boolean {
 }
 
 /**
+ * Un groupe de boutons radio n'a qu'un arrêt de tabulation : celui qui est coché.
+ * Le premier du groupe, non coché, passait pour le premier de la boîte, et Maj+Tab
+ * depuis le vrai en sortait.
+ */
+function skippedRadio(el: HTMLElement, root: HTMLElement): boolean {
+  if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || !el.name) return false;
+  return [...root.querySelectorAll<HTMLInputElement>('input[type="radio"]:checked')].some((r) => r.name === el.name);
+}
+
+/**
  * Ce que Tab peut réellement atteindre. Un `tabindex` négatif n'en fait pas
  * partie : les options de la palette (`tabIndex={-1}`, le focus reste dans le
  * champ) comptaient pour « dernier », Tab sortait de la boîte depuis le champ,
@@ -28,7 +38,7 @@ function outOfTabOrder(el: HTMLElement): boolean {
  */
 function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => !outOfTabOrder(el)
+    (el) => !outOfTabOrder(el) && !skippedRadio(el, root)
       && !el.closest('[inert], [hidden], [aria-hidden="true"]')
       && (typeof el.checkVisibility !== 'function' || el.checkVisibility()),
   );

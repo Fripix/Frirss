@@ -1442,6 +1442,8 @@ export interface FeedState {
   markAllCount: number | null;
   /** Pareil pour chaque « plus vieux que… » (`OLDER_DAYS`), `null` tant que le relevé n'a rien dit. */
   markAllOlder: Record<number, number> | null;
+  /** Pourquoi le nombre manque : trop d'articles pour les relever (rien à annuler), ou relevé en échec. */
+  markAllUnsure: 'capped' | 'failed' | null;
   /**
    * Le réglage demande la date de publication, mais la liste affichée est en
    * ordre de réception : « Plus anciens d'abord », renoncement de la lecture
@@ -2159,6 +2161,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   listBound: null,
   markAllCount: null,
   markAllOlder: null,
+  markAllUnsure: null,
   listReceptionOrder: false,
   refreshPhase: 'idle',
   hasRefreshToken: false,
@@ -3662,10 +3665,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   prepareMarkAllUndo: () => {
     const plan = planMarkAll();
     markAllAsked = plan;
-    set({ markAllCount: null, markAllOlder: null });
-    void plan.reading.then(({ count, ids }) => {
+    set({ markAllCount: null, markAllOlder: null, markAllUnsure: null });
+    void plan.reading.then(({ count, ids, failed }) => {
       if (markAllAsked !== plan) return;
       set({
+        markAllUnsure: failed ? 'failed' : count === null ? 'capped' : null,
         markAllCount: count,
         markAllOlder: count === null ? null
           : Object.fromEntries(OLDER_DAYS.map((d) => [d, countUpTo(ids ?? [], olderThanBound(plan.at, d))])),
@@ -3676,7 +3680,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // La question annulée, son relevé l'est aussi : gardé, il servait au « Tout
   // lu » suivant du même flux (confirmation désactivée entre-temps), et le
   // retour en arrière rendait non lus des articles lus à la main depuis.
-  cancelMarkAllUndo: () => { markAllAsked = null; set({ markAllCount: null, markAllOlder: null }); },
+  cancelMarkAllUndo: () => { markAllAsked = null; set({ markAllCount: null, markAllOlder: null, markAllUnsure: null }); },
 
   // Mark all as read
   markAllAsRead: async (days = 0) => {
@@ -3744,8 +3748,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       unreadSinceMarkAll.delete(remisDepuis); // la suite attend derrière la borne
       if (!memeContexte()) return;
       // FreshRSS n'a pas dit ce qu'il a de non lu, et l'écran ne permet pas de le
-      // savoir (borne inconnue, ou liste vide) : rien ne part, et c'est dit.
-      if (failed && (bound === null || bound === '0')) {
+      // savoir (borne inconnue, ou liste vide) : rien ne part, et c'est dit. Pareil
+      // pour « plus vieux que… » : ni nombre annoncé, ni retour en arrière.
+      if (failed && (days || bound === null || bound === '0')) {
         await pushI18nToast('toast.markAllUnknown', { tone: 'error' });
         return;
       }
@@ -3847,7 +3852,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           newCounts[id] += ajout;
           reste -= ajout;
         }
-        if (selectedFeed) newCounts[selectedFeed.id] = Math.max(later, depuis(counts, selectedFeed.id));
+        // Ce qui n'a pas été marqué reste compté, arrivées comprises : oubliées ici,
+        // le relevé suivant les annonçait une seconde fois.
+        const laisses = (id: string) => (days && count !== null ? (counts[id] ?? 0) - count - remisDans(id) : depuis(counts, id));
+        if (selectedFeed) newCounts[selectedFeed.id] = Math.max(later, laisses(selectedFeed.id));
         return newCounts;
       };
       const arrivees = later > 0 || failed
@@ -3862,9 +3870,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           : days && filter === 'unread' ? state.articles.filter((a) => epargne(a.id))
             : state.articles;
         const updated = lignes.map((a) => (epargne(a.id) ? a : { ...a, read: true }));
+        // Du plus récent au plus ancien, sous Non lus : la dernière ligne marquée,
+        // toute la suite l'est. Gardée, elle promettait une page vide.
+        const derniere = state.articles.at(-1);
+        const suiteLue = !!days && filter === 'unread' && !searching && viewOrder(selectedFeed) === 'newest'
+          && !!derniere && !epargne(derniere.id);
         return {
           articles: updated,
-          continuation: emptied ? null : state.continuation,
+          continuation: emptied || suiteLue ? null : state.continuation,
           unreadCounts: newCounts,
           // Le geste a pu l'apprendre : un second clic épargne les arrivées.
           // Pas la borne d'un « plus vieux que… » : le « Tout lu » suivant s'y arrêterait.

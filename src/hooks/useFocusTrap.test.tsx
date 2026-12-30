@@ -36,6 +36,26 @@ describe('useFocusTrap', () => {
     expect(document.activeElement).toBe(last);
   });
 
+  it('un groupe de boutons radio ne compte que pour celui qui est coché', () => {
+    function R() {
+      const ref = useRef<HTMLDivElement>(null);
+      useFocusTrap(ref, true);
+      return (
+        <div ref={ref} role="dialog" aria-modal="true">
+          <input type="radio" name="g" aria-label="tous" readOnly checked={false} />
+          <input type="radio" name="g" aria-label="un jour" readOnly checked />
+          <button>ok</button>
+        </div>
+      );
+    }
+    const c = render(<R />);
+    act(() => { c.getByLabelText('un jour').focus(); });
+    tab(true);
+    expect(document.activeElement).toBe(c.getByText('ok'));
+    tab();
+    expect(document.activeElement).toBe(c.getByLabelText('un jour'));
+  });
+
   it('ramène dans la boîte un focus resté dehors', () => {
     const c = render(<><button>dehors</button><Box label="a" /></>);
     act(() => { c.getByText('dehors').focus(); });

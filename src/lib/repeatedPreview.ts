@@ -8,8 +8,14 @@
 
 /** Un titre plus court peut n'être que le premier mot d'une phrase (« IA »). */
 const MIN_TITLE = 12;
-/** En deçà, un texte qui continue le titre en minuscules est une vraie phrase. */
+/** En deçà, le titre peut n'être que le début d'une vraie phrase : il faut une coupure. */
 const SENTENCE_TITLE = 80;
+/** En deçà, une majuscule n'est pas une coupure (« Apple lance l'iPhone Air… »). */
+const HEADLINE = 40;
+/** Une ponctuation de fin après le titre, et ses guillemets fermants : « Titre : … », « Titre. … ». */
+const BREAK = /^[\s»”"’')\]]*(?:$|[。！？：]|[.!?…:|–—•·-]+(?:\s|$))/u;
+/** Une nouvelle phrase sans ponctuation avant elle. */
+const NEW_SENTENCE = /^[\s»”"’')\]]*\s[«“"‘]?\s*\p{Lu}/u;
 /** Ce qui reste après le titre, s'il est plus court, ne vaut pas sa ligne. */
 const MIN_REST = 40;
 
@@ -60,9 +66,9 @@ export function previewBeyondTitle(title: string, summary: string): string {
   const end = endOfTitle(Array.from(title), chars);
   if (end === null) return summary;
   const after = chars.slice(end).join('');
-  // « Rust 1.90 » puis « Rust 1.90 est sorti… » : une phrase, pas une répétition.
-  // Une écriture sans majuscules ne dit pas la différence : l'aperçu reste.
-  if (title.length < SENTENCE_TITLE && /^\s*[\p{Ll}\p{Lo}]/u.test(after)) return summary;
+  // « Rust 1.90 » puis « Rust 1.90 est sorti… », « Rust 1.90, la version… » : une
+  // phrase, pas une répétition. Dans le doute, l'aperçu reste entier.
+  if (title.length < SENTENCE_TITLE && !BREAK.test(after) && !(title.length >= HEADLINE && NEW_SENTENCE.test(after))) return summary;
   const rest = after.replace(/^[^\p{L}\p{N}«“"'‘([{]+/u, '').trim();
   return Array.from(rest).length < MIN_REST ? '' : rest;
 }

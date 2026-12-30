@@ -229,6 +229,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const newInView = useFeedStore((s) => s.newInView);
   const markAllCount = useFeedStore((s) => s.markAllCount);
   const markAllOlder = useFeedStore((s) => s.markAllOlder);
+  const markAllUnsure = useFeedStore((s) => s.markAllUnsure);
   const listFailed = useFeedStore((s) => s.listFailed);
   const serverRefused = useFeedStore((s) => s.serverRefused);
   const serverSlow = useFeedStore((s) => s.serverSlow);
@@ -1377,6 +1378,8 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const everyUnread = markAllCount ?? Math.max(0, (headerUnread ?? 0) - newInView);
   const askDays = ask?.kind === 'all' ? ask.days : 0;
   const toMark = askDays ? markAllOlder?.[askDays] ?? 0 : everyUnread;
+  // Une catégorie ou une étiquette n'a pas de compteur ici : pas de zéro en attendant.
+  const totalKnown = markAllCount !== null || headerUnread !== null;
 
   // « Toutes les étiquettes » est nommée par FriRSS : son nom se traduit ici, à
   // l'affichage. Le titre posé au clic (et gardé dans la dernière vue) restait
@@ -1955,7 +1958,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
         message={title}
         // L'avertissement ne vaut que pour le vidage complet : une plage est
         // annulable par `markReadRelative`, qui connaît ses identifiants.
-        warning={ask?.kind === 'all' && toMark >= UNDO_CAP
+        warning={ask?.kind === 'all' && (toMark >= UNDO_CAP || markAllUnsure === 'capped')
           ? t('dialog.markAllNoUndo', { count: UNDO_CAP })
           : undefined}
         confirmLabel={t('dialog.markAllConfirm')}
@@ -1975,7 +1978,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
         }}
       >
         {ask?.kind === 'all' && (
-          <MarkAllScope days={ask.days} onChange={(days) => setAsk({ kind: 'all', days })} total={everyUnread} older={markAllOlder} />
+          <MarkAllScope days={ask.days} onChange={(days) => setAsk({ kind: 'all', days })} total={totalKnown ? everyUnread : null} older={markAllOlder} waiting={!markAllUnsure} />
         )}
       </ConfirmDialog>
 

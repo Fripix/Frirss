@@ -143,6 +143,53 @@ describe('« Tout lu » : plus vieux que…', () => {
     expect(store().selectedFeed?.id).toBe(CAT);
   });
 
+  it('des arrivées pendant la question ne sont annoncées qu’une fois', async () => {
+    for (const d of [10, 5, 2, 0.5, 0.1]) server.add(ago(d), 'feed/1');
+    await store().syncCounts();
+    await open(f1);
+    store().prepareMarkAllUndo();
+    await settle();
+    server.add(NOW + 1, 'feed/1'); server.add(NOW + 2, 'feed/1');
+    await store().syncCounts();
+    expect(store().newInView).toBe(2);
+    await store().markAllAsRead(3);
+    await settle();
+    expect(store().newInView).toBe(2);
+    expect(store().unreadCounts['feed/1']).toBe(5);
+  });
+
+  it('tout est assez ancien : la liste est finie, sans promettre une suite', async () => {
+    for (let i = 1; i <= 60; i++) server.add(ago(5) + i, 'feed/1');
+    await open(f1);
+    expect(store().continuation).not.toBeNull();
+    await store().markAllAsRead(1);
+    expect(server.unread()).toEqual([]);
+    expect(store()).toMatchObject({ articles: [], continuation: null });
+  });
+
+  it('trop d’articles pour les relever : la question sait que rien ne s’annulera', async () => {
+    for (let i = 1; i <= 25_100; i++) server.add(ago(10) + i, 'feed/1');
+    await open(f1);
+    store().prepareMarkAllUndo();
+    await vi.waitFor(() => { expect(store().markAllUnsure).toBe('capped'); }, 5000);
+    expect(store().markAllOlder).toBeNull();
+  });
+
+  it('non-lus illisibles : « plus vieux que… » ne part pas, et le dit', async () => {
+    server.add(ago(10), 'feed/1');
+    await open(f1);
+    const get = server.client.get;
+    server.client = { ...server.client, get: (async (...a: Parameters<typeof get>) => {
+      if (JSON.stringify(a).includes('items/ids')) throw new Error('502');
+      return get(...a);
+    }) as typeof get };
+    store().prepareMarkAllUndo();
+    await vi.waitFor(() => { expect(store().markAllUnsure).toBe('failed'); });
+    await store().markAllAsRead(3);
+    expect(server.unread()).toHaveLength(1);
+    expect(lastToast()?.message).toBe('toast.markAllUnknown');
+  });
+
   it('rien d’aussi ancien : rien ne part, et c’est dit', async () => {
     server.add(ago(0.1), 'feed/1');
     await open(f1);
