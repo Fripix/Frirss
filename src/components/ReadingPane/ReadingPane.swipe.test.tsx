@@ -179,6 +179,16 @@ describe('ReadingPane — glisser d’un article à l’autre', () => {
   });
 
   // Deux doigts, c'est un zoom : le premier doigt ne doit pas emmener l'article.
+  // Page rechargée sur un article déjà lu : la liste des non-lus ne l'a plus.
+  it('un article absent de la liste mène au premier, comme la flèche du clavier', async () => {
+    fakeTimers();
+    const { target } = await open(article('deja-lu'));
+    drag(target, [[300, 0], [286, 20], [200, 60], [120, 100]]);
+    lift(target, 110);
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(useFeedStore.getState().selectedArticle?.id).toBe('a1');
+  });
+
   it('un second doigt rend le geste au zoom', async () => {
     const { scroller, target } = await open(A[1]);
     drag(target, [[200, 0], [186, 20], [150, 40]]);

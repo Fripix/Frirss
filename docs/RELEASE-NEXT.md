@@ -72,7 +72,8 @@ la release publiée.
 - Des vidéos qui manquaient dans certains articles (OpenAI) sont affichées.
 - Plus de grand carré vide au milieu de certains articles.
 - En passant d'un article à l'autre du doigt, le nom du flux ne se décale plus à
-  la fin du geste.
+  la fin du geste. Après un rechargement sur un article déjà lu, le geste
+  fonctionne aussi.
 
 ### Liste, flux et compteurs
 - Si la première ouverture échoue, les flux reviennent d'eux-mêmes dès que le

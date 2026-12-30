@@ -195,7 +195,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // Le même que la flèche bas et le balayage (`selectNextArticle`).
   const nextInList = useFeedStore((s) => {
     const at = s.selectedArticle ? s.articles.findIndex((a) => a.id === s.selectedArticle?.id) : -1;
-    return at < 0 ? null : s.articles[at + 1] ?? null;
+    return s.articles[at + 1] ?? null;
   });
   // L'icône du flux dans l'en-tête de l'article suit celle de la liste (#38) :
   // coupée dans la liste, elle l'est aussi ici.
@@ -699,7 +699,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         {
           const state = useFeedStore.getState();
           const idx = state.articles.findIndex(a => a.id === state.selectedArticle?.id);
-          t.hasNext = idx >= 0 && idx < state.articles.length - 1;
+          // Absent de la liste (page rechargée sur un article lu, `idx` -1) : le
+          // suivant est le premier, comme `selectNextArticle` et l'aperçu.
+          t.hasNext = idx < state.articles.length - 1;
           t.hasPrev = idx > 0;
         }
         if (contentWrapperRef.current) {
