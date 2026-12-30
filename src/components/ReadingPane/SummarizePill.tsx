@@ -1,6 +1,5 @@
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBreakpoint } from '../../hooks/useBreakpoint';
 
 export function SummarizeIcon({ className, strokeWidth = 1.5 }: { className: string; strokeWidth?: number }) {
   return (
@@ -16,16 +15,17 @@ export function SummarizeIcon({ className, strokeWidth = 1.5 }: { className: str
  *
  * Au doigt : 32 px visibles, 44 px touchables (pseudo-élément), comme l'action du
  * panneau vide. `min-h-0` : la règle globale des boutons au doigt le porterait à 40.
+ * D'après le pointeur et non la disposition : un iPad en disposition ordinateur se
+ * touche aussi du doigt.
  */
 export default function SummarizePill({ onClick, disabled }: { onClick: (e: MouseEvent<HTMLButtonElement>) => void; disabled?: boolean }) {
   const { t } = useTranslation();
-  const touch = useBreakpoint() !== 'desktop';
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`summarize-pill inline-flex items-center gap-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-opacity duration-150 hover:opacity-80 disabled:cursor-default disabled:opacity-50 ${touch ? "h-8 min-h-0 px-3.5 relative before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']" : 'h-7 px-3'}`}
+      className="summarize-pill inline-flex items-center gap-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-opacity duration-150 hover:opacity-80 disabled:cursor-default disabled:opacity-50 h-7 min-h-0 px-3 [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:px-3.5 relative before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
       style={{ background: 'var(--ai-bg)', color: 'var(--reading-title)', border: '1px solid var(--accent)' }}
     >
       <span className="contents" style={{ color: 'var(--accent)' }}><SummarizeIcon className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={1.8} /></span>

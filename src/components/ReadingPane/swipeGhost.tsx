@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Article } from '../../types';
@@ -6,9 +7,11 @@ import type { AiLanguage } from '../../lib/aiLanguages';
 import { displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { readingBodyKind } from '../../lib/readingBody';
 import { articleTitle } from '../../lib/articleTitle';
+import { displayAuthor } from '../../lib/articleAuthor';
 import { sanitizeArticleBody } from '../../utils/sanitizeHtml';
 import { watchTallImages } from '../../lib/tallImage';
 import { formatArticleDate } from '../../utils/dates';
+import FeedFavicon from '../FeedFavicon';
 import SummarizePill from './SummarizePill';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
 
@@ -43,6 +46,10 @@ export interface GhostOptions {
   /** Contenu : la même décision que le rendu (`readingBodyKind`). */
   autoExtract: boolean;
   extractedHtml: string | null;
+  /** L'auteur trouvé dans l'article complet, montré quand le flux n'en donne pas (`displayAuthor`). */
+  byline?: string;
+  /** L'icône du flux devant son nom ; `null` : réglage éteint. */
+  icon: { url?: string } | null;
   /** Colonne de lecture limitée de cet appareil (`null` = pleine largeur). */
   columnWidth: number | null;
   /** Le bouton « Résumer », ou la boîte « Résumé IA » si un résumé part seul ; `null` : ni l'un ni l'autre. */
@@ -55,7 +62,7 @@ export interface GhostOptions {
 
 const NO_TRANSLATION: AiSummaryProps['translation'] = { status: 'idle', text: null, lang: null, error: null };
 const noop = () => {};
-const roots = new WeakMap<Element, Root>();
+const roots = new WeakMap<Element, Root[]>();
 
 function esc(s: string | null | undefined): string {
   if (!s) return '';
@@ -72,6 +79,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
   // Durée de lecture du contenu réellement montré, comme dans le rendu.
   const wc = adjHtml.replace(/<[^<>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const rt = readingMinutes(wc);
+  const author = displayAuthor(adj.author, o.byline, adjKind === 'extract');
   const tags = adj.tags || [];
   // Sans résumé automatique, le rendu n'a que le bouton « Résumer », après les étiquettes.
   const pill = !!o.ai && !o.ai.loading;
@@ -96,11 +104,14 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
       (column ? ' style="--reading-column-width:' + o.columnWidth + 'px"' : '') + '>' +
       '<div class="flex items-stretch gap-3 mb-3">' +
         '<div class="flex-1 min-w-0">' +
-          '<div class="text-xs font-semibold uppercase tracking-wide truncate" style="color:var(--list-source)">' +
-            esc(adj.source) +
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            (o.icon ? '<div data-ghost-icon></div>' : '') +
+            '<div dir="auto" class="text-xs font-semibold uppercase tracking-wide truncate text-start min-w-0" style="color:var(--list-source)">' +
+              esc(adj.source) +
+            '</div>' +
           '</div>' +
           '<div class="text-xs truncate mt-0.5" style="color:var(--reading-meta)">' +
-            (adj.author ? esc(adj.author) + ' &middot; ' : '') + adjDate +
+            (author ? '<bdi>' + esc(author) + '</bdi> &middot; ' : '') + adjDate +
           '</div>' +
         '</div>' +
         (adjKind === 'skeleton' ? '' :
@@ -128,33 +139,37 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
   // (issue #46). L'écoute part avec le fantôme.
   watchTallImages(preview);
 
-  const aiHost = o.ai ? preview.querySelector('[data-ghost-ai]') : null;
-  if (aiHost && o.ai) {
-    // Le vrai composant, rendu tout de suite (le geste est en cours) et
-    // inerte : le fantôme est une image de l'article, pas un second volet.
-    // `display: contents` : la boîte garde sa place, comme dans le rendu.
-    (aiHost as HTMLElement).style.display = 'contents';
-    const root = createRoot(aiHost);
-    const ai = o.ai;
-    flushSync(() => root.render(pill ? <SummarizePill onClick={noop} /> : (
-      <AiSummary
-        status="loading" result={null} error={null} providers={ai.providers}
-        onSummarize={noop} translation={NO_TRANSLATION} onTranslate={noop} onShowSource={noop}
-        targetLang={ai.targetLang}
-      />
-    )));
-    roots.set(preview, root);
-  }
+  // Les vrais composants, rendus tout de suite (le geste est en cours) et
+  // inertes : le fantôme est une image de l'article, pas un second volet.
+  // `display: contents` : chacun garde sa place, comme dans le rendu.
+  const mounted: Root[] = [];
+  const mount = (selector: string, node: ReactNode) => {
+    const host = preview.querySelector<HTMLElement>(selector);
+    if (!host) return;
+    host.style.display = 'contents';
+    const root = createRoot(host);
+    flushSync(() => root.render(node));
+    mounted.push(root);
+  };
+  if (o.icon) mount('[data-ghost-icon]', <FeedFavicon iconUrl={o.icon.url} title={adj.source} size={14} />);
+  if (o.ai) mount('[data-ghost-ai]', pill ? <SummarizePill onClick={noop} /> : (
+    <AiSummary
+      status="loading" result={null} error={null} providers={o.ai.providers}
+      onSummarize={noop} translation={NO_TRANSLATION} onTranslate={noop} onShowSource={noop}
+      targetLang={o.ai.targetLang}
+    />
+  ));
+  if (mounted.length) roots.set(preview, mounted);
   preview.inert = true;
 }
 
-/** Retire un fantôme, et démonte la boîte « Résumé IA » qu'il portait. */
+/** Retire un fantôme, et démonte les composants qu'il portait. */
 export function removeSwipeGhost(preview: Element | null | undefined): void {
   if (!preview) return;
-  const root = roots.get(preview);
-  if (root) {
+  const mounted = roots.get(preview);
+  if (mounted) {
     roots.delete(preview);
-    root.unmount();
+    for (const root of mounted) root.unmount();
   }
   preview.remove();
 }

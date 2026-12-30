@@ -27,7 +27,7 @@ const providers: AiProviderView[] = [
 ];
 
 const base: GhostOptions = {
-  autoExtract: false, extractedHtml: null, columnWidth: null, ai: null, labels: [],
+  autoExtract: false, extractedHtml: null, columnWidth: null, ai: null, labels: [], icon: null,
   t: (k) => k, skeletonHtml: '<div class="reading-skeleton"></div>',
 };
 
@@ -113,13 +113,27 @@ describe('fantôme du balayage — même rendu que l’article', () => {
     expect(ghost().querySelector('[data-ghost-ai]')).toBeNull();
   });
 
+  it('porte l’icône du flux devant son nom, selon le réglage', () => {
+    const name = (el: HTMLElement) => [...el.querySelectorAll('div')].find((d) => d.children.length === 0 && d.textContent === adj.source)!;
+    const el = ghost({ icon: {} });
+    // Sans adresse, la pastille-lettre du vrai composant, à la place de l'icône.
+    expect(name(el).previousElementSibling?.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    expect(name(ghost({ icon: null })).previousElementSibling).toBeNull();
+  });
+
+  it('montre l’auteur trouvé dans l’article complet, seulement quand c’est lui qui s’affiche', () => {
+    const extractedHtml = `<p>${'Texte complet de l’article. '.repeat(40)}</p>`;
+    expect(ghost({ extractedHtml, byline: 'Anthony' }).querySelector('bdi')?.textContent).toBe('Anthony');
+    expect(ghost({ byline: 'Anthony' }).querySelector('bdi')).toBeNull();
+  });
+
   it('est inerte : ses boutons ne prennent ni le focus ni les clics', () => {
     const el = ghost({ ai: { providers, targetLang: 'fr', loading: false } });
     expect(el.inert).toBe(true);
   });
 
   it('se retire en démontant la boîte, sans erreur, même deux fois', () => {
-    const el = ghost({ ai: { providers, targetLang: 'fr', loading: true } });
+    const el = ghost({ icon: {}, ai: { providers, targetLang: 'fr', loading: true } });
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     removeSwipeGhost(el);
     removeSwipeGhost(el);

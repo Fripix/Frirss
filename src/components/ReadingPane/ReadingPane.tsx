@@ -721,9 +721,12 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             `;
             const uiNow = useUiStore.getState();
             const adjAuto = effectiveAutoExtract(uiNow.autoExtractDefault, uiNow.feedSettings, adj.sourceId) && worthAutoExtracting(adj.url);
+            const adjExtract = peekExtract(adj.id);
             fillSwipeGhost(preview, adj, {
               autoExtract: adjAuto,
-              extractedHtml: peekExtract(adj.id)?.content ?? null,
+              extractedHtml: adjExtract?.content ?? null,
+              byline: adjExtract?.byline,
+              icon: uiNow.showListFavicons ? { url: state.subscriptions.find((s) => s.id === adj.sourceId)?.iconUrl } : null,
               columnWidth: uiNow.limitReadingColumn ? uiNow.readingColumnWidth : null,
               ai: ghostAiRef.current(adj),
               labels: userLabelsOf(adj, state.categoryIds, state.folderIds).map((l) => labelPill(l, useThemeStore.getState().getLabelColor(l))),
