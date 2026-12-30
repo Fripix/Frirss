@@ -37,6 +37,7 @@ import { IMAGE_CACHE_NAME, PREPARED_IMAGE_CACHE_NAME } from '../../lib/storageEs
 import SavedCategoryPicker from '../ArticleList/SavedCategoryPicker';
 import BottomSheet from '../BottomSheet';
 import FeedFavicon from '../FeedFavicon';
+import SummarizePill, { SummarizeIcon } from './SummarizePill';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
 import { fillSwipeGhost, removeSwipeGhost, type GhostAi, type GhostLabel } from './swipeGhost';
 import { expandOnFirstSummary } from './aiPanelExpand';
@@ -1273,7 +1274,13 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // le résumé sans lui, et c'est leur demande qui le fait apparaître. L'état
   // repart à zéro à l'article suivant, et le panneau avec lui.
   const panelAlwaysHere = panelFor(selectedArticle?.sourceId, subscriptions, { ...autoPrefs, aiCategoryPanel, aiPanelAlways });
-  const showAiPanel = aiUsable && (aiStatus !== 'idle' || aiResult !== null || panelAlwaysHere);
+  // Résumé automatique attendu : le panneau est déjà là, vide, pour ne pas voir
+  // passer le bouton « Résumer » pendant le délai.
+  const autoSummary = !!selectedArticle && autoFor('summary', selectedArticle.sourceId, subscriptions, autoPrefs);
+  const autoSummaryPending = autoSummary && online && autoSummarisedId.current !== selectedArticle?.id;
+  const showAiPanel = aiUsable && (aiStatus !== 'idle' || aiResult !== null || (panelAlwaysHere && autoSummaryPending));
+  // Rien demandé : un petit bouton après les étiquettes de l'article (choix du mainteneur).
+  const showSummarizePill = aiUsable && !showAiPanel && panelAlwaysHere;
   useLayoutEffect(() => {
     ghostAiRef.current = (adj) => {
       if (!aiUsable) return null;
@@ -1284,18 +1291,16 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       return { providers: aiProviders, targetLang: aiTargetLang, loading };
     };
   });
-  const autoSummary = !!selectedArticle && autoFor('summary', selectedArticle.sourceId, subscriptions, autoPrefs);
-  // Panneau masqué par réglage et rien demandé : « Résumer » en tient lieu —
+  // Bouton de l'article éteint par réglage et rien demandé : « Résumer » en tient lieu —
   // bouton de la barre d'outils au bureau, première rangée de la feuille « … »
   // au doigt (ni `s` ni la palette ne sont à portée d'un téléphone). Il
   // disparaît dès que la demande part : le panneau prend alors le relais. Pas
   // non plus quand un résumé automatique va partir pour cet article (mêmes
   // entrées que l'effet plus bas) : il clignoterait pendant le délai à chaque
   // article.
-  const autoSummaryPending = autoSummary && online && autoSummarisedId.current !== selectedArticle?.id;
-  const showSummarizeBarBtn = aiUsable && !showAiPanel && !autoSummaryPending;
+  const showSummarizeBarBtn = aiUsable && !showAiPanel && !panelAlwaysHere && !autoSummaryPending;
   const summarizeFromBar = () => { expandOnFirstSummary(); void handleSummarize(); };
-  // Le bouton de la barre disparaît sous le focus quand la demande part : le
+  // Le bouton (barre ou article) disparaît sous le focus quand la demande part : le
   // focus passe au titre du panneau qui prend le relais, pas sur la page
   // (M-17). Seulement si le bouton l'avait, et si rien d'autre ne l'a pris.
   const aiPanelRef = useRef<HTMLDivElement>(null);
@@ -2368,9 +2373,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           {(() => {
             const feedTags = article.tags || [];
             const userLabels = userLabelsOf(article, categoryIds, folderIds);
-            if (!feedTags.length && !userLabels.length) return null;
+            if (!feedTags.length && !userLabels.length && !showSummarizePill) return null;
             return (
-              <div className="flex flex-wrap gap-1.5 mb-5">
+              <div className="flex flex-wrap items-center gap-1.5 mb-5">
                 {/* User labels as pills with theme colors */}
                 {userLabels.map((label) => {
                   const { name, color, ink } = labelPill(label, getLabelColor(label));
@@ -2405,6 +2410,15 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                     {tag}
                   </span>
                 ))}
+                {showSummarizePill && (
+                  <SummarizePill
+                    disabled={!online}
+                    onClick={(e) => {
+                      focusAiPanel.current = document.activeElement === e.currentTarget;
+                      summarizeFromBar();
+                    }}
+                  />
+                )}
               </div>
             );
           })()}
@@ -2821,15 +2835,6 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         />
       )}
     </div>
-  );
-}
-
-/** Étincelle du panneau « Résumé IA », pour le bouton « Résumer » de la barre. */
-function SummarizeIcon({ className, strokeWidth = 1.5 }: { className: string; strokeWidth?: number }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={strokeWidth} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
-    </svg>
   );
 }
 

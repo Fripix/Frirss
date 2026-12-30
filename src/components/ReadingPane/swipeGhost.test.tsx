@@ -86,17 +86,30 @@ describe('fantôme du balayage — même rendu que l’article', () => {
     for (const c of ['px-4', 'py-4', 'md:px-8', 'md:py-6', 'lg:px-12', 'lg:py-8']) expect(inner.classList.contains(c)).toBe(true);
   });
 
-  it('montre la boîte « Résumé IA » quand le rendu l’affichera, avant le corps', () => {
-    const el = ghost({ ai: { providers, targetLang: 'fr', loading: false } });
+  it('montre la boîte « Résumé IA » quand un résumé partira seul, avant le corps', () => {
+    const el = ghost({ ai: { providers, targetLang: 'fr', loading: true } });
     const box = el.querySelector('.ai-summary');
-    expect(box).toBeTruthy();
     expect(box!.textContent).toContain('ai.summarize');
+    expect(el.querySelector('.summarize-pill')).toBeNull();
     const body = el.querySelector('.article-content')!;
     expect(box!.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('sinon le bouton « Résumer », après les étiquettes, même sans étiquette', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    for (const tags of [['Web'], []]) {
+      fillSwipeGhost(el, { ...adj, tags } as unknown as Article, { ...base, labels: [], ai: { providers, targetLang: 'fr', loading: false } });
+      expect(el.querySelectorAll('.summarize-pill')).toHaveLength(1);
+      expect(el.querySelector('.ai-summary')).toBeNull();
+      expect(el.querySelector('.summarize-pill')!.closest('.flex-wrap')!.textContent).toBe(`${tags.join('')}ai.summarizeAction`);
+      removeSwipeGhost(el);
+      document.body.appendChild(el);
+    }
+  });
+
   it('n’a pas de boîte quand le rendu n’en aura pas', () => {
-    expect(ghost().querySelector('.ai-summary')).toBeNull();
+    expect(ghost().querySelector('.ai-summary, .summarize-pill')).toBeNull();
     expect(ghost().querySelector('[data-ghost-ai]')).toBeNull();
   });
 

@@ -152,13 +152,46 @@ describe('ReadingPane — Résumé IA', () => {
     fireEvent.click(getByRole('button', { name: 'ai.summarizeAction' }));
     expect(vi.mocked(requestAiSummary).mock.calls[0][0]).not.toHaveProperty('categoryProvider');
   });
-  it('shows the panel above the article, as a single header line, while nothing was requested', () => {
-    const { container, getByRole, getByText, queryByRole } = render(<ReadingPane />);
-    // Rien à montrer : une simple ligne d'en-tête, sans bouton de repli ni corps.
-    expect(queryByRole('button', { name: /^ai\.summarize(?!Action)/ })).toBeNull();
-    expect(getByText('ai.summarize')).toBeTruthy();
-    expect(container.querySelector('[id$="-body"]')).toBeNull();
-    expect(getByRole('button', { name: 'ai.summarizeAction' })).toBeTruthy();
+  it('while nothing was requested: one small button after the article labels, no panel', () => {
+    useFeedStore.setState({ selectedArticle: { ...article('a1'), tags: ['Web'] } });
+    const { container, getByRole, getByText } = render(<ReadingPane />);
+    expect(container.querySelector('.ai-summary')).toBeNull();
+    const pill = getByRole('button', { name: 'ai.summarizeAction' });
+    expect(pill.previousElementSibling).toBe(getByText('Web'));
+  });
+  it('an article without labels still has the button', () => {
+    useFeedStore.setState({ selectedArticle: { ...article('a1'), tags: [], labels: [] } });
+    const { container } = render(<ReadingPane />);
+    expect(container.querySelectorAll('.summarize-pill')).toHaveLength(1);
+  });
+  it('the button makes way for the panel, and hands it the focus', async () => {
+    vi.mocked(requestAiSummary).mockReturnValue(new Promise(() => {}) as never);
+    const { container, getByRole } = render(<ReadingPane />);
+    const pill = getByRole('button', { name: 'ai.summarizeAction' });
+    pill.focus();
+    await act(async () => { fireEvent.click(pill); await Promise.resolve(); });
+    expect(requestAiSummary).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.summarize-pill')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('.ai-summary button[aria-controls]'));
+  });
+  it('after an error, the panel stays with its message', async () => {
+    vi.mocked(requestAiSummary).mockRejectedValue(httpError(502, {}));
+    const { container, getByRole, findByRole } = render(<ReadingPane />);
+    fireEvent.click(getByRole('button', { name: 'ai.summarizeAction' }));
+    expect((await findByRole('alert')).closest('.ai-summary')).not.toBeNull();
+    expect(container.querySelector('.summarize-pill')).toBeNull();
+  });
+  it('an automatic summary on its way: the panel is there from the start, the button never shows', () => {
+    useUiStore.setState({ aiAutoSummary: true });
+    vi.mocked(requestAiSummary).mockReturnValue(new Promise(() => {}) as never);
+    const { container } = render(<ReadingPane />);
+    expect(container.querySelector('.ai-summary')).not.toBeNull();
+    expect(container.querySelector('.summarize-pill')).toBeNull();
+  });
+  it('offline, the button is there but disabled', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { container } = render(<ReadingPane />);
+    expect((container.querySelector('.summarize-pill') as HTMLButtonElement).disabled).toBe(true);
   });
   it('keeps the panel folded on the next article when the user folded it', async () => {
     vi.mocked(requestAiSummary).mockResolvedValue({ text: 'Le résumé.', lang: 'fr', providerId: 1, providerName: 'Ollama', model: 'm', fromCache: false });
@@ -184,7 +217,7 @@ describe('ReadingPane — Résumé IA', () => {
       useUiStore.setState({ aiPanelAlways: false });
       const { container, queryByText } = render(<ReadingPane />);
       expect(queryByText('ai.summarize')).toBeNull();
-      expect(container.querySelector('.ai-summary')).toBeNull();
+      expect(container.querySelector('.ai-summary, .summarize-pill')).toBeNull();
     });
     it('« s » makes it appear with the request, and the summary stays', async () => {
       useUiStore.setState({ aiPanelAlways: false });
@@ -292,7 +325,7 @@ describe('ReadingPane — Résumé IA', () => {
       try {
         const { getByRole, getAllByRole } = render(<ReadingPane />);
         fireEvent.click(getByRole('button', { name: 'readingPane.more' }));
-        // Seul le bouton du panneau.
+        // Seul le bouton de l'article.
         expect(getAllByRole('button', { name: 'ai.summarizeAction' })).toHaveLength(1);
       } finally {
         window.innerWidth = width;
@@ -304,11 +337,11 @@ describe('ReadingPane — Résumé IA', () => {
       const { getAllByRole } = render(<ReadingPane />);
       for (const b of getAllByRole('button', { name: 'ai.summarizeAction' })) expect((b as HTMLButtonElement).disabled).toBe(true);
     });
-    it('panel visible: no « Résumer » in the toolbars, only the panel one', () => {
+    it('setting on: no « Résumer » in the toolbars, only the article one', () => {
       const { getAllByRole } = render(<ReadingPane />);
       const buttons = getAllByRole('button', { name: 'ai.summarizeAction' });
       expect(buttons.length).toBe(1);
-      expect(buttons[0].closest('.ai-summary')).not.toBeNull();
+      expect(buttons[0].classList.contains('summarize-pill')).toBe(true);
     });
     it('once the summary is asked for, the toolbar button is gone', async () => {
       useUiStore.setState({ aiPanelAlways: false });
@@ -341,17 +374,17 @@ describe('ReadingPane — Résumé IA', () => {
     it('a feed set to always shows it under a global off; a feed set to off hides it under a global on', () => {
       useUiStore.setState({ aiPanelAlways: false, feedSettings: { 'feed/1': { aiPanel: true } } });
       const first = render(<ReadingPane />);
-      expect(first.getByText('ai.summarize')).toBeTruthy();
+      expect(first.container.querySelector('.summarize-pill')).not.toBeNull();
       first.unmount();
       useUiStore.setState({ aiPanelAlways: true, feedSettings: { 'feed/1': { aiPanel: false } } });
       const second = render(<ReadingPane />);
-      expect(second.queryByText('ai.summarize')).toBeNull();
+      expect(second.container.querySelector('.summarize-pill')).toBeNull();
     });
     it('a category switched off hides it for its feeds', () => {
       useFeedStore.setState({ subscriptions: [{ id: 'feed/1', title: 'F', categories: [{ id: 'user/-/label/Tech', label: 'Tech' }] }] } as never);
       useUiStore.setState({ aiCategoryPanel: { Tech: false } });
-      const { queryByText } = render(<ReadingPane />);
-      expect(queryByText('ai.summarize')).toBeNull();
+      const { container } = render(<ReadingPane />);
+      expect(container.querySelector('.ai-summary, .summarize-pill')).toBeNull();
     });
   });
   it('ignores a summary that arrives after the article changed', async () => {

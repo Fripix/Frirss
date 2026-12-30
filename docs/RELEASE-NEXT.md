@@ -37,6 +37,9 @@ la release publiée.
 - **« Tout lu », ou seulement les anciens** : la question propose aussi les
   articles de plus d'un jour, de 3 jours ou d'une semaine, avec leur nombre. Sans
   confirmation, une petite flèche à côté de « Tout lu » l'ouvre.
+- **« Résumer » prend moins de place** : tant qu'un article n'a pas de résumé, un
+  petit bouton après ses étiquettes remplace le bandeau « Résumé IA ». Éteint
+  dans Préférences → IA, il passe dans la barre d'outils.
 - **Fin d'un article** : l'article suivant, l'original et le retour à la liste
   sont à portée, sans remonter.
 - **Liste plus claire** : l'aperçu ne répète plus le titre, et disparaît quand il

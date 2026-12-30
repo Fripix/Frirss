@@ -46,8 +46,9 @@ export interface AiSummaryProps {
  * - le CORPS, sur toute la largeur de la colonne : le résumé, les barres
  *   d'attente d'une demande, ou l'erreur.
  *
- * Tant qu'il n'y a RIEN à montrer (`empty` : ni résumé, ni demande en cours,
- * ni erreur), le panneau se réduit à UNE ligne : étincelle, titre et l'action
+ * Sans résumé, l'article ne montre que le petit bouton `SummarizePill`. Vide, le
+ * panneau n'est donc rendu qu'en attendant un résumé automatique (`empty` : ni
+ * résumé, ni demande en cours, ni erreur) : il se réduit à UNE ligne : étincelle, titre et l'action
  * à droite — pas de statut (« Pas encore résumé » n'apprenait rien), des
  * marges serrées (`py-1` au bureau ; au doigt, le titre n'en a pas et seul le
  * bouton « Résumer » a de l'air autour de lui) : ≈ 40 px au bureau,

@@ -9,6 +9,7 @@ import { articleTitle } from '../../lib/articleTitle';
 import { sanitizeArticleBody } from '../../utils/sanitizeHtml';
 import { watchTallImages } from '../../lib/tallImage';
 import { formatArticleDate } from '../../utils/dates';
+import SummarizePill from './SummarizePill';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
 
 /**
@@ -44,7 +45,7 @@ export interface GhostOptions {
   extractedHtml: string | null;
   /** Colonne de lecture limitée de cet appareil (`null` = pleine largeur). */
   columnWidth: number | null;
-  /** La boîte « Résumé IA » telle que le rendu l'affichera, ou `null`. */
+  /** Le bouton « Résumer », ou la boîte « Résumé IA » si un résumé part seul ; `null` : ni l'un ni l'autre. */
   ai: GhostAi | null;
   /** Les étiquettes du lecteur, avant celles du flux. */
   labels: GhostLabel[];
@@ -72,8 +73,10 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
   const wc = adjHtml.replace(/<[^<>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const rt = readingMinutes(wc);
   const tags = adj.tags || [];
-  const tagsHtml = tags.length + o.labels.length > 0
-    ? '<div class="flex flex-wrap gap-1.5 mb-5">' +
+  // Sans résumé automatique, le rendu n'a que le bouton « Résumer », après les étiquettes.
+  const pill = !!o.ai && !o.ai.loading;
+  const tagsHtml = tags.length + o.labels.length > 0 || pill
+    ? '<div class="flex flex-wrap items-center gap-1.5 mb-5">' +
         o.labels.map((l) =>
           '<span class="inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold" style="background:' + esc(l.color) + ';color:' + esc(l.ink) + '">' +
             '<svg class="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/></svg>' +
@@ -83,6 +86,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
         tags.map((tag) =>
           '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium" style="background:var(--list-active);color:var(--reading-meta);border:1px solid var(--panel-border)">' + esc(tag) + '</span>',
         ).join('') +
+        (pill ? '<div data-ghost-ai></div>' : '') +
       '</div>'
     : '';
   // Mêmes marges que l'<article> du rendu, et la même colonne.
@@ -110,7 +114,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
         esc(articleTitle(adj, (k) => o.t(k))) +
       '</h1>' +
       tagsHtml +
-      (o.ai ? '<div data-ghost-ai></div>' : '') +
+      (o.ai?.loading ? '<div data-ghost-ai></div>' : '') +
       (adjKind === 'skeleton'
         ? o.skeletonHtml
         // Même passe sur l'arbre que le rendu (format réservé, paragraphes
@@ -132,13 +136,13 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
     (aiHost as HTMLElement).style.display = 'contents';
     const root = createRoot(aiHost);
     const ai = o.ai;
-    flushSync(() => root.render(
+    flushSync(() => root.render(pill ? <SummarizePill onClick={noop} /> : (
       <AiSummary
-        status={ai.loading ? 'loading' : 'idle'} result={null} error={null} providers={ai.providers}
+        status="loading" result={null} error={null} providers={ai.providers}
         onSummarize={noop} translation={NO_TRANSLATION} onTranslate={noop} onShowSource={noop}
         targetLang={ai.targetLang}
-      />,
-    ));
+      />
+    )));
     roots.set(preview, root);
   }
   preview.inert = true;

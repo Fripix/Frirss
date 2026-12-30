@@ -4862,10 +4862,10 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   **Le fantôme montre ce que le rendu montrera** (`swipeGhost.tsx`, 1.10.0) :
   `dir="auto"` sur le titre, le sens du corps et de chaque bloc comme dans
   l'article (*Sens d'écriture du corps*), mêmes marges que
-  l'`<article>`, colonne de lecture limitée de l'appareil, et la boîte
-  « Résumé IA » quand le rendu l'aura (panneau toujours là pour ce flux, ou
-  résumé automatique qui partira — alors en cours), rendue par le vrai
-  `AiSummary` dans une racine React à part, inerte, démontée avec le fantôme
+  l'`<article>`, colonne de lecture limitée de l'appareil, et le
+  bouton « Résumer » après les étiquettes (`SummarizePill`, 1.12.1), ou la boîte
+  « Résumé IA » en cours quand un résumé automatique partira (`AiSummary`) —
+  les vrais composants, dans une racine React à part, inerte, démontée avec le fantôme
   (`removeSwipeGhost`). Sur iPhone, un texte arabe ne se calait à droite
   qu'après le geste et la boîte surgissait à l'arrivée (REG-254). Les étiquettes
   du lecteur y sont aussi (1.12.0, `labelPill`, la même pastille que le volet) :
@@ -5899,13 +5899,13 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   dans une autre langue est traduit dès qu'il s'affiche, un court appel de
   plus ; toujours le cas pour un article traduit automatiquement ; réglable
   par flux et catégorie) — **sans confirmation** : il ne traduit qu'un résumé
-  déjà demandé, quelques phrases ; puis **« Panneau Résumé IA
-  toujours visible »** (interrupteur, **allumé** par défaut, `aiPanelAlways` ;
-  son aide dit qu'éteint, le panneau n'apparaît qu'avec un résumé, que
-  « Résumer » prend sa place dans la barre d'outils (dans la feuille « … » sur
-  smartphone — la touche `s` et la palette, elles, ne se trouvent que sur
-  ordinateur) et que le réglage se refait par flux et catégorie plus bas) : il
-  ne coûte rien, donc aucune confirmation ;
+  déjà demandé, quelques phrases ; puis **« Bouton « Résumer » dans
+  l'article »** (interrupteur, **allumé** par défaut, `aiPanelAlways` ;
+  « Panneau Résumé IA toujours visible » avant la 1.12.1, même clé, même
+  valeur gardée ; son aide dit qu'éteint, « Résumer » passe dans la barre
+  d'outils (dans la feuille « … » sur smartphone — la touche `s` et la palette,
+  elles, ne se trouvent que sur ordinateur) et que le réglage se refait par flux
+  et catégorie plus bas) : il ne coûte rien, donc aucune confirmation ;
   enfin la ligne **« Appels IA payés par l'instance aujourd'hui : N sur M »**
   (résumés et traductions, un seul compteur ; N relu à chaque ouverture de la
   section, voir `aiStore` plus haut),
@@ -6135,7 +6135,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   catégorie et par flux. **Tout se voit d'un coup, tout se change en un clic**
   (1.12.1) : chaque catégorie et chaque flux a son nom et son IA sur une
   ligne, et dessous quatre boutons qui portent leur **mot** : « Résumer »,
-  « Traduire », « Résumé FR », « Panneau » (`SettingToggle`, `role="switch"`).
+  « Traduire », « Résumé FR », « Bouton » (`SettingToggle`, `role="switch"`).
   Une phrase dit comment les lire (`ai.routing.hint`), et « Que fait chaque
   bouton ? » (`ai.routing.help`, un `<details>` replié) ce que fait chacun
   (`keySummary`, `keyTranslate`, `keySummaryTranslate`, `keyPanel`,
@@ -6208,9 +6208,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   catégorie sous un réglage général allumé, tient.
   « Résumer » et « Traduire » : chaque article de la ligne est résumé ou traduit
   **à l'ouverture**. « Résumé FR » : le résumé est traduit dès qu'il s'affiche
-  (voir « Traduction automatique du résumé » plus bas). « Panneau » : le panneau
-  « Résumé IA » reste visible même sans résumé ; éteint, il n'apparaît
-  qu'avec une demande ou un résumé (voir « Interface — panneau »).
+  (voir « Traduction automatique du résumé » plus bas). « Bouton » (« Panneau » avant) :
+  « Résumer » est en haut de l'article ; éteint, il est dans la barre d'outils
+  (voir « Interface — panneau »).
   **Confirmations, une fois par compte** : allumer « Traduire » sans
   `aiAutoTranslateConfirmed` ouvre « Traduire automatiquement ? » (« Traduire
   un article entier coûte cinq à quinze fois un résumé, et chaque article de
@@ -6220,7 +6220,7 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   rien. Allumer « Résumer » quand le résumé automatique général est
   éteint et que `aiAutoSummaryConfirmed` est faux ouvre la boîte du général
   (`AutoSummaryConfirm`), avec le même effet. Éteindre et suivre de nouveau ne
-  demandent jamais rien, et ni « Panneau » (il ne coûte rien) ni « Résumé FR »
+  demandent jamais rien, et ni « Bouton » (il ne coûte rien) ni « Résumé FR »
   (un court appel sur un résumé déjà demandé) n'ont de confirmation. Les deux
   drapeaux sont synchronisés. Tests : `AiTab.test.tsx`.
   ⚠️ **Limite connue : une catégorie renommée perd son réglage**,
@@ -6234,21 +6234,29 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
   est un cran plus petit et plus serré que l'article** (14 px / interligne 1,6,
   `--reading-text`, section en retrait de 4 px) : le propriétaire voulait
   distinguer d'un coup d'œil le texte de la machine de celui de l'article.
-  - **Visibilité : toujours là, ou seulement avec une demande.** Le panneau est
+  - **Sans résumé : un petit bouton « Résumer » après les étiquettes de
+    l'article** (`SummarizePill.tsx`, 1.12.1), à la place du bandeau vide qui
+    prenait une ligne au-dessus de chaque article. Étincelle et mot, filet
+    d'accent ; seul sur la rangée quand l'article n'a pas d'étiquette. 28 px à
+    l'ordinateur ; au doigt, 32 px visibles et 44 px touchables. Désactivé hors
+    ligne. Touché, il laisse la place au panneau, à qui il passe le focus. Il
+    est rendu (`showSummarizePill`) quand l'IA est utilisable, que `panelFor()`
+    répond vrai et que le panneau n'est pas là.
+  - **Visibilité du panneau : seulement avec une demande.** Il est
     rendu quand l'IA est utilisable **et** que `showAiPanel` est vrai :
     `aiStatus !== 'idle'` (une demande est partie, a échoué ou a abouti), ou un
-    résumé est affiché (`aiResult`), ou `panelFor()` (`lib/aiAuto.ts`) répond
-    vrai. `panelFor` : le réglage propre du flux (`feedSettings[id].aiPanel`,
+    résumé est affiché (`aiResult`), ou un résumé automatique va partir et
+    `panelFor()` (`lib/aiAuto.ts`) répond vrai — le bouton ne ferait sinon que
+    passer pendant le délai. `panelFor` : le réglage propre du flux (`feedSettings[id].aiPanel`,
     **vrai ou faux explicite**) > les catégories du flux (`aiCategoryPanel` :
     **vrai dès qu'une catégorie est explicitement vraie**, sinon faux dès
-    qu'une est explicitement fausse — un panneau voulu quelque part n'est pas
-    masqué par une autre catégorie) > `aiPanelAlways` (**vrai** d'origine :
-    FriRSS a toujours montré le panneau). Éteint et sans demande, il est
-    **absent** — pas même l'en-tête —, et ce qui lance un résumé ne dépend pas
+    qu'une est explicitement fausse — un bouton voulu quelque part n'est pas
+    masqué par une autre catégorie) > `aiPanelAlways` (**vrai** d'origine).
+    Éteint et sans demande, l'article n'a **ni bouton ni panneau**, et ce qui lance un résumé ne dépend pas
     de lui (leurs gardes — `aiUsable`, en ligne, article ouvert — ne regardent
     pas le panneau) : la touche `s`, la palette, et un **bouton « Résumer »**
     qui en tient lieu (`showSummarizeBarBtn` : IA utilisable, panneau non
-    visible — donc ni réglage « toujours visible » pour cet article, ni demande
+    visible — donc ni réglage allumé pour cet article, ni demande
     en cours, ni résumé —, **ni résumé automatique sur le point de partir**
     pour cet article, sans quoi il clignoterait pendant le délai d'une seconde
     à chaque article ; désactivé hors ligne). Ordinateur : un `action-btn`
@@ -6265,11 +6273,11 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     pris (second round, `ReadingPane.ai.test.tsx`). Au doigt, la rangée
     de la feuille « … » n'est pas concernée : la feuille rend le focus à son
     bouton d'ouverture. Il repart avec l'état à l'article suivant, comme le résumé. Le résumé automatique
-    (`autoFor`) est indépendant : il part panneau masqué et le fait
+    (`autoFor`) est indépendant : il part réglage éteint et le fait
     apparaître de même. Réglé dans Préférences → IA → « Résumés » (global) ;
-    le choix « Panneau » de « Par flux et catégorie » le précise pour un
+    le choix « Bouton » de « Par flux et catégorie » le précise pour un
     flux ou une catégorie.
-  - **Panneau vide = une seule ligne compacte** (quand il est visible, voir ci-dessus). Tant qu'il n'y a rien à montrer
+  - **Panneau vide = une seule ligne compacte**, visible seulement en attendant un résumé automatique (voir ci-dessus). Tant qu'il n'y a rien à montrer
     (`empty = !done && !loading && !alertText` : ni résumé, ni demande en cours,
     ni erreur), le panneau se réduit à une ligne : étincelle, titre « Résumé
     IA » (13 px, semi-gras) et l'action « Résumer » à droite. **Pas de ligne de
