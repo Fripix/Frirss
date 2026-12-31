@@ -2,6 +2,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Article } from '../../types';
+import { enterOpensRow } from '../../lib/rowEnter';
 import { listTitle } from '../../lib/articleTitle';
 import { READ_LATER_LABEL } from '../../stores/feedStore';
 import { extractImageFromContent, sourceInitial } from '../../lib/articleThumbnail';
@@ -61,7 +62,7 @@ export default function ArticleCard({
       aria-current={active ? 'true' : undefined}
       {...gestures}
       onClick={onSelect}
-      onKeyDown={(e) => e.key === 'Enter' && onSelect()}
+      onKeyDown={(e) => enterOpensRow(e) && onSelect()}
       className={`article-card ${active ? 'article-card--active' : ''} ${article.read ? 'article-card--read' : ''}`}
     >
       <div className="article-card__thumb">

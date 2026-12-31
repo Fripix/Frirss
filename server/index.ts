@@ -52,6 +52,9 @@ if (process.env.NODE_ENV === 'production') {
 app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false,
+  // Au reverse proxy, qui tient le HTTPS, de décider : helmet y ajoutait un an
+  // d'`includeSubDomains`, donc le HTTPS forcé sur tous les sous-domaines.
+  strictTransportSecurity: false,
 }));
 
 // The frontend is same-origin (Vite proxy in dev, backend-served in prod), so

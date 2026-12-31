@@ -24,6 +24,7 @@ vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
 import { useFeedStore } from './feedStore';
 import * as api from '../api/feeds';
+import { useAuthStore } from './authStore';
 
 const item = (n: number, ...states: string[]) => ({ id: `tag:google.com,2005:reader/item/${n.toString(16).padStart(16, '0')}`, title: `A${n}`, published: n, categories: states.map((s) => `user/-/state/com.google/${s}`), origin: { streamId: 'feed/1', title: 'F' }, summary: { content: '' } } as unknown as GReaderItem);
 const st = () => useFeedStore.getState();
@@ -113,5 +114,29 @@ describe('flux chargé jusqu’au bout et tout lu : 0, même si FreshRSS compte 
     answers([item(5, 'read')]);
     st().setFilter('readlater');
     expect(await counts(feed.id)).toEqual([3, 3]);
+  });
+});
+
+// Le 0 tenu ne disait pas de quel serveur : FreshRSS numérote ses flux à partir
+// de 1, et le flux du même numéro sur l'autre serveur s'affichait à 0.
+describe('le 0 tenu appartient à un serveur', () => {
+  it('après un changement de serveur, le flux du même numéro garde son vrai compteur ; au retour, le 0 tient', async () => {
+    const on = (activeServerId: string) => useAuthStore.setState({ backendToken: 'jwt', backendUser: { id: 7 } as never, activeServerId, serverUrl: 'https://a.example', isAuthenticated: true });
+    const relevé = async () => {
+      useFeedStore.setState({ subscriptions: [feed] });
+      vi.mocked(api.getUnreadCounts).mockResolvedValue([{ id: feed.id, count: 4, newestItemTimestampUsec: '0' }] as never);
+      await st().syncCounts();
+      return st().unreadCounts[feed.id];
+    };
+    on('1');
+    useFeedStore.setState({ selectedFeed: feed });
+    answers([item(5, 'read')]);
+    st().setFilter('all');
+    await flush();
+    expect(await relevé()).toBe(0);
+    on('2');
+    expect(await relevé()).toBe(4);
+    on('1');
+    expect(await relevé()).toBe(0);
   });
 });

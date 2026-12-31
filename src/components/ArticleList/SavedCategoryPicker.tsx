@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { useBackLayer } from '../../hooks/useAndroidBack';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useFeedStore } from '../../stores/feedStore';
-import { edgeInsets } from '../../lib/clampToViewport';
+import { clampToViewport, MENU_MARGIN } from '../../lib/clampToViewport';
 import { savedCategories, categoryLabelId } from '../../lib/savedCategories';
 import { useUiStore } from '../../stores/uiStore';
 import type { Article } from '../../types';
@@ -55,9 +55,16 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
   // A portal, not an inline popover: inside the toolbar it was clipped by the
   // surrounding flex row and pushed the buttons around.
   const WIDTH = 210;
-  const edge = edgeInsets();
-  const left = Math.min(Math.max(8 + edge.left, anchor.x - WIDTH / 2), window.innerWidth - WIDTH - 8 - edge.right);
-  const top = Math.min(anchor.y + 6, window.innerHeight - 260);
+  const [pos, setPos] = useState({ left: anchor.x - WIDTH / 2, top: anchor.y + 6 });
+  // Sa hauteur dépend du nombre de catégories : mesurée, puis replacée avant la
+  // peinture, comme le menu d'article.
+  useLayoutEffect(() => {
+    const h = menuRef.current?.getBoundingClientRect().height ?? 0;
+    setPos(clampToViewport({
+      x: anchor.x - WIDTH / 2, y: anchor.y + 6, w: WIDTH, h,
+      vw: window.innerWidth, vh: window.innerHeight,
+    }));
+  }, [anchor.x, anchor.y, cats.length]);
 
   return createPortal(
     <>
@@ -68,7 +75,9 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
         className="fixed z-[61] rounded-lg shadow-xl py-1"
         data-floating-surface
         style={{
-          left, top, width: WIDTH,
+          ...pos, width: WIDTH,
+          maxHeight: `calc(100dvh - ${2 * MENU_MARGIN}px)`,
+          overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
           background: 'var(--panel-bg)', border: '1px solid var(--panel-border)',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -85,11 +94,12 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
           return (
             <button
               key={cat.id}
+              aria-pressed={!!inIt}
               onClick={() => file(cat.id)}
               className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover-tint"
               style={{ color: inIt ? 'var(--accent)' : 'var(--list-title)' }}
             >
-              <span className="w-3">{inIt ? '✓' : ''}</span>
+              <span className="w-3" aria-hidden="true">{inIt ? '✓' : ''}</span>
               <span className="truncate">{cat.name}</span>
             </button>
           );

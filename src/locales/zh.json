@@ -427,7 +427,7 @@
     },
     "themes": {
       "presets": "预设",
-      "presetsHint": "一键应用完整主题。加载预设会替换全部 {{n}} 种颜色，之后仍可自由调整。",
+      "presetsHint": "一键应用完整主题。加载预设会替换全部 {{n}} 种颜色和文字大小，之后仍可自由调整。",
       "followSystem": "跟随系统主题",
       "followSystemHint": "设备切换浅色/深色时，自动在下方两个主题间切换。",
       "lightTheme": "浅色主题",
@@ -441,6 +441,8 @@
       "deleteShort": "删除",
       "export": "导出",
       "import": "导入",
+      "imported": "主题“{{name}}”已导入并添加到您的主题",
+      "changesReplaced": "未保存的修改已被替换",
       "importError": "主题文件无效",
       "delete": "删除",
       "savedThemes_one": "已保存主题（{{count}}）",
@@ -902,6 +904,7 @@
     "confirmUnlinkSso": "解除关联"
   },
   "servers": {
+    "refreshTokenNotSaved": "服务器已添加，但其刷新令牌未能保存。请在 偏好设置 › 订阅源 › 服务器 中重新输入。",
     "label": "服务器",
     "addTitle": "添加服务器",
     "rename": "重命名",

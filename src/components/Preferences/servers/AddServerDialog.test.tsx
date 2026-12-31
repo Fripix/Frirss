@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen, act } from '@testing-library/react';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 vi.mock('../../../api/backend', () => ({ addServer: vi.fn(), updateServer: vi.fn() }));
@@ -10,6 +10,9 @@ const backLayer = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useAndroidBack', () => ({ useBackLayer: backLayer }));
 
 import AddServerDialog from './AddServerDialog';
+import { addServer, updateServer } from '../../../api/backend';
+import { login } from '../../../api/auth';
+import { useUiStore } from '../../../stores/uiStore';
 
 afterEach(cleanup);
 
@@ -52,5 +55,26 @@ describe('AddServerDialog', () => {
     const onClose = vi.fn();
     render(<AddServerDialog onClose={onClose} onAdded={() => {}} />);
     expect(backLayer).toHaveBeenLastCalledWith(true, onClose);
+  });
+
+  // Le serveur est créé, mais le jeton de relève refusé : rien ne le disait, et
+  // l'actualisation restait éteinte sans raison visible.
+  it.each([[true, 1], [false, 0]])('jeton de relève non enregistré (%s) : le serveur est ajouté, et un message le dit', async (refused, said) => {
+    useUiStore.setState({ toasts: [] });
+    vi.mocked(login).mockResolvedValue('tok');
+    vi.mocked(addServer).mockResolvedValue({ id: 4 } as never);
+    if (refused) vi.mocked(updateServer).mockRejectedValueOnce(new Error('502'));
+    else vi.mocked(updateServer).mockResolvedValueOnce({} as never);
+    const onAdded = vi.fn();
+    render(<AddServerDialog onClose={() => {}} onAdded={onAdded} />);
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type('login.serverUrl', 'https://rss.example.com');
+    type('login.freshrssUser', 'alice');
+    type('preferences.refresh.tokenLabel', 'jeton');
+    await act(async () => { fireEvent.submit(document.querySelector('form')!); });
+    expect(onAdded).toHaveBeenCalledTimes(1);
+    const toasts = useUiStore.getState().toasts;
+    expect(toasts).toHaveLength(said);
+    if (refused) expect(toasts[0]).toMatchObject({ message: 'servers.refreshTokenNotSaved', tone: 'error' });
   });
 });

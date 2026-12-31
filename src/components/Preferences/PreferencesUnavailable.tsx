@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isOffline } from '../../lib/network';
 import i18n from '../../i18n';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -16,7 +17,7 @@ export default function PreferencesUnavailable() {
     useThemeStore.getState().closePreferences();
     const { dismissToast, pushToast } = useUiStore.getState();
     dismissToast(shown);
-    if (navigator.onLine === false) {
+    if (isOffline()) {
       shown = pushToast(i18n.t('preferences.offline.needsNetwork'), { tone: 'error' });
       return;
     }

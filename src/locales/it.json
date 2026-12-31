@@ -427,7 +427,7 @@
     },
     "themes": {
       "presets": "Preimpostazioni",
-      "presetsHint": "Un tema completo in un clic. Caricarlo sostituisce tutti i {{n}} colori; resta tutto modificabile.",
+      "presetsHint": "Un tema completo in un clic. Caricarlo sostituisce tutti i {{n}} colori e le dimensioni del testo; resta tutto modificabile.",
       "followSystem": "Segui il tema di sistema",
       "followSystemHint": "Alterna i due temi qui sotto quando il dispositivo passa a chiaro o scuro.",
       "lightTheme": "Tema chiaro",
@@ -441,6 +441,8 @@
       "deleteShort": "Elim.",
       "export": "Esporta",
       "import": "Importa",
+      "imported": "Tema «{{name}}» importato e aggiunto ai tuoi temi",
+      "changesReplaced": "Le modifiche non salvate sono state sostituite",
       "importError": "File del tema non valido",
       "delete": "Elimina",
       "savedThemes_one": "Tema salvato ({{count}})",
@@ -902,6 +904,7 @@
     "confirmUnlinkSso": "Scollega"
   },
   "servers": {
+    "refreshTokenNotSaved": "Il server è stato aggiunto, ma non è stato possibile salvare il suo token di aggiornamento. Inseriscilo di nuovo in Preferenze › Feed › Server.",
     "label": "Server",
     "addTitle": "Aggiungi un server",
     "rename": "Rinomina",

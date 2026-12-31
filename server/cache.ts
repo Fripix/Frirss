@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { createHash } from 'crypto';
 import { EXTRACT_VERSION } from './extractVersion.js';
 import { stripTrailingSlashes } from './validate.js';
+import { envInt } from './envInt.js';
 
 // Optional Redis cache for FreshRSS read responses. Enabled only when
 // REDIS_URL is set — otherwise every function is a no-op and the app behaves
@@ -10,8 +11,8 @@ import { stripTrailingSlashes } from './validate.js';
 
 const REDIS_URL = process.env.REDIS_URL || '';
 export const cacheEnabled = !!REDIS_URL;
-const TTL_SECONDS = parseInt(process.env.CACHE_TTL || '86400', 10);
-const MAX_PER_FEED = parseInt(process.env.CACHE_ARTICLES_PER_FEED || '50', 10);
+const TTL_SECONDS = envInt('CACHE_TTL', 86_400);
+const MAX_PER_FEED = envInt('CACHE_ARTICLES_PER_FEED', 50, { min: 1 });
 
 let client: Redis | null = null;
 if (cacheEnabled) {

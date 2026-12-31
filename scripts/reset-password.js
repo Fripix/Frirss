@@ -9,12 +9,12 @@
  * s'arrête en erreur sans rien changer.
  *
  * Usage :  node scripts/reset-password.js [username]
- *          (username par défaut : premier admin local)
+ *          (username par défaut : premier administrateur local actif)
  */
 import Database from 'better-sqlite3';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { resetPassword } from './lib/resetPassword.js';
+import { defaultAccount, resetPassword } from './lib/resetPassword.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.FRIRSS_DATA_DIR || path.join(__dirname, '..', 'data');
@@ -25,14 +25,12 @@ async function main() {
 
   let username = process.argv[2];
   if (!username) {
-    const row = db
-      .prepare(`SELECT username FROM users WHERE auth_provider = 'local' ORDER BY id LIMIT 1`)
-      .get();
-    username = row?.username;
-  }
-  if (!username) {
-    console.error('Aucun utilisateur local trouvé.');
-    process.exit(1);
+    const found = defaultAccount(db);
+    if (found.error) {
+      console.error(found.error);
+      process.exit(1);
+    }
+    username = found.username;
   }
 
   process.exit(await resetPassword({

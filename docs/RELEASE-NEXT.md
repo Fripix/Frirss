@@ -23,6 +23,8 @@ la release publiée.
   Un administrateur écarté ne peut plus finir une restauration en suspens.
 - **Dernier administrateur protégé** : son compte ne peut plus être rétrogradé,
   désactivé ou supprimé par une adresse d'API écrite autrement.
+- **HTTPS des sous-domaines** : FriRSS n'impose plus rien (HSTS) ; c'est au
+  reverse proxy de le décider.
 - **Réponses démesurées** : une réponse sans fin d'un fournisseur d'IA, du SSO
   ou d'Instapaper ne remplit plus la mémoire du serveur.
 
@@ -102,11 +104,28 @@ la release publiée.
 - Le nom « À lire plus tard » est refusé pour une catégorie.
 - Hors connexion, les listes et les articles complets de plus de 30 jours ne sont plus effacés.
 - Une horloge d'appareil en avance ne bloque plus la préparation hors ligne.
+- **« Hors ligne » à tort** : quand Safari se croit sans réseau, FriRSS le
+  vérifie auprès du serveur avant de l'afficher.
+- Un article complet gardé n'est plus remplacé par quelques lignes quand sa page
+  devient payante ou disparaît.
+- Le dernier favori retiré ailleurs ne revient plus hors ligne, et une étiquette
+  posée depuis une catégorie y est.
+- Après un changement de serveur, un flux ne reste plus à 0 non lu à tort.
+- Au clavier, Entrée sur l'étoile ou la coche d'une ligne n'ouvre plus l'article.
+- Le choix d'une catégorie tient dans l'écran et défile.
+- Une étiquette publiée deux fois par le flux n'apparaît qu'une fois.
+- Disque plein ou base occupée : FriRSS ne vous déconnecte plus.
+- Un réglage de cache illisible reprend sa valeur par défaut, et le journal le dit.
 
 ### Préférences et connexion
 - **Couleurs d'un thème** : enregistrées sous le nom d'un thème livré, elles
   disparaissaient. FriRSS les garde maintenant sous un nom à part et le dit.
   Remplacer un autre thème demande confirmation.
+- **Charger un thème** par-dessus des couleurs retouchées propose « Annuler ».
+- **Thème importé** : il entre dans vos thèmes, et un message le confirme.
+- Rallumer les images hors ligne rend le niveau choisi.
+- Un jeton de relève qui n'a pas pu être enregistré est signalé.
+- Mot de passe oublié : sans nom, le script prend le premier administrateur.
 - « Suivre le thème du système » : charger un thème à la main en fait le thème
   du mode en cours (clair ou sombre), au lieu d'être annulé au retour.
 - Annuler « Ajouter un serveur » pendant la connexion ne le crée plus.

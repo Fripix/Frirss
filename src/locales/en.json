@@ -427,7 +427,7 @@
     },
     "themes": {
       "presets": "Presets",
-      "presetsHint": "A complete theme in one click. Loading one replaces all {{n}} colors; everything stays editable afterwards.",
+      "presetsHint": "A complete theme in one click. Loading one replaces all {{n}} colors and the text sizes; everything stays editable afterwards.",
       "followSystem": "Follow the system theme",
       "followSystemHint": "Switches between the two themes below when the device turns light or dark.",
       "lightTheme": "Light theme",
@@ -441,6 +441,8 @@
       "deleteShort": "Del.",
       "export": "Export",
       "import": "Import",
+      "imported": "Theme “{{name}}” imported and added to your themes",
+      "changesReplaced": "Your unsaved changes were replaced",
       "importError": "Invalid theme file",
       "delete": "Delete",
       "savedThemes_one": "Saved theme ({{count}})",
@@ -902,6 +904,7 @@
     "confirmUnlinkSso": "Unlink"
   },
   "servers": {
+    "refreshTokenNotSaved": "The server was added, but its refresh token could not be saved. Enter it again in Preferences › Feeds › Servers.",
     "label": "Servers",
     "addTitle": "Add a server",
     "rename": "Rename",

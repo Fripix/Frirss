@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isOffline } from '../lib/network';
 import { nextUnreadView, orderSidebarCategories, UNCATEGORIZED } from '../lib/sidebarOrder';
 import { addFeedFailure, type AddFeedFailure } from '../lib/addFeedError';
 import {
@@ -201,7 +202,7 @@ async function pushI18nToast(key: string, opts?: { tone: 'error' }, renew = fals
 async function notifyWriteFailure(err: unknown): Promise<void> {
   const notice = writeFailureNotice({
     networkFailure: isNetworkFailure(err),
-    online: typeof navigator === 'undefined' ? true : navigator.onLine,
+    online: !isOffline(),
   });
   if (!notice) return;
   await pushI18nToast(
@@ -245,7 +246,7 @@ async function notifyRangeFailure(err: unknown): Promise<void> {
   }
   const notice = writeFailureNotice({
     networkFailure: isNetworkFailure(err),
-    online: typeof navigator === 'undefined' ? true : navigator.onLine,
+    online: !isOffline(),
   });
   if (!notice) return;
   await pushI18nToast(
@@ -939,12 +940,14 @@ function applyQueued(rows: Article[], scope: string, keep?: (row: Article) => bo
 // Feeds we just confirmed as fully read (0 unread), kept for a short grace
 // window: FreshRSS's own unread-count is eventually consistent, so without this
 // the 60s server-count poll (or a subscription refresh) would briefly re-show a
-// phantom "1 unread" before it catches up. feedId → expiry timestamp.
+// phantom "1 unread" before it catches up. `scope|feedId` → expiry timestamp:
+// FreshRSS numbers feeds from 1, so `feed/3` exists on every server.
 const zeroUnreadFloor = new Map<string, number>();
 const ZERO_FLOOR_MS = 30_000;
 function setZeroFloor(feedId: string, on: boolean): void {
-  if (on) zeroUnreadFloor.set(feedId, Date.now() + ZERO_FLOOR_MS);
-  else zeroUnreadFloor.delete(feedId);
+  const key = `${offlineScope()}|${feedId}`;
+  if (on) zeroUnreadFloor.set(key, Date.now() + ZERO_FLOOR_MS);
+  else zeroUnreadFloor.delete(key);
 }
 // Flux dont le plancher zéro vient d'expirer au dernier `applyZeroFloor` : ils
 // sautent de 0 au compte réel, ce qui n'est pas une arrivée pour la pastille
@@ -954,11 +957,13 @@ const zeroFloorJustExpired = new Set<string>();
 // entries. Applied wherever server unread counts overwrite the local ones.
 function applyZeroFloor(counts: Record<string, number>): Record<string, number> {
   const now = Date.now();
-  for (const [feedId, until] of zeroUnreadFloor) {
+  const scope = `${offlineScope()}|`;
+  for (const [key, until] of zeroUnreadFloor) {
+    const feedId = key.startsWith(scope) ? key.slice(scope.length) : null;
     if (until <= now) {
-      zeroUnreadFloor.delete(feedId);
-      zeroFloorJustExpired.add(feedId);
-    } else {
+      zeroUnreadFloor.delete(key);
+      if (feedId) zeroFloorJustExpired.add(feedId);
+    } else if (feedId) {
       counts[feedId] = 0;
     }
   }
@@ -1808,7 +1813,7 @@ const inOrder = <T>(g: Gesture, articleId: string, type: QueuedActionType, write
     // Revu au moment de partir, pas seulement au geste : l'attente derrière
     // une écriture en vol ou une borne peut durer.
     gestureContextHolds(g) && useFeedStore.getState().savedList === 'waiting' ? heldBack(g) : gestureContextHolds(g)
-      ? (g.offline = typeof navigator !== 'undefined' && navigator.onLine === false, write())
+      ? (g.offline = isOffline(), write())
       : Promise.reject(new WriteContextMoved()));
 /**
  * Génération de la structure (abonnements, catégories, étiquettes), relecture
@@ -2595,7 +2600,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // server switches. Used both by the background sweep and on hover/touch.
   prefetchView: async (feed) => {
     if (!feed?.id) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (isOffline()) return;
     const filter: Filter = isUnreadOnly(feed.id) ? 'unread' : 'all';
     const key = viewKey(feed, filter);
     if (memGet(key) || prefetchInFlight.has(key)) return;
@@ -2619,7 +2624,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // is instant. Cheap by construction — bounded work, cancelled on server
   // switch and on logout.
   warmFeedLists: async () => {
-    if (typeof navigator !== 'undefined' && (navigator.onLine === false || connectionTooSlow())) return;
+    if (isOffline() || connectionTooSlow()) return;
     const token = ++warmListsToken;
     const feeds = pickPrefetchFeeds(get().subscriptions, get().unreadCounts);
     if (!feeds.length) return;
@@ -2639,7 +2644,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // offline. Also evicts cached lists older than the 30-day retention window.
   warmOfflineCache: async () => {
     // Pas hors ligne : rien ne remplacerait les listes effacées.
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    if (!isOffline()) {
       listEvictOlderThan(Date.now() - 30 * 24 * 60 * 60 * 1000).catch(() => {});
     }
     // Clés et portée relevées AVANT les attentes : une bascule pendant la
@@ -2658,13 +2663,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       ]);
       if (!sameScope()) return;
       const pinned: Article[] = [];
-      if (starred?.items?.length) {
+      // Vide aussi : le dernier favori retiré ailleurs revenait hors ligne.
+      if (Array.isArray(starred?.items)) {
         const arts = reconcile(starred.items.map(normalizeArticle), 'starred', since);
         // Lue en ordre de réception : sous une clé `published`, elle le dit.
         await listPut(starredKey, arts, starred.continuation, undefined, parseViewKey(starredKey)?.order === 'published');
         pinned.push(...arts);
       }
-      if (readLater?.items?.length) {
+      if (Array.isArray(readLater?.items)) {
         const arts = reconcile(readLater.items.map(normalizeArticle), 'readlater', since);
         await listPut(readLaterKey, arts, readLater.continuation, undefined, parseViewKey(readLaterKey)?.order === 'published');
         pinned.push(...arts);
@@ -2673,7 +2679,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // starred nor read-later — once no scope pins it, its extract goes back
       // under the normal retention. Not on a truncated or failed list (it
       // would unpin what it never saw).
-      if (starred && readLater && starred.continuation == null && readLater.continuation == null) {
+      if (starred?.items && readLater?.items && starred.continuation == null && readLater.continuation == null) {
         unpinExtractsExcept(new Set(pinned.map((a) => a.id)), scope).catch(() => {});
       }
       // Extract + pin each (sequential, skip already cached) for offline reading.
@@ -2703,7 +2709,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   // intensive, hence on-demand. Progress is exposed via `offlinePrep`.
   prepareOffline: async ({ userInitiated = false } = {}) => {
     if (get().offlinePrep?.running) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (isOffline()) return;
     // Protected storage: without it, a device short of space lets the browser
     // wipe the whole site (prepared images AND extracts) mid-preparation — seen
     // on Android. Chrome and Safari grant it silently to an installed app;
@@ -2815,7 +2821,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           ...(waitingServer ? { waitingServer } : {}),
         },
       });
-      const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+      const offline = isOffline;
 
       const sweepImages = async (urls: string[]) => {
         imagesFound += urls.length;
@@ -3641,7 +3647,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // liste en mémoire et la liste rangée pour cette vue — et la barre d'état
     // dit ce qui a été fouillé. Prétendre avoir tout vu serait pire que ne rien
     // chercher.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isOffline()) {
       await scanOffline(set, get, selectedFeed, filter);
       return;
     }
@@ -3680,7 +3686,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // coup sûr et réécrit la panne en « connexion perdue pendant le
     // balayage » — faux, la cause est l'absence de réseau, pas une coupure
     // en vol. Emprunter le même chemin que `search()`.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isOffline()) {
       await scanOffline(set, get, selectedFeed, filter);
       return;
     }
@@ -3764,7 +3770,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     if (!canMarkAllRead(get().filter)) { markAllAsked = null; return; }
     // Hors ligne, « Tout lu » ne passe pas par la file (documenté) : il le
     // dit, au lieu de ne rien faire en silence (L-23).
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isOffline()) {
       await pushI18nToast('toast.markAllOffline', { tone: 'error' });
       return;
     }
@@ -3848,7 +3854,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // avalé sans un mot, et le bouton semblait ne rien faire (L-23). La
         // phrase ne devine pas la cause ; hors ligne, elle le dit.
         if (memeContexte()) {
-          const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          const offline = isOffline();
           await pushI18nToast(offline ? 'toast.markAllOffline' : 'toast.markAllFailed', { tone: 'error' });
         }
         // Le reste de la fonction suppose l'accord du serveur : on sort.
@@ -4624,6 +4630,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         : null,
       unreadCounts: afterLabelMembershipChange(state.unreadCounts, article, labelId, !hasLabel),
     }));
+    // La liste gardée aussi, comme pour les favoris : une catégorie n'est pas
+    // dans le report général (`reportOnLists`).
+    persistCurrentView(get);
     // Le corpus gardé suit l'optimisme, comme sur `toggleReadLater` : sans
     // ce relais, la recherche suivante ressortait l'article sans l'étiquette.
     patchSearchCorpus(article.id, (a) => ({ labels: withLabel(a.labels, labelId, !hasLabel) }));
@@ -4663,6 +4672,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           : null,
         unreadCounts: afterLabelMembershipChange(state.unreadCounts, article, labelId, !!hasLabel),
       }));
+      persistCurrentView(get);
       // Rollback : seule CETTE étiquette est annulée, sur l'état courant de
       // l'entrée — comme `rollbackLabels` sur la liste. Restaurer l'instantané
       // d'avant le clic emportait une seconde étiquette posée entre-temps.
@@ -5447,7 +5457,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const run = (async () => {
     // Hors ligne, rien ne part, mais la file est LUE : c'est ce qui fait
     // annoncer ses actions en attente à une app relancée sans réseau (L-22).
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isOffline()) {
       await loadQueue().catch(() => {});
       return;
     }
@@ -5680,7 +5690,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     }
     // Après la file : un « lu » fait hors ligne retire son article du reste à rendre.
     const auth = useAuthStore.getState();
-    if (auth.backendToken && auth.activeServerId && (typeof navigator === 'undefined' || navigator.onLine !== false)
+    if (auth.backendToken && auth.activeServerId && !isOffline()
       && (!opts?.resume || undoDue(offlineScope()))) await resumeUndo();
   },
 
@@ -6238,7 +6248,7 @@ const TOP_UP_MAX_PAGES = 20;
 
 /** Cette vue s'ouvre en aléatoire. Hors ligne, elle s'ouvre normalement : un tirage demande le réseau. */
 function opensRandom(feed: Subscription | null): boolean {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (isOffline()) return false;
   const key = randomViewKey(useAuthStore.getState().activeServerId, feed?.id ?? '');
   return useUiStore.getState().randomViews[key] === true;
 }
@@ -6459,7 +6469,7 @@ function showRandomView(on: boolean): void {
 async function topUpSearch(): Promise<ReadFailure | void> {
   const s = useFeedStore.getState();
   if (!s.searchQuery || s.searchScan.running) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'failed';
+  if (isOffline()) return 'failed';
   if (!searchCorpus) return;
   // Une recherche faite hors ligne n'est pas adossée au corpus : elle a
   // fouillé la liste en mémoire et la barre d'état le dit. La compléter

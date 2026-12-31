@@ -505,15 +505,16 @@ export function ensureShippedThemes(list: Theme[] | null | undefined): Theme[] {
 const shippedTheme = (name: string | undefined): Theme | undefined => SHIPPED_THEMES.find((t) => t.name === name);
 
 /** Mêmes couleurs et mêmes tailles, quel que soit le nom. */
-function sameLook(a: Theme, b: Theme): boolean {
+export function sameLook(a: Theme, b: Theme): boolean {
   return Object.keys(defaultTheme.colors).every((k) => a.colors[k] === b.colors[k])
     && Object.keys(defaultTheme.fontSizes).every((k) => String(a.fontSizes?.[k]) === String(b.fontSizes?.[k]));
 }
 
 /** « FriRSS Night » → « FriRSS Night 2 », ou le premier numéro libre. */
-function freeVariantName(name: string, list: Theme[]): string {
+function freeVariantName(name: string, list: Theme[], same?: Theme): string {
   let n = 2;
-  while (list.some((t) => t.name === `${name} ${n}`)) n++;
+  // `same` : ce thème porte peut-être déjà ce numéro (fichier importé deux fois).
+  while (list.some((t) => t.name === `${name} ${n}` && !(same && sameLook(t, same)))) n++;
   return `${name} ${n}`;
 }
 
@@ -959,6 +960,8 @@ export interface ThemeState {
    */
   saveCurrentTheme: () => string | null;
   loadSavedTheme: (name: string) => void;
+  /** Remet le thème d'avant un chargement, retouches comprises (« Annuler »). */
+  restoreTheme: (before: Pick<ThemeState, 'theme' | 'baseTheme' | 'lightThemeName' | 'darkThemeName'>) => void;
   deleteSavedTheme: (name: string) => void;
   exportTheme: () => void;
   importTheme: (fileContent: string) => boolean;
@@ -1095,6 +1098,13 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       }
     },
 
+    restoreTheme: ({ theme, baseTheme, lightThemeName, darkThemeName }) => {
+      const back = { theme, lightThemeName, darkThemeName };
+      writeThemeChoice(back);
+      applyThemeToDOM(theme);
+      set({ ...back, baseTheme });
+    },
+
     deleteSavedTheme: (name) => {
       // Cannot delete the built-in default theme
       if (name === defaultTheme.name) return;
@@ -1133,14 +1143,28 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
         const merged: Theme & { logo?: string } = {
           ...defaultTheme,
           ...imported,
-          colors: { ...defaultTheme.colors, ...withAiColors(imported.colors, imported.name) },
+          // Migrées comme au chargement, sinon la copie gardée différait du fichier
+          // au démarrage suivant, et le réimporter en faisait un second thème.
+          colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(imported.colors, imported.name) }, imported.name),
           fontSizes: { ...defaultTheme.fontSizes, ...imported.fontSizes },
         };
         // Logo travels with the theme but lives in uiStore — not part of the theme object
         delete merged.logo;
-        writeLocal('frirss_theme', JSON.stringify(merged));
+        // Gardé dans la liste, sinon le premier autre thème l'emportait. Sous un
+        // nom libre si le sien y désigne un autre thème (rien n'est remplacé), ou
+        // un thème que FriRSS a retiré (effacé au prochain chargement).
+        const { savedThemes, followSystem } = get();
+        const there = savedThemes.find((t) => t.name === merged.name);
+        if (there ? !sameLook(there, merged) : RETIRED_THEME_NAMES.includes(merged.name)) merged.name = freeVariantName(merged.name, savedThemes, merged);
+        const known = savedThemes.some((t) => t.name === merged.name);
+        const chosen = {
+          theme: merged,
+          savedThemes: known ? savedThemes : [...savedThemes, JSON.parse(JSON.stringify(merged)) as Theme],
+          ...chooseForMode(followSystem, merged.name),
+        };
+        writeThemeChoice(chosen);
         applyThemeToDOM(merged);
-        set({ theme: merged, baseTheme: JSON.parse(JSON.stringify(merged)) });
+        set({ ...chosen, baseTheme: JSON.parse(JSON.stringify(merged)) });
         if (imported.logo) {
           useUiStore.getState().setAppLogo(imported.logo);
         }

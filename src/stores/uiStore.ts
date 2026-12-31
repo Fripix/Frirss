@@ -105,6 +105,11 @@ function normalizeImagePreset(v: unknown): OfflineImagePreset {
   return v === 'none' || v === 'light' || v === 'standard' || v === 'max' ? v : 'standard';
 }
 
+/** Le niveau quitté en éteignant, ici ou depuis un autre appareil : `restoreOfflineImages` le rend. */
+function noteImagePresetLeft(left: OfflineImagePreset, next: OfflineImagePreset): void {
+  if (next === 'none' && left !== 'none') writeLocal('frirss_offlineImageLast', JSON.stringify(left));
+}
+
 export type Shortcuts = Record<string, string>;
 
 /* Identifiant croissant : deux messages identiques doivent coexister, donc la
@@ -476,6 +481,8 @@ export interface UiState {
   // Which offline image budget is active (synced — a comfort preference).
   // 'none' disables image prefetch entirely.
   offlineImagePreset: OfflineImagePreset;
+  /** Rallume les images hors ligne au dernier niveau choisi sur cet appareil. */
+  restoreOfflineImages: () => void;
   setOfflineImagePreset: (p: OfflineImagePreset) => void;
   // Edited preset sizes in Mo. Device-local, never synced: they are absolute
   // megabytes weighed against a quota that differs on every device — pushing a
@@ -1134,8 +1141,13 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   // stored presets ('custom') that no longer exist.
   offlineImagePreset: normalizeImagePreset(loadJson('frirss_offlineImagePreset', 'standard')),
   setOfflineImagePreset: (p) => {
+    noteImagePresetLeft(get().offlineImagePreset, p);
     writeLocal('frirss_offlineImagePreset', JSON.stringify(p));
     set({ offlineImagePreset: p });
+  },
+  restoreOfflineImages: () => {
+    const last = normalizeImagePreset(loadJson('frirss_offlineImageLast', 'standard'));
+    get().setOfflineImagePreset(last === 'none' ? 'standard' : last);
   },
   offlineImageSizes: loadJson('frirss_offlineImageSizes', {} as OfflineImageSizes),
   setOfflineImageSize: (preset, mb) => {
@@ -1513,6 +1525,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
           : k === 'aiAutoTranslateConfirmed' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().aiAutoTranslateConfirmed)
           : k === 'aiAutoSummaryConfirmed' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().aiAutoSummaryConfirmed)
           : prefs[k];
+        if (k === 'offlineImagePreset') noteImagePresetLeft(get().offlineImagePreset, value as OfflineImagePreset);
         writeLocal(`frirss_${k}`, JSON.stringify(value));
         next[k] = value;
       }
@@ -1559,7 +1572,7 @@ export const UI_SYNC_KEYS = [
  * sur ce navigateur (`prefsSync.ts`).
  */
 export function resetSyncedUiPrefs(): void {
-  for (const k of UI_SYNC_KEYS) localStorage.removeItem(`frirss_${k}`);
+  for (const k of [...UI_SYNC_KEYS, 'offlineImageLast']) localStorage.removeItem(`frirss_${k}`);
   const fresh = createUiState(useUiStore.setState, useUiStore.getState, useUiStore) as unknown as Record<string, unknown>;
   useUiStore.setState(Object.fromEntries(UI_SYNC_KEYS.map((k) => [k, fresh[k]])) as Partial<UiState>);
 }

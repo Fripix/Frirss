@@ -88,6 +88,7 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
   const autoOffline = useUiStore((s) => s.autoOffline);
   const setAutoOffline = useUiStore((s) => s.setAutoOffline);
   const offlineImagePreset = useUiStore((s) => s.offlineImagePreset);
+  const restoreOfflineImages = useUiStore((s) => s.restoreOfflineImages);
   const setOfflineImagePreset = useUiStore((s) => s.setOfflineImagePreset);
   const offlineImageSizes = useUiStore((s) => s.offlineImageSizes);
   const setOfflineImageSize = useUiStore((s) => s.setOfflineImageSize);
@@ -237,7 +238,7 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
             control={
               <ToggleSwitch
                 checked={!imagesOff}
-                onChange={(on) => setOfflineImagePreset(on ? 'standard' : 'none')}
+                onChange={(on) => (on ? restoreOfflineImages() : setOfflineImagePreset('none'))}
                 ariaLabel={t('preferences.offline.imagesDownload')}
               />
             }

@@ -3,15 +3,17 @@ import { decrypt } from './crypto.js';
 import { cacheEnabled, cacheKey, cacheSet, cacheableEntry, serverCacheIdentity } from './cache.js';
 import { fetchUpstream, readBodyText, PROXY_TOTAL_TIMEOUT_MS } from './routes/proxy.js';
 import { stripTrailingSlashes } from './validate.js';
+import { envInt } from './envInt.js';
 
 // Optional background sync (Model B): periodically pre-fetch each active user's
 // main streams (All / Unread / Starred) from FreshRSS and store them in the
 // cache, so they're instant on connect — even with no browser open.
 // Disabled unless the cache is on (REDIS_URL) and CACHE_SYNC_INTERVAL > 0.
 
-const INTERVAL_MIN = parseInt(process.env.CACHE_SYNC_INTERVAL || '0', 10);
-const ACTIVE_DAYS = parseInt(process.env.CACHE_SYNC_ACTIVE_DAYS || '7', 10);
-const PARALLEL_USERS = Math.max(1, parseInt(process.env.CACHE_SYNC_PARALLEL_USERS || '3', 10));
+// Au-delà de 2^31 - 1 ms (~24 jours), Node ramène un minuteur à 1 ms.
+const INTERVAL_MIN = envInt('CACHE_SYNC_INTERVAL', 0, { max: 35_791 });
+const ACTIVE_DAYS = envInt('CACHE_SYNC_ACTIVE_DAYS', 7);
+const PARALLEL_USERS = Math.max(1, envInt('CACHE_SYNC_PARALLEL_USERS', 3));
 
 // Must mirror the frontend PAGE_SIZE so the cache keys line up; a mismatch only
 // makes the pre-cache ineffective (cache miss → live fetch), never breaks.

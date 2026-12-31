@@ -427,7 +427,7 @@
     },
     "themes": {
       "presets": "Voreinstellungen",
-      "presetsHint": "Ein vollständiges Theme mit einem Klick. Das Laden ersetzt alle {{n}} Farben; danach bleibt alles änderbar.",
+      "presetsHint": "Ein vollständiges Theme mit einem Klick. Das Laden ersetzt alle {{n}} Farben und die Textgrößen; danach bleibt alles änderbar.",
       "followSystem": "System-Theme folgen",
       "followSystemHint": "Wechselt zwischen den beiden Themes unten, wenn das Gerät auf Hell oder Dunkel umschaltet.",
       "lightTheme": "Helles Theme",
@@ -441,6 +441,8 @@
       "deleteShort": "Löschen",
       "export": "Exportieren",
       "import": "Importieren",
+      "imported": "Theme „{{name}}“ importiert und zu Ihren Themes hinzugefügt",
+      "changesReplaced": "Ihre nicht gespeicherten Änderungen wurden ersetzt",
       "importError": "Ungültige Theme-Datei",
       "delete": "Löschen",
       "savedThemes_one": "Gespeichertes Theme ({{count}})",
@@ -902,6 +904,7 @@
     "confirmUnlinkSso": "Lösen"
   },
   "servers": {
+    "refreshTokenNotSaved": "Der Server wurde hinzugefügt, aber sein Abruf-Token konnte nicht gespeichert werden. Geben Sie es unter Einstellungen › Feeds › Server erneut ein.",
     "label": "Server",
     "addTitle": "Server hinzufügen",
     "rename": "Umbenennen",

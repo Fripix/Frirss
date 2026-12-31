@@ -1,3 +1,4 @@
+import { isOffline } from '../lib/network';
 import { createOuterAuthGuard, readProbe, PROBE_PATH, XHR_HEADERS, type OuterAuthStorage } from '../lib/outerAuth';
 
 /**
@@ -37,7 +38,7 @@ export const outerAuthGuard = createOuterAuthGuard({
       });
     });
   },
-  online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  online: () => !isOffline(),
   now: () => Date.now(),
   search: () => (typeof location === 'undefined' ? '' : location.search),
   storage: sessionStore(),

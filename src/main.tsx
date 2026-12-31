@@ -9,6 +9,7 @@ import RefreshBanner from './components/RefreshBanner';
 import './styles/index.css';
 import { forgetLegacyFavicons } from './lib/localStore';
 import { outerAuthGuard } from './api/outerAuthGuard';
+import { watchNetwork } from './lib/network';
 import { installImeKeys } from './lib/imeKeys';
 
 function render() {
@@ -39,7 +40,9 @@ forgetLegacyFavicons();
 // Puis, de retour d'une connexion au proxy d'accès placé devant FriRSS (issue
 // #47) : la sonde dit si elle a réussi, et rouvre la tentative automatique
 // suivante. Après la langue : son bandeau d'échec est écrit dans la bonne.
-loadLanguage(resolveInitialLanguage()).finally(() => {
+// Un « hors ligne » annoncé par le navigateur se vérifie d'abord (`network.ts`).
+const { ready } = watchNetwork();
+Promise.allSettled([loadLanguage(resolveInitialLanguage()), ready]).then(() => {
   render();
   void outerAuthGuard.resume();
 });

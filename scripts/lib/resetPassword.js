@@ -85,6 +85,25 @@ async function askNewPassword(input, output) {
 }
 
 /**
+ * Le compte à prendre quand aucun nom n'est donné : le premier administrateur
+ * local actif. Sans lui, `error` liste les comptes locaux, au choix.
+ */
+export function defaultAccount(db) {
+  const admin = db
+    .prepare(`SELECT username FROM users WHERE auth_provider = 'local' AND role = 'admin' AND active = 1 ORDER BY id LIMIT 1`)
+    .get();
+  if (admin) return { username: admin.username };
+  const local = db.prepare(`SELECT username, role, active FROM users WHERE auth_provider = 'local' ORDER BY id`).all();
+  if (!local.length) return { error: 'Aucun utilisateur local trouvé.' };
+  const lines = local.map((u) => `  - ${u.username}${u.role === 'admin' ? ' (administrateur)' : ''}${u.active ? '' : ' (désactivé)'}`);
+  return {
+    error: 'Aucun administrateur local actif : rien n’a été changé.\n' +
+      `Comptes locaux :\n${lines.join('\n')}\n` +
+      'Indique lequel : node scripts/reset-password.js <nom>',
+  };
+}
+
+/**
  * Change le mot de passe du compte local `username` et ferme ses sessions.
  * Rend le code de sortie ; tout code non nul signifie que rien n'a été écrit.
  */

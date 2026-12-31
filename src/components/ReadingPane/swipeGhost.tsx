@@ -1,3 +1,4 @@
+import { shownTags } from '../../lib/feedTags';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -80,7 +81,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
   const wc = adjHtml.replace(/<[^<>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const rt = readingMinutes(wc);
   const author = displayAuthor(adj.author, o.byline, adjKind === 'extract');
-  const tags = adj.tags || [];
+  const tags = shownTags(adj.tags);
   // Sans résumé automatique, le rendu n'a que le bouton « Résumer », après les étiquettes.
   const pill = !!o.ai && !o.ai.loading;
   const tagsHtml = tags.length + o.labels.length > 0 || pill

@@ -101,6 +101,14 @@ export function isBackendAuthFailure(err: unknown): boolean {
   return BACKEND_AUTH_MARKERS.some((m) => body.includes(m));
 }
 
+/** `server/middleware/auth.ts` : la base en panne, la session n'a pas pu être vérifiée. */
+export const SESSION_CHECK_MARKER = 'Session check failed';
+
+/** FriRSS n'a pas pu vérifier la session : la demande n'a pas été essayée. */
+export function couldNotCheckSession(res: { status?: number; data?: unknown }): boolean {
+  return res.status === 503 && bodyText(res.data).includes(SESSION_CHECK_MARKER);
+}
+
 /**
  * Notre 401, ET pour la session en place : le jeton envoyé avec la requête
  * est celui du store au moment de la réponse. Une requête partie avec le jeton

@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode, type Ref, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { isOffline } from '../../lib/network';
 import { effectiveAutoExtract } from '../../lib/effectiveAutoExtract';
 import { isExtractableUrl, worthAutoExtracting } from '../../lib/extractFailures';
 import { useTranslation } from 'react-i18next';
 import { keyLabel } from '../../lib/keyLabel';
 import { edgeInsets } from '../../lib/clampToViewport';
+import { shownTags } from '../../lib/feedTags';
 import { createPortal, flushSync } from 'react-dom';
 import { useFeedStore, READ_LATER_LABEL } from '../../stores/feedStore';
 import { useThemeStore } from '../../stores/themeStore';
@@ -528,7 +530,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     if (!cur?.id) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (isOffline()) return;
       const { articles } = useFeedStore.getState();
       const ui = useUiStore.getState();
       const fs = ui.feedSettings;
@@ -1044,8 +1046,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     try {
       // Dynamic import keeps Readability + DOMPurify out of the main bundle.
       const { extractFullContent } = await import('../../utils/extractContent');
-      const result = await extractFullContent(selectedArticle.url, { retry: !auto });
-      await putExtract(id, result);
+      const result = await putExtract(id, await extractFullContent(selectedArticle.url, { retry: !auto }));
       if (!stillCurrent()) return;
       lastExtractedId.current = id;
       setExtractedContent(result);
@@ -1858,7 +1859,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     e.preventDefault();
     e.stopPropagation();
 
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isOffline()) {
       if (!facade.querySelector('.yt-facade__offline')) {
         const note = document.createElement('div');
         note.className = 'yt-facade__offline';
@@ -2376,7 +2377,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
 
           {/* Tags & Labels */}
           {(() => {
-            const feedTags = article.tags || [];
+            const feedTags = shownTags(article.tags);
             const userLabels = userLabelsOf(article, categoryIds, folderIds);
             if (!feedTags.length && !userLabels.length && !showSummarizePill) return null;
             return (

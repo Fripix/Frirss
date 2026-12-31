@@ -1,5 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type Ref, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { enterOpensRow } from '../../lib/rowEnter';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { useTranslation } from 'react-i18next';
 import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId, noteListAtTop, viewSortsByPublication } from '../../stores/feedStore';
@@ -2813,7 +2814,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         draggable
         {...gestures}
         onClick={onSelect}
-        onKeyDown={(e) => e.key === 'Enter' && onSelect()}
+        onKeyDown={(e) => enterOpensRow(e) && onSelect()}
         className={`article-row w-full text-left flex items-center gap-2 edge-px-4 py-2 cursor-pointer ${
           active ? 'article-row-active bg-[var(--list-selected)]' : 'hover:bg-[var(--list-hover)]'
         }`}
@@ -2895,7 +2896,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
       draggable
       {...gestures}
       onClick={onSelect}
-      onKeyDown={(e) => e.key === 'Enter' && onSelect()}
+      onKeyDown={(e) => enterOpensRow(e) && onSelect()}
       /* Unread marker. The compact row has a dot; these rows had nothing but a
          bolder title in a darker grey — invisible on a matt screen, at an
          angle, or to an eye that separates greys poorly. The bar is drawn in

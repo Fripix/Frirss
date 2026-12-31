@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   actionKey, mergeAction, isNetworkFailure, shouldRetry, MAX_ATTEMPTS,
-  type QueuedAction,
-} from './actionQueue';
+  type QueuedAction, hadNoAnswer } from './actionQueue';
 
 const act = (over: Partial<QueuedAction> = {}): QueuedAction => ({
   key: actionKey(over.articleId ?? 'a1', over.type ?? 'read', over.labelId),
@@ -179,5 +178,16 @@ describe('shouldRetry', () => {
   });
   it('gives up at the limit', () => {
     expect(shouldRetry(MAX_ATTEMPTS)).toBe(false);
+  });
+});
+
+// La base de FriRSS en panne (disque plein) : le serveur n'a pas pu vérifier la
+// session, l'action n'a pas été essayée. Compté comme un essai, trois ouvertures
+// jetaient toute la file.
+describe('hadNoAnswer — session que FriRSS n’a pas pu vérifier', () => {
+  const answer = (error: string) => ({ response: { status: 503, data: { error }, headers: { 'x-frirss-upstream': '0' } } });
+  it('ne compte pas contre l’action, au contraire d’un autre 503 de FriRSS', () => {
+    expect(hadNoAnswer(answer('Session check failed'))).toBe(true);
+    expect(hadNoAnswer(answer('Service unavailable'))).toBe(false);
   });
 });

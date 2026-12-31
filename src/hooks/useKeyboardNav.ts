@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isOffline } from '../lib/network';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore, aiUsable } from '../stores/aiStore';
 import { useInstapaperStore, instapaperConnected, INSTAPAPER_SAVE_EVENT } from '../stores/instapaperStore';
@@ -197,7 +198,7 @@ export function useKeyboardNav(): void {
           && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat
           && store.selectedArticle
           && safeHref(store.selectedArticle.url)
-          && navigator.onLine
+          && !isOffline()
           && instapaperConnected(useInstapaperStore.getState())) {
         // Discussion #36. Même garde que l'IA : sans article à adresse web,
         // hors ligne ou sans compte Instapaper branché, personne n'écoute

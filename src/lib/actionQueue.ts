@@ -1,3 +1,4 @@
+import { couldNotCheckSession } from './loginErrors';
 import { cameFromOutside, notFromFrirss } from './upstreamMark';
 
 /** Article-level actions that survive being made offline. */
@@ -107,6 +108,9 @@ export function isNetworkFailure(error: unknown): boolean {
  * 404: no route to a container being recreated (Traefik), FriRSS's or, relayed,
  * FreshRSS's, whose API never answers 404. FriRSS's own 404 is a refusal.
  *
+ * Nor is a session FriRSS could not check (its database failing): the action was
+ * never tried.
+ *
  * A 429 says "slower", never "no", whoever sends it: FriRSS allows 600 requests
  * a minute, and a long offline session has more actions than that.
  */
@@ -114,7 +118,7 @@ export function hadNoAnswer(error: unknown): boolean {
   const e = error as { code?: unknown; response?: { status?: number } } | null;
   if (e?.response) {
     const status = e.response.status ?? 0;
-    return status === 429 || (status >= 500 && cameFromOutside(e.response)) || (status === 404 && notFromFrirss(e.response));
+    return status === 429 || couldNotCheckSession(e.response) || (status >= 500 && cameFromOutside(e.response)) || (status === 404 && notFromFrirss(e.response));
   }
   return e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
 }

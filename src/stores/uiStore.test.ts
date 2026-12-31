@@ -2,8 +2,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   useUiStore, UI_SYNC_KEYS, normalizeAiSummaryRatio, normalizeAiProviderId, normalizeAiCategoryProviders,
-  normalizeAiCategoryBooleans,
-} from './uiStore';
+  normalizeAiCategoryBooleans, resetSyncedUiPrefs } from './uiStore';
 import { isUnreadOnly } from './uiStore';
 
 describe('uiStore', () => {
@@ -873,5 +872,24 @@ describe('non-lus des étiquettes (issue #29, suite)', () => {
     expect(useUiStore.getState().showLabelUnread).toBe(false);
     useUiStore.getState().applyServerPrefs({ showLabelUnread: 1 });
     expect(useUiStore.getState().showLabelUnread).toBe(false);
+  });
+});
+
+describe('images hors ligne : le niveau quitté', () => {
+  it('éteintes depuis un autre appareil, elles se rallument au niveau d’ici', () => {
+    localStorage.clear();
+    useUiStore.getState().setOfflineImagePreset('max');
+    useUiStore.getState().applyServerPrefs({ offlineImagePreset: 'none' });
+    useUiStore.getState().restoreOfflineImages();
+    expect(useUiStore.getState().offlineImagePreset).toBe('max');
+  });
+
+  it('un autre compte sur ce navigateur ne reçoit pas ce niveau', () => {
+    useUiStore.getState().setOfflineImagePreset('max');
+    useUiStore.getState().setOfflineImagePreset('none');
+    resetSyncedUiPrefs();
+    useUiStore.getState().setOfflineImagePreset('none');
+    useUiStore.getState().restoreOfflineImages();
+    expect(useUiStore.getState().offlineImagePreset).toBe('standard');
   });
 });

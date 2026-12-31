@@ -427,7 +427,7 @@
     },
     "themes": {
       "presets": "Préréglages",
-      "presetsHint": "Un thème complet en un clic. Le charger remplace les {{n}} couleurs ; tout reste modifiable ensuite.",
+      "presetsHint": "Un thème complet en un clic. Le charger remplace les {{n}} couleurs et les tailles de texte ; tout reste modifiable ensuite.",
       "followSystem": "Suivre le thème du système",
       "followSystemHint": "Bascule entre les deux thèmes ci-dessous quand l’appareil passe en clair ou en sombre.",
       "lightTheme": "Thème clair",
@@ -441,6 +441,8 @@
       "deleteShort": "Suppr.",
       "export": "Exporter",
       "import": "Importer",
+      "imported": "Thème « {{name}} » importé et ajouté à vos thèmes",
+      "changesReplaced": "Vos retouches non enregistrées ont été remplacées",
       "importError": "Fichier de thème invalide",
       "delete": "Supprimer",
       "savedThemes_one": "Thème enregistré ({{count}})",
@@ -902,6 +904,7 @@
     "confirmUnlinkSso": "Délier"
   },
   "servers": {
+    "refreshTokenNotSaved": "Le serveur est ajouté, mais son jeton de relève n’a pas pu être enregistré. Saisissez-le de nouveau dans Préférences › Flux › Serveurs.",
     "label": "Serveurs",
     "addTitle": "Ajouter un serveur",
     "rename": "Renommer",

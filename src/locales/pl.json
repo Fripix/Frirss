@@ -435,7 +435,7 @@
     },
     "themes": {
       "presets": "Gotowe motywy",
-      "presetsHint": "Kompletny motyw jednym kliknięciem. Wczytanie zastępuje wszystkie {{n}} kolorów; wszystko pozostaje edytowalne.",
+      "presetsHint": "Kompletny motyw jednym kliknięciem. Wczytanie zastępuje wszystkie {{n}} kolorów i rozmiary tekstu; wszystko pozostaje edytowalne.",
       "followSystem": "Podążaj za motywem systemu",
       "followSystemHint": "Przełącza między dwoma motywami poniżej, gdy urządzenie przechodzi w tryb jasny lub ciemny.",
       "lightTheme": "Motyw jasny",
@@ -449,6 +449,8 @@
       "deleteShort": "Usuń",
       "export": "Eksportuj",
       "import": "Importuj",
+      "imported": "Motyw „{{name}}” zaimportowano i dodano do Twoich motywów",
+      "changesReplaced": "Niezapisane zmiany zostały zastąpione",
       "importError": "Nieprawidłowy plik motywu",
       "delete": "Usuń",
       "savedThemes_one": "Zapisany motyw ({{count}})",
@@ -936,6 +938,7 @@
     "confirmUnlinkSso": "Odłącz"
   },
   "servers": {
+    "refreshTokenNotSaved": "Serwer został dodany, ale nie udało się zapisać jego tokenu odświeżania. Wpisz go ponownie w Preferencje › Kanały › Serwery.",
     "label": "Serwery",
     "addTitle": "Dodaj serwer",
     "rename": "Zmień nazwę",

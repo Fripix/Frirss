@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isOffline } from './lib/network';
 import { useAuthStore } from './stores/authStore';
 import { getMe, getAuthStatus, getServers, completeOidcLink, confirmOidcReturn } from './api/backend';
 import { useFeedStore } from './stores/feedStore';
@@ -332,7 +333,7 @@ export default function App() {
     timers.push(setTimeout(() => useFeedStore.getState().warmFeedLists(), 3000));
     // Opt-in full offline refresh on open: online only, throttled to once/hour,
     // and incremental (skips already-cached articles).
-    if (useUiStore.getState().autoOffline && (typeof navigator === 'undefined' || navigator.onLine)) {
+    if (useUiStore.getState().autoOffline && !isOffline()) {
       const last = Number(localStorage.getItem('frirss_lastOfflinePrep') || 0);
       const age = Date.now() - last;
       // Une heure notée dans le futur (horloge en avance, remise depuis) ne

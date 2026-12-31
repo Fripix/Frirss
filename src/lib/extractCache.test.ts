@@ -139,3 +139,64 @@ describe('extractCache — l’éviction des 30 jours attend le réseau', () => 
     expect(rows.has('e2')).toBe(true);
   });
 });
+
+// Un favori gardé entier était remplacé, douze heures plus tard, par les trois
+// lignes que la page montre une fois devenue payante, ou par « page
+// introuvable » servi en 200.
+describe('extractCache — un texte bien plus court ne remplace pas l’article gardé', () => {
+  const words = (n: number, w = 'mot') => `<p>${Array(n).fill(w).join(' ')}</p>`;
+  const kept = (id: string, content = words(600)): ExtractRecord => ({ ...outdated(id, true), content, extractVersion: EXTRACT_VERSION, cachedAt: 0 });
+  const revalidate = async (id: string, content: string) => {
+    extractFullContent.mockResolvedValueOnce({ ...body, content });
+    await revalidateIfStale(id, `https://example.com/${id}`);
+    return rows.get(id)!;
+  };
+
+  it('garde l’article entier, et ne redemande pas la page à chaque ouverture', async () => {
+    const full = words(600);
+    rows.set('p1', kept('p1'));
+    expect((await revalidate('p1', words(60))).content).toBe(full);
+    expect(peekExtract('p1')?.content).not.toBe(words(60));
+    extractFullContent.mockClear();
+    await revalidateIfStale('p1', 'https://example.com/p1');
+    expect(extractFullContent).not.toHaveBeenCalled();
+    expect(rows.get('p1')).toMatchObject({ pinned: true, pinScopes: ['u@s'] });
+  });
+
+  it.each([
+    ['corrigé, un peu plus court', words(600), words(500)],
+    ['plus long', words(600), words(900)],
+    ['le même texte dans moins de balises', `<div class="${'x'.repeat(4000)}">${words(200)}</div>`, words(200)],
+    ['une brève dont une phrase part', words(20), words(8)],
+    ['un article en images, sans texte', '<img src="a"><img src="b">', '<img src="a">'],
+  ])('prend quand même la nouvelle version : %s', async (_n, before, after) => {
+    rows.set('p2', kept('p2', before));
+    expect((await revalidate('p2', after)).content).toBe(after);
+  });
+
+  // Une nouvelle version de l'extraction réextrait tout : la page devenue
+  // payante remplaçait l'article même sans l'ouvrir. Mais elle a pu ranger un
+  // article mal extrait : elle ne cède qu'à une perte presque totale.
+  it('un extrait d’une ancienne extraction cède la place, sauf à trois lignes', async () => {
+    const old = { ...kept('p3'), extractVersion: EXTRACT_VERSION - 1 };
+    rows.set('p3', old);
+    const shown = await putExtract('p3', { ...body, content: words(60) }, { pinned: true, scope: 'u@s' });
+    expect(shown.content).toBe(words(600));
+    expect(rows.get('p3')).toMatchObject({ content: words(600), extractVersion: EXTRACT_VERSION, pinned: true });
+    expect((await getExtract('p3'))?.content).toBe(words(600));
+    rows.set('p4', { ...old, id: 'p4' });
+    expect((await putExtract('p4', { ...body, content: words(300) })).content).toBe(words(300));
+  });
+
+  it('épinglé pendant la réextraction : l’épingle reste', async () => {
+    for (const [id, after] of [['p5', words(60)], ['p6', words(600)]] as const) {
+      rows.set(id, { ...kept(id), pinned: false, pinScopes: undefined });
+      extractFullContent.mockImplementationOnce(async () => {
+        rows.set(id, { ...rows.get(id)!, pinned: true, pinScopes: ['u@s'] });
+        return { ...body, content: after };
+      });
+      await revalidateIfStale(id, `https://example.com/${id}`);
+      expect(rows.get(id)).toMatchObject({ pinned: true, pinScopes: ['u@s'] });
+    }
+  });
+});

@@ -71,4 +71,24 @@ describe('warmOfflineCache — épingles des extraits', () => {
     await useFeedStore.getState().warmOfflineCache();
     expect(unpinExtractsExcept).not.toHaveBeenCalled();
   });
+
+  // Une liste vide n'était jamais écrite : le dernier favori retiré ailleurs
+  // revenait dans Favoris hors ligne, sans fin.
+  it('une liste devenue vide remplace celle gardée ; une lecture en échec n’y touche pas', async () => {
+    vi.mocked(getStarredItems).mockResolvedValue({ items: [], continuation: null } as never);
+    vi.mocked(getStreamContents).mockRejectedValue(new Error('réseau'));
+    await useFeedStore.getState().warmOfflineCache();
+    const written = vi.mocked(listPut).mock.calls;
+    expect(written).toHaveLength(1);
+    expect(written[0][0]).toContain('starred');
+    expect(written[0][1]).toEqual([]);
+  });
+
+  it('une réponse sans liste (page d’un portail) n’est pas une liste vide', async () => {
+    vi.mocked(getStarredItems).mockResolvedValue({} as never);
+    vi.mocked(getStreamContents).mockResolvedValue(undefined as never);
+    await useFeedStore.getState().warmOfflineCache();
+    expect(listPut).not.toHaveBeenCalled();
+    expect(unpinExtractsExcept).not.toHaveBeenCalled();
+  });
 });

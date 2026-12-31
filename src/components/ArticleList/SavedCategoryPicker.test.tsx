@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { Article } from '../../types';
 
 vi.mock('react-i18next', () => ({
@@ -9,6 +9,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 import SavedCategoryPicker from './SavedCategoryPicker';
+import { useUiStore } from '../../stores/uiStore';
 
 afterEach(cleanup);
 
@@ -26,5 +27,37 @@ describe('SavedCategoryPicker — clavier', () => {
     document.removeEventListener('keydown', outside);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(outside).not.toHaveBeenCalled();
+  });
+});
+
+// Placé d'après une hauteur supposée de 260 px : avec beaucoup de catégories, la
+// fin de la liste et le champ « nouvelle catégorie » passaient sous l'écran.
+describe('SavedCategoryPicker — beaucoup de catégories', () => {
+  const many = Array.from({ length: 40 }, (_, i) => `Cat ${String(i).padStart(2, '0')}`);
+  const open = (height: number, y: number) => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 210, height, left: 0, top: 0, right: 210, bottom: height, x: 0, y: 0, toJSON: () => ({}) });
+    useUiStore.setState({ savedCategoryNames: { Favoris: many } });
+    render(<SavedCategoryPicker prefix="Favoris" article={{ ...article, labels: ['user/-/label/Favoris/Cat 03'] }} anchor={{ x: 400, y }} onClose={() => {}} />);
+    rect.mockRestore();
+    return document.querySelector('[data-floating-surface]') as HTMLElement;
+  };
+
+  it('reste entier dans la fenêtre, et défile', () => {
+    const menu = open(window.innerHeight - 16, window.innerHeight - 40);
+    expect(menu.style.top).toBe('8px');
+    expect(menu.style.overflowY).toBe('auto');
+    expect(menu.style.maxHeight).toContain('16px');
+  });
+
+  it('remonte de sa vraie hauteur près du bas de l’écran', () => {
+    const menu = open(400, window.innerHeight - 40);
+    expect(menu.style.top).toBe(`${window.innerHeight - 400 - 8}px`);
+  });
+
+  it('dit quelle catégorie est choisie autrement que par une coche', () => {
+    open(400, 10);
+    expect(screen.getByRole('button', { name: /Cat 03/, pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Cat 04/, pressed: false })).toBeTruthy();
   });
 });

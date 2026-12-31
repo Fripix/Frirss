@@ -7,6 +7,7 @@ import { addServer as apiAddServer, updateServer } from '../../../api/backend';
 import { login as freshrssLogin } from '../../../api/auth';
 import { serverConnectErrorKey } from '../../../lib/loginErrors';
 import { useFeedStore } from '../../../stores/feedStore';
+import { useUiStore } from '../../../stores/uiStore';
 import type { ServerConnection } from '../../../types';
 
 interface AddServerDialogProps {
@@ -77,16 +78,17 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
       // server itself is already created and usable at this point, so a
       // failed save here must not abort the flow — but it also must not be
       // reported as configured. If it fails, hasRefreshToken simply stays
-      // false (its real, backend-confirmed value); the user can retry from
-      // Preferences > Refresh.
+      // false (its real, backend-confirmed value), and a message says where to
+      // type the token again.
       if (refreshToken) {
         try {
           await updateServer(server.id, { refreshToken });
           if (!closedRef.current) useFeedStore.getState().setHasRefreshToken(true);
         } catch {
-          // Not fatal: the server connection itself succeeded. Swallow so
-          // the user isn't stuck re-submitting a server that already
-          // exists (a retry here would 409).
+          // Not fatal: the server connection itself succeeded. Staying here
+          // would leave the user re-submitting a server that already exists
+          // (a retry would 409).
+          useUiStore.getState().pushToast(t('servers.refreshTokenNotSaved'), { tone: 'error' });
         }
       }
       if (closedRef.current) return onAddedAfterClose?.();

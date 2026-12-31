@@ -7,6 +7,8 @@ import { prefersReducedMotion } from '../lib/reducedMotion';
  *  temps de lire, de décider, puis d'atteindre le bouton. */
 const PLAIN_MS = 3800;
 const WITH_ACTION_MS = 6500;
+/** Au-delà, deux phrases : le temps court ne suffit pas à les lire. */
+const LONG_MESSAGE = 90;
 
 /** Sortie plus courte que l'entrée (260 ms) : ce qui part ne retient pas. */
 const EXIT_MS = 160;
@@ -106,14 +108,15 @@ function ToastRow({ toast }: { toast: Toast }) {
     };
   }, [id]);
 
+  const slow = !!toast.action || toast.message.length > LONG_MESSAGE;
   useEffect(() => {
     if (working || held) return;
     const timer = setTimeout(
       () => dismissToast(toast.id),
-      toast.action ? WITH_ACTION_MS : PLAIN_MS
+      slow ? WITH_ACTION_MS : PLAIN_MS
     );
     return () => clearTimeout(timer);
-  }, [toast.id, toast.action, working, held, dismissToast]);
+  }, [toast.id, toast.action, slow, working, held, dismissToast]);
 
   const part = toast.progress && toast.progress.total > 0
     ? Math.min(100, Math.round((toast.progress.done / toast.progress.total) * 100))

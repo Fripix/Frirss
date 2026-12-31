@@ -19,6 +19,7 @@ vi.mock('./MatrixRain', () => ({ default: () => null }));
 import i18n from '../../i18n';
 import Login from './Login';
 import { useAuthStore } from '../../stores/authStore';
+import { useUiStore } from '../../stores/uiStore';
 import { login as freshrssLogin } from '../../api/auth';
 
 const setFreshrssAuth = vi.fn();
@@ -138,5 +139,22 @@ describe('écran « ajouter un serveur » après la connexion', () => {
     act(() => useAuthStore.setState({ backendToken: 'jwt2', backendUser: { id: 2, username: 'bob', role: 'user' } } as never));
     await act(async () => { saved(); await new Promise((r) => setTimeout(r, 0)); });
     expect(setFreshrssAuth).not.toHaveBeenCalled();
+  });
+
+  it('jeton de relève non enregistré : le serveur s’ouvre, et un message le dit', async () => {
+    useUiStore.setState({ toasts: [] });
+    backend.getServers.mockResolvedValue([]);
+    backend.addServer.mockReset().mockResolvedValue({ id: 9 });
+    backend.updateServer.mockRejectedValueOnce(new Error('502'));
+    render(<Login />);
+    await settle();
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(i18n.t('login.serverUrl'), 'https://rss.example.com');
+    type(i18n.t('login.freshrssUser'), 'alice');
+    type(i18n.t('preferences.refresh.tokenLabel'), 'jeton');
+    await act(async () => { fireEvent.submit(document.querySelector('form')!); });
+    await settle();
+    expect(setFreshrssAuth).toHaveBeenCalledWith(9, 'https://rss.example.com');
+    expect(useUiStore.getState().toasts.map((x) => x.message)).toEqual([i18n.t('servers.refreshTokenNotSaved')]);
   });
 });

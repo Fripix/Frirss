@@ -87,6 +87,6 @@ describe('installImeKeys — les écouteurs de l’application', () => {
     const main = fs.readFileSync(path.join(process.cwd(), 'src/main.tsx'), 'utf8');
     const at = main.search(/^installImeKeys\(\);/m);
     expect(at).toBeGreaterThan(0);
-    expect(at).toBeLessThan(main.search(/^loadLanguage\(/m));
+    expect(at).toBeLessThan(main.indexOf('loadLanguage(resolveInitialLanguage())'));
   });
 });

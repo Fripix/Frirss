@@ -27,7 +27,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 
     // Check expiration
     if (new Date(session.expires_at) < new Date()) {
-      db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+      try {
+        db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+      } catch { /* expirée quand même : la ligne partira plus tard */ }
       return res.status(401).json({ error: 'Session expired' });
     }
 
@@ -40,16 +42,34 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     req.user = user;
     req.token = token;
 
-    // Track activity for the optional background sync worker. Throttled to at
-    // most once / 5 min per user to avoid a write on every request.
+    noteActivity(user.id);
+    next();
+  } catch (e) {
+    if (e instanceof jwt.JsonWebTokenError) return res.status(401).json({ error: 'Invalid token' });
+    // Une panne de la base ne dit rien du jeton : un 401 déconnectait l'app. Le
+    // client reconnaît ce texte (`src/lib/loginErrors.ts`) et garde ses gestes.
+    console.error('[auth] database error:', (e as Error).message);
+    return res.status(503).json({ error: 'Session check failed' });
+  }
+}
+
+let activityErrorLogged = false;
+
+/**
+ * Track activity for the optional background sync worker. Throttled to at most
+ * once / 5 min per user to avoid a write on every request. Best effort: a full
+ * disk or a locked database must not refuse the request.
+ */
+function noteActivity(userId: number): void {
+  try {
     db.prepare(
       `UPDATE users SET last_active_at = datetime('now')
        WHERE id = ? AND (last_active_at IS NULL OR last_active_at < datetime('now','-5 minutes'))`
-    ).run(user.id);
-
-    next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid token' });
+    ).run(userId);
+    activityErrorLogged = false;
+  } catch (e) {
+    if (!activityErrorLogged) console.error('[auth] last activity not saved:', (e as Error).message);
+    activityErrorLogged = true;
   }
 }
 

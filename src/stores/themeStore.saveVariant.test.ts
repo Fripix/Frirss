@@ -93,8 +93,27 @@ describe('enregistrer sous le nom d’un thème livré', () => {
   it('un thème importé qui porte un nom livré devient une variante', async () => {
     const app = await start();
     expect(app.s().importTheme(`:root { --frirss-theme-name: "${NIGHT}"; --accent: ${MINE}; }`)).toBe(true);
+    expect(app.s().theme.name).toBe(`${NIGHT} 2`);
     expect(app.s().saveCurrentTheme()).toBe(`${NIGHT} 2`);
     expect(app.saved(NIGHT)!.colors).toEqual(app.shipped(NIGHT).colors);
+  });
+});
+
+describe('importer : le thème reste après un rechargement', () => {
+  it('sous un nom que FriRSS a retiré, il prend un nom libre', async () => {
+    let app = await start();
+    app.s().importTheme(`:root { --frirss-theme-name: "FriRSS Lagoon"; --accent: ${MINE}; }`);
+    const { name } = app.s().theme;
+    app = await start();
+    expect(app.saved(name)?.colors.accent).toBe(MINE);
+  });
+
+  it('le même vieux fichier, importé après chaque rechargement, ne fait qu’un thème', async () => {
+    for (let i = 0; i < 3; i++) {
+      const app = await start();
+      app.s().importTheme(`:root { --frirss-theme-name: "Mine"; --accent: ${MINE}; --readlater-color: #a78bfa; }`);
+      expect(app.names()).toEqual(['Mine']);
+    }
   });
 });
 

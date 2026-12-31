@@ -427,7 +427,7 @@
     },
     "themes": {
       "presets": "Voorinstellingen",
-      "presetsHint": "Een volledig thema met één klik. Laden vervangt alle {{n}} kleuren; daarna blijft alles aanpasbaar.",
+      "presetsHint": "Een volledig thema met één klik. Laden vervangt alle {{n}} kleuren en de tekstgroottes; daarna blijft alles aanpasbaar.",
       "followSystem": "Systeemthema volgen",
       "followSystemHint": "Wisselt tussen de twee thema’s hieronder wanneer het apparaat licht of donker wordt.",
       "lightTheme": "Licht thema",
@@ -441,6 +441,8 @@
       "deleteShort": "Verw.",
       "export": "Exporteren",
       "import": "Importeren",
+      "imported": "Thema ‘{{name}}’ geïmporteerd en aan je thema’s toegevoegd",
+      "changesReplaced": "Je niet-opgeslagen wijzigingen zijn vervangen",
       "importError": "Ongeldig themabestand",
       "delete": "Verwijderen",
       "savedThemes_one": "Opgeslagen thema ({{count}})",
@@ -902,6 +904,7 @@
     "confirmUnlinkSso": "Ontkoppelen"
   },
   "servers": {
+    "refreshTokenNotSaved": "De server is toegevoegd, maar het ophaaltoken kon niet worden opgeslagen. Voer het opnieuw in via Voorkeuren › Feeds › Servers.",
     "label": "Servers",
     "addTitle": "Een server toevoegen",
     "rename": "Hernoemen",

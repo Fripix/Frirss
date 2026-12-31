@@ -6,7 +6,7 @@ import { PassThrough, Writable } from 'stream';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
-import { resetPassword } from './lib/resetPassword.js';
+import { defaultAccount, resetPassword } from './lib/resetPassword.js';
 
 // Valeurs de test, propres à une base jetable créée ici.
 const NEW_PASSWORD = 'jetable-4821';
@@ -187,5 +187,38 @@ describe('reset-password — sans terminal', () => {
     expect(res.stderr + res.stdout).not.toContain(NEW_PASSWORD);
     expect(stored(db)).toBe('ancien');
     expect(sessions(db)).toBe(1);
+  });
+});
+
+/*
+ * Sans nom, le script promet le premier administrateur ; il prenait le premier
+ * compte local, administrateur ou non.
+ */
+describe('reset-password — sans nom de compte', () => {
+  function withUsers(rows: [string, string, number, string][]) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'frirss-reset-'));
+    dirs.push(dir);
+    const db = new Database(path.join(dir, 'frirss.db'));
+    db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT, role TEXT, active INTEGER, auth_provider TEXT)');
+    const add = db.prepare('INSERT INTO users (username, role, active, auth_provider) VALUES (?, ?, ?, ?)');
+    for (const row of rows) add.run(...row);
+    return { db, dir };
+  }
+
+  it('prend le premier administrateur local actif', () => {
+    const { db } = withUsers([
+      ['lecteur', 'user', 1, 'local'], ['parti', 'admin', 0, 'local'], ['sso', 'admin', 1, 'oidc'], ['chef', 'admin', 1, 'local'],
+    ]);
+    expect(defaultAccount(db)).toEqual({ username: 'chef' });
+  });
+
+  it('aucun administrateur local actif : ne choisit personne, liste les comptes locaux', () => {
+    const { dir } = withUsers([['lecteur', 'user', 1, 'local'], ['parti', 'admin', 0, 'local'], ['sso', 'admin', 1, 'oidc']]);
+    const res = spawnSync(process.execPath, [SCRIPT], { env: { ...process.env, FRIRSS_DATA_DIR: dir }, input: '', encoding: 'utf8', timeout: 15000 });
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('lecteur');
+    expect(res.stderr).toContain('parti');
+    expect(res.stderr).not.toContain('sso');
+    expect(res.stderr).toContain('reset-password.js <nom>');
   });
 });

@@ -3,6 +3,7 @@
 //   - backed by IndexedDB (persistent across reloads, survives offline).
 // Read order: memory → IndexedDB → (caller falls back to a live fetch).
 import type { ExtractedContent } from '../utils/extractContent';
+import { isOffline } from './network';
 import { EXTRACT_VERSION } from './extractVersion';
 import { dbGet, dbPut, dbRecent, dbEvictOlderThan, dbPinFor, dbUnpinExcept, pinnedFor, type ExtractRecord } from './extractStore';
 
@@ -43,8 +44,6 @@ function isCurrent(rec: ExtractRecord): boolean {
   return (rec.extractVersion ?? 1) === EXTRACT_VERSION;
 }
 
-const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
-
 /** Synchronous peek — memory only. Used on the instant render/swipe path. */
 export function peekExtract(id: string): ExtractedContent | undefined {
   return mem.get(id);
@@ -84,16 +83,18 @@ export async function getOutdatedExtract(id: string): Promise<ExtractedContent |
 }
 
 /** Write-through: memory + IndexedDB. Preserves an existing pin and the
- *  scopes that hold it; `pinned` with a `scope` adds that scope. */
+ *  scopes that hold it; `pinned` with a `scope` adds that scope. Returns what is
+ *  kept: the earlier article when this one lost it (`losesArticle`). */
 export async function putExtract(
   id: string,
   content: ExtractedContent,
   opts?: { pinned?: boolean; scope?: string },
-): Promise<void> {
-  memSet(id, content);
+): Promise<ExtractedContent> {
   const existing = await dbGet(id);
+  const kept = existing && losesArticle(existing, content) ? toContent(existing) : content;
+  memSet(id, kept);
   const base: ExtractRecord = {
-    ...content, id, cachedAt: Date.now(), extractVersion: EXTRACT_VERSION,
+    ...kept, id, cachedAt: Date.now(), extractVersion: EXTRACT_VERSION,
     pinned: existing?.pinned ?? false,
     ...(existing?.pinScopes ? { pinScopes: existing.pinScopes } : {}),
   };
@@ -101,6 +102,7 @@ export async function putExtract(
     ? pinnedFor(base, opts.scope) ?? base
     : { ...base, pinned: base.pinned || !!opts?.pinned };
   await dbPut(pinned);
+  return kept;
 }
 
 /** App start: evict content older than the retention window, then warm the
@@ -129,6 +131,26 @@ export function unpinExtractsExcept(ids: ReadonlySet<string>, scope: string): Pr
 
 const REVALIDATE_AFTER_MS = 12 * 60 * 60 * 1000; // 12h
 
+const textLength = (html: string): number => html.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().length;
+
+/** En dessous, une brève : quelques mots retirés y pèsent vite un tiers. */
+const MIN_ARTICLE_TEXT = 500;
+
+/**
+ * La page a-t-elle perdu l'article ? Devenue payante, ou « introuvable » servie
+ * en 200, elle ne rend plus que quelques lignes, qui remplaçaient l'article
+ * entier d'un favori. L'ancien reste alors, daté d'aujourd'hui : la page ne sera
+ * pas redemandée à chaque ouverture. Contrepartie acceptée : un article vraiment
+ * raccourci de plus de 30 % par son auteur garde ici sa version longue.
+ *
+ * D'une ancienne extraction, il a pu garder des restes de page que la nouvelle
+ * retire à raison : il ne tient que si plus de 70 % du texte part.
+ */
+function losesArticle(before: ExtractRecord, after: ExtractedContent): boolean {
+  const had = textLength(before.content);
+  return had >= MIN_ARTICLE_TEXT && textLength(after.content) < had * (isCurrent(before) ? 0.7 : 0.3);
+}
+
 /**
  * Stale-while-revalidate: if the cached extraction is older than the window
  * (and we're online), re-extract in the background and silently refresh the
@@ -136,7 +158,7 @@ const REVALIDATE_AFTER_MS = 12 * 60 * 60 * 1000; // 12h
  * not swapped (avoids a jarring reflow while reading). Best-effort.
  */
 export async function revalidateIfStale(id: string, url: string): Promise<void> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (isOffline()) return;
   const rec = await dbGet(id);
   // Fresh enough — unless an earlier extraction produced it (A-2).
   if (rec && isCurrent(rec) && Date.now() - rec.cachedAt < REVALIDATE_AFTER_MS) return;
@@ -146,11 +168,11 @@ export async function revalidateIfStale(id: string, url: string): Promise<void> 
     // La langue compte aussi : un extrait gardé avant qu'elle existe la
     // prend ici, même quand son texte n'a pas changé.
     if (!rec || fresh.content !== rec.content || fresh.lang !== rec.lang) {
-      memSet(id, fresh);
       await putExtract(id, fresh); // preserves the pinned flag
     } else {
       // Unchanged → just bump freshness, and the stamp: it was just re-extracted.
-      await dbPut({ ...rec, cachedAt: Date.now(), extractVersion: EXTRACT_VERSION });
+      // Read again: it may have been pinned meanwhile.
+      await dbPut({ ...(await dbGet(id) ?? rec), cachedAt: Date.now(), extractVersion: EXTRACT_VERSION });
     }
   } catch {
     /* ignore */

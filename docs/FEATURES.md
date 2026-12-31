@@ -3381,6 +3381,10 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   `contenteditable`) lui appartiennent aussi — **sauf l'appui long parti du
   titre-lien** (`data-row-link`), qui reste celui de la ligne : le titre en
   occupe une bonne part, le menu ne doit pas cesser de s'y ouvrir.
+- **`SavedCategoryPicker` tient dans l'écran** (1.12.1) : sa hauteur est mesurée
+  puis bornée (`clampToViewport`), et il défile. Placé pour 260 px, il laissait
+  des catégories et le champ de création sous le bord. Le choix en cours porte
+  `aria-pressed`.
 - **Piège — le contenu d'un portail est un enfant React de la ligne** :
   `SavedCategoryPicker` (rangement par catégorie) se rend dans un portail —
   son DOM vit hors de la ligne, mais les événements synthétiques React
@@ -9943,6 +9947,11 @@ images consultés restent lisibles sans réseau.
   le réépingle l'adopte. Seulement quand les deux listes ont été lues en
   entier (au-delà de 100 favoris, la liste est tronquée et désépinglerait ce
   qu'elle n'a pas vu).
+- **Une liste vide s'écrit aussi** (1.12.1, `warmOfflineCache`) : le dernier
+  favori retiré ailleurs revenait dans Favoris hors ligne. Une lecture en échec,
+  ou une réponse sans liste, ne touche à rien (`feedStore.unpin.test.ts`).
+- **Une étiquette posée depuis une catégorie entre dans sa liste gardée**
+  (1.12.1, `toggleArticleLabel`, `feedStore.labelKept.test.ts`), comme un favori.
 - **Le réchauffage relève ses clés et sa portée avant ses attentes**
   (`warmOfflineCache`) et n'écrit rien si la portée a changé entre-temps : les
   favoris du serveur quitté étaient rangés sous le nouveau, ou sous `@` après
@@ -10045,6 +10054,21 @@ images consultés restent lisibles sans réseau.
   1 689 images. **Ne jamais le présenter comme l'espace occupé.**
   `formatBytes` prend l'unité (`imagesMb`, `imagesGb`) et le séparateur
   décimal de la langue.
+- **« Hors ligne » se vérifie** (1.12.1, `src/lib/network.ts`) :
+  `navigator.onLine` à faux se trompe parfois. Vu sur iPhone et iPad simulés :
+  Safari l'annonce alors que le serveur répond, et le bandeau restait affiché,
+  « Aléatoire » et la recherche fermés, rien de gardé pour plus tard. Toute l'app
+  lit `isOffline()` ; `watchNetwork()`, posé avant le rendu, demande
+  `/api/health` quand le navigateur se dit hors ligne : au démarrage (800 ms
+  d'attente au plus avant d'afficher), à l'événement `offline`, au retour dans
+  l'onglet, puis toutes les 30 s tant que le doute dure et que l'onglet est
+  visible. Annoncé en ligne, aucune demande.
+  - Seul le JSON `status: ok` de FriRSS compte, pas la page d'un portail.
+    L'adresse n'a jamais servi (`?n=…`) : Firefox « hors connexion » ressert
+    sinon ce qu'il a gardé. `proxyAddress.ts` lit exprès `navigator.onLine`.
+  - Un changement est redit par les événements `online` / `offline` de la
+    fenêtre : bandeau, envoi des gestes en attente et icônes suivent sans code
+    à part. Tests : `network.test.ts`.
 - **Le bandeau « Hors ligne » est une rangée de la coquille**, montée dans
   `App.tsx` sous la bande safe-area (les trois dispositions) : il pousse
   l'en-tête vers le bas. ⚠️ Il a été `position: fixed; top: 0` jusqu'en
@@ -10646,7 +10670,9 @@ dans quelques composants partagés.
   le titre (`aria-label`). **Rien d'autre ne bouge** : même élément, mêmes
   classes et même anneau de focus (`[tabindex]:focus-visible` vaut
   `[role='button']:focus-visible`), toujours un arrêt de tabulation ;
-  clic, Entrée (seule : Espace n'a jamais sélectionné), clic droit et touche
+  clic, Entrée (seule : Espace n'a jamais sélectionné ; sur la ligne ou son titre,
+  pas sur ses boutons ni dans « nouvelle catégorie », 1.12.1, `rowEnter.ts`,
+  `ArticleRow.enterKey.test.tsx`), clic droit et touche
   Menu, appui long, balayage, glisser vers la barre latérale, clic molette et
   ⌘/Ctrl-clic du titre passent par les mêmes gestionnaires, sur le même
   nœud. Ce qui change : l'annonce (« article, *titre* » au lieu d'un bouton
@@ -11067,7 +11093,9 @@ réglage clair/sombre du système.
   maintenant le thème clair, `useModeThemeNotice`), parce que le sélecteur de
   l'en-tête des Préférences sert depuis toutes les sections. Avant, le thème
   chargé disparaissait sans un mot au premier retour sur l'onglet. Un thème
-  importé n'est visé qu'une fois enregistré. Tests :
+  importé entre aussitôt dans la liste, avec un message (1.12.1) : il disparaissait
+  au premier autre thème. Il suit la même règle, et prend un nom libre si le sien
+  désigne déjà un autre thème. Tests :
   `themeStore.followLoad.test.ts`, `AppearanceTab.followSystem.test.tsx`,
   `prefsSync.themeVariant.test.ts` (deux appareils).
   Deux déclencheurs : l'événement `change` de `matchMedia`, et le retour au
@@ -11078,6 +11106,13 @@ réglage clair/sombre du système.
   pas encore enregistré, est remplacé si l'on change d'application. Une garde a
   été essayée et retirée : elle laissait un thème sombre à l'écran en plein jour
   quand le thème affiché n'était pas dans la liste.
+- **Charger par-dessus des retouches se rattrape** (1.12.1,
+  `useModeThemeNotice`, `restoreTheme`) : charger un thème remplace les couleurs
+  **et les tailles**. Si celles à l'écran ne sont gardées par aucun thème
+  enregistré, un message le dit et propose « Annuler », qui remet le thème, ses
+  retouches, les choix clair / sombre et le logo qu'un import aurait remplacé.
+  Sans effet une fois la session changée. L'aide des préréglages parle aussi des
+  tailles. Tests : `AppearanceTab.saveTheme.test.tsx`.
 - **Les surfaces de lecture sont NEUTRES.** Décision prise à l'essai, après
   deux tentatives de teinte : `panel-bg` `#ffffff`, `panel-header-bg`
   `#fafafa`, `panel-border` `#e8e8ec`, `list-active` `#f0f0f0`. La revue
@@ -11996,6 +12031,15 @@ qu'elle rend (voir *Extraction du contenu complet*).
   le droit de faire ré-extraire une page à volonté. Seule exception : une
   montée d'`EXTRACT_VERSION` (1.9.0) fait réextraire tout ce qui avait été
   gardé par l'algorithme précédent, des deux côtés.
+- **Une page qui a perdu l'article ne le remplace pas** (1.12.1,
+  `losesArticle`, `extractCache.test.ts`) : devenue payante ou introuvable, elle
+  ne rend plus que quelques lignes, et `revalidateIfStale` les écrivait sur
+  l'article entier d'un favori. Un texte gardé d'au moins 500 caractères reste
+  si le nouveau en perd plus de 30 % ; la page n'est redemandée que 12 h plus
+  tard. Limite acceptée : un article vraiment raccourci d'autant par son auteur
+  garde ici sa version longue. Un extrait d'une ancienne `EXTRACT_VERSION` a pu
+  garder des restes de page : il ne tient que si plus de 70 % du texte part. La
+  règle est dans `putExtract`, donc vaut aussi pour le réchauffage.
 - **Page de plus de 2 Mo : les scripts sont retirés, le plafond porte sur le
   reste** (issue #43, 1.12.0 ; `server/stripScripts.ts`, appelé par
   `readBoundedText`). Des articles ordinaires (iamexpat.ch) pesaient 2,1 à
@@ -12411,7 +12455,14 @@ Sert `dist/` et proxifie `/api/` vers Express. Porte les en-têtes de sécurité
 destinés au navigateur — CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` —
 parce que c'est lui qui rend le document, pas le backend (`server/index.ts`
 désactive délibérément la CSP de helmet pour ne pas entretenir deux politiques
-divergentes).
+divergentes). `Strict-Transport-Security` est laissé au reverse proxy, qui tient
+le HTTPS : helmet ajoutait aux réponses d'`/api` un an d'`includeSubDomains`,
+donc le HTTPS forcé sur tous les sous-domaines (1.12.1, `authDbError.test.ts`).
+- **Une panne de la base n'est pas un mauvais jeton** (1.12.1, `requireAuth`) :
+  disque plein ou base verrouillée répondait « Invalid token », et l'app
+  déconnectait. Ne pas pouvoir noter la dernière activité n'arrête plus rien ; une
+  session illisible répond 503 « Session check failed », que la file des gestes
+  hors ligne ne compte pas comme un essai (`couldNotCheckSession`).
 
 - **Où** : `nginx.conf`, `Dockerfile`, `docker-entrypoint.sh`
 - **Pas de tests dans l'image** (1.9.0, troisième round) : `tsc` compile tout
@@ -12635,7 +12686,11 @@ désactivé, aucune dépendance.
 Pré-remplit les flux des utilisateurs actifs même navigateur fermé.
 
 - **Où** : `server/worker.ts`
-- **Réglages** : `CACHE_SYNC_INTERVAL`, `CACHE_SYNC_ACTIVE_DAYS`, `CACHE_SYNC_PARALLEL_USERS`
+- **Réglages** : `CACHE_SYNC_INTERVAL`, `CACHE_SYNC_ACTIVE_DAYS`, `CACHE_SYNC_PARALLEL_USERS`.
+  Illisible, une valeur laisse la place au défaut et le journal le dit (1.12.1,
+  `envInt.ts`, avec ceux du cache Redis) : `CACHE_SYNC_INTERVAL=on` relançait la
+  relève sans pause, `CACHE_ARTICLES_PER_FEED=0` vidait les listes. Intervalle
+  ramené à 35 791 min, la limite des minuteurs de Node.
 - **Chaque flux a une échéance et un plafond** (1.8.0, `syncUser`,
   `workerBounds.test.ts`) : l'échéance totale du proxy (`PROXY_TOTAL_TIMEOUT_MS`)
   et son plafond de lecture mise en cache (`readBodyText`, 32 Mio) ; le corps
@@ -12882,7 +12937,8 @@ les clés modifiées sur l'appareil.
   uniquement : la saisie (tapée ou collée) ne paraît qu'en `*`. Seule la fin de
   ligne est retirée, les espaces comptent comme à la connexion. Sans terminal
   (entrée redirigée, `docker exec` sans `-it`), Ctrl+C, ou Ctrl+D sur une ligne vide : code de
-  sortie non nul, rien de changé.
+  sortie non nul, rien de changé. Sans nom, il prend le premier administrateur local
+  actif ; s'il n'y en a pas, il liste les comptes locaux et s'arrête (1.12.1).
 
 ---
 

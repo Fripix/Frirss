@@ -287,5 +287,27 @@ describe('Préférences › Hors ligne', () => {
       expect(screen.queryByText(/preferences\.offline\.done/)).toBeNull();
     });
   });
-});
 
+  // Rallumer remettait toujours « Standard », même à qui avait choisi « Léger ».
+  it.each(['light', 'max', 'standard'] as const)('éteindre puis rallumer les images rend le niveau choisi : %s', async (level) => {
+    localStorage.clear();
+    useUiStore.setState({ offlineImagePreset: level });
+    await act(async () => { render(<OfflineTab />); });
+    const toggle = () => screen.getByRole('switch', { name: 'preferences.offline.imagesDownload' });
+    fireEvent.click(toggle());
+    expect(useUiStore.getState().offlineImagePreset).toBe('none');
+    cleanup(); // les Préférences se ferment entre-temps
+    await act(async () => { render(<OfflineTab />); });
+    fireEvent.click(toggle());
+    expect(useUiStore.getState().offlineImagePreset).toBe(level);
+    useUiStore.setState({ offlineImagePreset: 'standard' });
+  });
+
+  it('jamais choisi sur cet appareil : Standard', async () => {
+    localStorage.clear();
+    useUiStore.setState({ offlineImagePreset: 'none' });
+    await act(async () => { render(<OfflineTab />); });
+    fireEvent.click(screen.getByRole('switch', { name: 'preferences.offline.imagesDownload' }));
+    expect(useUiStore.getState().offlineImagePreset).toBe('standard');
+  });
+});

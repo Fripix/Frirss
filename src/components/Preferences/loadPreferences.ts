@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { isOffline } from '../../lib/network';
 import PreferencesUnavailable from './PreferencesUnavailable';
 import { outerAuthGuard, sessionStore } from '../../api/outerAuthGuard';
 import { PROBE_PATH, readProbe, XHR_HEADERS } from '../../lib/outerAuth';
@@ -26,7 +27,7 @@ export async function loadPreferences(
       })),
       // Son garde refait la sonde, et reste seul juge d'une navigation.
       outerAuth: () => { void outerAuthGuard.noteFailure({ code: 'ERR_NETWORK' }); },
-      online: () => navigator.onLine !== false,
+      online: () => !isOffline(),
       typing: () => hasTypedText(),
       storage,
       reload,

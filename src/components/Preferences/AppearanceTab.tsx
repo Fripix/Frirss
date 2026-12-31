@@ -104,7 +104,11 @@ function ThemeSection() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const res = ev.target?.result;
-      const ok = typeof res === 'string' ? importTheme(res) : false;
+      let ok = false;
+      sayMode(
+        () => { ok = typeof res === 'string' && importTheme(res); },
+        () => (ok ? t('preferences.themes.imported', { name: useThemeStore.getState().theme.name }) : null),
+      );
       setImportError(ok ? '' : t('preferences.themes.importError'));
     };
     reader.readAsText(file);
