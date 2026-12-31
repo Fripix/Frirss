@@ -272,10 +272,11 @@ async function fetchArticleStream(
   // The view's order travels with every page, including the SWR first paint:
   // the server cache keys on the full URL, so the two orders never mix.
   const order = viewOrder(selectedFeed);
-  const once = singleRead ? { singleRead } : {};
+  // Toute lecture d'ici est celle de la liste affichée, sauf le préchargement.
+  const once = singleRead ? { singleRead } : { shown: true };
   // Global starred — dedicated API
   if (filter === 'starred' && !selectedFeed) {
-    return getStarredItems(count, continuation, cacheOnly, order);
+    return getStarredItems(count, continuation, cacheOnly, order, !singleRead);
   }
   // Read Later — label stream
   if (filter === 'readlater') {
@@ -402,7 +403,7 @@ const boundWithRows = (bound: string | null, rows: readonly Article[], ended: bo
 /**
  * Le temps laissé à une vue avant de demander sa borne : en passant vite d'un
  * flux à l'autre, aucune demande ne part. Les lectures se suivent une par une
- * (`proxyReadUrl`), chacune retarderait la liste d'après.
+ * (`proxyReadUrl`), chacune retarderait la suivante.
  */
 const BOUND_PAUSE_MS = 300;
 /** La demande de borne de la vue affichée, une seule à la fois. `asked` : elle est partie. */
@@ -1011,6 +1012,10 @@ let labelsReadFailed = false;
 let subsReadFailed = false;
 /** Numéro de la dernière lecture de `tag/list` partie (`loadLabels`). */
 let labelsReadSeq = 0;
+/** Une lecture complète des étiquettes doit leurs nombres : si une autre la remplace, c'est elle qui les compte. */
+let labelCountsDue = false;
+/** Le dernier relevé à avoir demandé le nombre de chaque étiquette : lui seul l'écrit. */
+const labelCountAsker = new Map<string, symbol>();
 /** La portée dont le serveur a donné la liste des étiquettes, même vide. */
 let labelsReadFor: string | null = null;
 /** Lectures des étiquettes en route : une suppression les périme toutes (`deleteLabel`). */
@@ -1213,6 +1218,8 @@ function warmExtracts(articles: Article[], view: string): void {
 const PREFETCH_CAP = 40;
 const prefetchInFlight = new Set<string>();
 let warmListsToken = 0;
+/** La dernière préparation de fond demandée (`warmAfterLoad`) : la suivante la remplace. */
+let warmAfterLoadToken = 0;
 
 // Which feeds to prefetch: those with unread, most-unread first, capped.
 // Exported for testing.
@@ -1348,12 +1355,15 @@ export interface FeedState {
   cancelOfflinePrep: () => void;
   setFilter: (filter: Filter) => void;
   setUnreadFilter: (on: boolean) => void;
-  loadLabelCounts: () => Promise<void>;
+  /** Compte les articles de chaque étiquette, ou des seules `ids`. */
+  loadLabelCounts: (ids?: string[]) => Promise<void>;
   warmOfflineCache: () => Promise<void>;
   /** `userInitiated`: started by a click (asks for protected storage). */
   prepareOffline: (opts?: { userInitiated?: boolean }) => Promise<void>;
   prefetchView: (feed: Subscription) => Promise<void>;
   warmFeedLists: () => Promise<void>;
+  /** Prépare flux non lus, favoris et « À lire plus tard » une fois le serveur lu. Rend de quoi y renoncer. */
+  warmAfterLoad: (loaded: Promise<unknown>) => () => void;
   selectView: (feed: Subscription | null, filter?: Filter) => void;
   /** Entrée « Tous les flux » (barre latérale, palette). */
   selectHomeAll: () => void;
@@ -1435,7 +1445,7 @@ export interface FeedState {
   markReadRelative: (article: Article, direction: 'above' | 'below') => Promise<void>;
   /** `newCountsOnly` : les comptes ne sont redemandés que si une étiquette n'en a pas (relecture d'onglet).
    *  `stale` : revu après la lecture ; vrai, la réponse n'est pas écrite (une mutation locale l'a périmée). */
-  loadLabels: (opts?: { newCountsOnly?: boolean; stale?: () => boolean }) => Promise<void>;
+  loadLabels: (opts?: { newCountsOnly?: boolean; noCounts?: boolean; stale?: () => boolean }) => Promise<void>;
   toggleReadLater: (article: Article) => Promise<void>;
   toggleArticleLabel: (article: Article, labelId: string) => Promise<void>;
   renameLabel: (oldLabelId: string, newName: string) => Promise<boolean>;
@@ -2632,11 +2642,29 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const worker = async () => {
       while (i < feeds.length) {
         if (token !== warmListsToken) return; // superseded (new sweep / server switch / logout)
+        // The list the reader is waiting for goes first.
+        if (get().loading) { await new Promise((r) => setTimeout(r, 300)); continue; }
         await get().prefetchView(feeds[i++]);
         await new Promise((r) => setTimeout(r, 150)); // gentle pacing
       }
     };
     await Promise.all([worker(), worker(), worker()]); // 3 in parallel
+  },
+
+  // Après la lecture des abonnements et des compteurs, et jamais avant 3 puis 4 s,
+  // pour ne pas disputer le réseau à l'ouverture. Partie à heure fixe, elle ne
+  // trouvait aucun flux à préparer quand FreshRSS répondait plus tard.
+  warmAfterLoad: (loaded) => {
+    const mine = ++warmAfterLoadToken;
+    const { activeServerId } = useAuthStore.getState();
+    const after = async (ms: number, run: () => Promise<void>) => {
+      await Promise.allSettled([loaded, new Promise((r) => setTimeout(r, ms))]);
+      const auth = useAuthStore.getState();
+      if (mine === warmAfterLoadToken && auth.isAuthenticated && auth.activeServerId === activeServerId) await run();
+    };
+    void after(3000, () => get().warmFeedLists());
+    void after(4000, () => get().warmOfflineCache());
+    return () => { if (mine === warmAfterLoadToken) warmAfterLoadToken++; };
   },
 
   // Offline warming: persist the favorites + read-later lists and pre-extract
@@ -4455,6 +4483,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // « Étiquettes », lente, répondait après celle d'une création faite depuis
     // le menu et retirait la nouvelle étiquette de la liste.
     const mine = ++labelsReadSeq;
+    if (!opts?.newCountsOnly && !opts?.noCounts) labelCountsDue = true;
     try {
       labelsReadsInFlight++;
       let tags: Tag[];
@@ -4484,7 +4513,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Article counts per label (background, only if the user shows them).
       // La relecture du retour sur l'onglet ne les redemande que pour une
       // étiquette nouvelle : sinon, une requête par étiquette à chaque retour.
-      const wanted = !opts?.newCountsOnly || labels.some((l) => !(l.id in known));
+      const wanted = labelCountsDue || (!opts?.noCounts && labels.some((l) => !(l.id in known)));
+      labelCountsDue = false;
       if (wanted && useUiStore.getState().showLabelCounts) get().loadLabelCounts();
       // Les non-lus des étiquettes viennent de `unread-count` seul (FreshRSS
       // ≥ 1.26) : rien à relever ici, et rien n'est affiché sans eux.
@@ -4500,21 +4530,25 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   // Count articles per user label (lightweight IDs-only endpoint), in the
   // background with limited parallelism. Cached server-side (Redis) when on.
-  loadLabelCounts: async () => {
-    const { labels } = get();
-    if (!labels.length) return;
+  loadLabelCounts: async (ids = get().labels.map((l) => l.id)) => {
+    if (!ids.length) return;
     const scope = offlineScope(); // la réponse d'un serveur quitté n'a rien à dire ici
-    const counts: Record<string, number> = { ...get().labelCounts };
+    const counts: Record<string, number> = {};
+    const me = Symbol('relevé');
     const PARALLEL = 3;
-    for (let i = 0; i < labels.length; i += PARALLEL) {
+    for (let i = 0; i < ids.length; i += PARALLEL) {
       await Promise.all(
-        labels.slice(i, i + PARALLEL).map(async (l) => {
-          try { counts[l.id] = await getStreamItemCount(l.id); } catch { /* skip this label */ }
+        ids.slice(i, i + PARALLEL).map(async (id) => {
+          labelCountAsker.set(id, me);
+          try { counts[id] = await getStreamItemCount(id); } catch { /* skip this label */ }
         })
       );
       if (offlineScope() !== scope) return;
     }
-    set({ labelCounts: counts });
+    // Par-dessus les autres, et sans les nombres redemandés depuis : une étiquette
+    // posée pendant un relevé complet reprenait son ancien nombre à la fin.
+    const last = Object.entries(counts).filter(([id]) => labelCountAsker.get(id) === me);
+    set((s) => ({ labelCounts: { ...s.labelCounts, ...Object.fromEntries(last) } }));
   },
 
   // Read Later
@@ -4642,8 +4676,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // plus tard » : une autre étiquette du même article n'attend pas.
       await inOrder(g, article.id, 'label', () => setArticleLabel(article.id, labelId, !hasLabel), labelId);
       await settleAction(set, g, article, 'label', !hasLabel, labelId).catch(() => {});
-      // Refresh labels list in case a new label was created
-      get().loadLabels();
+      // L'étiquette est peut-être neuve ; seul son nombre a changé.
+      get().loadLabels({ noCounts: true });
+      if (offlineScope() === g.scope && useUiStore.getState().showLabelCounts) void get().loadLabelCounts([labelId]);
     } catch (err) {
       // No network: keep the optimistic state and replay it later. Only a
       // server refusal is rolled back.
@@ -5760,7 +5795,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       refreshPhase: 'idle',
       refreshResult: null,
     });
-    get().loadSubscriptions();
+    get().warmAfterLoad(get().loadSubscriptions());
     // Le nouveau serveur a ses propres choix.
     set({ randomView: viewOpensRandom(get()) });
     get().loadArticles();

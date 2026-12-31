@@ -84,6 +84,9 @@ Du plus récent au plus ancien.
 
 | ID | Corrigé en | Symptôme | Cause | Protection | État |
 |---|---|---|---|---|---|
+| REG-684 | 1.12.1 | Sur un FreshRSS lent, la première liste arrivait après les abonnements, les compteurs et les étiquettes. | Toutes les lectures avaient la même adresse : Chromium les fait passer une par une. | `proxyAddress.test.ts` › la liste affichée à part, tout le reste à l’adresse nue | Couvert |
+| REG-683 | 1.12.1 | Avec un FreshRSS lent, ou sur un second serveur, aucun flux n'était préparé d'avance. | Préparation lancée à heure fixe, une seule fois, avant les compteurs. | `feedStore.warmAfterLoad.test.ts` › serveur lent : attend les compteurs, puis part ; serveur suivant : préparé aussi, et une seule fois | Couvert |
+| REG-682 | 1.12.1 | L'article complet le plus récent quittait la mémoire le premier. | `hydrateExtractCache` la remplissait du plus récent au plus ancien. | `extractCache.test.ts` › le plus ancien part, pas le plus récent | Couvert |
 | REG-681 | 1.12.1 | Des étiquettes d'article s'affichaient en double, à une majuscule près. | Les étiquettes du flux étaient montrées telles que publiées. | `feedTags.test.ts` › shownTags garde la première écriture d’une étiquette répétée à la casse près | Couvert |
 | REG-680 | 1.12.1 | Rallumer les images hors ligne remettait « Standard » au lieu du niveau choisi. | L'interrupteur écrivait `standard` sans retenir l'ancien niveau. | `OfflineTab.test.tsx` › éteindre puis rallumer les images rend le niveau choisi | Couvert |
 | REG-679 | 1.12.1 | Un thème importé disparaissait au premier autre thème chargé, sans message. | `importTheme` ne l'ajoutait pas à la liste. | `AppearanceTab.saveTheme.test.tsx` › le thème entre dans la liste, un message le dit, et il survit à un autre thème | Couvert |

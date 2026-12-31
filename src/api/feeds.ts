@@ -85,7 +85,7 @@ export async function getStreamContents(
   continuation: string | null = null,
   excludeTag: string | null = null,
   {
-    cacheOnly = false, order = 'newest', singleRead = false,
+    cacheOnly = false, order = 'newest', singleRead = false, shown = false,
   }: {
     cacheOnly?: boolean;
     order?: ListOrder;
@@ -95,16 +95,18 @@ export async function getStreamContents(
      * articles par flux survolé après un import massif. Sans effet ailleurs.
      */
     singleRead?: boolean;
+    /** La liste que le lecteur attend : son adresse à part (`proxyReadUrl`). */
+    shown?: boolean;
   } = {}
 ): Promise<GReaderStream | null> {
-  if (order === 'published') return publishedPage(streamId, count, continuation, excludeTag, cacheOnly, singleRead);
+  if (order === 'published') return publishedPage(streamId, count, continuation, excludeTag, cacheOnly, singleRead, shown);
   // Une suite de la lecture triée arrivée dans une lecture ordinaire (le
   // critère ou l'ordre a changé entre deux pages) ne veut rien dire pour
   // FreshRSS : elle vaut « pas de suite », jamais un `c=` envoyé tel quel.
   if (hasPublishedPrefix(continuation)) continuation = null;
   if (isAllLabelsStream(streamId)) {
     return allLabelsPage(count, continuation, (source, from) =>
-      getStreamContents(source, count, from, excludeTag, { cacheOnly, order }), order === 'oldest' ? 'oldest' : 'newest');
+      getStreamContents(source, count, from, excludeTag, { cacheOnly, order, shown }), order === 'oldest' ? 'oldest' : 'newest');
   }
   const params: Record<string, string | number> = { output: 'json', n: count };
   if (continuation) params.c = continuation;
@@ -113,7 +115,7 @@ export async function getStreamContents(
   // included. Sorting locally would only reorder the pages already loaded.
   if (order === 'oldest') params.r = 'o';
   const url = `${BASE}/stream/contents/${buildStreamPath(streamId)}`;
-  const config: { params: typeof params; headers?: Record<string, string> } = { params };
+  const config: { params: typeof params; shown: boolean; headers?: Record<string, string> } = { params, shown };
   // Cache-only read: backend returns the cached copy (200) or 204 on a miss,
   // without touching FreshRSS. Used for the instant SWR first paint.
   if (cacheOnly) config.headers = { 'X-Cache-Only': '1' };
@@ -189,9 +191,10 @@ async function publishedPage(
   excludeTag: string | null,
   cacheOnly: boolean,
   singleRead = false,
+  shown = false,
 ): Promise<GReaderStream | null> {
   const read = (from: string | null, n: number) =>
-    getStreamContents(streamId, n, from, excludeTag, { cacheOnly, order: 'newest' });
+    getStreamContents(streamId, n, from, excludeTag, { cacheOnly, order: 'newest', shown });
 
   // Une suite qui n'est pas la nôtre : la vue a renoncé au tri (ou le réglage a
   // changé entre deux pages). On poursuit en ordre de réception, sans rien perdre.
@@ -355,9 +358,10 @@ export async function getStarredItems(
   count = 20,
   continuation: string | null = null,
   cacheOnly = false,
-  order: ListOrder = 'newest'
+  order: ListOrder = 'newest',
+  shown = false,
 ): Promise<GReaderStream | null> {
-  return getStreamContents('user/-/state/com.google/starred', count, continuation, null, { cacheOnly, order });
+  return getStreamContents('user/-/state/com.google/starred', count, continuation, null, { cacheOnly, order, shown });
 }
 
 /**
@@ -530,7 +534,7 @@ export async function fetchStreamPage(
   if (continuation) params.c = continuation;
   const { data } = await client.get<{ items?: GReaderItem[]; continuation?: string | null }>(
     `${BASE}/stream/contents/${buildStreamPath(streamId)}`,
-    { params },
+    { params, shown: true },
   );
   expectJson(data);
   return { items: data.items || [], continuation: data.continuation || null };

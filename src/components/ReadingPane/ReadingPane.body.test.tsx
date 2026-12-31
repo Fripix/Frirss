@@ -17,8 +17,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import type { Article } from '../../types';
 
+const paneRenders = vi.hoisted(() => ({ n: 0 }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }),
+  useTranslation: () => { paneRenders.n++; return { t: (k: string) => k, i18n: { language: 'fr' } }; },
 }));
 vi.mock('../../api/feeds', () => ({
   getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(), getStreamContents: vi.fn(),
@@ -103,9 +104,8 @@ describe('ReadingPane — corps d’article', () => {
     expect(firstImg).toBeTruthy();
 
     const spy = spyOnBodyWrites();
-    // Plusieurs positions distinctes : chacune change `readProgress`, donc
-    // provoque bien un rendu (un état identique serait ignoré par React et le
-    // test ne prouverait rien).
+    const before = paneRenders.n;
+    // Plusieurs positions distinctes : chacune fait avancer la barre.
     const widths: string[] = [];
     for (const top of [100, 400, 900, 1500, 2400]) {
       await scrollTo(scroller, top);
@@ -113,9 +113,8 @@ describe('ReadingPane — corps d’article', () => {
     }
     spy.restore();
 
-    // Sans ceci, le test passerait pour la mauvaise raison : un défilement qui
-    // ne déclencherait AUCUN rendu ne réécrirait évidemment rien. La barre de
-    // progression prouve que chaque position a bien produit un rendu.
+    // La barre a suivi, et elle seule s'est redessinée (1.12.1).
+    expect(paneRenders.n).toBe(before);
     expect(new Set(widths).size).toBe(widths.length);
     expect(widths.every((w) => /^\d+%$/.test(w))).toBe(true);
 

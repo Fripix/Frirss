@@ -15,7 +15,7 @@ import { buildArticleBody, displayedHtml, readingMinutes } from '../../lib/artic
 import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
 import { autoExtractComing, declaredLanguageContradicted, extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
 import { displayAuthor } from '../../lib/articleAuthor';
-import { readProgressPercent } from '../../lib/readProgress';
+import ReadingProgress from './ReadingProgress';
 import { restoreReadingSpot, trackReadingSpot } from '../../lib/readingSpot';
 import type { Article } from '../../types';
 import { articleTitle } from '../../lib/articleTitle';
@@ -402,8 +402,6 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     setTranslateQueued(false);
   }, [selectedArticle?.id]);
 
-  // Reading progress
-  const [readProgress, setReadProgress] = useState(0);
   const [readSettingsOpen, setReadSettingsOpen] = useState(false); // mobile text-size popover
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLElement>(null);
@@ -453,7 +451,6 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   useEffect(() => {
     if (!selectedArticle?.id) return;
     let releaseSpot: (() => void) | undefined;
-    setReadProgress(0);
     if (!slideDirRef.current) {
       // Tap: trigger fade-in animation + scroll to top
       const el = articleRef.current;
@@ -568,35 +565,6 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     }, 1000); // laisser l'article courant se charger d'abord
     return () => { cancelled = true; clearTimeout(timer); };
   }, [selectedArticle?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Reading progress tracking
-  //
-  // Une mesure par IMAGE, pas par événement de défilement. Le défilement par
-  // inertie d'iOS émet ses événements plus vite que le rendu, et chacun
-  // lisait `scrollHeight`/`clientHeight` (donc forçait un recalcul de mise en
-  // page) avant de poser un état qui re-rendait tout le volet. Coalescer sur
-  // `requestAnimationFrame` borne le travail à ce que l'écran peut montrer.
-  // Ce n'est PAS ce qui causait le clignotement — voir `articleBody.ts` — mais
-  // c'est du travail que personne ne voyait.
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      setReadProgress(readProgressPercent(scrollTop, scrollHeight, clientHeight));
-    };
-    function handleScroll() {
-      if (frame) return;
-      frame = requestAnimationFrame(measure);
-    }
-    container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      container.removeEventListener('scroll', handleScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [selectedArticle?.id]);
 
   const breakpoint = useBreakpoint();
   const isMobileOrTablet = breakpoint !== 'desktop';
@@ -1898,11 +1866,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           progress line at the very top. */}
       {/* Aussi sur desktop quand tous les boutons du volet sont masqués :
           la barre n'est plus rendue, la progression reste. */}
-      {(isMobileOrTablet || readingBarEmpty) && readProgress > 0 && (
-        <div
-          className="reading-progress absolute top-0 left-0 z-10"
-          style={{ width: `${readProgress}%` }}
-        />
+      {(isMobileOrTablet || readingBarEmpty) && (
+        <ReadingProgress articleId={selectedArticle?.id} container={scrollContainerRef} className="top-0 z-10" />
       )}
 
       {/* Sticky toolbar (desktop) */}
@@ -2211,12 +2176,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         </div>}
 
         {/* Reading progress bar — overlays bottom border */}
-        {readProgress > 0 && (
-          <div
-            className="reading-progress absolute bottom-0 left-0"
-            style={{ width: `${readProgress}%` }}
-          />
-        )}
+        <ReadingProgress articleId={selectedArticle?.id} container={scrollContainerRef} className="bottom-0" />
       </div>
       )}
 

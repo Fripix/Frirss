@@ -19,6 +19,9 @@ ENV FRIRSS_DEV_VERSION=$FRIRSS_DEV_VERSION
 # (server/test/): they are dropped here rather than excluded from
 # server/tsconfig.json, which `npm run typecheck` uses.
 RUN npm run build && find server-dist -name '*.test.js' -delete && rm -rf server-dist/test
+# Compressed copies of the app's files, made once here and sent as they are by
+# nginx (`gzip_static`): nothing to compute on the user's machine.
+RUN find dist -type f -size +1000c \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) -exec gzip -9 -k {} +
 # Drop dev dependencies — keeps the compiled better-sqlite3 binary
 RUN npm prune --omit=dev
 

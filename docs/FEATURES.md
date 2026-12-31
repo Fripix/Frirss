@@ -47,7 +47,7 @@ qu'un autre onglet avait ouvert depuis.
 - **Où** : `server/routes/auth.ts`, `src/components/Login/Login.tsx`, `src/stores/authStore.ts`
 - **La déconnexion arrête la préchauffe des flux** (1.12.0,
   `feedStore.logoutPrefetch.test.ts`) : le balayage qui lit d'avance la première
-  page des flux non lus (`warmFeedLists`, 3 s après l'ouverture) continuait
+  page des flux non lus (`warmFeedLists`, 3 s au moins après l'ouverture) continuait
   après « Se déconnecter » ; sans serveur ni session, ses lectures partaient
   telles quelles vers l'origine et revenaient en 404. Même arrêt qu'à une
   bascule de serveur (`warmListsToken`). Le retour sur l'onglet aussi
@@ -4847,7 +4847,9 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
 - **Barre de progression** : `src/lib/readProgress.ts`. La mesure est coalescée
   sur `requestAnimationFrame` — une par image affichée, plus une par événement
   de défilement : chacun lisait `scrollHeight`/`clientHeight` (recalcul de mise
-  en page forcé) puis posait un état qui re-rendait tout le volet. Un article
+  en page forcé). La barre suit le défilement elle-même (1.12.1,
+  `ReadingProgress.tsx`) : son état, tenu par
+  le volet, redessinait tout l'article ouvert à chaque image. Un article
   plus court que la fenêtre affiche 100 %, pas 0 % : il est lu dès qu'il est là.
 - **Morphing du titre** (1.4.5) : `src/lib/viewTransition.ts`. Le titre de la
   ligne cliquée et celui du volet portent le même `view-transition-name` le
@@ -9179,7 +9181,10 @@ elles, la 1.9.0 n'avait répondu que pour les deux listes) :
   **Relevé** avec la liste complète des étiquettes (`loadLabels`, puis
   `loadLabelCounts`), pas au relevé périodique, et **après un désabonnement**
   (1.12.0, `removeFeed`) : FreshRSS supprime les articles du flux, que le total
-  comptait sinon jusqu'au rechargement.
+  comptait sinon jusqu'au rechargement. **Étiquette posée ou ôtée** : la sienne
+  seule se recompte (1.12.1, `loadLabelCounts([id])`, ajoutée aux autres nombres) ;
+  il partait une demande par étiquette à chaque geste.
+  Test : `feedStore.labelOneCount.test.ts`.
 - **« Étiquettes sous les flux »** (1.12.1, désactivé par défaut, clé
   `labelsAfterFeeds`, synchronisée ; Préférences → Étiquettes) : la section passe
   après les catégories. Beaucoup d'étiquettes remplissaient le premier écran du
@@ -9947,6 +9952,16 @@ images consultés restent lisibles sans réseau.
   le réépingle l'adopte. Seulement quand les deux listes ont été lues en
   entier (au-delà de 100 favoris, la liste est tronquée et désépinglerait ce
   qu'elle n'a pas vu).
+- **La préparation de fond attend le serveur** (1.12.1, `warmAfterLoad`,
+  `feedStore.warmAfterLoad.test.ts`) : flux non lus (3 s au moins après
+  l'ouverture), puis favoris et « À lire plus tard » (4 s), une fois abonnements et
+  compteurs lus. À heure fixe, un FreshRSS plus lent n'avait encore donné aucun
+  compteur : aucun flux préparé de toute la session. Un serveur choisi ensuite
+  est préparé aussi (`resetAndReload`). Une liste attendue par le lecteur passe
+  devant (`loading`). Quitter le serveur ou la session l'annule.
+- **Mémoire des articles complets** : 80 au plus, le plus ancien sort. Remplie au
+  démarrage du plus récent au plus ancien, elle sortait le plus récent d'abord
+  (1.12.1, `hydrateExtractCache`).
 - **Une liste vide s'écrit aussi** (1.12.1, `warmOfflineCache`) : le dernier
   favori retiré ailleurs revenait dans Favoris hors ligne. Une lecture en échec,
   ou une réponse sans liste, ne touche à rien (`feedStore.unpin.test.ts`).
@@ -11884,10 +11899,13 @@ répondu (voir *Extraction du contenu complet*).
   numéro jamais réutilisé (`?n=…`, rien de la cible ni du compte, ignoré du
   serveur) : la lecture échoue et les listes gardées servent. Annoncé hors ligne
   à tort, elle part et aboutit quand même.
-  - **En ligne, l'adresse reste nue, exprès** : Chromium fait alors attendre les
-    lectures l'une derrière l'autre (20 s au plus), et ses autres connexions
-    restent libres pour les gestes. Une adresse par lecture, essayée, en prenait
-    six en HTTP/1.1 : « Marquer lu » attendait 10 s sur un FreshRSS lent.
+  - **En ligne, deux adresses fixes, exprès** : Chromium fait attendre l'une
+    derrière l'autre les lectures d'une même adresse (20 s au plus), et ses autres
+    connexions restent libres pour les gestes. La liste affichée et la recherche
+    ont la leur (`?list`, option `shown` de `src/api/feeds.ts`, 1.12.1) : elles
+    attendaient les abonnements, les compteurs et la préparation de fond. Tout le
+    reste garde l'adresse nue, préchargement compris. Une adresse par lecture,
+    essayée, prenait six connexions en HTTP/1.1 : « Marquer lu » attendait 10 s sur un FreshRSS lent.
   - Pas de `Cache-Control: no-store` : Firefox l'ignore dans ce mode, et le
     navigateur ne pourrait plus faire confirmer une réponse inchangée (304).
 - **Échéance totale** (1.8.0) : `PROXY_TOTAL_TIMEOUT_MS` = **60 s** par requête
@@ -12631,6 +12649,15 @@ donc le HTTPS forcé sur tous les sous-domaines (1.12.1, `authDbError.test.ts`).
   `index.html` après un déploiement, pointant vers des fichiers disparus.
   Revalidation à chaque chargement ; les ressources hachées restent
   `public, immutable` un an. Non vérifié par le job `docker` de `ci.yml`.
+- **Tout part compressé** (1.12.1, `server/test/nginxGzip.test.ts`) : rien ne
+  l'était, ni par FriRSS ni par un nginx placé devant. Les fichiers de l'app le
+  sont une fois, à la fabrication de l'image (`Dockerfile`, `gzip -9`) ;
+  `gzip_static` les envoie tels quels, sans calcul sur la machine. Le JSON de
+  `/api/proxy` et `/api/extract` l'est à la volée, niveau 2 (et le HTML : nginx
+  l'ajoute toujours). Les réponses de connexion, qui portent un jeton, restent
+  telles quelles : celles de FriRSS n'ont pas cette règle, celle de FreshRSS est en
+  texte simple. En HTTP/1.0
+  aussi, la façon dont un nginx placé devant demande par défaut.
 - **Le manifeste a son type** (1.9.0) : `location = /manifest.webmanifest`
   le sert en `application/manifest+json` (`types { }` puis `default_type`,
   les `mime.types` de nginx n'ayant pas d'entrée `webmanifest`), en

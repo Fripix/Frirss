@@ -63,6 +63,18 @@ la release publiée.
 - Curseurs plus clairs, champ actif de la connexion à la couleur du thème, petits
   textes de la barre latérale lisibles dans High Contrast.
 
+## Vitesse
+
+- **Trois fois moins à télécharger à l'ouverture** : l'application, les listes et
+  les articles partent compressés. Rien à régler, même derrière un reverse proxy.
+- **FreshRSS lent** : dans Chrome, Edge et sur Android, la liste n'attend plus les
+  abonnements, les compteurs et les étiquettes.
+- **Flux prêts d'avance** : les flux non lus se préparent aussi quand FreshRSS met
+  plus de trois secondes à répondre, et après un changement de serveur.
+- **Défilement d'un article** : seule la barre de progression se redessine, plus
+  tout l'article.
+- **Étiquettes** : en poser une ne recompte qu'elle, plus toutes les autres.
+
 ## Corrigé
 
 ### Lecture
@@ -81,6 +93,7 @@ la release publiée.
   fonctionne aussi.
 
 ### Liste, flux et compteurs
+- L'article complet ouvert le plus récemment ne quitte plus la mémoire le premier.
 - Si la première ouverture échoue, les flux reviennent d'eux-mêmes dès que le
   réseau est là.
 - **Plusieurs serveurs** : une question ouverte (se désabonner, supprimer une

@@ -314,3 +314,26 @@ describe('ReadingPane — téléphone : lu / non lu depuis l’article', () => {
     expect(view.getByRole('button', { name: 'readingPane.markRead' })).toBeTruthy();
   });
 });
+
+// Le geste ne ramène le défilement en haut qu'après l'arrivée de l'article.
+describe('barre de progression au geste', () => {
+  it('l’article qui arrive ne montre jamais la position du précédent', async () => {
+    fakeTimers();
+    const { scroller, target, container } = await open(A[1]);
+    let top = 2100;
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => { if (v !== top) { top = v; requestAnimationFrame(() => scroller.dispatchEvent(new Event('scroll'))); } } });
+    Object.defineProperty(scroller, 'scrollHeight', { value: 5000, configurable: true });
+    Object.defineProperty(scroller, 'clientHeight', { value: 800, configurable: true });
+    await act(async () => { fireEvent.scroll(scroller); await vi.advanceTimersByTimeAsync(32); });
+    const bar = () => container.querySelector<HTMLElement>('.reading-progress')?.style.width ?? 'none';
+    expect(bar()).toBe('50%');
+    drag(target, [[200, 0], [186, 10], [155, 30], [130, 50]]);
+    lift(target, 55);
+    const seen: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(4); });
+      if (useFeedStore.getState().selectedArticle?.id === 'a3') seen.push(bar());
+    }
+    expect(seen).not.toContain('50%');
+  });
+});

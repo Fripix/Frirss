@@ -7,6 +7,13 @@ import { isHtmlPage, PortalPageError, XHR_HEADERS } from '../lib/outerAuth';
 import { isProxyUrl, proxyReadUrl } from '../lib/proxyAddress';
 import { outerAuthGuard } from './outerAuthGuard';
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Lecture de la liste affichée : elle a son adresse (`proxyReadUrl`). */
+    shown?: boolean;
+  }
+}
+
 // Borné au-dessus de l'échéance totale du proxy (`src/lib/requestTimeouts.ts`) :
 // le serveur répond toujours 504 avant que ce délai n'abandonne la requête.
 // Images et favicons passent par ici et héritent du même délai.
@@ -32,7 +39,7 @@ client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     }
     config.headers['X-Proxy-Target'] = fullUrl;
     if (activeServerId) config.headers['X-Server-Id'] = String(activeServerId);
-    config.url = config.method === 'get' ? proxyReadUrl() : '/api/proxy';
+    config.url = config.method === 'get' ? proxyReadUrl(config.shown) : '/api/proxy';
     config.baseURL = undefined;
   }
   if (backendToken) {

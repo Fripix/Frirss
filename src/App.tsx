@@ -298,7 +298,9 @@ export default function App() {
     // Relu : le retour SSO d'un autre compte, juste au-dessus, a pu fermer la
     // session de ce rendu. Sans serveur, la lecture viserait FriRSS lui-même.
     if (!isAuthenticated || !useAuthStore.getState().isAuthenticated) return;
-    loadSubscriptions();
+    // Unread feeds, favorites and read-later are prepared in the background
+    // once these are read.
+    const cancelWarm = useFeedStore.getState().warmAfterLoad(loadSubscriptions());
     // Open on the view the user asked for: the last one left on this server
     // (historical default), or always a home entry (discussion #19). A chosen
     // view counts as "restored" so the unread-scope reconcile below leaves it.
@@ -326,11 +328,6 @@ export default function App() {
       markStartupViewReady();
     });
     const timers: ReturnType<typeof setTimeout>[] = [];
-    // Warm the offline cache (favorites + read-later) in the background,
-    // a few seconds after the initial load so it doesn't compete for bandwidth.
-    timers.push(setTimeout(() => useFeedStore.getState().warmOfflineCache(), 4000));
-    // Prefetch the first page of the unread feeds so opening them is instant.
-    timers.push(setTimeout(() => useFeedStore.getState().warmFeedLists(), 3000));
     // Opt-in full offline refresh on open: online only, throttled to once/hour,
     // and incremental (skips already-cached articles).
     if (useUiStore.getState().autoOffline && !isOffline()) {
@@ -349,6 +346,7 @@ export default function App() {
     }
     return () => {
       cancelled = true;
+      cancelWarm();
       timers.forEach(clearTimeout);
     };
   }, [isAuthenticated, loadSubscriptions]);

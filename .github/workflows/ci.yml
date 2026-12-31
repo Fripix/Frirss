@@ -148,6 +148,21 @@ jobs:
             exit 1
           fi
 
+      # Les fichiers de l'app partent compressés, y compris vers un nginx placé
+      # devant, qui demande en HTTP/1.0 ; la copie gardée doit être la bonne.
+      - name: Assert the app files are served compressed
+        run: |
+          asset=$(docker exec frirss sh -c 'cd /app/dist && ls assets/index-*.js | head -1')
+          for path in "" sw.js "$asset"; do
+            head=$(curl -fsS --http1.0 -H 'Accept-Encoding: gzip' -o /tmp/packed -D - "http://localhost:8080/$path")
+            if ! echo "$head" | grep -qi '^content-encoding: gzip'; then
+              echo "::error::/$path is not served compressed"
+              exit 1
+            fi
+            curl -fsS -o /tmp/plain "http://localhost:8080/$path"
+            gzip -dc < /tmp/packed | cmp - /tmp/plain
+          done
+
       # Le repli SPA ne vaut que pour les routes de l'application (sans
       # extension). Un fichier absent doit répondre 404, pas l'application en
       # 200 : `/.env` et `/.git/HEAD` « existaient » pour tout scanner.

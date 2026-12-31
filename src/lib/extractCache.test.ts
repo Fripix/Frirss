@@ -200,3 +200,18 @@ describe('extractCache — un texte bien plus court ne remplace pas l’article 
     }
   });
 });
+
+// La mémoire se remplissait du plus récent au plus ancien, et retire la
+// première entrée : au premier article de plus, le plus récent partait.
+describe('extractCache — mémoire pleine', () => {
+  it('le plus ancien part, pas le plus récent', async () => {
+    rows.clear();
+    const now = Date.now();
+    for (let i = 0; i < 80; i++) rows.set(`m${i}`, { ...body, id: `m${i}`, cachedAt: now - i * 1000, pinned: false, extractVersion: EXTRACT_VERSION });
+    await hydrateExtractCache();
+    await putExtract('neuf', body);
+    expect(peekExtract('neuf')).toBeDefined();
+    expect(peekExtract('m0')).toBeDefined();
+    expect(peekExtract('m79')).toBeUndefined();
+  });
+});

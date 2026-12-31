@@ -112,9 +112,11 @@ export async function putExtract(
 export async function hydrateExtractCache(): Promise<void> {
   if (!isOffline()) await dbEvictOlderThan(Date.now() - RETENTION_MS);
   const recent = await dbRecent(MEM_MAX);
-  for (const rec of recent) {
-    if (!mem.has(rec.id) && isCurrent(rec)) mem.set(rec.id, toContent(rec));
-  }
+  // Oldest first, then what was read meanwhile: `memSet` drops the first entry.
+  const opened = [...mem];
+  mem.clear();
+  for (const rec of recent.reverse()) if (isCurrent(rec)) memSet(rec.id, toContent(rec));
+  for (const [id, content] of opened) memSet(id, content);
 }
 
 /** Pinned for this account and server (`user@server`). */
