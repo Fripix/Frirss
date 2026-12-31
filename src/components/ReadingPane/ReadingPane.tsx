@@ -1208,7 +1208,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       // Le résumé part comme un segment HTML : `&amp;` ou `<em>` rendus par le
       // modèle s'afficheraient tels quels dans un résumé rendu en texte.
       setAiTranslation({
-        status: 'done', text: r.segments.map(plainText).join('\n\n'), lang, error: null,
+        status: 'done', text: r.segments.map((s) => plainText(s, text)).join('\n\n'), lang, error: null,
         providerId: r.providerId, providerName: r.providerName, fellBackFrom: r.fellBackFrom,
       });
     } catch (err) {
@@ -2388,7 +2388,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                     <span
                       key={label}
                       data-label-id={label}
-                      className="inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold"
+                      className="inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-semibold"
                       style={{
                         background: color,
                         color: ink,
@@ -2397,7 +2397,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                       <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
                       </svg>
-                      {name}
+                      <span className="min-w-0">{name}</span>
                     </span>
                   );
                 })}
@@ -2405,7 +2405,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                 {feedTags.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium"
+                    className="inline-flex items-center px-2.5 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-medium"
                     style={{
                       background: 'var(--list-active)',
                       color: 'var(--reading-meta)',

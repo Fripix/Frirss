@@ -72,6 +72,8 @@ la release publiée.
 - Des vidéos et des photos qui manquaient dans certains articles (OpenAI) sont
   affichées.
 - Plus de grand carré vide au milieu de certains articles.
+- Titre traduit : les noms de balises (« <audio> ») restent.
+- Un mot-clé très long passe à la ligne sur téléphone.
 - En passant d'un article à l'autre du doigt, le nom du flux ne se décale plus à
   la fin du geste. Après un rechargement sur un article déjà lu, le geste
   fonctionne aussi.
@@ -87,7 +89,15 @@ la release publiée.
 - Changer de serveur pendant « Tout lu au-dessus / en dessous » ne cache plus
   d'articles non lus, et une annulation interrompue ne s'annonce plus réussie.
 - « Tout lu » ne marque plus les articles arrivés après l'affichage de la liste.
-- Un article remis en non lu juste après « Tout lu » le reste.
+- Un article remis en non lu pendant ou juste après « Tout lu », ou « Tout lu
+  au-dessus / en dessous », le reste.
+- **« Annuler » va au bout** : interrompu par une coupure ou une page rechargée,
+  il se termine au retour de la connexion.
+- Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
+- Changer de serveur au mauvais moment (renommage, préparation hors ligne,
+  écriture refusée) ne mélange plus les deux serveurs.
+- « Plus anciens d'abord » : une ligne remise revient à sa place.
+- The Verge : l'extrait ne montre plus de code, et la photo est là.
 - Les titres de date restent justes la semaine du changement d'heure.
 - Le nom « À lire plus tard » est refusé pour une catégorie.
 - Hors connexion, les listes et les articles complets de plus de 30 jours ne sont plus effacés.
@@ -106,13 +116,21 @@ la release publiée.
   fonctionne, une saisie en cours n'est plus perdue.
 - IA : « clé refusée » disparaît quand une nouvelle clé est enregistrée.
 - Hors ligne : la taille des images se tape normalement, entre ses bornes.
+- Catégories de Favoris et d'À lire plus tard : au doigt, un appui long propose
+  de supprimer, même vide. Renommées dans les Préférences, elles ne laissent plus
+  l'ancien nom.
+- Déconnexion : l'écran de connexion revient toujours.
 - Catégories : un nom abandonné ne revient plus, « Nouvelle catégorie » a son
   bouton Annuler.
 - Logo : un fichier que le navigateur ne sait pas lire est signalé.
+- Téléphone couché : le menu d'un flux défile, « Se désabonner » est accessible.
+- Au doigt, un message touché s'efface de nouveau tout seul.
+- Firefox : un émoji cherché est surligné.
 - Petits écrans et texte agrandi : noms de couleurs, choix et en-tête restent
   lisibles.
 
 ### Accessibilité
+- Menu du téléphone ouvert : un lecteur d'écran ne lit plus la liste derrière.
 - Contraste élevé de Windows : interrupteurs, choix et article ouvert se voient.
 - Administration : les boutons des comptes ont chacun leur nom, et passent sous
   celui du compte sur un écran étroit au lieu de l'écraser.

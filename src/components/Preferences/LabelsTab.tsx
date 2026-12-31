@@ -23,6 +23,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   const labels = useFeedStore((s) => s.labels);
   const renameLabel = useFeedStore((s) => s.renameLabel);
   const deleteLabel = useFeedStore((s) => s.deleteLabel);
+  const followSavedCategory = useUiStore((s) => s.followSavedCategory);
   const loadLabelCounts = useFeedStore((s) => s.loadLabelCounts);
   const labelUnreadServer = useFeedStore((s) => s.labelUnreadServer);
   const categoryIds = useFeedStore((s) => s.categoryIds);
@@ -108,6 +109,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   // relu ici, après l'envoi : un autre appareil a pu l'écrire entre-temps.
   function followRename(oldId: string, newId: string) {
     renameLabelColor(oldId, newId);
+    followSavedCategory(oldId, newId);
     const order = useUiStore.getState().labelOrder;
     if (oldId === newId || !order.includes(oldId)) return;
     setLabelOrder(order.filter((id) => id !== newId).map((id) => (id === oldId ? newId : id)));
@@ -125,7 +127,7 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
   // Delete label + remove color entry
   async function deleteLabelWithColor(labelId: string) {
     const ok = await deleteLabel(labelId);
-    if (ok) removeLabelColor(labelId);
+    if (ok) { removeLabelColor(labelId); followSavedCategory(labelId, null); }
     return ok;
   }
 

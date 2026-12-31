@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { normalizeForSearch } from './searchMatch';
 import { highlight, snippet, resultSummary, NARROW_SUMMARY } from './searchHighlight';
 
 describe('highlight', () => {
@@ -187,5 +188,26 @@ describe('resultSummary — colonne étroite (ligne à vignette, I3)', () => {
   it('un résumé court qui porte le terme n’est pas recadré (rien à couper)', () => {
     const article = { title: '', summary: 'Une voiture electrique', content: '' };
     expect(resultSummary(article, terms, NARROW_SUMMARY)).toBe('Une voiture electrique');
+  });
+});
+
+// Firefox remplace la moitié isolée d'un émoji quand il décompose un texte :
+// 🔥 sortait l'article, sans rien surligner.
+describe('highlight — émojis', () => {
+  const real = String.prototype.normalize;
+  beforeEach(() => {
+    String.prototype.normalize = function firefox(this: string, form?: string) {
+      return real.call(this.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD'), form);
+    };
+  });
+  afterEach(() => { String.prototype.normalize = real; });
+
+  it.each(['🔥', '👩🏽‍💻', '🇨🇭'])('surligne %s, et rien à côté', (emoji) => {
+    expect(highlight(`Été ${emoji} chaud`, [normalizeForSearch(emoji)])).toEqual([
+      { text: 'Été ', hit: false }, { text: emoji, hit: true }, { text: ' chaud', hit: false },
+    ]);
+  });
+  it('un mot après un émoji reste à sa place', () => {
+    expect(highlight('🔥 été', ['ete'])).toEqual([{ text: '🔥 ', hit: false }, { text: 'été', hit: true }]);
   });
 });

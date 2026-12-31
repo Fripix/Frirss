@@ -44,6 +44,11 @@ export function entryIdUsec(articleId: string): string | null {
   return DEC.test(id) ? id : null;
 }
 
+/** L'inverse : la forme greader d'un identifiant décimal, celle des lignes. */
+export function greaderEntryId(id: string): string {
+  return DEC.test(id) ? `tag:google.com,2005:reader/item/${BigInt(id).toString(16).padStart(16, '0')}` : id;
+}
+
 /** Le plus haut de ces identifiants, en décimal, ou `null` si aucun ne se lit. */
 export function newestEntryId(ids: Iterable<string | null | undefined>): string | null {
   let top: bigint | null = null;

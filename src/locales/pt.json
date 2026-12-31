@@ -1041,6 +1041,8 @@
     "undo": "Desfazer",
     "undoDone_one": "{{count}} artigo de volta a não lido",
     "undoDone_other": "{{count}} artigos de volta a não lidos",
+    "undoWaiting_one": "{{count}} de {{total}} artigos de volta a não lidos. O resto seguirá quando o servidor responder.",
+    "undoWaiting_other": "{{count}} de {{total}} artigos de volta a não lidos. O resto seguirá quando o servidor responder.",
     "undoPartial_one": "{{count}} de {{total}} artigos de volta a não lidos",
     "undoPartial_other": "{{count}} de {{total}} artigos de volta a não lidos",
     "undoing": "A desfazer… {{done}}/{{total}}",

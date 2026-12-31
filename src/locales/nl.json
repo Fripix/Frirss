@@ -1041,6 +1041,8 @@
     "undo": "Ongedaan maken",
     "undoDone_one": "{{count}} artikel weer ongelezen",
     "undoDone_other": "{{count}} artikelen weer ongelezen",
+    "undoWaiting_one": "{{count}} van {{total}} artikelen weer ongelezen. De rest volgt zodra de server reageert.",
+    "undoWaiting_other": "{{count}} van {{total}} artikelen weer ongelezen. De rest volgt zodra de server reageert.",
     "undoPartial_one": "{{count}} van {{total}} artikelen weer ongelezen",
     "undoPartial_other": "{{count}} van {{total}} artikelen weer ongelezen",
     "undoing": "Ongedaan maken… {{done}}/{{total}}",

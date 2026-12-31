@@ -109,6 +109,20 @@ export function createLocalWrites(now: () => number = Date.now) {
     },
 
     /**
+     * Une écriture de masse vient de donner `value` à cet article chez FreshRSS :
+     * ce que le registre en disait est dépassé. Sans effet sur un article qu'il
+     * ne connaît pas, ni sur un geste en vol, qui partira après elle.
+     */
+    correct(scope: string, articleId: string, field: WriteField, value: boolean): void {
+      const entry = entries.get(keyOf(scope, articleId));
+      const written = entry?.fields.get(field);
+      if (!entry || !written || written.inFlight > 0) return;
+      entry.at = now();
+      written.seq = ++seq;
+      written.value = value;
+    },
+
+    /**
      * Les lignes d'une réponse, recalées sur les écritures en vol et sur celles
      * plus récentes que `since`. Rend le MÊME tableau quand rien ne change. `keep` n'est appelé que
      * sur les lignes recalées, et les écarte s'il répond faux : une ligne que le

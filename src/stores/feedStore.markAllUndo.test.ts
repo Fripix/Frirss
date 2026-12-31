@@ -229,7 +229,7 @@ describe('markAllAsRead — retour en arrière', () => {
       (markAsUnread as ReturnType<typeof vi.fn>).mockImplementation(() => {
         appels++;
         // Le premier lot échoue deux fois (essai + reprise), les autres passent.
-        return appels <= 2 ? Promise.reject(new Error('504')) : Promise.resolve(undefined);
+        return appels <= 2 ? Promise.reject(Object.assign(new Error('504'), { response: { status: 504 } })) : Promise.resolve(undefined);
       });
 
       await useFeedStore.getState().markAllAsRead();
@@ -238,7 +238,7 @@ describe('markAllAsRead — retour en arrière', () => {
       // Les deux lots restants ont été tentés malgré l'échec du premier.
       expect(appels).toBe(4);
       const dernier = useUiStore.getState().toasts.at(-1)!;
-      expect(dernier.message).toContain('toast.undoPartial');
+      expect(dernier.message).toContain('toast.undoWaiting');
       expect(dernier.tone).toBe('error');
     });
 

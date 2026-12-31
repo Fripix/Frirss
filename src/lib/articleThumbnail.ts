@@ -1,4 +1,5 @@
 import { normalizeImageUrl } from './imageAspect';
+import { escapeAttributeMarkup } from './tagAttributes';
 
 // Un bouton de partage n'est pas une vignette (Slashdot, dont le flux n'a pas
 // d'autre image que « Tweet » et Facebook). Il se reconnaît à son lien, vers la
@@ -16,8 +17,9 @@ const declaredPhoto = (tag: string) =>
  * null. Read from the raw HTML, the value keeps its entities: `&amp;` would
  * reach the server as is.
  */
-export function extractImageFromContent(html: string): string | null {
-  if (!html) return null;
+export function extractImageFromContent(content: string): string | null {
+  if (!content) return null;
+  const html = escapeAttributeMarkup(content);
   let href = '';
   let read = 0;
   for (const match of html.matchAll(/<img[^>]+src=["']([^"']+)["'][^>]*/gi)) {

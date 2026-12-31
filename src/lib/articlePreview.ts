@@ -1,6 +1,7 @@
 import { isFeedTrailer } from './feedTrailer';
 import { mathAsPlain } from './mathText';
 import { decodeEntities } from './searchMatch';
+import { escapeAttributeMarkup } from './tagAttributes';
 
 /** Longueur de l'aperçu d'une carte, en caractères décodés. */
 export const PREVIEW_LENGTH = 200;
@@ -101,7 +102,7 @@ const hasArticleText = (html: string): boolean =>
  */
 export function previewText(html: string | undefined): string {
   if (!html) return '';
-  const source = mathAsPlain(html);
+  const source = mathAsPlain(escapeAttributeMarkup(html));
   const body = withoutCaptions(source);
   const text = bareText(body === source || hasArticleText(body) ? body : source);
   return decodeEntities(text.slice(0, DECODE_WINDOW)).slice(0, PREVIEW_LENGTH);

@@ -5,6 +5,7 @@ import { SavedCategoryList } from './Sidebar';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
+import { LONG_PRESS_MS } from '../../hooks/useLongPress';
 import type { Tag } from '../../types';
 
 vi.mock('react-i18next', () => ({
@@ -46,5 +47,23 @@ describe('Barre latérale — supprimer une catégorie de Favoris / À lire plus
     await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'saved.deleteCategory' })); });
     expect(useUiStore.getState().toasts.map((x) => x.message)).toContain('preferences.labels.deleteFailed');
     expect(screen.getByText('Recettes')).toBeTruthy();
+  });
+});
+
+// La croix ne se montre qu'au survol, et la page Étiquettes ne liste pas une
+// catégorie vide : au doigt, rien ne la supprimait.
+describe('Barre latérale — au doigt, un appui long propose de supprimer', () => {
+  it('une catégorie vide disparaît', async () => {
+    useUiStore.setState({ toasts: [], savedCollapsed: {}, savedCategoryNames: { Favoris: ['Vide'] } } as never);
+    useFeedStore.setState({ labels: [], deleteLabel: vi.fn() } as never);
+    render(<SavedCategoryList prefix="Favoris" />);
+    const row = screen.getByRole('button', { name: 'Vide' });
+    fireEvent.touchStart(row, { touches: [{ clientX: 5, clientY: 5 }] });
+    await act(async () => { await new Promise((r) => setTimeout(r, LONG_PRESS_MS + 30)); });
+    fireEvent.touchEnd(row);
+    const dialog = screen.getByRole('dialog');
+    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'saved.deleteCategory' })); });
+    expect(useUiStore.getState().savedCategoryNames.Favoris).toEqual([]);
   });
 });

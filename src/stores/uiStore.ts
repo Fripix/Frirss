@@ -1,3 +1,4 @@
+import { savedCategoryOf } from '../lib/savedCategories';
 import { create, type StateCreator } from 'zustand';
 import { normalizeArticleOrder, normalizeArticleSort, type ArticleOrder, type ArticleSort } from '../lib/effectiveOrder';
 import { serverViewKey } from '../lib/feedOverride';
@@ -447,6 +448,8 @@ export interface UiState {
   savedCategoryNames: Record<string, string[]>;
   addSavedCategory: (prefix: string, name: string) => void;
   removeSavedCategory: (prefix: string, name: string) => void;
+  /** Une étiquette renommée, déplacée ou supprimée (`null`) : le nom gardé suit. */
+  followSavedCategory: (oldId: string, newId: string | null) => void;
   collapsedLabelGroups: Record<string, boolean>;
   toggleLabelGroup: (name: string) => void;
   collapsedCategories: Record<string, boolean>;
@@ -1032,6 +1035,21 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
         ...state.savedCategoryNames,
         [prefix]: (state.savedCategoryNames[prefix] ?? []).filter((n) => n !== name),
       };
+      writeLocal('frirss_savedCategoryNames', JSON.stringify(next));
+      return { savedCategoryNames: next };
+    });
+  },
+  followSavedCategory: (oldId, newId) => {
+    set((state) => {
+      const from = savedCategoryOf(oldId);
+      const to = newId ? savedCategoryOf(newId) : null;
+      const next = { ...state.savedCategoryNames };
+      const known = from && next[from.prefix]?.includes(from.name);
+      if (!known) return {};
+      const same = to?.prefix === from.prefix;
+      next[from.prefix] = next[from.prefix].filter((n) => !(same && n === to.name) || n === from.name)
+        .flatMap((n) => (n !== from.name ? [n] : same ? [to.name] : []));
+      if (to && !same && !next[to.prefix]?.includes(to.name)) next[to.prefix] = [...(next[to.prefix] ?? []), to.name];
       writeLocal('frirss_savedCategoryNames', JSON.stringify(next));
       return { savedCategoryNames: next };
     });

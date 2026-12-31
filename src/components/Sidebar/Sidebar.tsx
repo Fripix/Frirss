@@ -1115,7 +1115,9 @@ export function FeedContextMenu({ feed, x, y, onRename, onDelete, onClose }: Fee
     position: 'fixed', left: pos.left, top: pos.top, zIndex: 100,
     background: 'var(--panel-bg)', border: '1px solid var(--panel-border)',
     borderRadius: '10px', boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
-    width: 'max-content', minWidth: '236px', maxWidth: `calc(100vw - ${2 * MENU_MARGIN}px)`, overflow: 'hidden',
+    width: 'max-content', minWidth: '236px', maxWidth: `calc(100vw - ${2 * MENU_MARGIN}px)`,
+    // Téléphone couché : plus haut que l'écran, il défile. « Se désabonner » était dessous.
+    maxHeight: `calc(100dvh - ${2 * MENU_MARGIN}px)`, overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
   };
 
   if (mode === 'rename') {
@@ -1516,6 +1518,7 @@ export function SavedCategoryList({ prefix, adding = false, onAddingDone }: { pr
               onClick={() => { selectView({ id: cat.id, title: cat.name } as Subscription); closeDrawer(); }}
               // Dropping an article files it here — FilterItem already handles it.
               onArticleDrop={(article) => { toggleArticleLabel(article, cat.id); }}
+              onLongPress={() => setDeleting({ id: cat.id, name: cat.name })}
             />
           </div>
           <button
@@ -1524,7 +1527,7 @@ export function SavedCategoryList({ prefix, adding = false, onAddingDone }: { pr
             // Révélée au survol seulement. Sans survol (toucher), elle restait
             // invisible mais cliquable : un tap sur le bord droit de la ligne
             // supprimait l'étiquette sur le serveur, sans confirmation. Retirée
-            // au toucher ; Préférences › Étiquettes supprime avec confirmation.
+            // au toucher, où l'appui long sur la ligne pose la même question.
             className="absolute right-1 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-1 rounded hover-tint-strong [@media(hover:none)]:hidden"
             style={{ color: 'var(--sidebar-text)' }}
             aria-label={t('saved.deleteCategory')}
@@ -1601,6 +1604,8 @@ interface FilterItemProps {
   onArticleDrop?: (article: Article) => void;
   /** Right-click handler — used to manage the saved categories. */
   onContextMenu?: (e: ReactMouseEvent) => void;
+  /** Appui long au doigt. */
+  onLongPress?: () => void;
   /** « + » au bout de la ligne : une nouvelle catégorie dans cette section. */
   onAdd?: () => void;
   /** Optional chevron to reveal the saved categories underneath. */
@@ -1609,7 +1614,8 @@ interface FilterItemProps {
   hasChildren?: boolean;
 }
 
-export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onAdd, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
+export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onLongPress, onAdd, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
+  const press = useLongPress(() => onLongPress?.(), { enabled: !!onLongPress });
   const { t } = useTranslation();
   const [dragOver, setDragOver] = useState(false);
   const chevronId = useId();
@@ -1652,7 +1658,12 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
     >
       <button
         onClick={onClick}
-        onContextMenu={onContextMenu}
+        onClickCapture={press.onClickCapture}
+        onTouchStart={press.onTouchStart}
+        onTouchEnd={press.onTouchEnd}
+        onTouchMove={press.onTouchMove}
+        onTouchCancel={press.onTouchCancel}
+        onContextMenu={(e) => { if (!press.claimContextMenu(e)) onContextMenu?.(e); }}
         className={`flex-1 min-w-0 items-center py-2 transition-all ${onAdd ? 'sidebar-row-main' : 'flex gap-3 px-4'} ${
           dragOver ? 'drop-highlight' : active ? 'tint' : 'hover-tint'
         }`}

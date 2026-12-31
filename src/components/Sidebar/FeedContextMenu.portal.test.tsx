@@ -194,3 +194,13 @@ describe('FeedContextMenu — Aléatoire sur le flux ouvert', () => {
   });
 });
 
+// Téléphone couché : le menu fait 380 px, l'écran 331. « Se désabonner » était
+// sous le bord, sans défilement.
+describe('FeedContextMenu — écran bas', () => {
+  it('ne dépasse pas l’écran et défile', () => {
+    render(<FeedContextMenu feed={feed} x={10} y={10} onRename={yes} onDelete={yes} onClose={() => {}} />);
+    const menu = screen.getByText('sidebar.feedOrderThisFeed').closest<HTMLElement>('[data-floating-surface]')!;
+    expect(menu.style.overflowY).toBe('auto');
+    expect(menu.style.maxHeight).toContain('100dvh');
+  });
+});

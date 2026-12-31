@@ -23,10 +23,22 @@ describe('Toaster — un bandeau visé ne part pas', () => {
   it('attend tant que la souris le survole', () => {
     const c = render(<Toaster />);
     push();
-    fireEvent.mouseEnter(c.container.querySelector('.toast')!);
+    fireEvent.pointerEnter(c.container.querySelector('.toast')!, { pointerType: 'mouse' });
     act(() => { vi.advanceTimersByTime(20_000); });
     expect(useUiStore.getState().toasts).toHaveLength(1);
-    fireEvent.mouseLeave(c.container.querySelector('.toast')!);
+    fireEvent.pointerLeave(c.container.querySelector('.toast')!, { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(useUiStore.getState().toasts).toHaveLength(0);
+  });
+
+  // Au doigt, le navigateur simule l'entrée de la souris au toucher, et rien n'en
+  // annonce la sortie : après « Annuler », le résultat restait jusqu'à la croix.
+  it('part tout seul après un toucher', () => {
+    const c = render(<Toaster />);
+    push();
+    const toast = c.container.querySelector('.toast')!;
+    fireEvent.pointerEnter(toast, { pointerType: 'touch' });
+    fireEvent.mouseEnter(toast);
     act(() => { vi.advanceTimersByTime(20_000); });
     expect(useUiStore.getState().toasts).toHaveLength(0);
   });

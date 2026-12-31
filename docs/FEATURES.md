@@ -837,8 +837,9 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   disposition passait à la ligne et restait visible à gauche. Le menu est
   maintenant rendu par **portail sous `<body>`**, comme `ArticleContextMenu`,
   en `width: max-content` (mesure indépendante de `left`, donc recalage exact)
-  plafonné à la fenêtre moins deux marges. Test :
-  `FeedContextMenu.portal.test.tsx`.
+  plafonné à la fenêtre moins deux marges. Plus haut que l'écran (téléphone
+  couché), il **défile** (1.12.1), comme celui des articles : « Se désabonner »
+  restait sous le bord. Test : `FeedContextMenu.portal.test.tsx`.
 - **Liens du pied** (1.4.5) : étoile GitHub et soutien (BuyMeACoffee), à côté
   de l'engrenage des préférences. Discrets (opacité 0,4), éclairés au survol :
   c'est une application qu'on ouvre vingt fois par jour, un appel au soutien
@@ -1660,6 +1661,10 @@ d'adopter la disposition mobile.
   (flux, catégorie, étiquette, Favoris et leurs catégories…) : il ne se
   fermait que si la vue changeait (1.12.0). Chevrons, appui long et mode
   réorganisation le laissent ouvert.
+  Tiroir ouvert, **la page derrière est `inert`** (1.12.1) : ni Tab ni un
+  lecteur d'écran ne l'atteint. À la fermeture, le focus revient au bouton qui
+  l'a ouvert, sauf s'il est déjà posé ailleurs. Demander la recherche au clavier
+  ferme le tiroir.
   Fermer depuis l'app (croix, doigt sur le fond, Échap, bouton retour en bas à
   gauche, démontage) reprend l'entrée par un retour synthétique : l'app
   reconnaît son `popstate` à la profondeur où il arrive, et il ne ferme rien.
@@ -2089,6 +2094,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   bloc ou un `<br>` en laisse une, et les blancs sont réduits (1.12.0 : deux
   paragraphes se collaient, « subscribe.Subscribe nowHow »). Une liste
   déjà rangée hors ligne garde son ancien aperçu jusqu'à sa relecture.
+  Des chevrons écrits dans un attribut (`alt="… <em>…"`, The Verge) sont
+  d'abord neutralisés (`src/lib/tagAttributes.ts`, 1.12.1), pour l'aperçu comme
+  pour la vignette.
   **La légende d'une photo n'y est pas** (1.12.1) : l'aperçu commençait par
   « Photo : Marie Dupont Il est un peu… ». Partent `<figcaption>` et les
   légendes d'anciens gabarits, reconnues à leur classe exacte (WordPress,
@@ -4100,6 +4108,21 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     la reprise d'un lot en échec aussi (1.12.1) : elle partait au nouveau
     serveur, et le bandeau disait tout remis en non lus. Mesuré sur l'instance de dev le 2026-09-28 :
     **1 020 non lus = 2 requêtes, ~1 s chacune**.
+  - **Une annulation interrompue se termine plus tard** (1.12.1,
+    `src/lib/pendingUndo.ts`) : ce qui reste à rendre est gardé sur l'appareil,
+    par compte et par serveur, 7 jours au plus. Réseau coupé ou page rechargée :
+    la suite part au retour de la connexion ou à la réouverture, et le bandeau le
+    dit (`toast.undoWaiting`). Un lot refusé pour un temps (5xx, 429) est repris,
+    5 fois au plus ; un refus définitif donne `toast.undoPartial`. Trois lots de
+    suite en erreur arrêtent la passe, et la reprise lancée par un relevé s'espace
+    (1, 2, 4… minutes, une heure au plus) : des compteurs qui répondent ne disent
+    pas que l'écriture passe. Un article relu entre-temps sort du reste, comme ce
+    que couvre un nouveau « Tout lu » ou « au-dessus / en dessous » (`coverUndo` :
+    si le reste vient d'une vue plus large, FreshRSS dit quels articles sont du
+    flux marqué). Le stockage fait foi entre onglets. Une reprise corrige les
+    lignes en place, sans relire la liste : elle raccourcissait sous le lecteur.
+    Tests : `pendingUndo.test.ts`, `feedStore.undoResume.test.ts`,
+    `feedStore.gesteCroise.test.ts`.
   - **L'annulation s'affiche DANS SON BANDEAU** : le bandeau cliqué ne
     disparaît pas, il devient l'avancement — « Annulation… 300/1 200 » et une
     jauge de 3 px en pied de pastille — puis le résultat, et c'est seulement
@@ -4300,7 +4323,9 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   part**, la recherche fouillant le corps entier que la liste n'affiche pas.
   Le surlignage repasse par les indices du texte ORIGINAL (`foldWithMap`) :
   la comparaison se fait sur du texte déplié, donc marquer « election » dans
-  « élection » sans cette carte décalerait tout ce qui suit. Les termes sont
+  « élection » sans cette carte décalerait tout ce qui suit. Elle avance par
+  caractère entier (1.12.1) : Firefox remplace la moitié isolée d'un émoji, qui
+  n'était pas surligné. Les termes sont
   découpés une seule fois par requête dans `ArticleList` (`parseQuery` +
   `useMemo`), pas dans chaque ligne.
 - **Pagination des résultats, purement locale** : `searchResults` porte toutes
@@ -9039,6 +9064,8 @@ Les **catégories d'articles sauvegardés** sont des étiquettes préfixées
 (`À lire plus tard/Nom`). Le modèle Google Reader n'a pas d'étiquette vide : les
 noms créés par l'utilisateur vivent dans les préférences synchronisées
 (`savedCategoryNames`) et deviennent une vraie étiquette au premier article rangé.
+Renommer ou supprimer l'étiquette dans les Préférences met ce nom à jour
+(`followSavedCategory`, 1.12.1) : l'ancien restait dans la barre latérale.
 
 - **Où** : `src/lib/savedCategories.ts`, `src/utils/labels.ts`, `src/components/Preferences/LabelsTab.tsx`,
   `src/lib/labelNames.ts` (noms pris)
@@ -9106,8 +9133,9 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
   `Sidebar.tsx`) : la croix qui supprime une catégorie est révélée au survol
   et **n'existe pas au toucher** (`[@media(hover:none)]:hidden`, 1.8.0) :
   invisible mais cliquable, un tap sur le bord droit de la ligne supprimait
-  l'étiquette sur le serveur sans confirmation. Au toucher, la suppression
-  passe par Préférences › Étiquettes, qui confirme. Le chevron de la section
+  l'étiquette sur le serveur sans confirmation. Au toucher, un **appui long**
+  sur la ligne pose la même question (1.12.1), même pour une catégorie vide, que
+  Préférences › Étiquettes ne liste pas. Le chevron de la section
   repliée reste visible sans survol (il disparaissait : plus moyen de
   rouvrir).
 - **« Nouvelle catégorie » est un « + » sur la ligne** (1.12.1) de

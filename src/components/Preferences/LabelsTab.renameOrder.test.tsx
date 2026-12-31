@@ -104,3 +104,34 @@ describe('Préférences › Étiquettes — une étiquette renommée garde sa pl
     await vi.waitFor(() => expect(order()).toEqual([L('Tech/B'), L('Tech'), L('A')]));
   });
 });
+
+// Une catégorie de Favoris ou d'À lire plus tard garde aussi son nom dans les
+// préférences : l'ancien restait dans la barre latérale, à côté du nouveau.
+describe('Préférences › Étiquettes — une catégorie rangée suit', () => {
+  const kept = () => useUiStore.getState().savedCategoryNames;
+  it('renommée : un seul nom', async () => {
+    setup(['Favoris/Soir'], [], { savedCategoryNames: { Favoris: ['Soir', 'Vide'] } });
+    await rename('Soir', 'Nuit');
+    expect(kept().Favoris).toEqual(['Nuit', 'Vide']);
+  });
+  it('renommage refusé : rien ne bouge', async () => {
+    renameLabel = vi.fn(async () => false);
+    setup(['Favoris/Soir'], [], { savedCategoryNames: { Favoris: ['Soir'] } });
+    await rename('Soir', 'Nuit');
+    expect(kept().Favoris).toEqual(['Soir']);
+  });
+});
+
+describe('uiStore — une catégorie rangée change d’étiquette', () => {
+  const kept = () => useUiStore.getState().savedCategoryNames;
+  it('sortie du groupe, supprimée, ou étrangère aux deux groupes', () => {
+    useUiStore.setState({ savedCategoryNames: { Favoris: ['Soir'], 'À lire plus tard': ['Ici'] } });
+    useUiStore.getState().followSavedCategory(L('Tech/A'), L('Tech/B'));
+    expect(kept()).toEqual({ Favoris: ['Soir'], 'À lire plus tard': ['Ici'] });
+    useUiStore.getState().followSavedCategory(L('Favoris/Soir'), L('À lire plus tard/Soir'));
+    expect(kept()).toEqual({ Favoris: [], 'À lire plus tard': ['Ici', 'Soir'] });
+    useUiStore.getState().followSavedCategory(L('À lire plus tard/Soir'), null);
+    expect(kept()['À lire plus tard']).toEqual(['Ici']);
+    expect(JSON.parse(localStorage.getItem('frirss_savedCategoryNames')!)['À lire plus tard']).toEqual(['Ici']);
+  });
+});

@@ -471,6 +471,15 @@ export default function App() {
     prevNavRef.current = navKey;
   }, [navKey, isDesktop, sidebarVisible, setSidebarVisible]);
 
+  // La recherche s'ouvre dans la page, `inert` sous le tiroir : son champ ne
+  // prendrait pas le focus.
+  useEffect(() => {
+    if (isDesktop || !sidebarVisible) return;
+    const close = () => setSidebarVisible(false);
+    window.addEventListener('frirss:open-search', close);
+    return () => window.removeEventListener('frirss:open-search', close);
+  }, [isDesktop, sidebarVisible, setSidebarVisible]);
+
   if (!isAuthenticated) {
     return <Login oidcError={oidcError} />;
   }
@@ -483,7 +492,7 @@ export default function App() {
   if (isMobile) {
     return (
       <>
-        <div ref={containerRef} className="app-shell overflow-hidden flex flex-col">
+        <div ref={containerRef} className="app-shell overflow-hidden flex flex-col" inert={sidebarVisible}>
           <div className="safe-area-top" />
           <OfflineBanner />
           {topbarVisible && <ServerSwitcher />}
@@ -526,7 +535,7 @@ export default function App() {
   if (isTablet) {
     return (
       <>
-        <div ref={containerRef} className="app-shell overflow-hidden flex flex-col">
+        <div ref={containerRef} className="app-shell overflow-hidden flex flex-col" inert={sidebarVisible}>
           <div className="safe-area-top" />
           <OfflineBanner />
           {topbarVisible && <ServerSwitcher />}

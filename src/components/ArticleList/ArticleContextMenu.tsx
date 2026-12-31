@@ -5,7 +5,7 @@ import type { Article } from '../../types';
 import { listTitle } from '../../lib/articleTitle';
 import BottomSheet from '../BottomSheet';
 import { articleMenuItems, type ArticleMenuItem, type ArticleMenuKind } from '../../lib/articleMenu';
-import { clampToViewport } from '../../lib/clampToViewport';
+import { clampToViewport, MENU_MARGIN } from '../../lib/clampToViewport';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { useBackLayer } from '../../hooks/useAndroidBack';
 
@@ -226,7 +226,8 @@ export default function ArticleContextMenu({
     position: 'fixed', left: pos.left, top: pos.top, zIndex: 100,
     background: 'var(--panel-bg)', border: '1px solid var(--panel-border)',
     borderRadius: '10px', boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
-    minWidth: '200px', overflow: 'hidden',
+    minWidth: '200px', maxHeight: `calc(100dvh - ${2 * MENU_MARGIN}px)`,
+    overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
   };
 
   return createPortal(

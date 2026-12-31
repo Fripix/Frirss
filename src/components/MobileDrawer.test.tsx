@@ -229,3 +229,31 @@ describe('MobileDrawer — fermé, rien ne reste au bord de l’écran', () => {
     expect(getComputedStyle(screen.getByText('Flux')).visibility).toBe('hidden');
   });
 });
+
+// La page derrière devient `inert` : le bouton qui a ouvert le tiroir perd le
+// focus, et la fermeture le laissait sur <body>.
+describe('MobileDrawer — le focus', () => {
+  it('revient au bouton qui l’a ouvert', () => {
+    const page = (open: boolean) => (
+      <><div inert={open}><button>Menu</button></div><MobileDrawer open={open} onClose={() => {}}><button>Flux</button></MobileDrawer></>
+    );
+    const { rerender } = render(page(false));
+    screen.getByText('Menu').focus();
+    rerender(page(true));
+    (document.activeElement as HTMLElement).blur(); // ce que fait `inert`
+    rerender(page(false));
+    expect(document.activeElement).toBe(screen.getByText('Menu'));
+  });
+
+  it('ne reprend pas un focus posé ailleurs', () => {
+    const page = (open: boolean) => (
+      <><button>Menu</button><button>Autre</button><MobileDrawer open={open} onClose={() => {}}><button>Flux</button></MobileDrawer></>
+    );
+    const { rerender } = render(page(false));
+    screen.getByText('Menu').focus();
+    rerender(page(true));
+    screen.getByText('Autre').focus();
+    rerender(page(false));
+    expect(document.activeElement).toBe(screen.getByText('Autre'));
+  });
+});

@@ -162,3 +162,13 @@ describe('planRowRestore — dates égales', () => {
     ).toEqual({ insert: true, index: 1 });
   });
 });
+
+describe('planRowRestore — « Plus anciens d’abord »', () => {
+  const rows = [{ id: 'a', published: 1 }, { id: 'b', published: 2 }, { id: 'c', published: 3 }, { id: 'd', published: 4 }];
+  it.each([0, 1, 2, 3])('la ligne %i retrouve sa place', (i) => {
+    expect(planRowRestore({
+      row: rows[i], articles: rows.filter((_, k) => k !== i), viewAtRemoval: 'v', viewNow: 'v',
+      previousId: rows[i - 1]?.id ?? null, oldestFirst: true,
+    })).toEqual({ insert: true, index: i });
+  });
+});

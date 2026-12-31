@@ -19,6 +19,7 @@ vi.mock('./MatrixRain', () => ({ default: () => null }));
 import i18n from '../../i18n';
 import Login from './Login';
 import { useAuthStore } from '../../stores/authStore';
+import { login as freshrssLogin } from '../../api/auth';
 
 const setFreshrssAuth = vi.fn();
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -90,5 +91,52 @@ describe('écran « ajouter un serveur » après la connexion', () => {
 
   it('autre échec : le message d’avant', async () => {
     expect(await add({ response: { status: 500 } })).toBe(i18n.t('login.errorServer'));
+  });
+
+  // L'étape restait à « serveur » : la session fermée, le même écran, dont
+  // chaque ajout échouait jusqu'au rechargement (W3-3).
+  it('« Déconnexion » ramène à l’écran de connexion', async () => {
+    backend.getServers.mockResolvedValue([]);
+    render(<Login />);
+    await settle();
+    expect(urlField()).toBeTruthy();
+    act(() => useAuthStore.setState({ backendToken: null, backendUser: null }));
+    await settle();
+    expect(urlField()).toBeNull();
+    expect(screen.getByLabelText(i18n.t('login.username'))).toBeTruthy();
+  });
+
+  it('un autre compte connecté pendant l’attente ne reçoit pas le serveur du premier', async () => {
+    backend.getServers.mockResolvedValue([]);
+    let answer = (_: string) => {};
+    vi.mocked(freshrssLogin).mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    render(<Login />);
+    await settle();
+    fireEvent.change(urlField()!, { target: { value: 'https://un.example.com' } });
+    fireEvent.submit(urlField()!.closest('form')!);
+    await settle();
+    expect(freshrssLogin).toHaveBeenCalled();
+    act(() => useAuthStore.setState({ backendToken: null, backendUser: null }));
+    act(() => useAuthStore.setState({ backendToken: 'jwt2', backendUser: { id: 2, username: 'bob', role: 'user' } } as never));
+    await act(async () => { answer('jeton'); await new Promise((r) => setTimeout(r, 0)); });
+    expect(backend.addServer).not.toHaveBeenCalled();
+    expect(setFreshrssAuth).not.toHaveBeenCalled();
+  });
+
+  it('ni pendant l’enregistrement du jeton de relève', async () => {
+    backend.getServers.mockResolvedValue([]);
+    backend.addServer.mockResolvedValue({ id: 9 });
+    let saved = () => {};
+    backend.updateServer.mockImplementationOnce(() => new Promise<void>((r) => { saved = r; }));
+    render(<Login />);
+    await settle();
+    fireEvent.change(urlField()!, { target: { value: 'https://un.example.com' } });
+    fireEvent.change(document.querySelector(`input[aria-label="${i18n.t('preferences.refresh.tokenLabel')}"]`)!, { target: { value: 'x' } });
+    fireEvent.submit(urlField()!.closest('form')!);
+    await settle(); await settle();
+    expect(backend.updateServer).toHaveBeenCalled();
+    act(() => useAuthStore.setState({ backendToken: 'jwt2', backendUser: { id: 2, username: 'bob', role: 'user' } } as never));
+    await act(async () => { saved(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(setFreshrssAuth).not.toHaveBeenCalled();
   });
 });

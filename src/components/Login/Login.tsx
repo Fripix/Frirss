@@ -61,29 +61,25 @@ interface LoginProps {
 // ═════════════════════════════════════════════════════════════════════
 export default function Login({ oidcError }: LoginProps) {
   const backendToken = useAuthStore((s) => s.backendToken);
-  const [step, setStep] = useState<'auth' | 'server'>(backendToken ? 'server' : 'auth');
 
   // Ses propres messages : les dispositions de l'application, qui montent les
   // leurs, ne sont pas encore là (« la connexion ne tiendra pas », m2).
   return (
     <>
-      {step === 'server' || backendToken
-        ? <ServerStep />
-        : <AuthStep onSuccess={() => setStep('server')} oidcError={oidcError} />}
+      {backendToken ? <ServerStep /> : <AuthStep oidcError={oidcError} />}
       <Toaster />
     </>
   );
 }
 
 interface AuthStepProps {
-  onSuccess: () => void;
   oidcError?: string | null;
 }
 
 // ═════════════════════════════════════════════════════════════════════
 // Step 1 — Login or Register to FriRSS backend
 // ═════════════════════════════════════════════════════════════════════
-function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
+function AuthStep({ oidcError }: AuthStepProps) {
   const { t } = useTranslation();
   const setBackendAuth = useAuthStore((s) => s.setBackendAuth);
   // Ramené ici par le serveur (session révoquée, expirée, mot de passe changé
@@ -163,7 +159,6 @@ function AuthStep({ onSuccess, oidcError }: AuthStepProps) {
       if (!setBackendAuth(data.token, data.user)) {
         useUiStore.getState().pushToast(t('login.notRemembered'), { tone: 'error' });
       }
-      onSuccess();
     } catch (err) {
       const code = (err as { response?: { status?: number } }).response?.status;
       if (mode === 'register') {
@@ -523,7 +518,15 @@ function ServerStep() {
     try {
       // 1. Login to FreshRSS to get a token
       const normalizedUrl = serverUrl.replace(/\/+$/, '');
+      // La session peut finir pendant une réponse lente, et un autre compte se
+      // connecter : il recevait alors le serveur et le jeton du premier.
+      const owner = useAuthStore.getState().backendUser?.id;
+      const gone = () => {
+        const now = useAuthStore.getState();
+        return !now.backendToken || now.backendUser?.id !== owner;
+      };
       const freshrssToken = await freshrssLogin(normalizedUrl, freshrssUser, freshrssPassword);
+      if (gone()) return;
 
       // 2. Save server to backend DB
       const server = await apiAddServer({
@@ -532,6 +535,8 @@ function ServerStep() {
         freshrssUser,
         freshrssToken,
       });
+
+      if (gone()) return;
 
       // Master token is optional and saved separately: POST /api/servers
       // deliberately doesn't accept it (see updateServer call below). The
@@ -543,6 +548,7 @@ function ServerStep() {
       if (refreshToken) {
         try {
           await updateServer(server.id, { refreshToken });
+          if (gone()) return;
           useFeedStore.getState().setHasRefreshToken(true);
         } catch {
           // Not fatal: the server connection itself succeeded. Swallow so
@@ -552,6 +558,7 @@ function ServerStep() {
       }
 
       // 3. Set as active (token now lives only in the backend DB)
+      if (gone()) return;
       setFreshrssAuth(server.id, normalizedUrl);
     } catch (err) {
       const duplicate = (err as { response?: { status?: number } }).response?.status === 409;

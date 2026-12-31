@@ -126,8 +126,8 @@ function ToastRow({ toast }: { toast: Toast }) {
       data-tone={toast.tone}
       data-stack={toast.stack ? '' : undefined}
       data-working={working ? '' : undefined}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
     >

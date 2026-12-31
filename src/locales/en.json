@@ -1041,6 +1041,8 @@
     "undo": "Undo",
     "undoDone_one": "{{count}} article back to unread",
     "undoDone_other": "{{count}} articles back to unread",
+    "undoWaiting_one": "{{count}} of {{total}} articles back to unread. The rest will follow once the server responds.",
+    "undoWaiting_other": "{{count}} of {{total}} articles back to unread. The rest will follow once the server responds.",
     "undoPartial_one": "{{count}} of {{total}} articles back to unread",
     "undoPartial_other": "{{count}} of {{total}} articles back to unread",
     "undoing": "Undoing… {{done}}/{{total}}",

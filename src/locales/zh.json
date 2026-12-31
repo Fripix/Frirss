@@ -1041,6 +1041,8 @@
     "undo": "撤销",
     "undoDone_one": "{{count}} 篇文章已恢复为未读",
     "undoDone_other": "{{count}} 篇文章已恢复为未读",
+    "undoWaiting_one": "{{total}} 篇中 {{count}} 篇已恢复为未读。其余的将在服务器响应后恢复。",
+    "undoWaiting_other": "{{total}} 篇中 {{count}} 篇已恢复为未读。其余的将在服务器响应后恢复。",
     "undoPartial_one": "{{total}} 篇中 {{count}} 篇已恢复为未读",
     "undoPartial_other": "{{total}} 篇中 {{count}} 篇已恢复为未读",
     "undoing": "正在撤销… {{done}}/{{total}}",

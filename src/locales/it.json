@@ -1041,6 +1041,8 @@
     "undo": "Annulla",
     "undoDone_one": "{{count}} articolo di nuovo da leggere",
     "undoDone_other": "{{count}} articoli di nuovo da leggere",
+    "undoWaiting_one": "{{count}} di {{total}} articoli di nuovo da leggere. Il resto seguirà quando il server risponderà.",
+    "undoWaiting_other": "{{count}} di {{total}} articoli di nuovo da leggere. Il resto seguirà quando il server risponderà.",
     "undoPartial_one": "{{count}} di {{total}} articoli di nuovo da leggere",
     "undoPartial_other": "{{count}} di {{total}} articoli di nuovo da leggere",
     "undoing": "Annullamento… {{done}}/{{total}}",

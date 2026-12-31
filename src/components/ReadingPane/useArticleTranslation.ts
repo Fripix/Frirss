@@ -247,10 +247,21 @@ function hashOf(text: string): string {
   return (h >>> 0).toString(16);
 }
 
+const WRITTEN_TAG = /<\/?([a-z][a-z0-9-]*)(?=[\s/>])/gi;
+/**
+ * Les balises que le texte d'origine CITE (« Styling <audio> and <video> ») :
+ * du texte, dans la traduction aussi. Lues comme du HTML, elles disparaissaient.
+ */
+function keepWrittenTags(html: string, source: string): string {
+  const written = new Set(Array.from(source.matchAll(WRITTEN_TAG), (m) => m[1].toLowerCase()));
+  if (!written.size) return html;
+  return html.replace(WRITTEN_TAG, (tag, name: string) => (written.has(name.toLowerCase()) ? `&lt;${tag.slice(1)}` : tag));
+}
+
 /** Le modèle peut rendre du balisage ou des entités (les segments voyagent en
  *  HTML) : le titre et le résumé traduits s'affichent en texte. */
-export function plainText(html: string): string {
-  const doc = new DOMParser().parseFromString(sanitizeHtml(html), 'text/html');
+export function plainText(html: string, source = ''): string {
+  const doc = new DOMParser().parseFromString(sanitizeHtml(keepWrittenTags(html, source)), 'text/html');
   try {
     return doc.body.textContent?.trim() ?? '';
   } finally {
@@ -524,7 +535,7 @@ export function useArticleTranslation(input: ArticleTranslationInput): ArticleTr
           if (b + 1 < total) setSnap((s) => (s.key === k ? { ...s, progress: { done: b + 1, total } } : s));
         }
         const html = prep.segmented.apply(out, sanitizeTranslation);
-        const translatedTitle = out[0] ? plainText(out[0]) : '';
+        const translatedTitle = out[0] ? plainText(out[0], inp.title) : '';
         setSnap({
           ...idle(k), state: 'done', html, title: translatedTitle || null, lang, providerId, providerName, fellBackFrom,
           partialOf: prep.skipped > 0 ? { translated: total, total: total + prep.skipped } : null,

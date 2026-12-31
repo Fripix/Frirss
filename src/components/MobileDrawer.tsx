@@ -46,6 +46,24 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
     setDragging(false);
   }, [open]);
 
+  // La page derrière est `inert` tant que le tiroir est ouvert (`App.tsx`) : le
+  // bouton qui l'a ouvert perd le focus, et le retrouve à la fermeture, sauf si
+  // le geste l'a déjà posé ailleurs.
+  // Lu pendant le rendu qui ouvre : une fois `inert` posé, il est trop tard.
+  const openerRef = useRef<Element | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) openerRef.current = document.activeElement;
+  wasOpen.current = open;
+  useEffect(() => {
+    if (!open) return;
+    const drawer = drawerRef.current;
+    return () => {
+      const opener = openerRef.current;
+      const lost = !document.activeElement || document.activeElement === document.body || drawer?.contains(document.activeElement);
+      if (lost && opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   // Escape key
   useEffect(() => {
     if (!open) return;

@@ -29,11 +29,13 @@ export interface Segment {
 function foldWithMap(text: string): { folded: string; at: number[] } {
   let folded = '';
   const at: number[] = [];
-  for (let i = 0; i < text.length; i++) {
-    for (const ch of normalizeForSearch(text[i])) {
-      folded += ch;
-      at.push(i);
-    }
+  // Par caractère entier : la moitié d'un émoji, seule, Firefox la remplace.
+  let i = 0;
+  for (const ch of text) {
+    const fold = normalizeForSearch(ch);
+    folded += fold;
+    for (let k = 0; k < fold.length; k++) at.push(i);
+    i += ch.length;
   }
   at.push(text.length); // fin de chaîne : borne haute du dernier segment
   return { folded, at };

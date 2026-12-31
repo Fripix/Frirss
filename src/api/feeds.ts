@@ -614,10 +614,12 @@ export async function getItemsByIds(ids: readonly string[]): Promise<GReaderItem
  * donc un vieux billet corrigé ce matin s'y glisserait. Les identifiants étant
  * rendus du plus récent au plus ancien, on s'arrête dès qu'on atteint l'article
  * cliqué — ce qui évite aussi de balayer tout le flux.
+ *
+ * `withRead` : les lus aussi.
  */
-export async function itemIdsNewerThanEntry(streamId: string, stopAtArticleId: string): Promise<string[]> {
+export async function itemIdsNewerThanEntry(streamId: string, stopAtArticleId: string, withRead = false): Promise<string[]> {
   if (isAllLabelsStream(streamId)) {
-    const parts = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => itemIdsNewerThanEntry(s, stopAtArticleId));
+    const parts = await eachLimited(await allLabelsSources(), LABEL_FANOUT, (s) => itemIdsNewerThanEntry(s, stopAtArticleId, withRead));
     return unionIdsNewestFirst(parts);
   }
   const stop = entryIdUsec(stopAtArticleId);
@@ -627,7 +629,7 @@ export async function itemIdsNewerThanEntry(streamId: string, stopAtArticleId: s
   let continuation: string | null = null;
   for (;;) {
     const params: Record<string, string | number> = {
-      output: 'json', n: 1000, s: streamId, xt: 'user/-/state/com.google/read',
+      output: 'json', n: 1000, s: streamId, ...(withRead ? {} : { xt: 'user/-/state/com.google/read' }),
     };
     if (continuation) params.c = continuation;
     const { data } = await client.get<{ itemRefs?: { id: string }[]; continuation?: string | null }>(

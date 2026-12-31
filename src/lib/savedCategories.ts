@@ -44,9 +44,14 @@ export function categoryLabelId(prefix: string, name: string): string {
   return `${BASE}${prefix}/${name.trim().replace(/\//g, ' ')}`;
 }
 
+/** The saved category a label id stands for, or null. */
+export function savedCategoryOf(labelId: string): { prefix: string; name: string } | null {
+  const prefix = [READ_LATER_PREFIX, STARRED_PREFIX].find((p) => labelId.startsWith(`${BASE}${p}/`));
+  const name = prefix ? labelId.slice(`${BASE}${prefix}/`.length) : '';
+  return prefix && name ? { prefix, name } : null;
+}
+
 /** Is this label one of the saved-article categories (hidden from ÉTIQUETTES)? */
 export function isSavedCategory(labelId: string): boolean {
-  return [READ_LATER_PREFIX, STARRED_PREFIX].some(
-    (p) => labelId.startsWith(`${BASE}${p}/`) && labelId.length > `${BASE}${p}/`.length,
-  );
+  return savedCategoryOf(labelId) !== null;
 }

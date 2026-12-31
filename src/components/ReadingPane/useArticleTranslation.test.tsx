@@ -11,7 +11,7 @@ vi.mock('../../lib/articleSegments', async (importOriginal) => {
   return { ...m, segmentArticle: vi.fn(m.segmentArticle) };
 });
 
-import { useArticleTranslation, hasReadableText, type ArticleTranslationInput } from './useArticleTranslation';
+import { useArticleTranslation, hasReadableText, plainText, type ArticleTranslationInput } from './useArticleTranslation';
 import { requestAiTranslation, type AiTranslationResult } from '../../api/backend';
 import { useAuthStore } from '../../stores/authStore';
 import { __resetPendingSummariesForTests } from './aiPending';
@@ -1006,5 +1006,21 @@ describe('useArticleTranslation: per-device memory of a shown translation', () =
       expect(hook.current.state).toBe('idle');
       expect(hook.current.error).toBeNull();
     });
+  });
+});
+
+// Un titre est du texte : « Styling <audio> and <video> » revenait « Styler et ».
+describe('plainText — les balises écrites dans le texte d’origine', () => {
+  it('garde celles du texte, retire celles du modèle', () => {
+    const source = 'Styling <audio> and <video> with CSS';
+    expect(plainText('Styliser <audio> et <video> avec <b>CSS</b>', source)).toBe('Styliser <audio> et <video> avec CSS');
+    expect(plainText('Styliser &lt;audio&gt; et <VIDEO> avec CSS', source)).toBe('Styliser <audio> et <VIDEO> avec CSS');
+  });
+  it('balise fermante, attributs, script : du texte, rien d’autre', () => {
+    expect(plainText('La balise <script src="x"> et </script>', 'The <script src="x"> tag and </script>')).toBe('La balise <script src="x"> et </script>');
+  });
+  it('sans balise à l’origine, comme avant', () => {
+    expect(plainText('<em>Un</em> &amp; deux', 'One & two')).toBe('Un & deux');
+    expect(plainText('a < b', 'a < b')).toBe('a < b');
   });
 });

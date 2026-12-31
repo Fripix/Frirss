@@ -1041,6 +1041,8 @@
     "undo": "Deshacer",
     "undoDone_one": "{{count}} artículo vuelto a no leído",
     "undoDone_other": "{{count}} artículos vueltos a no leídos",
+    "undoWaiting_one": "{{count}} de {{total}} artículos vueltos a no leídos. El resto seguirá cuando el servidor responda.",
+    "undoWaiting_other": "{{count}} de {{total}} artículos vueltos a no leídos. El resto seguirá cuando el servidor responda.",
     "undoPartial_one": "{{count}} de {{total}} artículos vueltos a no leídos",
     "undoPartial_other": "{{count}} de {{total}} artículos vueltos a no leídos",
     "undoing": "Deshaciendo… {{done}}/{{total}}",

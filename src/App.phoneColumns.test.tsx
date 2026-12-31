@@ -132,3 +132,26 @@ describe('App — trois colonnes forcées sur un téléphone', () => {
     expect(document.querySelector('[data-testid="list"]')?.getAttribute('data-cramped')).toBe('false');
   });
 });
+
+// Tiroir ouvert, la liste derrière restait lue par VoiceOver et atteinte par Tab.
+describe('App — la page derrière le tiroir', () => {
+  it.each(['mobile', 'tablet'] as const)('%s : hors d’atteinte tant qu’il est ouvert', async (layoutMode) => {
+    useUiStore.setState({ layoutMode, sidebarVisible: false } as never);
+    await show({ width: layoutMode === 'mobile' ? 402 : 834, screen: [402, 874], open: false });
+    const behind = () => document.querySelector('[data-testid="list"]')!.closest('[inert]');
+    act(() => useUiStore.setState({ sidebarVisible: false } as never));
+    expect(behind()).toBeNull();
+    act(() => useUiStore.setState({ sidebarVisible: true } as never));
+    expect(behind()).not.toBeNull();
+    expect(document.querySelector('[data-testid="sidebar"]')!.closest('[inert]')).toBeNull();
+  });
+
+  // La recherche s'ouvre dans la page inerte : son champ ne prenait pas le focus.
+  it('une recherche demandée au clavier ferme le tiroir', async () => {
+    useUiStore.setState({ layoutMode: 'tablet' } as never);
+    await show({ width: 834, screen: [834, 1194], open: false });
+    act(() => useUiStore.setState({ sidebarVisible: true } as never));
+    act(() => { window.dispatchEvent(new CustomEvent('frirss:open-search')); });
+    expect(useUiStore.getState().sidebarVisible).toBe(false);
+  });
+});

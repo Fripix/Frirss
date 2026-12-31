@@ -60,6 +60,8 @@ export function planRowRestore(opts: {
   viewAtRemoval: string;
   viewNow: string;
   previousId: string | null;
+  /** « Plus anciens d'abord » : les dates montent au lieu de descendre. */
+  oldestFirst?: boolean;
 }): RestorePlan {
   const { row, articles, previousId } = opts;
   if (opts.viewAtRemoval !== opts.viewNow) return { insert: false, reason: 'view-changed' };
@@ -69,7 +71,8 @@ export function planRowRestore(opts: {
   // que la date ne sait pas ordonner.
   const target = publishedAt(row);
   let start = 0;
-  while (start < articles.length && publishedAt(articles[start]) > target) start++;
+  const above = (a: RestorableRow) => (opts.oldestFirst ? publishedAt(a) < target : publishedAt(a) > target);
+  while (start < articles.length && above(articles[start])) start++;
   let end = start;
   while (end < articles.length && publishedAt(articles[end]) === target) end++;
 
