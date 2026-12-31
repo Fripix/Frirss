@@ -7880,7 +7880,9 @@ serveur de développement en 1.4.4.)*
   virtuel ? », `h-comment-obtenir-son-numero-virtuel` : Frandroid, Les
   Numériques et LinuxFr y perdaient leurs intertitres, 1.12.0), ce que la
   page soustrait aux extraits des moteurs (`[data-nosnippet]` : l'encart
-  Numerama+, les appels de Frandroid, REG-237), un panneau
+  Numerama+, les appels de Frandroid, REG-237 ; pas une photo qui porte
+  elle-même l'attribut, comme toutes celles d'OpenAI : `keptFromSnippets`,
+  1.12.1), un panneau
   de réglages (un bloc qui porte un champ ou une liste de choix et moins de
   300 caractères : le réglage du texte d'Ars, `controlPanels`), un cadre
   intégré qui n'est pas une vidéo (CodePen : le lecteur le retire), le
@@ -8120,7 +8122,7 @@ serveur de développement en 1.4.4.)*
   lien.
   **Ce qui revient** : une copie du bloc nettoyée comme Readability nettoie
   le sien (`remittable` : scripts, contrôles, formulaires, voiles, éléments
-  masqués, compteurs de commentaires, `[data-nosnippet]`, repli des médias
+  masqués, compteurs de commentaires, `[data-nosnippet]` sauf une photo, repli des médias
   retirés ; ni classe
   ni style — une classe de masquage de la page masquerait le texte dans le
   lecteur ; adresses rendues absolues ; image paresseuse résolue ; un texte

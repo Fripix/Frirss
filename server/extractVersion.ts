@@ -160,5 +160,8 @@
  *     ont des trous dans leurs phrases, ils sont refaits. Avec elles, la
  *     dernière phrase des articles du blog de GitHub, et le corps de ceux de
  *     Docker hors du lien d'une carte ; une vidéo donnée dans un `<noscript>`.
+ * 30 : 1.12.1 — les photos marquées `data-nosnippet` que Readability retire
+ *     reviennent (carrousel d'OpenAI) : les extraits v29, servis à l'instance de
+ *     test, sont refaits.
  */
-export const EXTRACT_VERSION = 29;
+export const EXTRACT_VERSION = 30;

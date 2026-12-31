@@ -69,7 +69,8 @@ la release publiée.
 - Les articles du blog de GitHub gardent leur dernière phrase.
 - Blog de Docker : toucher le texte n'ouvre plus un autre article, et le début
   n'est plus coupé.
-- Des vidéos qui manquaient dans certains articles (OpenAI) sont affichées.
+- Des vidéos et des photos qui manquaient dans certains articles (OpenAI) sont
+  affichées.
 - Plus de grand carré vide au milieu de certains articles.
 - En passant d'un article à l'autre du doigt, le nom du flux ne se décale plus à
   la fin du geste. Après un rechargement sur un article déjà lu, le geste

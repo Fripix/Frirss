@@ -2089,6 +2089,16 @@ function isComments(el: Element): boolean {
 }
 
 /**
+ * La page soustrait-elle ce bloc aux extraits des moteurs (`data-nosnippet`) :
+ * un encart, un appel à s'abonner ? L'attribut ne parle que de texte. Posé sur
+ * une photo il ne dit rien d'elle : OpenAI le met sur toutes les siennes, et
+ * celles d'un carrousel que Readability retire ne revenaient pas (1.12.1).
+ */
+function keptFromSnippets(el: Element): boolean {
+  return el.hasAttribute('data-nosnippet') && !/^(?:img|picture)$/i.test(el.tagName);
+}
+
+/**
  * Les blocs de `root`, dans l'ordre. `lenient` (la page) : une image se
  * reconnaît à toutes ses adresses, et ni un voile (V2-02), ni ce que la page
  * masque (REG-225) n'est un bloc ; la signature de l'auteur, les
@@ -2107,7 +2117,7 @@ function unitsOf(root: Element, base: string, lenient = false): Unit[] {
     if (el !== root && ((UNREAD.has(tag) && !(MEDIA_UNITS.has(tag) && isMedia(el))) || (lenient && tag === 'label'))) continue;
     // Ni une vidéo de fond (lecture automatique en boucle, sans contrôles) : un décor (REG-242).
     if (lenient && el !== root && tag === 'video' && isDecorativeVideo(el)) continue;
-    const excluded = inExcluded || (lenient && el !== root && (panels.has(el) || isByline(el) || isComments(el) || el.hasAttribute('data-nosnippet')));
+    const excluded = inExcluded || (lenient && el !== root && (panels.has(el) || isByline(el) || isComments(el) || keptFromSnippets(el)));
     if (el !== root && (UNIT_TAGS.has(tag) || looseText(el))) {
       const unit = unitOf(el, base, lenient, excluded);
       if (unit.norm.trim() || unit.images.length) units.push(unit);
@@ -3398,7 +3408,7 @@ function remittable(el: Element, base: string): Element {
     // compteur de commentaires glissé dans le bloc, ni ce que la page soustrait
     // aux extraits des moteurs (RC-10).
     NOT_REMITTED_TAGS.has(inner.tagName.toLowerCase()) || inner.hasAttribute(VEIL_ATTR)
-      || (hiddenOnPage(inner) && !readAloudInstead(inner)) || isComments(inner) || inner.hasAttribute('data-nosnippet'));
+      || (hiddenOnPage(inner) && !readAloudInstead(inner)) || isComments(inner) || keptFromSnippets(inner));
   for (const inner of gone) inner.remove();
   const prices = inside.filter((inner) => readerOnly(inner) && copy.contains(inner) && isPrice(inner));
   if (prices.length) remittedPrices.set(copy, prices);

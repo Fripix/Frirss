@@ -132,6 +132,40 @@ export function defineMediaCases(api: MediaApi): void {
       expect(hidden(`<p>Activez JavaScript.</p>${player}`)).not.toBeNull();
     });
 
+    // OpenAI pose `data-nosnippet` sur chacune de ses photos. La garde, qui ne
+    // remet pas un encart marqué ainsi, laissait dehors le carrousel que
+    // Readability retire (son bloc porte `overflow-hidden`).
+    const slide = (n: number) => `<div class="shrink-0 px-2"><div class="relative w-full" style="aspect-ratio:16/9"><img alt="Scène ${n} du carrousel." data-nosnippet="true" loading="lazy" src="https://images.example.net/scene-${n}.jpg?w=3840"></div></div>`;
+    const carousel = (slides: string) => `<div class="w-full"><div class="mb-6 flex"><button aria-label="Previous slide"><svg></svg></button><button aria-label="Next slide"><svg></svg></button></div><div class="overflow-hidden toc-collision-target"><div class="is-carousel flex">${slides}</div></div></div>`;
+
+    it('les photos d’un carrousel marquées `data-nosnippet` restent, à leur place et une fois (OpenAI)', () => {
+      const html = doc(`<article><h1>Le titre de l’article</h1><figure><img alt="Scène 1 en tête." data-nosnippet="true" src="https://images.example.net/scene-1.jpg?w=3840"></figure>${paragraphs(1, 6)}${carousel([1, 2, 3, 4].map(slide).join(''))}${paragraphs(7, 6)}</article>`);
+      const out = extractArticle(URL_, html)!.content;
+      const shown = all(out, 'img').map((img) => /scene-(\d)/.exec(img.getAttribute('src') || '')?.[1]);
+      expect(shown).toEqual(['1', '2', '3', '4']);
+      expect(out.indexOf('Paragraphe 6')).toBeLessThan(out.indexOf('scene-2'));
+      expect(out.indexOf('scene-4')).toBeLessThan(out.indexOf('Paragraphe 7'));
+    });
+
+    it('une figure remise garde sa photo marquée `data-nosnippet`, et sa légende', () => {
+      const figure = '<figure><img alt="Une partition." data-nosnippet="true" src="https://images.example.net/partition.png"><figcaption>La partition envoyée par l’agent.</figcaption></figure>';
+      const page = doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}${figure}${paragraphs(4, 3)}</article>`);
+      const out = guardForTests({ page, result: `<div class="page">${paragraphs(1, 6)}</div>`, title: 'Le titre de l’article' }).content;
+      expect(all(out, 'img').map((img) => img.getAttribute('src'))).toEqual(['https://images.example.net/partition.png']);
+      expect(occurrences(textOf(out), 'La partition envoyée par l’agent.')).toBe(1);
+    });
+
+    it('`data-nosnippet` écarte toujours un encart et ce qu’il contient, la photo d’une signature et une vignette liée ailleurs', () => {
+      const promo = `<div data-nosnippet><p>${sentence(1, 'Promotion')}</p><img src="https://images.example.net/promo.jpg" alt="Offre"></div>`;
+      const captioned = `<figure data-nosnippet><img src="https://images.example.net/encart.jpg" alt="Encart"><figcaption>${sentence(2, 'Promotion')}</figcaption></figure>`;
+      const author = '<div class="author-card"><img data-nosnippet src="https://images.example.net/portrait.jpg" alt="Portrait"></div>';
+      const linked = '<a href="https://example.com/autre-article"><img data-nosnippet src="https://images.example.net/vignette.jpg" alt="Autre article"></a>';
+      const page = doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 3)}${promo}${captioned}${author}${linked}${paragraphs(4, 3)}</article>`);
+      const out = guardForTests({ page, result: `<div class="page">${paragraphs(1, 6)}</div>`, title: 'Le titre de l’article' }).content;
+      expect(all(out, 'img').map((img) => img.getAttribute('src'))).toEqual([]);
+      expect(textOf(out)).not.toContain('Promotion');
+    });
+
     it('les vidéos et les citations que des éléments personnalisés portent dans leurs attributs sont montrées (blog de Google, REG-242)', () => {
       const video = (n: number) => `<section class="uni-inline-image-section"><uni-inline-image alt-text="Démonstration ${n}" or-mp4-video-url="https://storage.example.com/videos/Demo_${n}.mp4" poster-image-url="https://storage.example.com/images/poster_${n}.width-1200.format-webp.webp"><div slot="caption-slot"><div class="rich-text"><p>${sentence(n, 'Légende de la démonstration')}</p></div></div></uni-inline-image></section>`;
       const quote = (n: number) => `<uni-media-carousel-slide data-index="${n}"><div slot="content"><script type="application/json">{"by":"By"}</script><uni-quote-media-carousel quote="Citation de client numéro ${n} : nous avons réalisé en un jour ce qui prenait une semaine." author-name="Personne ${n}" author-title="Directrice, Société ${n}"></uni-quote-media-carousel></div></uni-media-carousel-slide>`;
