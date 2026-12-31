@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../ConfirmDialog';
+import { useOnServerChange } from '../../hooks/useOnServerChange';
 import { useFeedStore } from '../../stores/feedStore';
 import { groupFeedsByCategory, isValidCategoryName, type CategoryGroup } from '../../lib/feedCategories';
 import { useUiStore } from '../../stores/uiStore';
@@ -82,6 +83,10 @@ export default function CategoryList() {
   // « Nouvelle catégorie » abandonnée : le flux n'a pas bougé, son sélecteur
   // revient à la place du champ.
   const cancelMove = (feedId: string) => focusNext(['data-feed-move', feedId]);
+
+  // Le champ ouvert, ou la question validée dont la réponse tarde, passait à la
+  // catégorie du même nom de l'autre serveur.
+  useOnServerChange(() => { setRenaming(null); setConfirming(null); });
 
   async function run(action: () => Promise<boolean>, okKey: string) {
     setBusy(true);

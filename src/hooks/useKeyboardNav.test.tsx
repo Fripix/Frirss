@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import { createPortal } from 'react-dom';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const store = vi.hoisted(() => ({
   selectedArticle: { id: 'a1', read: false, url: 'https://example.com/a' } as { id: string; read: boolean; url: string } | null,
@@ -344,6 +345,25 @@ describe('useKeyboardNav — sous une surface flottante', () => {
     render(SURFACES['un Popover']());
     press({ key: 'k', metaKey: true });
     expect(useUiStore.getState().commandPaletteOpen).toBe(true);
+  });
+
+  // La palette s'ouvrait SOUS la question, grisée, et y recevait la frappe : on
+  // changeait de flux ou de serveur avec la question d'avant encore à l'écran.
+  it('⌘K n\'ouvre rien sous une question, et reste retenu', () => {
+    render(<ConfirmDialog open title="Se désabonner ?" confirmLabel="Oui" onConfirm={() => {}} onCancel={() => {}} />);
+    const e = press({ key: 'k', metaKey: true });
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  it('⌘K s\'ouvre malgré une classe de question venue du corps de l\'article', () => {
+    const body = document.createElement('div');
+    body.className = 'article-content';
+    body.innerHTML = '<div class="confirm-dialog-root"></div>';
+    document.body.appendChild(body);
+    press({ key: 'k', metaKey: true });
+    expect(useUiStore.getState().commandPaletteOpen).toBe(true);
+    body.remove();
   });
 });
 

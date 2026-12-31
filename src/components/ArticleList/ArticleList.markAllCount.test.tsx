@@ -69,13 +69,13 @@ describe('le compte de la question « Tout lu »', () => {
 
 describe('« Tout lu » : tous, ou seulement les anciens', () => {
   const older = { 1: 3, 3: 2, 7: 0 };
-  const open = (confirm: boolean, name: string) => {
+  const open = (confirm: boolean, name: string, over: object = {}) => {
     const markAllAsRead = vi.fn(async () => {});
     useUiStore.setState({ confirmMarkAllRead: confirm } as never);
     useFeedStore.setState({
       articles: rows(3), filter: 'all', selectedFeed: feed, subscriptions: [feed], searchQuery: '', randomView: false,
       loading: false, revalidating: false, continuation: null, listFailed: false, unreadCounts: { 'feed/1': 5 }, newInView: 0,
-      prepareMarkAllUndo: vi.fn(), loadArticles: vi.fn(async () => {}), markAllAsRead, markAllCount: 5, markAllOlder: older,
+      prepareMarkAllUndo: vi.fn(), loadArticles: vi.fn(async () => {}), markAllAsRead, markAllCount: 5, markAllOlder: older, ...over,
     } as never);
     const c = render(<ArticleList />);
     fireEvent.click(c.getAllByRole('button', { name })[0]);
@@ -95,8 +95,8 @@ describe('« Tout lu » : tous, ou seulement les anciens', () => {
   });
 
   it('dans une catégorie : pas de zéro en attendant, et l’avertissement quand rien ne s’annulera', () => {
-    const { c } = open(true, 'articleList.markAllRead');
-    act(() => useFeedStore.setState({ selectedFeed: { id: 'user/-/label/Presse', title: 'Presse' }, markAllCount: null, markAllOlder: null, markAllUnsure: null } as never));
+    const { c } = open(true, 'articleList.markAllRead', { selectedFeed: { id: 'user/-/label/Presse', title: 'Presse' } });
+    act(() => useFeedStore.setState({ markAllCount: null, markAllOlder: null, markAllUnsure: null } as never));
     const texts = () => c.getAllByRole('radio').map((r) => r.closest('label')!.textContent);
     expect(texts()).toEqual(['dialog.markAllEvery…', 'dialog.olderThan1…', 'dialog.olderThan3…', 'dialog.olderThan7…']);
     expect(c.getByRole('dialog').textContent).not.toContain('dialog.markAllNoUndo');
@@ -117,5 +117,24 @@ describe('« Tout lu » : tous, ou seulement les anciens', () => {
   it('confirmation allumée : pas de flèche, le choix est dans la question', () => {
     const { c } = open(true, 'articleList.markAllRead');
     expect(c.queryByRole('button', { name: 'articleList.markOlder' })).toBeNull();
+  });
+
+  // Elle portait le nom du nouveau flux et le nombre de l'ancien : « 3 articles »
+  // pour un flux de 70, et valider en marquait 70.
+  it.each([
+    ['un autre flux', { selectedFeed: { id: 'feed/2', title: 'Deux' } }],
+    ['un autre filtre', { filter: 'unread' }],
+  ])('%s ouvert sous la question : elle se referme', (_n, change) => {
+    const { c, markAllAsRead } = open(true, 'articleList.markAllRead');
+    expect(c.queryByRole('dialog')).not.toBeNull();
+    act(() => useFeedStore.setState(change as never));
+    expect(c.queryByRole('dialog')).toBeNull();
+    expect(markAllAsRead).not.toHaveBeenCalled();
+  });
+
+  it('un article qui arrive ou un compteur qui bouge la laisse ouverte', () => {
+    const { c } = open(true, 'articleList.markAllRead');
+    act(() => useFeedStore.setState({ articles: rows(4), newInView: 1, unreadCounts: { 'feed/1': 6 } } as never));
+    expect(c.queryByRole('dialog')).not.toBeNull();
   });
 });

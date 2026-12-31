@@ -6,7 +6,7 @@ vi.mock('./client', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 import client from './client';
 import { getStreamContents, markAllAsRead, getUnreadItemIds } from './feeds';
-import { ALL_LABELS_STREAM, provideAllLabelsSources } from '../lib/allLabelsStream';
+import { ALL_LABELS_STREAM, provideActiveServer, provideAllLabelsSources } from '../lib/allLabelsStream';
 
 const get = vi.mocked(client.get);
 const post = vi.mocked(client.post);
@@ -66,6 +66,29 @@ describe('api/feeds — vue « Toutes les étiquettes »', () => {
     await markAllAsRead(ALL_LABELS_STREAM, '123');
     const marked = post.mock.calls.map(([, body]) => (body as URLSearchParams).get('s'));
     expect(marked).toEqual(['user/-/label/A', 'user/-/label/B']);
+  });
+
+  // Les noms d'étiquettes se recouvrent d'un FreshRSS à l'autre : la suite
+  // partait vers le serveur devenu actif, et y marquait 240 articles lus.
+  it('« Tout marquer comme lu » s’arrête au changement de serveur', async () => {
+    let server = '1';
+    provideActiveServer(() => server);
+    try {
+      post.mockImplementation((async () => { server = '2'; }) as never);
+      await markAllAsRead(ALL_LABELS_STREAM, '123');
+      expect(post.mock.calls.map(([, b]) => (b as URLSearchParams).get('s'))).toEqual(['user/-/label/A']);
+    } finally { provideActiveServer(() => ''); }
+  });
+
+  it('« Tout marquer comme lu » n’envoie rien si le serveur change pendant qu’il demande les étiquettes', async () => {
+    let server = '1';
+    provideActiveServer(() => server);
+    provideAllLabelsSources(() => []);
+    get.mockImplementation((async () => { server = '2'; return { status: 200, data: { tags: [{ id: 'user/-/label/A', type: 'tag' }] } }; }) as never);
+    try {
+      await markAllAsRead(ALL_LABELS_STREAM, '123');
+      expect(post).not.toHaveBeenCalled();
+    } finally { provideActiveServer(() => ''); }
   });
 
   it('les non-lus à rendre au retour en arrière réunissent toutes les étiquettes, sans doublon', async () => {

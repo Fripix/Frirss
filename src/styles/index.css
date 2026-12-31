@@ -3182,7 +3182,14 @@ summary:focus-visible,
   position: relative;
   width: 100%;
   max-width: 380px;
-  padding: 20px;
+  /* Téléphone couché : plus haute que l'écran, elle défile, ses boutons en vue. */
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* La hauteur des boutons collés : un choix atteint au clavier s'arrête au-dessus. */
+  scroll-padding-bottom: 76px;
+  overflow-wrap: anywhere;
+  padding: 20px 20px 0;
   border-radius: 14px;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
@@ -3237,10 +3244,14 @@ summary:focus-visible,
   background: color-mix(in srgb, var(--readlater-color, #8b5cf6) 12%, transparent);
 }
 .confirm-dialog__actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 6px;
+  padding: 12px 0 20px;
+  background: var(--panel-bg);
 }
 .confirm-dialog__actions button {
   display: inline-flex;

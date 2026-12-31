@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
+import { useServerKey } from '../hooks/useOnServerChange';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -21,6 +22,8 @@ interface Props {
   message?: string;
   /** Un choix à faire dans la question, entre le périmètre et les boutons. */
   children?: ReactNode;
+  /** Ce dont elle parle (la vue, le flux) : s'il change sous elle, elle se referme. */
+  subject?: string;
   confirmLabel: string;
   /** Prévient que l'action ne pourra pas être défaite. */
   warning?: string;
@@ -46,7 +49,7 @@ interface Props {
  * fermait plus le panneau. Seulement si le focus s'est perdu (sur <body> ou
  * dans la boîte) et si le déclencheur existe encore.
  */
-export default function ConfirmDialog({ open, title, message, children, confirmLabel, warning, danger, onConfirm, onCancel }: Props) {
+export default function ConfirmDialog({ open, title, message, children, subject, confirmLabel, warning, danger, onConfirm, onCancel }: Props) {
   const { t } = useTranslation();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -57,6 +60,18 @@ export default function ConfirmDialog({ open, title, message, children, confirmL
   // Lue par l'écouteur d'Échap, qui n'est posé qu'à l'ouverture.
   const busyRef = useRef(false);
   busyRef.current = busy;
+  // La question vaut pour le serveur où elle a été posée : elle garde un numéro
+  // de flux ou un nom, que l'autre FreshRSS a souvent aussi. Le serveur changé
+  // dessous (lien d'article, ⌘K), valider supprimait chez l'autre. Pendant le
+  // travail elle reste : supprimer le serveur actif le change.
+  const about = `${useServerKey()} ${subject ?? ''}`;
+  const askedAbout = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!open) askedAbout.current = null;
+    else if (askedAbout.current === null) askedAbout.current = about;
+    else if (askedAbout.current !== about && !busyRef.current) onCancel();
+    // `onCancel` change à chaque rendu ; seul ce dont on parle compte.
+  }, [open, about]); // eslint-disable-line react-hooks/exhaustive-deps
   // Android : le retour annule, comme Échap — et comme lui, il ne ferme rien
   // pendant le travail (la boîte revient alors à son entrée d'historique,
   // `HistoryLayers.onPop`).

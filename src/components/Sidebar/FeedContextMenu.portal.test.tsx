@@ -57,6 +57,43 @@ describe('FeedContextMenu — un menu flottant hors du tiroir', () => {
   });
 });
 
+// Le menu agit sur un numéro de flux, et le serveur suivant a le sien : une
+// seconde Entrée renommait « Jardin » en « Marée du soir » sur l'autre serveur.
+describe('FeedContextMenu — le serveur change dessous', () => {
+  it.each([['le menu', null], ['le renommage', 'sidebar.rename'], ['la question', 'sidebar.unsubscribe']])('%s se ferme sans rien envoyer', (_n, entry) => {
+    act(() => { useAuthStore.setState({ activeServerId: '1' }); });
+    const onRename = vi.fn(yes);
+    const onDelete = vi.fn(yes);
+    const onClose = vi.fn();
+    render(<FeedContextMenu feed={feed} x={10} y={10} onRename={onRename} onDelete={onDelete} onClose={onClose} />);
+    if (entry) fireEvent.click(screen.getByText(entry));
+    act(() => { useAuthStore.setState({ activeServerId: 1 }); });
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => { useAuthStore.setState({ activeServerId: '2' }); });
+    expect(onClose).toHaveBeenCalled();
+    expect(onRename).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe('FeedContextMenu — le serveur change pendant le désabonnement', () => {
+  it('la question validée reste jusqu’à la réponse, et ne ferme qu’une fois', async () => {
+    let finish = (_ok: boolean) => {};
+    const onDelete = vi.fn(() => new Promise<boolean>((r) => { finish = r; }));
+    const onClose = vi.fn();
+    act(() => { useAuthStore.setState({ activeServerId: '1' }); });
+    render(<FeedContextMenu feed={feed} x={10} y={10} onRename={yes} onDelete={onDelete} onClose={onClose} />);
+    fireEvent.click(screen.getByText('sidebar.unsubscribe'));
+    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    act(() => { useAuthStore.setState({ activeServerId: '2' }); });
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => { finish(true); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 // Le désabonnement se confirmait dans le menu lui-même, « Supprimer » posé à
 // l'endroit de l'entrée qui l'ouvrait ; et un échec fermait le menu comme si
 // le flux était parti.

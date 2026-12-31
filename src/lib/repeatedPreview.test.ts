@@ -34,6 +34,44 @@ describe('previewBeyondTitle', () => {
     ]) expect(p(title, text)).toBe(text);
   });
 
+  // Un titre long que le flux coupe, ou qui change à la fin : la suite commençait
+  // au milieu du mot (« ses de jeux vidéo… », « 7 and its accessories… »).
+  it('la suite d’un titre long commence à un mot entier', () => {
+    const start = 'Le ministère du Travail publie ses tout nouveaux chiffres annuels sur les salaires des ';
+    const end = 'de jeux vidéo, un métier encore rare dans les petites entreprises.';
+    for (const [title, text, want] of [
+      [`${start}développeurs`, `${start}développeuses ${end}`, `développeuses ${end}`],
+      [`${start}dévelop`, `${start}développeuses ${end}`, `développeuses ${end}`],
+      [`${start}dévelop…`, `${start}développeuses ${end}`, `développeuses ${end}`],
+      // « é » écrit en deux caractères : l'accent est dans le mot.
+      [`${start}de`, `${start}de\u0301veloppeuses ${end}`, `de\u0301veloppeuses ${end}`],
+      [`${start}l'emplo`, `${start}l'emploi ${end}`, `emploi ${end}`],
+      ['Everything we know so far about the release date, the design and the pricing of the iPhone 1', 'Everything we know so far about the release date, the design and the pricing of the iPhone 17 and its accessories in Europe this year.', '17 and its accessories in Europe this year.'],
+      ['Everything we know so far about the release date and all the breaking changes of Node.js version 24', 'Everything we know so far about the release date and all the breaking changes of Node.js version 24.1 for servers and command line tools.', '24.1 for servers and command line tools.'],
+    ]) expect(p(title, text)).toBe(want);
+  });
+
+  it('un titre long coupé entre deux mots, ou sans espaces entre les mots, garde sa suite', () => {
+    const start = 'Le ministère du Travail publie ses nouveaux chiffres sur les salaires des développeuses';
+    expect(p(start, `${start} de jeux vidéo, un métier encore rare dans les petites entreprises.`)).toBe('de jeux vidéo, un métier encore rare dans les petites entreprises.');
+    const han = '新しいカメラが発売されました'.repeat(6);
+    const rest = '全国の店舗で販売されます今日から予約が始まりました'.repeat(2);
+    expect(p(han, han + rest)).toBe(rest);
+  });
+
+  // Le signe qui suit la dernière lettre en fait partie : le mot du titre revenait en tête.
+  it('un titre long repris en entier et fini par un signe écrit à part ne laisse pas son dernier mot', () => {
+    const suite = 'Le texte de l’article commence ici et continue sur une ligne.';
+    for (const title of [
+      'Le ministère du Travail publie ses tout nouveaux chiffres annuels sur les salaires et la liberte\u0301',
+      'दिल्ली सरकार ने आज नई योजना की घोषणा की है जिससे लाखों लोगों को सीधा लाभ मिलेगा और यह योजना अगले साल तक जारी रहेगी',
+      'Le ministère du Travail publie ses tout nouveaux chiffres annuels sur les salaires, partie 2\uFE0F\u20E3',
+    ]) {
+      expect(title.length).toBeGreaterThanOrEqual(80);
+      expect(p(title, `${title}. ${suite}`)).toBe(suite);
+    }
+  });
+
   it('un aperçu différent, ou qui ne partage que le début, n’est pas touché', () => {
     expect(p('Le site de l’Assemblée en maintenance', 'Pendant plusieurs heures cette nuit, le site affichait un message.')).toBe('Pendant plusieurs heures cette nuit, le site affichait un message.');
     const near = 'Les nouvelles règles du jeu vidéo en ligne expliquées aux parents et aux enfants';

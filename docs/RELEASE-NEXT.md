@@ -78,6 +78,11 @@ la release publiée.
 ### Liste, flux et compteurs
 - Si la première ouverture échoue, les flux reviennent d'eux-mêmes dès que le
   réseau est là.
+- **Plusieurs serveurs** : une question ouverte (se désabonner, supprimer une
+  catégorie, « Tout lu ») se referme si l'on change de serveur. Elle agissait
+  sur l'autre, et pouvait y supprimer un flux.
+- « Tout lu » sur « Toutes les étiquettes » s'arrête quand on change de serveur
+  ou de compte, au lieu de continuer sur l'autre.
 - Changer de serveur pendant « Tout lu au-dessus / en dessous » ne cache plus
   d'articles non lus, et une annulation interrompue ne s'annonce plus réussie.
 - « Tout lu » ne marque plus les articles arrivés après l'affichage de la liste.

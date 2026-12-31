@@ -125,6 +125,40 @@ describe('Chercher un réglage', () => {
     expect(pointed()).toEqual([]);
   });
 
+  // Le titre porte le nom du fournisseur : cherché sans lui, il restait introuvable.
+  it.each([['Authentik', 'Authentik'], ['', 'SSO']])('« sso » mène à « Connexion par … » (nom du bouton : « %s »)', async (buttonLabel, shown) => {
+    vi.mocked(getOidcConfig).mockResolvedValue({ enabled: true, buttonLabel } as never);
+    render(<Preferences />);
+    type('sso');
+    await waitFor(() => expect(options().some((o) => o.textContent?.startsWith(`Connexion par ${shown}`))).toBe(true));
+    fireEvent.click(options().find((o) => o.textContent?.startsWith(`Connexion par ${shown}`))!);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: `Connexion par ${shown}` })));
+    vi.mocked(getOidcConfig).mockResolvedValue({ enabled: false } as never);
+  });
+
+  // Le bouton est DANS le bandeau, qui colle en haut et se déplace : sa place du
+  // moment envoyait en bas de la sous-partie, sous le bandeau suivant.
+  it('un bouton posé dans un bandeau mène au bandeau, à sa place dans la page', () => {
+    const scrollTo = vi.fn();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const band = this.closest<HTMLElement>('.prefs-h3-row');
+      const top = band ? (band.style.position === 'static' ? 300 : 900) : 0;
+      return { top, bottom: top + 40, height: 40, left: 0, right: 100, width: 100, x: 0, y: top } as DOMRect;
+    });
+    const had = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = scrollTo as never;
+    try {
+      render(<Preferences />);
+      type('réinitialiser les raccourcis');
+      press('Enter');
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Réinitialiser les raccourcis' }));
+      expect(scrollTo.mock.calls.at(-1)![0].top).toBe(300);
+    } finally {
+      HTMLElement.prototype.scrollTo = had;
+      vi.restoreAllMocks();
+    }
+  });
+
   it('Échap efface d’abord, puis ferme le panneau', () => {
     render(<Preferences />);
     type('sombre');

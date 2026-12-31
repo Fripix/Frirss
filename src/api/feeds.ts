@@ -6,7 +6,7 @@ import type { Subscription, Tag, UnreadCount, GReaderItem, GReaderStream } from 
 import { UNDO_PAGE, UNDO_PAGES } from '../lib/markAllRead';
 import { fromFreshrssName } from '../lib/freshrssText';
 import {
-  isAllLabelsStream, knownAllLabelsSources, decodeLabelCursors, encodeLabelCursors, mergeLabelPages, eachLimited, unionIdsNewestFirst,
+  isAllLabelsStream, knownAllLabelsSources, activeServer, decodeLabelCursors, encodeLabelCursors, mergeLabelPages, eachLimited, unionIdsNewestFirst,
   cursorRequest, itemsAfter,
   type LabelPage,
 } from '../lib/allLabelsStream';
@@ -486,8 +486,12 @@ export async function markAllAsRead(streamId: string, timestampUsec: string | nu
   // connaît plus (étiquette supprimée ailleurs depuis la dernière lecture de
   // la liste) : il n'y a rien à y marquer, on passe à la suivante. Toute autre
   // erreur arrête là, comme pour un flux seul ; recommencer ne fait pas de tort.
+  // Le serveur changé (ou la session finie) en route arrête aussi : la suite
+  // marquait les étiquettes du même nom de l'AUTRE serveur.
   if (isAllLabelsStream(streamId)) {
+    const server = activeServer();
     for (const source of await allLabelsSources()) {
+      if (activeServer() !== server) return;
       try {
         await markAllAsRead(source, timestampUsec);
       } catch (err) {

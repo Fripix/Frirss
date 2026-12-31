@@ -46,5 +46,7 @@ export function useOpeningClick(open = true) {
     e.stopPropagation();
   };
   // `mousedown` aussi : appuyer sur le voile retirait le focus au menu.
-  return { onClickCapture: drop, onMouseDownCapture: drop };
+  // Et `dblclick`, qui suit le second clic : il remontait au volet de lecture, qui
+  // allumait le mode Focus derrière le menu.
+  return { onClickCapture: drop, onMouseDownCapture: drop, onDoubleClickCapture: drop };
 }

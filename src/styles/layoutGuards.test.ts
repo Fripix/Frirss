@@ -112,3 +112,23 @@ describe('un <dialog> d’article reste dans le texte', () => {
     expect(r).not.toMatch(/display|visibility/);
   });
 });
+
+/*
+ * Téléphone couché (240 px de haut) : la question « Tout lu » et ses quatre
+ * choix dépassaient l'écran des deux côtés, titre et boutons hors d'atteinte.
+ */
+describe('une question plus haute que l’écran', () => {
+  it('se limite à sa place et défile', () => {
+    expect(rule('.confirm-dialog')).toMatch(/max-height:\s*100%/);
+    expect(rule('.confirm-dialog')).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('garde ses boutons en vue', () => {
+    expect(rule('.confirm-dialog__actions')).toMatch(/position:\s*sticky/);
+  });
+
+  it('un choix atteint au clavier ne reste pas sous les boutons, et un long mot ne la fait pas défiler en largeur', () => {
+    expect(rule('.confirm-dialog')).toMatch(/scroll-padding-bottom:\s*\d+px/);
+    expect(rule('.confirm-dialog')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});

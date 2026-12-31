@@ -24,7 +24,7 @@ import {
   deleteTag,
   itemIdsNewerThanEntry, getStreamIdsSince, getItemsByIds, newestItemId,
 } from '../api/feeds';
-import { isAllLabelsStream, provideAllLabelsSources } from '../lib/allLabelsStream';
+import { isAllLabelsStream, provideActiveServer, provideAllLabelsSources } from '../lib/allLabelsStream';
 import { isSavedCategory } from '../lib/savedCategories';
 import { entryIdUsec, exclusiveOlderThanEntryId, isOlderEntry, newestEntryId } from '../lib/entryId';
 import { continuationAfterRemoval } from '../lib/removedFeedContinuation';
@@ -3708,7 +3708,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // et seuls les articles non lus à cet instant doivent pouvoir redevenir
     // non lus. Un échec ou un plafond atteint ne retient pas l'action — ils
     // retirent seulement la proposition de défaire (issue #17).
-    const plan = markAllAsked?.streamId === streamId ? markAllAsked : planMarkAll();
+    // Préparé sur ce serveur : `feed/12` existe aussi sur l'autre.
+    const plan = markAllAsked?.streamId === streamId && markAllAsked.scope === offlineScope() ? markAllAsked : planMarkAll();
     markAllAsked = null;
     // Même garde que les marquages de plage : les identifiants de flux se
     // recouvrent d'un FreshRSS à l'autre, donc un changement de serveur (ou une
@@ -5700,7 +5701,7 @@ interface UnreadReading {
  * ailleurs consommerait sinon le relevé de la vue précédente, et le retour en
  * arrière rendrait non lus des articles qu'on n'a pas marqués.
  */
-interface MarkAllPlan { streamId: string; at: number; counts: Record<string, number>; reading: Promise<UnreadReading> }
+interface MarkAllPlan { scope: string; streamId: string; at: number; counts: Record<string, number>; reading: Promise<UnreadReading> }
 
 /** Le « Tout lu » dont la question est à l'écran, s'il y en a un. */
 let markAllAsked: MarkAllPlan | null = null;
@@ -5720,7 +5721,7 @@ function planMarkAll(): MarkAllPlan {
     boundAsk.held = true;
     asked = boundAsk.asked;
   }
-  return { streamId, at: Date.now(), counts: s.unreadCounts, reading: readUnread(streamId, bound, top, asked) };
+  return { scope: offlineScope(), streamId, at: Date.now(), counts: s.unreadCounts, reading: readUnread(streamId, bound, top, asked) };
 }
 
 /**
@@ -6373,6 +6374,7 @@ function updateCount(counts: Record<string, number>, article: Pick<Article, 'sou
 // La vue « Toutes les étiquettes » (discussion #7) réunit les étiquettes que
 // montre la section Étiquettes : sans les catégories de Favoris et d'« À lire
 // plus tard », qui ont leur propre place.
+provideActiveServer(() => String(useAuthStore.getState().activeServerId ?? ''));
 provideAllLabelsSources(() =>
   useFeedStore.getState().labels.filter((l) => !isSavedCategory(l.id)).map((l) => l.id),
 );

@@ -1956,6 +1956,9 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                 : t(askDays ? 'dialog.markOlderTitle' : 'dialog.markAllTitleAll')
         }
         message={title}
+        // Une autre vue ouverte dessous : la question gardait l'ancien nombre
+        // sous le nouveau nom.
+        subject={currentView}
         // L'avertissement ne vaut que pour le vidage complet : une plage est
         // annulable par `markReadRelative`, qui connaît ses identifiants.
         warning={ask?.kind === 'all' && (toMark >= UNDO_CAP || markAllUnsure === 'capped')

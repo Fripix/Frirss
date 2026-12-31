@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 import { useState } from 'react';
 import ConfirmDialog, { CONFIRM_GRACE_MS } from './ConfirmDialog';
+import { useAuthStore } from '../stores/authStore';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
@@ -277,5 +278,69 @@ describe('ConfirmDialog — la grâce se voit', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../styles/index.css'), 'utf8');
     const rule = css.match(/\.confirm-dialog__title\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});
+
+// La question garde un numéro de flux ou un nom ; le serveur actif, lui, peut
+// changer dessous (⌘K, lien d'article vers un autre serveur). « Se désabonner de
+// Marée » retirait alors le flux du même numéro de l'AUTRE serveur.
+describe('ConfirmDialog — le serveur ou la vue change sous la question', () => {
+  const base = { open: true, title: 'Se désabonner ?', confirmLabel: 'Oui' };
+  const serveur = (id: string | number | null) => act(() => { useAuthStore.setState({ activeServerId: id }); });
+
+  it('se referme sans agir quand le serveur change', () => {
+    serveur('1');
+    const { props } = ouvrir();
+    serveur('2');
+    expect(props.onCancel).toHaveBeenCalledTimes(1);
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('se referme à la déconnexion', () => {
+    serveur('1');
+    const { props } = ouvrir();
+    serveur(null);
+    expect(props.onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('reste ouverte pour le même serveur, écrit en nombre puis en texte, et quand la session se renouvelle', () => {
+    serveur('1');
+    const { props } = ouvrir();
+    serveur(1);
+    act(() => { useAuthStore.setState({ backendToken: 'nouveau', servers: [] }); });
+    expect(props.onCancel).not.toHaveBeenCalled();
+  });
+
+  it('retient le serveur de CHAQUE ouverture', () => {
+    serveur('1');
+    const onCancel = vi.fn();
+    const { rerender } = render(<ConfirmDialog {...base} open={false} onConfirm={vi.fn()} onCancel={onCancel} />);
+    serveur('2');
+    rerender(<ConfirmDialog {...base} onConfirm={vi.fn()} onCancel={onCancel} />);
+    expect(onCancel).not.toHaveBeenCalled();
+    serveur('1');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('pendant le travail, elle reste : supprimer le serveur actif le change', async () => {
+    serveur('1');
+    let fini!: () => void;
+    const { props } = ouvrir({ onConfirm: vi.fn(() => new Promise<void>((r) => { fini = r; })) });
+    await franchirLaGrace();
+    fireEvent.click(screen.getByRole('button', { name: 'Marquer lu' }));
+    serveur('2');
+    expect(props.onCancel).not.toHaveBeenCalled();
+    await act(async () => { fini(); });
+    expect(props.onCancel).not.toHaveBeenCalled();
+  });
+
+  it('se referme aussi quand ce dont elle parle change, pas quand son texte change', () => {
+    serveur('1');
+    const onCancel = vi.fn();
+    const { rerender } = render(<ConfirmDialog {...base} subject="feed/1" onConfirm={vi.fn()} onCancel={onCancel} />);
+    rerender(<ConfirmDialog {...base} title="Marquer 12 articles ?" subject="feed/1" onConfirm={vi.fn()} onCancel={onCancel} />);
+    expect(onCancel).not.toHaveBeenCalled();
+    rerender(<ConfirmDialog {...base} subject="feed/2" onConfirm={vi.fn()} onCancel={onCancel} />);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

@@ -26,6 +26,9 @@ export function useKeyboardNav(): void {
       // fonctionner même le curseur dans la recherche, c'est la convention.
       if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
+        // Sauf sous une question : la palette s'y ouvrait dessous, grisée, et
+        // recevait la frappe.
+        if (Array.from(document.querySelectorAll('.confirm-dialog-root')).some((d) => !d.closest('.article-content'))) return;
         const ui = useUiStore.getState();
         ui.setCommandPaletteOpen(!ui.commandPaletteOpen);
         return;

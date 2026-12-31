@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef, use
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../ConfirmDialog';
+import { useOnServerChange } from '../../hooks/useOnServerChange';
 import { keyLabel } from '../../lib/keyLabel';
 import { useFeedStore, READ_LATER_LABEL, getSampleArticleUrl } from '../../stores/feedStore';
 import { feedSiteUrl } from '../../lib/feedSiteUrl';
@@ -1041,6 +1042,9 @@ export function FeedContextMenu({ feed, x, y, onRename, onDelete, onClose }: Fee
   // Android : le retour ferme le menu, pas le tiroir dessous (M-08). Pendant
   // « Se désabonner ? », la boîte pousse sa propre couche par-dessus.
   useBackLayer(true, onClose);
+  // Le menu agit sur un numéro de flux, et l'autre serveur a le sien. La question se
+  // referme d'elle-même, sauf validée : elle attend alors sa réponse.
+  useOnServerChange(() => { if (mode !== 'confirmDelete') onClose(); });
   // Lu par l'écouteur de clic extérieur, posé une seule fois : pendant la
   // confirmation, la boîte vit hors du menu, et un clic dedans ne le ferme pas.
   const modeRef = useRef(mode);

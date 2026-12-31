@@ -39,7 +39,8 @@ export default function SettingsSearch({ query, onQuery, sections, onPick }: {
   onQuery: (query: string) => void;
   /** Les sections que ce compte voit. */
   sections: readonly string[];
-  onPick: (setting: Setting) => void;
+  /** `sso` : le nom du fournisseur, que porte le titre de sa sous-partie. */
+  onPick: (setting: Setting, sso: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
   const uid = useId();
@@ -87,7 +88,7 @@ export default function SettingsSearch({ query, onQuery, sections, onPick }: {
     if (!searching || e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown') setCursor(Math.min(active + 1, results.length - 1));
     else if (e.key === 'ArrowUp') setCursor(Math.max(active - 1, 0));
-    else if (e.key === 'Enter') { if (results[active] && !e.repeat) { ignoreHeldKey(); onPick(results[active].setting); } }
+    else if (e.key === 'Enter') { if (results[active] && !e.repeat) { ignoreHeldKey(); onPick(results[active].setting, sso); } }
     else if (e.key === 'Escape') type('');
     else return;
     // Échap est traité : le panneau reste ouvert.
@@ -158,7 +159,7 @@ export default function SettingsSearch({ query, onQuery, sections, onPick }: {
               className="prefs-find__item"
               // `mousemove`, pas `mouseenter` : la liste change sous un pointeur immobile.
               onMouseMove={() => { if (i !== active) setCursor(i); }}
-              onClick={() => onPick(r.setting)}
+              onClick={() => onPick(r.setting, sso)}
             >
               {r.label}
               {r.path && <span className="prefs-find__path">{r.path}</span>}

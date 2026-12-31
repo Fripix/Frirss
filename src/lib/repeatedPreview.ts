@@ -20,6 +20,8 @@ const NEW_SENTENCE = /^[\s»”"’')\]]*\s[«“"‘]?\s*\p{Lu}/u;
 const MIN_REST = 40;
 
 const WORD = /[\p{L}\p{N}]/u;
+/** Écrits sans espaces : une coupure entre deux signes n'y coupe pas un mot visible. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 const URLS = /https?:\/\/\S+/g;
 /** hnrss.org : « Article URL: … Comments URL: … Points: 3 # Comments: 0 ». */
 const HN = /^Article URL: \S+/;
@@ -57,6 +59,16 @@ function endOfTitle(title: string[], summary: string[]): number | null {
   return title.length >= SENTENCE_TITLE && left <= same / 9 ? end : null;
 }
 
+/** `at` tombe-t-il dans un mot, ou dans un nombre (« 24|.1 ») ? L'accent écrit à part est dans le mot. */
+function insideWord(chars: readonly string[], at: number): boolean {
+  const before = chars[at - 1] ?? '';
+  const here = chars[at] ?? '';
+  if (UNSPACED.test(before) || UNSPACED.test(here)) return false;
+  if (/[.,]/.test(here)) return /\p{N}/u.test(before) && /\p{N}/u.test(chars[at + 1] ?? '');
+  if (/[.,]/.test(before)) return /\p{N}/u.test(here) && /\p{N}/u.test(chars[at - 2] ?? '');
+  return /[\p{L}\p{N}\p{M}]/u.test(before) && /[\p{L}\p{N}\p{M}]/u.test(here);
+}
+
 /** `''` : rien à montrer sous le titre. */
 export function previewBeyondTitle(title: string, summary: string): string {
   const text = summary.trim();
@@ -69,6 +81,12 @@ export function previewBeyondTitle(title: string, summary: string): string {
   // « Rust 1.90 » puis « Rust 1.90 est sorti… », « Rust 1.90, la version… » : une
   // phrase, pas une répétition. Dans le doute, l'aperçu reste entier.
   if (title.length < SENTENCE_TITLE && !BREAK.test(after) && !(title.length >= HEADLINE && NEW_SENTENCE.test(after))) return summary;
-  const rest = after.replace(/^[^\p{L}\p{N}«“"'‘([{]+/u, '').trim();
+  // Un titre long que le flux coupe, ou qui finit autrement : la suite repart du
+  // début du mot (« développeuses de jeux… »), pas de son milieu. Un signe écrit à
+  // part (accent, voyelle du hindi) finit la lettre d'avant.
+  let from = end;
+  while (/\p{M}/u.test(chars[from] ?? '')) from++;
+  while (from > 0 && insideWord(chars, from)) from--;
+  const rest = chars.slice(from).join('').replace(/^[^\p{L}\p{N}«“"'‘([{]+/u, '').trim();
   return Array.from(rest).length < MIN_REST ? '' : rest;
 }

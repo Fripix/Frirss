@@ -1908,7 +1908,10 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   Préférences, déjà couvertes par `[role="dialog"]`.
   Sur ordinateur le volet de lecture reste monté derrière les
   Préférences : sans cette garde, `r`, `d`, `l` ou `s` agissaient sur
-  l'article qu'elles recouvrent. ⌘K est traité avant ces gardes, par convention. Un simple bouton
+  l'article qu'elles recouvrent. ⌘K est traité avant ces gardes, par convention,
+  sauf sous une question (`ConfirmDialog`) : la palette s'ouvrait derrière elle
+  et recevait la frappe. La touche reste retenue, pour que le navigateur ne la
+  prenne pas, mais n'ouvre rien (1.12.1). Un simple bouton
   qui a le focus **ne** fait **pas** taire les raccourcis : après un clic dans
   la barre d'outils le focus y reste (Chrome), et `j`/`k` doivent suivre.
 - **Un Échap déjà traité n'agit pas deux fois** (1.9.0) : la garde des
@@ -2069,7 +2072,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   « Comments » seul. Restent entiers : une phrase qui commence par les mots du
   titre (« Rust 1.90 est sorti… », « Rust 1.90, la version… »), un titre de moins
   de 12 lettres, et tout résultat de recherche. Sous 80 caractères, le titre n'est
-  retiré que devant une ponctuation de fin, ou une majuscule à partir de 40. Le titre n'est jamais
+  retiré que devant une ponctuation de fin, ou une majuscule à partir de 40. Un
+  titre plus long, coupé par le flux au milieu d'un mot, laisse un aperçu qui
+  commence par ce mot entier (« développeuses », pas « peuses ») ; les écritures
+  sans espaces (chinois, japonais, thaï) reprennent au caractère. Le titre n'est jamais
   coupé. Tests : `repeatedPreview.test.ts`.
 - **L'aperçu d'une carte est du texte** (`src/lib/articlePreview.ts`, appelé
   par `normalizeArticle`) : les 200 premiers caractères du résumé du flux,
@@ -2319,7 +2325,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   sur la feuille qui monte, et y choisissait une ligne. Un clic au même endroit
   que celui qui a ouvert (24 px) est ignoré s'il est le second d'un double-clic
   ou s'il suit de moins de 500 ms (iOS compte chaque toucher pour un premier
-  clic). Un clic ailleurs et le clavier passent toujours.
+  clic). L'événement `dblclick` est retenu de même : il remontait au volet de
+  lecture et allumait le mode Focus. Un clic ailleurs et le clavier passent
+  toujours.
 - **La feuille redescend, et se tire** (1.11.2). Elle arrivait en glissant et
   disparaissait d'un coup ; sa poignée ne se tirait pas.
   - **Sortie** : à la fermeture — `open` repassé à faux **ou** feuille démontée,
@@ -3975,6 +3983,16 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   5 s — validaient sur le second clic d'un double-clic, le piège de l'issue
   #17. `danger` colore le bouton de validation en `--danger` /
   `--on-danger` pour une action destructive.
+- **Une question ne vaut que pour ce qui l'a ouverte** (1.12.1). Elle retient le
+  serveur actif, et la vue pour « Tout lu » (`subject`) : si l'un change
+  dessous (lien vers un article d'un autre serveur, déconnexion), elle se
+  referme sans rien faire. Avant, « Se désabonner » supprimait sur le nouveau
+  serveur le flux du même numéro. Pendant le travail lui-même elle reste :
+  supprimer le serveur actif le change. Le menu et le renommage d'un flux, le
+  renommage d'une catégorie se referment aussi (`useOnServerChange`) ;
+  « Ajouter un flux » garde ce qui est tapé et l'ajoute au serveur affiché.
+  Plus haute que l'écran (téléphone couché), la question défile et garde ses
+  boutons en vue. Tests : `ConfirmDialog.test.tsx`, `layoutGuards.test.ts`.
 - **Le réglage est ACTIF par défaut** depuis la 1.5.0 (il ne l'était pas depuis
   le 2026-09-25) : une action irréversible ne s'arme pas toute seule sur une
   installation neuve.
@@ -4441,7 +4459,9 @@ catégorie ; avant la 1.11.3, le nom ne faisait que replier. Titre de la vue :
 - **Marquer tout comme lu** marque chaque étiquette, une après l'autre, avec la
   même borne (la plus récente de toutes) ; une
   étiquette que FreshRSS ne connaît plus (400, supprimée ailleurs) est passée,
-  toute autre erreur arrête là. Le retour en arrière relève les non-lus de
+  toute autre erreur arrête là. Changer de serveur ou de compte pendant l'envoi
+  l'arrête aussi (1.12.1) : les étiquettes restantes ne sont marquées nulle part.
+  Le retour en arrière relève les non-lus de
   toutes, sans doublon.
 - **Section sans vraie étiquette** (seulement des catégories de Favoris ou d'« À
   lire plus tard ») : le nom replie, comme avant, au lieu d'ouvrir une vue vide.
@@ -11269,7 +11289,9 @@ ne sort pas toute la section, mais précise (« lecture titre »).
   sous-partie choisie dans la navigation, sans animation). Sur téléphone, un
   champ de texte ne prend pas le focus : le clavier s'ouvrirait par-dessus. Une
   page qui attend le serveur (Administration, IA) se complète après coup : on y
-  retourne pendant cinq secondes, sauf au premier geste.
+  retourne pendant cinq secondes, sauf au premier geste. Un bouton posé dans un
+  bandeau collant (« Réinitialiser les raccourcis ») mène au bandeau, à sa
+  place dans la page.
 - **Ce qu'un compte ne voit pas n'est pas proposé** : administration, IA
   éteinte, « Mes clés » non permises, mot de passe d'un compte SSO, liaison SSO
   sans SSO (demandé au serveur à la première recherche seulement). Un réglage

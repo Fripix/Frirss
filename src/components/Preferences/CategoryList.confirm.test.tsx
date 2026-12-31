@@ -4,6 +4,7 @@ import { render, cleanup, fireEvent, screen, act, within } from '@testing-librar
 import CategoryList from './CategoryList';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useAuthStore } from '../../stores/authStore';
 import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
 import type { Subscription } from '../../types';
 
@@ -42,6 +43,35 @@ describe('Préférences › Flux › Catégories — supprimer', () => {
     expect(useUiStore.getState().toasts.map((x) => x.message)).toContain('preferences.categories.failed');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  // Deux serveurs ont souvent une catégorie du même nom : le champ et la question
+  // passaient à celle de l'autre.
+  it.each([['la question', 'delete', 'dialog'], ['le champ de renommage', 'rename', 'textbox']])('%s se ferme quand le serveur change', (_n, action, role) => {
+    act(() => { useAuthStore.setState({ activeServerId: '1' }); });
+    render(<CategoryList />);
+    fireEvent.click(screen.getByRole('button', { name: `preferences.categories.${action} : Tech` }));
+    expect(screen.queryByRole(role)).not.toBeNull();
+    act(() => { useAuthStore.setState({ activeServerId: '2' }); });
+    expect(screen.queryByRole(role)).toBeNull();
+    expect(deleteCategory).not.toHaveBeenCalled();
+  });
+
+  it('validée puis le serveur change pendant la requête : la question ne renaît pas sur la catégorie de l’autre', async () => {
+    let finish = (_ok: boolean) => {};
+    deleteCategory.mockReturnValue(new Promise<boolean>((r) => { finish = r; }));
+    const tech = useFeedStore.getState().subscriptions;
+    act(() => { useAuthStore.setState({ activeServerId: '1' }); });
+    render(<CategoryList />);
+    fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.delete : Tech' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.confirmDelete' })); });
+    expect(deleteCategory).toHaveBeenCalledTimes(1);
+    act(() => { useAuthStore.setState({ activeServerId: '2' }); useFeedStore.setState({ subscriptions: [] }); });
+    act(() => { useFeedStore.setState({ subscriptions: [...tech] }); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => { finish(true); });
+    expect(deleteCategory).toHaveBeenCalledTimes(1);
+  });
+
   // Les boutons de la ligne étaient masqués pendant la confirmation : le
   // déclencheur n'existait plus quand la boîte rendait le focus (T2O-3).
   it.each([['Annuler', 'cancel'], ['Échap', 'escape']])('%s : le focus revient sur le bouton qui a ouvert la boîte', async (_n, how) => {

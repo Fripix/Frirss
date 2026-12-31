@@ -223,6 +223,8 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
   const pendingSetting = useRef<Setting | null>(null);
+  /** Le fournisseur de connexion, tel que la recherche l'a nommé (« Connexion par Authentik »). */
+  const ssoName = useRef('SSO');
   const stopSeek = useRef<(() => void) | null>(null);
   const unpoint = useRef<(() => void) | null>(null);
   useEffect(() => () => { stopSeek.current?.(); unpoint.current?.(); }, []);
@@ -450,7 +452,8 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   }
 
   /** Un réglage choisi dans la recherche : sa section s'ouvre, la page y va, sa ligne est teintée. */
-  function goToSetting(s: Setting) {
+  function goToSetting(s: Setting, sso: string | null) {
+    ssoName.current = sso ?? 'SSO';
     setQuery('');
     const id = s.section;
     if (id === tab && !(isMobile && showNav)) {
@@ -471,11 +474,16 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     const sc = scrollRef.current;
     const pane = sc?.querySelector<HTMLElement>(`[data-pane="${s.section}"]`);
     if (!sc || !pane) return { el: null, top: 0 };
-    const spot = locateSetting(pane, s, (key) => t(key));
+    const spot = locateSetting(pane, s, (key) => t(key, { provider: ssoName.current }));
     const heads = Array.from(pane.querySelectorAll<HTMLElement>('[data-pref-sub]'));
     const i = spot?.sub ? heads.indexOf(spot.sub) : 0;
     const el = spot?.row ?? spot?.sub ?? null;
-    const place = el ? (spot?.row ? el.getBoundingClientRect().top : flowTop(bandOf(el))) - sc.getBoundingClientRect().top + sc.scrollTop : 0;
+    // Un bouton posé DANS le bandeau (« Réinitialiser ») se déplace avec lui
+    // quand il colle : c'est la place du bandeau dans la page qui compte.
+    const band = spot?.sub && bandOf(spot.sub);
+    const inBand = !!spot?.row && !!band?.contains(spot.row);
+    const top = inBand || !spot?.row ? el && flowTop(inBand ? band! : bandOf(el)) : spot.row.getBoundingClientRect().top;
+    const place = top === null ? 0 : top - sc.getBoundingClientRect().top + sc.scrollTop;
     if (last && last.el === el && Math.abs(last.top - place) < 2) return last;
     const here = { el, top: place };
     unpoint.current?.();
@@ -490,14 +498,13 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     }
     const row = spot.row;
     // Sous la barre « Retour » et le bandeau de sa sous-partie, qui collent en haut.
-    const band = spot.sub && bandOf(spot.sub);
     const covered = band
-      ? (parseFloat(getComputedStyle(band).top) || 0) + band.offsetHeight
+      ? (parseFloat(getComputedStyle(band).top) || 0) + (inBand ? 0 : band.offsetHeight)
       : sc.querySelector<HTMLElement>('.prefs-mobile-bar')?.offsetHeight ?? 0;
     const p = programmatic.current;
     if (p.timer) clearTimeout(p.timer);
     p.timer = setTimeout(() => { p.timer = null; }, 900);
-    sc.scrollTo?.({ top: Math.max(0, place - covered - 16), behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto' });
+    sc.scrollTo?.({ top: Math.max(0, place - covered - (inBand ? 0 : 16)), behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto' });
     setCurrentSub(i);
     setMarked(null);
     row.setAttribute('data-pref-pointed', '');

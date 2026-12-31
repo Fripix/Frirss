@@ -35,6 +35,15 @@ export function knownAllLabelsSources(): string[] {
   return knownSources();
 }
 
+/** Le serveur actif, que le store fournit : la même étiquette existe souvent sur l'autre. */
+let currentServer: () => string = () => '';
+export function provideActiveServer(get: () => string): void {
+  currentServer = get;
+}
+export function activeServer(): string {
+  return currentServer();
+}
+
 /**
  * Où reprendre chaque étiquette :
  * - `null` : depuis le début ;

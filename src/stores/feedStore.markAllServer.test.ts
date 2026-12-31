@@ -47,6 +47,16 @@ describe('markAllAsRead — changement de serveur pendant le relevé', () => {
     expect(useUiStore.getState().toasts).toEqual([]);
   });
 
+  // La question se prépare sur A ; validée sur B, elle marquait B jusqu'à la borne
+  // de A et proposait de rendre les articles de A.
+  it('un relevé préparé sur un serveur ne sert pas à un autre, même pour le même numéro de flux', async () => {
+    vi.mocked(getUnreadItemIds).mockResolvedValue({ ids: ['a'], complete: true } as never);
+    useFeedStore.getState().prepareMarkAllUndo();
+    useAuthStore.setState({ activeServerId: '2' });
+    await useFeedStore.getState().markAllAsRead();
+    expect(getUnreadItemIds).toHaveBeenCalledTimes(2);
+  });
+
   it('marque normalement quand rien n’a changé', async () => {
     vi.mocked(getUnreadItemIds).mockResolvedValue({ ids: ['a'], complete: true } as never);
     await useFeedStore.getState().markAllAsRead();
