@@ -34,6 +34,8 @@
     "reduceText": "Réduire le texte",
     "editFeed": "Modifier le flux",
     "openSite": "Ouvrir le site",
+    "openSiteDirectly": "Ouvrir directement le site",
+    "silentSince": "Rien depuis {{date}}",
     "editCategory": "Menu de la catégorie",
     "autoExtract": "Article complet auto",
     "autoExtractOn": "Oui",
@@ -216,6 +218,19 @@
     "share": "Partager",
     "copyLink": "Copier le lien",
     "extractUnavailable": "Article complet indisponible : voici le contenu du flux.",
+    "note": "Note",
+    "searchKeyword": "Chercher « {{name}} »",
+    "extractReason": {
+      "offline": "Pas de connexion.",
+      "refused": "Le site refuse de donner cette page (code {{status}}).",
+      "gone": "Cette page n’existe plus sur le site (code {{status}}).",
+      "siteDown": "Le site est en panne (code {{status}}).",
+      "notAPage": "Le lien ne mène pas à une page de texte.",
+      "noText": "Aucun article lisible trouvé dans cette page.",
+      "tooBig": "La page est trop lourde pour être lue ici.",
+      "slow": "La page met trop de temps à répondre.",
+      "busy": "Trop de demandes à la fois. Réessayez dans un instant."
+    },
     "upNext": "À suivre",
     "backToList": "Retour à la liste"
   },
@@ -597,6 +612,10 @@
     },
     "nav": {
       "back": "Retour"
+    },
+    "silentFeeds": {
+      "title": "Flux silencieux",
+      "hint": "Ces flux n’ont rien reçu depuis plus de trois mois."
     },
     "categories": {
       "title": "Catégories",

@@ -174,6 +174,11 @@ export interface FeedSetting {
    */
   order?: ArticleOrder;
   /**
+   * Ouvrir un article de ce flux mène à la page du site, pas au volet. Rangé par
+   * serveur, synchronisé comme `layout`. À lire par `feedOverride()`.
+   */
+  openSite?: boolean;
+  /**
    * Per-feed AI provider override (id of a provider). Absent means the feed
    * follows its category, then the preferred provider. Synced, like `layout`:
    * "this feed is summarised by the local model" is a property of the feed.
@@ -518,6 +523,7 @@ export interface UiState {
   setStartupView: (v: StartupView) => void;
   /** Set (or clear, with '') this feed's layout override. */
   setFeedLayout: (feedId: string, layout: string) => void;
+  setFeedOpenSite: (feedId: string, on: boolean) => void;
   // Order of the article list. Synced: "I read the oldest first" is a habit,
   // not a device trait. Never read directly to order a view — resolve through
   // effectiveOrder(), which lets a feed override it.
@@ -582,7 +588,7 @@ export interface UiState {
  * sans serveur de la version publiée perd ce réglage, sinon elle ressortirait sous un
  * « Défaut ». Sans serveur (démarrage, tests du magasin seul), rien ne change.
  */
-function withServerOverride<K extends 'layout' | 'order'>(
+function withServerOverride<K extends 'layout' | 'order' | 'openSite'>(
   settings: Record<string, FeedSetting>,
   feedId: string,
   key: K,
@@ -593,7 +599,7 @@ function withServerOverride<K extends 'layout' | 'order'>(
   return withFeedOverride(withFeedOverride(settings, serverViewKey(serverId, feedId), key, value), feedId, key, '');
 }
 
-function withFeedOverride<K extends 'layout' | 'order' | 'autoExtract' | 'aiProvider' | 'aiAutoTranslate' | 'aiAutoSummary' | 'aiPanel' | 'aiAutoSummaryTranslate'>(
+function withFeedOverride<K extends 'layout' | 'order' | 'openSite' | 'autoExtract' | 'aiProvider' | 'aiAutoTranslate' | 'aiAutoSummary' | 'aiPanel' | 'aiAutoSummaryTranslate'>(
   settings: Record<string, FeedSetting>,
   feedId: string,
   key: K,
@@ -1224,6 +1230,9 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   setAutoExtractDefault: (on) => {
     writeLocal('frirss_autoExtractDefault', JSON.stringify(on));
     set({ autoExtractDefault: on });
+  },
+  setFeedOpenSite: (feedId, on) => {
+    set((state) => ({ feedSettings: withServerOverride(state.feedSettings, feedId, 'openSite', on || '') }));
   },
   setFeedLayout: (feedId, layout) => {
     set((state) => ({ feedSettings: withServerOverride(state.feedSettings, feedId, 'layout', layout) }));

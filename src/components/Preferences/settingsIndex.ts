@@ -134,6 +134,7 @@ export const SETTINGS: readonly Setting[] = [
   ]),
 
   ...part('feeds', { label: 'servers.label', also: ['preferences.search.words.server', 'preferences.refresh.title', 'preferences.refresh.tokenLabel'] }),
+  ...part('feeds', { label: 'preferences.silentFeeds.title', also: ['preferences.silentFeeds.hint', 'sidebar.unsubscribe'], near: 'preferences.categories.title' }),
   ...part('feeds', { label: 'preferences.categories.title', also: ['preferences.categories.hint'] }),
 
   ...rows({ section: 'labels' }, [

@@ -108,7 +108,7 @@ function holdInPlace(target: Element, scroller: HTMLElement): void {
 }
 
 /** L'élément du corps qui porte cet `id`, ou une ancre `<a name>` de ce nom. */
-function targetIn(body: Element, id: string): Element | null {
+export function targetIn(body: Element, id: string): Element | null {
   for (const el of Array.from(body.querySelectorAll('[id], a[name]'))) {
     if (el.getAttribute('id') === id || (el.tagName === 'A' && el.getAttribute('name') === id)) return el;
   }

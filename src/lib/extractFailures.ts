@@ -18,20 +18,25 @@ import { articleVideoRef } from './youtube';
 /** Au-delà, la plus ancienne sort : la mémoire d'une longue session reste bornée. */
 export const EXTRACT_FAILURES_MAX = 500;
 
-const failed = new Set<string>();
+const failed = new Map<string, unknown>();
 
-export function rememberExtractFailure(url: string): void {
+/** `cause` : l'erreur, pour en redire la raison (`extractReason`). */
+export function rememberExtractFailure(url: string, cause?: unknown): void {
   if (!url) return;
   failed.delete(url);
-  failed.add(url);
+  failed.set(url, cause);
   if (failed.size > EXTRACT_FAILURES_MAX) {
-    const oldest = failed.values().next().value;
+    const oldest = failed.keys().next().value;
     if (oldest !== undefined) failed.delete(oldest);
   }
 }
 
 export function extractFailedBefore(url: string): boolean {
   return failed.has(url);
+}
+
+export function extractFailureCause(url: string): unknown {
+  return failed.get(url);
 }
 
 /** Un succès (demandé par le lecteur) efface l'échec retenu. */

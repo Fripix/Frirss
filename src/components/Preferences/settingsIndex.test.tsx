@@ -52,7 +52,7 @@ beforeEach(() => {
   useAiStore.setState({ config: { enabled: true, providers: [], userKeysAllowed: true, dailyCap: 50, usageToday: 0, defaultProvider: null } });
   useUiStore.setState({ limitReadingColumn: true, appLogo: 'data:image/png;base64,AA', logoMode: 'small' });
   useThemeStore.setState({ followSystem: true, labelColors: { 'user/-/label/Recettes': { color: '#ff0000' } } as never });
-  useFeedStore.setState({ labels: [{ id: 'user/-/label/Recettes' }] as never, subscriptions: [] });
+  useFeedStore.setState({ labels: [{ id: 'user/-/label/Recettes' }] as never, subscriptions: [{ id: 'feed/1', title: 'Muet', categories: [] }] as never, newestItems: { 'feed/1': 1 } });
 });
 afterEach(cleanup);
 

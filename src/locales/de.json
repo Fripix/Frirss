@@ -34,6 +34,8 @@
     "reduceText": "Text verkleinern",
     "editFeed": "Feed bearbeiten",
     "openSite": "Website öffnen",
+    "openSiteDirectly": "Website direkt öffnen",
+    "silentSince": "Nichts seit {{date}}",
     "editCategory": "Kategoriemenü",
     "autoExtract": "Volltext automatisch",
     "autoExtractOn": "Ja",
@@ -216,6 +218,19 @@
     "share": "Teilen",
     "copyLink": "Link kopieren",
     "extractUnavailable": "Vollständiger Artikel nicht verfügbar: Hier ist der Feed-Inhalt.",
+    "note": "Anmerkung",
+    "searchKeyword": "Nach „{{name}}“ suchen",
+    "extractReason": {
+      "offline": "Keine Verbindung.",
+      "refused": "Die Website gibt diese Seite nicht heraus (Code {{status}}).",
+      "gone": "Diese Seite gibt es auf der Website nicht mehr (Code {{status}}).",
+      "siteDown": "Die Website ist gestört (Code {{status}}).",
+      "notAPage": "Der Link führt nicht zu einer Textseite.",
+      "noText": "Kein lesbarer Artikel auf dieser Seite gefunden.",
+      "tooBig": "Die Seite ist zu groß, um hier gelesen zu werden.",
+      "slow": "Die Seite braucht zu lange für eine Antwort.",
+      "busy": "Zu viele Anfragen gleichzeitig. Versuche es gleich noch einmal."
+    },
     "upNext": "Als Nächstes",
     "backToList": "Zurück zur Liste"
   },
@@ -597,6 +612,10 @@
     },
     "nav": {
       "back": "Zurück"
+    },
+    "silentFeeds": {
+      "title": "Stille Feeds",
+      "hint": "Diese Feeds haben seit über drei Monaten nichts erhalten."
     },
     "categories": {
       "title": "Kategorien",

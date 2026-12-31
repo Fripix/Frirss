@@ -93,7 +93,7 @@ export function fillSwipeGhost(preview: HTMLDivElement, adj: Article, o: GhostOp
           '</span>',
         ).join('') +
         tags.map((tag) =>
-          '<span class="inline-flex items-center px-2.5 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-medium" style="background:var(--list-active);color:var(--reading-meta);border:1px solid var(--panel-border)">' + esc(tag) + '</span>',
+          '<span class="inline-flex items-center px-2.5 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-medium text-start keyword-pill" style="background:var(--list-active);color:var(--reading-meta);border:1px solid var(--panel-border)">' + esc(tag) + '</span>',
         ).join('') +
         (pill ? '<div data-ghost-ai></div>' : '') +
       '</div>'

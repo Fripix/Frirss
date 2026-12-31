@@ -34,6 +34,8 @@
     "reduceText": "Reducir el texto",
     "editFeed": "Editar la fuente",
     "openSite": "Abrir el sitio",
+    "openSiteDirectly": "Abrir directamente el sitio",
+    "silentSince": "Nada desde {{date}}",
     "editCategory": "Menú de la categoría",
     "autoExtract": "Artículo completo automático",
     "autoExtractOn": "Sí",
@@ -216,6 +218,19 @@
     "share": "Compartir",
     "copyLink": "Copiar enlace",
     "extractUnavailable": "Artículo completo no disponible: se muestra el contenido del feed.",
+    "note": "Nota",
+    "searchKeyword": "Buscar «{{name}}»",
+    "extractReason": {
+      "offline": "Sin conexión.",
+      "refused": "El sitio se niega a dar esta página (código {{status}}).",
+      "gone": "Esta página ya no existe en el sitio (código {{status}}).",
+      "siteDown": "El sitio no funciona (código {{status}}).",
+      "notAPage": "El enlace no lleva a una página de texto.",
+      "noText": "No se encontró ningún artículo legible en esta página.",
+      "tooBig": "La página es demasiado grande para leerla aquí.",
+      "slow": "La página tarda demasiado en responder.",
+      "busy": "Demasiadas solicitudes a la vez. Inténtalo de nuevo en un momento."
+    },
     "upNext": "A continuación",
     "backToList": "Volver a la lista"
   },
@@ -597,6 +612,10 @@
     },
     "nav": {
       "back": "Volver"
+    },
+    "silentFeeds": {
+      "title": "Fuentes silenciosas",
+      "hint": "Estas fuentes no han recibido nada desde hace más de tres meses."
     },
     "categories": {
       "title": "Categorías",

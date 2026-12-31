@@ -11,7 +11,7 @@ import { proxyReadUrl } from '../lib/proxyAddress';
 import { isHtmlPage, PortalPageError } from '../lib/outerAuth';
 import { cameFromOutside } from '../lib/upstreamMark';
 import {
-  extractFailedBefore, forgetExtractFailure, isExtractableUrl, isPageRefusal, rememberExtractFailure,
+  extractFailedBefore, extractFailureCause, forgetExtractFailure, isExtractableUrl, isPageRefusal, rememberExtractFailure,
 } from '../lib/extractFailures';
 
 export interface ExtractedContent {
@@ -173,7 +173,7 @@ export const FALLBACK_MARKUP_LIMITS = { maxDepth: 256, maxElements: 60_000 } as 
 /** Les types qu'on lit comme une page — ceux de la route serveur. */
 const HTML_TYPES = /^(text\/html|application\/xhtml\+xml)\b/i;
 
-/** La cible n'est pas une page (vidéo, PDF, image…) ou dépasse 2 Mo : rien
+/** La cible n'est pas une page (vidéo, PDF, image…) : rien
  *  à extraire, et aucun repli. */
 export class NotAPageError extends Error {
   constructor() { super('NOT_A_PAGE'); this.name = 'NotAPageError'; }
@@ -185,7 +185,8 @@ export class NotAPageError extends Error {
  * — voir `src/lib/extractFailures.ts` (L-03).
  */
 export class NotExtractableError extends Error {
-  constructor() { super('NOT_EXTRACTABLE'); this.name = 'NotExtractableError'; }
+  /** `cause` : l'échec retenu plus tôt dans la session, quand il est connu. */
+  constructor(readonly cause?: unknown) { super('NOT_EXTRACTABLE'); this.name = 'NotExtractableError'; }
 }
 
 /**
@@ -252,7 +253,7 @@ class NoContentError extends Error {
   constructor() { super('NO_CONTENT'); this.name = 'NoContentError'; }
 }
 
-/** La page dépasse le plafond du repli. */
+/** La page dépasse 2 Mo, au serveur (413, aucun repli) ou dans le repli. */
 class PageTooLargeError extends Error {
   constructor() { super('Page too large'); this.name = 'PageTooLargeError'; }
 }
@@ -350,7 +351,7 @@ const inFlight = new Map<string, Promise<ExtractedContent>>();
  */
 export function extractFullContent(url: string, opts: { retry?: boolean } = {}): Promise<ExtractedContent> {
   if (!isExtractableUrl(url)) return Promise.reject(new NotExtractableError());
-  if (!opts.retry && extractFailedBefore(url)) return Promise.reject(new NotExtractableError());
+  if (!opts.retry && extractFailedBefore(url)) return Promise.reject(new NotExtractableError(extractFailureCause(url)));
   const shared = inFlight.get(url);
   if (shared) return shared;
   const run = (async () => {
@@ -359,7 +360,7 @@ export function extractFullContent(url: string, opts: { retry?: boolean } = {}):
       forgetExtractFailure(url);
       return result;
     } catch (err) {
-      if (isPageFailure(err)) rememberExtractFailure(url);
+      if (isPageFailure(err)) rememberExtractFailure(url, err);
       throw err;
     } finally {
       inFlight.delete(url);
@@ -4574,7 +4575,8 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
     // 415 : le serveur a lu la cible, ce n'est pas une page. 413 : elle
     // dépasse 2 Mo, le plafond du repli aussi. Le repli relirait la même
     // réponse pour échouer — en entier, avant la 1.8.0.
-    if (served.status === 415 || served.status === 413) throw new NotAPageError();
+    if (served.status === 415) throw new NotAPageError();
+    if (served.status === 413) throw new PageTooLargeError();
     // 502 portant `upstreamStatus` : le serveur a joint le site, qui a
     // refusé la page. Le repli irait se faire refuser de même. Un 502 sans
     // lui (site injoignable depuis le serveur) garde le repli.
@@ -4667,7 +4669,7 @@ async function extractOnce(url: string): Promise<ExtractedContent> {
     }
     if (served && !('limited' in served)) return served;
   } catch (err) {
-    if (err instanceof NotAPageError || err instanceof UpstreamRefusedError || err instanceof PageTooComplexError
+    if (err instanceof NotAPageError || err instanceof PageTooLargeError || err instanceof UpstreamRefusedError || err instanceof PageTooComplexError
       || err instanceof ExtractTimeoutError || err instanceof ExtractorBusyError || err instanceof ExtractorCrashedError
       || err instanceof NoContentError || err instanceof PortalPageError) throw err;
     /* repli */

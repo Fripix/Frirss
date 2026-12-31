@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { isOffline } from '../lib/network';
 import { nextUnreadView, orderSidebarCategories, UNCATEGORIZED } from '../lib/sidebarOrder';
+import { newestItemTimes } from '../lib/silentFeeds';
 import { addFeedFailure, type AddFeedFailure } from '../lib/addFeedError';
 import {
   getSubscriptionList,
@@ -1295,6 +1296,8 @@ export interface FeedState {
   /** Non-lus des deux listes (réglage `showSpecialUnread`) — voir `src/lib/specialUnread.ts`. */
   specialUnread: SpecialUnread;
   feedErrors: Record<string, number>;
+  /** Dernier article reçu par flux, en ms, lu avec les compteurs (`lib/silentFeeds`). */
+  newestItems: Record<string, number>;
   // Le dernier chargement de la vue a échoué sans liste de secours : la liste
   // vide n'est pas un « tout est lu », elle le dit (`listBodyState`).
   listFailed: boolean;
@@ -2251,6 +2254,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   specialUnread: { starred: 0, readLater: 0 },
   offlinePrep: null,
   syncing: false,
+  newestItems: {},
   feedErrors: {}, // { [feedId]: timestamp } — tracks feeds that errored on load
   listFailed: false,
   serverRefused: false,
@@ -2494,6 +2498,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // les planchers zéro sont eux aussi ceux du nouveau serveur.
       if (String(useAuthStore.getState().activeServerId) !== String(reading.serverId)) return;
       const normalizedSubs = withPublicIcons(subs);
+      set({ newestItems: newestItemTimes(counts) });
       const countMap: Record<string, number> = {};
       counts.forEach((c) => {
         countMap[c.id] = c.count;
@@ -5074,6 +5079,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (get().savedList === 'waiting') set({ savedList: 'answered' });
       const countMap: Record<string, number> = {};
       counts.forEach((c) => { countMap[c.id] = c.count; });
+      set({ newestItems: newestItemTimes(counts) });
       serverCountIds = new Set(Object.keys(countMap));
       const next = applyZeroFloor(countMap);
       // Pastille « nouveaux articles » (discussion #14) : seules les HAUSSES des
@@ -5790,6 +5796,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       readLaterCount: 0,
       specialUnread: { starred: 0, readLater: 0 },
       feedErrors: {},
+      newestItems: {},
       listFailed: false,
       // Le refus venait du serveur quitté.
       serverRefused: false,

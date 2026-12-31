@@ -38,6 +38,8 @@
     "reduceText": "Zmniejsz tekst",
     "editFeed": "Edytuj kanał",
     "openSite": "Otwórz stronę",
+    "openSiteDirectly": "Otwieraj od razu stronę",
+    "silentSince": "Ostatni artykuł: {{date}}",
     "editCategory": "Menu kategorii",
     "autoExtract": "Automatyczny pełny artykuł",
     "autoExtractOn": "Tak",
@@ -224,6 +226,19 @@
     "share": "Udostępnij",
     "copyLink": "Kopiuj link",
     "extractUnavailable": "Pełny artykuł niedostępny: wyświetlana jest treść kanału.",
+    "note": "Przypis",
+    "searchKeyword": "Szukaj „{{name}}”",
+    "extractReason": {
+      "offline": "Brak połączenia.",
+      "refused": "Strona odmawia udostępnienia tego artykułu (kod {{status}}).",
+      "gone": "Ta strona już nie istnieje (kod {{status}}).",
+      "siteDown": "Witryna ma awarię (kod {{status}}).",
+      "notAPage": "Link nie prowadzi do strony z tekstem.",
+      "noText": "Nie znaleziono czytelnego artykułu na tej stronie.",
+      "tooBig": "Strona jest zbyt duża, by ją tu przeczytać.",
+      "slow": "Strona zbyt długo nie odpowiada.",
+      "busy": "Zbyt wiele żądań naraz. Spróbuj ponownie za chwilę."
+    },
     "upNext": "Następny",
     "backToList": "Wróć do listy"
   },
@@ -625,6 +640,10 @@
     },
     "nav": {
       "back": "Wstecz"
+    },
+    "silentFeeds": {
+      "title": "Ciche kanały",
+      "hint": "Te kanały od ponad trzech miesięcy nic nie otrzymały."
     },
     "categories": {
       "title": "Kategorie",

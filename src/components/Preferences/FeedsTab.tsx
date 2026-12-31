@@ -1,5 +1,6 @@
 import ServerList from './servers/ServerList';
 import CategoryList from './CategoryList';
+import SilentFeeds from './SilentFeeds';
 
 /**
  * Section Flux — tout ce qui concerne les flux : les serveurs FreshRSS d'où
@@ -11,6 +12,7 @@ export default function FeedsTab() {
   return (
     <div>
       <ServerList />
+      <SilentFeeds />
       <CategoryList />
     </div>
   );

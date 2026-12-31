@@ -1,5 +1,6 @@
 import type { Article } from '../types';
 import { mathAsPlain } from './mathText';
+import { shownTags } from './feedTags';
 
 /**
  * Règles de correspondance de la recherche côté client.
@@ -129,7 +130,9 @@ export function parseQuery(query: string): string[] {
  */
 export function articleHaystack(article: Article): string {
   const body = article.content || article.summary || '';
-  return normalizeForSearch(`${decodeEntities(article.title)} ${stripHtml(body)}`);
+  // Les mots-clés du flux aussi : en toucher un dans l'article le cherche.
+  const tags = shownTags(article.tags).map((tag) => ` ${decodeEntities(tag)}`).join('');
+  return normalizeForSearch(`${decodeEntities(article.title)} ${stripHtml(body)}${tags}`);
 }
 
 /** Tous les mots présents. Sans terme, rien ne correspond. */

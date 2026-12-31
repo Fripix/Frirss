@@ -29,6 +29,8 @@ import {
   savedCategories, isSavedCategory, READ_LATER_PREFIX, STARRED_PREFIX,
 } from '../../lib/savedCategories';
 import FeedFavicon from '../FeedFavicon';
+import ToggleSwitch from '../ToggleSwitch';
+import { monthOf, silentSince } from '../../lib/silentFeeds';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { resolveVersionLabel } from '../../lib/version';
 import { byData, focusFirstIfLost, focusIsLost } from '../../lib/focusWhenLost';
@@ -1095,7 +1097,7 @@ function FeedOrderPicker({ value, onChange, label }: { value: ArticleOrder | 'ra
 }
 
 export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete, onClose }: FeedContextMenuProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<'rename' | 'confirmDelete' | null>(null);
   const [renameValue, setRenameValue] = useState(feed.title);
   const { menuRef, style } = useFloatingMenu({ x, y, onClose, locked: mode === 'confirmDelete', shape: mode });
@@ -1106,6 +1108,8 @@ export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete,
   const feedSettings = useUiStore((s) => s.feedSettings);
   const setFeedAutoExtract = useUiStore((s) => s.setFeedAutoExtract);
   const setFeedLayout = useUiStore((s) => s.setFeedLayout);
+  const setFeedOpenSite = useUiStore((s) => s.setFeedOpenSite);
+  const silent = silentSince(useFeedStore((s) => s.newestItems?.[feed.id]));
   const setFeedArticleOrder = useUiStore((s) => s.setFeedArticleOrder);
   const setViewRandom = useUiStore((s) => s.setViewRandom);
   const feedAutoExtract = feedSettings[feed.id]?.autoExtract; // true | false | undefined (= suit le défaut)
@@ -1195,6 +1199,9 @@ export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete,
         title={feed.title}
       >
         {feed.title}
+        {silent !== null && (
+          <div className="font-normal truncate" style={{ color: 'var(--list-summary)' }}>{t('sidebar.silentSince', { date: monthOf(silent, i18n.language) })}</div>
+        )}
       </div>
       <div className="h-px mx-2 mb-1" style={{ background: 'var(--panel-border)' }} />
       <ContextMenuItem
@@ -1234,6 +1241,11 @@ export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete,
             onClose();
           }}
         />
+      </div>
+
+      <div className="px-3 pb-2 flex items-center justify-between gap-3">
+        <span className="text-[13px] font-medium" style={{ color: 'var(--list-title)' }}>{t('sidebar.openSiteDirectly')}</span>
+        <ToggleSwitch checked={!!overrides.openSite} onChange={(on) => setFeedOpenSite(feed.id, on)} ariaLabel={t('sidebar.openSiteDirectly')} />
       </div>
 
       {/* Per-feed layout override — falls back to the global layout when empty */}

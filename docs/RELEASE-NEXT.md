@@ -47,6 +47,15 @@ la release publiée.
 - **« Tout marquer comme lu »** est aussi dans le menu d'un flux et d'une
   catégorie (clic droit ou appui long), avec la même question et « Annuler ».
 - **« Tout est lu ! »** propose le flux suivant qui a des articles non lus.
+- **Notes de bas de page** : toucher le numéro ouvre la note sur place, quand elle est courte.
+- **Flux silencieux** : Préférences → Flux montre ceux qui n'ont rien reçu depuis
+  plus de trois mois, avec « Se désabonner ». Leur menu le dit aussi.
+- **« Ouvrir directement le site »** : un réglage du menu d'un flux, pour ceux qui
+  se lisent mieux chez eux.
+- **Mots-clés et nom du flux** : dans l'article, toucher un mot-clé le cherche,
+  toucher le nom du flux l'ouvre.
+- **Article complet indisponible** : FriRSS dit pourquoi (page disparue, site qui
+  refuse, page trop lente…).
 - **Fin d'un article** : l'article suivant, l'original et le retour à la liste
   sont à portée, sans remonter.
 - **Liste plus claire** : l'aperçu ne répète plus le titre, et disparaît quand il

@@ -21,8 +21,8 @@ export function feedOverride(
   settings: Record<string, FeedSetting>,
   serverId: ServerId,
   feedId: string,
-): { order?: ArticleOrder; layout?: string } {
+): { order?: ArticleOrder; layout?: string; openSite?: boolean } {
   const own = serverId === null || serverId === undefined ? undefined : settings[serverViewKey(serverId, feedId)];
   const published = settings[feedId];
-  return { order: own?.order || published?.order, layout: own?.layout || published?.layout };
+  return { order: own?.order || published?.order, layout: own?.layout || published?.layout, openSite: own?.openSite === true };
 }

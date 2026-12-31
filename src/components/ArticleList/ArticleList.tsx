@@ -32,6 +32,8 @@ import { revealScrollTop, listAnchor, anchoredScrollTop, listViewKey, firstVisib
 import { extractImageFromContent } from '../../lib/articleThumbnail';
 import { listThumbStyle } from '../../lib/listThumbnail';
 import { openArticleAtSource } from '../../lib/openArticleAtSource';
+import { safeHref } from '../../lib/safeHref';
+import { isOffline } from '../../lib/network';
 import { markReadOnBackgroundOpen } from '../../lib/titleLink';
 import type { RowActionSettings } from '../../lib/rowActions';
 import { timeAgo } from '../../lib/timeAgo';
@@ -423,7 +425,13 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   const rowLatest = useRef<RowHandlers | null>(null);
   useLayoutEffect(() => {
     rowLatest.current = {
-      open: openArticle,
+      // Un flux réglé sur « Ouvrir directement le site ». Hors ligne ou sans
+      // adresse, la page ne s'ouvrirait pas : l'article s'ouvre ici.
+      open: (article) => {
+        const { openSite } = feedOverride(feedSettings, activeServerId, article.sourceId);
+        if (openSite && safeHref(article.url) && !isOffline()) openArticleAtSource(article, selectArticleAtSource);
+        else openArticle(article);
+      },
       toggleStar: (article) => { void toggleStar(article); },
       toggleRead: (article) => { void toggleRead(article); },
       toggleReadLater: (article) => { void toggleReadLater(article); },
@@ -1309,6 +1317,11 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     setSearchValue('');
     setSearchOpen(false);
   }, [viewSignature]);
+
+  // Une recherche lancée ailleurs (mot-clé d'un article) : le champ ouvert la montre.
+  useEffect(() => {
+    if (searchQuery) setSearchValue((typed) => (typed.trim() === searchQuery ? typed : searchQuery));
+  }, [searchQuery]);
 
   // Keyboard shortcut asks for the search: open it — the effect above then
   // focuses the input once it exists.

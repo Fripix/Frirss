@@ -228,3 +228,11 @@ describe('articleHaystack — titre', () => {
     expect(hay).toBe(' corps');
   });
 });
+
+// Un mot-clé touché dans l'article se cherche : l'article qui le porte doit répondre.
+describe('articleHaystack — les mots-clés du flux', () => {
+  it('se cherchent comme le texte', () => {
+    const a = { title: 'T', content: '<p>corps</p>', summary: '', tags: ['Énergie &amp; climat'] } as never;
+    expect(matchesTerms(articleHaystack(a), parseQuery('énergie climat'))).toBe(true);
+  });
+});

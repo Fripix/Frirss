@@ -849,6 +849,20 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   catégorie » et pendant l'organisation. Les deux menus partagent leur coque,
   `src/hooks/useFloatingMenu.ts` (place, clavier, Échap, retour Android). Test :
   `Sidebar.markAllRead.test.tsx`.
+- **« Ouvrir directement le site »** (1.12.1) : un interrupteur du menu d'un flux.
+  Cliquer un article de ce flux, ou Entrée sur sa ligne, ouvre sa page dans un
+  onglet et le sélectionne (`openArticleAtSource`), dans toutes les vues. Hors
+  ligne ou sans adresse, il s'ouvre dans FriRSS. Passer d'un article à l'autre
+  (touches, balayage, « À suivre ») n'ouvre aucun onglet. `feedSettings.openSite`,
+  synchronisé et rangé par serveur (`feedOverride`). Test :
+  `ArticleList.openSite.test.tsx`.
+- **Flux silencieux** (1.12.1, `src/lib/silentFeeds.ts`) : un flux sans article
+  reçu depuis 90 jours dit « Rien depuis {mois} » dans son menu, et figure dans
+  Préférences → Flux avec « Se désabonner » (même confirmation). La date
+  (`newestItemTimestampUsec`) vient avec les compteurs, sans requête de plus ; un
+  flux dont FreshRSS ne garde aucun article n'est pas signalé. Aucun flux
+  silencieux : la partie n'apparaît pas. Tests : `silentFeeds.test.ts`,
+  `SilentFeeds.test.tsx`.
 - **Liens du pied** (1.4.5) : étoile GitHub et soutien (BuyMeACoffee), à côté
   de l'engrenage des préférences. Discrets (opacité 0,4), éclairés au survol :
   c'est une application qu'on ouvre vingt fois par jour, un appel au soutien
@@ -4201,6 +4215,10 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   `decodeEntities`. Passé dans `stripHtml`, « Vec<String> » perdait « String »,
   pris pour une balise, depuis que `normalizeArticle` rend les `＜ ＞` de
   FreshRSS en ASCII. Un article sans titre n'indexe aucun libellé.
+- **Les mots-clés du flux se cherchent** comme le texte (1.12.1). Toucher un
+  mot-clé dans l'article le cherche dans la vue ouverte ; l'article se referme
+  s'il cachait la liste. **Le nom du flux**, au-dessus du titre, ouvre ce flux
+  (du texte quand on y est déjà). Test : `ReadingPane.everyday.test.tsx`.
 
 > ⚠️ **L'API greader de FreshRSS n'a PAS de paramètre de recherche.** Dans
 > `p/api/greader.php`, `streamContentsFilters` ne lit que `xt`, `it`, `n`, `r`,
@@ -4549,7 +4567,15 @@ poussait la note visée 512 px plus bas (1.12.0). Tout s'arrête au premier gest
 (molette, doigt, souris, touche) ou défilement, et la compensation du
 navigateur (`overflow-anchor`) est coupée pendant ce temps pour ne pas corriger
 deux fois. Un lien vide (`href=""` ou `#`) ne fait rien :
-il rechargeait FriRSS, ou fermait l'article sur Android (1.12.0). Un clic avec une touche de modification garde le
+il rechargeait FriRSS, ou fermait l'article sur Android (1.12.0). **Un appel de
+note** (« 1 », « [12] », « * ») ouvre sa note **en bulle** à côté de lui
+(`src/lib/footnote.ts`, `NoteBubble.tsx`, 1.12.1), d'après les règles du serveur
+(`callsNote`), plus les noms de Word et une note qui renvoie à son appel
+(WordPress) ; Échap, un clic à côté ou le retour Android la ferment. Le lien de
+retour (« ↩ », « ↑ a et b ») y est retiré, un renvoi vers une autre note y reste en
+texte. **Reste un saut** ce qui ne se découpe pas sûrement : plus de 1500
+caractères, un bloc partagé par plusieurs notes, une case de tableau, ou un
+paragraphe suivi d'un autre qui pourrait être sa suite. Un clic avec une touche de modification garde le
 comportement du navigateur) —, blocs de code et citations stylés. Mode Focus
 (article seul : il masque la barre latérale et la liste, sans plein écran du
 navigateur — les libellés disaient « plein écran » jusqu'en 1.8.0, puis
@@ -7189,10 +7215,13 @@ serveur de développement en 1.4.4.)*
     retenu. Le repli, lui, attend une page : une réponse sans la marque
     `X-FriRSS-Upstream` y est refusée quand ce serveur marque les siennes ;
   - **429**, question de cadence et non de capacité : voir plus bas.
-  **Ce que le lecteur voit** sur ces refus : le message ordinaire d'échec —
-  bandeau `readingPane.extractError` pour une extraction demandée, ligne
-  discrète « Article complet indisponible… » suivie de « Réessayer » pour une
-  extraction automatique (voir plus bas), aucun texte propre au refus. Les
+  **Ce que le lecteur voit** sur ces refus : **la raison** (1.12.1,
+  `src/lib/extractReason.ts`) — site qui refuse, page disparue, site en panne
+  (avec le code), pas une page, rien de lisible, trop lourde, trop lente, trop de
+  demandes, pas de connexion —, dans le bandeau pour une extraction demandée,
+  après « Article complet indisponible… » pour une extraction automatique. Un
+  échec retenu de la session garde la sienne (`extractFailureCause`). Raison
+  inconnue : `readingPane.extractError`, comme avant. Les
   files de fond (réchauffage de la vue, préchargement, préparation hors
   ligne, favoris épinglés, revalidation) avalent l'échec : l'article garde le
   contenu du flux, ou son extrait d'une version antérieure (`getOutdatedExtract`), et un

@@ -74,6 +74,9 @@ import axios from 'axios';
 import { safeHref } from '../../lib/safeHref';
 import { openExternal } from '../../lib/openExternal';
 import { followInPageAnchor } from '../../lib/inPageAnchor';
+import { footnoteOf } from '../../lib/footnote';
+import { extractReason } from '../../lib/extractReason';
+import NoteBubble from './NoteBubble';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { clampReadingBody, READING_BODY_BOUNDS } from '../../lib/readingFontSize';
 // extractFullContent is loaded on demand (code-split) — see handleExtract.
@@ -177,6 +180,17 @@ interface SwipeTouch {
   /** Doigt posé pendant l'animation du geste précédent : le geste commencera
    *  au premier mouvement qui suit, au lieu d'être perdu. */
   waiting?: boolean;
+}
+
+/** Le nom du flux au-dessus du titre ; un bouton quand il mène quelque part. */
+function SourceName({ name, onOpen }: { name: string; onOpen?: () => void }) {
+  const look = {
+    dir: 'auto',
+    title: name,
+    className: `text-xs font-semibold uppercase tracking-wide min-w-0 truncate text-start${onOpen ? ' source-link' : ''}`,
+    style: { color: 'var(--list-source)' },
+  } as const;
+  return onOpen ? <button type="button" onClick={onOpen} {...look}>{name}</button> : <span {...look}>{name}</span>;
 }
 
 interface ReadingPaneProps {
@@ -352,6 +366,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const aiPanelAlways = useUiStore((s) => s.aiPanelAlways);
   const aiCategoryPanel = useUiStore((s) => s.aiCategoryPanel);
   const subscriptions = useFeedStore((s) => s.subscriptions);
+  const selectedFeedId = useFeedStore((s) => s.selectedFeed?.id);
   const autoSummarisedId = useRef<string | null>(null);
   const autoTranslatedId = useRef<string | null>(null);
   // Le dernier résumé traduit automatiquement : une fois par résumé reçu, si
@@ -371,6 +386,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // fonctions du rendu courant. Une place par sorte — un résumé ET une
   // traduction peuvent attendre ensemble —, vidées au changement d'article.
   const waitingForBodyRef = useRef(false);
+  const [note, setNote] = useState<{ anchor: HTMLElement; html: string; articleId?: string } | null>(null);
+  const closeNote = useCallback(() => setNote(null), []);
   const deferredSummary = useRef<{ providerId?: number; regenerate?: boolean } | null>(null);
   const deferredTranslate = useRef<{ choice?: TranslateChoice } | null>(null);
   const [translateQueued, setTranslateQueued] = useState(false);
@@ -1032,7 +1049,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       lastExtractedId.current = id;
       setExtractedContent(result);
       setExtractFor(id);
-    } catch {
+    } catch (err) {
       // Un extrait d'une version antérieure n'est pas servi en ligne (on
       // réextrait) ; si la réextraction échoue, il reste l'article complet
       // qu'on avait — celui que le hors-ligne sert — plutôt que l'erreur sur
@@ -1048,7 +1065,10 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         if (!auto && !opts.inline) keepReadLine();
         setExtractFor(id);
         setExtractErrorAuto(auto);
-        setExtractError(t('readingPane.extractError'));
+        // La raison, quand elle est connue : « Réessayer » ne sert à rien sur une page disparue.
+        const why = extractReason(err, isOffline());
+        const said = why && t(`readingPane.extractReason.${why.reason}`, { status: why.status });
+        setExtractError(said ? (auto ? `${t('readingPane.extractUnavailable')} ${said}` : said) : t(auto ? 'readingPane.extractUnavailable' : 'readingPane.extractError'));
       }
     } finally {
       // Seule l'extraction en cours d'affichage éteint l'indicateur : celle
@@ -1827,11 +1847,32 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const readingTime = readingMinutes(body.words);
   const showReadingTime = showsReadingTime(bodyState);
 
+  // Le nom du flux l'ouvre. Du texte quand on y est déjà, ou sans abonnement.
+  const sourceFeed = article && article.sourceId !== selectedFeedId ? subscriptions.find((f) => f.id === article.sourceId) : undefined;
+  const openSource = sourceFeed ? () => { setReadingFocus(false); useFeedStore.getState().selectView(sourceFeed); } : undefined;
+  // Un mot-clé se cherche dans la vue ouverte. L'article qui cache la liste
+  // (téléphone, grille, Focus) se referme pour montrer les résultats.
+  const searchKeyword = (tag: string) => {
+    setReadingFocus(false);
+    if (showBack || breakpoint === 'mobile') selectArticle(null);
+    void useFeedStore.getState().search(tag);
+  };
+
   // One listener for every facade (head + inline): swap in the real player.
   // The iframe is built through the DOM API, so the sanitizer never sees it.
   const handleVideoClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     // Un lien `#…` du corps défile dans le volet, sans toucher l'historique
     // (sur Android, le saut de fragment fermait l'article ; relecture 1.12.0-r2).
+    // Un appel de note l'ouvre sur place, en bulle.
+    const call = (e.target as Element).closest?.<HTMLElement>('a[href^="#"]');
+    if (call && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      const html = footnoteOf(call, e.currentTarget);
+      if (html) {
+        e.preventDefault();
+        setNote({ anchor: call, html, articleId: article?.id });
+        return;
+      }
+    }
     if (followInPageAnchor(e.nativeEvent, e.currentTarget, scrollContainerRef.current, article?.url)) return;
     const facade = (e.target as Element).closest?.('.yt-facade') as HTMLElement | null;
     if (!facade) return;
@@ -2239,13 +2280,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   {showListFavicons && <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />}
-                  <div
-                    dir="auto"
-                    className="text-xs font-semibold uppercase tracking-wide truncate text-start min-w-0"
-                    style={{ color: 'var(--list-source)' }}
-                  >
-                    {article.source}
-                  </div>
+                  <SourceName name={article.source} onOpen={openSource} />
                 </div>
                 <div className="text-xs truncate mt-0.5" style={{ color: 'var(--reading-meta)' }}>
                   {/* L'auteur isolé : écrit de droite à gauche (persan, arabe),
@@ -2275,14 +2310,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             /* ── Desktop: single-line layout ── */
             <div className="flex items-center gap-2 mb-3">
               {showListFavicons && <FeedFavicon iconUrl={feedIconUrl} title={article.source} size={14} />}
-              <span
-                title={article.source}
-                dir="auto"
-                className="text-xs font-semibold uppercase tracking-wide min-w-0 truncate"
-                style={{ color: 'var(--list-source)' }}
-              >
-                {article.source}
-              </span>
+              <SourceName name={article.source} onOpen={openSource} />
               {author && (
                 <>
                   <span className="flex-shrink-0" style={{ color: 'var(--reading-meta)' }}>·</span>
@@ -2377,9 +2405,12 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                 })}
                 {/* Feed tags — subtle style */}
                 {feedTags.map((tag) => (
-                  <span
+                  <button
+                    type="button"
                     key={tag}
-                    className="inline-flex items-center px-2.5 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-medium"
+                    className="inline-flex items-center px-2.5 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-medium text-start keyword-pill"
+                    title={t('readingPane.searchKeyword', { name: tag })}
+                    onClick={() => searchKeyword(tag)}
                     style={{
                       background: 'var(--list-active)',
                       color: 'var(--reading-meta)',
@@ -2387,7 +2418,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
                     }}
                   >
                     {tag}
-                  </span>
+                  </button>
                 ))}
                 {showSummarizePill && (
                   <SummarizePill
@@ -2565,7 +2596,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               style={{ color: 'var(--reading-meta)' }}
               role={extractErrorAuto ? undefined : 'alert'}
             >
-              <span>{extractErrorAuto ? t('readingPane.extractUnavailable') : extractError}</span>
+              <span>{extractError}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -2594,6 +2625,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         </article>
         </div>
       </div>
+
+      {note && note.articleId === article.id && <NoteBubble anchor={note.anchor} html={note.html} onClose={closeNote} />}
 
       {/* ── Mobile: bottom action bar (thumb-reachable) + ⋯ menu ── */}
       {isMobileOrTablet && (

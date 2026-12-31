@@ -34,6 +34,8 @@
     "reduceText": "Tekst verkleinen",
     "editFeed": "Feed bewerken",
     "openSite": "Site openen",
+    "openSiteDirectly": "Site direct openen",
+    "silentSince": "Niets sinds {{date}}",
     "editCategory": "Categoriemenu",
     "autoExtract": "Volledig artikel automatisch",
     "autoExtractOn": "Ja",
@@ -216,6 +218,19 @@
     "share": "Delen",
     "copyLink": "Link kopiëren",
     "extractUnavailable": "Volledig artikel niet beschikbaar: dit is de inhoud van de feed.",
+    "note": "Noot",
+    "searchKeyword": "Zoeken naar ‘{{name}}’",
+    "extractReason": {
+      "offline": "Geen verbinding.",
+      "refused": "De site weigert deze pagina te geven (code {{status}}).",
+      "gone": "Deze pagina bestaat niet meer op de site (code {{status}}).",
+      "siteDown": "De site heeft een storing (code {{status}}).",
+      "notAPage": "De link leidt niet naar een tekstpagina.",
+      "noText": "Geen leesbaar artikel gevonden op deze pagina.",
+      "tooBig": "De pagina is te groot om hier te lezen.",
+      "slow": "De pagina doet er te lang over om te antwoorden.",
+      "busy": "Te veel verzoeken tegelijk. Probeer het zo opnieuw."
+    },
     "upNext": "Hierna",
     "backToList": "Terug naar de lijst"
   },
@@ -597,6 +612,10 @@
     },
     "nav": {
       "back": "Terug"
+    },
+    "silentFeeds": {
+      "title": "Stille feeds",
+      "hint": "Deze feeds hebben al meer dan drie maanden niets ontvangen."
     },
     "categories": {
       "title": "Categorieën",

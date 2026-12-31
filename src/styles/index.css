@@ -529,6 +529,15 @@ html {
   }
 }
 
+/* Dans l'article : le nom du flux et les mots-clés mènent quelque part. */
+@media (hover: hover) {
+  .source-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .keyword-pill:hover { color: var(--reading-title) !important; }
+}
+/* Une note en bulle : ses paragraphes n'ont pas les marges d'un article. */
+.note-bubble > :first-child { margin-top: 0; }
+.note-bubble > :last-child { margin-bottom: 0; }
+
 /* Colonne de lecture limitée (préférence `limitReadingColumn`, désactivée
    par défaut) : sans plafond, le texte court sur toute la largeur du
    panneau et les images et vidéos suivent — sur un écran large, les lignes

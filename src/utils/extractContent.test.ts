@@ -1008,7 +1008,7 @@ describe('extractFullContent — le repli ne lit qu’une page bornée', () => {
       proxy();
       return htmlPage(pageHtml);
     }));
-    await expect(extractFullContent('https://example.com/enorme')).rejects.toThrow();
+    await expect(extractFullContent('https://example.com/enorme')).rejects.toMatchObject({ name: 'PageTooLargeError' });
     expect(proxy).not.toHaveBeenCalled();
   });
 
