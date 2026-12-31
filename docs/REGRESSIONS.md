@@ -84,7 +84,7 @@ Du plus récent au plus ancien.
 
 | ID | Corrigé en | Symptôme | Cause | Protection | État |
 |---|---|---|---|---|---|
-| REG-665 | 1.12.1 | Menu du téléphone ouvert : un lecteur d'écran lisait encore la liste derrière. | La page derrière n'était pas `inert`. | `App.phoneColumns.test.tsx` › App — la page derrière le tiroir<br>`MobileDrawer.test.tsx` › revient au bouton qui l’a ouvert | Couvert |
+| REG-665 | 1.12.1 | Menu du téléphone ouvert : un lecteur d'écran lisait encore la liste derrière. | La page derrière n'était pas `inert`. | `App.phoneColumns.test.tsx` › App — la page derrière le tiroir<br>`MobileDrawer.test.tsx` › revient au bouton qui l’a ouvert, que la page retire tant qu’il est ouvert | Couvert |
 | REG-664 | 1.12.1 | Téléphone couché : « Se désabonner » hors de l'écran, sans défilement. | Le menu n'avait pas de hauteur maximale. | `FeedContextMenu.portal.test.tsx` › ne dépasse pas l’écran et défile | Couvert |
 | REG-663 | 1.12.1 | Catégorie de Favoris ou d'À lire plus tard : vide, impossible à supprimer au doigt ; renommée ou supprimée dans les Préférences, l'ancien nom restait. | La croix n'existe pas au toucher, et le nom gardé dans les préférences ne suivait pas l'étiquette. | `SavedCategoryList.confirm.test.tsx` › une catégorie vide disparaît<br>`LabelsTab.renameOrder.test.tsx` › Préférences › Étiquettes — une catégorie rangée suit | Couvert |
 | REG-662 | 1.12.1 | Étiquette ou mot-clé très long : coupé au bord d'un téléphone. | La pastille n'avait ni largeur maximale ni césure. | aucune (mise en page) | Manuel |

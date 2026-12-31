@@ -58,7 +58,13 @@ export default function MobileDrawer({ open, onClose, children, width = 280 }: M
     if (!open) return;
     const drawer = drawerRef.current;
     return () => {
-      const opener = openerRef.current;
+      // La liste retire son bouton tant que le tiroir est ouvert, et en remet un
+      // autre : c'est lui, reconnu à son nom.
+      let opener = openerRef.current;
+      const name = opener?.getAttribute('aria-label');
+      if (opener && !opener.isConnected && name) {
+        opener = [...document.querySelectorAll('button[aria-label]')].find((b) => b.getAttribute('aria-label') === name) ?? null;
+      }
       const lost = !document.activeElement || document.activeElement === document.body || drawer?.contains(document.activeElement);
       if (lost && opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
     };
