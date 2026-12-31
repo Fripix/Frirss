@@ -10,8 +10,12 @@ import { PLAYER_FRAME } from './youtube';
  * recomposé à une autre largeur. Il est pris pendant le défilement, jamais au
  * démontage, où la fenêtre a déjà changé de largeur.
  */
-interface Spot {
+interface Spot extends SpotMark {
   id: string;
+}
+
+/** Le repère sans son article : ce qui se garde pour plus tard (`uiStore.readingSpots`). */
+export interface SpotMark {
   /** Rang du bloc ; -1 : le corps entier (texte sans paragraphe, ou fin dépassée). */
   index: number;
   /** Nombre de blocs du corps : le même corps, si le texte a changé (traduction). */
@@ -28,12 +32,18 @@ const SAVE_MS = 150;
 /** Bien après le délai de `useBreakpoint` : le volet encore là garde sa disposition. */
 const RESIZE_SETTLED_MS = 400;
 const HOLD_MS = 3000;
+/** Repris d'une lecture passée : l'article complet peut encore être en route. */
+const RESUME_HOLD_MS = 20_000;
 /** Le corps affiché (pas la vidéo d'en-tête, ni l'aperçu du balayage). */
 const BODY = '.reading-body-enter';
 const BLOCKS = `${BODY} :is(p, h1, h2, h3, h4, h5, h6, li, figure, pre, blockquote, table)`;
 const GESTURES = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
 
 let kept: Spot | null = null;
+/** L'article dont `kept` dit l'endroit, même « au début » (`null`) : le repère d'une lecture passée ne compte plus. */
+let placed: string | null = null;
+/** Lâche l'endroit repris : un autre article s'ouvre. */
+let stopResuming: (() => void) | null = null;
 
 /** Le lecteur vidéo du volet, et s'il touche la partie visible. */
 const playerIn = (box: HTMLElement) => box.querySelector<HTMLElement>(PLAYER_FRAME);
@@ -82,7 +92,7 @@ function readSpot(box: HTMLElement, id: string): Spot | null {
   };
 }
 
-function findBlock(box: HTMLElement, spot: Spot): HTMLElement | null {
+function findBlock(box: HTMLElement, spot: SpotMark): HTMLElement | null {
   if (spot.index < 0) return bodyOf(box);
   const blocks = blocksOf(box);
   const same = blocks[spot.index];
@@ -91,9 +101,30 @@ function findBlock(box: HTMLElement, spot: Spot): HTMLElement | null {
   return moved ?? (blocks.length === spot.count ? same : null) ?? null;
 }
 
-function applySpot(box: HTMLElement, spot: Spot): void {
+function applySpot(box: HTMLElement, spot: SpotMark): boolean {
   const el = findBlock(box, spot);
   if (el) box.scrollTop = Math.max(0, topIn(box, el) + spot.read * el.offsetHeight - spot.gap);
+  return !!el;
+}
+
+/** En hauteurs de volet : plus court, l'article ne se reprend pas, il se relit. */
+const LONG = 3;
+
+/**
+ * Ce qu'il faut retenir pour une prochaine ouverture : l'endroit, `null` s'il
+ * n'y a rien à reprendre (à peine entamé, ou lu jusqu'au bout), `undefined` si
+ * on n'en sait rien (article court, ou extrait affiché avant le texte où
+ * `known` avait été pris).
+ */
+function markToKeep(box: HTMLElement, spot: Spot | null, known: SpotMark | undefined): SpotMark | null | undefined {
+  const body = bodyOf(box);
+  if (!body || !box.clientHeight) return undefined;
+  const short = body.offsetHeight < LONG * box.clientHeight;
+  if (known ? blocksOf(box).length < known.count && (short || !findBlock(box, known)) : short) return undefined;
+  const left = topIn(box, body) + body.offsetHeight - box.scrollTop - box.clientHeight;
+  if (!spot || box.scrollTop < box.clientHeight / 2 || left < box.clientHeight / 4) return null;
+  const { index, count, text, read, gap } = spot;
+  return { index, count, text, read, gap };
 }
 
 /**
@@ -104,18 +135,35 @@ function applySpot(box: HTMLElement, spot: Spot): void {
  * recomposé au-dessus emportait la vidéo hors de l'écran : elle y est ramenée
  * si on la regardait, sinon c'est la ligne lue qui l'est.
  */
-export function trackReadingSpot(box: HTMLElement, id: string, stillOpen: () => boolean): () => void {
+export function trackReadingSpot(
+  box: HTMLElement, id: string, stillOpen: () => boolean,
+  resume?: { known: () => (SpotMark & { at?: number }) | undefined; keep: (mark: SpotMark | null) => void },
+): () => void {
   let width = window.innerWidth;
   let saving: ReturnType<typeof setTimeout> | undefined;
   let resizing: ReturnType<typeof setTimeout> | undefined;
   // Vraie au départ : le lecteur naît du clic sur sa vignette.
   let watching = true;
+  // Pris au défilement, comme `kept` : à la fermeture, le texte est déjà parti.
+  let mark: SpotMark | null | undefined;
+  let markedAt = 0;
+  // Une seule fois, et jamais par-dessus une lecture plus récente d'un autre appareil.
+  const keepMark = () => {
+    if (mark !== undefined && !((resume?.known()?.at ?? 0) > markedAt)) resume?.keep(mark);
+    mark = undefined;
+  };
+  // Écran éteint ou application quittée : l'article reste ouvert ici, mais
+  // peut se reprendre ailleurs. En capture : avant l'envoi des réglages (`prefsSync`).
+  const onHide = () => { if (document.visibilityState === 'hidden') { if (saving) { clearTimeout(saving); save(); } keepMark(); } };
   const save = () => {
     saving = undefined;
     // La fenêtre vient de changer de largeur : ce qu'on lirait là n'est plus
     // l'endroit du lecteur.
     if (window.innerWidth !== width) return;
     kept = readSpot(box, id);
+    placed = id;
+    if (resume) mark = markToKeep(box, kept, resume.known());
+    markedAt = Date.now();
     const player = playerIn(box);
     watching = !player || inView(box, player);
   };
@@ -137,34 +185,53 @@ export function trackReadingSpot(box: HTMLElement, id: string, stillOpen: () => 
   };
   box.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onResize);
+  window.addEventListener('visibilitychange', onHide, true);
   return () => {
+    stopResuming?.();
     clearTimeout(saving);
     clearTimeout(resizing);
     box.removeEventListener('scroll', onScroll);
     window.removeEventListener('resize', onResize);
-    if (!stillOpen()) kept = null;
+    window.removeEventListener('visibilitychange', onHide, true);
+    if (!stillOpen()) {
+      kept = null;
+      placed = null;
+      keepMark();
+    }
   };
 }
 
 /**
- * Remet l'article `id` où il en était, s'il est resté ouvert. L'endroit est
+ * Remet l'article `id` où il en était, s'il est resté ouvert, sinon à l'endroit
+ * `past` d'une lecture passée (`onResumed`, une fois posé). L'endroit est
  * tenu un court moment : l'article complet ou une image qui arrive au-dessus
  * déplace le texte. Le premier geste du lecteur y met fin.
  */
-export function restoreReadingSpot(box: HTMLElement, id: string): (() => void) | undefined {
-  const spot = kept;
-  if (spot?.id !== id) return undefined;
-  applySpot(box, spot);
+export function restoreReadingSpot(box: HTMLElement, id: string, past?: SpotMark, onResumed?: () => void): (() => void) | undefined {
+  stopResuming?.();
+  const open = placed === id;
+  const spot = open ? kept : past;
+  if (!spot) return undefined;
+  let said = open;
+  const apply = () => {
+    // Tout tient dans l'écran : rien n'a bougé, rien à dire.
+    if (!applySpot(box, spot) || said || !box.scrollTop) return;
+    said = true;
+    onResumed?.();
+  };
+  apply();
   const content = box.firstElementChild;
   if (typeof ResizeObserver === 'undefined' || !content) return undefined;
-  const observer = new ResizeObserver(() => applySpot(box, spot));
+  const observer = new ResizeObserver(apply);
   observer.observe(content);
   const stop = () => {
     clearTimeout(timer);
     observer.disconnect();
     GESTURES.forEach((g) => window.removeEventListener(g, stop, true));
+    if (stopResuming === stop) stopResuming = null;
   };
-  const timer = setTimeout(stop, HOLD_MS);
+  stopResuming = stop;
+  const timer = setTimeout(stop, open ? HOLD_MS : RESUME_HOLD_MS);
   GESTURES.forEach((g) => window.addEventListener(g, stop, { capture: true, passive: true }));
   return stop;
 }
@@ -172,4 +239,5 @@ export function restoreReadingSpot(box: HTMLElement, id: string): (() => void) |
 /** Tests seulement. */
 export function forgetReadingSpot(): void {
   kept = null;
+  placed = null;
 }

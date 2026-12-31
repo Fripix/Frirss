@@ -29,6 +29,7 @@ import {
   savedCategories, isSavedCategory, READ_LATER_PREFIX, STARRED_PREFIX,
 } from '../../lib/savedCategories';
 import FeedFavicon from '../FeedFavicon';
+import { isSavedSearch, savedSearchesOf, searchHere, type SavedSearch } from '../../lib/savedSearches';
 import ToggleSwitch from '../ToggleSwitch';
 import { monthOf, silentSince } from '../../lib/silentFeeds';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
@@ -143,13 +144,41 @@ export default function Sidebar() {
   const [dragItem, setDragItem] = useState<DragItem | null>(null);
   const [addFeedOpen, setAddFeedOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<
-    { x: number; y: number } & ({ feed: Subscription; category?: undefined } | { feed?: undefined; category: { name: string; open: () => void } }) | null
+    { x: number; y: number } & (
+      | { feed: Subscription; category?: undefined; search?: undefined }
+      | { feed?: undefined; category: { name: string; open: () => void }; search?: undefined }
+      | { feed?: undefined; category?: undefined; search: SavedSearch }
+    ) | null
   >(null);
   // « Tout lu » porte sur la vue affichée : le menu l'ouvre, puis la liste pose
   // sa propre question (nombre, anciens seulement, « Annuler »). Une vue en
   // ordre aléatoire ne se marque pas.
   const randomViews = useUiStore((s) => s.randomViews);
   const activeServerId = useAuthStore((s) => s.activeServerId);
+  // Recherches enregistrées : la vue où elles ont été faites, puis la recherche.
+  const savedSearches = useUiStore((s) => s.savedSearches);
+  const searches = useMemo(() => savedSearchesOf(savedSearches, activeServerId), [savedSearches, activeServerId]);
+  const searchQuery = useFeedStore((s) => s.searchQuery);
+  const currentSearch = searchQuery ? searches.find((s) => isSavedSearch([s], searchHere(searchQuery, activeServerId, selectedFeed, filter))) : undefined;
+  /** La vue de la recherche, sous son nom d'aujourd'hui ; absente : disparue. */
+  const viewOf = (s: SavedSearch): Subscription | undefined => {
+    const id = s.view?.id;
+    if (!id) return undefined;
+    if (id === ALL_LABELS_STREAM) return { id, title: t('sidebar.allLabels') } as Subscription;
+    return subscriptions.find((f) => f.id === id)
+      ?? (labels.some((l) => l.id === id) || categories.some((c) => c.id === id) ? (s.view as Subscription) : undefined);
+  };
+  const searchLabel = (s: SavedSearch) => {
+    const where = (viewOf(s) ?? s.view)?.title ?? (s.filter ? t(s.filter === 'starred' ? 'sidebar.starred' : 'sidebar.readLater') : '');
+    return where ? `${s.q} · ${where}` : s.q;
+  };
+  const openSearch = (s: SavedSearch) => {
+    const known = viewOf(s);
+    // Sa vue a disparu : partout, plutôt que nulle part.
+    selectView(known ?? null, s.filter ?? (known ? undefined : 'all'));
+    void useFeedStore.getState().search(s.q);
+    closeDrawer();
+  };
   const canMarkAll = (viewId: string, unread: number) => unread > 0 && !randomViews[randomViewKey(activeServerId, viewId)];
   const openThenMarkAll = (open: () => void) => {
     open();
@@ -667,7 +696,7 @@ export default function Sidebar() {
             </svg>
           }
           label={t('sidebar.allFeeds')}
-          active={homeEntryActive('all', { hasFeed: !!selectedFeed, filter, scope: unreadOnlyScope, homeEntry })}
+          active={!currentSearch && homeEntryActive('all', { hasFeed: !!selectedFeed, filter, scope: unreadOnlyScope, homeEntry })}
           count={totalUnread}
           onClick={() => { selectHomeAll(); closeDrawer(); }}
         />
@@ -679,7 +708,7 @@ export default function Sidebar() {
             </svg>
           }
           label={t('sidebar.unread')}
-          active={homeEntryActive('unread', { hasFeed: !!selectedFeed, filter, scope: unreadOnlyScope, homeEntry })}
+          active={!currentSearch && homeEntryActive('unread', { hasFeed: !!selectedFeed, filter, scope: unreadOnlyScope, homeEntry })}
           count={totalUnread}
           onClick={() => { selectView(null, 'unread'); closeDrawer(); }}
         />
@@ -690,7 +719,7 @@ export default function Sidebar() {
             </svg>
           }
           label={t('sidebar.starred')}
-          active={filter === 'starred' && !selectedFeed}
+          active={!currentSearch && filter === 'starred' && !selectedFeed}
           count={starredRow.count}
           badge={starredRow.badge}
           badgeColor="var(--sidebar-star)"
@@ -712,7 +741,7 @@ export default function Sidebar() {
             </svg>
           }
           label={t('sidebar.readLater')}
-          active={filter === 'readlater' && !selectedFeed}
+          active={!currentSearch && filter === 'readlater' && !selectedFeed}
           count={readLaterRow.count}
           badge={readLaterRow.badge}
           badgeColor="var(--sidebar-readlater)"
@@ -727,6 +756,22 @@ export default function Sidebar() {
           hasChildren={hasSaved(READ_LATER_PREFIX)}
         />
         <SavedCategoryList prefix={READ_LATER_PREFIX} adding={addingIn === READ_LATER_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === READ_LATER_PREFIX ? null : cur))} />
+
+        {searches.map((s) => (
+          <FilterItem
+            key={`${s.view?.id ?? ''}|${s.filter ?? ''}|${s.q}`}
+            icon={
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+            }
+            label={searchLabel(s)}
+            active={s === currentSearch}
+            onClick={() => openSearch(s)}
+            onContextMenu={(e) => { e.preventDefault(); setContextMenu({ search: s, x: e.clientX, y: e.clientY }); }}
+            onLongPress={(point) => setContextMenu({ search: s, ...point })}
+          />
+        ))}
 
         {!labelsAfterFeeds && labelSection}
 
@@ -932,6 +977,15 @@ export default function Sidebar() {
       </div>
 
       {addFeedOpen && <AddFeedDialog onClose={() => setAddFeedOpen(false)} />}
+      {contextMenu?.search && (
+        <SearchContextMenu
+          name={searchLabel(contextMenu.search)}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onRemove={() => useUiStore.getState().toggleSavedSearch(contextMenu.search)}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
       {contextMenu?.category && (
         <CategoryContextMenu
           name={contextMenu.category.name}
@@ -1333,6 +1387,30 @@ function CategoryContextMenu({ name, x, y, onMarkAllRead, onClose }: CategoryCon
     , document.body);
 }
 
+/** Le menu d'une recherche enregistrée. */
+function SearchContextMenu({ name, x, y, onRemove, onClose }: { name: string; x: number; y: number; onRemove: () => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { menuRef, style } = useFloatingMenu({ x, y, onClose });
+  useOnServerChange(onClose);
+  return createPortal(
+    <div ref={menuRef} style={style} className="py-1" data-floating-surface>
+      <div dir="auto" className="px-3 pt-1 pb-1.5 text-[11px] font-semibold truncate" style={{ color: 'var(--list-title)' }} title={name}>
+        {name}
+      </div>
+      <div className="h-px mx-2 mb-1" style={{ background: 'var(--panel-border)' }} />
+      <ContextMenuItem
+        icon={
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        }
+        label={t('articleList.unsaveSearch')}
+        onClick={() => { onRemove(); onClose(); }}
+      />
+    </div>
+    , document.body);
+}
+
 function MarkAllReadItem({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
   return (
@@ -1692,7 +1770,7 @@ interface FilterItemProps {
   /** Right-click handler — used to manage the saved categories. */
   onContextMenu?: (e: ReactMouseEvent) => void;
   /** Appui long au doigt. */
-  onLongPress?: () => void;
+  onLongPress?: (point: { x: number; y: number }) => void;
   /** « + » au bout de la ligne : une nouvelle catégorie dans cette section. */
   onAdd?: () => void;
   /** Optional chevron to reveal the saved categories underneath. */
@@ -1702,7 +1780,7 @@ interface FilterItemProps {
 }
 
 export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onLongPress, onAdd, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
-  const press = useLongPress(() => onLongPress?.(), { enabled: !!onLongPress });
+  const press = useLongPress((point) => onLongPress?.(point), { enabled: !!onLongPress });
   const { t } = useTranslation();
   const [dragOver, setDragOver] = useState(false);
   const chevronId = useId();

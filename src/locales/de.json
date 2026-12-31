@@ -117,6 +117,8 @@
     "layoutScopeAll": "alle Feeds",
     "recentSearches": "Zuletzt",
     "forgetSearch": "Diese Suche vergessen",
+    "saveSearch": "Diese Suche speichern",
+    "unsaveSearch": "Diese Suche aus der Seitenleiste entfernen",
     "listFavicons": "Feed-Symbole",
     "showListFavicons": "Feed-Symbole anzeigen",
     "hideListFavicons": "Feed-Symbole ausblenden",
@@ -220,6 +222,8 @@
     "extractUnavailable": "Vollständiger Artikel nicht verfügbar: Hier ist der Feed-Inhalt.",
     "note": "Anmerkung",
     "searchKeyword": "Nach „{{name}}“ suchen",
+    "resumed": "Weiter an der letzten Lesestelle",
+    "fromStart": "Anfang",
     "extractReason": {
       "offline": "Keine Verbindung.",
       "refused": "Die Website gibt diese Seite nicht heraus (Code {{status}}).",

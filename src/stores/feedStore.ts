@@ -4753,6 +4753,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         return false;
       }
       useUiStore.getState().moveViewRandom(useAuthStore.getState().activeServerId, oldLabelId, newLabelId);
+      useUiStore.getState().renameSavedSearches(useAuthStore.getState().activeServerId, oldLabelId, newLabelId, name);
       // Update all articles that had the old label
       set((state) => {
         const updateLabels = (a: Article): Article => {
@@ -4841,6 +4842,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Même contrôle que pour une étiquette : seule la liste relue fait foi.
       if (subs !== before && (!carried(newId) || carried(categoryId))) return false;
       useUiStore.getState().moveViewRandom(useAuthStore.getState().activeServerId, categoryId, newId);
+      useUiStore.getState().renameSavedSearches(useAuthStore.getState().activeServerId, categoryId, newId, name);
       followRenamedView(set, get, categoryId, newId, name);
       return true;
     } catch {

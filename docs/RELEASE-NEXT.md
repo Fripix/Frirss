@@ -48,6 +48,10 @@ la release publiée.
   catégorie (clic droit ou appui long), avec la même question et « Annuler ».
 - **« Tout est lu ! »** propose le flux suivant qui a des articles non lus.
 - **Notes de bas de page** : toucher le numéro ouvre la note sur place, quand elle est courte.
+- **Reprendre un long article** : il se rouvre là où vous l'aviez laissé, aussi
+  sur un autre appareil.
+- **Recherches enregistrées** : le signet à côté d'une recherche la garde dans la
+  barre latérale.
 - **Flux silencieux** : Préférences → Flux montre ceux qui n'ont rien reçu depuis
   plus de trois mois, avec « Se désabonner ». Leur menu le dit aussi.
 - **« Ouvrir directement le site »** : un réglage du menu d'un flux, pour ceux qui

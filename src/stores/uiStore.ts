@@ -1,3 +1,5 @@
+import { renameSavedSearches, toggleSavedSearch, type SavedSearch } from '../lib/savedSearches';
+import type { SpotMark } from '../lib/readingSpot';
 import { savedCategoryOf } from '../lib/savedCategories';
 import { create, type StateCreator } from 'zustand';
 import { normalizeArticleOrder, normalizeArticleSort, type ArticleOrder, type ArticleSort } from '../lib/effectiveOrder';
@@ -240,6 +242,8 @@ export interface Toast {
 /** Au-delà, les plus anciens sortent — une pile de messages masquerait l'app.
  *  Sauf ceux marqués `keep`, qui partent d'eux-mêmes. */
 export const MAX_TOASTS = 3;
+/** Au-delà, l'article laissé en route depuis le plus longtemps est oublié. */
+const MAX_READING_SPOTS = 30;
 
 export interface UiState {
   /** Fenêtre d'aide-mémoire des raccourcis (`?`). Ni persistée ni synchronisée. */
@@ -456,6 +460,13 @@ export interface UiState {
    * into it; it is materialised as a real label on the first article.
    */
   savedCategoryNames: Record<string, string[]>;
+  /** Où reprendre les longs articles quittés en route : `serveur|article`. */
+  readingSpots: Record<string, SpotMark & { at: number }>;
+  setReadingSpot: (key: string, mark: SpotMark | null) => void;
+  /** Recherches gardées dans la barre latérale ; à lire par `savedSearchesOf()`. */
+  savedSearches: SavedSearch[];
+  toggleSavedSearch: (search: SavedSearch) => void;
+  renameSavedSearches: (serverId: string | number | null | undefined, oldId: string, newId: string, title: string) => void;
   addSavedCategory: (prefix: string, name: string) => void;
   removeSavedCategory: (prefix: string, name: string) => void;
   /** Une étiquette renommée, déplacée ou supprimée (`null`) : le nom gardé suit. */
@@ -1031,6 +1042,34 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   },
 
   savedCategoryNames: loadJson('frirss_savedCategoryNames', {} as Record<string, string[]>),
+  readingSpots: loadJson('frirss_readingSpots', {} as Record<string, SpotMark & { at: number }>),
+  setReadingSpot: (key, mark) => {
+    set((state) => {
+      const { [key]: before, ...others } = state.readingSpots;
+      if (!mark && !before) return {};
+      // Le même endroit : rien à renvoyer à chaque passage à l'arrière-plan.
+      if (mark && before && before.index === mark.index && before.read === mark.read && before.gap === mark.gap && before.count === mark.count) return {};
+      const recent = Object.entries(others).sort(([, a], [, b]) => (b?.at || 0) - (a?.at || 0));
+      const next = Object.fromEntries(mark ? [[key, { ...mark, at: Date.now() }], ...recent].slice(0, MAX_READING_SPOTS) : recent);
+      writeLocal('frirss_readingSpots', JSON.stringify(next));
+      return { readingSpots: next };
+    });
+  },
+  savedSearches: loadJson('frirss_savedSearches', [] as SavedSearch[]),
+  toggleSavedSearch: (search) => {
+    set((state) => {
+      const next = toggleSavedSearch(state.savedSearches, search);
+      writeLocal('frirss_savedSearches', JSON.stringify(next));
+      return { savedSearches: next };
+    });
+  },
+  renameSavedSearches: (serverId, oldId, newId, title) => {
+    const before = get().savedSearches;
+    const next = renameSavedSearches(before, serverId, oldId, newId, title);
+    if (next === before) return;
+    writeLocal('frirss_savedSearches', JSON.stringify(next));
+    set({ savedSearches: [...next] });
+  },
   addSavedCategory: (prefix, name) => {
     const clean = name.trim().replace(/\//g, ' ');
     if (!clean) return;
@@ -1479,7 +1518,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
       'showFavicons', 'topbarVisible', 'topbarChosen', 'categoryOrder', 'feedOrder',
       'labelOrder', 'labelSortAlpha', 'labelsAfterFeeds', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread', 'showDateSeparators', 'gridDateSeparators',
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts',
-      'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
+      'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
       'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons', 'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed',
       'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView', 'aiPanelCollapsed', 'aiSummaryRatio',
       'gridCardWidth', 'gridImageRatio', 'gridCardFill',
@@ -1563,7 +1602,7 @@ export const UI_SYNC_KEYS = [
   'categoryOrder', 'feedOrder', 'labelOrder', 'labelSortAlpha', 'labelsAfterFeeds', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread',
   'showDateSeparators', 'gridDateSeparators', 'showSourceInFeed', 'showSourceInAll',
   'feedSettings', 'appTitle', 'appLogo', 'logoMode', 'shortcuts',
-  'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
+  'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
   'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons',
   'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed', 'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView',
   'aiPanelCollapsed', 'aiSummaryRatio', 'gridCardWidth', 'gridImageRatio', 'gridCardFill',

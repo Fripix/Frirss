@@ -38,6 +38,7 @@ const ALICE_PREFS: Prefs = {
   aiTranslationLanguage: 'de', aiTranslationProvider: 5, aiCategoryAutoTranslate: { Avocat: true }, aiCategoryAutoSummary: { Avocat: true },
   aiAutoTranslateConfirmed: true, aiAutoSummaryConfirmed: true, aiPanelAlways: false, aiCategoryPanel: { Avocat: true },
   aiAutoSummaryTranslate: true, aiCategoryAutoSummaryTranslate: { Avocat: true },
+  readingSpots: { '1|a': { index: 1, count: 9, text: 'Avocat', read: 0, gap: 0, at: 1 } }, savedSearches: [{ q: 'Avocat', server: '1' }],
   theme: { name: 'Thème d’Alice', colors: { accent: '#123456' }, fontSizes: { 'list-title': '19' } },
   savedThemes: [{ name: 'Thème d’Alice', colors: { accent: '#123456' }, fontSizes: {} }],
   labelColors: { [label('Divorce')]: { color: '#ff0000', inherit: true } },

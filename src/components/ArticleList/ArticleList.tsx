@@ -51,6 +51,7 @@ import NewArticlesBanner from './NewArticlesBanner';
 import { newArticlesOffsetStyle, newArticlesPlacement } from '../../lib/newArticles';
 import SearchScanBar from './SearchScanBar';
 import SearchBar from './SearchBar';
+import SaveSearchButton from './SaveSearchButton';
 import ConfirmDialog from '../ConfirmDialog';
 import Highlighted from './Highlighted';
 import { resultSummary, NARROW_SUMMARY } from '../../lib/searchHighlight';
@@ -1943,6 +1944,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
             <span className="text-[11px] flex-1 truncate" style={{ color: 'var(--accent)' }}>
               {searchQuery}
             </span>
+            <SaveSearchButton className="p-0.5 rounded transition-colors hover-tint" color="var(--accent)" />
             <button
               onClick={handleClearSearch}
               aria-label={t('articleList.clearSearch')}

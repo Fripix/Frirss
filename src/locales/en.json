@@ -117,6 +117,8 @@
     "layoutScopeAll": "all feeds",
     "recentSearches": "Recent",
     "forgetSearch": "Forget this search",
+    "saveSearch": "Save this search",
+    "unsaveSearch": "Remove this search from the sidebar",
     "listFavicons": "Feed icons",
     "showListFavicons": "Show feed icons",
     "hideListFavicons": "Hide feed icons",
@@ -220,6 +222,8 @@
     "extractUnavailable": "Full article unavailable: showing the feed content.",
     "note": "Note",
     "searchKeyword": "Search for “{{name}}”",
+    "resumed": "Picked up where you left off",
+    "fromStart": "Start",
     "extractReason": {
       "offline": "No connection.",
       "refused": "The site refuses to provide this page (code {{status}}).",

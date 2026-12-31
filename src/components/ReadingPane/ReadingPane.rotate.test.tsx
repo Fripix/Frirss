@@ -37,6 +37,7 @@ vi.mock('../../i18n', () => ({ default: { t: (k: string) => k } }));
 import ReadingPane from './ReadingPane';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useAuthStore } from '../../stores/authStore';
 import { putExtract } from '../../lib/extractCache';
 import { forgetReadingSpot } from '../../lib/readingSpot';
 
@@ -125,6 +126,7 @@ afterEach(() => {
   cleanup();
   for (const [name, d] of saved.splice(0)) {
     if (d) Object.defineProperty(HTMLElement.prototype, name, d);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
   }
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -299,5 +301,146 @@ describe('Tourner l’appareil pendant une vidéo : le volet reste', () => {
     await scrollTo(HEAD + 1010);
     await turn(700);
     expect(box().scrollTop).toBe(HEAD + 1010);
+  });
+});
+
+// 40 paragraphes de 50 px sous 200 px d'en-tête, dans un volet de 500 px.
+describe('reprendre un long article', () => {
+  const spots = () => useUiStore.getState().readingSpots;
+  const say = vi.fn();
+  beforeEach(() => {
+    cleanup();
+    forgetReadingSpot();
+    window.innerWidth = 1200;
+    saved.push(['clientHeight', Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')]);
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 500 });
+    say.mockReset();
+    useUiStore.setState({ readingSpots: {}, pushToast: say } as never);
+    useAuthStore.setState({ activeServerId: '1' } as never);
+    useFeedStore.setState({ selectedArticle: null } as never);
+  });
+
+  it('fermé au milieu puis rouvert, même sur un autre appareil : au même paragraphe, et le dit', async () => {
+    render(<ReadingPane />);
+    await show(art('a'));
+    await scrollTo(HEAD + 1000);
+    await show(null);
+    expect(Object.keys(spots())).toEqual(['1|a']);
+    forgetReadingSpot(); cleanup(); // l'autre appareil n'a que les réglages
+    render(<ReadingPane />);
+    await show(art('b'));
+    expect(say).not.toHaveBeenCalled();
+    await show(art('a'));
+    expect(topBlock()).toBe('a 20');
+    expect(say).toHaveBeenCalledTimes(1);
+    act(() => say.mock.calls[0][1].action.run());
+    expect(box().scrollTop).toBe(0);
+  });
+
+  it('l’extrait d’abord : reprend quand l’article complet arrive, et n’oublie rien d’ici là', async () => {
+    useUiStore.setState({ readingSpots: { '1|a': { index: 20, count: 40, text: 'a 20', read: 0, gap: 0, at: 1 } } } as never);
+    render(<ReadingPane />);
+    await show(art('a', '<p>extrait</p>'));
+    expect(say).not.toHaveBeenCalled();
+    await scrollTo(10);
+    await show(null);
+    expect(spots()['1|a']).toBeTruthy();
+    await show(art('a', '<p>extrait</p>'));
+    await show(art('a'));
+    act(() => resized.forEach((f) => f()));
+    expect(topBlock()).toBe('a 20');
+    expect(say).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['lu jusqu’au bout', HEAD + 2000 - 500],
+    ['remonté au début', 0],
+  ])('%s : oublié', async (_n, top) => {
+    useUiStore.setState({ readingSpots: { '1|a': { index: 20, count: 40, text: 'a 20', read: 0, gap: 0, at: 1 } } } as never);
+    render(<ReadingPane />);
+    await show(art('a'));
+    await scrollTo(top);
+    await show(null);
+    expect(spots()).toEqual({});
+  });
+
+  it('un article court, ou à peine entamé, n’est pas retenu', async () => {
+    render(<ReadingPane />);
+    await show(art('c', paragraphs('c', 20)));
+    await scrollTo(HEAD + 300);
+    await show(art('a'));
+    await scrollTo(100);
+    await show(null);
+    expect(spots()).toEqual({});
+  });
+
+  it('l’application passe à l’arrière-plan : retenu aussitôt', async () => {
+    render(<ReadingPane />);
+    await show(art('a'));
+    await scrollTo(HEAD + 1000);
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    expect(spots()['1|a']).toMatchObject({ index: 20, text: 'a 20' });
+    hidden.mockRestore();
+  });
+
+  it('revenu au début puis appareil tourné : reste au début', async () => {
+    useUiStore.setState({ readingSpots: { '1|a': { index: 20, count: 40, text: 'a 20', read: 0, gap: 0, at: 1 } } } as never);
+    render(<ReadingPane />);
+    await show(art('a'));
+    await scrollTo(0);
+    for (let i = 0; i < 2; i++) {
+      cleanup();
+      render(<ReadingPane />);
+      expect(box().scrollTop).toBe(0);
+    }
+    expect(say).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['l’appareil se verrouille', 'l’article se ferme'])('lu plus loin sur un autre appareil : %s ici, son endroit reste', async (how) => {
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const lock = () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    render(<ReadingPane />);
+    await show(art('a'));
+    await scrollTo(HEAD + 1000);
+    if (how.includes('verrouille')) lock();
+    const further = { index: 30, count: 40, text: 'a 30', read: 0, gap: 0, at: Date.now() + 5000 };
+    act(() => useUiStore.setState({ readingSpots: { '1|a': further } } as never));
+    if (how.includes('verrouille')) lock(); else await show(null);
+    expect(spots()['1|a']).toEqual(further);
+    hidden.mockRestore();
+  });
+
+  it('repris dans un texte plus court que celui où l’endroit fut pris, puis lu jusqu’au bout : oublié', async () => {
+    useUiStore.setState({ readingSpots: { '1|a': { ...{ index: 20, count: 40, text: 'a 20', read: 0, gap: 0, at: 1 }, count: 42 } } } as never);
+    render(<ReadingPane />);
+    await show(art('a'));
+    expect(topBlock()).toBe('a 20');
+    await scrollTo(HEAD + 2000 - 500);
+    await show(null);
+    expect(spots()).toEqual({});
+  });
+
+  it('l’article tient dans l’écran : rien n’a bougé, rien n’est dit', async () => {
+    useUiStore.setState({ readingSpots: { '1|a': { index: 20, count: 40, text: 'a 20', read: 0, gap: 0, at: 1 } } } as never);
+    render(<ReadingPane />);
+    const still = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    Object.defineProperty(Element.prototype, 'scrollTop', { configurable: true, get: () => 0, set: () => {} });
+    await show(art('a'));
+    Object.defineProperty(Element.prototype, 'scrollTop', still);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('les trente plus récents seulement, et une valeur illisible ne casse rien', async () => {
+    const old = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`1|o${i}`, { index: 1, count: 9, text: 'x', read: 0, gap: 0, at: i + 1 }]));
+    useUiStore.setState({ readingSpots: { ...old, '1|b': 'cassé' } } as never);
+    render(<ReadingPane />);
+    await show(art('b'));
+    await show(art('a'));
+    await scrollTo(HEAD + 1000);
+    await show(null);
+    expect(Object.keys(spots())).toHaveLength(30);
+    expect(spots()['1|a']).toBeTruthy();
+    expect(spots()['1|o0']).toBeUndefined();
   });
 });

@@ -121,6 +121,8 @@
     "layoutScopeAll": "усі стрічки",
     "recentSearches": "Нещодавні",
     "forgetSearch": "Забути цей пошук",
+    "saveSearch": "Зберегти цей пошук",
+    "unsaveSearch": "Прибрати цей пошук із бічної панелі",
     "listFavicons": "Іконки стрічок",
     "showListFavicons": "Показати іконки стрічок",
     "hideListFavicons": "Приховати іконки стрічок",
@@ -228,6 +230,8 @@
     "extractUnavailable": "Повна стаття недоступна: показано вміст стрічки.",
     "note": "Примітка",
     "searchKeyword": "Шукати «{{name}}»",
+    "resumed": "Продовжено з місця, де ви зупинилися",
+    "fromStart": "Початок",
     "extractReason": {
       "offline": "Немає з’єднання.",
       "refused": "Сайт відмовляється надати цю сторінку (код {{status}}).",

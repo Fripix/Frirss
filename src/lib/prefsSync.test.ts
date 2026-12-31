@@ -50,6 +50,24 @@ describe('hydratePrefs — lecture en échec', () => {
     vi.useRealTimers();
   });
 
+  // iOS fige la page aussitôt : l'envoi différé ne partait qu'au retour.
+  it('l’application passe à l’arrière-plan : ce qui attend part tout de suite', async () => {
+    get.mockResolvedValue({ showFavicons: true } as never);
+    signIn(1);
+    await hydratePrefs();
+    save.mockClear();
+    useUiStore.getState().setReadingSpot('1|a', { index: 1, count: 9, text: 'x', read: 0, gap: 0 });
+    expect(save).not.toHaveBeenCalled();
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    hidden.mockRestore();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(Object.keys(save.mock.calls[0][0] as object)).toEqual(['readingSpots']);
+    const kept = useUiStore.getState().readingSpots;
+    useUiStore.getState().setReadingSpot('1|a', { index: 1, count: 9, text: 'x', read: 0, gap: 0 });
+    expect(useUiStore.getState().readingSpots).toBe(kept);
+  });
+
   it.each([
     ['une erreur 500', http(500)],
     ['une erreur réseau', new Error('Network Error')],

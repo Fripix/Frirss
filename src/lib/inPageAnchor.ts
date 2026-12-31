@@ -27,16 +27,12 @@ export function followInPageAnchor(event: MouseEvent, body: Element, scroller: H
   const link = (event.target as Element | null)?.closest?.('a[href], area[href]');
   if (!link || !body.contains(link)) return false;
   const href = (link.getAttribute('href') || '').trim();
-  if (href && href[0] !== '#') return false;
+  const here = !href || href[0] === '#';
+  // Dans le texte d'un flux, FreshRSS rend le lien absolu : pris si sa cible est là.
+  const target = here || fromHere(href, pageUrl) ? anchorOf(href, body) : null;
+  if (!here && !target) return false;
   event.preventDefault();
   if (href.length < 2) return false;
-  let id = href.slice(1);
-  try {
-    id = decodeURIComponent(id);
-  } catch {
-    // Une ancre mal codée se compare telle quelle.
-  }
-  const target = targetIn(body, id);
   if (target) {
     if (scroller) {
       stopHolding?.();
@@ -107,10 +103,40 @@ function holdInPlace(target: Element, scroller: HTMLElement): void {
   stopHolding = stop;
 }
 
+/**
+ * Un `#…` de l'article, rendu absolu par FreshRSS : sur l'adresse de l'article,
+ * ou sur celle du site qui la contient. Une autre page du site n'en est pas un.
+ */
+export function fromHere(href: string, pageUrl: string | null | undefined): boolean {
+  try {
+    const a = new URL(href);
+    const b = new URL(pageUrl || '');
+    if (a.host !== b.host || (a.search && a.search !== b.search)) return false;
+    return a.pathname === b.pathname || (a.pathname.endsWith('/') && b.pathname.startsWith(a.pathname));
+  } catch {
+    return false;
+  }
+}
+
+/** L'ancre du corps que nomme la fin (`#…`) de cette adresse. */
+export function anchorOf(href: string, body: Element): Element | null {
+  const at = href.indexOf('#');
+  const id = at < 0 ? '' : href.slice(at + 1);
+  if (!id) return null;
+  try {
+    return targetIn(body, decodeURIComponent(id));
+  } catch {
+    return targetIn(body, id); // Une ancre mal codée se compare telle quelle.
+  }
+}
+
+/** Ce qui peut porter une ancre ; FreshRSS renomme les `id` du texte d'un flux. */
+export const ANCHORS = '[id], a[name], [data-sanitized-id]';
+
 /** L'élément du corps qui porte cet `id`, ou une ancre `<a name>` de ce nom. */
-export function targetIn(body: Element, id: string): Element | null {
-  for (const el of Array.from(body.querySelectorAll('[id], a[name]'))) {
-    if (el.getAttribute('id') === id || (el.tagName === 'A' && el.getAttribute('name') === id)) return el;
+function targetIn(body: Element, id: string): Element | null {
+  for (const el of Array.from(body.querySelectorAll(ANCHORS))) {
+    if (el.getAttribute('id') === id || el.getAttribute('data-sanitized-id') === id || (el.tagName === 'A' && el.getAttribute('name') === id)) return el;
   }
   return null;
 }

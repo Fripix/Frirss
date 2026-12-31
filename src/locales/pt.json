@@ -117,6 +117,8 @@
     "layoutScopeAll": "todos os feeds",
     "recentSearches": "Recente",
     "forgetSearch": "Esquecer esta pesquisa",
+    "saveSearch": "Guardar esta pesquisa",
+    "unsaveSearch": "Remover esta pesquisa da barra lateral",
     "listFavicons": "Ícones dos feeds",
     "showListFavicons": "Mostrar os ícones dos feeds",
     "hideListFavicons": "Ocultar os ícones dos feeds",
@@ -220,6 +222,8 @@
     "extractUnavailable": "Artigo completo indisponível: a mostrar o conteúdo do feed.",
     "note": "Nota",
     "searchKeyword": "Pesquisar «{{name}}»",
+    "resumed": "Leitura retomada onde a deixou",
+    "fromStart": "Início",
     "extractReason": {
       "offline": "Sem ligação.",
       "refused": "O site recusa fornecer esta página (código {{status}}).",

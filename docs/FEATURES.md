@@ -860,7 +860,9 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   reçu depuis 90 jours dit « Rien depuis {mois} » dans son menu, et figure dans
   Préférences → Flux avec « Se désabonner » (même confirmation). La date
   (`newestItemTimestampUsec`) vient avec les compteurs, sans requête de plus ; un
-  flux dont FreshRSS ne garde aucun article n'est pas signalé. Aucun flux
+  flux dont FreshRSS ne garde aucun article n'est pas signalé. C'est la date de
+  RÉCEPTION : un flux déjà muet au moment où on l'ajoute n'est signalé que trois
+  mois après. Aucun flux
   silencieux : la partie n'apparaît pas. Tests : `silentFeeds.test.ts`,
   `SilentFeeds.test.tsx`.
 - **Liens du pied** (1.4.5) : étoile GitHub et soutien (BuyMeACoffee), à côté
@@ -1026,9 +1028,21 @@ en haut du volet (1.12.0) ; l'article repartait du début, chaque disposition
 ayant son propre volet, recréé au passage. Le repère est un bloc du texte et la
 part déjà lue de ce bloc, noté pendant le défilement, puis tenu 3 s après la
 rotation (article complet ou image qui arrive au-dessus) ou jusqu'au premier
-geste. En mémoire seulement, pour l'article resté ouvert : fermé et rouvert, ou
-en passant au suivant, on part du haut. Code : `src/lib/readingSpot.ts`,
+geste. En mémoire seulement, pour l'article resté ouvert. Code : `src/lib/readingSpot.ts`,
 `ReadingPane.tsx` ; tests : `ReadingPane.rotate.test.tsx`.
+
+**Reprendre un long article** (1.12.1). Un article de plus de trois hauteurs de
+volet, quitté en route (fermé, ou en passant à un autre), se rouvre au même
+paragraphe, sur cet appareil ou un autre ; un bandeau le dit et propose
+« Début ». Un article à peine entamé (moins d'une demi-hauteur) ou lu jusqu'au
+bout est oublié et repart du haut, comme un article court. Même repère que
+ci-dessus, dans la préférence synchronisée `readingSpots` (clé
+`serveur|article`, les 30 plus récents), écrite à la fermeture ou quand
+l'application passe à l'arrière-plan, et envoyée aussitôt (`onHidden` de
+`prefsSync.ts`). Article complet encore en route : l'endroit est tenu 20 s au
+plus, ou jusqu'au premier geste ; l'endroit d'un autre appareil, plus récent, n'est
+jamais écrasé ; l'extrait affiché entre-temps ne l'efface pas.
+Tests : `ReadingPane.rotate.test.tsx` (« reprendre un long article »).
 
 **Pendant une vidéo, rien n'est recréé** (1.12.0). Un `<iframe>` recréé, ou
 seulement déplacé dans la page, repart de zéro : la vidéo s'arrêtait. Tant
@@ -2063,6 +2077,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   lieu de trois traits égaux à côté des quatre de « Compact ») et « Barre des
   serveurs » (deux serveurs empilés, au lieu d'une fenêtre à bandeau à côté du
   calendrier des séparateurs de date).
+- **Recherches enregistrées** (1.12.1, `src/lib/savedSearches.ts`,
+  `SaveSearchButton.tsx`) : le signet à côté de la recherche en cours la garde
+  dans la barre latérale, sous « À lire plus tard ». Un clic rouvre la vue où elle
+  a été faite (flux, catégorie, Favoris…), puis cherche ; si cette vue a disparu,
+  dans tous les flux ; renommée depuis FriRSS, la recherche la suit. Le même signet, le clic droit ou l'appui long sur la ligne
+  la retire. Synchronisées, par serveur, 20 au plus. Pas de compteur : la recherche
+  se fait dans le navigateur, il faudrait tout balayer pour en donner un. Tests :
+  `savedSearches.test.ts`, `Sidebar.savedSearches.test.tsx`.
 - **Recherche sans résultat** : « Chercher dans tous les flux » n'est proposé
   que s'il élargit vraiment (un flux, une catégorie ou une étiquette choisi,
   ou la vue Favoris / À lire plus tard). Sans flux choisi, sous Tous ou Non
@@ -4573,7 +4595,9 @@ note** (« 1 », « [12] », « * ») ouvre sa note **en bulle** à côté de lu
 (`callsNote`), plus les noms de Word et une note qui renvoie à son appel
 (WordPress) ; Échap, un clic à côté ou le retour Android la ferment. Le lien de
 retour (« ↩ », « ↑ a et b ») y est retiré, un renvoi vers une autre note y reste en
-texte. **Reste un saut** ce qui ne se découpe pas sûrement : plus de 1500
+texte. Dans le texte d'un flux, FreshRSS rend ces liens absolus et renomme leurs
+cibles (`data-sanitized-id`) : la bulle et le saut les reconnaissent (1.12.1) ;
+l'article d'origine s'ouvrait. **Reste un saut** ce qui ne se découpe pas sûrement : plus de 1500
 caractères, un bloc partagé par plusieurs notes, une case de tableau, ou un
 paragraphe suivi d'un autre qui pourrait être sa suite. Un clic avec une touche de modification garde le
 comportement du navigateur) —, blocs de code et citations stylés. Mode Focus
@@ -12927,7 +12951,8 @@ les clés modifiées sur l'appareil.
   (`unreadOnlyByFeed`), actions des lignes et barre d'outils (`rowActions`,
   `toolbarVisibility`), raccourcis (`shortcuts`), ordres (`categoryOrder`,
   `feedOrder`, `labelOrder`), noms des catégories de favoris
-  (`savedCategoryNames`), tirages (`randomViews`), réglages IA par catégorie
+  (`savedCategoryNames`), recherches enregistrées (`savedSearches`), articles à
+  reprendre (`readingSpots`), tirages (`randomViews`), réglages IA par catégorie
   (`aiCategoryProviders`, `aiCategoryAutoTranslate`, `aiCategoryAutoSummary`,
   `aiCategoryAutoSummaryTranslate`, `aiCategoryPanel`), thèmes enregistrés et
   couleurs d'étiquettes (`savedThemes`, `labelColors`). Exemple constaté :

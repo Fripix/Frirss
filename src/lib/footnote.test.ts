@@ -5,7 +5,7 @@ import { footnoteOf } from './footnote';
 function note(html: string, pick = 'a') {
   const body = document.createElement('div');
   body.innerHTML = html;
-  return footnoteOf(body.querySelector(pick)!, body);
+  return footnoteOf(body.querySelector(pick)!, body, 'https://ex.org/billet');
 }
 
 describe('footnoteOf — la note qu’un appel vise', () => {
@@ -45,6 +45,21 @@ describe('footnoteOf — la note qu’un appel vise', () => {
   it('un renvoi court vers une autre note ou une figure reste dans le texte', () => {
     const r = note('<p>x<sup id="r1"><a href="#fn1">1</a></sup></p><p id="fig4">Figure</p><ol><li id="fn1">Voir la note <a href="#fn2">2</a> et la figure <a href="#fig4">4</a>. <a href="#r1">↩</a></li><li id="fn2">B</li></ol>');
     expect(r).toContain('Voir la note 2 et la figure 4.');
+  });
+
+  // Dans le texte d'un flux, FreshRSS rend les liens absolus et renomme les ancres.
+  it('texte du flux : liens absolus, ancres `data-sanitized-id`', () => {
+    const r = note('<p>x<sup data-sanitized-id="fnref:1"><a href="https://ex.org/billet#fn:1">1</a></sup></p><ol><li data-sanitized-id="fn:1"><p>Le détail, <a href="https://ailleurs.org/#a">lien</a>. <a href="https://ex.org/billet#fnref:1">↩</a></p></li><li data-sanitized-id="fn:2"><p>Autre</p></li></ol>');
+    expect(r).toContain('Le détail');
+    expect(r).toContain('https://ailleurs.org/#a');
+    expect(r).not.toMatch(/↩|data-sanitized|Autre/);
+    expect(note('<p>x<sup><a href="https://ailleurs.org/p#fn1">1</a></sup></p><ol><li id="fn1">Note</li></ol>')).toBeNull();
+  });
+
+  it('un lien vers une autre page du même site n’ouvre pas la note d’ici', () => {
+    const li = '<ol><li id="fn1">Note d’ici</li></ol>';
+    expect(note(`<p>x<sup><a href="https://ex.org/partie-1#fn1">1</a></sup></p>${li}`)).toBeNull();
+    expect(note(`<p>x<sup><a href="https://ex.org/#fn1">1</a></sup></p>${li}`)).toContain('Note d’ici');
   });
 
   it('WordPress : identifiant sans nom de note, mais la note renvoie à son appel', () => {

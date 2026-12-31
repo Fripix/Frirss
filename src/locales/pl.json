@@ -121,6 +121,8 @@
     "layoutScopeAll": "wszystkie kanały",
     "recentSearches": "Ostatnie",
     "forgetSearch": "Zapomnij to wyszukiwanie",
+    "saveSearch": "Zapisz to wyszukiwanie",
+    "unsaveSearch": "Usuń to wyszukiwanie z paska bocznego",
     "listFavicons": "Ikony kanałów",
     "showListFavicons": "Pokaż ikony kanałów",
     "hideListFavicons": "Ukryj ikony kanałów",
@@ -228,6 +230,8 @@
     "extractUnavailable": "Pełny artykuł niedostępny: wyświetlana jest treść kanału.",
     "note": "Przypis",
     "searchKeyword": "Szukaj „{{name}}”",
+    "resumed": "Wznowiono czytanie w tym samym miejscu",
+    "fromStart": "Początek",
     "extractReason": {
       "offline": "Brak połączenia.",
       "refused": "Strona odmawia udostępnienia tego artykułu (kod {{status}}).",

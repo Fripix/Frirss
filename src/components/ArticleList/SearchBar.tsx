@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import SaveSearchButton from './SaveSearchButton';
 
 interface Props {
   value: string;
@@ -102,6 +103,7 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
           </svg>
         </button>
       </div>
+      <SaveSearchButton className="p-1.5 rounded-lg transition-colors hover-tint" color="var(--list-summary)" />
       <button
         type="button"
         onClick={onClose}

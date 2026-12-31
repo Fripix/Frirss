@@ -117,6 +117,8 @@
     "layoutScopeAll": "全部订阅源",
     "recentSearches": "最近搜索",
     "forgetSearch": "删除此记录",
+    "saveSearch": "保存此搜索",
+    "unsaveSearch": "从侧边栏移除此搜索",
     "listFavicons": "订阅源图标",
     "showListFavicons": "显示订阅源图标",
     "hideListFavicons": "隐藏订阅源图标",
@@ -220,6 +222,8 @@
     "extractUnavailable": "无法获取全文：显示订阅源中的内容。",
     "note": "注释",
     "searchKeyword": "搜索“{{name}}”",
+    "resumed": "已从上次离开处继续",
+    "fromStart": "开头",
     "extractReason": {
       "offline": "没有网络连接。",
       "refused": "该网站拒绝提供此页面（代码 {{status}}）。",

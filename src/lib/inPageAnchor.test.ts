@@ -49,6 +49,17 @@ describe('followInPageAnchor — un lien `#…` du corps de l’article', () => 
     expect(popstate).not.toHaveBeenCalled();
   });
 
+  it('texte du flux : le lien rendu absolu et l’ancre renommée par FreshRSS', () => {
+    pane('<p><a href="https://example.com/billet#suite">Suite</a> <a href="https://example.com/billet#perdue">?</a> <a href="https://example.com/autre#suite">Autre page</a></p><h2 data-sanitized-id="suite">La suite</h2>');
+    (document.querySelector('h2') as HTMLElement).getBoundingClientRect = () => ({ top: 700 } as DOMRect);
+    expect(click('a[href$="billet#suite"]').defaultPrevented).toBe(true);
+    expect(scroller.scrollTop).toBe(700 - 100 - 12);
+    expect(click('a[href$="#perdue"]').defaultPrevented).toBe(false);
+    expect(click('a[href$="autre#suite"]').defaultPrevented).toBe(false);
+    document.querySelector('a[href$="autre#suite"]')!.setAttribute('href', 'https://example.com/billet?x=2#suite');
+    expect(click('a[href*="x=2"]').defaultPrevented).toBe(false);
+  });
+
   it('trouve une ancre `<a name>` (Home Assistant)', () => {
     pane('<p><a href="#welcome">Welcome</a></p><h2>Welcome <a name="welcome"></a></h2>');
     (document.querySelector('a[name]') as HTMLElement).getBoundingClientRect = () => ({ top: 400 } as DOMRect);

@@ -458,6 +458,12 @@ function onOnline(): void {
   if (started && hasUnsent()) void pushNow();
 }
 
+// Un téléphone fige la page qui passe à l'arrière-plan : l'envoi différé
+// n'arrivait aux autres appareils qu'au retour sur celui-ci.
+function onHidden(): void {
+  if (started && timer && document.visibilityState === 'hidden') void pushNow();
+}
+
 // Noter dans le dossier du compte les clés synchronisées qui ont changé de référence.
 function track(keys: readonly string[], state: unknown, prev: unknown): void {
   if (hydrating || account === undefined) return;
@@ -516,6 +522,7 @@ function startSync(): void {
   if (started) return;
   started = true;
   if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHidden);
 }
 
 /**

@@ -10,6 +10,8 @@ import { createPortal, flushSync } from 'react-dom';
 import { useFeedStore, READ_LATER_LABEL } from '../../stores/feedStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
+import i18n from '../../i18n';
+import { serverViewKey } from '../../lib/feedOverride';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { buildArticleBody, displayedHtml, readingMinutes } from '../../lib/articleBody';
 import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
@@ -195,6 +197,19 @@ function SourceName({ name, onOpen }: { name: string; onOpen?: () => void }) {
 
 interface ReadingPaneProps {
   showBack?: boolean;
+}
+
+/** Deux serveurs numérotent chacun leurs articles. */
+const spotKey = (articleId: string) => serverViewKey(useAuthStore.getState().activeServerId, articleId);
+
+/** Remet l'article où on l'avait laissé, sur cet appareil ou un autre, et le dit. */
+function resumeReading(box: HTMLElement, id: string) {
+  const past = useUiStore.getState().readingSpots[spotKey(id)];
+  return restoreReadingSpot(box, id, typeof past?.count === 'number' ? past : undefined, () => {
+    useUiStore.getState().pushToast(i18n.t('readingPane.resumed'), {
+      action: { label: i18n.t('readingPane.fromStart'), run: () => { if (useFeedStore.getState().selectedArticle?.id === id) box.scrollTop = 0; } },
+    });
+  });
 }
 
 export default function ReadingPane({ showBack }: ReadingPaneProps) {
@@ -461,7 +476,11 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     const id = selectedArticle?.id;
     const box = scrollContainerRef.current;
     if (!id || !box) return;
-    return trackReadingSpot(box, id, () => useFeedStore.getState().selectedArticle?.id === id);
+    const key = spotKey(id);
+    return trackReadingSpot(box, id, () => useFeedStore.getState().selectedArticle?.id === id, {
+      known: () => useUiStore.getState().readingSpots[key],
+      keep: (mark) => useUiStore.getState().setReadingSpot(key, mark),
+    });
   }, [selectedArticle?.id]);
 
   // Barre d'espace (`useKeyboardNav`). Tenue, elle descend sans passer au suivant.
@@ -500,7 +519,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
       }
       if (scrollContainerRef.current) {
         scrollContainerRef.current.scrollTop = 0;
-        releaseSpot = restoreReadingSpot(scrollContainerRef.current, selectedArticle.id);
+        releaseSpot = resumeReading(scrollContainerRef.current, selectedArticle.id);
       }
     }
     prevArticleIdRef.current = selectedArticle.id;
@@ -840,6 +859,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               const el2 = scrollContainerRef.current;
               if (el2) {
                 el2.scrollTop = 0;
+                const opened = useFeedStore.getState().selectedArticle?.id;
+                if (opened) resumeReading(el2, opened);
                 el2.style.transition = 'none';
                 el2.style.transform = '';
               }
@@ -1864,9 +1885,9 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     // Un lien `#…` du corps défile dans le volet, sans toucher l'historique
     // (sur Android, le saut de fragment fermait l'article ; relecture 1.12.0-r2).
     // Un appel de note l'ouvre sur place, en bulle.
-    const call = (e.target as Element).closest?.<HTMLElement>('a[href^="#"]');
+    const call = (e.target as Element).closest?.<HTMLElement>('a[href*="#"]');
     if (call && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-      const html = footnoteOf(call, e.currentTarget);
+      const html = footnoteOf(call, e.currentTarget, article?.url);
       if (html) {
         e.preventDefault();
         setNote({ anchor: call, html, articleId: article?.id });
