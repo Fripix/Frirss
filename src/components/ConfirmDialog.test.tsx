@@ -44,6 +44,17 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Marquer lu' }).className).not.toContain('--danger');
   });
 
+  // Boîte plus haute que l'écran : Safari la défilait jusqu'à « Annuler » en lui
+  // donnant le focus, et la question s'ouvrait sans son titre (iPhone couché).
+  it('donne le focus à « Annuler » sans défiler jusqu’à lui', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    ouvrir();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'dialog.cancel' }));
+    expect(focus).toHaveBeenCalled();
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true });
+    focus.mockRestore();
+  });
+
   it('annonce le titre et le périmètre', () => {
     ouvrir();
     expect(screen.getByText('Marquer 712 articles comme lus ?')).toBeTruthy();

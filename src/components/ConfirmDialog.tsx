@@ -84,7 +84,7 @@ export default function ConfirmDialog({ open, title, message, children, subject,
     if (!open) { setArmed(false); setBusy(false); return; }
     const opener = document.activeElement as HTMLElement | null;
     const root = rootRef.current;
-    cancelRef.current?.focus();
+    cancelRef.current?.focus({ preventScroll: true });
     const timer = setTimeout(() => setArmed(true), CONFIRM_GRACE_MS);
     return () => {
       clearTimeout(timer);
