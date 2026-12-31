@@ -10,6 +10,7 @@ import { openExternal } from '../lib/openExternal';
 import { safeHref } from '../lib/safeHref';
 import { shortcutKey } from '../lib/shortcutKeys';
 import { inSidewaysScroller } from '../lib/horizontalScroller';
+import { PAGE_ARTICLE_EVENT } from '../lib/pageArticle';
 import { probeToolbarCommands, runToolbarCommand } from '../lib/toolbarCommands';
 
 // Actions qui ne sont pas idempotentes : les rejouer défait ou multiplie.
@@ -17,11 +18,25 @@ import { probeToolbarCommands, runToolbarCommand } from '../lib/toolbarCommands'
 // `markAllRead` aussi : une touche tenue rouvrirait la confirmation, ou marquerait flux après flux.
 const TOGGLE_ACTIONS = ['toggleStar', 'readLater', 'toggleSidebar', 'openOriginal', 'nextUnreadFeed', 'instapaper', 'markAllRead'];
 
+/** Ce qu'Espace presse ou lit : il y garde son rôle. */
+const TAKES_SPACE = 'button, summary, video, audio, iframe, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"], [role="slider"], [role="separator"]';
+
 export function useKeyboardNav(): void {
   const shortcuts = useUiStore((s) => s.shortcuts);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
 
   useEffect(() => {
+    // L'élément qui tient le focus d'un clic, pas du clavier.
+    let clicked: EventTarget | null = null;
+    let pointing = false;
+    const onPointer = (e: Event) => {
+      pointing = true;
+      const active = document.activeElement;
+      if (active?.contains(e.target as Node)) clicked = active;
+    };
+    const onFocus = (e: Event) => { clicked = pointing ? e.target : null; };
+    const onAnyKey = () => { pointing = false; };
+
     function handleKeyDown(e: KeyboardEvent) {
       // Palette de commandes — AVANT le filtre des champs de saisie : ⌘K doit
       // fonctionner même le curseur dans la recherche, c'est la convention.
@@ -114,6 +129,22 @@ export function useKeyboardNav(): void {
         if (e.repeat) return;
         e.preventDefault();
         useUiStore.getState().setShortcutHelpOpen(!useUiStore.getState().shortcutHelpOpen);
+        return;
+      }
+
+      // Espace : l'article descend d'un écran, puis le suivant s'ouvre. Pas
+      // réassignable non plus ; donné à une action par un ancien réglage, il lui reste.
+      if (key === ' ' && !Object.values(shortcuts).includes(' ')) {
+        if (!useFeedStore.getState().selectedArticle) return;
+        const pressed = target?.closest?.<HTMLElement>(TAKES_SPACE);
+        if (pressed) {
+          // Le focus reste sur un bouton cliqué à la souris (l'étoile, un flux) :
+          // Espace le pressait de nouveau. Le quitter suffit, relâchement compris.
+          if (pressed !== clicked || pressed.matches('video, audio, iframe')) return;
+          pressed.blur();
+        }
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(PAGE_ARTICLE_EVENT, { detail: { up: e.shiftKey, repeat: e.repeat } }));
         return;
       }
 
@@ -211,6 +242,14 @@ export function useKeyboardNav(): void {
     }
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onAnyKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('focusin', onFocus);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', onAnyKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+      window.removeEventListener('focusin', onFocus);
+    };
   }, [shortcuts, toggleSidebar]);
 }

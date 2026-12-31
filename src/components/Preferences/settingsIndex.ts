@@ -130,7 +130,7 @@ export const SETTINGS: readonly Setting[] = [
   ]),
   ...part('keyboard', { label: 'preferences.shortcuts.builtInTitle', also: ['preferences.search.words.shortcuts'] }, [
     'preferences.shortcuts.escExitFocus', 'preferences.shortcuts.escBackToGrid', 'preferences.shortcuts.doubleClickFocus',
-    'preferences.shortcuts.holdToFile', 'palette.title', 'preferences.shortcuts.helpTitle',
+    'preferences.shortcuts.holdToFile', 'preferences.shortcuts.spaceDown', 'preferences.shortcuts.spaceUp', 'palette.title', 'preferences.shortcuts.helpTitle',
   ]),
 
   ...part('feeds', { label: 'servers.label', also: ['preferences.search.words.server', 'preferences.refresh.title', 'preferences.refresh.tokenLabel'] }),

@@ -130,8 +130,9 @@ export default function App() {
   useEffect(() => {
     const replay = () => { useFeedStore.getState().replayQueue(); };
     replay();
-    window.addEventListener('online', replay);
-    return () => window.removeEventListener('online', replay);
+    const back = () => { replay(); void useFeedStore.getState().retryFailedList(); };
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
   }, []);
 
   // Persistent extract cache: evict content older than the retention window

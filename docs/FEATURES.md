@@ -840,6 +840,15 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   plafonné à la fenêtre moins deux marges. Plus haut que l'écran (téléphone
   couché), il **défile** (1.12.1), comme celui des articles : « Se désabonner »
   restait sous le bord. Test : `FeedContextMenu.portal.test.tsx`.
+- **« Tout marquer comme lu » depuis la barre latérale** (1.12.1) : dans le menu
+  d'un flux, et dans celui d'une **catégorie** (clic droit, « ⋯ » au survol de son
+  compteur, appui long). Il **ouvre la vue**, attend que sa liste soit relue (la
+  liste gardée s'arrête aux anciens articles : les arrivées restaient non lues),
+  quitte le Focus, puis lance la commande « Tout lu » de la liste : même question, même choix des anciens, même « Annuler ». Absent
+  sans non-lu, sur une vue en ordre aléatoire (elle ne se marque pas), sur « Sans
+  catégorie » et pendant l'organisation. Les deux menus partagent leur coque,
+  `src/hooks/useFloatingMenu.ts` (place, clavier, Échap, retour Android). Test :
+  `Sidebar.markAllRead.test.tsx`.
 - **Liens du pied** (1.4.5) : étoile GitHub et soutien (BuyMeACoffee), à côté
   de l'engrenage des préférences. Discrets (opacité 0,4), éclairés au survol :
   c'est une application qu'on ouvre vingt fois par jour, un appel au soutien
@@ -1751,7 +1760,7 @@ d'adopter la disposition mobile.
 
 ### Raccourcis clavier
 Navigation et actions au clavier, chaque raccourci réassignable. Gestes intégrés
-non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
+non réassignables : Espace, Échap, double-clic (mode Focus), clic prolongé (ranger).
 
 - **Où** : `src/hooks/useKeyboardNav.ts`, `src/components/ShortcutBar.tsx`,
   `src/components/ShortcutHelp.tsx`, Préférences → Clavier
@@ -1761,6 +1770,15 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   français dans toutes les langues, l'aide-mémoire « Esc » quand les
   Préférences disaient « Échap » ; et l'infobulle « Masquer la barre
   latérale » écrivait « (B) » en dur, faux après une réassignation.
+- **Barre d'espace** (1.12.1, comme NetNewsWire) : article ouvert, elle descend
+  d'un écran moins 12 % (`src/lib/pageArticle.ts`), et au bout ouvre l'article
+  suivant ; Maj la fait remonter, sans changer d'article. Tenue, elle descend
+  sans passer au suivant ; l'article complet encore attendu non plus.
+  `useKeyboardNav` la reçoit, le volet y répond
+  (`PAGE_ARTICLE_EVENT`). Un bouton ou un lecteur **atteint au clavier** garde sa
+  touche ; un bouton qui n'a le focus que d'un clic le perd, sinon Espace le
+  pressait de nouveau. Attribuée à une action par un ancien réglage, elle lui
+  reste. Tests : `pageArticle.test.ts`, `useKeyboardNav.space.test.tsx`.
 - **« Échap : Retour à la grille »** suit la disposition du flux affiché s'il a
   la sienne (`effectiveLayout`), comme la touche elle-même ; la mention lisait
   la disposition générale (1.12.0).
@@ -1840,7 +1858,7 @@ non réassignables : Échap, double-clic (mode Focus), clic prolongé (ranger).
   intégrés dans une section à part — les mélanger laisserait croire qu'on peut
   les réassigner. **L'aide et la section « Gestes et touches intégrés » de
   Préférences → Clavier lisent la même liste** (`src/lib/builtInGestures.ts`,
-  1.9.0) : Échap → Quitter le mode Focus, Échap → Retour à la grille,
+  1.9.0) : Espace et Maj+Espace (1.12.1), Échap → Quitter le mode Focus, Échap → Retour à la grille,
   Double-clic, Clic prolongé, **⌘K / Ctrl+K → Palette de commandes** (la
   touche du clavier, `isAppleKeyboard`) et **`?` → Raccourcis clavier** —
   libellés de la barre des raccourcis (`palette.title`,
@@ -2746,6 +2764,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     mais parce que l'état vide de recherche a déjà sa propre sortie
     (« chercher dans tous les flux »), plus utile là qu'un bouton de page
     suivante sur zéro résultat.
+  - **« Tout est lu » mène à la suite** (1.12.1) : un bouton « Suivant : {nom} »
+    ouvre le flux suivant qui a des non-lus, ou la catégorie suivante depuis une
+    catégorie (`nextUnreadView`, comme le raccourci). Absent s'il ne reste rien.
+    « Voir tous les articles » reste dessous. Test : `ArticleList.nextFeed.test.tsx`.
   - **Un chargement en échec n'est pas une liste vide** (1.8.0). Sans liste de
     secours (hors ligne), l'échec laissait `articles: []` : l'écran disait
     « Tout est lu ! » en vert, ou « Ce flux est vide », et le seul indice était
@@ -2767,8 +2789,10 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
     gardées à l'écran sont complétées comme au retour sur l'onglet. **Une
     première ouverture ratée** (réseau, 502, 429) laissait aussi la barre
     latérale vide, sans copie à montrer : le même relevé relit les abonnements
-    (`subsReadFailed`, 1.12.1), une fois, et « Réessayer » aussi. La liste, elle,
-    attend toujours « Réessayer ». Le 401 d'un portail d'accès
+    (`subsReadFailed`, 1.12.1), une fois, et « Réessayer » aussi. **La liste**
+    ratée se relit seule **au retour du réseau** (événement `online`,
+    `retryFailedList`, 1.12.1) ; le relevé de la minute, lui, n'y touche pas : après
+    une panne du serveur, elle attend « Réessayer ». Le 401 d'un portail d'accès
     placé devant FriRSS n'en est pas un (1.12.0, voir « De qui vient un
     refus ») : c'est un échec ordinaire.
     Tests : `listPagination.test.ts`, `feedStore.loadFailed.test.ts`,

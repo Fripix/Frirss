@@ -42,6 +42,11 @@ la release publiée.
 - **« Résumer » prend moins de place** : tant qu'un article n'a pas de résumé, un
   petit bouton après ses étiquettes remplace le bandeau « Résumé IA ». Éteint
   dans Préférences → IA, il passe dans la barre d'outils.
+- **Barre d'espace** : elle descend dans l'article, puis ouvre le suivant.
+  Maj + Espace remonte.
+- **« Tout marquer comme lu »** est aussi dans le menu d'un flux et d'une
+  catégorie (clic droit ou appui long), avec la même question et « Annuler ».
+- **« Tout est lu ! »** propose le flux suivant qui a des articles non lus.
 - **Fin d'un article** : l'article suivant, l'original et le retour à la liste
   sont à portée, sans remonter.
 - **Liste plus claire** : l'aperçu ne répète plus le titre, et disparaît quand il
@@ -94,6 +99,7 @@ la release publiée.
 
 ### Liste, flux et compteurs
 - L'article complet ouvert le plus récemment ne quitte plus la mémoire le premier.
+- Une liste qui n'a pas pu se charger se relance seule au retour du réseau.
 - Si la première ouverture échoue, les flux reviennent d'eux-mêmes dès que le
   réseau est là.
 - **Plusieurs serveurs** : une question ouverte (se désabonner, supprimer une

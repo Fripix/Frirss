@@ -16,6 +16,7 @@ import { classifyArrivedImages, watchTallImages } from '../../lib/tallImage';
 import { autoExtractComing, declaredLanguageContradicted, extractShown, readingBodyKind, showsSkeleton, showsReadingTime } from '../../lib/readingBody';
 import { displayAuthor } from '../../lib/articleAuthor';
 import ReadingProgress from './ReadingProgress';
+import { pageArticle, PAGE_ARTICLE_EVENT, type PageArticle } from '../../lib/pageArticle';
 import { restoreReadingSpot, trackReadingSpot } from '../../lib/readingSpot';
 import type { Article } from '../../types';
 import { articleTitle } from '../../lib/articleTitle';
@@ -445,6 +446,18 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
     if (!id || !box) return;
     return trackReadingSpot(box, id, () => useFeedStore.getState().selectedArticle?.id === id);
   }, [selectedArticle?.id]);
+
+  // Barre d'espace (`useKeyboardNav`). Tenue, elle descend sans passer au suivant.
+  useEffect(() => {
+    const onPage = (e: Event) => {
+      const { up, repeat } = (e as CustomEvent<PageArticle>).detail;
+      const box = scrollContainerRef.current;
+      // Article complet encore attendu : l'extrait tient à l'écran, ce n'est pas la fin.
+      if (box && !pageArticle(box, up) && !up && !repeat && !waitingForBodyRef.current) useFeedStore.getState().selectNextArticle();
+    };
+    window.addEventListener(PAGE_ARTICLE_EVENT, onPage);
+    return () => window.removeEventListener(PAGE_ARTICLE_EVENT, onPage);
+  }, []);
 
   // Article change — fade animation on tap, no animation on swipe
   const prevArticleIdRef = useRef<string | null>(null);

@@ -19,7 +19,10 @@ export interface BuiltInGesture {
  */
 export function builtInGestures(t: (k: string) => string): BuiltInGesture[] {
   const esc = keyLabel('Escape', t);
+  const space = keyLabel(' ', t);
   return [
+    { key: space, label: t('preferences.shortcuts.spaceDown') },
+    { key: `⇧ ${space}`, label: t('preferences.shortcuts.spaceUp') },
     { key: esc, label: t('preferences.shortcuts.escExitFocus') },
     { key: esc, label: t('preferences.shortcuts.escBackToGrid') },
     { key: t('preferences.shortcuts.keyDoubleClick'), label: t('preferences.shortcuts.doubleClickFocus') },

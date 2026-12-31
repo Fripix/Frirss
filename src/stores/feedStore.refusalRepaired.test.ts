@@ -335,3 +335,24 @@ describe('première ouverture ratée : la barre latérale revient', () => {
     expect(w.s().newInView).toBe(2);
   });
 });
+
+// Réseau revenu : la liste ratée attendait « Réessayer ».
+describe('liste ratée : elle se relance seule', () => {
+  const down = () => Object.assign(new Error('502'), { response: { status: 502, data: '', headers: {} } });
+
+  it('au retour du réseau', async () => {
+    const w = await start(down);
+    expect(w.s()).toMatchObject({ listFailed: true, articles: [] });
+    w.server.fail = null;
+    await w.s().retryFailedList(); await flush();
+    expect(w.s().listFailed).toBe(false);
+    expect(w.s().articles).toHaveLength(3);
+  });
+
+  it('liste lue : le retour du réseau ne la touche pas', async () => {
+    const w = await start(null);
+    const before = w.lists();
+    await w.s().retryFailedList(); await flush();
+    expect(w.lists()).toBe(before);
+  });
+});

@@ -1,6 +1,7 @@
-import { useMenuKeys } from '../../hooks/useMenuKeys';
-import { orderSidebarCategories } from '../../lib/sidebarOrder';
-import { useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef, useId, type ReactNode, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
+import { useFloatingMenu } from '../../hooks/useFloatingMenu';
+import { runToolbarCommand } from '../../lib/toolbarCommands';
+import { orderSidebarCategories, UNCATEGORIZED } from '../../lib/sidebarOrder';
+import { useEffect, useMemo, useState, useCallback, useRef, useId, type ReactNode, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../ConfirmDialog';
@@ -9,7 +10,6 @@ import { keyLabel } from '../../lib/keyLabel';
 import { useFeedStore, READ_LATER_LABEL, getSampleArticleUrl } from '../../stores/feedStore';
 import { feedSiteUrl } from '../../lib/feedSiteUrl';
 import { openExternal } from '../../lib/openExternal';
-import { clampToViewport, MENU_MARGIN } from '../../lib/clampToViewport';
 import { useAuthStore } from '../../stores/authStore';
 import { randomViewKey } from '../../lib/randomDraw';
 import { feedOverride } from '../../lib/feedOverride';
@@ -31,7 +31,6 @@ import {
 import FeedFavicon from '../FeedFavicon';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { resolveVersionLabel } from '../../lib/version';
-import { useBackLayer } from '../../hooks/useAndroidBack';
 import { byData, focusFirstIfLost, focusIsLost } from '../../lib/focusWhenLost';
 
 const SIDEBAR_FONT_MIN = 11;
@@ -141,7 +140,30 @@ export default function Sidebar() {
   const [refreshing, setRefreshing] = useState(false);
   const [dragItem, setDragItem] = useState<DragItem | null>(null);
   const [addFeedOpen, setAddFeedOpen] = useState(false);
-  const [contextMenu, setContextMenu] = useState<{ feed: Subscription; x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<
+    { x: number; y: number } & ({ feed: Subscription; category?: undefined } | { feed?: undefined; category: { name: string; open: () => void } }) | null
+  >(null);
+  // « Tout lu » porte sur la vue affichée : le menu l'ouvre, puis la liste pose
+  // sa propre question (nombre, anciens seulement, « Annuler »). Une vue en
+  // ordre aléatoire ne se marque pas.
+  const randomViews = useUiStore((s) => s.randomViews);
+  const activeServerId = useAuthStore((s) => s.activeServerId);
+  const canMarkAll = (viewId: string, unread: number) => unread > 0 && !randomViews[randomViewKey(activeServerId, viewId)];
+  const openThenMarkAll = (open: () => void) => {
+    open();
+    useUiStore.getState().setReadingFocus(false); // en Focus, la liste n'est pas montée
+    const viewId = useFeedStore.getState().selectedFeed?.id;
+    // La liste gardée s'affiche d'abord, avec sa borne d'alors : marquer
+    // aussitôt laissait non lus les articles arrivés depuis, que le compteur montrait.
+    const settled = (s: { selectedFeed: Subscription | null; searchQuery: string; revalidating: boolean }) => {
+      const same = s.selectedFeed?.id === viewId && !s.searchQuery;
+      if (same && s.revalidating) return false;
+      if (same) setTimeout(() => runToolbarCommand('markAllRead'));
+      return true;
+    };
+    if (settled(useFeedStore.getState())) return;
+    const stop = useFeedStore.subscribe((s) => { if (settled(s)) stop(); });
+  };
 
   // L'ordre vit dans `lib/sidebarOrder` : « flux suivant avec non-lus »
   // (issue #35) parcourt exactement la même liste.
@@ -715,6 +737,10 @@ export default function Sidebar() {
           );
           const chevronId = `${catIdBase}-${catIndex}-chevron`;
           const nameId = `${catIdBase}-${catIndex}-name`;
+          const openCategory = () => { selectCategory({ id: cat.id, label: cat.label }); closeDrawer(); };
+          const openMenu = !organizeMode && cat.id !== UNCATEGORIZED && canMarkAll(cat.id, catUnread)
+            ? (x: number, y: number) => setContextMenu({ category: { name: cat.label, open: openCategory }, x, y })
+            : undefined;
           return (
             <div
               key={cat.id}
@@ -725,7 +751,7 @@ export default function Sidebar() {
               onDrop={organizeMode ? (e) => handleCatDrop(e, cat.id) : undefined}
             >
               <div
-                className={`w-full flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold tracking-widest uppercase transition-colors ${
+                className={`sidebar-category-row w-full flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold tracking-widest uppercase transition-colors ${
                   organizeMode ? 'cursor-grab active:cursor-grabbing' : 'hover-tint'
                 } ${selectedFeed?.id === cat.id ? 'sidebar-feed-active' : ''}`}
                 data-theme={selectedFeed?.id === cat.id ? 'sidebar-text-active' : 'sidebar-category-text'}
@@ -763,17 +789,38 @@ export default function Sidebar() {
                   </svg>
                 </button>
                 {/* Name: opens the aggregated "all articles in this category" view. */}
-                <button
+                <CategoryName
                   id={nameId}
-                  data-view-id={cat.id}
-                  onClick={organizeMode ? undefined : () => { selectCategory({ id: cat.id, label: cat.label }); closeDrawer(); }}
-                  dir="auto"
-                  className="truncate flex-1 text-left uppercase tracking-widest"
-                >
-                  {cat.label}
-                </button>
+                  viewId={cat.id}
+                  label={cat.label}
+                  onSelect={organizeMode ? undefined : openCategory}
+                  onOpenMenu={openMenu}
+                />
                 {catUnread > 0 && (
-                  <CategoryBadge count={catUnread} kind="unread" />
+                  <span className="relative flex-shrink-0 min-w-6 h-5 -my-1 flex items-center justify-center">
+                    {openMenu && (
+                      <button
+                        type="button"
+                        className="absolute inset-0 items-center justify-center rounded-md sidebar-feed-edit-btn"
+                        style={{ background: 'rgba(255,255,255,0.1)' }}
+                        title={t('sidebar.editCategory')}
+                        aria-label={t('sidebar.editCategory')}
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect();
+                          // Ce bouton se cache avec le survol : le menu, fermé, rend le focus au nom.
+                          document.getElementById(nameId)?.focus({ preventScroll: true });
+                          openMenu(r.right, r.top);
+                        }}
+                      >
+                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--sidebar-text-active)' }}>
+                          <circle cx="6" cy="12" r="1.5" />
+                          <circle cx="12" cy="12" r="1.5" />
+                          <circle cx="18" cy="12" r="1.5" />
+                        </svg>
+                      </button>
+                    )}
+                    <span className={openMenu ? 'sidebar-feed-count' : undefined}><CategoryBadge count={catUnread} kind="unread" /></span>
+                  </span>
                 )}
               </div>
               {!collapsedCategories[cat.id] &&
@@ -883,11 +930,23 @@ export default function Sidebar() {
       </div>
 
       {addFeedOpen && <AddFeedDialog onClose={() => setAddFeedOpen(false)} />}
-      {contextMenu && (
+      {contextMenu?.category && (
+        <CategoryContextMenu
+          name={contextMenu.category.name}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onMarkAllRead={() => openThenMarkAll(contextMenu.category.open)}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+      {contextMenu?.feed && (
         <FeedContextMenu
           feed={contextMenu.feed}
           x={contextMenu.x}
           y={contextMenu.y}
+          onMarkAllRead={canMarkAll(contextMenu.feed.id, unreadCounts[contextMenu.feed.id] || 0)
+            ? () => openThenMarkAll(() => { selectView(contextMenu.feed); closeDrawer(); })
+            : undefined}
           onRename={renameFeed}
           onDelete={unsubscribe}
           onClose={() => setContextMenu(null)}
@@ -898,6 +957,8 @@ export default function Sidebar() {
 }
 
 interface FeedContextMenuProps {
+  /** Absent : rien à marquer dans ce flux. */
+  onMarkAllRead?: () => void;
   feed: Subscription;
   x: number;
   y: number;
@@ -1033,22 +1094,14 @@ function FeedOrderPicker({ value, onChange, label }: { value: ArticleOrder | 'ra
   return <OverridePicker value={value} onChange={(v) => onChange(v as ArticleOrder | 'random' | '')} options={options} label={label} />;
 }
 
-export function FeedContextMenu({ feed, x, y, onRename, onDelete, onClose }: FeedContextMenuProps) {
+export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete, onClose }: FeedContextMenuProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'rename' | 'confirmDelete' | null>(null);
   const [renameValue, setRenameValue] = useState(feed.title);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useMenuKeys(menuRef);
-  // Android : le retour ferme le menu, pas le tiroir dessous (M-08). Pendant
-  // « Se désabonner ? », la boîte pousse sa propre couche par-dessus.
-  useBackLayer(true, onClose);
+  const { menuRef, style } = useFloatingMenu({ x, y, onClose, locked: mode === 'confirmDelete', shape: mode });
   // Le menu agit sur un numéro de flux, et l'autre serveur a le sien. La question se
   // referme d'elle-même, sauf validée : elle attend alors sa réponse.
   useOnServerChange(() => { if (mode !== 'confirmDelete') onClose(); });
-  // Lu par l'écouteur de clic extérieur, posé une seule fois : pendant la
-  // confirmation, la boîte vit hors du menu, et un clic dedans ne le ferme pas.
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const pushToast = useUiStore((s) => s.pushToast);
   const feedSettings = useUiStore((s) => s.feedSettings);
   const setFeedAutoExtract = useUiStore((s) => s.setFeedAutoExtract);
@@ -1061,64 +1114,6 @@ export function FeedContextMenu({ feed, x, y, onRename, onDelete, onClose }: Fee
   const feedLayout = overrides.layout || '';
   const isRandom = useUiStore((s) => !!s.randomViews[randomViewKey(activeServerId, feed.id)]);
   const feedOrder = isRandom ? 'random' : overrides.order || '';
-
-  // Fermeture au clic en dehors. `pointerdown` et non `mousedown` : au doigt,
-  // iOS n'émet pas de `mousedown` avant le `click`, si bien qu'une tape à côté
-  // laissait le menu ouvert.
-  useEffect(() => {
-    function handleClick(e: Event) {
-      if (modeRef.current === 'confirmDelete') return;
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
-    }
-    // Échap ferme dans les trois états : la garde de `useKeyboardNav` se tait
-    // tant que le menu est ouvert (`data-floating-surface`), et seul le champ
-    // de renommage écoutait la touche. Capture + stopPropagation : un seul
-    // effet par pression.
-    // Pendant la confirmation, Échap appartient à la boîte : elle le refuse
-    // tant qu'elle travaille, et cet écouteur, posé avant le sien sur le même
-    // nœud, la refermait quand même en pleine requête.
-    function handleKey(e: KeyboardEvent) {
-      if (modeRef.current === 'confirmDelete') return;
-      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
-    }
-    document.addEventListener('pointerdown', handleClick);
-    document.addEventListener('keydown', handleKey, true);
-    return () => {
-      document.removeEventListener('pointerdown', handleClick);
-      document.removeEventListener('keydown', handleKey, true);
-    };
-  }, [onClose]);
-
-  // Position ramenée dans la fenêtre APRÈS mesure : la hauteur dépend du mode
-  // (menu, renommage, confirmation) et la largeur du plus long libellé traduit.
-  // `useLayoutEffect` corrige avant la peinture, donc sans saut visible.
-  const [pos, setPos] = useState({ left: x, top: y });
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos(clampToViewport({
-      x, y, w: r.width, h: r.height,
-      vw: window.innerWidth, vh: window.innerHeight,
-    }));
-  }, [x, y, mode]);
-
-  // Rendu par portail sous <body>, comme le menu des articles : sur mobile le
-  // tiroir est `fixed`, transformé (glissement) et `overflow: hidden`, donc un
-  // `position: fixed` rendu dedans s'ancre au tiroir et s'y rogne. Le menu
-  // recalé sur la fenêtre (320 px) allait de 76 à 312 px dans un tiroir de
-  // 272 px : les sélecteurs à droite des lignes « Article complet auto » et
-  // « Ordre de ce flux » étaient coupés (iPhone, 2026-10-14). `max-content`
-  // rend la largeur indépendante de `left`, donc la mesure du recalage vaut
-  // pour la position finale ; le plafond garde une marge de chaque côté.
-  const style: CSSProperties = {
-    position: 'fixed', left: pos.left, top: pos.top, zIndex: 100,
-    background: 'var(--panel-bg)', border: '1px solid var(--panel-border)',
-    borderRadius: '10px', boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
-    width: 'max-content', minWidth: '236px', maxWidth: `calc(100vw - ${2 * MENU_MARGIN}px)`,
-    // Téléphone couché : plus haut que l'écran, il défile. « Se désabonner » était dessous.
-    maxHeight: `calc(100dvh - ${2 * MENU_MARGIN}px)`, overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
-  };
 
   if (mode === 'rename') {
     return createPortal(
@@ -1211,6 +1206,7 @@ export function FeedContextMenu({ feed, x, y, onRename, onDelete, onClose }: Fee
         label={t('sidebar.rename')}
         onClick={() => setMode('rename')}
       />
+      {onMarkAllRead && <MarkAllReadItem onClick={() => { onClose(); onMarkAllRead(); }} />}
       <ContextMenuItem
         icon={
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1300,6 +1296,85 @@ export function FeedContextMenu({ feed, x, y, onRename, onDelete, onClose }: Fee
       />
     </div>
       , document.body);
+}
+
+interface CategoryContextMenuProps {
+  name: string;
+  x: number;
+  y: number;
+  onMarkAllRead: () => void;
+  onClose: () => void;
+}
+
+/** Le menu d'une catégorie : clic droit, « ⋯ » au survol, ou appui long. */
+function CategoryContextMenu({ name, x, y, onMarkAllRead, onClose }: CategoryContextMenuProps) {
+  const { menuRef, style } = useFloatingMenu({ x, y, onClose });
+  useOnServerChange(onClose);
+  return createPortal(
+    <div ref={menuRef} style={style} className="py-1" data-floating-surface>
+      <div className="px-3 pt-1 pb-1.5 text-[11px] font-semibold truncate" style={{ color: 'var(--list-title)' }} title={name}>
+        {name}
+      </div>
+      <div className="h-px mx-2 mb-1" style={{ background: 'var(--panel-border)' }} />
+      <MarkAllReadItem onClick={() => { onClose(); onMarkAllRead(); }} />
+    </div>
+    , document.body);
+}
+
+function MarkAllReadItem({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <ContextMenuItem
+      icon={
+        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      }
+      label={t('preferences.shortcuts.markAllRead')}
+      onClick={onClick}
+    />
+  );
+}
+
+interface CategoryNameProps {
+  id: string;
+  viewId: string;
+  label: string;
+  /** Mode organisation : la ligne se glisse, elle ne s'ouvre pas. */
+  onSelect?: () => void;
+  /** Absent : cette catégorie n'a pas de menu. */
+  onOpenMenu?: (x: number, y: number) => void;
+}
+
+/** Le nom d'une catégorie : ouvre sa vue ; au doigt, l'appui long ouvre son menu. */
+function CategoryName({ id, viewId, label, onSelect, onOpenMenu }: CategoryNameProps) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const press = useLongPress(() => {
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (rect) onOpenMenu?.(rect.left, rect.bottom);
+  }, { enabled: !!onOpenMenu });
+  return (
+    <button
+      ref={btnRef}
+      id={id}
+      data-view-id={viewId}
+      onClick={onSelect}
+      onClickCapture={press.onClickCapture}
+      onTouchStart={press.onTouchStart}
+      onTouchEnd={press.onTouchEnd}
+      onTouchMove={press.onTouchMove}
+      onTouchCancel={press.onTouchCancel}
+      onContextMenu={onOpenMenu && ((e) => {
+        if (press.claimContextMenu(e)) return;
+        e.preventDefault();
+        onOpenMenu(e.clientX, e.clientY);
+      })}
+      dir="auto"
+      className="truncate flex-1 text-left uppercase tracking-widest"
+    >
+      {label}
+    </button>
+  );
 }
 
 interface ContextMenuItemProps {

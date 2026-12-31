@@ -475,6 +475,12 @@ html {
   user-select: none;
   -webkit-user-select: none;
 }
+/* L'appui long d'une catégorie ouvre aussi son menu. */
+.sidebar-category-row {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 .sidebar-feed-item::before {
   content: '';
@@ -511,10 +517,12 @@ html {
   display: none;
 }
 @media (hover: hover) {
-  .sidebar-feed-item:hover .sidebar-feed-edit-btn {
+  .sidebar-feed-item:hover .sidebar-feed-edit-btn,
+  .sidebar-category-row:hover .sidebar-feed-edit-btn {
     display: flex;
   }
-  .sidebar-feed-item:hover .sidebar-feed-count { visibility: hidden; }
+  .sidebar-feed-item:hover .sidebar-feed-count,
+  .sidebar-category-row:hover .sidebar-feed-count { visibility: hidden; }
   .sidebar-feed-edit-btn:hover {
     background: rgba(255, 255, 255, 0.15);
     border-radius: 4px;

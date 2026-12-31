@@ -23,7 +23,8 @@ describe('Retour Android — inventaire des surfaces flottantes', () => {
     const missing = sources(ROOT).filter((file) => {
       const src = readFileSync(file, 'utf8');
       if (!src.includes('createPortal(')) return false;
-      if (src.includes('useBackLayer(')) return false;
+      // `useFloatingMenu` (menus de la barre latérale) la branche pour eux, vérifié plus bas.
+      if (src.includes('useBackLayer(') || src.includes('useFloatingMenu(')) return false;
       // Chaque portail n'y rend qu'un Popover, qui porte la couche.
       const portals = src.split('createPortal(').slice(1);
       return !portals.every((rest) => /^\s*<Popover\b/.test(rest));
@@ -32,7 +33,7 @@ describe('Retour Android — inventaire des surfaces flottantes', () => {
   });
 
   it('les surfaces partagées portent la couche elles-mêmes', () => {
-    for (const f of ['BottomSheet.tsx', 'ConfirmDialog.tsx', 'ReadingPane/Popover.tsx']) {
+    for (const f of ['BottomSheet.tsx', 'ConfirmDialog.tsx', 'ReadingPane/Popover.tsx', '../hooks/useFloatingMenu.ts']) {
       expect(readFileSync(join(ROOT, f), 'utf8'), f).toContain('useBackLayer(');
     }
   });

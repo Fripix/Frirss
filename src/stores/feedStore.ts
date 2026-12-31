@@ -1470,6 +1470,8 @@ export interface FeedState {
    *  recharger ce que le refus avait laissé vide, sans toucher à une liste lue
    *  normalement. */
   reloadAfterRepair: (serverId: string | number) => Promise<void>;
+  /** Le réseau est revenu : la liste restée en échec se relit seule. */
+  retryFailedList: () => Promise<void>;
   /** `byUser` : la liste tirée. Sinon une relecture de fond, qui n'élargit pas « Tout lu ». */
   silentRefresh: (byUser?: boolean) => Promise<void>;
   /** Remet `newInView` à zéro et recharge la liste. */
@@ -5143,6 +5145,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // vide jusqu'au retour sur l'onglet.
       else if (opts?.recover && subsReadFailed && !get().subscriptions.length) void get().loadSubscriptions();
     } catch { /* ignore */ }
+  },
+
+  retryFailedList: async () => {
+    if (get().listFailed) await reloadRefusedView();
   },
 
   reloadAfterRepair: async (serverId) => {

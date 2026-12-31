@@ -24,6 +24,7 @@ import { feedOverride } from '../../lib/feedOverride';
 import { effectiveLayout } from '../../lib/effectiveLayout';
 import { effectiveOrder, effectiveListOrder, entryDirection } from '../../lib/effectiveOrder';
 import { viewUnreadCount } from '../../lib/mainStream';
+import { nextUnreadView, orderSidebarCategories } from '../../lib/sidebarOrder';
 import { shouldLoadMore, listBodyState, canLoadMore, searchAwareHasContinuation } from '../../lib/listPagination';
 import { listOverflows, publishListCanScroll, resetListCanScroll } from '../../lib/listOverflow';
 import { ROW_SLICE, mountedRows, nextRowLimit } from '../../lib/listWindow';
@@ -2524,6 +2525,18 @@ interface EmptyStateProps {
   onLoadMore: () => void;
 }
 
+/** Le nom de la vue suivante qui a des non-lus, ou `null`. */
+function useNextUnreadView(wanted: boolean): string | null {
+  const currentId = useFeedStore((s) => s.selectedFeed?.id);
+  const subscriptions = useFeedStore((s) => s.subscriptions);
+  const unreadCounts = useFeedStore((s) => s.unreadCounts);
+  const categoryOrder = useUiStore((s) => s.categoryOrder);
+  const feedOrder = useUiStore((s) => s.feedOrder);
+  if (!wanted) return null;
+  const next = nextUnreadView(currentId, orderSidebarCategories(subscriptions, categoryOrder, feedOrder, ''), unreadCounts);
+  return next.kind === 'feed' ? next.feed.title : next.kind === 'category' ? next.category.label : null;
+}
+
 function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, actionRef, onRetry, awaitingPage, loadMoreBusy, onLoadMore, random }: EmptyStateProps) {
   const { t } = useTranslation();
   let icon: ReactNode;
@@ -2612,6 +2625,10 @@ function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, action
 
   const isSuccess = filter === 'unread' && !searchQuery && !awaitingPage && !failed && !random && !slow;
 
+  // Le flux (ou la catégorie) suivant qui a des non-lus, dans l'ordre de la
+  // barre latérale : celui de `selectNextUnreadFeed`.
+  const nextView = useNextUnreadView(isSuccess);
+
   // Six états vides partagent un gabarit alors qu'ils ne disent pas la même
   // chose. « Tout est lu » est une réussite — le moment où l'application a fini
   // son travail — et « aucun résultat » est une impasse, qui doit proposer la
@@ -2673,6 +2690,15 @@ function EmptyState({ filter, searchQuery, scoped, failed, refused, slow, action
         {title}
       </p>
       <p className="text-xs max-w-[36ch]" style={{ color: 'var(--list-summary)' }}>{subtitle}</p>
+      {nextView && (
+        <button
+          onClick={() => useFeedStore.getState().selectNextUnreadFeed()}
+          className="mt-1 px-3.5 py-2 rounded-full text-xs font-semibold max-w-full truncate"
+          style={{ color: 'var(--on-accent)', background: 'var(--accent)' }}
+        >
+          {t('emptyState.nextFeedAction', { name: nextView })}
+        </button>
+      )}
       {action && (
         <button
           ref={actionRef}

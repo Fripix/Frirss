@@ -473,3 +473,23 @@ describe('ReadingPane — « Contenu RSS » sur un flux sans corps', () => {
     expect(container.querySelector('.reading-skeleton')).not.toBeNull();
   });
 });
+
+// Extrait court ou vide : il tient à l'écran, et Espace passait au suivant avant
+// l'arrivée de l'article complet, jamais vu et pourtant lu.
+describe('ReadingPane — barre d’espace pendant l’arrivée de l’article complet', () => {
+  it('attend l’article, puis passe au suivant', async () => {
+    useUiStore.setState({ autoExtractDefault: true } as never);
+    let finish = (_v: unknown) => {};
+    extractMock.fn.mockImplementation(() => new Promise((r) => { finish = r; }));
+    const next = vi.fn();
+    useFeedStore.setState({ selectNextArticle: next } as never);
+    await open({ ...base, id: 'esp1', url: 'https://exemple.org/a', content: '<p>court</p>' } as unknown as Article);
+    await waitFor(() => expect(extractMock.fn).toHaveBeenCalled());
+    const space = () => act(() => { window.dispatchEvent(new CustomEvent('frirss:page-article', { detail: { up: false, repeat: false } })); });
+    space();
+    expect(next).not.toHaveBeenCalled();
+    await act(async () => { finish({ title: 'Titre', content: '<p>Le texte entier.</p>', excerpt: '', byline: '', siteName: '', length: 20 }); await new Promise((r) => setTimeout(r, 20)); });
+    space();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+});
