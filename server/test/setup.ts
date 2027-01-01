@@ -7,6 +7,9 @@ import type { AddressInfo, Server } from 'net';
 // Must be set BEFORE any module imports server/db.js.
 process.env.NODE_ENV = 'test';
 process.env.FRIRSS_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'frirss-test-'));
+// Un port libre par fichier : ceux qui passent en `production` chargent
+// `index.ts`, qui écoute alors pour de bon, et ils tournent en parallèle.
+process.env.PORT = '0';
 
 // `supertest` écoute sur `::` puis appelle 127.0.0.1 : sur macOS, une application
 // qui tient ce port sur 127.0.0.1 recevait la requête à notre place (404, 405,
