@@ -525,12 +525,14 @@ export async function fetchStreamPage(
   streamId: string,
   count: number,
   continuation: string | null = null,
+  excludeTag: string | null = null,
 ): Promise<GReaderStream> {
   if (isAllLabelsStream(streamId)) {
-    const page = await allLabelsPage(count, continuation, (s, from) => fetchStreamPage(s, count, from), 'newest');
+    const page = await allLabelsPage(count, continuation, (s, from) => fetchStreamPage(s, count, from, excludeTag), 'newest');
     return page ?? { items: [], continuation: null };
   }
   const params: Record<string, string | number> = { output: 'json', n: count };
+  if (excludeTag) params.xt = excludeTag;
   if (continuation) params.c = continuation;
   const { data } = await client.get<{ items?: GReaderItem[]; continuation?: string | null }>(
     `${BASE}/stream/contents/${buildStreamPath(streamId)}`,

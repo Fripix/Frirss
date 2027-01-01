@@ -621,6 +621,29 @@
       "title": "Feeds silenciosos",
       "hint": "Estes feeds não recebem nada há mais de três meses."
     },
+    "muted": {
+      "title": "Palavras silenciadas",
+      "word": "Palavra ou expressão",
+      "wordHint": "Um artigo novo que contenha uma destas palavras é marcado como lido assim que chega. Os favoritos e os guardados para ler mais tarde ficam. Só contam palavras inteiras: «foto» não silencia «fotografia», «foto*» sim.",
+      "add": "Adicionar",
+      "remove": "Remover",
+      "where": "Onde procurar",
+      "whereTitle": "Título",
+      "whereAll": "Título e texto",
+      "received": "Artigos já recebidos",
+      "receivedHint": "Procura estas palavras nos artigos não lidos e pergunta antes de os marcar como lidos.",
+      "search": "Procurar",
+      "searching": "A procurar…",
+      "mark": "Marcar como lido",
+      "none": "Nenhum artigo não lido contém estas palavras.",
+      "failed": "O FreshRSS não respondeu. Tente mais tarde.",
+      "markTitle_one": "Marcar {{count}} artigo como lido?",
+      "markTitle_many": "Marcar {{count}} artigos como lidos?",
+      "markTitle_other": "Marcar {{count}} artigos como lidos?",
+      "more_one": "e mais {{count}}",
+      "more_many": "e mais {{count}}",
+      "more_other": "e mais {{count}}"
+    },
     "categories": {
       "title": "Categorias",
       "hint": "Renomear, eliminar ou mover um feed de uma categoria para outra. Uma categoria vazia não existe: nasce com o primeiro feed que lá se arruma.",
@@ -783,7 +806,8 @@
         "ai": "inteligência artificial, resumir, traduzir, ChatGPT, Claude, Mistral",
         "apiKey": "chave API, chave de API, OpenAI",
         "counts": "contadores, números, não lidos",
-        "reset": "predefinição, repor, restaurar"
+        "reset": "predefinição, repor, restaurar",
+        "muted": "filtrar, bloquear, ignorar, ocultar, palavra-chave"
       }
     }
   },

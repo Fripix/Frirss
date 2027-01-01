@@ -73,6 +73,11 @@ export const SETTINGS: readonly Setting[] = [
     'preferences.general.newArticlesPill',
   ]),
   ...part('reading', 'preferences.reading.markRead', ['preferences.general.confirmMarkAllRead', 'preferences.general.markAllJumpNext', 'preferences.general.markReadOnScroll']),
+  ...part('reading', { label: 'preferences.muted.title', also: ['preferences.search.words.muted'] }, [
+    { label: 'preferences.muted.word', also: ['preferences.muted.wordHint'] },
+    { label: 'preferences.muted.where', also: ['preferences.muted.whereTitle', 'preferences.muted.whereAll'] },
+    { label: 'preferences.muted.received', also: ['preferences.muted.receivedHint'], near: 'preferences.muted.word' },
+  ]),
   ...part('reading', 'preferences.reading.article', ['preferences.general.autoExtractDefault', 'preferences.general.inlineVideos']),
   ...part('reading', 'preferences.reading.random', [
     'preferences.general.randomCount',

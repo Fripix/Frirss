@@ -52,6 +52,9 @@ la release publiée.
   sur un autre appareil.
 - **Recherches enregistrées** : le signet à côté d'une recherche la garde dans la
   barre latérale.
+- **Mots masqués** : Préférences → Lecture. Un nouvel article qui contient un de
+  ces mots arrive déjà lu, dans FriRSS comme dans FreshRSS. Un bouton applique
+  aussi la règle aux articles non lus déjà reçus.
 - **Flux silencieux** : Préférences → Flux montre ceux qui n'ont rien reçu depuis
   plus de trois mois, avec « Se désabonner ». Leur menu le dit aussi.
 - **« Ouvrir directement le site »** : un réglage du menu d'un flux, pour ceux qui

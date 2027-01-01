@@ -649,6 +649,31 @@
       "title": "Ciche kanały",
       "hint": "Te kanały od ponad trzech miesięcy nic nie otrzymały."
     },
+    "muted": {
+      "title": "Wyciszone słowa",
+      "word": "Słowo lub wyrażenie",
+      "wordHint": "Nowy artykuł zawierający jedno z tych słów jest od razu oznaczany jako przeczytany. Ulubione i „Do przeczytania później” pozostają bez zmian. Liczą się tylko całe słowa: „foto” nie wycisza „fotografia”, a „foto*” tak.",
+      "add": "Dodaj",
+      "remove": "Usuń",
+      "where": "Gdzie szukać",
+      "whereTitle": "Tytuł",
+      "whereAll": "Tytuł i treść",
+      "received": "Artykuły już odebrane",
+      "receivedHint": "Szuka tych słów w nieprzeczytanych artykułach i pyta przed oznaczeniem ich jako przeczytane.",
+      "search": "Szukaj",
+      "searching": "Szukanie…",
+      "mark": "Oznacz jako przeczytane",
+      "none": "Żaden nieprzeczytany artykuł nie zawiera tych słów.",
+      "failed": "FreshRSS nie odpowiedział. Spróbuj ponownie później.",
+      "markTitle_one": "Oznaczyć {{count}} artykuł jako przeczytany?",
+      "markTitle_few": "Oznaczyć {{count}} artykuły jako przeczytane?",
+      "markTitle_many": "Oznaczyć {{count}} artykułów jako przeczytane?",
+      "markTitle_other": "Oznaczyć {{count}} artykułu jako przeczytane?",
+      "more_one": "i jeszcze {{count}}",
+      "more_few": "i jeszcze {{count}}",
+      "more_many": "i jeszcze {{count}}",
+      "more_other": "i jeszcze {{count}}"
+    },
     "categories": {
       "title": "Kategorie",
       "hint": "Zmień nazwę, usuń lub przenieś kanał do innej kategorii. Pusta kategoria nie istnieje: powstaje wraz z pierwszym kanałem, który do niej trafi.",
@@ -815,7 +840,8 @@
         "ai": "sztuczna inteligencja, streszczenie, tłumaczenie, ChatGPT, Claude, Mistral",
         "apiKey": "klucz API, OpenAI",
         "counts": "liczniki, liczby, nieprzeczytane",
-        "reset": "domyślne, przywróć, resetuj"
+        "reset": "domyślne, przywróć, resetuj",
+        "muted": "filtr, blokowanie, ignorowanie, ukrywanie, słowo kluczowe"
       }
     }
   },

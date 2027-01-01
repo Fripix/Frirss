@@ -3901,6 +3901,39 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   cas. Le balayage vers le haut proposé dans l'issue a été écarté : au bout
   d'une liste, c'est le geste normal de défilement.
 
+### Mots masqués
+Préférences → Lecture (1.12.1). Un article qui **arrive** et contient un des mots
+est marqué lu dans FreshRSS : il quitte les non lus, et les compteurs restent
+justes partout, autres applications comprises.
+
+- **Où** : `src/lib/mutedWords.ts` (la règle), `muteArrivals` dans
+  `src/stores/feedStore.ts` (l'examen), `Preferences/MutedWords.tsx`.
+- **Pourquoi ici** : l'API de FreshRSS n'a ni recherche ni accès à ses propres
+  filtres (Configuration → Lecture). FriRSS lit donc lui-même les arrivées.
+- **La règle** : mot entier, sans tenir compte des majuscules ni des accents ;
+  `foot*` couvre la suite du mot ; plusieurs mots forment une expression. Une
+  langue sans espaces (chinois, japonais, thaï) se cherche au milieu du texte.
+  Dans le titre, ou le titre, le texte et les mots-clés. 100 mots au plus.
+- **Jamais touchés** : les favoris et « À lire plus tard ».
+- **L'examen** précède chaque lecture des compteurs et ne lit que ce qui est
+  arrivé depuis le dernier (`mutedUpTo`, par serveur) : un article remis en non
+  lu le reste. Sans mot, aucune requête de plus ; sans arrivée, une seule, d'un
+  identifiant. Mots changés ou réglages reçus en route : l'examen repart. Il retient les compteurs 3 s au plus : au-delà, ils s'affichent et
+  sont relus à la fin. Un échec laisse le repère en place : on recommence.
+- **Une liste plus rapide que l'examen** cache déjà ces articles
+  (`hideMutedArrivals`), sinon ils apparaissaient un instant.
+- **Articles déjà reçus** : un bouton les cherche parmi les non lus, montre
+  combien et lesquels, et ne marque qu'après confirmation. Ajouter un mot n'y
+  touche pas : le premier mot repart de maintenant, un autre aussi sur les
+  serveurs qui ne sont pas ouverts (leur repère est oublié).
+- **Synchronisés** : `mutedWords`, `mutedWhere`, `mutedUpTo`.
+- **Non couvert, assumé** : l'examen demande FriRSS ouvert ; d'ici là, une autre
+  application montre ces articles non lus. Les flux cachés de FreshRSS n'y
+  passent pas. Un appareil resté longtemps fermé peut réexaminer, avant d'avoir
+  reçu les réglages, des articles déjà vus ailleurs.
+- Tests : `mutedWords.test.ts`, `feedStore.mutedWords.test.ts`,
+  `MutedWords.test.tsx`.
+
 ### Marquer tout comme lu
 Confirmation optionnelle avant de vider une vue entière, **par une boîte de
 dialogue**, et **retour en arrière** une fois l'action faite.
@@ -12951,8 +12984,8 @@ les clés modifiées sur l'appareil.
   (`unreadOnlyByFeed`), actions des lignes et barre d'outils (`rowActions`,
   `toolbarVisibility`), raccourcis (`shortcuts`), ordres (`categoryOrder`,
   `feedOrder`, `labelOrder`), noms des catégories de favoris
-  (`savedCategoryNames`), recherches enregistrées (`savedSearches`), articles à
-  reprendre (`readingSpots`), tirages (`randomViews`), réglages IA par catégorie
+  (`savedCategoryNames`), recherches enregistrées (`savedSearches`), mots
+  masqués (`mutedWords`), articles à reprendre (`readingSpots`), tirages (`randomViews`), réglages IA par catégorie
   (`aiCategoryProviders`, `aiCategoryAutoTranslate`, `aiCategoryAutoSummary`,
   `aiCategoryAutoSummaryTranslate`, `aiCategoryPanel`), thèmes enregistrés et
   couleurs d'étiquettes (`savedThemes`, `labelColors`). Exemple constaté :

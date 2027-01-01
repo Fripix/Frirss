@@ -621,6 +621,29 @@
       "title": "Flux silencieux",
       "hint": "Ces flux n’ont rien reçu depuis plus de trois mois."
     },
+    "muted": {
+      "title": "Mots masqués",
+      "word": "Mot ou expression",
+      "wordHint": "Un nouvel article qui contient un de ces mots est marqué comme lu dès son arrivée. Les favoris et « À lire plus tard » restent. Seul le mot entier compte : « foot » ne masque pas « football », « foot* » oui.",
+      "add": "Ajouter",
+      "remove": "Retirer",
+      "where": "Où chercher",
+      "whereTitle": "Titre",
+      "whereAll": "Titre et texte",
+      "received": "Articles déjà reçus",
+      "receivedHint": "Cherche ces mots dans les articles non lus, puis demande avant de les marquer comme lus.",
+      "search": "Chercher",
+      "searching": "Recherche…",
+      "mark": "Marquer comme lu",
+      "none": "Aucun article non lu ne contient ces mots.",
+      "failed": "FreshRSS n’a pas répondu. Réessayez plus tard.",
+      "markTitle_one": "Marquer {{count}} article comme lu ?",
+      "markTitle_many": "Marquer {{count}} articles comme lus ?",
+      "markTitle_other": "Marquer {{count}} articles comme lus ?",
+      "more_one": "et {{count}} autre",
+      "more_many": "et {{count}} autres",
+      "more_other": "et {{count}} autres"
+    },
     "categories": {
       "title": "Catégories",
       "hint": "Renommer, supprimer, ou déplacer un flux d’une catégorie à l’autre. Une catégorie vide n’existe pas : elle naît du premier flux qu’on y range.",
@@ -783,7 +806,8 @@
         "ai": "intelligence artificielle, résumer, traduire, ChatGPT, Claude, Mistral",
         "apiKey": "clé API, clé d’API, OpenAI",
         "counts": "compteurs, chiffres, nombre, non lus, badges",
-        "reset": "par défaut, remettre à zéro, restaurer, annuler"
+        "reset": "par défaut, remettre à zéro, restaurer, annuler",
+        "muted": "filtrer, bloquer, ignorer, mot-clé"
       }
     }
   },

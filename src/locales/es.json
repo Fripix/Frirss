@@ -621,6 +621,29 @@
       "title": "Fuentes silenciosas",
       "hint": "Estas fuentes no han recibido nada desde hace más de tres meses."
     },
+    "muted": {
+      "title": "Palabras silenciadas",
+      "word": "Palabra o expresión",
+      "wordHint": "Un artículo nuevo que contenga una de estas palabras se marca como leído al llegar. Los favoritos y los guardados para leer más tarde no se tocan. Solo cuentan las palabras completas: «foto» no silencia «fotografía», «foto*» sí.",
+      "add": "Añadir",
+      "remove": "Quitar",
+      "where": "Dónde buscar",
+      "whereTitle": "Título",
+      "whereAll": "Título y texto",
+      "received": "Artículos ya recibidos",
+      "receivedHint": "Busca estas palabras en los artículos no leídos y pregunta antes de marcarlos como leídos.",
+      "search": "Buscar",
+      "searching": "Buscando…",
+      "mark": "Marcar como leído",
+      "none": "Ningún artículo no leído contiene estas palabras.",
+      "failed": "FreshRSS no ha respondido. Inténtalo más tarde.",
+      "markTitle_one": "¿Marcar {{count}} artículo como leído?",
+      "markTitle_many": "¿Marcar {{count}} artículos como leídos?",
+      "markTitle_other": "¿Marcar {{count}} artículos como leídos?",
+      "more_one": "y {{count}} más",
+      "more_many": "y {{count}} más",
+      "more_other": "y {{count}} más"
+    },
     "categories": {
       "title": "Categorías",
       "hint": "Renombrar, eliminar o mover una fuente de una categoría a otra. Una categoría vacía no existe: nace con la primera fuente que se coloca en ella.",
@@ -783,7 +806,8 @@
         "ai": "inteligencia artificial, resumir, traducir, ChatGPT, Claude, Mistral",
         "apiKey": "clave API, clave de API, OpenAI",
         "counts": "contadores, números, no leídos",
-        "reset": "por defecto, restablecer, restaurar"
+        "reset": "por defecto, restablecer, restaurar",
+        "muted": "filtrar, bloquear, ignorar, ocultar, palabra clave"
       }
     }
   },

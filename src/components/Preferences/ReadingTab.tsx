@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useUiStore } from '../../stores/uiStore';
 import { useFeedStore } from '../../stores/feedStore';
 import ToggleSwitch from '../ToggleSwitch';
+import MutedWords from './MutedWords';
 import RandomViewSettings from './RandomViewSettings';
 import { PrefCard, PrefHeading, PrefRow, Segmented } from './prefsUi';
 
@@ -172,6 +173,11 @@ export default function ReadingTab() {
             />
           }
         />
+      </PrefCard>
+
+      <PrefHeading>{t('preferences.muted.title')}</PrefHeading>
+      <PrefCard>
+        <MutedWords />
       </PrefCard>
 
       <PrefHeading>{t('preferences.reading.article')}</PrefHeading>

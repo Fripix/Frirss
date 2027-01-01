@@ -621,6 +621,29 @@
       "title": "Feed silenziosi",
       "hint": "Questi feed non ricevono nulla da più di tre mesi."
     },
+    "muted": {
+      "title": "Parole silenziate",
+      "word": "Parola o espressione",
+      "wordHint": "Un nuovo articolo che contiene una di queste parole viene segnato come letto appena arriva. I preferiti e quelli da leggere più tardi restano. Contano solo le parole intere: «foto» non silenzia «fotografia», «foto*» sì.",
+      "add": "Aggiungi",
+      "remove": "Rimuovi",
+      "where": "Dove cercare",
+      "whereTitle": "Titolo",
+      "whereAll": "Titolo e testo",
+      "received": "Articoli già ricevuti",
+      "receivedHint": "Cerca queste parole negli articoli non letti, poi chiede prima di segnarli come letti.",
+      "search": "Cerca",
+      "searching": "Ricerca…",
+      "mark": "Segna come letto",
+      "none": "Nessun articolo non letto contiene queste parole.",
+      "failed": "FreshRSS non ha risposto. Riprova più tardi.",
+      "markTitle_one": "Segnare {{count}} articolo come letto?",
+      "markTitle_many": "Segnare {{count}} articoli come letti?",
+      "markTitle_other": "Segnare {{count}} articoli come letti?",
+      "more_one": "e un altro ({{count}})",
+      "more_many": "e altri {{count}}",
+      "more_other": "e altri {{count}}"
+    },
     "categories": {
       "title": "Categorie",
       "hint": "Rinominare, eliminare o spostare un feed da una categoria all’altra. Una categoria vuota non esiste: nasce con il primo feed che vi si sistema.",
@@ -783,7 +806,8 @@
         "ai": "intelligenza artificiale, riassumere, tradurre, ChatGPT, Claude, Mistral",
         "apiKey": "chiave API, OpenAI",
         "counts": "contatori, numeri, non letti",
-        "reset": "predefinito, ripristinare, reimpostare"
+        "reset": "predefinito, ripristinare, reimpostare",
+        "muted": "filtrare, bloccare, ignorare, nascondere, parola chiave"
       }
     }
   },

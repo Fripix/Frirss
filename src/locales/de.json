@@ -621,6 +621,27 @@
       "title": "Stille Feeds",
       "hint": "Diese Feeds haben seit über drei Monaten nichts erhalten."
     },
+    "muted": {
+      "title": "Stummgeschaltete Wörter",
+      "word": "Wort oder Ausdruck",
+      "wordHint": "Ein neuer Artikel mit einem dieser Wörter wird beim Eintreffen als gelesen markiert. Favoriten und „Später lesen“ bleiben unberührt. Nur ganze Wörter zählen: „Fuß“ blendet „Fußball“ nicht aus, „Fuß*“ schon.",
+      "add": "Hinzufügen",
+      "remove": "Entfernen",
+      "where": "Wo suchen",
+      "whereTitle": "Titel",
+      "whereAll": "Titel und Text",
+      "received": "Bereits empfangene Artikel",
+      "receivedHint": "Sucht diese Wörter in den ungelesenen Artikeln und fragt, bevor sie als gelesen markiert werden.",
+      "search": "Suchen",
+      "searching": "Suche läuft…",
+      "mark": "Als gelesen markieren",
+      "none": "Kein ungelesener Artikel enthält diese Wörter.",
+      "failed": "FreshRSS hat nicht geantwortet. Bitte später erneut versuchen.",
+      "markTitle_one": "{{count}} Artikel als gelesen markieren?",
+      "markTitle_other": "{{count}} Artikel als gelesen markieren?",
+      "more_one": "und {{count}} weiterer",
+      "more_other": "und {{count}} weitere"
+    },
     "categories": {
       "title": "Kategorien",
       "hint": "Umbenennen, löschen oder einen Feed in eine andere Kategorie verschieben. Eine leere Kategorie gibt es nicht: sie entsteht mit dem ersten Feed darin.",
@@ -783,7 +804,8 @@
         "ai": "künstliche Intelligenz, zusammenfassen, übersetzen, ChatGPT, Claude, Mistral",
         "apiKey": "API-Schlüssel, API-Key, OpenAI",
         "counts": "Zähler, Zahlen, ungelesen, Anzahl",
-        "reset": "Standard, zurücksetzen, wiederherstellen"
+        "reset": "Standard, zurücksetzen, wiederherstellen",
+        "muted": "filtern, blockieren, ignorieren, ausblenden, Stichwort"
       }
     }
   },

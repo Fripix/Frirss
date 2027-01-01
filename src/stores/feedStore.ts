@@ -28,6 +28,7 @@ import {
 } from '../api/feeds';
 import { isAllLabelsStream, provideActiveServer, provideAllLabelsSources } from '../lib/allLabelsStream';
 import { isSavedCategory } from '../lib/savedCategories';
+import { mutedMatcher, type MutedWhere } from '../lib/mutedWords';
 import { entryIdUsec, exclusiveOlderThanEntryId, greaderEntryId, isOlderEntry, newestEntryId } from '../lib/entryId';
 import { pendingUndo, type UndoRest } from '../lib/pendingUndo';
 import { continuationAfterRemoval } from '../lib/removedFeedContinuation';
@@ -905,7 +906,156 @@ function reconcile(articles: Article[], filter: Filter, since: number): Article[
     const s = useFeedStore.getState();
     return s.selectedArticle?.id === row.id || s.articles.some((a) => a.id === row.id);
   };
-  return localWrites.overlay(scope, applyQueued(articles, scope, keep), since, keep);
+  return localWrites.overlay(scope, applyQueued(hideMutedArrivals(articles, keep), scope, keep), since, keep);
+}
+
+// ── Mots masqués ────────────────────────────────────────────────────
+// FreshRSS n'a pas de recherche dans son API, et ses propres filtres n'y sont
+// pas réglables : FriRSS examine donc lui-même ce qui arrive. Il marque lus les
+// articles concernés AVANT de lire les compteurs, qui restent ainsi ceux de
+// FreshRSS, justes partout. Seul ce qui est arrivé depuis `mutedUpTo` est
+// examiné : un article remis en non lu le reste.
+
+const READ_TAG = 'user/-/state/com.google/read';
+/** Articles examinés, ou marqués, par requête. */
+const MUTE_BATCH = 100;
+/** Ce que les compteurs attendent au plus. Au-delà, ils sont relus après. */
+const MUTE_WAIT_MS = 3_000;
+
+let muteMatch: { words: readonly string[]; where: MutedWhere; matches: ReturnType<typeof mutedMatcher> } | null = null;
+let muting: { key: string; pass: Promise<number> } | null = null;
+
+export function __resetMutedForTests(): void {
+  muteMatch = null;
+  muting = null;
+}
+
+/** Le serveur et la règle d'un examen. Le contenu : relire les réglages repose la même liste. */
+const muteKey = () => JSON.stringify([offlineScope(), useUiStore.getState().mutedWords, useUiStore.getState().mutedWhere]);
+
+/** La règle en vigueur, ou `null` sans mot. Les favoris et « À lire plus tard » n'y sont jamais soumis. */
+function muteRule(): ((a: Article) => boolean) | null {
+  const { mutedWords: words, mutedWhere: where } = useUiStore.getState();
+  if (muteMatch?.words !== words || muteMatch.where !== where) muteMatch = { words, where, matches: mutedMatcher(words, where) };
+  const { matches } = muteMatch;
+  return matches && ((a) => !a.read && !a.starred && !a.labels?.includes(READ_LATER_LABEL) && matches(a));
+}
+
+const mutedUpTo = () => useUiStore.getState().mutedUpTo[String(useAuthStore.getState().activeServerId)];
+
+/** Une liste peut arriver avant la fin de l'examen : ses articles masqués n'apparaissent pas un instant. */
+function hideMutedArrivals(rows: Article[], keep: (row: Article) => boolean): Article[] {
+  const rule = muteRule();
+  const upTo = mutedUpTo();
+  if (!rule || !upTo) return rows;
+  return rows.flatMap((row) => {
+    if (!isOlderEntry(upTo, row.id) || !rule(row)) return [row];
+    const read = { ...row, read: true };
+    return keep(read) ? [read] : [];
+  });
+}
+
+/** Les marque lus chez FreshRSS, puis partout où FriRSS les garde. */
+async function markMutedRead(articles: readonly Article[], holds: () => boolean): Promise<void> {
+  const scope = offlineScope();
+  for (let i = 0; i < articles.length; i += MUTE_BATCH) {
+    if (!holds()) return;
+    const batch = articles.slice(i, i + MUTE_BATCH);
+    readWritesInFlight++;
+    try {
+      await markAsRead(batch.map((a) => a.id));
+    } finally {
+      readWritesInFlight--;
+      bumpCountsEpoch();
+      redoSpecialWhenSettled();
+    }
+    const ids = new Set(batch.map((a) => a.id));
+    for (const id of ids) noteConfirmed(scope, id, 'read', true);
+    reportRangeRead(scope, new Set(batch.map((a) => a.sourceId)), (a) => ids.has(a.id));
+    if (!holds()) return;
+    for (const id of ids) memRemoveFromViews(id, 'unread');
+    const read = (a: Article) => (ids.has(a.id) && !a.read ? { ...a, read: true } : a);
+    useFeedStore.setState((s) => {
+      const leaves = s.filter === 'unread' && !s.searchQuery && !s.randomView;
+      return {
+        articles: s.articles.filter((a) => !leaves || !ids.has(a.id) || a.id === s.selectedArticle?.id).map(read),
+        selectedArticle: s.selectedArticle && read(s.selectedArticle),
+      };
+    });
+    patchSearchCorpusByEntry((id) => ids.has(id), { read: true });
+    persistCurrentView(useFeedStore.getState);
+  }
+}
+
+/** Examine ce qui est arrivé depuis la dernière fois. Rend le nombre d'articles marqués. */
+async function examineArrivals(): Promise<number> {
+  const key = muteKey();
+  const serverId = String(useAuthStore.getState().activeServerId);
+  const rule = muteRule();
+  // Le serveur quitté, ou les mots changés : ce passage ne vaut plus.
+  const holds = () => muteKey() === key;
+  const upTo = mutedUpTo();
+  if (!rule) return 0;
+  // Les lus comptent : lu ailleurs puis remis en non lu, un article n'est plus une arrivée.
+  const newest = await newestItemId(READING_LIST_STREAM, null);
+  if (!holds()) return 0;
+  const reached = (id: string) => {
+    const now = mutedUpTo();
+    if (holds() && (!now || isOlderEntry(now, id))) useUiStore.getState().setMutedUpTo(serverId, id);
+  };
+  if (!upTo) { reached(newest ?? '0'); return 0; }
+  if (!newest || !isOlderEntry(upTo, newest)) return 0;
+  // Du plus ancien au plus récent : interrompu, l'examen reprend où il en était.
+  const ids = (await itemIdsNewerThanEntry(READING_LIST_STREAM, upTo)).reverse();
+  let marked = 0;
+  let done = upTo;
+  try {
+    for (let i = 0; i < ids.length && holds(); i += MUTE_BATCH) {
+      const batch = ids.slice(i, i + MUTE_BATCH);
+      const hits = (await getItemsByIds(batch)).map(normalizeArticle).filter(rule);
+      if (!holds()) break;
+      await markMutedRead(hits, holds);
+      marked += hits.length;
+      done = batch[batch.length - 1];
+    }
+    done = newestEntryId([done, newest]) ?? done;
+  } finally {
+    reached(done);
+  }
+  return marked;
+}
+
+/** L'examen en cours s'il vaut encore, sinon un neuf derrière lui ; refait si la règle a changé en route. */
+function mutePass(): Promise<number> {
+  const key = muteKey();
+  if (muting?.key === key) return muting.pass;
+  const before = muting?.pass ?? Promise.resolve(0);
+  const scope = offlineScope();
+  const pass = before.then(async () => {
+    let marked = 0;
+    for (let turn = 0; turn < 3 && offlineScope() === scope; turn++) {
+      const at = muteKey();
+      marked += await examineArrivals().catch(() => 0);
+      if (muteKey() === at) break;
+    }
+    return marked;
+  }).finally(() => { if (muting?.pass === pass) muting = null; });
+  muting = { key, pass };
+  return pass;
+}
+
+/** À attendre avant de lire les compteurs. Ne rejette jamais, et ne les retient que `MUTE_WAIT_MS`. */
+async function muteArrivals(): Promise<void> {
+  if (!useAuthStore.getState().backendToken) return;
+  const scope = offlineScope();
+  const pass = mutePass();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = await Promise.race([
+    pass.then(() => false),
+    new Promise<boolean>((r) => { timer = setTimeout(() => r(true), MUTE_WAIT_MS); }),
+  ]);
+  clearTimeout(timer);
+  if (late) void pass.then((marked) => { if (marked && offlineScope() === scope) void useFeedStore.getState().syncCounts(); });
 }
 
 /**
@@ -1469,6 +1619,9 @@ export interface FeedState {
    *  refusait la liste, le relevé qui aboutit la recharge (le relevé de la
    *  minute ; les autres appelants relisent déjà la liste). */
   syncCounts: (opts?: { resume?: boolean; recover?: boolean }) => Promise<void>;
+  /** Les non-lus déjà reçus qui contiennent un mot masqué ; `null` si le serveur a changé entre-temps. */
+  findMuted: () => Promise<Article[] | null>;
+  markMuted: (articles: readonly Article[]) => Promise<void>;
   /** Le mot de passe d'API de ce serveur vient d'être accepté : s'il est actif,
    *  recharger ce que le refus avait laissé vide, sans toucher à une liste lue
    *  normalement. */
@@ -2484,7 +2637,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // `rereadStructure` : elle ramenait le flux désabonné ou l'ancien nom.
       for (let relu = 0; ; relu++) {
         const generation = structureGeneration;
-        [subs, counts] = await Promise.all([getSubscriptionList(), getUnreadCounts()]);
+        [subs, counts] = await Promise.all([
+          getSubscriptionList(),
+          muteRule() ? muteArrivals().then(getUnreadCounts) : getUnreadCounts(),
+        ]);
         if (structureGeneration === generation || relu === 2) break;
         if (String(useAuthStore.getState().activeServerId) !== String(reading.serverId)) return;
         reading = beginCountsReading();
@@ -5053,6 +5209,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Une reprise est en vol ici : elle rend les compteurs elle-même à la fin.
     // Un relevé lu maintenant compterait une partie seulement de ses envois.
     if (resumingFor === scopeGeneration) return;
+    // Avant la garde ci-dessous : ce marquage-ci n'a rien à faire taire.
+    if (muteRule()) await muteArrivals();
     // Pris AVANT l'attente réseau : comparés à leur valeur après, ils disent
     // si l'app a écrit `unreadCounts` (ou changé de serveur) pendant le vol —
     // voir la garde en tête de fichier.
@@ -5153,6 +5311,34 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // vide jusqu'au retour sur l'onglet.
       else if (opts?.recover && subsReadFailed && !get().subscriptions.length) void get().loadSubscriptions();
     } catch { /* ignore */ }
+  },
+
+  findMuted: async () => {
+    const scope = offlineScope();
+    const rule = muteRule();
+    const found = new Map<string, Article>();
+    for (let from: string | null = null; rule;) {
+      const page: GReaderStream = await fetchStreamPage(READING_LIST_STREAM, SCAN_PAGE, from, READ_TAG);
+      if (offlineScope() !== scope) return null;
+      for (const a of page.items.map(normalizeArticle)) if (rule(a)) found.set(a.id, a);
+      from = page.continuation;
+      if (!from) break;
+    }
+    return [...found.values()];
+  },
+
+  markMuted: async (articles) => {
+    const scope = offlineScope();
+    try {
+      await markMutedRead(articles, () => offlineScope() === scope);
+    } finally {
+      if (offlineScope() === scope) await get().syncCounts();
+    }
+    // Comme un ✓ : ce qui reste peut ne plus remplir l'écran, et rien ne demanderait la suite.
+    const s = get();
+    if (offlineScope() === scope && shouldTopUpAfterRemoval({
+      listCanScroll: listCanScroll(), hasContinuation: s.continuation != null, loadingMore: s.loadingMore, searching: !!s.searchQuery,
+    })) await s.loadMore({ once: true });
   },
 
   retryFailedList: async () => {

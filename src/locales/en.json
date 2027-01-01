@@ -621,6 +621,27 @@
       "title": "Silent feeds",
       "hint": "These feeds have received nothing for more than three months."
     },
+    "muted": {
+      "title": "Muted words",
+      "word": "Word or phrase",
+      "wordHint": "A new article containing one of these words is marked as read as soon as it arrives. Starred and read later articles are left alone. Only whole words count: “foot” does not mute “football”, “foot*” does.",
+      "add": "Add",
+      "remove": "Remove",
+      "where": "Where to look",
+      "whereTitle": "Title",
+      "whereAll": "Title and text",
+      "received": "Articles already received",
+      "receivedHint": "Looks for these words in your unread articles, then asks before marking them as read.",
+      "search": "Search",
+      "searching": "Searching…",
+      "mark": "Mark as read",
+      "none": "No unread article contains these words.",
+      "failed": "FreshRSS did not answer. Try again later.",
+      "markTitle_one": "Mark {{count}} article as read?",
+      "markTitle_other": "Mark {{count}} articles as read?",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more"
+    },
     "categories": {
       "title": "Categories",
       "hint": "Rename, delete, or move a feed from one category to another. An empty category does not exist: it comes into being with the first feed you file in it.",
@@ -783,7 +804,8 @@
         "ai": "artificial intelligence, summary, translate, ChatGPT, Claude, Mistral",
         "apiKey": "API key, OpenAI",
         "counts": "counters, numbers, unread, badges",
-        "reset": "default, restore, revert, undo"
+        "reset": "default, restore, revert, undo",
+        "muted": "filter, block, ignore, hide, keyword"
       }
     }
   },

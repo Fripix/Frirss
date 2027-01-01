@@ -621,6 +621,27 @@
       "title": "Stille feeds",
       "hint": "Deze feeds hebben al meer dan drie maanden niets ontvangen."
     },
+    "muted": {
+      "title": "Gedempte woorden",
+      "word": "Woord of uitdrukking",
+      "wordHint": "Een nieuw artikel met een van deze woorden wordt bij aankomst als gelezen gemarkeerd. Favorieten en ‘Later lezen’ blijven staan. Alleen hele woorden tellen: ‘voet’ dempt ‘voetbal’ niet, ‘voet*’ wel.",
+      "add": "Toevoegen",
+      "remove": "Verwijderen",
+      "where": "Waar zoeken",
+      "whereTitle": "Titel",
+      "whereAll": "Titel en tekst",
+      "received": "Al ontvangen artikelen",
+      "receivedHint": "Zoekt deze woorden in de ongelezen artikelen en vraagt het voordat ze als gelezen worden gemarkeerd.",
+      "search": "Zoeken",
+      "searching": "Zoeken…",
+      "mark": "Als gelezen markeren",
+      "none": "Geen enkel ongelezen artikel bevat deze woorden.",
+      "failed": "FreshRSS heeft niet geantwoord. Probeer het later opnieuw.",
+      "markTitle_one": "{{count}} artikel als gelezen markeren?",
+      "markTitle_other": "{{count}} artikelen als gelezen markeren?",
+      "more_one": "en nog {{count}}",
+      "more_other": "en nog {{count}}"
+    },
     "categories": {
       "title": "Categorieën",
       "hint": "Hernoemen, verwijderen of een feed naar een andere categorie verplaatsen. Een lege categorie bestaat niet: ze ontstaat met de eerste feed die u erin zet.",
@@ -783,7 +804,8 @@
         "ai": "kunstmatige intelligentie, samenvatten, vertalen, ChatGPT, Claude, Mistral",
         "apiKey": "API-sleutel, OpenAI",
         "counts": "tellers, aantallen, ongelezen",
-        "reset": "standaard, herstellen, terugzetten"
+        "reset": "standaard, herstellen, terugzetten",
+        "muted": "filteren, blokkeren, negeren, verbergen, trefwoord"
       }
     }
   },

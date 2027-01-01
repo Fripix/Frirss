@@ -50,7 +50,7 @@ beforeEach(() => {
   // Tout ce qui dépend d'un autre réglage est allumé : rien ne se cache.
   useAuthStore.setState({ backendUser: { id: 1, username: 'root', role: 'admin', auth_provider: 'local' } as never, backendToken: 'tok' });
   useAiStore.setState({ config: { enabled: true, providers: [], userKeysAllowed: true, dailyCap: 50, usageToday: 0, defaultProvider: null } });
-  useUiStore.setState({ limitReadingColumn: true, appLogo: 'data:image/png;base64,AA', logoMode: 'small' });
+  useUiStore.setState({ limitReadingColumn: true, appLogo: 'data:image/png;base64,AA', logoMode: 'small', mutedWords: ['foot'] });
   useThemeStore.setState({ followSystem: true, labelColors: { 'user/-/label/Recettes': { color: '#ff0000' } } as never });
   useFeedStore.setState({ labels: [{ id: 'user/-/label/Recettes' }] as never, subscriptions: [{ id: 'feed/1', title: 'Muet', categories: [] }] as never, newestItems: { 'feed/1': 1 } });
 });

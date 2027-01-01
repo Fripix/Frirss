@@ -1,4 +1,5 @@
 import { renameSavedSearches, toggleSavedSearch, type SavedSearch } from '../lib/savedSearches';
+import { normalizeMutedWhere, type MutedWhere } from '../lib/mutedWords';
 import type { SpotMark } from '../lib/readingSpot';
 import { savedCategoryOf } from '../lib/savedCategories';
 import { create, type StateCreator } from 'zustand';
@@ -467,6 +468,14 @@ export interface UiState {
   savedSearches: SavedSearch[];
   toggleSavedSearch: (search: SavedSearch) => void;
   renameSavedSearches: (serverId: string | number | null | undefined, oldId: string, newId: string, title: string) => void;
+  /** Mots masqués ; à lire par `mutedWordsOf()` ou `mutedMatcher()`. */
+  mutedWords: readonly string[];
+  setMutedWords: (words: readonly string[]) => void;
+  mutedWhere: MutedWhere;
+  setMutedWhere: (where: MutedWhere) => void;
+  /** Par serveur, l'identifiant du dernier article examiné (`muteArrivals`). */
+  mutedUpTo: Record<string, string>;
+  setMutedUpTo: (serverId: string, upTo: string) => void;
   addSavedCategory: (prefix: string, name: string) => void;
   removeSavedCategory: (prefix: string, name: string) => void;
   /** Une étiquette renommée, déplacée ou supprimée (`null`) : le nom gardé suit. */
@@ -1070,6 +1079,32 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
     writeLocal('frirss_savedSearches', JSON.stringify(next));
     set({ savedSearches: [...next] });
   },
+  mutedWords: loadJson('frirss_mutedWords', [] as string[]),
+  setMutedWords: (words) => {
+    const { mutedWords: before, mutedUpTo } = get();
+    writeLocal('frirss_mutedWords', JSON.stringify(words));
+    set({ mutedWords: words });
+    // Un mot ajouté ne vaut que pour la suite : le premier repart de maintenant,
+    // un autre aussi sur les serveurs qui ne sont pas ouverts.
+    const here = String(useAuthStore.getState().activeServerId);
+    const kept = !words.length || !before.length ? {}
+      : words.some((w) => !before.includes(w)) ? Object.fromEntries(Object.entries(mutedUpTo).filter(([id]) => id === here))
+      : mutedUpTo;
+    if (kept === mutedUpTo) return;
+    writeLocal('frirss_mutedUpTo', JSON.stringify(kept));
+    set({ mutedUpTo: kept });
+  },
+  mutedWhere: normalizeMutedWhere(loadJson('frirss_mutedWhere', 'title')),
+  setMutedWhere: (where) => {
+    writeLocal('frirss_mutedWhere', JSON.stringify(where));
+    set({ mutedWhere: where });
+  },
+  mutedUpTo: loadJson('frirss_mutedUpTo', {} as Record<string, string>),
+  setMutedUpTo: (serverId, upTo) => {
+    const next = { ...get().mutedUpTo, [serverId]: upTo };
+    writeLocal('frirss_mutedUpTo', JSON.stringify(next));
+    set({ mutedUpTo: next });
+  },
   addSavedCategory: (prefix, name) => {
     const clean = name.trim().replace(/\//g, ' ');
     if (!clean) return;
@@ -1518,7 +1553,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
       'showFavicons', 'topbarVisible', 'topbarChosen', 'categoryOrder', 'feedOrder',
       'labelOrder', 'labelSortAlpha', 'labelsAfterFeeds', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread', 'showDateSeparators', 'gridDateSeparators',
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts',
-      'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
+      'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'mutedWords', 'mutedWhere', 'mutedUpTo', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
       'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons', 'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed',
       'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView', 'aiPanelCollapsed', 'aiSummaryRatio',
       'gridCardWidth', 'gridImageRatio', 'gridCardFill',
@@ -1545,6 +1580,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
           : k === 'randomWindowUnit' ? normalizeRandomUnit(prefs[k])
           : k === 'randomViews' ? normalizeRandomViews(prefs[k])
           : k === 'startupView' ? normalizeStartupView(prefs[k])
+          : k === 'mutedWhere' ? normalizeMutedWhere(prefs[k])
           // A non-boolean (older or foreign client) leaves the current value alone.
           : k === 'autoExtractDefault' ? (typeof prefs[k] === 'boolean' ? prefs[k] : get().autoExtractDefault)
           : k === 'unreadOnlyAll' || k === 'topbarChosen' ? prefs[k] === true
@@ -1602,7 +1638,7 @@ export const UI_SYNC_KEYS = [
   'categoryOrder', 'feedOrder', 'labelOrder', 'labelSortAlpha', 'labelsAfterFeeds', 'showLabelCounts', 'showLabelUnread', 'showSpecialTotals', 'showSpecialUnread',
   'showDateSeparators', 'gridDateSeparators', 'showSourceInFeed', 'showSourceInAll',
   'feedSettings', 'appTitle', 'appLogo', 'logoMode', 'shortcuts',
-  'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
+  'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'mutedWords', 'mutedWhere', 'mutedUpTo', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
   'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons',
   'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed', 'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView',
   'aiPanelCollapsed', 'aiSummaryRatio', 'gridCardWidth', 'gridImageRatio', 'gridCardFill',
