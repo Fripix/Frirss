@@ -2,18 +2,20 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { placeBeside, MENU_MARGIN } from '../../lib/clampToViewport';
-import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useFloatingLayer } from '../../hooks/useFloatingLayer';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useOpeningClick } from '../../hooks/useOpeningClick';
-import { useReturnFocus } from '../../hooks/useReturnFocus';
 
 /** Une note de bas de page, à côté de son appel : la lecture ne quitte pas sa ligne. */
 export default function NoteBubble({ anchor, html, onClose }: { anchor: HTMLElement; html: string; onClose: () => void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const echo = useOpeningClick();
-  useReturnFocus(true);
-  useBackLayer(true, onClose);
-  const [pos, setPos] = useState<CSSProperties>({ left: 0, top: 0, visibility: 'hidden' });
+  useFloatingLayer(true, onClose);
+  useFocusTrap(ref, true);
+  // Mise en place avant la peinture. Jamais `visibility: hidden` en attendant :
+  // un navigateur refuse le focus à un élément caché, et Tab passait derrière la bulle.
+  const [pos, setPos] = useState<CSSProperties>({ left: 0, top: 0 });
 
   useLayoutEffect(() => {
     const box = ref.current;

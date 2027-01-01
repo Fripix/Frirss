@@ -5,9 +5,10 @@ import type { Article } from '../types';
 import { useFeedStore } from '../stores/feedStore';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { useMenuKeys } from '../hooks/useMenuKeys';
-import { useBackLayer } from '../hooks/useAndroidBack';
+import { useFloatingLayer } from '../hooks/useFloatingLayer';
 import { repeatsLastClick } from '../hooks/useOpeningClick';
 import { clampToViewport } from '../lib/clampToViewport';
+import { absorbOutsideTap } from '../lib/outsideTap';
 import { nameOf, nameOwners, takenBy } from '../lib/labelNames';
 import { normalizeForSearch } from '../lib/searchMatch';
 import { isCoarsePointer } from '../lib/swatchPopover';
@@ -58,7 +59,7 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
   }, [open, isMobile]);
   // Android : le retour ferme la liste déroulante (la feuille du bas, au
   // format mobile, porte sa propre couche) (M-08).
-  useBackLayer(open && !isMobile, onClose);
+  useFloatingLayer(open && !isMobile, onClose);
 
   // Relue à chaque ouverture, pas seulement vide : la liste n'est sinon relue
   // qu'au démarrage et au retour sur l'onglet, et un appareil resté affiché
@@ -79,6 +80,7 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
       if (repeatsLastClick(e)) return;
       const node = e.target as Node;
       if (triggerRef?.current?.contains(node) || dropdownRef.current?.contains(node)) return;
+      absorbOutsideTap(e);
       onClose();
     }
     // Échap ferme aussi : la liste coupe les raccourcis tant qu'elle est ouverte
@@ -228,7 +230,7 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
                     </svg>
                   )}
                 </span>
-                <span className="truncate">{name}</span>
+                <span dir="auto" className="truncate">{name}</span>
               </button>
             );
           })}

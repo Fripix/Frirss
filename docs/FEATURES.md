@@ -517,6 +517,10 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   réellement vérifiées, et rien d'autre :
   - **403 + `Target host not allowed`** → notre garde anti-SSRF a refusé une
     cible privée ; le message renvoie à `PROXY_INTERNAL_HOSTS`.
+  - **403 + `Target address unreadable`** (1.12.1) → l'adresse ne se lit pas :
+    une espace dans le nom, un port impossible (80800). Refusée pareil, mais le
+    message parle de l'adresse. Un nom qui n'existe pas garde le message
+    précédent : le distinguer dirait quels noms internes existent.
   - **401 qui n'est pas l'un des nôtres** → FreshRSS a refusé les identifiants ;
     le message rappelle que le mot de passe d'**API** se définit à part de celui
     du compte. `greader.php` répond le même 401 `Unauthorized!` pour un mot de
@@ -845,7 +849,8 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   du flux se surlignait en bleu, poignées comprises, par-dessus le menu.
   `.sidebar-feed-item` porte donc `-webkit-touch-callout: none` **et**
   `user-select: none` — la première seule laisse le surlignage, la seconde
-  seule laisse la bulle système.
+  seule laisse la bulle système. Les lignes du haut de la barre et les recherches
+  enregistrées aussi (`.sidebar-filter-row`, 1.12.1).
   ⚠️ **La rangée « Disposition de ce flux » débordait du menu** et se faisait
   couper par son `overflow: hidden` : le libellé traduit et les quatre boutons
   ne tiennent pas dans 236 px. Elle passe à la ligne (`flex-wrap`) plutôt que
@@ -902,7 +907,8 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   flux dont FreshRSS ne garde aucun article n'est pas signalé. C'est la date de
   RÉCEPTION : un flux déjà muet au moment où on l'ajoute n'est signalé que trois
   mois après. Aucun flux
-  silencieux : la partie n'apparaît pas. Tests : `silentFeeds.test.ts`,
+  silencieux : la partie n'apparaît pas. Désabonné, le focus va au flux voisin,
+  sinon au titre de la partie suivante. Tests : `silentFeeds.test.ts`,
   `SilentFeeds.test.tsx`.
 - **Liens du pied** (1.4.5) : étoile GitHub et soutien (BuyMeACoffee), à côté
   de l'engrenage des préférences. Discrets (opacité 0,4), éclairés au survol :
@@ -1699,7 +1705,7 @@ d'adopter la disposition mobile.
     Focus allumé sans article, le volet vide propose « Quitter le mode
     Focus », un bouton atteignable au doigt et au clavier ;
   - les **surfaces flottantes**, au-dessus de toutes, la dernière ouverte
-    d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
+    d'abord : `useBackLayer(open, onClose)` est appelé (souvent par `useFloatingLayer`) par `BottomSheet`
     (menus d'options, feuille « More », menu d'article, d'étiquettes et menus de
     la barre latérale au format mobile, menus IA au doigt), `ConfirmDialog` (« Tout lu ? »,
     désabonnement…), `Popover`, `ArticleContextMenu` flottant,
@@ -2183,7 +2189,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   n'a pas de `text-left` et n'en a pas besoin.
 - **Noms de droite à gauche** (1.11.2) : la source d'une ligne ou d'une carte,
   un nom de flux, de catégorie ou d'étiquette dans la barre latérale et une
-  entrée de la palette portent `dir="auto"`. Tronqué dans un bloc de gauche à
+  entrée de la palette portent `dir="auto"` ; depuis la 1.12.1, aussi le titre de
+  la liste, la liste « Étiquettes », « Ranger dans » et les noms de Préférences →
+  Étiquettes et Flux (`rtlNames.test.tsx`). Tronqué dans un bloc de gauche à
   droite, un nom arabe ou persan trop long perdait son **début**. La barre
   latérale garde `text-left` (colonne alignée).
 - **Titre démesuré borné dans la liste** (1.12.0, `listTitle`,
@@ -2473,6 +2481,15 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   feuille a le focus, elle se pose sur le clavier et défile dans la place qui
   reste, d'après `visualViewport`. Rien sous 120 px (barre du navigateur) ni sur
   une page agrandie au pincement. Test : `BottomSheet.keyboard.test.tsx`.
+  App installée sur iPhone : la page remontée, les zones de toucher restent 62 px
+  trop haut jusqu'à la mise en page suivante ; le hook en force une 200 ms après
+  le dernier mouvement (plus tôt, le curseur s'affiche trop bas). « Ranger dans »
+  suit le même hook et se replace sur la hauteur de son calque, pas sur
+  `innerHeight`, que Safari réduit. Tests : `useKeyboardInset.test.tsx`,
+  `SavedCategoryPicker.keyboard.test.tsx`.
+- **Seul le voile ferme** (1.12.1), pas ce qui le contient avec la feuille : du
+  texte sélectionné à la souris dans un champ, puis relâché au-dessus, y envoyait
+  son clic ; la feuille se fermait et la saisie était perdue.
 - **La poignée est un bouton « Fermer »** (1.12.1), premier élément de la
   feuille : un lecteur d'écran ne sait pas la tirer, et rien d'autre ne
   nommait la fermeture. Même trait à l'œil, zone de 96 × 20 px (le voile et le
@@ -3084,6 +3101,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   - **Écarté** : un rapport d'un contre trois. Il rendait 9 px au titre à
     320 px, mais la source n'y gardait qu'une lettre — « BBC » devenait
     « B… » à 0,25 px près —, doublon de l'icône du flux.
+  - **Texte du navigateur agrandi** (1.12.1) : à 150-200 %, l'heure et les
+    boutons grandissaient et le titre tombait à 0 px. Il garde une largeur
+    minimale en `rem` (`max(0px, 8rem - 128px)`, nulle à la taille normale) : ce
+    qui ne tient plus passe dessous. Mesuré à 200 % : 128 px de titre au moins à
+    320, 360, 390 et 1440 px ; à 100 %, captures identiques au pixel. L'en-tête de
+    la barre latérale suit la même règle : à 320 px, sa croix sortait du panneau.
   - **Gagner de la place reste un réglage**, décision du propriétaire
     (2026-11-06) : masquer des icônes de ligne (Préférences → Mise en page) ou
     le « Nom du flux » (Options de la liste). L'aide de la section des icônes
@@ -3554,7 +3577,9 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
 - **`SavedCategoryPicker` tient dans l'écran** (1.12.1) : sa hauteur est mesurée
   puis bornée (`clampToViewport`), et il défile. Placé pour 260 px, il laissait
   des catégories et le champ de création sous le bord. Le choix en cours porte
-  `aria-pressed`.
+  `aria-pressed`. Sur iPhone, le clavier ouvert pour « Nouvelle catégorie » le fait
+  remonter au-dessus (`useKeyboardInset`, comme la feuille du bas ;
+  `SavedCategoryPicker.keyboard.test.tsx`).
 - **Dans un article ouvert, sur téléphone et tablette, le même geste** :
   maintenir Favori ou À lire plus tard dans la barre du bas (ou clic droit dans
   une fenêtre étroite) ouvre ce sélecteur, **au-dessus** de la barre
@@ -4411,6 +4436,10 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   mot-clé dans l'article le cherche dans la vue ouverte ; l'article se referme
   s'il cachait la liste. **Le nom du flux**, au-dessus du titre, ouvre ce flux
   (du texte quand on y est déjà). Test : `ReadingPane.everyday.test.tsx`.
+  Ses entités HTML sont rendues en texte (`tagText`, `searchMatch.ts`) : des flux
+  échappent deux fois leurs mots-clés (« Command &amp;amp; Conquer »). Une seule
+  couche, et des entités entières : « News&copyright » reste. L'article et la
+  recherche lisent ce même texte, donc un mot-clé touché retrouve son article.
 - **Les mots-clés d'un article tiennent sur une ligne** (`ArticleTags.tsx`) :
   autant que la largeur le permet, puis « +3 », le nombre de ceux qui restent.
   Le toucher les montre tous, à la ligne ; il disparaît et le focus passe au
@@ -4452,7 +4481,12 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   en arabe ou en hébreu s'écrit de droite à gauche ; la loupe reste à gauche.
   Sur téléphone (1.11.2) : `enterKeyHint="search"` (la touche Retour dit
   « Rechercher »), ni majuscule ni correction automatiques ; le champ porte un
-  `aria-label` (son texte d'exemple ne le nommait pas).
+  `aria-label` (son texte d'exemple ne le nommait pas). **« Rechercher » range le
+  clavier** ouvert à l'écran (1.12.1, `screenKeyboardOpen`) : il cachait la moitié
+  des résultats. Le focus passe au formulaire, où Échap ferme encore. Il reste dans
+  le champ à la souris, avec un clavier posé sur la tablette (la suite de la frappe
+  deviendrait des raccourcis), champ vide, et dans un navigateur qui raccourcit la
+  page avec son clavier, où rien ne le dit.
 - **Balayage** (`feedStore.runScan`) : le périmètre est lu page par page via
   `fetchStreamPage` (tranches de `SCAN_PAGE` = 1 000, la continuation de chaque
   page ouvrant la suivante), et chaque tranche est filtrée au passage : **seule
@@ -4776,7 +4810,8 @@ il rechargeait FriRSS, ou fermait l'article sur Android (1.12.0). **Un appel de
 note** (« 1 », « [12] », « * ») ouvre sa note **en bulle** à côté de lui
 (`src/lib/footnote.ts`, `NoteBubble.tsx`, 1.12.1), d'après les règles du serveur
 (`callsNote`), plus les noms de Word et une note qui renvoie à son appel
-(WordPress) ; Échap, un clic à côté ou le retour Android la ferment. Le lien de
+(WordPress) ; Échap, un clic à côté ou le retour Android la ferment. Elle prend le
+focus et garde Tab (`useFocusTrap`) ; fermée, elle le rend à l'appel. Le lien de
 retour (« ↩ », « ↑ a et b ») y est retiré, un renvoi vers une autre note y reste en
 texte. Dans le texte d'un flux, FreshRSS rend ces liens absolus et renomme leurs
 cibles (`data-sanitized-id`) : la bulle et le saut les reconnaissent (1.12.1) ;
@@ -5180,6 +5215,9 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   elles surgissaient au lâcher et le texte descendait de 45 px. L'icône du flux
   (`FeedFavicon`, selon le réglage) et l'auteur tiré de l'article complet
   (`displayAuthor`) aussi (1.12.1) : le nom du flux se décalait au lâcher.
+  Ce nom est un bouton dans l'article, du texte dans le fantôme : sa zone de 40 px
+  déborde de la ligne sans l'agrandir (`.source-link`, `index.css`), sans quoi
+  l'article tombait de 24 px au lâcher.
   **Un geste né dans un bloc qui défile de côté lui revient** (second round,
   `src/lib/horizontalScroller.ts`) : tableau enveloppé, `<pre>`, tout
   élément entre le doigt et le volet dont `overflow-x` est `auto`/`scroll` et
@@ -9291,6 +9329,10 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   du volet de lecture, gestion des serveurs, couleurs d'étiquettes depuis la
   1.8.0) : iOS n'émet pas `mousedown` pour un tap hors d'un élément
   cliquable, et ces trois menus restaient ouverts sur iPad.
+- **Le toucher qui ferme un menu ne fait que cela** (1.12.1, `absorbOutsideTap`,
+  `src/lib/outsideTap.ts`) : sur iPad, le clic qui suit ouvrait l'article dessous.
+  À la souris, le clic traverse toujours. Un défilement ou un appui long ne fait
+  rien perdre au toucher suivant. Test : `outsideTap.test.ts`.
 - **Rendue par portail sous `<body>`** (1.8.0) : ouverte depuis la barre
   latérale, donc dans le tiroir mobile (`fixed` + `transform` +
   `overflow: hidden`), elle s'y ancrait et y était rognée. Test :
@@ -11007,6 +11049,13 @@ dans quelques composants partagés.
     ce qui est invisible selon `checkVisibility()` : rien de cela n'est le
     « dernier ». `aria-modal` seul ne retenait rien : Tab sortait vers la
     page derrière ;
+  - **Un menu s'efface devant la palette et les Préférences** (1.12.1,
+    `useFloatingLayer`, commun à tous les menus flottants et à la feuille du
+    bas) : resté dessous, il prenait le premier Échap, ou restait actif
+    par-dessus les Préférences. Le focus revient ensuite à la ligne qui avait
+    ouvert le menu. Un nom en cours de saisie est abandonné, comme au clic à
+    côté. Seule l'ouverture ferme : un menu ouvert depuis les Préférences
+    reste. Pendant une question (« Supprimer ? »), rien ne se ferme ;
   - **Échap** : le tiroir mobile ignore une touche déjà traitée ou une boîte
     modale ouverte au-dessus (les Préférences s'y ouvrent sans le fermer, et
     une pression fermait les deux) — mais pas un `aria-modal` du corps d'un
@@ -11561,7 +11610,11 @@ réglage ouvre la ligne (voir « Partie repliée » dans *Préférences*).
   recompose en direct. Couverture : 30 couleurs encadrables sur l'interface (dont
   les deux du panneau « Résumé IA », `.ai-summary`, quand il est affiché), 14
   avec une zone d'aperçu, **6 avec aucune des deux** — l'interface le dit au lieu
-  de laisser attendre une mise en évidence qui n'arrivera pas.
+  de laisser attendre une mise en évidence qui n'arrivera pas. En plein écran
+  (téléphone), une ligne ne réagit pas au toucher : l'aide « Survolez ou touchez »
+  n'y est pas (1.12.1). La pastille montre la couleur sans sa transparence
+  (`swatchHex` : `<input type="color">` ne prend que `#rrggbb`) ; la valeur est
+  écrite à côté.
 - **Piège majeur — l'accent n'est PAS lisible partout.** Il est réglé pour le
   **panneau**. Dans un thème clair il est assombri pour tenir sur le blanc, et
   devient alors illisible sur la **barre latérale**, qui reste sombre : le

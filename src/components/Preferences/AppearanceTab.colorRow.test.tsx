@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
+import { act, render, cleanup, screen, fireEvent } from '@testing-library/react';
 import AppearanceTab from './AppearanceTab';
 import { useThemeStore } from '../../stores/themeStore';
 
@@ -39,5 +39,43 @@ describe('Préférences › Apparence › une ligne de couleur', () => {
     expect(css).toContain('[data-layout="mobile"] .prefs-color-value { max-width: 120px; }');
     fireEvent.click(value);
     expect(screen.getAllByLabelText(NAME).some((el) => (el as HTMLInputElement).value === VALUE)).toBe(true);
+  });
+});
+
+// La pastille d'un blanc transparent était noire : le champ du navigateur ne
+// prend que `#rrggbb`, et tout le reste y devenait noir.
+describe('Préférences › Apparence › la pastille d’une couleur', () => {
+  const swatch = () => screen.getAllByLabelText<HTMLInputElement>(NAME).find((el) => el.type === 'color')!;
+  it.each([
+    [VALUE, '#ffffff'],
+    ['rgb(18, 52, 86)', '#123456'],
+    ['rgb(18 52 86 / 40%)', '#123456'],
+    ['#1a2b3c', '#1a2b3c'],
+    ['#1a2b3c80', '#1a2b3c'],
+    ['#fa0', '#ffaa00'],
+    ['inconnu', '#000000'],
+  ])('%s se montre en %s, sans changer la valeur', (value, shown) => {
+    act(() => useThemeStore.getState().setColor('sidebar-divider', value));
+    fireEvent.click(screen.getByRole('button', { name: /customColors/ }));
+    expect(swatch().value).toBe(shown);
+    expect(useThemeStore.getState().theme.colors['sidebar-divider']).toBe(value);
+  });
+});
+
+// Sur téléphone, les Préférences couvrent l'interface et la ligne ne réagit pas
+// au toucher : « touchez une couleur : sa zone est cerclée » n'y était pas vrai.
+describe('Préférences › Apparence › l’aide des couleurs', () => {
+  const HINT = 'preferences.appearance.previewHint';
+  it('se lit là où une couleur touchée ou survolée se montre', () => {
+    fireEvent.click(screen.getByRole('button', { name: /customColors/ }));
+    expect(screen.getByText(HINT)).toBeTruthy();
+  });
+  it('se tait en plein écran', () => {
+    cleanup();
+    render(<AppearanceTab onHighlight={() => {}} fullScreen />);
+    fireEvent.click(screen.getByRole('button', { name: /customColors/ }));
+    expect(screen.queryByText(HINT)).toBeNull();
+    fireEvent.click(screen.getByText(NAME));
+    expect(screen.queryByText(/preview(Real|PreviewOnly|Neither|Hint)$/)).toBeNull();
   });
 });

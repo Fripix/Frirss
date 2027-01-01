@@ -917,6 +917,22 @@ describe('proxy', () => {
     expect(extractRes.body).toEqual(proxyRes.body);
   });
 
+  // « rss exemple.com », port 80800 : refusée comme avant, mais l'écran ne doit
+  // plus accuser le réseau interne ni conseiller PROXY_INTERNAL_HOSTS.
+  it('dit une adresse illisible pour ce qu’elle est, et refuse toujours les cibles internes de la même façon', async () => {
+    const ask = async (target: string) => {
+      const res = await request(app).get('/api/proxy').set('Authorization', `Bearer ${adminToken}`).set('X-Proxy-Target', target);
+      return [res.status, res.body.error];
+    };
+    const path = '/api/greader.php/accounts/ClientLogin';
+    for (const host of ['rss exemple.com', 'rss.exemple.com:80800', 'rss.exemple.com:port', '10.0.0.5:80800', '[::1']) {
+      expect(await ask(`https://${host}${path}`), host).toEqual([403, 'Target address unreadable']);
+    }
+    for (const host of ['10.0.0.5:8080', '[::1]:80', 'localhost', 'freshrss', '0x7f.1', 'example.com']) {
+      expect(await ask(`http://${host}${path}`), host).toEqual([403, 'Target host not allowed']);
+    }
+  });
+
   // Le test ci-dessus passe par les deux routes HTTP, qui refusent l'une comme
   // l'autre la cible AVANT d'appeler `fetchUpstream` : il est vert tant qu'UN
   // des deux contrôles tient, et ne dit donc rien du classement fait par

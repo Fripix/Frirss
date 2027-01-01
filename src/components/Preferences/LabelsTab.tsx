@@ -7,8 +7,9 @@ import { useFeedStore } from '../../stores/feedStore';
 import ToggleSwitch from '../ToggleSwitch';
 import { TabResetButton } from './TabResetButton';
 import ConfirmDialog from '../ConfirmDialog';
-import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useFloatingLayer } from '../../hooks/useFloatingLayer';
 import { swatchPopoverWidth, isCoarsePointer } from '../../lib/swatchPopover';
+import { absorbOutsideTap } from '../../lib/outsideTap';
 import { takenBy, type NameOwners } from '../../lib/labelNames';
 import NameRefusal from '../NameRefusal';
 import { groupLabels } from '../../utils/labels';
@@ -660,7 +661,8 @@ function LabelRow({
 
         {/* Label name */}
         <span
-          className={`flex-1 text-[13px] truncate ${isParent ? 'font-semibold' : ''}`}
+          dir="auto"
+          className={`flex-1 text-left text-[13px] truncate ${isParent ? 'font-semibold' : ''}`}
           style={{ color: isDropOnto ? 'var(--accent)' : 'var(--reading-text)' }}
         >
           {name}
@@ -763,7 +765,7 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
   const btnRef = useRef<HTMLButtonElement>(null);
   const displayColor = color || effectiveColor || 'var(--accent)';
   // Android : le retour ferme le sélecteur, pas les Préférences dessous (M-08).
-  useBackLayer(open, () => setOpen(false));
+  useFloatingLayer(open, () => setOpen(false));
 
   // Decide popover direction on open
   useEffect(() => {
@@ -782,6 +784,7 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
         popRef.current && !popRef.current.contains(e.target as Node) &&
         btnRef.current && !btnRef.current.contains(e.target as Node)
       ) {
+        absorbOutsideTap(e);
         setOpen(false);
       }
     }

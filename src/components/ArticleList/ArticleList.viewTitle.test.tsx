@@ -59,4 +59,9 @@ describe('titre de la vue après un changement de langue', () => {
     const c = show({ id: 'feed/1', title: 'Clubic' });
     expect(c.getAllByRole('heading').map((h) => h.textContent)).toContain('Clubic');
   });
+
+  it('un nom arabe coupé garde son début : le titre suit son propre sens de lecture', () => {
+    const c = show({ id: 'feed/1', title: 'العربية' });
+    expect(c.getAllByText('العربية').filter((h) => h.tagName === 'H2').map((h) => h.getAttribute('dir'))).toEqual(['auto']);
+  });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
-import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useKeyboardInset } from '../../hooks/useKeyboardInset';
+import { useFloatingLayer } from '../../hooks/useFloatingLayer';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useFeedStore } from '../../stores/feedStore';
@@ -35,9 +36,12 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
   const addSavedCategory = useUiStore((s) => s.addSavedCategory);
   const [name, setName] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // iPhone : le clavier recouvre le bas de la page sans la raccourcir.
+  const keyboard = useKeyboardInset(rootRef, true);
   useMenuKeys(menuRef);
   // Android : le retour ferme cette surface, elle seule (M-08).
-  useBackLayer(true, onClose);
+  useFloatingLayer(true, onClose);
   const cats = savedCategories(labels, prefix, names);
 
   const file = (labelId: string) => {
@@ -65,30 +69,43 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
   // Sa hauteur dépend du nombre de catégories : mesurée, puis replacée avant la
   // peinture, comme le menu d'article.
   useLayoutEffect(() => {
-    const h = menuRef.current?.getBoundingClientRect().height ?? 0;
-    setPos(clampToViewport({
-      x: anchor.x - WIDTH / 2, y: anchor.above === undefined ? anchor.y + GAP : anchor.above - GAP - h, w: WIDTH, h,
-      vw: window.innerWidth, vh: window.innerHeight,
-    }));
-  }, [anchor.x, anchor.y, anchor.above, cats.length]);
+    const menu = menuRef.current;
+    const place = () => {
+      const h = menu?.getBoundingClientRect().height ?? 0;
+      // La hauteur du calque, pas `innerHeight` : Safari réduit celle-ci en remontant la
+      // page sous le clavier, et le sélecteur montait deux fois.
+      const page = rootRef.current?.offsetHeight || window.innerHeight;
+      setPos(clampToViewport({
+        x: anchor.x - WIDTH / 2, y: anchor.above === undefined ? anchor.y + GAP : anchor.above - GAP - h, w: WIDTH, h,
+        vw: window.innerWidth, vh: page - (keyboard?.bottom ?? 0),
+      }));
+    };
+    place();
+    // Une longue liste rétrécie par le clavier : le champ, en bas, reste en vue.
+    if (menu && keyboard) menu.scrollTop = menu.scrollHeight;
+    // App installée sur iPhone : le clavier ne se signale qu'en raccourcissant le calque.
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', place);
+    return () => viewport?.removeEventListener('resize', place);
+  }, [anchor.x, anchor.y, anchor.above, cats.length, keyboard]);
 
   return createPortal(
-    <>
-      {/* Click-away layer */}
-      <div className="fixed inset-0 z-[60]" onClick={(e) => { e.stopPropagation(); onClose(); }} />
+    // Le calque : `useKeyboardInset` mesure la page sur lui, et aucun clic n'atteint la ligne d'article.
+    <div ref={rootRef} className="fixed inset-0 z-[60]" onClick={(e) => e.stopPropagation()}>
+      {/* Le voile est à côté du menu, pas autour : un texte sélectionné en relâchant dehors le fermait. */}
+      <div className="absolute inset-0" onClick={onClose} />
       <div
         ref={menuRef}
-        className="fixed z-[61] rounded-lg shadow-xl py-1"
+        className="fixed rounded-lg shadow-xl py-1 select-none"
         data-floating-surface
         style={{
           ...pos, width: WIDTH,
-          maxHeight: anchor.above === undefined
+          maxHeight: keyboard ? keyboard.height - 2 * MENU_MARGIN : anchor.above === undefined
             ? `calc(100dvh - ${2 * MENU_MARGIN}px)`
             : `calc(${anchor.above - GAP}px - max(${MENU_MARGIN}px, env(safe-area-inset-top, 0px)))`,
           overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
           background: 'var(--panel-bg)', border: '1px solid var(--panel-border)',
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div
           className="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-widest"
@@ -108,7 +125,7 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
               style={{ color: inIt ? 'var(--accent)' : 'var(--list-title)' }}
             >
               <span className="w-3" aria-hidden="true">{inIt ? '✓' : ''}</span>
-              <span className="truncate">{cat.name}</span>
+              <span dir="auto" className="truncate">{cat.name}</span>
             </button>
           );
         })}
@@ -151,7 +168,7 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
           </button>
         </form>
       </div>
-    </>,
+    </div>,
     document.body,
   );
 }

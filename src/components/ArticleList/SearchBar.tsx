@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { screenKeyboardOpen } from '../../hooks/useKeyboardInset';
 import SaveSearchButton from './SaveSearchButton';
 
 interface Props {
@@ -51,6 +52,11 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     onSubmit();
+    // Ouvert à l'écran, le clavier cachait la moitié des résultats. Sinon (souris,
+    // clavier posé sur la tablette), le champ garde le focus : ce qu'on tape
+    // ensuite y va, au lieu de devenir des raccourcis. Le focus passe au
+    // formulaire, pas à la page : Échap y ferme encore la recherche.
+    if (value.trim() && screenKeyboardOpen()) formRef.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -60,7 +66,9 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
       ref={formRef}
       onSubmit={handleSubmit}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-      className="px-3 py-1.5 flex items-center gap-1.5"
+      // Focalisable par script seulement (`handleSubmit`).
+      tabIndex={-1}
+      className="px-3 py-1.5 flex items-center gap-1.5 outline-none"
       style={topRule ? { borderTop: '1px solid var(--panel-border)' } : undefined}
     >
       <div className="flex-1 relative">

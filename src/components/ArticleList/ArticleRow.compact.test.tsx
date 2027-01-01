@@ -148,10 +148,21 @@ describe('ArticleRow — mode compact', () => {
     expect(source.style.flexBasis).toBe('0px');
     expect(title.style.flexBasis).toBe('0px');
     expect(Number(title.style.flexGrow)).toBe(2 * Number(source.style.flexGrow));
-    expect(title.style.minWidth).toBe('0px');
+    // Nulle à la taille normale, elle ne vaut que pour un texte agrandi (ci-dessous).
+    expect(title.style.minWidth).toMatch(/^max\(0px, (8rem - 128px|-128px \+ 8rem)\)$/);
     // Écart de la ligne : 8 px, pas 12 — cinq écarts, vingt pixels rendus au titre.
     expect(row.className).toContain('gap-2');
     expect(row.className).not.toContain('gap-3');
+  });
+
+  // Texte du navigateur à 150-200 % : l'heure et les boutons grandissaient, le
+  // titre tombait à 0 px. Sa largeur minimale les fait passer dessous ; à 100 %
+  // elle est nulle, et rien ne bouge.
+  it('texte agrandi : les boutons passent sous le titre au lieu de l’effacer', () => {
+    const { container } = renderCompact();
+    const row = container.querySelector('[data-article-id]') as HTMLElement;
+    expect(row.classList.contains('flex-wrap')).toBe(true);
+    expect(actionsOf(container)!.classList.contains('ml-auto')).toBe(true);
   });
 
   it('le clic sur le lien neutralise la navigation native : l’ouverture reste celle d’onOpenSource, une seule fois', () => {

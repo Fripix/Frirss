@@ -937,6 +937,7 @@
     "tagline": "为你的 FreshRSS 服务器打造的现代阅读器。",
     "showPassword": "显示密码",
     "hidePassword": "隐藏密码",
+    "errorServerAddress": "该地址无效。请检查其中没有空格，且端口正确。",
     "errorServerUnresolved": "FriRSS 无法解析该服务器的地址：DNS 解析器没有响应。请检查主机名后重试。",
     "emailPlaceholder": "name@example.com",
     "errorSsoLinkRequired": "已有 FriRSS 账户使用此电子邮件地址。请用其密码登录，然后在 偏好设置 › 账户 中将其关联到 SSO。",

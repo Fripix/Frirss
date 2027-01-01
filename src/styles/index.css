@@ -475,10 +475,12 @@ html {
   user-select: none;
   -webkit-user-select: none;
 }
-/* L'appui long d'une catégorie ouvre aussi son menu ; celui de l'étoile, de
+/* L'appui long d'une catégorie ou d'une recherche enregistrée ouvre aussi son
+   menu (Favoris et À lire plus tard partagent cette ligne) ; celui de l'étoile, de
    l'horloge et de « Traduire », dans la barre du bas d'un article : ces boutons
    n'ont pas de texte, iOS sélectionnait celui de la page entière. */
 .sidebar-category-row,
+.sidebar-filter-row,
 .reading-bottombar {
   -webkit-touch-callout: none;
   user-select: none;
@@ -1410,6 +1412,15 @@ html {
 @media (pointer: coarse) {
   button {
     min-height: 40px;
+  }
+  /* Le nom du flux, au-dessus du titre : 40 px à toucher, mais la ligne garde
+     la hauteur de son texte, celle de l'aperçu du balayage. Agrandie, elle
+     faisait tomber l'article de 24 px à la fin du geste. */
+  .source-link {
+    min-height: 0;
+    padding-block: 12px;
+    margin-block: -12px;
+    position: relative;
   }
   /* Les menus contextuels d'un article et d'un flux étaient à 40px, en dessous
      de la cible de 44 pt. */

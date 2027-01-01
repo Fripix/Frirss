@@ -1,6 +1,5 @@
 import type { Article } from '../types';
 import { mathAsPlain } from './mathText';
-import { shownTags } from './feedTags';
 
 /**
  * Règles de correspondance de la recherche côté client.
@@ -83,6 +82,15 @@ export function decodeEntities(text: string): string {
 }
 
 /**
+ * Un mot-clé du flux, du texte que certains échappent deux fois (« Command
+ * &amp; Conquer »). Une seule couche, et des entités entières seulement : le
+ * décodeur prend aussi `&copy` sans point-virgule (« News&copyright »).
+ */
+export function tagText(tag: string): string {
+  return tag.replace(/&(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});/gi, (entity) => decodeEntities(entity));
+}
+
+/**
  * `<script>` et `<style>` avec leur contenu, refermés ou non (un `<script>`
  * jamais refermé avale la suite, comme dans le navigateur). `[^<>]*` et non
  * `[^>]*` : un `<script` sans `>` s'arrête au `<` suivant, ce qui garde
@@ -130,8 +138,8 @@ export function parseQuery(query: string): string[] {
  */
 export function articleHaystack(article: Article): string {
   const body = article.content || article.summary || '';
-  // Les mots-clés du flux aussi : en toucher un dans l'article le cherche.
-  const tags = shownTags(article.tags).map((tag) => ` ${decodeEntities(tag)}`).join('');
+  // Les mots-clés du flux aussi, tels que l'article les montre : en toucher un le cherche.
+  const tags = (article.tags ?? []).map((tag) => ` ${tagText(tag)}`).join('');
   return normalizeForSearch(`${decodeEntities(article.title)} ${stripHtml(body)}${tags}`);
 }
 

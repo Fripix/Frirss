@@ -27,8 +27,10 @@ export default function MutedWords() {
   const id = useId();
   useOnServerChange(() => setFound(null));
 
+  const canAdd = !!draft.trim() && words.length < MAX_MUTED_WORDS;
   const add = (e: FormEvent) => {
     e.preventDefault();
+    if (!canAdd) return;
     const next = addMutedWord(words, draft);
     setDraft('');
     if (next === words) return;
@@ -38,6 +40,7 @@ export default function MutedWords() {
   };
 
   const search = async () => {
+    if (searching) return;
     setSearching(true);
     try {
       const articles = await useFeedStore.getState().findMuted();
@@ -77,8 +80,9 @@ export default function MutedWords() {
               />
               <button
                 type="submit"
-                disabled={!draft.trim() || words.length >= MAX_MUTED_WORDS}
-                className="flex-shrink-0 px-4 py-2 text-[13px] font-medium rounded-lg disabled:opacity-50 prefs-tap-btn"
+                // `aria-disabled` et non `disabled` : le focus tomberait sur <body>.
+                aria-disabled={!canAdd}
+                className="flex-shrink-0 px-4 py-2 text-[13px] font-medium rounded-lg aria-disabled:opacity-50 prefs-tap-btn"
                 style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
               >
                 {t('preferences.muted.add')}
@@ -138,8 +142,8 @@ export default function MutedWords() {
             <button
               type="button"
               onClick={() => void search()}
-              disabled={searching}
-              className="px-3 py-2 text-[13px] font-medium rounded-lg disabled:opacity-50 prefs-tap-btn"
+              aria-disabled={searching}
+              className="px-3 py-2 text-[13px] font-medium rounded-lg aria-disabled:opacity-50 prefs-tap-btn"
               style={{ border: '1px solid var(--panel-border)', color: 'var(--list-title)' }}
             >
               {t(searching ? 'preferences.muted.searching' : 'preferences.muted.search')}

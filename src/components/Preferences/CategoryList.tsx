@@ -236,7 +236,7 @@ function CategoryRow({
           >
             <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
           </svg>
-          <span className="text-[13px] font-medium truncate" style={{ color: 'var(--list-title)' }}>
+          <span dir="auto" className="text-[13px] font-medium truncate" style={{ color: 'var(--list-title)' }}>
             {group.label}
           </span>
           <span className="text-xs tabular-nums flex-shrink-0" style={{ color: 'var(--list-time)' }}>
@@ -376,7 +376,7 @@ function FeedRow({
     {/* Sur un écran étroit, les deux boutons de « Nouvelle catégorie » passent
         sous le champ : à 320 px, ils ne tiennent pas à côté. */}
     <div className={`prefs-tap-row flex items-center gap-2 px-3 py-1.5 pl-8 ${creating ? 'flex-wrap' : ''}`}>
-      <span className={`flex-1 text-[13px] truncate ${creating ? 'min-w-[72px]' : 'min-w-0'}`} style={{ color: 'var(--list-title)' }}>
+      <span dir="auto" className={`flex-1 text-left text-[13px] truncate ${creating ? 'min-w-[72px]' : 'min-w-0'}`} style={{ color: 'var(--list-title)' }}>
         {feed.title}
       </span>
 

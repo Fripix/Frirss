@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { clampToViewport, MENU_MARGIN } from '../lib/clampToViewport';
+import { absorbOutsideTap } from '../lib/outsideTap';
 import { useMenuKeys } from './useMenuKeys';
 import { repeatsLastClick } from './useOpeningClick';
-import { useBackLayer } from './useAndroidBack';
+import { useFloatingLayer } from './useFloatingLayer';
 
 /**
  * Un menu posé au point du clic dans la barre latérale (flux, catégorie) :
@@ -14,13 +15,16 @@ export function useFloatingMenu({ x, y, onClose, locked = false }: {
 }): { menuRef: RefObject<HTMLDivElement | null>; style: CSSProperties } {
   const menuRef = useRef<HTMLDivElement>(null);
   useMenuKeys(menuRef);
-  // Android : le retour ferme le menu, pas le tiroir dessous (M-08). Pendant
-  // « Se désabonner ? », la boîte pousse sa propre couche par-dessus.
-  useBackLayer(true, onClose);
   // Lu par l'écouteur de clic extérieur, posé une seule fois : pendant la
   // confirmation, la boîte vit hors du menu, et un clic dedans ne le ferme pas.
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
+  // Android : le retour ferme le menu, pas le tiroir dessous (M-08). Pendant
+  // « Se désabonner ? », la boîte pousse sa propre couche par-dessus.
+  useFloatingLayer(true, () => {
+    if (lockedRef.current) return false;
+    onClose();
+  });
 
   // Fermeture au clic en dehors. `pointerdown` et non `mousedown` : au doigt,
   // iOS n'émet pas de `mousedown` avant le `click`, si bien qu'une tape à côté
@@ -29,7 +33,9 @@ export function useFloatingMenu({ x, y, onClose, locked = false }: {
     function handleClick(e: Event) {
       // Le second clic d'un double-clic sur « Renommer » tombait sous le menu, devenu plus petit.
       if (lockedRef.current || repeatsLastClick(e as PointerEvent)) return;
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (!menuRef.current || menuRef.current.contains(e.target as Node)) return;
+      absorbOutsideTap(e);
+      onClose();
     }
     // Échap ferme dans tous les états : la garde de `useKeyboardNav` se tait
     // tant que le menu est ouvert (`data-floating-surface`), et seul le champ

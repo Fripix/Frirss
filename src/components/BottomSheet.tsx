@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { useBackLayer } from '../hooks/useAndroidBack';
+import { useFloatingLayer } from '../hooks/useFloatingLayer';
 import { useOpeningClick } from '../hooks/useOpeningClick';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { prefersReducedMotion } from '../lib/reducedMotion';
@@ -92,7 +91,7 @@ function leave(root: HTMLElement, ms: number) {
  * HAUT de l'écran, hors de portée du pouce, avec des rangées de 13 px. Une
  * seule implémentation ici, utilisée par les trois.
  *
- * Échap ferme, le fond et la poignée aussi, et le retour d'Android (`useBackLayer`) ; le
+ * Échap ferme, le fond et la poignée aussi, et le retour d'Android (`useFloatingLayer`) ; le
  * contenu ne propage pas le clic.
  *
  * Armement du fond : pourquoi attendre le lever du doigt qui a ouvert la
@@ -129,7 +128,8 @@ export default function BottomSheet({ open, onClose, title, content, children }:
   const armed = useRef(false);
   // Le second toucher d'un double toucher tombe sur la feuille qui monte : il n'y choisit rien.
   const echo = useOpeningClick(open, content);
-  useReturnFocus(open);
+  // Android : le retour ferme la feuille, elle seule (M-08).
+  useFloatingLayer(open, onClose);
   const sheetRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardInset(rootRef, open);
@@ -251,8 +251,6 @@ export default function BottomSheet({ open, onClose, title, content, children }:
     };
   }, [open, speed]);
   useFocusTrap(sheetRef, open);
-  // Android : le retour ferme la feuille, elle seule (M-08).
-  useBackLayer(open, onClose);
 
   useEffect(() => {
     armed.current = false;
@@ -305,10 +303,13 @@ export default function BottomSheet({ open, onClose, title, content, children }:
   const settle = dragging || prefersReducedMotion() ? 'none' : `${EXIT_MS}ms`;
 
   return createPortal(
-    <div ref={rootRef} className="bottom-sheet-root" onClick={onBackdropClick} role="presentation" {...echo}>
-      {/* Pendant un glisser, le voile s'éclaircit avec la feuille qui descend. */}
+    <div ref={rootRef} className="bottom-sheet-root" onClick={(e) => e.stopPropagation()} role="presentation" {...echo}>
+      {/* Pendant un glisser, le voile s'éclaircit avec la feuille qui descend. C'est lui
+          qui ferme, pas ce qui le contient avec la feuille : du texte sélectionné à la
+          souris et relâché dehors y envoie son clic, et la saisie était perdue. */}
       <div
         className="bottom-sheet__backdrop"
+        onClick={onBackdropClick}
         style={{ opacity: dragY > 0 ? Math.max(0, 1 - dragY / pullHeight) : 1, transitionDuration: settle }}
       />
       <div
@@ -317,7 +318,6 @@ export default function BottomSheet({ open, onClose, title, content, children }:
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        onClick={(e) => e.stopPropagation()}
         style={{
           transform: `translateY(${dragY}px)`, transitionDuration: settle,
           // 24 px au-dessus : le voile reste à portée du doigt.

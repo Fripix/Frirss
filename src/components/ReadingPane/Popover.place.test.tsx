@@ -116,7 +116,7 @@ describe.each([['popover', false], ['feuille du bas', true]])('Second clic du do
 
   it('does not close the menu it has just opened', () => {
     open(() => {});
-    const veil = sheet ? document.querySelector('.bottom-sheet-root')! : box().previousElementSibling!;
+    const veil = sheet ? document.querySelector('.bottom-sheet__backdrop')! : box().previousElementSibling!;
     fireEvent.click(veil, { detail: 2, clientX: 951, clientY: 310 });
     expect(screen.queryByText('Oui')).not.toBeNull();
   });

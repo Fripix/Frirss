@@ -91,6 +91,51 @@ describe('Préférences › Lecture › Mots masqués', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Un bouton désactivé sous le focus le laissait tomber sur la page : Tab repartait de « Thème ».
+  it('« Ajouter » au clavier garde le focus, et ne répond plus tant que le champ est vide', () => {
+    render(<MutedWords />);
+    const button = screen.getByRole('button', { name: 'preferences.muted.add' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.change(field(), { target: { value: 'foot' } });
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+    button.focus();
+    fireEvent.click(button);
+    expect(words()).toEqual(['foot']);
+    expect(document.activeElement).toBe(button);
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button);
+    expect(words()).toEqual(['foot']);
+    expect(syncCounts).toHaveBeenCalledOnce();
+  });
+
+  it('cent mots déjà là : ce qui est écrit reste dans le champ', () => {
+    const full = Array.from({ length: 100 }, (_, i) => `mot${i}`);
+    useUiStore.setState({ mutedWords: full });
+    render(<MutedWords />);
+    add('un de trop');
+    expect(useUiStore.getState().mutedWords).toEqual(full);
+    expect(field().value).toBe('un de trop');
+  });
+
+  it('« Chercher » au clavier : une seule recherche, et le focus revient au bouton après la question', async () => {
+    useUiStore.setState({ mutedWords: ['foot'] });
+    let answer = (_: unknown) => {};
+    findMuted.mockReturnValue(new Promise((r) => { answer = r; }));
+    render(<MutedWords />);
+    const button = screen.getByRole('button', { name: 'preferences.muted.search' });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(findMuted).toHaveBeenCalledOnce();
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => { answer([{ id: '1', title: 'Foot' }]); });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   it('la question se ferme si le serveur change', async () => {
     useUiStore.setState({ mutedWords: ['foot'] });
     findMuted.mockResolvedValue([{ id: '1', title: 'Foot' }]);

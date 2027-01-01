@@ -132,3 +132,58 @@ describe('SearchBar — clavier du téléphone', () => {
     expect(input.getAttribute('autocorrect')).toBe('off');
   });
 });
+
+// Au doigt, le clavier restait ouvert après « Rechercher » et cachait la moitié
+// des résultats. Sans clavier à l'écran, le champ garde le focus : on continue
+// d'y taper, et aucune lettre ne devient un raccourci.
+describe('SearchBar — après l’envoi', () => {
+  /** La page fait 844 px ; `visible` : ce que le clavier en laisse. */
+  function screenWith(visible: number | null, { page = 844, scale = 1, offsetTop = 0 } = {}) {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)' }));
+    vi.stubGlobal('visualViewport', visible === null ? undefined : { height: visible, scale, offsetTop });
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(page);
+  }
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  function submit(over: Parameters<typeof renderBar>[0] = {}) {
+    const { props, container } = renderBar({ mobile: true, ...over });
+    const input = container.querySelector<HTMLInputElement>('input[data-search-input]')!;
+    input.focus();
+    fireEvent.submit(container.querySelector('form')!);
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+    return { props, input };
+  }
+
+  it('clavier à l’écran : le champ rend le focus, le clavier se range', () => {
+    screenWith(508);
+    const { props, input } = submit();
+    expect(document.activeElement).not.toBe(input);
+    // Échap ferme encore la recherche.
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('page remontée par iOS : le clavier se voit encore', () => {
+    screenWith(508, { offsetTop: 300 });
+    const { input } = submit();
+    expect(document.activeElement).not.toBe(input);
+  });
+
+  it.each<[string, number | null, Parameters<typeof screenWith>[1]]>([
+    ['clavier posé sur la tablette', 844, {}],
+    ['clavier posé, avec la barre de raccourcis d’iPadOS', 775, {}],
+    ['page raccourcie elle aussi par le clavier : rien ne le distingue', 508, { page: 508 }],
+    ['page agrandie au pincement', 422, { scale: 2 }],
+    ['navigateur sans cette mesure', null, {}],
+  ])('%s : le champ garde le focus', (_, visible, more) => {
+    screenWith(visible, more);
+    const { input } = submit({ mobile: false });
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('un champ vide ne cherche rien : le clavier reste', () => {
+    screenWith(508);
+    const { input } = submit({ value: '  ' });
+    expect(document.activeElement).toBe(input);
+  });
+});

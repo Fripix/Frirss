@@ -4,7 +4,7 @@
 // (`extractShown`) était refaite à chaque rendu du volet — 5,5 ms sur un
 // article de 170 Ko, à chaque pas de la barre de progression de lecture.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, act } from '@testing-library/react';
+import { render, cleanup, act, waitFor } from '@testing-library/react';
 import type { Article } from '../../types';
 
 const shownSpy = vi.hoisted(() => ({ calls: 0 }));
@@ -65,10 +65,12 @@ describe('ReadingPane — décision de l’extrait mémorisée', () => {
     } as unknown as Article;
     useFeedStore.setState({ selectedArticle: article, articles: [article] } as never);
     const view = render(<ReadingPane />);
+    // L'extrait arrive après un chargement à la demande : attendu, pas minuté (une
+    // machine chargée dépassait le délai fixe).
+    await waitFor(() => expect(shownSpy.calls).toBeGreaterThan(0), { timeout: 4000 });
     await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
     expect(view.container.querySelector('.reading-body-enter')?.textContent).toContain('texte complet');
     const before = shownSpy.calls;
-    expect(before).toBeGreaterThan(0);
     for (let i = 0; i < 3; i++) view.rerender(<ReadingPane />);
     expect(shownSpy.calls).toBe(before);
   });

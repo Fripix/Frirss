@@ -139,10 +139,29 @@ describe('une question plus haute que l’écran', () => {
  * bas d'un article, où l'étoile, l'horloge et « Traduire » se maintiennent.
  */
 describe('un appui long n’y sélectionne pas le texte de la page (iOS)', () => {
-  it.each(['.sidebar-feed-item', '.sidebar-category-row', '.article-row', '.reading-bottombar'])('%s', (sel) => {
+  it.each(['.sidebar-feed-item', '.sidebar-category-row', '.sidebar-filter-row', '.article-row', '.reading-bottombar'])('%s', (sel) => {
     const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sels]) => sels.replace(/\/\*[\s\S]*?\*\//g, '').split(',').some((x) => x.trim() === sel));
     const all = blocks.map((b) => b[2]).join();
     expect(all).toMatch(/-webkit-touch-callout:\s*none/);
     expect(all).toMatch(/-webkit-user-select:\s*none/);
+  });
+});
+
+/*
+ * Au doigt, tout bouton fait 40 px de haut. Le nom du flux, au-dessus du titre,
+ * en est un : il agrandissait l'en-tête de 24 px, et l'article tombait d'autant
+ * à la fin d'un balayage, sous un aperçu où ce nom est du texte. Sa zone de
+ * toucher déborde donc de la ligne sans l'agrandir.
+ */
+describe('le nom du flux au doigt', () => {
+  const coarse = css.slice(css.indexOf('@media (pointer: coarse) {\n  button {'));
+  const r = coarse.match(/\n\s*\.source-link\s*\{([^}]*)\}/)?.[1] ?? '';
+  it('n’a pas la hauteur minimale d’un bouton', () => {
+    expect(r).toMatch(/min-height:\s*0/);
+  });
+  it('garde 40 px à toucher : 16 de texte, et un retrait que la marge rend', () => {
+    const pad = Number(r.match(/padding-block:\s*(\d+)px/)?.[1]);
+    expect(16 + 2 * pad).toBeGreaterThanOrEqual(40);
+    expect(Number(r.match(/margin-block:\s*-(\d+)px/)?.[1])).toBe(pad);
   });
 });

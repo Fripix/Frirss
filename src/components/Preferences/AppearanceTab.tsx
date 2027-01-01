@@ -455,7 +455,9 @@ function ColorsSection({ shown, isFullScreen, setFocusedKey, pinnedKey, setPinne
     <div className="space-y-5">
       <div>
         <ThemePreview focusedKey={shown} />
-        <p className="text-xs mb-3" style={{ color: 'var(--list-summary)' }}>
+        {/* Rien à dire en plein écran tant qu'aucune couleur n'est montrée : la
+            ligne n'y réagit ni au survol ni au toucher (`selectable`). */}
+        {(shown || !isFullScreen) && <p className="text-xs mb-3" style={{ color: 'var(--list-summary)' }}>
           {/* hasRealHighlight is checked before PREVIEW_ZONES: 16 of the 36 keys
               (topbar-*, list-hover, star-color…) have a real highlight but no
               preview-zone entry. Gating on PREVIEW_ZONES first would tell those
@@ -472,7 +474,7 @@ function ColorsSection({ shown, isFullScreen, setFocusedKey, pinnedKey, setPinne
               : PREVIEW_ZONES[shown]
                 ? t('preferences.appearance.previewPreviewOnly')
                 : t('preferences.appearance.previewNeither')}
-        </p>
+        </p>}
       </div>
       {COLOR_SECTIONS.map((section) => (
         <div key={section.titleKey}>
@@ -506,6 +508,18 @@ function ColorsSection({ shown, isFullScreen, setFocusedKey, pinnedKey, setPinne
       />
     </div>
   );
+}
+
+/**
+ * La couleur d'une pastille : `<input type="color">` ne prend que `#rrggbb`, et
+ * montrait en noir un blanc transparent. La transparence n'y est pas ; la valeur
+ * écrite à côté la donne.
+ */
+function swatchHex(value: string | undefined): string {
+  const hex = value?.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i)?.[1];
+  if (hex) return `#${hex.length < 6 ? hex.slice(0, 3).replace(/./g, '$&$&') : hex.slice(0, 6)}`.toLowerCase();
+  const rgb = value?.match(/^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\b/i)?.slice(1);
+  return rgb ? `#${rgb.map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}` : '#000000';
 }
 
 interface ColorRowProps {
@@ -590,7 +604,7 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
           <input
             type="color"
             aria-label={label}
-            value={value?.startsWith('#') ? value : '#000000'}
+            value={swatchHex(value)}
             onChange={handlePickerChange}
             className="w-6 h-6 prefs-tap-swatch rounded cursor-pointer border-0 p-0"
             style={{ background: 'none' }}

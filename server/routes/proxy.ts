@@ -467,6 +467,14 @@ export class BlockedTargetError extends Error {}
 export class UnresolvedTargetError extends BlockedTargetError {}
 
 /**
+ * Adresse ILLISIBLE : une espace dans le nom, un port hors limites. Refusée
+ * comme les autres (403), mais dite pour ce qu'elle est : l'écran accusait le
+ * réseau interne et conseillait `PROXY_INTERNAL_HOSTS`. Elle ne révèle rien :
+ * le refus vient de l'écriture seule, sans regarder où elle mène.
+ */
+export class UnreadableTargetError extends BlockedTargetError {}
+
+/**
  * Attente maximale d'une résolution avant de la tenir pour sans réponse.
  *
  * `dns.promises.lookup` n'accepte aucun délai : la borne réelle est le budget
@@ -618,7 +626,7 @@ function lookupFailure(host: string, err: unknown): BlockedTargetError {
 // requête : un saut de redirection vers un autre hôte privé reste refusé.
 export async function assertTargetSafe(rawUrl: string, trustedHosts: readonly string[] = []): Promise<void> {
   let target: URL;
-  try { target = new URL(rawUrl); } catch { throw new BlockedTargetError('bad-url'); }
+  try { target = new URL(rawUrl); } catch { throw new UnreadableTargetError('bad-url'); }
   const host = target.hostname;
   const h = host.toLowerCase().replace(/^\[|\]$/g, '');
   if (explicitlyTrusted(target, h)) return;
@@ -792,7 +800,7 @@ router.all('/', async (req, res) => {
   // laisser repartir en silence vidait de son sens la trace promise côté
   // serveur. Le corps, lui, ne nomme toujours pas la cible.
   if (!targetAllowedLiteral(rawTarget)) {
-    return finishError(res, new BlockedTargetError(rawTarget), rawTarget);
+    return finishError(res, URL.canParse(rawTarget) ? new BlockedTargetError(rawTarget) : new UnreadableTargetError(rawTarget), rawTarget);
   }
 
   const headers: Record<string, string> = {};
@@ -1139,6 +1147,7 @@ export function finishError(res: ExpressResponse, err: unknown, target: string, 
     // Une cible refusée est journalisée : un balayage SSRF doit laisser une
     // trace côté serveur, même si le client, lui, n'apprend rien.
     console.warn(label, 'blocked target →', redactUrl(target));
+    if (err instanceof UnreadableTargetError) return res.status(403).json({ error: 'Target address unreadable' });
     return res.status(403).json({ error: 'Target host not allowed' });
   }
   const e = err as { name?: string; cause?: { code?: string }; message?: string };

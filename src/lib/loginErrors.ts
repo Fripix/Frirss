@@ -71,6 +71,9 @@ export const BLOCKED_TARGET_MARKER = 'Target host not allowed';
  */
 export const UNRESOLVED_TARGET_MARKER = 'Target host unresolved';
 
+/** Marqueur du 403 d'une adresse illisible : une espace, un port impossible (`UnreadableTargetError`, même fichier). */
+export const UNREADABLE_TARGET_MARKER = 'Target address unreadable';
+
 /**
  * Messages des 401 émis par NOTRE middleware d'authentification
  * (`server/middleware/auth.ts`), avant que la requête n'atteigne FreshRSS.
@@ -155,6 +158,9 @@ export function serverConnectErrorKey(err: unknown): string {
   const res = (err as { response?: { status?: number; data?: unknown } })?.response;
   if (res?.status === 403 && bodyText(res.data).includes(BLOCKED_TARGET_MARKER)) {
     return 'login.errorServerBlocked';
+  }
+  if (res?.status === 403 && bodyText(res.data).includes(UNREADABLE_TARGET_MARKER)) {
+    return 'login.errorServerAddress';
   }
   // Le résolveur n'a pas répondu : c'est une panne, et le dire évite d'accuser
   // l'adresse saisie d'un refus qui n'a pas eu lieu.

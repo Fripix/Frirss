@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { clampToViewport } from '../../lib/clampToViewport';
+import { absorbOutsideTap } from '../../lib/outsideTap';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
-import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useFloatingLayer } from '../../hooks/useFloatingLayer';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/authStore';
 import { useThemeStore } from '../../stores/themeStore';
@@ -108,11 +109,13 @@ function ManageMenu({ x, y, onClose, onManage }: { x: number; y: number; onClose
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref);
   // Android : le retour ferme cette surface, elle seule (M-08).
-  useBackLayer(true, onClose);
+  useFloatingLayer(true, onClose);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      if (!ref.current || ref.current.contains(e.target as Node)) return;
+      absorbOutsideTap(e);
+      onClose();
     }
     // Échap ferme : le menu coupe les raccourcis (`data-floating-surface`),
     // rien d'autre n'écouterait la touche.

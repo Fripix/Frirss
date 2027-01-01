@@ -212,6 +212,8 @@ export default function Sidebar() {
   const searches = useMemo(() => savedSearchesOf(savedSearches, activeServerId), [savedSearches, activeServerId]);
   const searchQuery = useFeedStore((s) => s.searchQuery);
   const currentSearch = searchQuery ? searches.find((s) => isSavedSearch([s], searchHere(searchQuery, activeServerId, selectedFeed, filter))) : undefined;
+  // Une recherche gardée ouverte est la ligne marquée : sa vue ne l'est pas en plus.
+  const markedFeed = currentSearch ? null : selectedFeed;
   /** La vue de la recherche, sous son nom d'aujourd'hui ; absente : disparue. */
   const viewOf = (s: SavedSearch): Subscription | undefined => {
     const id = s.view?.id;
@@ -438,25 +440,35 @@ export default function Sidebar() {
     return ok;
   }
 
-  // Renommer ou supprimer une étiquette emporte sa ligne : le focus va à la ligne
-  // sous son nouveau nom, à la voisine, sinon au titre de la section. Une fois le
-  // menu fermé seulement : tant qu'il est là, le focus n'est pas perdu.
+  // Renommer ou supprimer une étiquette, retirer une recherche : la ligne part,
+  // le focus va à la ligne sous son nouveau nom, à la voisine, sinon à ce qui
+  // suit. Une fois le menu fermé seulement : tant qu'il est là, le focus n'est
+  // pas perdu.
   const { owners: nameOwnersNow, rename: renameLabel, remove: removeLabel } = useLabelEdits();
   const labelUnreadServer = useFeedStore((s) => s.labelUnreadServer);
-  const labelsToFocus = useRef<string[] | null>(null);
+  const rowsToFocus = useRef<(() => Array<HTMLElement | null | undefined>) | null>(null);
   useEffect(() => {
-    const ids = labelsToFocus.current;
-    if (menuOpen || !ids) return;
-    labelsToFocus.current = null;
-    const nav = navRef.current;
-    focusFirstIfLost([...ids.map((id) => byData(nav, 'data-label-id', id)), byData(nav, 'data-view-id', ALL_LABELS_STREAM)]);
+    const rows = rowsToFocus.current;
+    if (menuOpen || !rows) return;
+    rowsToFocus.current = null;
+    focusFirstIfLost(rows());
   }, [menuOpen]);
-  const renameLabelRow = (labelId: string, name: string) => renameLabel(labelId, name, (id) => { labelsToFocus.current = [id]; });
+  const focusLabel = (ids: string[]) => {
+    rowsToFocus.current = () => [...ids.map((id) => byData(navRef.current, 'data-label-id', id)), byData(navRef.current, 'data-view-id', ALL_LABELS_STREAM)];
+  };
+  function removeSearch(search: SavedSearch) {
+    const rows = [...navRef.current?.querySelectorAll<HTMLElement>('[data-saved-search]') ?? []];
+    const i = searches.findIndex((s) => isSavedSearch([s], search));
+    // Sans autre recherche : la première étiquette, catégorie ou flux, juste dessous.
+    rowsToFocus.current = () => [rows[i + 1], rows[i - 1], navRef.current?.querySelector<HTMLElement>('[data-view-id]')];
+    useUiStore.getState().toggleSavedSearch(search);
+  }
+  const renameLabelRow = (labelId: string, name: string) => renameLabel(labelId, name, (id) => focusLabel([id]));
   async function deleteLabelRow(labelId: string): Promise<boolean> {
     const rows = [...(navRef.current?.querySelectorAll<HTMLElement>('[data-label-id]') ?? [])].map((el) => el.dataset.labelId!);
     const i = rows.indexOf(labelId);
     const ok = await removeLabel(labelId);
-    if (ok) labelsToFocus.current = [rows[i + 1], rows[i - 1]].filter((id) => !!id);
+    if (ok) focusLabel([rows[i + 1], rows[i - 1]].filter((id) => !!id));
     return ok;
   }
 
@@ -542,9 +554,9 @@ export default function Sidebar() {
       <div className="h-px mx-3 my-3" style={{ background: 'var(--sidebar-divider)' }} />
       <LabelSection
         labels={labels}
-        selectedFeed={selectedFeed}
+        selectedFeed={markedFeed}
         selectLabel={openLabel}
-        allSelected={selectedFeed?.id === ALL_LABELS_STREAM}
+        allSelected={markedFeed?.id === ALL_LABELS_STREAM}
         onViewAll={() => { selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription); closeDrawer(); }}
         onArticleDrop={(article, labelId) => {
           if (!article.labels?.includes(labelId)) {
@@ -563,7 +575,9 @@ export default function Sidebar() {
         className="sidebar-header px-4 py-5 pb-4 flex-shrink-0"
         style={{ background: 'var(--sidebar-header-bg)' }}
       >
-        <div className="flex items-center gap-2.5">
+        {/* Texte du navigateur agrandi : les boutons passent sous le nom au lieu de sortir
+            du panneau. À la taille normale, tout tient et rien ne bouge. */}
+        <div className={`flex items-center gap-2.5 ${appLogo && logoMode === 'large' ? '' : 'flex-wrap'}`}>
           {appLogo && logoMode === 'large' ? (
             /* Full mode: the custom logo replaces the title + server name */
             <img
@@ -580,7 +594,7 @@ export default function Sidebar() {
                 alt={appTitle}
                 className={`w-9 h-9 rounded-lg flex-shrink-0 object-contain ${appLogo ? '' : 'bg-white p-0.5'}`}
               />
-              <div className="min-w-0 flex-1">
+              <div className="flex-1" style={{ minWidth: 'max(0px, 6rem - 96px)' }}>
                 {/* Plus un titre : le `h1` de la page est porté par `AppMain`. */}
                 <p
                   className="font-extrabold text-[17px] leading-tight truncate tracking-tight"
@@ -599,10 +613,11 @@ export default function Sidebar() {
               </div>
             </>
           )}
+          <div className="flex items-center gap-2.5 flex-shrink-0 ml-auto">
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className={`flex-shrink-0 ml-auto rounded transition-colors hover:bg-white/20 text-white/80 ${isMobile ? 'p-2' : 'p-1.5'}`}
+            className={`flex-shrink-0 rounded transition-colors hover:bg-white/20 text-white/80 ${isMobile ? 'p-2' : 'p-1.5'}`}
             title={t('sidebar.refresh')}
             aria-label={t('sidebar.refresh')}
           >
@@ -632,6 +647,7 @@ export default function Sidebar() {
               </svg>
             )}
           </button>
+          </div>
         </div>
       </div>
 
@@ -813,7 +829,7 @@ export default function Sidebar() {
           collapsed={!!savedCollapsed[STARRED_PREFIX]}
           hasChildren={hasSaved(STARRED_PREFIX)}
         />
-        <SavedCategoryList prefix={STARRED_PREFIX} adding={addingIn === STARRED_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === STARRED_PREFIX ? null : cur))} />
+        <SavedCategoryList searchMarked={!!currentSearch} prefix={STARRED_PREFIX} adding={addingIn === STARRED_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === STARRED_PREFIX ? null : cur))} />
         <FilterItem
           icon={
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -835,7 +851,7 @@ export default function Sidebar() {
           collapsed={!!savedCollapsed[READ_LATER_PREFIX]}
           hasChildren={hasSaved(READ_LATER_PREFIX)}
         />
-        <SavedCategoryList prefix={READ_LATER_PREFIX} adding={addingIn === READ_LATER_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === READ_LATER_PREFIX ? null : cur))} />
+        <SavedCategoryList searchMarked={!!currentSearch} prefix={READ_LATER_PREFIX} adding={addingIn === READ_LATER_PREFIX} onAddingDone={() => setAddingIn((cur) => (cur === READ_LATER_PREFIX ? null : cur))} />
 
         {searches.map((s) => (
           <FilterItem
@@ -845,6 +861,7 @@ export default function Sidebar() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
               </svg>
             }
+            savedSearch
             label={searchLabel(s)}
             active={s === currentSearch}
             onClick={() => openSearch(s)}
@@ -880,10 +897,10 @@ export default function Sidebar() {
               <div
                 className={`sidebar-category-row w-full flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold tracking-widest uppercase transition-colors ${
                   organizeMode ? 'cursor-grab active:cursor-grabbing' : 'hover-tint'
-                } ${selectedFeed?.id === cat.id ? 'sidebar-feed-active' : ''}`}
-                data-theme={selectedFeed?.id === cat.id ? 'sidebar-text-active' : 'sidebar-category-text'}
+                } ${markedFeed?.id === cat.id ? 'sidebar-feed-active' : ''}`}
+                data-theme={markedFeed?.id === cat.id ? 'sidebar-text-active' : 'sidebar-category-text'}
                 style={{
-                  color: selectedFeed?.id === cat.id ? 'var(--sidebar-text-active)' : 'var(--sidebar-category-text)',
+                  color: markedFeed?.id === cat.id ? 'var(--sidebar-text-active)' : 'var(--sidebar-category-text)',
                   fontSize: 'var(--fs-sidebar-category)',
                 }}
               >
@@ -920,7 +937,7 @@ export default function Sidebar() {
                   id={nameId}
                   viewId={cat.id}
                   label={cat.label}
-                  isSelected={selectedFeed?.id === cat.id}
+                  isSelected={markedFeed?.id === cat.id}
                   onSelect={organizeMode ? undefined : openCategory}
                   onOpenMenu={openMenu}
                 />
@@ -957,7 +974,7 @@ export default function Sidebar() {
                   <FeedItem
                     key={feed.id}
                     feed={feed}
-                    isSelected={selectedFeed?.id === feed.id}
+                    isSelected={markedFeed?.id === feed.id}
                     unreadCount={unreadCounts[feed.id] || 0}
                     showFavicons={showFavicons}
                     organizeMode={organizeMode}
@@ -1063,7 +1080,7 @@ export default function Sidebar() {
         <SearchContextMenu
           {...menuPlacement}
           name={searchLabel(contextMenu.search)}
-          onRemove={() => useUiStore.getState().toggleSavedSearch(contextMenu.search)}
+          onRemove={() => removeSearch(contextMenu.search)}
         />
       )}
       {contextMenu?.kind === 'category' && (
@@ -1598,7 +1615,7 @@ export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organize
  * so each row is a plain FilterItem — which already accepts an article drop,
  * making drag-to-file work with no extra machinery.
  */
-export function SavedCategoryList({ prefix, adding = false, onAddingDone }: { prefix: string; adding?: boolean; onAddingDone?: () => void }) {
+export function SavedCategoryList({ prefix, adding = false, onAddingDone, searchMarked = false }: { prefix: string; adding?: boolean; onAddingDone?: () => void; searchMarked?: boolean }) {
   const { t } = useTranslation();
   const labels = useFeedStore((s) => s.labels);
   const selectedFeed = useFeedStore((s) => s.selectedFeed);
@@ -1637,7 +1654,7 @@ export function SavedCategoryList({ prefix, adding = false, onAddingDone }: { pr
                 </svg>
               }
               label={cat.name}
-              active={selectedFeed?.id === cat.id}
+              active={!searchMarked && selectedFeed?.id === cat.id}
               onClick={() => { selectView({ id: cat.id, title: cat.name } as Subscription); closeDrawer(); }}
               // Dropping an article files it here — FilterItem already handles it.
               onArticleDrop={(article) => { toggleArticleLabel(article, cat.id); }}
@@ -1735,9 +1752,11 @@ interface FilterItemProps {
   onToggleCollapse?: () => void;
   collapsed?: boolean;
   hasChildren?: boolean;
+  /** Une recherche enregistrée : sa ligne peut partir, et le focus doit trouver ses voisines. */
+  savedSearch?: boolean;
 }
 
-export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onLongPress, onAdd, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
+export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onLongPress, onAdd, onToggleCollapse, collapsed, hasChildren, savedSearch }: FilterItemProps) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const press = useLongPress((point) => { focusRow(btnRef.current); onLongPress?.(point); }, { enabled: !!onLongPress });
   const { t } = useTranslation();
@@ -1774,7 +1793,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
 
   return (
     <div
-      className={`group/row relative ${onAdd ? 'sidebar-row--add' : 'flex items-center'}`}
+      className={`group/row relative sidebar-filter-row ${onAdd ? 'sidebar-row--add' : 'flex items-center'}`}
       data-open={(onAdd && active) || undefined}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -1793,6 +1812,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
           dragOver ? 'drop-highlight' : active ? 'tint' : 'hover-tint'
         }`}
         data-chosen={(active && !dragOver) || undefined}
+        data-saved-search={savedSearch || undefined}
         aria-current={active || undefined}
         style={{
           color: dragOver ? 'var(--on-accent)' : active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',

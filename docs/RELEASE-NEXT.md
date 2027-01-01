@@ -168,6 +168,7 @@ la release publiée.
 - Plus de grand carré vide au milieu de certains articles.
 - Titre traduit : les noms de balises (« <audio> ») restent.
 - Un mot-clé très long passe à la ligne sur téléphone.
+- Un mot-clé avec « & » se lit « Command & Conquer », plus « &amp;amp; ».
 - En passant d'un article à l'autre du doigt, le nom du flux ne se décale plus à
   la fin du geste. Après un rechargement sur un article déjà lu, le geste
   fonctionne aussi.
@@ -206,7 +207,11 @@ la release publiée.
   posée depuis une catégorie y est.
 - Après un changement de serveur, un flux ne reste plus à 0 non lu à tort.
 - Au clavier, Entrée sur l'étoile ou la coche d'une ligne n'ouvre plus l'article.
-- Le choix d'une catégorie tient dans l'écran et défile.
+- Le choix d'une catégorie tient dans l'écran et défile. Sur iPhone, le clavier ne
+  cache plus le champ « Nouvelle catégorie ».
+- iPad : toucher à côté d'un menu le ferme, sans ouvrir l'article dessous.
+- Un long nom arabe ou persan garde son début dans le titre de la liste, les
+  étiquettes et les Préférences.
 - Une étiquette publiée deux fois par le flux n'apparaît qu'une fois.
 - Disque plein ou base occupée : FriRSS ne vous déconnecte plus.
 - Un réglage de cache illisible reprend sa valeur par défaut, et le journal le dit.
@@ -241,8 +246,14 @@ la release publiée.
 - Téléphone couché : le menu d'un flux défile, « Se désabonner » est accessible.
 - Au doigt, un message touché s'efface de nouveau tout seul.
 - Firefox : un émoji cherché est surligné.
+- Téléphone et tablette : « Rechercher » range le clavier, qui cachait la moitié
+  des résultats.
+- Couleurs du thème : la pastille d'un blanc transparent n'est plus noire, et
+  l'aide ne promet plus sur téléphone une zone cerclée qui n'y existe pas.
 - Petits écrans et texte agrandi : noms de couleurs, choix et en-tête restent
-  lisibles.
+  lisibles. En vue compacte, les titres ne disparaissent plus.
+- Fenêtre étroite : sélectionner du texte à la souris dans une feuille du bas, puis
+  relâcher au-dessus, ne la ferme plus en perdant la saisie.
 
 ### Accessibilité
 - Lecteur d'écran : « Non lu » est dit devant un article non lu, la vue ouverte est
@@ -250,6 +261,7 @@ la release publiée.
   boutons qui ouvrent un menu disent s'il est ouvert.
 - Administration : les interrupteurs Inscriptions et SSO disent leur état.
 - Menu du téléphone ouvert : un lecteur d'écran ne lit plus la liste derrière.
+- ⌘K par-dessus un menu le ferme : il restait affiché, et prenait le premier Échap.
 - Contraste élevé de Windows : interrupteurs, choix et article ouvert se voient.
 - Administration : les boutons des comptes ont chacun leur nom, et passent sous
   celui du compte sur un écran étroit au lieu de l'écraser.

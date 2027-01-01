@@ -979,6 +979,7 @@
     "addingServer": "Łączenie…",
     "errorServer": "Nie udało się połączyć z serwerem FreshRSS.",
     "errorServerBlocked": "Ten adres wskazuje wnętrze Twojej sieci, więc FriRSS go zablokował. Dodaj jego host do PROXY_INTERNAL_HOSTS i uruchom ponownie kontener.",
+    "errorServerAddress": "Ten adres jest nieprawidłowy. Sprawdź, czy nie zawiera spacji i czy port jest poprawny.",
     "errorServerUnresolved": "FriRSS nie mógł rozwiązać adresu tego serwera: resolver DNS nie odpowiedział. Sprawdź nazwę hosta i spróbuj ponownie.",
     "errorServerCredentials": "FreshRSS odrzucił te dane logowania. Hasło API ustawia się osobno od hasła konta, w FreshRSS › Konfiguracja › Profil.",
     "restorePrompt": "Odtwarzasz z kopii zapasowej?",

@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../ConfirmDialog';
 import { useOnServerChange } from '../../hooks/useOnServerChange';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { focusFirstIfLost } from '../../lib/focusWhenLost';
 import { monthOf, silentFeeds } from '../../lib/silentFeeds';
 import type { Subscription } from '../../types';
 import { PrefHeading, PrefIntro } from './prefsUi';
@@ -18,10 +19,26 @@ export default function SilentFeeds() {
   const [asked, setAsked] = useState<Subscription | null>(null);
   // Le même numéro est un autre flux sur l'autre serveur.
   useOnServerChange(() => setAsked(null));
+  // La ligne part avec son flux : le focus va au flux voisin, sinon au titre de
+  // la partie suivante. Relevé AVANT l'appel, rendu une fois la question fermée.
+  const block = useRef<HTMLDivElement>(null);
+  const nearby = useRef<Array<HTMLElement | undefined>>([]);
+  useEffect(() => {
+    if (asked) return;
+    focusFirstIfLost(nearby.current);
+    nearby.current = [];
+  }, [asked]);
+  const neighbours = (feedId: string) => {
+    const rows = [...block.current?.querySelectorAll<HTMLElement>('li button') ?? []];
+    const i = silent.findIndex(({ feed }) => feed.id === feedId);
+    const titles = [...document.querySelectorAll<HTMLElement>('[data-pref-sub]')];
+    const own = titles.findIndex((el) => block.current?.contains(el));
+    return [rows[i + 1], rows[i - 1], titles[own + 1], titles[own - 1]];
+  };
   if (!silent.length && !asked) return null;
 
   return (
-    <div className="space-y-3 mb-8">
+    <div ref={block} className="space-y-3 mb-8">
       <div>
         <PrefHeading>{t('preferences.silentFeeds.title')}</PrefHeading>
         <PrefIntro>{t('preferences.silentFeeds.hint')}</PrefIntro>
@@ -53,8 +70,10 @@ export default function SilentFeeds() {
           confirmLabel={t('sidebar.unsubscribe')}
           danger
           onConfirm={async () => {
+            const near = neighbours(asked.id);
             const ok = await useFeedStore.getState().removeFeed(asked.id);
-            if (!ok) pushToast(t('sidebar.unsubscribeFailed'), { tone: 'error' });
+            if (ok) nearby.current = near;
+            else pushToast(t('sidebar.unsubscribeFailed'), { tone: 'error' });
             setAsked(null);
           }}
           onCancel={() => setAsked(null)}

@@ -104,7 +104,7 @@ describe('Téléphone — les menus de la barre latérale en feuille du bas', ()
     expect(document.activeElement).toBe(row(/^Le Flux/));
     await longPress(row(/^Lire/));
     await settle(320);
-    fireEvent.click(document.querySelector('.bottom-sheet-root:not([data-leaving])')!);
+    fireEvent.click(document.querySelector('.bottom-sheet-root:not([data-leaving]) .bottom-sheet__backdrop')!);
     await settle();
     expect(sheet()).toBeNull();
     expect(drawerOpen()).toBe(true);
@@ -117,9 +117,9 @@ describe('Téléphone — les menus de la barre latérale en feuille du bas', ()
     await settle(320);
     const at = { clientX: 120, clientY: 300, detail: 1 };
     fireEvent.click(screen.getByText('sidebar.rename'), at);
-    fireEvent.click(document.querySelector('.bottom-sheet-root:not([data-leaving])')!, at);
+    fireEvent.click(document.querySelector('.bottom-sheet-root:not([data-leaving]) .bottom-sheet__backdrop')!, at);
     expect(screen.getByRole('textbox')).toBeTruthy();
-    fireEvent.click(document.querySelector('.bottom-sheet-root:not([data-leaving])')!, { clientX: 120, clientY: 60, detail: 1 });
+    fireEvent.click(document.querySelector('.bottom-sheet-root:not([data-leaving]) .bottom-sheet__backdrop')!, { clientX: 120, clientY: 60, detail: 1 });
     await settle();
     expect(sheet()).toBeNull();
   });

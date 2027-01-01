@@ -2,7 +2,7 @@
 //
 // Recherches enregistrées : du bouton de la recherche à la barre latérale.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, render, cleanup, fireEvent, screen } from '@testing-library/react';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }),
@@ -80,6 +80,27 @@ describe('recherche enregistrée', () => {
     useUiStore.setState({ hideReadFeeds: false } as never);
   });
 
+  // La recherche et sa vue étaient toutes deux marquées, avec deux `aria-current`.
+  it('ouverte, elle est la seule ligne marquée : ni son flux, ni sa catégorie, ni son étiquette', () => {
+    const tech = { id: 'user/-/label/Tech', label: 'Tech' };
+    const tags = ['Perso', 'Groupe', 'Groupe/Un', 'Favoris/Lus'].map((n) => ({ id: `user/-/label/${n}`, name: n }));
+    const marked = () => [...document.querySelectorAll('[aria-current]')].map((e) => e.textContent);
+    for (const view of [{ id: 'feed/1', title: 'Un' }, { id: tech.id, title: 'Tech' }, { id: ALL_LABELS_STREAM, title: 'x' }, ...tags.map((x) => ({ id: x.id, title: x.name }))]) {
+      useUiStore.setState({ savedSearches: [{ q: 'linux', server: '1', view }], savedCategoryNames: { Favoris: ['Lus'] } } as never);
+      useFeedStore.setState({ subscriptions: [{ ...feed, categories: [tech] }], labels: tags, selectedFeed: view, searchQuery: '' } as never);
+      render(<Sidebar />);
+      // Sans recherche, puis avec une recherche qui n'est pas gardée : la vue reste marquée.
+      expect(marked(), view.id).toHaveLength(1);
+      act(() => useFeedStore.setState({ searchQuery: 'autre' } as never));
+      expect(marked(), view.id).toHaveLength(1);
+      expect(marked()[0]).not.toContain('linux');
+      act(() => useFeedStore.setState({ searchQuery: 'linux' } as never));
+      expect(marked(), view.id).toEqual([expect.stringContaining('linux')]);
+      expect(document.querySelectorAll('.sidebar-feed-active'), view.id).toHaveLength(0);
+      cleanup();
+    }
+  });
+
   it('flux renommé : la ligne porte son nouveau nom', () => {
     useUiStore.setState({ savedSearches: [{ q: 'linux', server: '1', view: { id: 'feed/1', title: 'Ancien' } }] } as never);
     render(<Sidebar />);
@@ -100,5 +121,30 @@ describe('recherche enregistrée', () => {
     fireEvent.click(screen.getByText('articleList.unsaveSearch'));
     expect(useUiStore.getState().savedSearches).toEqual([]);
     expect(row(/linux/)).toBeNull();
+  });
+
+  // La ligne part avec sa recherche : le focus tombait sur la page, et Tab repartait du haut.
+  it('retirée depuis son menu : le focus va à la recherche voisine, puis à la ligne qui suit', () => {
+    useUiStore.setState({ savedSearches: [{ q: 'linux', server: '1' }, { q: 'ia', server: '1' }, { q: 'velo', server: '1' }] } as never);
+    render(<Sidebar />);
+    const remove = (name: RegExp) => {
+      row(name)!.focus();
+      fireEvent.contextMenu(row(name)!);
+      fireEvent.click(screen.getByText('articleList.unsaveSearch'));
+    };
+    remove(/^ia/);
+    expect(document.activeElement).toBe(row(/^velo/));
+    remove(/^velo/);
+    expect(document.activeElement).toBe(row(/^linux/));
+    remove(/^linux/);
+    expect(useUiStore.getState().savedSearches).toEqual([]);
+    expect((document.activeElement as HTMLElement).dataset.viewId).toBeTruthy();
+  });
+
+  // La règle est dans `layoutGuards.test.ts` : sans cette classe, iOS sélectionnait tout l'écran par-dessus le menu.
+  it('sa ligne porte la classe qui écarte la sélection de texte d’un appui long', () => {
+    useUiStore.setState({ savedSearches: [{ q: 'linux', server: '1' }] } as never);
+    render(<Sidebar />);
+    expect(row(/^linux/)!.closest('.sidebar-filter-row')).toBeTruthy();
   });
 });

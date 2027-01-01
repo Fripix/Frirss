@@ -7,8 +7,9 @@ import BottomSheet from '../BottomSheet';
 import { canShare } from '../../lib/shareArticle';
 import { articleMenuItems, type ArticleMenuItem, type ArticleMenuKind } from '../../lib/articleMenu';
 import { clampToViewport, MENU_MARGIN } from '../../lib/clampToViewport';
+import { absorbOutsideTap } from '../../lib/outsideTap';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
-import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useFloatingLayer } from '../../hooks/useFloatingLayer';
 
 /**
  * Icônes du menu — retouche visuelle décidée avec le propriétaire.
@@ -179,7 +180,9 @@ export default function ArticleContextMenu({
   useEffect(() => {
     if (sheet) return;
     function onPointerDown(e: Event) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (!menuRef.current || menuRef.current.contains(e.target as Node)) return;
+      absorbOutsideTap(e);
+      onClose();
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -217,7 +220,7 @@ export default function ArticleContextMenu({
   useMenuKeys(menuRef);
   // Android (tablette) : le retour ferme le menu flottant. La feuille du bas
   // porte sa propre couche.
-  useBackLayer(!sheet, onClose);
+  useFloatingLayer(!sheet, onClose);
 
   if (sheet) {
     return (

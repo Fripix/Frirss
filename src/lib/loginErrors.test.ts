@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { LOGIN_DISABLED_MESSAGE, loginErrorKey, registerErrorKey, REGISTER_ERROR_MESSAGES, serverConnectErrorKey, isBackendAuthFailure, BLOCKED_TARGET_MARKER, UNRESOLVED_TARGET_MARKER, BACKEND_AUTH_MARKERS } from './loginErrors';
+import { LOGIN_DISABLED_MESSAGE, loginErrorKey, registerErrorKey, REGISTER_ERROR_MESSAGES, serverConnectErrorKey, isBackendAuthFailure, BLOCKED_TARGET_MARKER, UNRESOLVED_TARGET_MARKER, UNREADABLE_TARGET_MARKER, BACKEND_AUTH_MARKERS } from './loginErrors';
 
 const httpError = (status: number) => ({ response: { status } });
 
@@ -129,6 +129,19 @@ describe('BLOCKED_TARGET_MARKER', () => {
     // générique, sans qu'aucun test de comportement ne rougisse.
     const proxy = fs.readFileSync(path.join(process.cwd(), 'server/routes/proxy.ts'), 'utf8');
     expect(proxy).toContain(`{ error: '${BLOCKED_TARGET_MARKER}' }`);
+  });
+});
+
+// Une espace dans le nom, un port impossible : le message parlait du réseau
+// interne et de PROXY_INTERNAL_HOSTS, qui n'y peuvent rien.
+describe('UNREADABLE_TARGET_MARKER', () => {
+  it('nomme l’adresse, pas le réseau', () => {
+    expect(serverConnectErrorKey(proxyError(403, { error: UNREADABLE_TARGET_MARKER }))).toBe('login.errorServerAddress');
+    expect(serverConnectErrorKey(proxyError(403, { error: BLOCKED_TARGET_MARKER }))).toBe('login.errorServerBlocked');
+  });
+  it('correspond encore au corps que le backend renvoie', () => {
+    const proxy = fs.readFileSync(path.join(process.cwd(), 'server/routes/proxy.ts'), 'utf8');
+    expect(proxy).toContain(`{ error: '${UNREADABLE_TARGET_MARKER}' }`);
   });
 });
 

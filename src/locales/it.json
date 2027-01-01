@@ -932,6 +932,7 @@
     "addingServer": "Connessione…",
     "errorServer": "Connessione al server FreshRSS non riuscita.",
     "errorServerBlocked": "Questo indirizzo punta all’interno della tua rete, quindi FriRSS l’ha bloccato. Aggiungi il suo host a PROXY_INTERNAL_HOSTS e riavvia il contenitore.",
+    "errorServerAddress": "Questo indirizzo non è valido. Controlla che non contenga spazi e che la porta sia corretta.",
     "errorServerUnresolved": "FriRSS non è riuscito a risolvere l'indirizzo di questo server: il resolver DNS non ha risposto. Controlla il nome host e riprova.",
     "errorServerCredentials": "FreshRSS ha rifiutato queste credenziali. La password API si imposta separatamente da quella del tuo account, in FreshRSS › Configurazione › Profilo.",
     "restorePrompt": "Riparti da un backup?",

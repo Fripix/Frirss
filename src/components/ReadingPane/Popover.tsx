@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { placeBeside } from '../../lib/clampToViewport';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
-import { useBackLayer } from '../../hooks/useAndroidBack';
+import { useFloatingLayer } from '../../hooks/useFloatingLayer';
 import { useOpeningClick } from '../../hooks/useOpeningClick';
 
 const ITEMS = '[role="menuitem"], [role="menuitemradio"]';
@@ -27,7 +27,7 @@ export default function Popover({ anchor, onClose, children, header, label }: {
   // filtre). Le hook n'ajoute que le retour du focus au déclencheur.
   useMenuKeys(ref);
   // Android (tablette) : le retour ferme le menu, lui seul (M-08).
-  useBackLayer(true, onClose);
+  useFloatingLayer(true, onClose);
   // Le second clic d'un double-clic sur le déclencheur ne choisit ni ne ferme rien.
   const echo = useOpeningClick();
   const [pos, setPos] = useState<ReturnType<typeof placeBeside>>({ left: 0, top: 0 });

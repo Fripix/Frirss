@@ -1719,7 +1719,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                 </svg>
               </button>
             )}
-            <h2 className={`text-[15px] ${headingClass} ${searchQuery ? 'leading-tight max-w-[124px]' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
+            <h2 dir="auto" className={`text-[15px] ${headingClass} ${searchQuery ? 'leading-tight max-w-[124px]' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
               {heading}
             </h2>
             {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -1791,7 +1791,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
 
             {/* 6rem : le titre ne se réduit pas à rien avant que la ligne déborde. */}
             <div className="min-w-[6rem] flex items-center gap-2">
-              <h2 className={`text-[16px] ${headingClass} ${searchQuery ? 'leading-tight' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
+              <h2 dir="auto" className={`text-[16px] ${headingClass} ${searchQuery ? 'leading-tight' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
                 {heading}
               </h2>
               {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -1864,7 +1864,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
               )}
 
               <div className="min-w-[8rem] flex-1 flex items-center gap-2">
-                <h2 className={`text-[16px] ${headingClass}`} title={heading} style={{ color: 'var(--list-title)' }}>
+                <h2 dir="auto" className={`text-[16px] ${headingClass}`} title={heading} style={{ color: 'var(--list-title)' }}>
                   {heading}
                 </h2>
                 {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -2910,7 +2910,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
         {...gestures}
         onClick={onSelect}
         onKeyDown={(e) => enterOpensRow(e) && onSelect()}
-        className={`article-row w-full text-left flex items-center gap-2 edge-px-4 py-2 cursor-pointer ${
+        className={`article-row w-full text-left flex flex-wrap items-center gap-2 edge-px-4 py-2 cursor-pointer ${
           active ? 'article-row-active bg-[var(--list-selected)]' : 'hover:bg-[var(--list-hover)]'
         }`}
         {...(stagger ? { 'data-stagger': '' } : {})}
@@ -2932,7 +2932,9 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             source gardait 80 px et ne rétrécissait pas : à 320 px le titre
             tombait à 0 et la ligne débordait de l'écran avec le ✓. Rien ne
             se masque ici : masquer la source ou des boutons reste un réglage
-            de l'utilisateur. Mesures : docs/FEATURES.md. */}
+            de l'utilisateur. Mesures : docs/FEATURES.md.
+            Texte du navigateur agrandi : la largeur minimale du titre (nulle à
+            la taille normale) fait passer l'heure et les boutons dessous. */}
         {showSource && (
           <span
             dir="auto"
@@ -2954,7 +2956,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           onPointerEnter={tipWhenCut}
           style={{
             color: `var(--${titleColor})`, fontSize: 'var(--fs-list-title)',
-            flexGrow: 2, flexShrink: 1, flexBasis: '0px', minWidth: '0px',
+            flexGrow: 2, flexShrink: 1, flexBasis: '0px', minWidth: 'max(0px, 8rem - 128px)',
           }}
         >
           <TitleLink url={article.url} label={spokenTitle(article, t)} onOpenedInBackground={onOpenedInBackground}>
@@ -2974,7 +2976,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           article={article}
           isReadLater={isReadLater}
           settings={rowActions}
-          className="flex items-center gap-2 flex-shrink-0"
+          className="flex items-center gap-2 flex-shrink-0 ml-auto"
           onToggleStar={onToggleStar}
           onToggleReadLater={onToggleReadLater}
           onOpenSource={onOpenSource}

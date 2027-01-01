@@ -69,7 +69,7 @@ describe('BottomSheet — fenêtre de grâce du fond', () => {
       </BottomSheet>,
     );
 
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
 
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe('BottomSheet — fenêtre de grâce du fond', () => {
     );
 
     vi.advanceTimersByTime(300);
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -99,6 +99,17 @@ describe('BottomSheet — fenêtre de grâce du fond', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // Le navigateur donne alors le clic à l'ancêtre commun du champ et du voile.
+  it('du texte sélectionné à la souris, relâchée au-dessus de la feuille, ne la ferme pas et garde la saisie', () => {
+    const onClose = vi.fn();
+    const around = vi.fn();
+    render(<div onClick={around}><BottomSheet open onClose={onClose} title="Menu"><input defaultValue="Lecture" /></BottomSheet></div>);
+    vi.advanceTimersByTime(300);
+    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(around).not.toHaveBeenCalled();
   });
 
   it('un clic sur le contenu de la feuille ne la ferme jamais, grâce ou pas', () => {
@@ -135,7 +146,7 @@ describe('BottomSheet — armement retardé au lever du doigt (appui long)', () 
       </BottomSheet>,
     );
 
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
 
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -152,7 +163,7 @@ describe('BottomSheet — armement retardé au lever du doigt (appui long)', () 
 
     document.dispatchEvent(touchEvent('touchend', []));
     vi.advanceTimersByTime(299);
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
 
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -169,7 +180,7 @@ describe('BottomSheet — armement retardé au lever du doigt (appui long)', () 
 
     document.dispatchEvent(touchEvent('touchend', []));
     vi.advanceTimersByTime(300);
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -189,7 +200,7 @@ describe('BottomSheet — armement retardé au lever du doigt (appui long)', () 
     vi.advanceTimersByTime(2000);
     document.dispatchEvent(touchEvent('touchend', []));
     // Clic de compatibilité émis par iOS au moment même du lever du doigt.
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
 
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -203,11 +214,11 @@ describe('BottomSheet — armement retardé au lever du doigt (appui long)', () 
       </BottomSheet>,
     );
 
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
     expect(onClose).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(300);
-    fireEvent.click(document.querySelector('.bottom-sheet-root')!);
+    fireEvent.click(document.querySelector('.bottom-sheet__backdrop')!);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

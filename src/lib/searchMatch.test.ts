@@ -11,6 +11,7 @@ import {
   articleHaystack,
   matchesTerms,
 } from './searchMatch';
+import { shownTags } from './feedTags';
 import type { Article } from '../types';
 
 const article = (over: Partial<Article> = {}): Article => ({
@@ -234,5 +235,20 @@ describe('articleHaystack — les mots-clés du flux', () => {
   it('se cherchent comme le texte', () => {
     const a = { title: 'T', content: '<p>corps</p>', summary: '', tags: ['Énergie &amp; climat'] } as never;
     expect(matchesTerms(articleHaystack(a), parseQuery('énergie climat'))).toBe(true);
+  });
+});
+
+// Ce qu'on lit sous le titre est ce qui se cherche au toucher : chaque mot-clé
+// montré retrouve son article, quelle que soit la façon dont le flux l'a écrit.
+describe('articleHaystack — toucher un mot-clé retrouve l’article', () => {
+  it.each(['Command &amp; Conquer', '&lt;dialog&gt;', '&amp;lt;', 'R&D', 'News&copyright', 'L&#8217;IA', '&quot;Linux&quot;', 'C++', 'كلمة', 'À&nbsp;lire'])('%s', (tag) => {
+    const a = article({ title: 'T', content: '<p>corps</p>', tags: [tag] });
+    const [shown] = shownTags(a.tags);
+    expect(matchesTerms(articleHaystack(a), parseQuery(shown))).toBe(true);
+  });
+
+  it('une entité écrite dans un article de code se cherche toujours telle quelle', () => {
+    const a = article({ content: '<p>Écrire <code>&amp;amp;</code> dans la page</p>', tags: ['HTML'] });
+    expect(matchesTerms(articleHaystack(a), parseQuery('&amp;'))).toBe(true);
   });
 });
