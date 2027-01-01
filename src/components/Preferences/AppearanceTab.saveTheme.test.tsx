@@ -41,13 +41,13 @@ describe('Préférences › Apparence › Thème — enregistrer', () => {
     expect(accentOf(`${shipped.name} 2`)).toBe('#222222');
     expect(toasts()).toEqual([`preferences.themes.savedAs:${shipped.name} 2`]);
     expect(field().value).toBe(`${shipped.name} 2`);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     // La réenregistrer ne dit et ne demande plus rien.
     act(() => store().setColor('accent', '#333333'));
     fireEvent.click(save());
     expect(accentOf(`${shipped.name} 2`)).toBe('#333333');
     expect(toasts()).toHaveLength(1);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('sous un nom neuf, ou le sien : sans question', () => {
@@ -56,7 +56,7 @@ describe('Préférences › Apparence › Thème — enregistrer', () => {
     act(() => store().setColor('accent', '#444444'));
     fireEvent.click(save());
     expect(accentOf('Neuf')).toBe('#444444');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(toasts()).toEqual([]);
   });
 
@@ -64,15 +64,15 @@ describe('Préférences › Apparence › Thème — enregistrer', () => {
     act(() => store().setColor('accent', '#555555'));
     type('Mon thème');
     fireEvent.click(save());
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'dialog.cancel' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'dialog.cancel' }));
     expect(accentOf('Mon thème')).toBe('#111111');
     expect(store().theme.colors.accent).toBe('#555555');
 
     fireEvent.click(save());
     await armed();
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'preferences.themes.replace' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'preferences.themes.replace' }));
     expect(accentOf('Mon thème')).toBe('#555555');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     // Il est devenu le thème en cours.
     act(() => store().setColor('accent', '#666666'));
     fireEvent.click(save());
@@ -85,7 +85,7 @@ describe('Préférences › Apparence › Thème — enregistrer', () => {
     expect(accentOf('Mon thème 2')).toBe('#777777');
     expect(field().value).toBe('Mon thème 2');
     fireEvent.click(save());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('un nom vide, ou fait d’espaces, ne s’enregistre pas', () => {
@@ -100,12 +100,21 @@ describe('Préférences › Apparence › Thème — enregistrer', () => {
 });
 
 /** Le fichier choisi dans « Importer ». */
+/** Attend la lecture du fichier elle-même : un délai fixe ne suffisait pas sur une machine chargée. */
 async function importFile(css: string) {
+  const readAsText = FileReader.prototype.readAsText;
+  const read = new Promise<void>((done) => {
+    vi.spyOn(FileReader.prototype, 'readAsText').mockImplementationOnce(function (this: FileReader, file) {
+      this.addEventListener('loadend', () => done());
+      readAsText.call(this, file);
+    });
+  });
   const input = document.querySelector('input[type="file"][accept=".css,.json"]')!;
   await act(async () => {
     fireEvent.change(input, { target: { files: [new File([css], 'theme.css', { type: 'text/css' })] } });
-    await new Promise((r) => setTimeout(r, 30));
+    await read;
   });
+  vi.mocked(FileReader.prototype.readAsText).mockRestore();
 }
 const undo = () => useUiStore.getState().toasts.find((x) => x.action)?.action;
 

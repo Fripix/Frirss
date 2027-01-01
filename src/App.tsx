@@ -15,6 +15,7 @@ import { useDrawerOffDesktop } from './hooks/useDrawerOffDesktop';
 import { loadPreferences } from './components/Preferences/loadPreferences';
 import { useServerReload } from './hooks/useServerReload';
 import { hydrateExtractCache } from './lib/extractCache';
+import { retentionDays } from './lib/offlineChoice';
 import { hydratePrefs, refreshPrefs, stopSync } from './lib/prefsSync';
 import { installPrefsRefreshTriggers } from './lib/prefsRefreshTriggers';
 import { loadLastView } from './lib/lastView';
@@ -138,7 +139,7 @@ export default function App() {
   // Persistent extract cache: evict content older than the retention window
   // and warm the in-memory tier from IndexedDB so reads are instant.
   useEffect(() => {
-    hydrateExtractCache();
+    hydrateExtractCache(retentionDays(useUiStore.getState().offlineDays));
   }, []);
 
   useKeyboardNav();

@@ -65,7 +65,7 @@ export function useKeyboardNav(): void {
       // (`.article-content`, y compris l'aperçu du balayage) peut porter une
       // modale de newsletter en `role="dialog"`, que DOMPurify conserve — elle
       // coupait tous les raccourcis tant que l'article restait ouvert.
-      if (Array.from(document.querySelectorAll('[role="dialog"]')).some((d) => !d.closest('.article-content'))) return;
+      if (Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).some((d) => !d.closest('.article-content'))) return;
       // Un menu (« Traduire en… », « Résumer avec… ») n'est pas une boîte,
       // mais quand le focus est sur une de ses entrées, il possède le clavier
       // lui aussi : `t` y lançait une traduction payante derrière le menu.
@@ -121,6 +121,8 @@ export function useKeyboardNav(): void {
 
       // La casse d'une lettre suit Maj, pas le verrouillage des majuscules.
       const key = shortcutKey(e);
+      // Sans nom de touche, l'événement valait `''`, soit toutes les actions sans touche.
+      if (!key) return;
 
       // Aide-mémoire des raccourcis. Placé avant les raccourcis configurables :
       // `?` n'est pas réassignable, et le laisser en dernier permettrait de le

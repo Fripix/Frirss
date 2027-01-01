@@ -776,6 +776,24 @@ describe('uiStore — new default shortcuts never steal a key the user already g
   });
 });
 
+describe('uiStore — une touche retirée le reste', () => {
+  it('ni le rechargement ni la synchronisation ne remettent la touche par défaut ; « Réinitialiser », si', async () => {
+    useUiStore.getState().resetShortcuts();
+    useUiStore.getState().setShortcut('markRead', '');
+    const stored = JSON.parse(localStorage.getItem('frirss_shortcuts')!);
+    vi.resetModules();
+    const { useUiStore: reloaded } = await import('./uiStore');
+    expect(reloaded.getState().shortcuts.markRead).toBe('');
+    // L'autre appareil, qui avait encore `r`.
+    reloaded.getState().resetShortcuts();
+    reloaded.getState().applyServerPrefs({ shortcuts: stored });
+    expect(reloaded.getState().shortcuts.markRead).toBe('');
+    reloaded.getState().resetShortcuts();
+    expect(reloaded.getState().shortcuts.markRead).toBe('r');
+    useUiStore.getState().resetShortcuts();
+  });
+});
+
 describe('uiStore — cartes de la grille (#26)', () => {
   beforeEach(() => {
     localStorage.clear();

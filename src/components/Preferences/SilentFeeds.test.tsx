@@ -32,7 +32,7 @@ describe('Préférences › Flux › Flux silencieux', () => {
     fireEvent.click(screen.getByRole('button', { name: /sidebar.unsubscribe/ }));
     expect(removeFeed).not.toHaveBeenCalled();
     await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
     expect(removeFeed).toHaveBeenCalledExactlyOnceWith('feed/1');
   });
 
@@ -40,7 +40,7 @@ describe('Préférences › Flux › Flux silencieux', () => {
     render(<SilentFeeds />);
     fireEvent.click(screen.getByRole('button', { name: /sidebar.unsubscribe/ }));
     act(() => { useAuthStore.setState({ activeServerId: '2' } as never); });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('aucun flux silencieux : rien à l’écran', () => {

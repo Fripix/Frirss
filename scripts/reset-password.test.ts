@@ -10,8 +10,8 @@ import { defaultAccount, resetPassword } from './lib/resetPassword.js';
 
 // Valeurs de test, propres à une base jetable créée ici.
 const NEW_PASSWORD = 'jetable-4821';
-const Q1 = 'Nouveau mot de passe : ';
-const Q2 = 'Confirmer le mot de passe : ';
+const Q1 = 'New password: ';
+const Q2 = 'Confirm the password: ';
 const SCRIPT = path.join(__dirname, 'reset-password.js');
 
 const dirs: string[] = [];
@@ -120,14 +120,14 @@ describe('reset-password — saisie au terminal', () => {
     for (const first of ['\r', 'abc\r']) {
       const run = await typeAt([first]);
       expectUntouched(run);
-      expect(run.errors).toContain('au moins 6 caractères');
+      expect(run.errors).toContain('at least 6 characters');
     }
   });
 
   it('deux saisies différentes ne changent rien', async () => {
     const run = await typeAt([`${NEW_PASSWORD}\r`, 'autre-chose\r']);
     expectUntouched(run);
-    expect(run.errors).toContain('ne correspondent pas');
+    expect(run.errors).toContain('do not match');
   });
 
   it('la flèche haut à la confirmation ne rappelle pas la première saisie', async () => {
@@ -139,13 +139,13 @@ describe('reset-password — saisie au terminal', () => {
     const run = await typeAt([`${NEW_PASSWORD}\r`, '\x03']);
     expectUntouched(run);
     expect(run.code).toBe(130);
-    expect(run.errors).toContain('rien n’a été changé');
+    expect(run.errors).toContain('nothing was changed');
   }, 2000);
 
   it('Ctrl+D sur une ligne vide annule de la même façon', async () => {
     const run = await typeAt(['\x04']);
     expectUntouched(run);
-    expect(run.errors).toContain('rien n’a été changé');
+    expect(run.errors).toContain('nothing was changed');
   }, 2000);
 });
 
@@ -190,6 +190,28 @@ describe('reset-password — sans terminal', () => {
   });
 });
 
+// Le script s'adresse à qui installe FriRSS, pas à qui l'écrit : il parlait
+// français à tout le monde.
+describe('reset-password — messages en anglais', () => {
+  it('une réinitialisation réussie', async () => {
+    const run = await typeAt([`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`]);
+    expect(run.screen).toContain('Resetting the password of: alice');
+    expect(run.screen).toContain('Password updated for "alice"');
+  });
+
+  it('un compte inconnu, une base absente : une phrase, pas une trace d’exécution', () => {
+    const { db, dir } = makeDb();
+    db.close();
+    const at = (data: string, name: string) => spawnSync(process.execPath, [SCRIPT, name], {
+      env: { ...process.env, FRIRSS_DATA_DIR: data }, input: '', encoding: 'utf8', timeout: 15000,
+    });
+    expect(at(dir, 'alice').stderr).toContain('needs a terminal');
+    const missing = at(path.join(dir, 'absent'), 'alice');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toMatch(/^Error: .+\n$/);
+  });
+});
+
 /*
  * Sans nom, le script promet le premier administrateur ; il prenait le premier
  * compte local, administrateur ou non.
@@ -219,6 +241,6 @@ describe('reset-password — sans nom de compte', () => {
     expect(res.stderr).toContain('lecteur');
     expect(res.stderr).toContain('parti');
     expect(res.stderr).not.toContain('sso');
-    expect(res.stderr).toContain('reset-password.js <nom>');
+    expect(res.stderr).toContain('reset-password.js <username>');
   });
 });

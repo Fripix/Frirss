@@ -70,14 +70,14 @@ function secretReader(input, output) {
 /** Le nouveau mot de passe saisi deux fois, ou `{ error, code }`. */
 async function askNewPassword(input, output) {
   const reader = secretReader(input, output);
-  const cancelled = { error: 'Annulé : rien n’a été changé.', code: 130 };
+  const cancelled = { error: 'Cancelled: nothing was changed.', code: 130 };
   try {
-    const first = await reader.ask('Nouveau mot de passe : ');
+    const first = await reader.ask('New password: ');
     if (first === null) return cancelled;
-    if (first.length < 6) return { error: 'Le mot de passe doit faire au moins 6 caractères.', code: 1 };
-    const second = await reader.ask('Confirmer le mot de passe : ');
+    if (first.length < 6) return { error: 'The password must be at least 6 characters long.', code: 1 };
+    const second = await reader.ask('Confirm the password: ');
     if (second === null) return cancelled;
-    if (first !== second) return { error: 'Les mots de passe ne correspondent pas.', code: 1 };
+    if (first !== second) return { error: 'The passwords do not match.', code: 1 };
     return { password: first };
   } finally {
     reader.close();
@@ -94,12 +94,12 @@ export function defaultAccount(db) {
     .get();
   if (admin) return { username: admin.username };
   const local = db.prepare(`SELECT username, role, active FROM users WHERE auth_provider = 'local' ORDER BY id`).all();
-  if (!local.length) return { error: 'Aucun utilisateur local trouvé.' };
-  const lines = local.map((u) => `  - ${u.username}${u.role === 'admin' ? ' (administrateur)' : ''}${u.active ? '' : ' (désactivé)'}`);
+  if (!local.length) return { error: 'No local account found.' };
+  const lines = local.map((u) => `  - ${u.username}${u.role === 'admin' ? ' (admin)' : ''}${u.active ? '' : ' (disabled)'}`);
   return {
-    error: 'Aucun administrateur local actif : rien n’a été changé.\n' +
-      `Comptes locaux :\n${lines.join('\n')}\n` +
-      'Indique lequel : node scripts/reset-password.js <nom>',
+    error: 'No active local admin: nothing was changed.\n' +
+      `Local accounts:\n${lines.join('\n')}\n` +
+      'Choose one: node scripts/reset-password.js <username>',
   };
 }
 
@@ -114,16 +114,16 @@ export async function resetPassword({ db, username, input, output, errorOutput }
   };
   if (!input.isTTY) {
     return fail(
-      'La saisie du mot de passe demande un terminal : rien n’a été changé.\n' +
-      'Dans un conteneur : docker exec -it <conteneur> node scripts/reset-password.js',
+      'Typing the password needs a terminal: nothing was changed.\n' +
+      'In a container: docker exec -it <container> node scripts/reset-password.js',
     );
   }
   const user = db
     .prepare(`SELECT id, username FROM users WHERE username = ? AND auth_provider = 'local'`)
     .get(username);
-  if (!user) return fail(`Utilisateur local introuvable : ${username}`);
+  if (!user) return fail(`Local account not found: ${username}`);
 
-  output.write(`Réinitialisation du mot de passe pour : ${user.username}\n\n`);
+  output.write(`Resetting the password of: ${user.username}\n\n`);
 
   const { password, error, code } = await askNewPassword(input, output);
   if (error) return fail(error, code);
@@ -137,8 +137,8 @@ export async function resetPassword({ db, username, input, output, errorOutput }
     if (changes) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
     return changes > 0;
   }).immediate();
-  if (!changed) return fail(`Utilisateur local introuvable : ${username}`);
+  if (!changed) return fail(`Local account not found: ${username}`);
 
-  output.write(`\n✅ Mot de passe mis à jour pour « ${user.username} ». Tu peux te connecter.\n`);
+  output.write(`\nPassword updated for "${user.username}". You can sign in now.\n`);
   return 0;
 }

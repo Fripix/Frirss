@@ -394,6 +394,12 @@ Animation de connexion configurable (aucune / portail / scanline).
   reprendre avec cette contrainte en tête.
 
 ---
+- **« Mot de passe oublié ? »** : aide repliée sous « Se connecter ». Il n'y a
+  pas d'e-mail de réinitialisation : un administrateur pose un nouveau mot de
+  passe (Préférences → Administration) ; s'ils sont tous enfermés dehors, un
+  lien mène au script de secours (`docs/INSTALL.md`, « Locked out of every admin
+  account »). Le même texte pour tous, sans rien demander au serveur : il ne dit
+  pas si un compte existe. Absente à l'inscription et en SSO seul.
 
 ## Serveurs FreshRSS
 
@@ -412,6 +418,16 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   modification qui garde l'identité (nom, nouveaux identifiants) n'est pas
   contrôlée : des jumeaux ajoutés avant 1.9.0 restent modifiables, sinon on
   ne pouvait plus leur donner un nouveau mot de passe d'API.
+
+- **L'adresse se tape sans « https:// »** (`src/lib/serverAddress.ts`, écran de
+  connexion et « Ajouter un serveur ») : espaces retirés et schéma ajouté en
+  quittant le champ et à l'envoi, à l'écran, donc corrigeable. `https` pour tout
+  ce qui passe par Internet ; `http` sur le réseau local (`localhost`, nom sans
+  point, `.local`, `.lan`, `.internal`, `.home.arpa`, IP privée), où presque
+  aucun serveur n'a de certificat. Un schéma tapé n'est jamais changé. Le champ
+  n'est plus `type="url"` : le navigateur refusait l'envoi avant la correction.
+  Sous le mot de passe d'API, une ligne rappelle d'activer l'accès par API dans
+  FreshRSS (`login.apiAccessHint`).
 
 - **Changer le mot de passe API d'un serveur existant** (1.8.0,
   `ServerCredentialsForm`, `servers.changeCredentials`) : dans la ligne dépliée
@@ -1923,6 +1939,17 @@ non réassignables : Espace, Échap, double-clic (mode Focus), clic prolongé (r
   les conditions du bouton (adresse web, en ligne, envoi déjà en cours), même
   quand le bouton est masqué de la barre. Même rattrapage des raccourcis
   enregistrés avant son ajout (`withDefaultShortcuts`).
+- **Retirer la touche d'une action** (1.12.1) : une croix à droite de la touche,
+  dans Préférences → Clavier. L'action garde `''`, comme une action arrivée sans
+  touche : « Aucune touche » dans les Préférences, absente de la barre du bas,
+  de l'aide-mémoire et des infobulles. Ce `''` est enregistré et synchronisé, et
+  `withDefaultShortcuts` n'y remet pas la touche par défaut (il ne complète que
+  les actions absentes) ; « Réinitialiser » la rend. Un événement clavier sans
+  nom de touche (`key` vide) est ignoré : il valait toutes les actions sans
+  touche. Suppr et ⌫ ne retirent rien, ce sont des touches attribuables. La
+  croix vient après la touche dans la ligne, parce que la recherche des réglages
+  donne le focus au premier bouton (`controlOf`). Tests :
+  `ReadingKeyboard.test.tsx`, `uiStore.test.ts`, `useKeyboardNav.test.tsx`.
 - **Aide-mémoire sur `?`** (1.4.5) : fenêtre listant **tous** les raccourcis
   configurables avec les touches **réellement configurées**, plus les gestes
   intégrés dans une section à part — les mélanger laisserait croire qu'on peut
@@ -1949,7 +1976,8 @@ non réassignables : Espace, Échap, double-clic (mode Focus), clic prolongé (r
 - **Ce qui fait taire les raccourcis** : un champ de saisie (`input`,
   `textarea`, contenu éditable), un `<select>` qui a le focus (sa recherche
   lettre par lettre tapait `s` dans « Fournisseur préféré » et lançait un
-  résumé, peut-être payant), et **toute boîte ouverte** (`[role="dialog"]` :
+  résumé, peut-être payant), et **toute boîte ouverte** (`[role="dialog"]` ou
+  `[role="alertdialog"]` :
   Préférences, confirmation, palette, feuille du bas, aide-mémoire, « Ajouter
   un flux » (`AddFeedDialog`) et « Ajouter un serveur » (`AddServerDialog`),
   toutes deux `role="dialog"` `aria-modal` nommées par leur titre, et qui
@@ -2437,6 +2465,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   feuille a le focus, elle se pose sur le clavier et défile dans la place qui
   reste, d'après `visualViewport`. Rien sous 120 px (barre du navigateur) ni sur
   une page agrandie au pincement. Test : `BottomSheet.keyboard.test.tsx`.
+- **La poignée est un bouton « Fermer »** (1.12.1), premier élément de la
+  feuille : un lecteur d'écran ne sait pas la tirer, et rien d'autre ne
+  nommait la fermeture. Même trait à l'œil, zone de 96 × 20 px (le voile et le
+  glisser restent les gestes au doigt). La toucher ferme aussi ; tirer la
+  feuille par la poignée marche comme avant.
 - **Un double-clic n'ouvre et ne choisit pas d'un même geste** (1.12.1,
   `useOpeningClick`, dans `BottomSheet` et `Popover`). Le second toucher tombait
   sur la feuille qui monte, et y choisissait une ligne. Un clic au même endroit
@@ -9280,6 +9313,36 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
 
 ---
 
+### Importer ou exporter les flux (Préférences → Flux)
+Dernier bloc de la page : deux boutons et la liste des flux en OPML, pour
+changer de lecteur ou en garder une copie.
+
+- **Où** : `src/components/Preferences/OpmlBlock.tsx`, `src/lib/opml.ts`
+  (lecture du fichier, nom de l'export), `exportOpml` / `importOpml`
+  (`src/api/feeds.ts`), `reloadAfterImport` (`feedStore`).
+- **C'est FreshRSS qui écrit et lit le fichier** : `subscription/export` et
+  `subscription/import` de `greader.php`. Le fichier part octet pour octet, en
+  `application/xml` : le proxy ne signe que les formulaires, un `T` ajouté
+  casserait le XML, et FreshRSS n'en demande pas ici
+  (`server/test/proxyOpml.test.ts`). Rien à ouvrir dans le proxy.
+- **L'export est lu en `blob`** : en texte, `isHtmlPage` prenait ce XML
+  (`<?xml…`) pour la page d'un portail. Fichier `frirss-feeds-AAAA-MM-JJ.opml`.
+  Une phrase du bloc prévient : des adresses de flux portent une clé privée.
+- **Avant l'import** : 1 Mio au plus (FreshRSS coupe au-delà **sans le dire**),
+  racine `opml`, au moins un `xmlUrl`. Un fichier qui déclare des entités est
+  refusé avant l'analyse. Puis une question (`ConfirmDialog`) : combien de flux,
+  combien sont déjà là (adresse exacte, comme FreshRSS), sur quel serveur s'il y
+  en a plusieurs. Un flux déjà là garde sa catégorie, mais FreshRSS lui donne le
+  nom écrit dans le fichier.
+- **Le résultat se lit dans les abonnements, pas dans la réponse** : FreshRSS
+  répond 400 dès qu'un seul flux est refusé, les autres ajoutés quand même ; et
+  il va chercher les articles avant de répondre, ce qui dépasse souvent le délai
+  du proxy (30 s par saut, donc 504) alors que les flux sont là. Le message dit
+  le nombre réellement arrivé, ou qu'il faut regarder la liste dans quelques
+  minutes. C'est un bandeau de l'application : il paraît même Préférences
+  fermées. Serveur changé pendant l'import : aucun nombre n'est annoncé.
+- Tests : `OpmlBlock.test.tsx`, `opml.test.ts`, `feeds.opml.test.ts`.
+
 ## Étiquettes et articles sauvegardés
 
 Étiquettes avec couleur, imbrication `Parent/Enfant`, héritage de couleur,
@@ -9924,7 +9987,8 @@ images consultés restent lisibles sans réseau.
   `feedStore.viewLists.test.ts`).
   - **La préparation range sous sa propre clé** (`<portée>|<flux>:prepared`,
     `preparedListKey`), qu'aucune visite ne réécrit, où un geste ne change qu'un
-    champ, et qu'elle remplace entièrement à chaque passage : les articles des 30 derniers jours,
+    champ, et qu'elle remplace
+  entièrement à chaque passage : les articles de la durée choisie (30 jours par défaut),
     au plus 400 (`PREPARED_MAX`, ses 8 pages), sans page suivante. Une ligne
     purgée par le serveur en sort, et la liste ne peut pas croître. ⚠️ Sous la
     clé de la vue (première version), trois défauts : une liste exacte périmée
@@ -9997,7 +10061,7 @@ images consultés restent lisibles sans réseau.
   - **Les listes rangées par l'ancienne version** (clé `:all` préparée, `:oldest`
     servie à l'envers) restent lisibles comme listes exactes, cèdent le pas à
     une préparation plus récente, et partent par éviction (30 jours).
-  - **L'éviction des 30 jours attend le réseau** (`warmOfflineCache` pour les
+  - **L'éviction (30 jours, 90 si c'est la durée choisie) attend le réseau** (`warmOfflineCache` pour les
     listes, `hydrateExtractCache` pour les articles complets) : après un mois
     hors ligne, relancer l'app effaçait la seule lecture disponible
     (`feedStore.evictOffline.test.ts`, `extractCache.test.ts`).
@@ -10008,11 +10072,67 @@ images consultés restent lisibles sans réseau.
   - **Limites** : le cache mémoire est redaté par un geste, pas seulement par
     une lecture : une ligne lue ailleurs peut faire passer une liste mémoire
     plus ancienne devant la préparation, jusqu'à la relance de l'app. Une
-    préparation plus récente que la base ne reprend pas les lignes de plus de
-    30 jours que la base avait vues. Une ligne ✓ en toute fin
+    préparation plus récente que la base ne reprend pas les
+  lignes plus vieilles que la durée choisie que la base avait vues. Une ligne ✓ en toute fin
     de liste exacte, juste avant sa coupure, peut revenir de la préparation. Une
     ligne confirmée en ligne après la préparation est inconnue d'elle : sur une
     vue dont elle est la base, seul le registre (5 minutes) la couvre.
+- **Choisir ce que la préparation garde** (`src/lib/offlineChoice.ts`,
+  `OfflineChoices.tsx`, `feedStore.offlineChoice.test.ts`). Deux réglages
+  **propres à l'appareil**, comme « Mettre à jour automatiquement à
+  l'ouverture » (`frirss_offlineDays`, `frirss_offlineExcluded`, absents de
+  `UI_SYNC_KEYS`) :
+  - **Jours gardés** : 7, 14, 30 (défaut) ou 90. Le plafond de 400 articles
+    par flux (`PREPARED_MAX`) ne change pas : un flux bavard n'a pas plus
+    d'articles à 90 jours qu'à 30.
+  - **Catégories téléchargées** : on range les catégories **écartées**, par
+    serveur (deux serveurs donnent le même identifiant à deux catégories).
+    Une catégorie créée plus tard se télécharge donc d'office. Les flux sans
+    catégorie ont leur ligne. Renommée dans FriRSS, une catégorie garde son
+    choix (`moveOfflineCategory`) ; supprimée, elle le perd. ⚠️ Renommée
+    depuis FreshRSS, elle revient téléchargée : son identifiant est son nom,
+    rien ne distingue un renommage d'une création.
+  - **Les choix sont lus une fois, au départ.** Changés pendant une
+    préparation, ils valent pour la suivante.
+  - **Ce qu'un choix réduit libère, au passage suivant** : la liste préparée
+    (vidée pour une catégorie écartée), les articles complets
+    (`dropExtracts`) et, si la préparation va au bout, les images
+    (`pruneImages`). Jamais l'article complet d'un extrait épinglé, d'un
+    favori, d'un « À lire plus tard », d'un article dont un geste attend dans
+    la file, ni de l'article ouvert. La file d'actions n'est pas touchée. Un
+    flux dont la lecture échoue garde tout.
+  - **Sous 30 jours**, un article qui sort de la durée perd aussitôt son
+    article complet. **À 30 et 90**, celui qui vieillit le garde le temps
+    habituel ; seul part ce que la durée n'aurait jamais pris
+    (`droppedByChoice`, quand on passe de 90 à 30).
+  - **Rétention** (`retentionDays`) : listes et articles complets restent au
+    moins 30 jours, 90 si c'est la durée choisie. Jamais moins de 30 : ils
+    servent aussi à la lecture ordinaire, et une liste de favoris relue en
+    échec une semaine serait partie.
+  - **Les favoris hors du choix gardent leurs images déjà préparées**, sans
+    téléchargement et comptées dans le budget. La préparation relit d'abord
+    Favoris et « À lire plus tard » (`storeFavoriteLists`, partagé avec
+    `warmOfflineCache`) : ces listes dataient du démarrage, et un favori posé
+    depuis perdait ses images avec sa catégorie. Relecture en échec : les
+    copies rangées, dans les trois ordres, et toute ligne dite favorite par la
+    liste qu'on vide. Cela vaut aussi à 30 jours : un favori perdait les
+    siennes en vieillissant.
+  - **Limites** : les images suivent les 100 favoris et 100 « À lire plus
+    tard » que garde `warmOfflineCache`. Le magasin d'articles complets est
+    commun aux comptes : un article présent dans deux comptes du même
+    navigateur est rendu pour les deux s'il n'est épinglé par aucun, et
+    repris à la préparation suivante de l'autre.
+- **Avancement visible dès le clic** : « Préparation… » puis « Lecture des
+  flux : 12 sur 180 », puis les articles. Publié tous les cinq articles, et à
+  chaque article quand il s'est passé une seconde : cinq extractions lentes
+  laissaient le compteur à zéro. Une seule région `role="status"`, toujours
+  montée, annonce le départ, chaque quart, « Arrêt… », l'attente du serveur et
+  le bilan, pas chaque article.
+- **Bilan juste quand ça ne va pas au bout** (`offlinePrep.stopped`, `failed`,
+  `feedsFailed`) : arrêtée avant le premier article, aucun flux lisible (ou
+  flux pas encore chargés), erreur imprévue, ou « 3 flux n'ont pas pu être
+  lus ». Réseau coupé pendant les listes, ou FreshRSS en panne : elle disait
+  « Hors ligne prêt (0) ». Coupée du réseau, elle n'essaie plus chaque flux.
 - **Onglet Hors ligne** (1.8.0, `OfflineTab.test.tsx`) : sans réseau, le bouton
   « Préparer » est inactif et le dit (`offline.needsNetwork`) —
   `prepareOffline` ne fait rien hors ligne, le clic tombait dans le vide ;
@@ -10264,7 +10384,8 @@ images consultés restent lisibles sans réseau.
     (`sizes`, une taille par image) comptent comme ceux d'une nouvelle, sinon le cache
     dépassait le budget d'une préparation à l'autre.
   - **Retrait** : à la fin d'une préparation qui a vu **toute** la liste,
-    `pruneImages` retire ce qu'elle n'a pas gardé (article sorti des 30 jours,
+    `pruneImages` retire ce qu'elle n'a pas gardé (article sorti de la durée
+  choisie, catégorie écartée,
     au-delà du budget). Jamais après une préparation coupée par le réseau, par
     un cache impossible à ouvrir ou par une erreur, ni quand la liste d'un
     flux n'a pas pu être lue (FreshRSS en panne, 429, 504 : le flux sauté
@@ -10913,8 +11034,16 @@ dans quelques composants partagés.
   n'annonce pas ce qu'il contient, et axe classe l'imbrication critique
   (`nested-interactive`, le lien du titre en `tabIndex={-1}` compris). Le
   conteneur porte désormais `role="article"` — le rôle des éléments d'un fil
-  d'articles dans les pratiques ARIA, qui admet des contrôles —, nommé par
-  le titre (`aria-label`). **Rien d'autre ne bouge** : même élément, mêmes
+  d'articles dans les pratiques ARIA, qui admet des contrôles —, nommé par le
+  titre (`aria-label`), précédé de « Non lu, » tant qu'il l'est (`spokenTitle`,
+  `src/lib/articleTitle.ts`, 1.12.1). Le lien du titre porte le même nom :
+  VoiceOver sur iPhone va d'élément en élément et ne dit pas toujours le
+  conteneur. Un `aria-label` et pas un texte caché : ni arrêt de balayage en
+  plus, ni texte ajouté au titre (infobulle des titres coupés). Lu, rien ne
+  s'ajoute, et aucune région annoncée : marquer lu en défilant ne fait pas
+  parler l'appareil. Un article sans adresse web n'a pas de lien : seule sa
+  ligne le dit.
+  **Rien d'autre ne bouge** : même élément, mêmes
   classes et même anneau de focus (`[tabindex]:focus-visible` vaut
   `[role='button']:focus-visible`), toujours un arrêt de tabulation ;
   clic, Entrée (seule : Espace n'a jamais sélectionné ; sur la ligne ou son titre,
@@ -10982,6 +11111,14 @@ dans quelques composants partagés.
   - **Deux courbes, écrites une fois** dans `:root` (`index.css`) : `--ease-out`
     (ce qui apparaît ou répond) et `--ease-drawer` (ce qui glisse : tiroir,
     pile, feuille, lignes balayées). Les styles en ligne les lisent aussi.
+- **Une confirmation se lit en entier à l'ouverture** (1.12.1) : le message et
+  l'avertissement de `ConfirmDialog` sont sa description (`aria-describedby`).
+  Le focus part sur « Annuler », après eux : seul le titre était lu. Une
+  question destructive (`danger`) est un `role="alertdialog"` ; tout code qui
+  cherche une boîte ouverte doit regarder les deux rôles (`useKeyboardNav`).
+- **Inscriptions et SSO** (Administration) : l'interrupteur partagé
+  (`ToggleSwitch`, `role="switch"`), au nom fixe, son état écrit à côté en
+  description. Toute la ligne se touche, comme avant (1.12.1).
 - **Noms accessibles** : les boutons à icône seule portent un `aria-label` en
   plus du `title` (une infobulle, que le tactile n'affiche jamais et que les
   lecteurs d'écran annoncent inégalement). **Règle** : ne jamais poser
@@ -11003,10 +11140,20 @@ dans quelques composants partagés.
   par la passe 1.8.0, ils ne disaient leur état que par le fond accentué :
   `ToolbarBtn` reçoit désormais `pressed` en plus d'`active`) ; le même
   fichier refuse un `aria-label` à ternaire sur un bouton `aria-pressed`. Les
-  boutons qui déplient un éditeur portent `aria-expanded`, le serveur actif
+  boutons qui déplient un éditeur portent `aria-expanded`,
+  ceux qui ouvrent une feuille, un panneau ou un menu aussi, avec
+  `aria-haspopup="dialog"` quand c'est une boîte (« Options » de la liste et
+  « Plus » de l'article au téléphone, étiquettes de l'article, couleur d'une
+  étiquette ; « ⋯ » d'une catégorie, sans `aria-haspopup` : son menu n'est pas
+  un `role="menu"`, 1.12.1),
+  le serveur actif
   `aria-current`, l'article ouvert aussi (`aria-current="true"` sur sa ligne
   ou sa carte, 1.9.0 : la surbrillance seule ne disait rien à un lecteur
-  d'écran), les groupes d'options du menu d'un flux un `role="group"`
+  d'écran),
+  la vue ouverte dans la barre latérale et le tiroir du téléphone aussi (flux,
+  catégorie, étiquette, favoris, à lire plus tard, recherche enregistrée,
+  1.12.1, `Sidebar.current.test.tsx`), les groupes d'options du menu d'un flux
+  un `role="group"`
   nommé par leur réglage (les trois commencent par « Par défaut »), et les
   boutons d'une étiquette (déplacer, renommer, supprimer) son nom. Champs
   nommés (1.8.0) : couleurs du thème (`aria-label`, pas de `<label htmlFor>`
@@ -11360,6 +11507,14 @@ réglage clair/sombre du système.
   retouches, les choix clair / sombre et le logo qu'un import aurait remplacé.
   Sans effet une fois la session changée. L'aide des préréglages parle aussi des
   tailles. Tests : `AppearanceTab.saveTheme.test.tsx`.
+- **Chaque thème une seule fois** (1.12.1) : « Thèmes enregistrés » ne liste
+  que les thèmes à soi, variantes comprises (« FriRSS Night 2 »). Les six
+  livrés sont toujours dans `savedThemes` (`ensureShippedThemes`) et s'y
+  montraient une seconde fois, sous leurs vignettes. Rien n'y est caché : un
+  thème livré retouché s'enregistre sous un autre nom. Sans thème à soi, la
+  section n'est pas affichée. La vignette du thème en cours garde son cadre et
+  `aria-pressed`. Les listes « Suivre le système » et celle de l'en-tête
+  proposent toujours tous les thèmes. Test : `AppearanceTab.presets.test.tsx`.
 - **Les surfaces de lecture sont NEUTRES.** Décision prise à l'essai, après
   deux tentatives de teinte : `panel-bg` `#ffffff`, `panel-header-bg`
   `#fafafa`, `panel-border` `#e8e8ec`, `list-active` `#f0f0f0`. La revue
@@ -11638,6 +11793,9 @@ groupe de droite est `flex-shrink-0` pour ne jamais être poussé dehors.
 thème, même réduit à 76 px, chevauchait le bouton voisin à 320 px. Il n'est plus
 rendu (`useBreakpoint() === 'mobile'`) : les thèmes sont tous dans la section
 Apparence. Tablette et desktop le gardent. Test : `Preferences.header.test.tsx`.
+Là où elle existe, la liste porte son nom, « Thème », écrit devant elle
+(1.12.1) : il n'existait que pour les lecteurs d'écran. À l'étroit, la liste se
+réduit d'abord, puis le mot, jamais la croix.
 
 **« Réinitialiser le thème » est en bas de Compte** (1.12.1,
 `ResetThemeSection`). Il était dans l'en-tête, en rouge à côté de la croix : le
@@ -11971,6 +12129,17 @@ sous `NODE_ENV=test`.
   recherches et les paramètres signés des images préchargées (`sig=`,
   `X-Amz-Signature=`). Le chemin d'une image reste, lui, écrit : il peut
   contenir le titre de l'article.
+
+- **Tout échec qui tient au site le nomme** : un délai dépassé (504) et une page
+  refusée ou illisible ne laissaient que `GET /api/extract 502`. Une ligne dit
+  la raison et l'**origine** (`loggableTarget`, `routes/proxy.ts`), jamais le
+  chemin ni la requête, y compris pour un délai de `/api/proxy` :
+  `Extract error: site answered 403 → https://exemple.org`,
+  `Proxy error: timeout → https://rss.exemple.org`. La raison est un texte de
+  FriRSS, jamais un mot du site. Une seule ligne par extraction réelle : un échec
+  gardé en mémoire n'en écrit pas d'autre. Ni une file pleine ni un lecteur
+  parti en route n'accusent le site. Tests :
+  `server/test/extractFailureLog.test.ts`, `proxyDeadline.test.ts`.
 
 ### Proxy
 Point de passage unique vers FreshRSS. Il sert aussi l'extraction d'articles,
@@ -12881,6 +13050,9 @@ donc le HTTPS forcé sur tous les sous-domaines (1.12.1, `authDbError.test.ts`).
   `index.html` après un déploiement, pointant vers des fichiers disparus.
   Revalidation à chaque chargement ; les ressources hachées restent
   `public, immutable` un an. Non vérifié par le job `docker` de `ci.yml`.
+  Le logo et l'icône (`logo_frirss.png`, `pwa-icon.png`), sans hash eux non
+  plus, sortent aussi en `no-cache` (1.12.1, `nginxManifest.test.ts`, qui refuse
+  un nouveau fichier de `public/` oublié par cette règle).
 - **Tout part compressé** (1.12.1, `server/test/nginxGzip.test.ts`) : rien ne
   l'était, ni par FriRSS ni par un nginx placé devant. Les fichiers de l'app le
   sont une fois, à la fabrication de l'image (`Dockerfile`, `gzip -9`) ;
@@ -12956,6 +13128,35 @@ Pré-remplit les flux des utilisateurs actifs même navigateur fermé.
   d'une réponse en erreur est libéré. Le corps se lisait par `resp.text()`,
   sans l'un ni l'autre : un serveur qui ne finissait jamais sa réponse
   bloquait la synchronisation de tous les comptes jusqu'au redémarrage.
+
+### Arrêt du serveur
+`docker stop` (SIGTERM) et Ctrl+C (SIGINT) arrêtent Node proprement, au lieu de
+dix secondes d'attente puis d'une coupure nette : PID 1 du conteneur, il
+ignorait tout signal sans gestionnaire.
+
+- **Où** : `server/shutdown.ts` (`stopOnSignal`), branché dans `server/index.ts`
+- **Ordre** : plus aucune connexion acceptée ; les requêtes en cours ont 5 s ;
+  250 ms pour que nginx, qui s'arrête avec le conteneur, rende la dernière
+  réponse ; minuteurs de la synchronisation ; `QUIT` à Redis (1 s au plus, après
+  les écritures déjà parties) ; fermeture de la base, qui range le journal
+  `-wal` dans `frirss.db` ; sortie 0. Un second signal sort tout de suite, code 1.
+- **Coupé au bout de 5 s** : une réponse IA ou un téléchargement plus long. Une
+  relève FreshRSS lancée en arrière-plan n'est pas attendue.
+- ⚠️ **Piège** : ne pas appeler `server.close()` de `http`. Il coupe aussi les
+  connexions dont la réponse est écrite mais pas encore partie : un lecteur lent
+  recevait un corps tronqué. C'est le `close` de `net` qui est appelé, et les
+  requêtes sont comptées ici.
+- **Tests** : `server/test/shutdown.test.ts`, de vrais processus sur un dossier
+  de données jetable.
+
+### Contrôle de santé
+`GET /api/health` lit une vraie table (`settings`) par une **connexion neuve**
+en lecture seule (`databaseReadable`, `server/db.ts`). `SELECT 1` réussissait
+sans lire la base, et une table aussi tant que ses pages sont en mémoire : un
+fichier disparu ou abîmé restait « ok ». Forme de la réponse et codes (200 /
+503) inchangés ; une instance neuve, sans compte, est « ok ». L'échec est écrit
+une fois au journal (`[health] database not readable`), pas à chaque sonde.
+Coût mesuré sur un Mac : 0,04 ms. Test : `server/test/health.test.ts`.
 
 ### Base de données
 SQLite en WAL. Migrations **additives** uniquement (`PRAGMA table_info` +
@@ -13192,7 +13393,15 @@ les clés modifiées sur l'appareil.
   Test : `src/lib/prefsSync.test.ts`.
 
 ### Scripts opérateur
-- `scripts/backup-db.js` — instantané atomique horodaté
+- Messages des deux scripts en **anglais** : ils s'adressent à qui installe
+  FriRSS. Une panne (base introuvable) donne une phrase, pas une trace.
+- `scripts/backup-db.js` — instantané atomique horodaté (UTC), dans le dossier
+  `backups` **du dossier de données** ; un argument le met ailleurs. L'ancien
+  défaut, `/app/backups`, disparaissait avec le conteneur. Lancé en root
+  (`docker exec`), il rend la copie au propriétaire de la base. Non chiffré,
+  clés comprises, et jamais purgé : `docs/INSTALL.md` le dit. Sans rapport avec
+  l'export chiffré de l'administration, qui passe par le navigateur et n'écrit
+  rien dans le dossier de données.
 - `scripts/reset-password.js` — réinitialisation d'un mot de passe, au clavier
   uniquement : la saisie (tapée ou collée) ne paraît qu'en `*`. Seule la fin de
   ligne est retirée, les espaces comptent comme à la connexion. Sans terminal

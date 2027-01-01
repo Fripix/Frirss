@@ -242,7 +242,7 @@ describe('ce que la préparation hors ligne range', () => {
     env.useUiStore.getState().setArticleOrder('oldest');
     streamOf(env.api, 3);
     await prepare(env);
-    expect([...idb.lists.keys()]).toEqual(['7@1|feed/1:prepared']);
+    expect([...idb.lists.keys()].filter((key) => key.includes('feed/'))).toEqual(['7@1|feed/1:prepared']);
   });
 
   it('en ordre inverse, la vue se sert de cette liste, retournée', async () => {

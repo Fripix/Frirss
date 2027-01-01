@@ -52,6 +52,8 @@ interface Props {
 export default function ConfirmDialog({ open, title, message, children, subject, confirmLabel, warning, danger, onConfirm, onCancel }: Props) {
   const { t } = useTranslation();
   const titleId = useId();
+  const messageId = useId();
+  const warningId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useFocusTrap(rootRef, open);
@@ -128,15 +130,18 @@ export default function ConfirmDialog({ open, title, message, children, subject,
       <div className="confirm-dialog__backdrop" />
       <div
         className="confirm-dialog"
-        role="dialog"
+        role={danger ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby={titleId}
+        // Le focus part sur « Annuler », après eux : sans ce lien, un lecteur
+        // d'écran ne lit que le titre.
+        aria-describedby={[message && messageId, warning && warningId].filter(Boolean).join(' ') || undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="confirm-dialog__title">{title}</h2>
-        {message && <p className="confirm-dialog__message">{message}</p>}
+        {message && <p id={messageId} className="confirm-dialog__message">{message}</p>}
         {children && <fieldset disabled={busy}>{children}</fieldset>}
-        {warning && <p className="confirm-dialog__warning">{warning}</p>}
+        {warning && <p id={warningId} className="confirm-dialog__warning">{warning}</p>}
         <div className="confirm-dialog__actions">
           <button type="button" ref={cancelRef} className="confirm-dialog__cancel" onClick={onCancel} disabled={busy}>
             {t('dialog.cancel')}

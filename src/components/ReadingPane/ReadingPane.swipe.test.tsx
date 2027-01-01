@@ -310,7 +310,10 @@ describe('ReadingPane — téléphone : lu / non lu depuis l’article', () => {
     useFeedStore.setState({ selectedArticle: A[1], articles: A } as never);
     const view = render(<ReadingPane />);
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(view.getByRole('button', { name: 'readingPane.more' }));
+    const more = view.getByRole('button', { name: 'readingPane.more' });
+    expect([more.getAttribute('aria-haspopup'), more.getAttribute('aria-expanded')]).toEqual(['dialog', 'false']);
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(view.getByRole('button', { name: 'readingPane.markRead' })).toBeTruthy();
   });
 });

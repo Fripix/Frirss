@@ -257,6 +257,24 @@ export function redactUrl(url: string): string {
   }
 }
 
+/**
+ * Ce que le journal a le droit de retenir d'une cible d'extraction : l'ORIGINE,
+ * jamais le chemin.
+ *
+ * Le chemin d'une cible d'extraction est l'URL d'un article, donc une donnée de
+ * lecture — exactement ce que le journal d'accès a cessé d'écrire
+ * (`server/accessLog.ts`). Le laisser passer par `finishError` défaisait ce
+ * choix sur les chemins qui se répètent le plus : un domaine d'article mort
+ * (`ENOTFOUND`) est le refus le plus fréquent de cette route, et un balayage
+ * hors ligne en rencontre des dizaines.
+ *
+ * Ce que la trace garde : l'hôte visé, qui est ce qui compte pour un balayage
+ * SSRF comme pour une panne d'amont.
+ */
+export function loggableTarget(url: string): string {
+  try { return new URL(url).origin; } catch { return '<url invalide>'; }
+}
+
 /** Une règle lue : origine et préfixe de chemin normalisés (`new URL`). */
 const REWRITE_RULES = REWRITES.flatMap(([from, to]) => {
   try {
@@ -908,8 +926,10 @@ router.all('/', async (req, res) => {
     deadline.abort(deadlineError());
     if (!relay) return;
     relay.destroy();
-    if (res.headersSent) res.destroy();
-    else finishError(res, deadlineError(), rawTarget);
+    if (res.headersSent) {
+      console.warn('Proxy error:', 'timeout →', loggableTarget(rawTarget));
+      res.destroy();
+    } else finishError(res, deadlineError(), rawTarget);
   }, PROXY_TOTAL_TIMEOUT_MS);
   // `close` suit aussi une réponse terminée normalement : le minuteur est alors
   // levé. Un client parti en route d'une LECTURE libère l'amont au passage, au
@@ -1123,6 +1143,10 @@ export function finishError(res: ExpressResponse, err: unknown, target: string, 
   }
   const e = err as { name?: string; cause?: { code?: string }; message?: string };
   if (e.name === 'AbortError') {
+    // L'origine seule, même pour `/api/proxy` : le chemin d'une image porte
+    // souvent le titre de l'article. Un client parti annule aussi sa lecture :
+    // le site n'y est alors pour rien.
+    if (!res.destroyed) console.warn(label, 'timeout →', loggableTarget(target));
     return res.status(504).json({ error: 'Upstream timeout' });
   }
   // Jamais `e.message` : `fetch` y recopie l'URL entière, mot de passe et

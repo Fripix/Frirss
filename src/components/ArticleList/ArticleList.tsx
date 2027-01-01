@@ -61,7 +61,7 @@ import SaveSearchButton from './SaveSearchButton';
 import ConfirmDialog from '../ConfirmDialog';
 import Highlighted from './Highlighted';
 import { resultSummary, NARROW_SUMMARY } from '../../lib/searchHighlight';
-import { articleTitle, listTitle } from '../../lib/articleTitle';
+import { articleTitle, listTitle, spokenTitle } from '../../lib/articleTitle';
 import { parseQuery } from '../../lib/searchMatch';
 import { useArticleMenuGestures } from '../../hooks/useArticleMenuGestures';
 import { RowPressContext, createRowPressRegistry } from '../../hooks/rowPress';
@@ -1733,7 +1733,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
               {canMarkAll && (
                 <ToolbarBtn flex1 iconOnly icon={<MarkAllReadIcon />} label={t('articleList.markAllRead')} onClick={handleMarkAllRead} />
               )}
-              <ToolbarBtn flex1 iconOnly icon={<OptionsIcon />} label={t('articleList.viewOptions')} active={optionsOpen}
+              <ToolbarBtn flex1 iconOnly icon={<OptionsIcon />} label={t('articleList.viewOptions')} active={optionsOpen} sheetOpen={optionsOpen}
                 onClick={() => setOptionsOpen((o) => !o)} />
             </div>
 
@@ -2389,6 +2389,8 @@ interface ToolbarBtnProps {
   active?: boolean;
   /** Une bascule : en icône seule, son état ne passerait que par la couleur. */
   pressed?: boolean;
+  /** Ouvre une feuille du bas : elle est ouverte, ou non. */
+  sheetOpen?: boolean;
   disabled?: boolean;
   iconOnly?: boolean;
   /** Son rang pour céder son mot quand `.list-actions` manque de place. */
@@ -2396,11 +2398,13 @@ interface ToolbarBtnProps {
   flex1?: boolean;
 }
 
-function ToolbarBtn({ icon, label, text, shortcut, onClick, active, pressed, disabled, iconOnly, cede, flex1 }: ToolbarBtnProps) {
+function ToolbarBtn({ icon, label, text, shortcut, onClick, active, pressed, sheetOpen, disabled, iconOnly, cede, flex1 }: ToolbarBtnProps) {
   return (
     <button
       onClick={onClick}
       aria-pressed={pressed}
+      aria-haspopup={sheetOpen === undefined ? undefined : 'dialog'}
+      aria-expanded={sheetOpen}
       disabled={disabled}
       className={`flex items-center justify-center gap-1 ${flex1 ? 'flex-1 py-2 [&_svg]:w-[19px] [&_svg]:h-[19px]' : iconOnly ? 'p-1.5' : 'px-2 py-1'} rounded-md text-[11px] transition-colors whitespace-nowrap disabled:opacity-40 ${
         active
@@ -2900,7 +2904,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
     return provide(
       <div
         role="article"
-        aria-label={listTitle(article, t)}
+        aria-label={spokenTitle(article, t)}
         tabIndex={0}
         draggable
         {...gestures}
@@ -2953,7 +2957,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             flexGrow: 2, flexShrink: 1, flexBasis: '0px', minWidth: '0px',
           }}
         >
-          <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
+          <TitleLink url={article.url} label={spokenTitle(article, t)} onOpenedInBackground={onOpenedInBackground}>
             <Highlighted text={listTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </span>
@@ -2983,7 +2987,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
   return provide(
     <div
       role="article"
-      aria-label={listTitle(article, t)}
+      aria-label={spokenTitle(article, t)}
       tabIndex={0}
       draggable
       {...gestures}
@@ -3044,7 +3048,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           data-theme={titleColor}
           style={{ color: `var(--${titleColor})`, fontSize: 'var(--fs-list-title)' }}
         >
-          <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
+          <TitleLink url={article.url} label={spokenTitle(article, t)} onOpenedInBackground={onOpenedInBackground}>
             <Highlighted text={listTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </h3>

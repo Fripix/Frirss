@@ -110,11 +110,13 @@ export async function runCycle(): Promise<void> {
   }
 }
 
-export function startBackgroundSync(): void {
-  if (!cacheEnabled || INTERVAL_MIN <= 0) return; // opt-in only
+/** Lance la synchronisation périodique ; rend de quoi l'arrêter. */
+export function startBackgroundSync(): () => void {
+  if (!cacheEnabled || INTERVAL_MIN <= 0) return () => {}; // opt-in only
   console.log(`[sync] background sync every ${INTERVAL_MIN} min (active ≤ ${ACTIVE_DAYS}d, ${PARALLEL_USERS} parallel)`);
   const first = setTimeout(runCycle, 10_000);    // shortly after startup
   first.unref?.();
   const loop = setInterval(runCycle, INTERVAL_MIN * 60_000);
   loop.unref?.();
+  return () => { clearTimeout(first); clearInterval(loop); };
 }

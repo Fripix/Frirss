@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach, type MockInstance } from 'vitest';
 import http from 'http';
 import express from 'express';
 import type { AddressInfo } from 'net';
@@ -131,7 +131,11 @@ afterAll(async () => {
   await new Promise((r) => front.close(r));
 });
 
+let warn: MockInstance<typeof console.warn>;
+beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+
 afterEach(() => {
+  warn.mockRestore();
   vi.useRealTimers();
   hits.length = 0;
   hitWaiters = [];
@@ -188,6 +192,8 @@ describe('/api/proxy — échéance totale', () => {
     expect(out.status).toBe(200);
     expect(out.body).toBe('partial');
     expect(out.complete).toBe(false);
+    // Le journal d'accès dit 200 : sans cette ligne, rien ne dirait la coupure.
+    expect(warn.mock.calls).toEqual([['Proxy error:', 'timeout →', upBase]]);
   });
 
   it('répond 504 « Upstream timeout » quand une lecture bufferisée reste sans fin de corps', async () => {
@@ -244,6 +250,9 @@ describe('/api/proxy — échéance totale', () => {
     req.destroy();
     // Sans libération, la connexion amont resterait ouverte jusqu'au délai par saut (30 s).
     expect(await settledWithin(upstreamClosed, 2_000)).toBe(true);
+    await realDelay(50);
+    // Le lecteur est parti : le site n'y est pour rien, il n'est pas accusé.
+    expect(warn).not.toHaveBeenCalled();
   });
 
   // Une écriture (edit-tag, tout marquer lu) que FreshRSS traite encore ne

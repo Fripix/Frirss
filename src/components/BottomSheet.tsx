@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
@@ -91,7 +92,7 @@ function leave(root: HTMLElement, ms: number) {
  * HAUT de l'écran, hors de portée du pouce, avec des rangées de 13 px. Une
  * seule implémentation ici, utilisée par les trois.
  *
- * Échap ferme, le fond aussi, et le retour d'Android (`useBackLayer`) ; le
+ * Échap ferme, le fond et la poignée aussi, et le retour d'Android (`useBackLayer`) ; le
  * contenu ne propage pas le clic.
  *
  * Armement du fond : pourquoi attendre le lever du doigt qui a ouvert la
@@ -124,6 +125,7 @@ function leave(root: HTMLElement, ms: number) {
  * (`useKeyboardInset`), et défile dans la place qui reste.
  */
 export default function BottomSheet({ open, onClose, title, content, children }: BottomSheetProps) {
+  const { t } = useTranslation();
   const armed = useRef(false);
   // Le second toucher d'un double toucher tombe sur la feuille qui monte : il n'y choisit rien.
   const echo = useOpeningClick(open, content);
@@ -323,8 +325,9 @@ export default function BottomSheet({ open, onClose, title, content, children }:
         }}
       >
         {/* Poignée : elle dit d'où vient la feuille, et par où elle repart
-            quand on la tire. */}
-        <div className="bottom-sheet__grip" aria-hidden="true" />
+            quand on la tire. Un bouton, comme sur iOS : un lecteur d'écran ne
+            sait pas la tirer, et rien d'autre ne nommait la fermeture. */}
+        <button type="button" className="bottom-sheet__grip" aria-label={t('app.close')} onClick={() => onClose()} />
         {/* `h2` comme le titre d'une confirmation : un `h3` sans `h2` au-dessus
             sautait un niveau (axe). Le style tient à la classe, pas au niveau. */}
         {title && <h2 className="bottom-sheet__title">{title}</h2>}

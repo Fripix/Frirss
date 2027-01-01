@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Article } from '../../types';
 import { enterOpensRow } from '../../lib/rowEnter';
-import { listTitle } from '../../lib/articleTitle';
+import { listTitle, spokenTitle } from '../../lib/articleTitle';
 import { READ_LATER_LABEL } from '../../stores/feedStore';
 import { extractImageFromContent, sourceInitial } from '../../lib/articleThumbnail';
 import { timeAgo } from '../../lib/timeAgo';
@@ -57,7 +57,7 @@ export default function ArticleCard({
     <div
       role="article"
       tabIndex={0}
-      aria-label={listTitle(article, t)}
+      aria-label={spokenTitle(article, t)}
       data-article-id={article.id}
       aria-current={active ? 'true' : undefined}
       {...gestures}
@@ -93,7 +93,7 @@ export default function ArticleCard({
           <span className="article-card__time" data-tip={timeTip}>{timeAgo(article.published, t, locale)}</span>
         </div>
         <h3 className="article-card__title article-title" dir="auto">
-          <TitleLink url={article.url} onOpenedInBackground={onOpenedInBackground}>
+          <TitleLink url={article.url} label={spokenTitle(article, t)} onOpenedInBackground={onOpenedInBackground}>
             <Highlighted text={listTitle(article, t)} terms={searchTerms} />
           </TitleLink>
         </h3>

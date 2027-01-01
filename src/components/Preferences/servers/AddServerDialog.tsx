@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { addServer as apiAddServer, updateServer } from '../../../api/backend';
 import { login as freshrssLogin } from '../../../api/auth';
 import { serverConnectErrorKey } from '../../../lib/loginErrors';
+import { serverAddress } from '../../../lib/serverAddress';
 import { useFeedStore } from '../../../stores/feedStore';
 import { useUiStore } from '../../../stores/uiStore';
 import type { ServerConnection } from '../../../types';
@@ -63,7 +64,7 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
     setError('');
     setLoading(true);
     try {
-      const normalizedUrl = serverUrl.replace(/\/+$/, '');
+      const normalizedUrl = serverAddress(serverUrl).replace(/\/+$/, '');
       const freshrssToken = await freshrssLogin(normalizedUrl, freshrssUser, freshrssPassword);
       if (closedRef.current) return;
       const server = await apiAddServer({
@@ -133,7 +134,7 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
         <form onSubmit={handleSubmit} className="space-y-3">
           <Field
             label={t('login.serverUrl')}
-            type="url"
+            address
             value={serverUrl}
             onChange={setServerUrl}
             placeholder={t('login.serverPlaceholder')}
@@ -158,6 +159,9 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
             />
             <p className="mt-1 text-[11px]" style={{ color: 'var(--list-summary)' }}>
               {t('login.freshrssPasswordHint')}
+            </p>
+            <p className="mt-1 text-[11px]" style={{ color: 'var(--list-summary)' }}>
+              {t('login.apiAccessHint')}
             </p>
           </div>
           <Field
@@ -247,9 +251,11 @@ interface FieldProps {
   autoFocus?: boolean;
   /** Un identifiant : tapé tel quel, sans majuscule ni correction du clavier (comme `Login.tsx`). */
   verbatim?: boolean;
+  /** L'adresse d'un serveur : schéma ajouté en quittant le champ (comme `Login.tsx`). */
+  address?: boolean;
 }
 
-function Field({ label, type = 'text', value, onChange, placeholder, required, autoFocus, verbatim }: FieldProps) {
+function Field({ label, type = 'text', value, onChange, placeholder, required, autoFocus, verbatim, address }: FieldProps) {
   const id = useId();
   const handleChange: ReactEventHandler<HTMLInputElement> = (e) =>
     onChange((e.target as HTMLInputElement).value);
@@ -264,10 +270,12 @@ function Field({ label, type = 'text', value, onChange, placeholder, required, a
         placeholder={placeholder}
         value={value}
         onChange={handleChange}
+        onBlur={address ? () => onChange(serverAddress(value)) : undefined}
+        inputMode={address ? 'url' : undefined}
         required={required}
         autoFocus={autoFocus}
-        autoComplete={type === 'password' ? 'current-password' : undefined}
-        {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
+        autoComplete={type === 'password' ? 'current-password' : address ? 'url' : undefined}
+        {...(verbatim || address ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
         className="w-full rounded-lg px-3 py-2 text-sm"
         style={{
           background: 'rgba(0,0,0,0.04)',

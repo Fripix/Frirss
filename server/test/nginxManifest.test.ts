@@ -44,3 +44,29 @@ describe('nginx.conf — manifeste de l’application', () => {
     expect(vite).not.toMatch(/manifestFilename/);
   });
 });
+
+/*
+ * Le logo et l'icône de l'application n'ont pas de hash dans leur nom : sous la
+ * règle des fichiers versionnés (`immutable`, un an), un nouveau logo n'arrivait
+ * qu'au bout d'un an.
+ */
+describe('nginx.conf — logo et icône de l’application', () => {
+  const selector = '~ ^/(logo_frirss|pwa-icon)\\.png$';
+
+  it('revalide ces deux fichiers, et garde les en-têtes de sécurité', () => {
+    const b = block(selector);
+    expect(b).toMatch(/add_header Cache-Control "no-cache" always;/);
+    expect(b).toMatch(/add_header X-Content-Type-Options "nosniff" always;/);
+    expect(b).not.toMatch(/immutable|expires/);
+  });
+
+  it('passe avant la règle d’un an : nginx prend la première expression régulière qui convient', () => {
+    expect(conf.indexOf(`location ${selector} {`)).toBeLessThan(conf.indexOf('location ~* \\.(js|css|png'));
+  });
+
+  it('couvre tout ce que `public/` livre sans hash', () => {
+    for (const file of fs.readdirSync(path.join(process.cwd(), 'public'))) {
+      expect(`/${file}`, file).toMatch(/^\/(logo_frirss|pwa-icon)\.png$/);
+    }
+  });
+});

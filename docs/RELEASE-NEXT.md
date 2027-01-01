@@ -89,6 +89,18 @@ la release publiée.
 - **Liste** : l'article ouvert garde un titre bien lisible, et l'aperçu ne
   commence plus par la légende de la photo.
 - **Recherche** : le titre dit où l'on cherche.
+- **Importer et exporter ses flux** : Préférences → Flux télécharge la liste de vos
+  flux (fichier OPML), ou en ajoute depuis le fichier d'un autre lecteur.
+- **Connexion plus simple** : plus besoin de taper « https:// », et l'écran
+  rappelle d'activer l'accès par API dans FreshRSS. « Mot de passe oublié ? »
+  explique quoi faire.
+- **Raccourcis clavier** : une croix retire la touche d'une action dont vous ne
+  voulez pas.
+- **Thèmes** : chacun n'apparaît plus qu'une fois ; « Thèmes enregistrés » ne
+  montre que les vôtres, et la liste en haut des Préférences porte son nom.
+- **Hors ligne** : choisissez les catégories à télécharger et le nombre de jours à
+  garder (7, 14, 30 ou 90). Favoris et À lire plus tard restent toujours.
+- **Feuilles du bas** : toucher leur poignée les ferme aussi.
 - « Ouvrir l'original » : le même nom partout pour ouvrir la page d'un article.
 - « Réinitialiser le thème » est en bas de Compte, loin de la croix.
 - Curseurs plus clairs, champ actif de la connexion à la couleur du thème, petits
@@ -105,6 +117,20 @@ la release publiée.
 - **Défilement d'un article** : seule la barre de progression se redessine, plus
   tout l'article.
 - **Étiquettes** : en poser une ne recompte qu'elle, plus toutes les autres.
+
+## Installation
+
+- **Arrêt et mise à jour du conteneur** : un instant au lieu de dix secondes, et la
+  base est fermée proprement.
+- **Contrôle de santé** : il voit maintenant une base disparue ou illisible.
+- **Journal du conteneur** : quand un site ou FreshRSS ne répond pas, il dit lequel
+  et pourquoi. Le nom du site seulement, jamais l'adresse de l'article.
+- **Scripts de secours** (sauvegarde, mot de passe) : en anglais, et la sauvegarde va
+  par défaut dans le dossier de données, où elle survit à une mise à jour. Si vous
+  utilisiez l'ancien dossier par défaut, `/app/backups`, récupérez vos copies avant
+  de recréer le conteneur.
+- **Port déjà pris** : le serveur le dit et s'arrête en erreur, au lieu d'annoncer
+  qu'il écoute.
 
 ## Corrigé
 
@@ -179,6 +205,8 @@ la release publiée.
 - Administration : un réglage refusé le dit, vider un e-mail ou un nom
   fonctionne, une saisie en cours n'est plus perdue.
 - IA : « clé refusée » disparaît quand une nouvelle clé est enregistrée.
+- Préparation hors ligne : elle montre son avancement dès le clic, et ne se dit
+  plus « prête » quand FreshRSS n'a pas répondu.
 - Hors ligne : la taille des images se tape normalement, entre ses bornes.
 - Catégories de Favoris et d'À lire plus tard : au doigt, un appui long propose
   de supprimer, même vide. Renommées dans les Préférences, elles ne laissent plus
@@ -194,6 +222,10 @@ la release publiée.
   lisibles.
 
 ### Accessibilité
+- Lecteur d'écran : « Non lu » est dit devant un article non lu, la vue ouverte est
+  annoncée dans la barre latérale, une confirmation se lit en entier, et les
+  boutons qui ouvrent un menu disent s'il est ouvert.
+- Administration : les interrupteurs Inscriptions et SSO disent leur état.
 - Menu du téléphone ouvert : un lecteur d'écran ne lit plus la liste derrière.
 - Contraste élevé de Windows : interrupteurs, choix et article ouvert se voient.
 - Administration : les boutons des comptes ont chacun leur nom, et passent sous

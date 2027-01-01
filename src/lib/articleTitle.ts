@@ -39,6 +39,15 @@ export function listTitle(article: Pick<Article, 'title'>, t: (key: string) => s
   return cut.trimEnd() + '…';
 }
 
+/**
+ * Le nom d'une ligne ou d'une carte pour un lecteur d'écran : « Non lu, *titre* »
+ * tant que l'article l'est. À l'œil, c'est une pastille, une barre ou la graisse.
+ */
+export function spokenTitle(article: Pick<Article, 'title' | 'read'>, t: (key: string) => string): string {
+  const title = listTitle(article, t);
+  return article.read ? title : `${t('articleRow.unread')}, ${title}`;
+}
+
 function graphemes(text: string): string[] {
   const Segmenter = typeof Intl !== 'undefined' ? Intl.Segmenter : undefined;
   if (typeof Segmenter !== 'function') return Array.from(text);

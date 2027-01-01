@@ -160,7 +160,8 @@
     "openSource": "Abrir o original",
     "copyLink": "Copiar ligação",
     "labels": "Etiquetas…",
-    "share": "Partilhar…"
+    "share": "Partilhar…",
+    "unread": "Não lido"
   },
   "swipe": {
     "read": "Lido",
@@ -528,12 +529,13 @@
       "nextUnreadFeed": "Feed seguinte com artigos por ler",
       "markAllRead": "Marcar tudo como lido",
       "instapaper": "Guardar no Instapaper",
-      "unassigned": "Sem tecla"
+      "unassigned": "Sem tecla",
+      "removeKey": "Retirar a tecla de «{{action}}»"
     },
     "offline": {
       "prepareTitle": "Preparar",
-      "hint": "Descarrega os últimos 30 dias de todos os feeds (texto + imagens) para leitura offline. Usa dados — prefira Wi-Fi.",
-      "button": "Preparar offline (30 dias)",
+      "hint": "Descarrega os artigos recentes dos seus feeds (texto + imagens) para leitura offline. Usa dados — prefira Wi-Fi.",
+      "button": "Preparar offline",
       "preparing": "A preparar…",
       "done": "Offline pronto",
       "auto": "Atualizar ao abrir a app",
@@ -581,7 +583,19 @@
       "doneMissing_one": "Offline pronto: {{count}} artigo, dos quais {{full}} de {{wanted}} com o artigo completo previsto",
       "doneMissing_other": "Offline pronto: {{count}} artigos, dos quais {{full}} de {{wanted}} com o artigo completo previsto",
       "missingFull_one": "{{count}} artigo vai abrir com o conteúdo RSS: não foi possível obter o artigo completo. A próxima preparação volta a pedi-lo.",
-      "missingFull_other": "{{count}} artigos vão abrir com o conteúdo RSS: não foi possível obter o artigo completo. A próxima preparação volta a pedi-los."
+      "missingFull_other": "{{count}} artigos vão abrir com o conteúdo RSS: não foi possível obter o artigo completo. A próxima preparação volta a pedi-los.",
+      "readingFeeds": "A ler os feeds: {{done}} de {{total}}",
+      "failed": "Não foi possível preparar: nenhum feed pôde ser lido. Tente novamente dentro de momentos.",
+      "interrupted": "Preparação interrompida por um erro. Inicie-a novamente: o que já foi transferido mantém-se.",
+      "stoppedEarly": "Preparação parada antes do primeiro artigo.",
+      "feedsFailed_one": "{{count}} feed não pôde ser lido: mantém a cópia anterior.",
+      "feedsFailed_other": "{{count}} feeds não puderam ser lidos: mantêm a cópia anterior.",
+      "keepDays": "Dias guardados",
+      "keepDaysHint": "Um período mais longo descarrega mais artigos, até 400 por feed; um mais curto liberta espaço na próxima preparação.",
+      "categories": "Categorias transferidas",
+      "categoriesHint": "Uma categoria desativada sai do dispositivo na próxima preparação, exceto os seus favoritos e «Ler mais tarde». Uma categoria nova é transferida por predefinição.",
+      "categoriesAll": "Todas",
+      "categoriesSome": "{{kept}} de {{total}}"
     },
     "refresh": {
       "title": "Atualização",
@@ -816,7 +830,8 @@
         "counts": "contadores, números, não lidos",
         "reset": "predefinição, repor, restaurar",
         "muted": "filtrar, bloquear, ignorar, ocultar, palavra-chave",
-        "swipe": "gesto deslizar esquerda direita"
+        "swipe": "gesto deslizar esquerda direita",
+        "opml": "OPML, cópia, migrar, transferir, subscrições, leitor RSS"
       }
     },
     "swipe": {
@@ -828,6 +843,34 @@
       "readLater": "Mais tarde",
       "star": "Favorito",
       "none": "Nada"
+    },
+    "opml": {
+      "title": "Importar ou exportar feeds",
+      "hint": "Um ficheiro OPML contém os seus feeds e as respetivas categorias. Outros leitores RSS também o conseguem abrir.",
+      "secret": "Alguns endereços de feeds contêm uma chave privada: verifique o ficheiro exportado antes de o partilhar.",
+      "server": "Servidor em causa: {{name}}",
+      "export": "Exportar os meus feeds",
+      "import": "Importar um ficheiro…",
+      "importing": "A importar. O FreshRSS também vai buscar os artigos: pode demorar um minuto.",
+      "exportFailed": "A exportação falhou. Tente novamente.",
+      "importFailed": "A importação falhou. Tente novamente.",
+      "offline": "Offline: importar e exportar requerem ligação à rede.",
+      "invalid": "Este ficheiro não é um ficheiro OPML válido.",
+      "empty": "Este ficheiro não contém nenhum feed.",
+      "tooLarge": "Este ficheiro é demasiado grande: o FreshRSS aceita no máximo 1 MB.",
+      "ask_one": "Importar {{count}} feed?",
+      "ask_other": "Importar {{count}} feeds?",
+      "known_one": "{{count}} já existe: mantém a sua categoria e fica com o nome escrito no ficheiro.",
+      "known_other": "{{count}} já existem: mantêm a sua categoria e ficam com o nome escrito no ficheiro.",
+      "warning": "Depois, os feeds só podem ser removidos um a um.",
+      "added_one": "{{count}} feed adicionado.",
+      "added_other": "{{count}} feeds adicionados.",
+      "partial_one": "{{count}} feed adicionado. O FreshRSS recusou parte do ficheiro.",
+      "partial_other": "{{count}} feeds adicionados. O FreshRSS recusou parte do ficheiro.",
+      "nothingNew": "Ficheiro importado: nenhum feed novo.",
+      "done": "Ficheiro importado.",
+      "refused": "O FreshRSS recusou este ficheiro.",
+      "noAnswer": "O FreshRSS ainda não terminou. A importação pode continuar em segundo plano: veja a lista de feeds dentro de alguns minutos."
     }
   },
   "login": {
@@ -884,7 +927,11 @@
     "hidePassword": "Ocultar a palavra-passe",
     "emailPlaceholder": "nome@example.com",
     "errorSsoLinkRequired": "Uma conta FriRSS já usa este endereço de email. Inicie sessão com a respetiva palavra-passe e associe-a ao SSO em Preferências › Conta.",
-    "sessionEnded": "O servidor encerrou a sua sessão. Inicie sessão novamente para continuar."
+    "sessionEnded": "O servidor encerrou a sua sessão. Inicie sessão novamente para continuar.",
+    "apiAccessHint": "O acesso à API também tem de estar ativado: FreshRSS › Configuração › Autenticação › «Permitir acesso à API»",
+    "forgotPassword": "Esqueceu-se da palavra-passe?",
+    "forgotHelp": "O FriRSS não envia emails de reposição. Um administrador pode definir uma nova palavra-passe em Preferências › Administração.",
+    "forgotAdmin": "Nenhum administrador consegue entrar? Ver o comando de recurso"
   },
   "admin": {
     "users": "Utilizadores",

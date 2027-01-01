@@ -920,6 +920,7 @@ export default function Sidebar() {
                   id={nameId}
                   viewId={cat.id}
                   label={cat.label}
+                  isSelected={selectedFeed?.id === cat.id}
                   onSelect={organizeMode ? undefined : openCategory}
                   onOpenMenu={openMenu}
                 />
@@ -932,6 +933,7 @@ export default function Sidebar() {
                         style={{ background: 'rgba(255,255,255,0.1)' }}
                         title={t('sidebar.editCategory')}
                         aria-label={t('sidebar.editCategory')}
+                        aria-expanded={contextMenu?.kind === 'category' && contextMenu.category.name === cat.label}
                         onClick={(e) => {
                           const r = e.currentTarget.getBoundingClientRect();
                           // Ce bouton se cache avec le survol : le menu, fermé, rend le focus au nom.
@@ -1403,6 +1405,7 @@ interface CategoryNameProps {
   id: string;
   viewId: string;
   label: string;
+  isSelected: boolean;
   /** Mode organisation : la ligne se glisse, elle ne s'ouvre pas. */
   onSelect?: () => void;
   /** Absent : cette catégorie n'a pas de menu. */
@@ -1410,7 +1413,7 @@ interface CategoryNameProps {
 }
 
 /** Le nom d'une catégorie : ouvre sa vue ; au doigt, l'appui long ouvre son menu. */
-function CategoryName({ id, viewId, label, onSelect, onOpenMenu }: CategoryNameProps) {
+function CategoryName({ id, viewId, label, isSelected, onSelect, onOpenMenu }: CategoryNameProps) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const press = useLongPress(() => {
     const rect = focusRow(btnRef.current);
@@ -1421,6 +1424,7 @@ function CategoryName({ id, viewId, label, onSelect, onOpenMenu }: CategoryNameP
       ref={btnRef}
       id={id}
       data-view-id={viewId}
+      aria-current={isSelected || undefined}
       onClick={onSelect}
       onClickCapture={press.onClickCapture}
       onTouchStart={press.onTouchStart}
@@ -1491,6 +1495,7 @@ export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organize
     <button
       ref={btnRef}
       data-view-id={feed.id}
+      aria-current={isSelected || undefined}
       onClick={organizeMode ? undefined : onSelect}
       // Le clic qui termine un appui long ne doit pas charger le flux derrière
       // le menu qui vient de s'ouvrir : avalé en capture.
@@ -1788,6 +1793,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
           dragOver ? 'drop-highlight' : active ? 'tint' : 'hover-tint'
         }`}
         data-chosen={(active && !dragOver) || undefined}
+        aria-current={active || undefined}
         style={{
           color: dragOver ? 'var(--on-accent)' : active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
           background: dragOver ? 'var(--accent)' : undefined,
@@ -2050,6 +2056,7 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
           </button>
           <button
             data-view-id={ALL_LABELS_STREAM}
+            aria-current={allSelected || undefined}
             // Que des catégories enregistrées (rangées sous Favoris / À lire plus
             // tard, exclues de la vue) : rien à ouvrir, le nom replie comme avant.
             onClick={(items.length > 0 ? onViewAll : undefined) ?? (() => setCollapsed(!collapsed))}
@@ -2249,6 +2256,7 @@ export function LabelGroupHeader({ name, count, unread, isCollapsed, isSelected,
         {...gestures}
         type="button"
         data-label-id={labelId}
+        aria-current={isSelected || undefined}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
         aria-expanded={hasParentTag ? undefined : !isCollapsed}
@@ -2347,6 +2355,7 @@ function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, onOp
     <button
       {...gestures}
       data-label-id={labelId}
+      aria-current={isSelected || undefined}
       onClick={onClick}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

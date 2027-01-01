@@ -38,14 +38,18 @@ const cases = [
   ['carte de la grille', 'card'],
 ] as const;
 
-function renderOne(kind: (typeof cases)[number][1], onSelect = noop) {
+type Kind = (typeof cases)[number][1];
+
+function element(kind: Kind, onSelect = noop, over: Partial<Article> = {}) {
   const common = {
-    article: base, showSource: true, rowActions: DEFAULT_ROW_ACTIONS, active: false,
+    article: { ...base, ...over }, showSource: true, rowActions: DEFAULT_ROW_ACTIONS, active: false,
     onSelect, onToggleStar: noop, onToggleRead: noop, onToggleReadLater: noop, onOpenSource: noop,
   };
-  const c = kind === 'card'
-    ? render(<ArticleCard {...common} />)
-    : render(<ArticleRow {...common} viewMode={kind} />);
+  return kind === 'card' ? <ArticleCard {...common} /> : <ArticleRow {...common} viewMode={kind} />;
+}
+
+function renderOne(...args: Parameters<typeof element>) {
+  const c = render(element(...args));
   return { ...c, row: c.container.querySelector('[data-article-id="a1"]') as HTMLElement };
 }
 
@@ -56,9 +60,22 @@ describe.each(cases)('%s — aucun contrôle imbriqué (L-26)', (_name, kind) =>
   });
 
   it("le conteneur reste un arrêt de tabulation, annoncé comme un article nommé par son titre", () => {
-    const { getByRole, row } = renderOne(kind);
+    const { getByRole, row } = renderOne(kind, noop, { read: true });
     expect(getByRole('article', { name: 'Hello World' })).toBe(row);
     expect(row.tabIndex).toBe(0);
+  });
+
+  // Point 72 : le non-lu n'était que couleur, graisse ou pastille. La ligne le
+  // dit (focus, lecture du conteneur), et son titre aussi : VoiceOver sur iPhone
+  // passe d'un contenu à l'autre, sans annoncer le conteneur.
+  it('non lu, la ligne et son titre le disent ; lu, plus rien', () => {
+    const { getByRole, row, rerender } = renderOne(kind);
+    const name = 'articleRow.unread, Hello World';
+    expect(getByRole('article', { name })).toBe(row);
+    expect(getByRole('link', { name }).textContent).toBe('Hello World');
+    rerender(element(kind, noop, { read: true }));
+    expect(getByRole('article', { name: 'Hello World' })).toBe(row);
+    expect(getByRole('link', { name: 'Hello World' })).toBeTruthy();
   });
 
   it('clic et Entrée sélectionnent toujours', () => {

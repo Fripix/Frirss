@@ -62,7 +62,7 @@ describe('ArticleContextMenu', () => {
     }
     cleanup();
     setup({ sheet: true });
-    for (const button of screen.getAllByRole('button')) {
+    for (const button of document.querySelectorAll('.sheet-row')) {
       expect(button.querySelector('svg')).not.toBeNull();
     }
   });

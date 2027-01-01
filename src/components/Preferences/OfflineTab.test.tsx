@@ -20,6 +20,7 @@ vi.mock('../../lib/imageCache', () => ({
 import OfflineTab from './OfflineTab';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useAuthStore } from '../../stores/authStore';
 import { clearImageCache } from '../../lib/storageEstimate';
 import { cachedImageStats } from '../../lib/imageCache';
 import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
@@ -44,7 +45,7 @@ describe('Préférences › Hors ligne', () => {
   it('vider les images demande confirmation', async () => {
     await act(async () => { render(<OfflineTab />); });
     fireEvent.click(screen.getByRole('button', { name: 'preferences.offline.imagesClear' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     const confirm = within(dialog).getByRole('button', { name: 'preferences.offline.imagesClear' });
     fireEvent.click(confirm);
     expect(clearImageCache).not.toHaveBeenCalled();
@@ -59,7 +60,7 @@ describe('Préférences › Hors ligne', () => {
     await act(async () => { view = render(<OfflineTab />); });
     fireEvent.click(screen.getByRole('button', { name: 'preferences.offline.imagesClear' }));
     await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'preferences.offline.imagesClear' })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'preferences.offline.imagesClear' })); });
     await act(async () => { view.rerender(<OfflineTab active={false} />); });
     await act(async () => { view.rerender(<OfflineTab active />); });
     expect(screen.queryByText('preferences.offline.imagesCleared')).toBeNull();
@@ -285,6 +286,96 @@ describe('Préférences › Hors ligne', () => {
       await act(async () => { render(<OfflineTab />); });
       expect(screen.getByText('preferences.offline.cancelledReport{"done":120,"total":6068,"count":6068}')).toBeTruthy();
       expect(screen.queryByText(/preferences\.offline\.done/)).toBeNull();
+    });
+  });
+
+  describe('avancement et bilan, à l’écran comme au lecteur d’écran', () => {
+    const show = async (prep: object | null) => {
+      useFeedStore.setState({ cancelOfflinePrep: vi.fn(), offlinePrep: prep } as never);
+      await act(async () => { render(<OfflineTab />); });
+    };
+    const update = (prep: object) => act(async () => { useFeedStore.setState({ offlinePrep: prep } as never); });
+    const spoken = () => screen.getByRole('status').textContent;
+
+    it('dès le départ, dit qu’elle se prépare et combien de flux sont lus', async () => {
+      await show({ running: true, phase: 'lists', done: 0, total: 40 });
+      expect(screen.getByText('preferences.offline.readingFeeds{"done":0,"total":40}')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'preferences.offline.preparing' })).toBeTruthy();
+      expect(spoken()).toBe('preferences.offline.preparing');
+    });
+
+    // La région existe avant le premier mot, sinon il n'est pas annoncé ; et
+    // elle parle par quarts : un article de plus n'est pas une annonce.
+    it('le lecteur d’écran entend le départ, chaque quart, l’arrêt demandé, puis le bilan', async () => {
+      await show(null);
+      expect(spoken()).toBe('');
+      const heard: (string | null)[] = [];
+      for (const done of [0, 1, 24, 25, 49, 50, 99]) {
+        await update({ running: true, phase: 'articles', done, total: 100, startedAt: Date.now() });
+        heard.push(spoken());
+      }
+      expect(new Set(heard.map((h) => h?.match(/\d+/)?.[0]))).toEqual(new Set(['0', '25', '50', '75']));
+      fireEvent.click(screen.getByRole('button', { name: 'preferences.offline.cancel' }));
+      expect(spoken()).toBe('preferences.offline.cancelling');
+      await update({ running: false, phase: 'done', done: 99, total: 100, stopped: true, cancelled: true });
+      expect(spoken()).toContain('preferences.offline.cancelledReport');
+    });
+
+    it.each([
+      [{ done: 0, total: 0, stopped: true }, 'stoppedEarly'],
+      [{ done: 0, total: 0, failed: 'feeds' }, 'failed'],
+      [{ done: 4, total: 9, failed: 'error' }, 'interrupted'],
+      [{ done: 9, total: 9, feedsFailed: 2 }, 'feedsFailed{"count":2}'],
+    ])('bilan de %j : %s', async (prep, key) => {
+      await show({ running: false, phase: 'done', ...prep });
+      expect(spoken()).toContain(`preferences.offline.${key}`);
+      if (!('feedsFailed' in prep)) expect(screen.queryByText(/preferences\.offline\.(done|cancelledReport)/)).toBeNull();
+    });
+  });
+
+  describe('ce qui est gardé', () => {
+    const sub = (id: string, name?: string) => ({ id, title: id, categories: name ? [{ id: `user/-/label/${name}`, label: name }] : [] });
+    const open = async () => {
+      await act(async () => { render(<OfflineTab />); });
+      fireEvent.click(screen.getByRole('button', { name: /^preferences\.offline\.categories/ }));
+    };
+    beforeEach(() => {
+      localStorage.clear();
+      useAuthStore.setState({ activeServerId: '1' } as never);
+      useUiStore.setState({ offlineDays: 30, offlineExcluded: {}, categoryOrder: [] });
+      useFeedStore.setState({ subscriptions: [sub('feed/1', 'Tech'), sub('feed/2', 'Actu'), sub('feed/3')] } as never);
+    });
+    afterEach(() => { useFeedStore.setState({ subscriptions: [] }); });
+
+    it('30 jours au départ ; un autre choix est gardé sur l’appareil', async () => {
+      await act(async () => { render(<OfflineTab />); });
+      const days = screen.getByRole('radiogroup', { name: 'preferences.offline.keepDays' });
+      const radio = (n: number) => within(days).getByRole('radio', { name: String(n) });
+      expect(within(days).getAllByRole('radio')).toHaveLength(4);
+      expect(radio(30).getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(radio(7));
+      expect(radio(7).getAttribute('aria-checked')).toBe('true');
+      expect(localStorage.getItem('frirss_offlineDays')).toBe('7');
+    });
+
+    it('toutes au départ ; en écarter une le dit, flux sans catégorie compris', async () => {
+      await open();
+      const list = screen.getAllByRole('switch').filter((el) => el.closest('ul'));
+      expect(list.map((el) => [el.getAttribute('aria-label'), el.getAttribute('aria-checked')]))
+        .toEqual([['Actu', 'true'], ['sidebar.uncategorized', 'true'], ['Tech', 'true']]);
+      fireEvent.click(list[2]);
+      expect(useUiStore.getState().offlineExcluded).toEqual({ 1: ['user/-/label/Tech'] });
+      expect(screen.getByRole('button', { name: /^preferences\.offline\.categories/ }).textContent).toContain('categoriesSome{"kept":2,"total":3}');
+      fireEvent.click(list[2]);
+      expect(useUiStore.getState().offlineExcluded).toEqual({});
+    });
+
+    it('une catégorie écartée qui n’existe plus ne compte pas, et un autre serveur a son propre choix', async () => {
+      useUiStore.setState({ offlineExcluded: { 1: ['user/-/label/Partie'], 2: ['user/-/label/Tech'] } });
+      await open();
+      expect(screen.getByRole('button', { name: /^preferences\.offline\.categories/ }).textContent).toContain('preferences.offline.categoriesAll');
+      await act(async () => { useAuthStore.setState({ activeServerId: '2' } as never); });
+      expect(screen.getByRole('switch', { name: 'Tech' }).getAttribute('aria-checked')).toBe('false');
     });
   });
 

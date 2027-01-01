@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/react';
 
 // Translations aren't under test here — return the key so assertions are stable.
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr', changeLanguage: vi.fn() } }),
+  useTranslation: () => ({ t: (k: string, o?: { action?: string }) => (k.endsWith('.removeKey') ? `${k}:${o?.action}` : k), i18n: { language: 'fr', changeLanguage: vi.fn() } }),
 }));
 vi.mock('../../i18n', () => ({ loadLanguage: vi.fn() }));
 // The view on screen is feed/A; the real feedStore would pull in the API layer.
@@ -168,5 +168,56 @@ describe('KeyboardTab — a shortcut without a key', () => {
     expect(getAllByText('preferences.shortcuts.unassigned').length).toBe(1);
     useUiStore.setState({ shortcuts: before });
     cleanup();
+  });
+});
+
+// Une action dont on ne veut pas gardait sa touche : on pouvait la changer, pas l'enlever.
+describe('KeyboardTab — retirer la touche d’une action', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useUiStore.getState().resetShortcuts();
+  });
+  afterEach(cleanup);
+
+  const row = (action: string) => screen.getByText(`preferences.shortcuts.${action}`).closest<HTMLElement>('.prefs-row')!;
+  // La touche d'abord : la recherche des réglages donne le focus au premier bouton de la ligne.
+  const keyOf = (action: string) => within(row(action)).getAllByRole('button')[0];
+  const removeOf = (action: string) => within(row(action)).queryByRole('button', { name: `preferences.shortcuts.removeKey:preferences.shortcuts.${action}` });
+
+  it('la croix de la ligne la retire ; le bouton le dit, prend le focus, et la croix s’en va', () => {
+    render(<KeyboardTab />);
+    fireEvent.click(removeOf('markRead')!);
+    expect(useUiStore.getState().shortcuts.markRead).toBe('');
+    expect(useUiStore.getState().shortcuts.toggleStar).toBe('d');
+    expect(keyOf('markRead').textContent).toBe('preferences.shortcuts.unassigned');
+    expect(document.activeElement).toBe(keyOf('markRead'));
+    expect(removeOf('markRead')).toBeNull();
+  });
+
+  it('pendant la capture, elle retire la touche et arrête la capture', () => {
+    render(<KeyboardTab />);
+    fireEvent.click(keyOf('markRead'));
+    fireEvent.click(removeOf('markRead')!);
+    expect(keyOf('markRead').textContent).toBe('preferences.shortcuts.unassigned');
+    fireEvent.keyDown(keyOf('markRead'), { key: 'x' });
+    expect(useUiStore.getState().shortcuts.markRead).toBe('');
+  });
+
+  it('la touche libérée peut servir ailleurs, et l’action peut en reprendre une', () => {
+    render(<KeyboardTab />);
+    fireEvent.click(removeOf('markRead')!);
+    fireEvent.click(keyOf('toggleStar'));
+    fireEvent.keyDown(keyOf('toggleStar'), { key: 'r' });
+    fireEvent.click(keyOf('markRead'));
+    fireEvent.keyDown(keyOf('markRead'), { key: 'x' });
+    expect(useUiStore.getState().shortcuts).toMatchObject({ toggleStar: 'r', markRead: 'x' });
+  });
+
+  // Suppr et ⌫ sont des touches qu'on peut attribuer : elles ne retirent rien.
+  it.each(['Delete', 'Backspace'])('%s reste une touche comme une autre', (key) => {
+    render(<KeyboardTab />);
+    fireEvent.click(keyOf('markRead'));
+    fireEvent.keyDown(keyOf('markRead'), { key });
+    expect(useUiStore.getState().shortcuts.markRead).toBe(key);
   });
 });

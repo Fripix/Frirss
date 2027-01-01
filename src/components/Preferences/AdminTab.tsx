@@ -9,6 +9,7 @@ import type { User } from '../../types';
 import BackupBlock from './admin/BackupBlock';
 import ConfirmDialog from '../ConfirmDialog';
 import { PrefHeading } from './prefsUi';
+import ToggleSwitch from '../ToggleSwitch';
 import { useUiStore } from '../../stores/uiStore';
 import { writeLocal } from '../../lib/localStore';
 import { focusFirstIfLost } from '../../lib/focusWhenLost';
@@ -136,6 +137,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
   // section l'effaçait.
   const oidcDirty = useRef<Record<string, string> | null>(null);
   const oidcIds = useId();
+  const switchIds = useId();
 
   // New-user form
   const emptyNewUser = { username: '', displayName: '', email: '', password: '', role: 'user' };
@@ -675,25 +677,12 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
         <PrefHeading>
           {t('admin.registration')}
         </PrefHeading>
-        <button
-          onClick={toggleRegistration}
-          className="flex items-center gap-2 px-3 py-2 rounded-md text-[13px] w-full"
-          style={rowStyle}
-        >
-          <div
-            className="w-8 h-4 rounded-full relative transition-colors"
-            data-switch={settings.registrationEnabled ? 'on' : 'off'}
-            style={{ background: settings.registrationEnabled ? 'var(--accent)' : 'var(--panel-border)' }}
-          >
-            <div
-              className="w-3.5 h-3.5 rounded-full bg-white absolute top-0.5 transition-all"
-              style={{ left: settings.registrationEnabled ? '17px' : '1px' }}
-            />
-          </div>
-          <span style={{ color: 'var(--list-title)' }}>
+        <label className="flex items-center gap-2 px-3 py-2 [@media(pointer:coarse)]:min-h-11 rounded-md text-[13px] w-full cursor-pointer" style={rowStyle}>
+          <ToggleSwitch checked={!!settings.registrationEnabled} onChange={toggleRegistration} ariaLabel={t('admin.registration')} describedBy={`${switchIds}-registration`} />
+          <span id={`${switchIds}-registration`} style={{ color: 'var(--list-title)' }}>
             {settings.registrationEnabled ? t('admin.registrationOpen') : t('admin.registrationClosed')}
           </span>
-        </button>
+        </label>
       </div>
 
       {/* ── Login animation ────────────────────────────────── */}
@@ -734,25 +723,12 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
         </PrefHeading>
 
         {/* SSO toggle */}
-        <button
-          onClick={toggleSso}
-          className="flex items-center gap-2 px-3 py-2 rounded-md text-[13px] w-full mb-2"
-          style={rowStyle}
-        >
-          <div
-            className="w-8 h-4 rounded-full relative transition-colors"
-            data-switch={settings.oidcEnabled ? 'on' : 'off'}
-            style={{ background: settings.oidcEnabled ? 'var(--accent)' : 'var(--panel-border)' }}
-          >
-            <div
-              className="w-3.5 h-3.5 rounded-full bg-white absolute top-0.5 transition-all"
-              style={{ left: settings.oidcEnabled ? '17px' : '1px' }}
-            />
-          </div>
-          <span style={{ color: 'var(--list-title)' }}>
+        <label className="flex items-center gap-2 px-3 py-2 [@media(pointer:coarse)]:min-h-11 rounded-md text-[13px] w-full cursor-pointer mb-2" style={rowStyle}>
+          <ToggleSwitch checked={!!settings.oidcEnabled} onChange={toggleSso} ariaLabel={t('admin.ssoConfig')} describedBy={`${switchIds}-sso`} />
+          <span id={`${switchIds}-sso`} style={{ color: 'var(--list-title)' }}>
             {settings.oidcEnabled ? t('admin.ssoEnabled') : t('admin.ssoDisabled')}
           </span>
-        </button>
+        </label>
 
         {/* OIDC fields */}
         {settings.oidcEnabled && (

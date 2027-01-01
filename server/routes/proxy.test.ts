@@ -336,7 +336,10 @@ describe('finishError — la cible journalisée est toujours réduite', () => {
     });
   }
 
-  it('ne journalise pas un dépassement de délai (504)', () => {
+  // Un site qui ne répond plus était le seul échec muet : la ligne d'accès dit
+  // `504`, jamais qui. L'origine suffit, le chemin d'une image porte souvent le
+  // titre de l'article.
+  it('un dépassement de délai (504) nomme le site, et rien de plus', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { res, seen } = fakeRes();
@@ -344,7 +347,7 @@ describe('finishError — la cible journalisée est toujours réduite', () => {
     finishError(res, Object.assign(new Error('timed out'), { name: 'AbortError' }), SECRET);
 
     expect(seen.status).toBe(504);
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([['Proxy error:', 'timeout →', 'https://cdn.example.com']]);
     expect(error).not.toHaveBeenCalled();
     warn.mockRestore();
     error.mockRestore();

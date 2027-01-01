@@ -143,6 +143,7 @@ export const SETTINGS: readonly Setting[] = [
   ...part('feeds', { label: 'servers.label', also: ['preferences.search.words.server', 'preferences.refresh.title', 'preferences.refresh.tokenLabel'] }),
   ...part('feeds', { label: 'preferences.silentFeeds.title', also: ['preferences.silentFeeds.hint', 'sidebar.unsubscribe'], near: 'preferences.categories.title' }),
   ...part('feeds', { label: 'preferences.categories.title', also: ['preferences.categories.hint'] }),
+  ...part('feeds', { label: 'preferences.opml.title', also: ['preferences.opml.export', 'preferences.opml.import', 'preferences.search.words.opml'] }),
 
   ...rows({ section: 'labels' }, [
     { label: 'preferences.labels.sortAlpha', also: ['preferences.search.words.order'] },
@@ -151,7 +152,12 @@ export const SETTINGS: readonly Setting[] = [
     { label: 'preferences.labels.resetColors', also: ['preferences.search.words.reset'] },
   ]),
 
-  ...part('offline', { label: 'preferences.offline.prepareTitle', also: ['preferences.offline.hint', 'preferences.search.words.offline'] }, ['preferences.offline.button', 'preferences.offline.auto']),
+  ...part('offline', { label: 'preferences.offline.prepareTitle', also: ['preferences.offline.hint', 'preferences.search.words.offline'] }, [
+    'preferences.offline.button',
+    { label: 'preferences.offline.keepDays', also: ['preferences.offline.keepDaysHint'] },
+    { label: 'preferences.offline.categories', also: ['preferences.offline.categoriesHint'], near: 'preferences.offline.keepDays' },
+    'preferences.offline.auto',
+  ]),
   ...part('offline', { label: 'preferences.offline.imagesTitle', also: ['preferences.offline.imagesHint', 'preferences.search.words.images'] }, [
     { label: 'preferences.offline.imagesDownload', also: ['preferences.search.words.images'] },
     'preferences.offline.imagesLight', 'preferences.offline.imagesStandard', 'preferences.offline.imagesMax',

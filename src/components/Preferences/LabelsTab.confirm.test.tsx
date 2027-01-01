@@ -14,7 +14,7 @@ vi.mock('react-i18next', () => ({
 
 afterEach(cleanup);
 
-const inDialog = (name: string) => within(screen.getByRole('dialog')).getByRole('button', { name });
+const inDialog = (name: string) => within(screen.getByRole('alertdialog')).getByRole('button', { name });
 const grace = () => act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
 
 describe('Préférences › Étiquettes — supprimer et renommer', () => {

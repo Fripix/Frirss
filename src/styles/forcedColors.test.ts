@@ -15,7 +15,7 @@ const block = start < 0 ? '' : css.slice(start);
  */
 describe('couleurs forcées : l’état se voit encore', () => {
   it.each([
-    ".toggle-switch[aria-checked='true']", "[data-switch='on']", "[role='radio'][aria-checked='true']",
+    ".toggle-switch[aria-checked='true']", "[role='radio'][aria-checked='true']",
     ".option-toggle--on", "button[aria-pressed='true']", '[data-chosen]', '.article-row-active', '.article-card--active',
     '.sidebar-feed-active', '.server-seg-active', ".palette__item[data-active='true']",
     ".prefs-nav-item[aria-current='page']", ".prefs-theme-preset[aria-pressed='true']", '.article-row__unread',
@@ -28,7 +28,7 @@ describe('couleurs forcées : l’état se voit encore', () => {
   });
 
   it('rien ne sort de ce mode : aucune de ces accroches n’a de règle ailleurs', () => {
-    expect(css.slice(0, start)).not.toMatch(/\[data-chosen|\[data-switch|prefs-theme-preset|prefs-keep-colors|article-row__unread|forced-color/);
+    expect(css.slice(0, start)).not.toMatch(/\[data-chosen|prefs-theme-preset|prefs-keep-colors|article-row__unread|forced-color/);
   });
 
   // Une accroche renommée dans un composant éteindrait la règle sans bruit.
@@ -37,7 +37,7 @@ describe('couleurs forcées : l’état se voit encore', () => {
     ['../components/Preferences/ThemePreview.tsx', ['prefs-keep-colors']],
     ['../components/Preferences/LabelsTab.tsx', ['prefs-keep-colors']],
     ['../components/Preferences/LabelColorPalette.tsx', ['prefs-keep-colors', 'label-swatch-grid']],
-    ['../components/Preferences/AdminTab.tsx', ['data-switch', 'data-chosen']],
+    ['../components/Preferences/AdminTab.tsx', ['data-chosen']],
     ['../components/Preferences/OfflineTab.tsx', ['data-chosen']],
     ['../components/Sidebar/Sidebar.tsx', ['data-chosen', 'sidebar-feed-active']],
     ['../components/ArticleList/ArticleList.tsx', ['article-row__unread', 'article-row-active']],

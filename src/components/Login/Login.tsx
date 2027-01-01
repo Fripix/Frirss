@@ -16,6 +16,7 @@ import {
 } from '../../api/backend';
 import { login as freshrssLogin } from '../../api/auth';
 import { loginErrorKey, registerErrorKey, serverConnectErrorKey } from '../../lib/loginErrors';
+import { serverAddress } from '../../lib/serverAddress';
 import { useFeedStore } from '../../stores/feedStore';
 import MatrixRain from './MatrixRain';
 import RestoreFlow from '../backup/RestoreFlow';
@@ -51,6 +52,9 @@ function LoginShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** Le script de secours, dans le guide public. */
+const RESCUE_DOC = 'https://github.com/Fripix/Frirss/blob/main/docs/INSTALL.md#locked-out-of-every-admin-account';
 
 interface LoginProps {
   oidcError?: string | null;
@@ -401,6 +405,17 @@ function AuthStep({ oidcError }: AuthStepProps) {
               ? (isRegister ? t('login.registering') : t('login.connecting'))
               : (isRegister ? t('login.register') : t('login.login'))}
           </button>
+          {/* Repliée : l'écran tient sur un téléphone. Le même texte pour tous,
+              qui ne dit pas si un compte existe. */}
+          {!isRegister && !isFirstUser && (
+            <details className="text-xs text-center" style={{ color: 'var(--sidebar-text)' }}>
+              <summary className="cursor-pointer select-none py-3.5 -my-2">{t('login.forgotPassword')}</summary>
+              <p className="pt-2">{t('login.forgotHelp')}</p>
+              <a href={RESCUE_DOC} target="_blank" rel="noopener noreferrer" className="inline-block py-3.5 -mb-2 underline hover:brightness-125" style={{ color: 'var(--accent)' }}>
+                {t('login.forgotAdmin')}
+              </a>
+            </details>
+          )}
           </>
           )}
 
@@ -517,7 +532,7 @@ function ServerStep() {
 
     try {
       // 1. Login to FreshRSS to get a token
-      const normalizedUrl = serverUrl.replace(/\/+$/, '');
+      const normalizedUrl = serverAddress(serverUrl).replace(/\/+$/, '');
       // La session peut finir pendant une réponse lente, et un autre compte se
       // connecter : il recevait alors le serveur et le jeton du premier.
       const owner = useAuthStore.getState().backendUser?.id;
@@ -640,7 +655,7 @@ function ServerStep() {
           <InputField
             id="serverUrl"
             label={t('login.serverUrl')}
-            type="url"
+            address
             value={serverUrl}
             onChange={setServerUrl}
             placeholder={t('login.serverPlaceholder')}
@@ -669,6 +684,9 @@ function ServerStep() {
             />
             <p className="mt-1 text-[10px]" style={{ color: 'var(--sidebar-category-text)' }}>
               {t('login.freshrssPasswordHint')}
+            </p>
+            <p className="mt-1 text-[10px]" style={{ color: 'var(--sidebar-category-text)' }}>
+              {t('login.apiAccessHint')}
             </p>
           </div>
 
@@ -764,13 +782,16 @@ interface InputFieldProps {
   maxLength?: number;
   /** Un identifiant : tapé tel quel, sans majuscule ni correction du clavier. */
   verbatim?: boolean;
+  /** L'adresse d'un serveur : schéma ajouté en quittant le champ (`serverAddress`). Pas
+   *  `type="url"` : le navigateur refuserait l'envoi avant qu'on ait pu l'ajouter. */
+  address?: boolean;
   autoComplete?: string;
 }
 
 // ═════════════════════════════════════════════════════════════════════
 // Shared input field component
 // ═════════════════════════════════════════════════════════════════════
-function InputField({ id, label, type = 'text', value, onChange, placeholder, required, autoFocus, maxLength, verbatim, autoComplete }: InputFieldProps) {
+function InputField({ id, label, type = 'text', value, onChange, placeholder, required, autoFocus, maxLength, verbatim, address, autoComplete }: InputFieldProps) {
   const { t } = useTranslation();
   // Voir le mot de passe qu'on tape. Posé ici plutôt qu'à chaque appel : les
   // quatre champs de mot de passe de cet écran passent tous par ce composant.
@@ -791,10 +812,12 @@ function InputField({ id, label, type = 'text', value, onChange, placeholder, re
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={address ? () => onChange(serverAddress(value)) : undefined}
+          inputMode={address ? 'url' : undefined}
           required={required}
           autoFocus={autoFocus}
-          autoComplete={autoComplete ?? (isPassword ? 'current-password' : undefined)}
-          {...(verbatim ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
+          autoComplete={autoComplete ?? (isPassword ? 'current-password' : address ? 'url' : undefined)}
+          {...(verbatim || address ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
           className={`w-full rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 ${isPassword ? 'pr-11' : ''}`}
           style={{
             background: 'rgba(255,255,255,0.06)',

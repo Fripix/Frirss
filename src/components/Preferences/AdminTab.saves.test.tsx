@@ -50,9 +50,9 @@ afterEach(cleanup);
 describe('un réglage refusé par le serveur', () => {
   // Chaque contrôle, ce qu'il montre tant que le serveur n'a pas changé.
   const controls: [string, () => HTMLElement][] = [
-    ['inscriptions', () => button('admin.registrationClosed')],
+    ['inscriptions', () => screen.getByRole('switch', { name: 'admin.registration' })],
     ['animation', () => button('admin.animNone')],
-    ['SSO', () => button('admin.ssoEnabled')],
+    ['SSO', () => screen.getByRole('switch', { name: 'admin.ssoConfig' })],
     ['mode SSO', () => screen.getByRole('radio', { name: 'admin.authModeSsoOnly' })],
     ['configuration SSO', () => button('admin.save')],
   ];
@@ -72,11 +72,17 @@ describe('un réglage refusé par le serveur', () => {
   it('accepté : l’écran suit, sans message d’échec', async () => {
     render(<AdminTab />);
     await settle();
-    fireEvent.click(button('admin.registrationClosed'));
+    // Interrupteurs au nom fixe, l'état dit à part (point 72) ; toute la ligne
+    // se touche, texte compris, comme avant.
+    const registration = screen.getByRole('switch', { name: 'admin.registration' });
+    const state = () => [registration.getAttribute('aria-checked'), document.getElementById(registration.getAttribute('aria-describedby')!)?.textContent];
+    expect(state()).toEqual(['false', 'admin.registrationClosed']);
+    fireEvent.click(screen.getByText('admin.registrationClosed'));
     fireEvent.click(button('admin.animNone'));
     fireEvent.click(button('admin.save'));
     await settle();
-    expect(button('admin.registrationOpen')).toBeTruthy();
+    expect(state()).toEqual(['true', 'admin.registrationOpen']);
+    expect(updateAdminSettings).toHaveBeenCalledTimes(3);
     expect(localStorage.getItem('frirss_loginAnimation')).toBe('none');
     expect(screen.getByText(/admin\.saved$/)).toBeTruthy();
     expect(toasts()).toEqual([]);

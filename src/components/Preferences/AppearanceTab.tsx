@@ -89,6 +89,10 @@ function ThemeSection() {
   // Enregistrer sous le nom d'un AUTRE thème le remplacerait : on demande.
   const [replacing, setReplacing] = useState(false);
   const typedName = theme.name.trim();
+  // Les thèmes livrés, toujours dans `savedThemes`, ont déjà leur vignette plus
+  // haut : ils se montraient deux fois. Aucun réglage n'y est caché, une
+  // retouche s'enregistre sous un autre nom (`saveCurrentTheme`).
+  const ownThemes = savedThemes.filter((st) => !SHIPPED_THEMES.some((sh) => sh.name === st.name));
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function save() {
@@ -162,16 +166,13 @@ function ThemeSection() {
       </div>
 
       {/* Saved themes list */}
-      {savedThemes.length > 0 && (
+      {ownThemes.length > 0 && (
         <div>
           <PrefGroupTitle>
-            {t('preferences.themes.savedThemes', { count: savedThemes.length })}
+            {t('preferences.themes.savedThemes', { count: ownThemes.length })}
           </PrefGroupTitle>
           <div className="space-y-1">
-            {savedThemes.map((st) => {
-              // Les thèmes livrés ne se suppriment pas : ils reviendraient au
-              // chargement suivant, et « suivre le système » a besoin d'eux.
-              const isDefault = SHIPPED_THEMES.some((sh) => sh.name === st.name);
+            {ownThemes.map((st) => {
               const isActive = st.name === theme.name;
               return (
                 <div
@@ -208,30 +209,29 @@ function ThemeSection() {
                       {t('preferences.themes.active')}
                     </span>
                   )}
-                  {!isDefault && (
-                    <button
-                      onClick={() => setDeleting(st.name)}
-                      className="text-[11px] px-2 py-0.5 rounded hover:opacity-80"
-                      style={{ color: 'var(--danger)' }}
-                    >
-                      {t('preferences.themes.deleteShort')}
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setDeleting(st.name)}
+                    className="text-[11px] px-2 py-0.5 rounded hover:opacity-80"
+                    style={{ color: 'var(--danger)' }}
+                  >
+                    {t('preferences.themes.deleteShort')}
+                  </button>
                 </div>
               );
             })}
           </div>
-          <ConfirmDialog
-            open={deleting !== null}
-            title={t('preferences.themes.deleteTitle', { name: deleting ?? '' })}
-            message={t('preferences.themes.deleteMessage')}
-            confirmLabel={t('preferences.themes.delete')}
-            danger
-            onConfirm={() => { if (deleting) deleteSavedTheme(deleting); setDeleting(null); }}
-            onCancel={() => setDeleting(null)}
-          />
         </div>
       )}
+      {/* Hors de la liste : elle part avec le dernier thème à soi. */}
+      <ConfirmDialog
+        open={deleting !== null}
+        title={t('preferences.themes.deleteTitle', { name: deleting ?? '' })}
+        message={t('preferences.themes.deleteMessage')}
+        confirmLabel={t('preferences.themes.delete')}
+        danger
+        onConfirm={() => { if (deleting) deleteSavedTheme(deleting); setDeleting(null); }}
+        onCancel={() => setDeleting(null)}
+      />
 
       {/* Import / Export */}
       <div>

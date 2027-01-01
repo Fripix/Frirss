@@ -205,7 +205,7 @@ describe('SummaryInstructions — bloc admin des consignes de résumé', () => {
     vi.mocked(deleteAiSummaryProfile).mockResolvedValue(undefined);
     const { findByRole, getByRole, queryByText } = render(<SummaryInstructions active />);
     fireEvent.click(await findByRole('button', { name: 'ai.admin.delete — Points clés' }));
-    const dialog = getByRole('dialog');
+    const dialog = getByRole('alertdialog');
     expect(dialog.textContent).toContain('ai.instructions.deleteTitle:Points clés');
     expect(dialog.textContent).toContain('ai.instructions.deleteWarning:2');
     expect(deleteAiSummaryProfile).not.toHaveBeenCalled();
@@ -302,7 +302,7 @@ describe('SummaryInstructions — bloc admin des consignes de résumé', () => {
     const del = getByRole('button', { name: 'ai.admin.delete — Court' });
     del.focus();
     fireEvent.click(del);
-    const confirm = within(getByRole('dialog')).getByRole('button', { name: 'ai.admin.delete' });
+    const confirm = within(getByRole('alertdialog')).getByRole('button', { name: 'ai.admin.delete' });
     await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
     await act(async () => { fireEvent.click(confirm); });
     await waitFor(() => expect(deleteAiSummaryProfile).toHaveBeenCalledWith('b'));

@@ -705,6 +705,28 @@ export async function unsubscribeFeed(feedId: string): Promise<void> {
   });
 }
 
+/**
+ * La liste des flux du serveur actif, en OPML. Lue en fichier (`blob`) : en
+ * texte, `client.ts` prendrait ce XML pour la page d'un portail (`isHtmlPage`).
+ */
+export async function exportOpml(): Promise<Blob> {
+  const { data } = await client.get<Blob>(`${BASE}/subscription/export`, { responseType: 'blob' });
+  if (!/<opml[\s>]/i.test(await data.text())) throw new Error('FreshRSS did not answer in OPML');
+  return data;
+}
+
+/**
+ * Importer un fichier OPML, octet pour octet. Pas `postSigned` : FreshRSS lit le
+ * corps entier comme le fichier et ne demande pas de jeton ici. Il ajoute les
+ * flux, puis va chercher leurs articles AVANT de répondre : l'échéance du proxy
+ * passe souvent d'abord (504) alors que les flux sont là. Il répond 400 dès
+ * qu'un seul flux est refusé, les autres ajoutés quand même. L'appelant relit
+ * donc les abonnements dans tous les cas.
+ */
+export async function importOpml(file: ArrayBuffer): Promise<void> {
+  await client.post(`${BASE}/subscription/import`, file, { headers: { 'Content-Type': 'application/xml' } });
+}
+
 // Rename a label / tag
 export async function renameTag(oldTag: string, newTag: string): Promise<void> {
   return postSigned('/rename-tag', () => {

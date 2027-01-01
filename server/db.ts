@@ -226,6 +226,30 @@ export function getJwtSecret(): string {
   return getSetting('jwt_secret') ?? '';
 }
 
+let readErrorLogged = false;
+
+/**
+ * La base se lit-elle vraiment ? Pour `/api/health`. Par une connexion neuve :
+ * celle du serveur répond depuis ses pages en mémoire, même devant un fichier
+ * disparu ou abîmé. En lecture seule, donc jamais bloquée par une écriture.
+ * L'échec est journalisé une fois, pas à chaque sonde.
+ */
+export function databaseReadable(): boolean {
+  let probe: Database.Database | undefined;
+  try {
+    probe = new Database(dbPath, { readonly: true, fileMustExist: true, timeout: 1000 });
+    probe.prepare('SELECT 1 FROM settings LIMIT 1').get();
+    readErrorLogged = false;
+    return true;
+  } catch (e) {
+    if (!readErrorLogged) console.error('[health] database not readable:', (e as Error).message);
+    readErrorLogged = true;
+    return false;
+  } finally {
+    probe?.close();
+  }
+}
+
 export function userCount(): number {
   return (db.prepare('SELECT COUNT(*) as count FROM users').get() as { count: number }).count;
 }

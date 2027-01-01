@@ -8,6 +8,8 @@
  * Sans terminal (entrée redirigée, `docker exec` sans `-it`), le script
  * s'arrête en erreur sans rien changer.
  *
+ * Messages en anglais : ils s'adressent à qui installe FriRSS.
+ *
  * Usage :  node scripts/reset-password.js [username]
  *          (username par défaut : premier administrateur local actif)
  */
@@ -39,6 +41,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Erreur :', err.message);
+  console.error('Error:', err.message);
   process.exit(1);
 });

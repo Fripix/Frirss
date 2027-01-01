@@ -176,6 +176,19 @@ async function purgeMatching(pattern: string): Promise<void> {
   }
 }
 
+/**
+ * Ferme la connexion à l'arrêt du serveur. `QUIT` passe après les écritures déjà
+ * parties ; une seconde au plus, un Redis muet ne doit pas retenir l'arrêt.
+ */
+export async function cacheClose(): Promise<void> {
+  const open = client;
+  if (!open) return;
+  client = null;
+  const late = new Promise<void>((resolve) => { setTimeout(resolve, 1_000); });
+  await Promise.race([open.quit().catch(() => {}), late]);
+  open.disconnect();
+}
+
 export async function cacheGet(key: string): Promise<string | null> {
   if (!client) return null;
   try { return await client.get(key); } catch { return null; }

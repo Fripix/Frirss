@@ -4,6 +4,8 @@ import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import BottomSheet from './BottomSheet';
 
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+
 afterEach(cleanup);
 
 beforeEach(() => {
@@ -34,6 +36,29 @@ function touchEvent(type: string, touches: unknown[]): Event {
   Object.defineProperty(event, 'touches', { value: touches, configurable: true });
   return event;
 }
+
+// Point 72 : VoiceOver ne sait ni tirer la poignée ni trouver le voile. La
+// poignée est un bouton nommé, le premier de la feuille, comme sur iOS.
+describe('BottomSheet — fermer sans geste', () => {
+  it('la poignée est un bouton « Fermer », avant le titre, et ferme', () => {
+    const onClose = vi.fn();
+    const { getByRole } = render(
+      <BottomSheet open onClose={onClose} title="Menu">
+        <button type="button">Action</button>
+      </BottomSheet>,
+    );
+    const grip = getByRole('button', { name: 'app.close' });
+    expect(getByRole('dialog').firstElementChild).toBe(grip);
+    fireEvent.click(grip);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('une feuille sans rien à toucher se ferme aussi au clavier', () => {
+    const { getByRole } = render(<BottomSheet open onClose={() => {}} title="Menu"><p>Rien</p></BottomSheet>);
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    expect(document.activeElement).toBe(getByRole('button', { name: 'app.close' }));
+  });
+});
 
 describe('BottomSheet — fenêtre de grâce du fond', () => {
   it('un clic sur le fond juste après l’ouverture ne ferme pas la feuille', () => {

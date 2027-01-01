@@ -835,6 +835,7 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
         className="prefs-tap-btn group flex items-center justify-center cursor-pointer flex-shrink-0"
         title={t('preferences.labels.chooseColor')}
         aria-label={t('app.labelValue', { label: t('preferences.labels.chooseColor'), value: labelName })}
+        aria-haspopup="dialog"
         aria-expanded={open}
       >
         <span

@@ -94,6 +94,30 @@ describe('écran « ajouter un serveur » après la connexion', () => {
     expect(await add({ response: { status: 500 } })).toBe(i18n.t('login.errorServer'));
   });
 
+  // Sans « https:// », le navigateur refusait le formulaire (champ `type=url`).
+  it('adresse sans schéma : acceptée, complétée en quittant le champ et à l’envoi', async () => {
+    backend.getServers.mockResolvedValue([]);
+    backend.addServer.mockResolvedValue({ id: 9 });
+    render(<Login />);
+    await settle();
+    fireEvent.change(urlField()!, { target: { value: ' rss.example.com/ ' } });
+    expect((urlField() as HTMLInputElement).checkValidity()).toBe(true);
+    await act(async () => { fireEvent.submit(urlField()!.closest('form')!); });
+    await settle();
+    expect(freshrssLogin).toHaveBeenCalledWith('https://rss.example.com', '', '');
+    expect(backend.addServer).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://rss.example.com' }));
+    fireEvent.change(urlField()!, { target: { value: ' localhost:8080 ' } });
+    fireEvent.blur(urlField()!);
+    expect((urlField() as HTMLInputElement).value).toBe('http://localhost:8080');
+  });
+
+  it('rappelle d’activer l’accès par API dans FreshRSS', async () => {
+    backend.getServers.mockResolvedValue([]);
+    render(<Login />);
+    await settle();
+    expect(document.body.textContent).toContain(i18n.t('login.apiAccessHint'));
+  });
+
   // L'étape restait à « serveur » : la session fermée, le même écran, dont
   // chaque ajout échouait jusqu'au rechargement (W3-3).
   it('« Déconnexion » ramène à l’écran de connexion', async () => {

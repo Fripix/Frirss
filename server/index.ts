@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import db from './db.js';
+import db, { databaseReadable } from './db.js';
 import authRoutes from './routes/auth.js';
 import serversRoutes from './routes/servers.js';
 import preferencesRoutes from './routes/preferences.js';
@@ -20,6 +20,8 @@ import { adminBackupRouter, setupBackupRouter, RESTORE_PATH } from './routes/bac
 import { migrateEncryptTokens } from './crypto.js';
 import { accessLog } from './accessLog.js';
 import { startBackgroundSync } from './worker.js';
+import { cacheClose } from './cache.js';
+import { stopOnSignal } from './shutdown.js';
 import { APP_VERSION } from './version.js';
 
 // Encrypt any FreshRSS tokens still stored in plaintext (one-time, idempotent)
@@ -101,11 +103,7 @@ app.use('/api/instapaper', instapaperRoutes);
 // ── Health check ────────────────────────────────────────────────────
 const startedAt = Date.now();
 app.get('/api/health', (req, res) => {
-  let dbOk = false;
-  try {
-    db.prepare('SELECT 1').get();
-    dbOk = true;
-  } catch { /* db unreachable */ }
+  const dbOk = databaseReadable();
   res.status(dbOk ? 200 : 503).json({
     status: dbOk ? 'ok' : 'degraded',
     version: APP_VERSION,
@@ -182,12 +180,21 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 // ── Start ───────────────────────────────────────────────────────────
 // Skip the listener under test — supertest binds its own ephemeral port.
 if (process.env.NODE_ENV !== 'test') {
-  const onListen = () => {
+  // Express 5 y remet aussi l'échec d'écoute (port déjà pris).
+  const onListen = (err?: Error) => {
+    if (err) throw err;
     console.log(`FriRSS backend listening on ${BACKEND_HOST ?? '*'}:${PORT}`);
   };
-  if (BACKEND_HOST) app.listen(Number(PORT), BACKEND_HOST, onListen);
-  else app.listen(PORT, onListen);
-  startBackgroundSync(); // no-op unless REDIS_URL + CACHE_SYNC_INTERVAL are set
+  const server = BACKEND_HOST
+    ? app.listen(Number(PORT), BACKEND_HOST, onListen)
+    : app.listen(PORT, onListen);
+  const stopBackgroundSync = startBackgroundSync(); // no-op unless REDIS_URL + CACHE_SYNC_INTERVAL are set
+  stopOnSignal(server, async () => {
+    stopBackgroundSync();
+    await cacheClose();
+    // En dernier, et juste avant la sortie : plus rien ne peut s'en servir.
+    db.close();
+  });
 }
 
 export default app;

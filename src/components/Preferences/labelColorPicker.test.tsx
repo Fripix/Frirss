@@ -62,6 +62,7 @@ function openPicker(label = 'Veille') {
 describe('Sélecteur de couleur d’étiquette — Échap (L-19)', () => {
   it('Échap ferme le sélecteur seul : les Préférences restent ouvertes, le focus revient au bouton', () => {
     const { trigger, popover } = openPicker();
+    expect([trigger.getAttribute('aria-haspopup'), trigger.getAttribute('aria-expanded')]).toEqual(['dialog', 'true']);
     // Rendu sous <body>, hors du panneau ; le focus y est entré.
     expect(screen.getByRole('dialog', { name: 'preferences.title' }).contains(popover)).toBe(false);
     expect(popover.contains(document.activeElement)).toBe(true);

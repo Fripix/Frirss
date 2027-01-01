@@ -85,7 +85,7 @@ describe('FeedContextMenu — le serveur change pendant le désabonnement', () =
     render(<FeedContextMenu feed={feed} x={10} y={10} onRename={yes} onDelete={onDelete} onClose={onClose} />);
     fireEvent.click(screen.getByText('sidebar.unsubscribe'));
     await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
     expect(onDelete).toHaveBeenCalledTimes(1);
     act(() => { useAuthStore.setState({ activeServerId: '2' }); });
     expect(onClose).not.toHaveBeenCalled();
@@ -105,7 +105,7 @@ describe('FeedContextMenu — se désabonner et renommer', () => {
     const onClose = vi.fn();
     render(<FeedContextMenu feed={feed} x={10} y={10} onRename={yes} onDelete={onDelete} onClose={onClose} />);
     fireEvent.click(screen.getByText('sidebar.unsubscribe'));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     fireEvent.pointerDown(dialog);
     const confirm = within(dialog).getByRole('button', { name: 'sidebar.unsubscribe' });
     fireEvent.click(confirm);
@@ -122,7 +122,7 @@ describe('FeedContextMenu — se désabonner et renommer', () => {
     render(<FeedContextMenu feed={feed} x={10} y={10} onRename={yes} onDelete={async () => false} onClose={() => {}} />);
     fireEvent.click(screen.getByText('sidebar.unsubscribe'));
     await grace();
-    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'sidebar.unsubscribe' })); });
     expect(useUiStore.getState().toasts.map((x) => x.message)).toContain('sidebar.unsubscribeFailed');
   });
 
@@ -148,10 +148,10 @@ describe('FeedContextMenu — Échap pendant le désabonnement', () => {
     render(<FeedContextMenu feed={feed} x={10} y={10} onRename={yes} onDelete={pending} onClose={onClose} />);
     fireEvent.click(screen.getByText('sidebar.unsubscribe'));
     await act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'sidebar.unsubscribe' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'sidebar.unsubscribe' }));
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 });
 

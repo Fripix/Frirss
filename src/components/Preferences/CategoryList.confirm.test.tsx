@@ -32,7 +32,7 @@ describe('Préférences › Flux › Catégories — supprimer', () => {
     deleteCategory.mockResolvedValue(false);
     render(<CategoryList />);
     fireEvent.click(screen.getByRole('button', { name: 'preferences.categories.delete : Tech' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     expect(within(dialog).getByText('preferences.categories.deleteTitle:Tech')).toBeTruthy();
     expect(within(dialog).getByText('preferences.categories.deleteWarning')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'preferences.categories.confirmDelete' }));
@@ -41,11 +41,11 @@ describe('Préférences › Flux › Catégories — supprimer', () => {
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'preferences.categories.confirmDelete' })); });
     expect(deleteCategory).toHaveBeenCalledWith('user/-/label/Tech');
     expect(useUiStore.getState().toasts.map((x) => x.message)).toContain('preferences.categories.failed');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
   // Deux serveurs ont souvent une catégorie du même nom : le champ et la question
   // passaient à celle de l'autre.
-  it.each([['la question', 'delete', 'dialog'], ['le champ de renommage', 'rename', 'textbox']])('%s se ferme quand le serveur change', (_n, action, role) => {
+  it.each([['la question', 'delete', 'alertdialog'], ['le champ de renommage', 'rename', 'textbox']])('%s se ferme quand le serveur change', (_n, action, role) => {
     act(() => { useAuthStore.setState({ activeServerId: '1' }); });
     render(<CategoryList />);
     fireEvent.click(screen.getByRole('button', { name: `preferences.categories.${action} : Tech` }));
@@ -67,7 +67,7 @@ describe('Préférences › Flux › Catégories — supprimer', () => {
     expect(deleteCategory).toHaveBeenCalledTimes(1);
     act(() => { useAuthStore.setState({ activeServerId: '2' }); useFeedStore.setState({ subscriptions: [] }); });
     act(() => { useFeedStore.setState({ subscriptions: [...tech] }); });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     await act(async () => { finish(true); });
     expect(deleteCategory).toHaveBeenCalledTimes(1);
   });
@@ -79,13 +79,13 @@ describe('Préférences › Flux › Catégories — supprimer', () => {
     const trigger = screen.getByRole('button', { name: 'preferences.categories.delete : Tech' });
     trigger.focus();
     fireEvent.click(trigger);
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     expect(dialog.contains(document.activeElement)).toBe(true);
     await act(async () => {
       if (how === 'cancel') fireEvent.click(within(dialog).getByRole('button', { name: 'dialog.cancel' }));
       else fireEvent.keyDown(document, { key: 'Escape' });
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'preferences.categories.delete : Tech' }));
   });
 

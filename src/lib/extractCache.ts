@@ -5,10 +5,10 @@
 import type { ExtractedContent } from '../utils/extractContent';
 import { isOffline } from './network';
 import { EXTRACT_VERSION } from './extractVersion';
-import { dbGet, dbPut, dbRecent, dbEvictOlderThan, dbPinFor, dbUnpinExcept, pinnedFor, type ExtractRecord } from './extractStore';
+import { dbGet, dbPut, dbRecent, dbEvictOlderThan, dbDeleteUnpinned, dbPinFor, dbUnpinExcept, pinnedFor, type ExtractRecord } from './extractStore';
 
 const MEM_MAX = 80;
-const RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const mem = new Map<string, ExtractedContent>();
 
@@ -108,9 +108,10 @@ export async function putExtract(
 /** App start: evict content older than the retention window, then warm the
  *  in-memory LRU with the most recent entries so reads are instant. Offline,
  *  nothing is evicted: after a month without network, these are the only full
- *  articles left to read (same rule as `warmOfflineCache` for the lists). */
-export async function hydrateExtractCache(): Promise<void> {
-  if (!isOffline()) await dbEvictOlderThan(Date.now() - RETENTION_MS);
+ *  articles left to read (same rule as `warmOfflineCache` for the lists).
+ *  `days`: longer when the offline preparation keeps longer (`retentionDays`). */
+export async function hydrateExtractCache(days = 30): Promise<void> {
+  if (!isOffline()) await dbEvictOlderThan(Date.now() - days * DAY_MS);
   const recent = await dbRecent(MEM_MAX);
   // Oldest first, then what was read meanwhile: `memSet` drops the first entry.
   const opened = [...mem];
@@ -129,6 +130,12 @@ export function pinExtract(id: string, scope: string): Promise<void> {
  *  scope's favorites are left alone — the store is shared by all of them. */
 export function unpinExtractsExcept(ids: ReadonlySet<string>, scope: string): Promise<void> {
   return dbUnpinExcept(ids, scope);
+}
+
+/** Articles the offline choice no longer keeps. Out of memory too: still there,
+ *  the next preparation would take them for stored, and not store them. */
+export async function dropExtracts(ids: readonly string[]): Promise<void> {
+  for (const id of await dbDeleteUnpinned(ids)) mem.delete(id);
 }
 
 const REVALIDATE_AFTER_MS = 12 * 60 * 60 * 1000; // 12h

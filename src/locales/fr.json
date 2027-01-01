@@ -160,7 +160,8 @@
     "openSource": "Ouvrir l’original",
     "copyLink": "Copier le lien",
     "labels": "Étiquettes…",
-    "share": "Partager…"
+    "share": "Partager…",
+    "unread": "Non lu"
   },
   "swipe": {
     "read": "Lu",
@@ -528,12 +529,13 @@
       "nextUnreadFeed": "Flux suivant avec non-lus",
       "markAllRead": "Tout marquer comme lu",
       "instapaper": "Enregistrer sur Instapaper",
-      "unassigned": "Aucune touche"
+      "unassigned": "Aucune touche",
+      "removeKey": "Retirer la touche de « {{action}} »"
     },
     "offline": {
       "prepareTitle": "Préparer",
-      "hint": "Télécharge les 30 derniers jours de tous les flux (textes + images) pour la lecture hors ligne. Consomme du réseau — privilégiez le Wi-Fi.",
-      "button": "Préparer le hors ligne (30 j)",
+      "hint": "Télécharge les articles récents de vos flux (textes + images) pour la lecture hors ligne. Consomme du réseau — privilégiez le Wi-Fi.",
+      "button": "Préparer le hors ligne",
       "preparing": "Préparation…",
       "done": "Hors ligne prêt",
       "auto": "Mettre à jour automatiquement à l’ouverture",
@@ -581,7 +583,19 @@
       "doneMissing_one": "Hors ligne prêt : {{count}} article, dont {{full}} sur {{wanted}} avec l’article complet attendu",
       "doneMissing_other": "Hors ligne prêt : {{count}} articles, dont {{full}} sur {{wanted}} avec l’article complet attendu",
       "missingFull_one": "{{count}} article s’ouvrira avec le contenu RSS : son article complet n’a pas pu être obtenu. La prochaine préparation le redemandera.",
-      "missingFull_other": "{{count}} articles s’ouvriront avec le contenu RSS : leur article complet n’a pas pu être obtenu. La prochaine préparation les redemandera."
+      "missingFull_other": "{{count}} articles s’ouvriront avec le contenu RSS : leur article complet n’a pas pu être obtenu. La prochaine préparation les redemandera.",
+      "readingFeeds": "Lecture des flux : {{done}} sur {{total}}",
+      "failed": "Préparation impossible : aucun flux n’a pu être lu. Réessayez dans un instant.",
+      "interrupted": "Préparation interrompue par une erreur. Relancez-la : ce qui est déjà téléchargé reste.",
+      "stoppedEarly": "Préparation arrêtée avant le premier article.",
+      "feedsFailed_one": "{{count}} flux n’a pas pu être lu : il garde sa copie précédente.",
+      "feedsFailed_other": "{{count}} flux n’ont pas pu être lus : ils gardent leur copie précédente.",
+      "keepDays": "Jours gardés",
+      "keepDaysHint": "Une durée plus longue télécharge plus d’articles, jusqu’à 400 par flux ; une plus courte libère de la place à la prochaine préparation.",
+      "categories": "Catégories téléchargées",
+      "categoriesHint": "Une catégorie désactivée quitte l’appareil à la prochaine préparation, sauf vos favoris et « À lire plus tard ». Une nouvelle catégorie est téléchargée d’office.",
+      "categoriesAll": "Toutes",
+      "categoriesSome": "{{kept}} sur {{total}}"
     },
     "refresh": {
       "title": "Relève",
@@ -816,7 +830,8 @@
         "counts": "compteurs, chiffres, nombre, non lus, badges",
         "reset": "par défaut, remettre à zéro, restaurer, annuler",
         "muted": "filtrer, bloquer, ignorer, mot-clé",
-        "swipe": "glisser geste gauche droite"
+        "swipe": "glisser geste gauche droite",
+        "opml": "OPML, sauvegarde, migrer, transférer, abonnements, lecteur RSS"
       }
     },
     "swipe": {
@@ -828,6 +843,34 @@
       "readLater": "Plus tard",
       "star": "Favori",
       "none": "Rien"
+    },
+    "opml": {
+      "title": "Importer ou exporter les flux",
+      "hint": "Un fichier OPML contient vos flux et leurs catégories. Les autres lecteurs RSS savent aussi l’ouvrir.",
+      "secret": "Certaines adresses de flux contiennent une clé privée : vérifiez le fichier exporté avant de le partager.",
+      "server": "Serveur concerné : {{name}}",
+      "export": "Exporter mes flux",
+      "import": "Importer un fichier…",
+      "importing": "Import en cours. FreshRSS va aussi chercher les articles : cela peut prendre une minute.",
+      "exportFailed": "L’export a échoué. Réessayez.",
+      "importFailed": "L’import a échoué. Réessayez.",
+      "offline": "Hors ligne : l’import et l’export ont besoin du réseau.",
+      "invalid": "Ce fichier n’est pas un fichier OPML valide.",
+      "empty": "Ce fichier ne contient aucun flux.",
+      "tooLarge": "Ce fichier est trop gros : FreshRSS accepte 1 Mo au maximum.",
+      "ask_one": "Importer {{count}} flux ?",
+      "ask_other": "Importer {{count}} flux ?",
+      "known_one": "{{count}} est déjà là : il garde sa catégorie et prend le nom écrit dans le fichier.",
+      "known_other": "{{count}} sont déjà là : ils gardent leur catégorie et prennent le nom écrit dans le fichier.",
+      "warning": "Les flux ne se retirent ensuite qu’un par un.",
+      "added_one": "{{count}} flux ajouté.",
+      "added_other": "{{count}} flux ajoutés.",
+      "partial_one": "{{count}} flux ajouté. FreshRSS a refusé une partie du fichier.",
+      "partial_other": "{{count}} flux ajoutés. FreshRSS a refusé une partie du fichier.",
+      "nothingNew": "Fichier importé : aucun nouveau flux.",
+      "done": "Fichier importé.",
+      "refused": "FreshRSS a refusé ce fichier.",
+      "noAnswer": "FreshRSS n’a pas encore fini. L’import peut continuer en arrière-plan : regardez la liste des flux dans quelques minutes."
     }
   },
   "login": {
@@ -884,7 +927,11 @@
     "hidePassword": "Masquer le mot de passe",
     "emailPlaceholder": "nom@example.com",
     "errorSsoLinkRequired": "Un compte FriRSS utilise déjà cette adresse e-mail. Connectez-vous avec son mot de passe, puis liez-le au SSO dans Préférences › Compte.",
-    "sessionEnded": "Votre session a été fermée par le serveur. Reconnectez-vous pour continuer."
+    "sessionEnded": "Votre session a été fermée par le serveur. Reconnectez-vous pour continuer.",
+    "apiAccessHint": "L’accès par API doit aussi être activé : FreshRSS › Configuration › Authentification › « Autoriser l’accès par API »",
+    "forgotPassword": "Mot de passe oublié ?",
+    "forgotHelp": "FriRSS n’envoie pas d’e-mail de réinitialisation. Un administrateur peut définir un nouveau mot de passe dans Préférences › Administration.",
+    "forgotAdmin": "Plus aucun administrateur ne peut entrer ? Voir la commande de secours"
   },
   "admin": {
     "users": "Utilisateurs",

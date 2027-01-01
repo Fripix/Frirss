@@ -160,7 +160,8 @@
     "openSource": "Apri l'originale",
     "copyLink": "Copia link",
     "labels": "Etichette…",
-    "share": "Condividi…"
+    "share": "Condividi…",
+    "unread": "Non letto"
   },
   "swipe": {
     "read": "Letto",
@@ -528,12 +529,13 @@
       "nextUnreadFeed": "Feed successivo con articoli non letti",
       "markAllRead": "Segna tutto come letto",
       "instapaper": "Salva su Instapaper",
-      "unassigned": "Nessun tasto"
+      "unassigned": "Nessun tasto",
+      "removeKey": "Rimuovi il tasto di «{{action}}»"
     },
     "offline": {
       "prepareTitle": "Preparazione",
-      "hint": "Scarica gli ultimi 30 giorni di tutti i feed (testo + immagini) per la lettura offline. Consuma dati — meglio il Wi-Fi.",
-      "button": "Prepara offline (30 giorni)",
+      "hint": "Scarica gli articoli recenti dei tuoi feed (testo + immagini) per la lettura offline. Consuma dati — meglio il Wi-Fi.",
+      "button": "Prepara offline",
       "preparing": "Preparazione…",
       "done": "Offline pronto",
       "auto": "Aggiorna all'apertura",
@@ -581,7 +583,19 @@
       "doneMissing_one": "Offline pronto: {{count}} articolo, di cui {{full}} su {{wanted}} con l’articolo completo previsto",
       "doneMissing_other": "Offline pronto: {{count}} articoli, di cui {{full}} su {{wanted}} con l’articolo completo previsto",
       "missingFull_one": "{{count}} articolo si aprirà con il contenuto RSS: non è stato possibile ottenere l’articolo completo. La prossima preparazione lo richiederà.",
-      "missingFull_other": "{{count}} articoli si apriranno con il contenuto RSS: non è stato possibile ottenere l’articolo completo. La prossima preparazione li richiederà."
+      "missingFull_other": "{{count}} articoli si apriranno con il contenuto RSS: non è stato possibile ottenere l’articolo completo. La prossima preparazione li richiederà.",
+      "readingFeeds": "Lettura dei feed: {{done}} su {{total}}",
+      "failed": "Preparazione non riuscita: nessun feed è stato letto. Riprova tra un momento.",
+      "interrupted": "Preparazione interrotta da un errore. Riavviala: ciò che è già scaricato resta.",
+      "stoppedEarly": "Preparazione interrotta prima del primo articolo.",
+      "feedsFailed_one": "{{count}} feed non è stato letto: conserva la copia precedente.",
+      "feedsFailed_other": "{{count}} feed non sono stati letti: conservano la copia precedente.",
+      "keepDays": "Giorni conservati",
+      "keepDaysHint": "Un periodo più lungo scarica più articoli, fino a 400 per feed; uno più breve libera spazio alla prossima preparazione.",
+      "categories": "Categorie scaricate",
+      "categoriesHint": "Una categoria disattivata lascia il dispositivo alla prossima preparazione, tranne i tuoi preferiti e «Leggi più tardi». Una nuova categoria viene scaricata automaticamente.",
+      "categoriesAll": "Tutte",
+      "categoriesSome": "{{kept}} su {{total}}"
     },
     "refresh": {
       "title": "Aggiornamento",
@@ -816,7 +830,8 @@
         "counts": "contatori, numeri, non letti",
         "reset": "predefinito, ripristinare, reimpostare",
         "muted": "filtrare, bloccare, ignorare, nascondere, parola chiave",
-        "swipe": "gesto scorrere sinistra destra"
+        "swipe": "gesto scorrere sinistra destra",
+        "opml": "OPML, copia, migrare, trasferire, iscrizioni, lettore RSS"
       }
     },
     "swipe": {
@@ -828,6 +843,34 @@
       "readLater": "Più tardi",
       "star": "Preferito",
       "none": "Niente"
+    },
+    "opml": {
+      "title": "Importare o esportare i feed",
+      "hint": "Un file OPML contiene i tuoi feed e le loro categorie. Anche gli altri lettori RSS possono aprirlo.",
+      "secret": "Alcuni indirizzi di feed contengono una chiave privata: controlla il file esportato prima di condividerlo.",
+      "server": "Server interessato: {{name}}",
+      "export": "Esporta i miei feed",
+      "import": "Importa un file…",
+      "importing": "Importazione in corso. FreshRSS scarica anche gli articoli: può richiedere un minuto.",
+      "exportFailed": "L’esportazione non è riuscita. Riprova.",
+      "importFailed": "L’importazione non è riuscita. Riprova.",
+      "offline": "Offline: importazione ed esportazione richiedono una connessione.",
+      "invalid": "Questo file non è un file OPML valido.",
+      "empty": "Questo file non contiene alcun feed.",
+      "tooLarge": "Questo file è troppo grande: FreshRSS accetta al massimo 1 MB.",
+      "ask_one": "Importare {{count}} feed?",
+      "ask_other": "Importare {{count}} feed?",
+      "known_one": "{{count}} è già presente: mantiene la sua categoria e prende il nome scritto nel file.",
+      "known_other": "{{count}} sono già presenti: mantengono la loro categoria e prendono il nome scritto nel file.",
+      "warning": "In seguito i feed si possono rimuovere solo uno alla volta.",
+      "added_one": "{{count}} feed aggiunto.",
+      "added_other": "{{count}} feed aggiunti.",
+      "partial_one": "{{count}} feed aggiunto. FreshRSS ha rifiutato una parte del file.",
+      "partial_other": "{{count}} feed aggiunti. FreshRSS ha rifiutato una parte del file.",
+      "nothingNew": "File importato: nessun nuovo feed.",
+      "done": "File importato.",
+      "refused": "FreshRSS ha rifiutato questo file.",
+      "noAnswer": "FreshRSS non ha ancora finito. L’importazione può continuare in background: controlla l’elenco dei feed tra qualche minuto."
     }
   },
   "login": {
@@ -884,7 +927,11 @@
     "hidePassword": "Nascondi la password",
     "emailPlaceholder": "nome@example.com",
     "errorSsoLinkRequired": "Un account FriRSS usa già questo indirizzo email. Accedi con la sua password, poi collegalo al SSO in Preferenze › Account.",
-    "sessionEnded": "Il server ha chiuso la tua sessione. Accedi di nuovo per continuare."
+    "sessionEnded": "Il server ha chiuso la tua sessione. Accedi di nuovo per continuare.",
+    "apiAccessHint": "Anche l’accesso API deve essere attivo: FreshRSS › Configurazione › Autenticazione › «Consentire l’accesso all’API»",
+    "forgotPassword": "Password dimenticata?",
+    "forgotHelp": "FriRSS non invia email di reimpostazione. Un amministratore può impostare una nuova password in Preferenze › Amministrazione.",
+    "forgotAdmin": "Nessun amministratore riesce a entrare? Vedi il comando di emergenza"
   },
   "admin": {
     "users": "Utenti",

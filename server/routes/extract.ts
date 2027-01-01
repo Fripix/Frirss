@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
-import { assertTargetSafe, fetchUpstream, finishError, proxyRateLimiter, UnresolvedTargetError } from './proxy.js';
+import { assertTargetSafe, fetchUpstream, finishError, loggableTarget, proxyRateLimiter, UnresolvedTargetError } from './proxy.js';
 import { cacheEnabled, cacheGet, cacheSet, extractKey } from '../cache.js';
 import { decodeBody } from '../charset.js';
 import { ScriptStripper } from '../stripScripts.js';
@@ -8,24 +8,6 @@ import { EXTRACT_USER_AGENT } from '../userAgent.js';
 import { extractInWorker, ExtractorBusyError, ExtractTimeoutError, ExtractWorkerCrashedError, PageTooComplexError, withExtractSlot } from '../extract.js';
 
 const router = Router();
-
-/**
- * Ce que le journal a le droit de retenir d'une cible d'extraction : l'ORIGINE,
- * jamais le chemin.
- *
- * Le chemin d'une cible d'extraction est l'URL d'un article, donc une donnée de
- * lecture — exactement ce que le journal d'accès a cessé d'écrire
- * (`server/accessLog.ts`). Le laisser passer par `finishError` défaisait ce
- * choix sur les chemins qui se répètent le plus : un domaine d'article mort
- * (`ENOTFOUND`) est le refus le plus fréquent de cette route, et un balayage
- * hors ligne en rencontre des dizaines.
- *
- * Ce que la trace garde : l'hôte visé, qui est ce qui compte pour un balayage
- * SSRF comme pour une panne d'amont.
- */
-function loggableTarget(url: string): string {
-  try { return new URL(url).origin; } catch { return '<url invalide>'; }
-}
 
 /**
  * Taille maximale du corps téléchargé avant analyse.
@@ -246,6 +228,12 @@ export function forgetExtractFailuresForTests(): void {
 /** Récupère la page et l'extrait. Une seule exécution sert tous les appelants. */
 async function produce(url: string, key: string | null, account: string): Promise<Outcome> {
   const json = (status: number, body: unknown): Outcome => ({ status, body: JSON.stringify(body) });
+  // Un échec qui tient au site le nomme au journal : la ligne d'accès ne dit
+  // que `/api/extract 502`. `reason` est un texte d'ici, jamais un mot du site.
+  const failed = (reason: string, status: number, body: unknown): Outcome => {
+    console.warn('Extract error:', reason, '→', loggableTarget(url));
+    return json(status, body);
+  };
 
   let html: string;
   try {
@@ -271,7 +259,7 @@ async function produce(url: string, key: string | null, account: string): Promis
       // Seul ce 502-ci le porte ; celui de `finishError` (amont injoignable)
       // garde le repli. Le statut d'un site public ne révèle rien : une cible
       // interne n'arrive jamais jusqu'ici (garde anti-SSRF).
-      return json(502, { error: 'Upstream request failed', upstreamStatus: upstream.status });
+      return failed(`site answered ${upstream.status}`, 502, { error: 'Upstream request failed', upstreamStatus: upstream.status });
     }
     // Le type est vérifié AVANT de lire quoi que ce soit : une vidéo ou un PDF
     // n'a pas d'article à extraire, et n'a donc aucune raison d'être avalé.
@@ -283,18 +271,18 @@ async function produce(url: string, key: string | null, account: string): Promis
     const ctype = upstream.headers.get('content-type') || '';
     if (ctype && !HTML_TYPES.test(ctype)) {
       upstream.body?.cancel().catch(() => {});
-      return json(415, { error: 'Unsupported content type' });
+      return failed('not a web page', 415, { error: 'Unsupported content type' });
     }
     html = await readBoundedText(upstream, MAX_HTML_BYTES, BODY_TIMEOUT_MS, MAX_DOWNLOAD_BYTES);
     // Sans type, seul ce qui ressemble à du HTML est une page : un binaire
     // (zip, gz…) donnait un « article » de bruit, mis en cache pour toute
     // l'instance, et un texte brut faisait lever l'analyseur.
-    if (!ctype && !looksLikeMarkup(html)) return json(415, { error: 'Unsupported content type' });
+    if (!ctype && !looksLikeMarkup(html)) return failed('not a web page', 415, { error: 'Unsupported content type' });
   } catch (err) {
     // Dépassement de taille : 413, sur lequel le client ne se replie pas — son
     // repli, plafonné au même 2 Mo, retéléchargeait la page pour échouer.
     // Le reste remonte à l'appelant, qui le passe à `finishError`.
-    if (err instanceof BodyTooLargeError) return json(413, { error: 'Upstream response too large' });
+    if (err instanceof BodyTooLargeError) return failed('page too large', 413, { error: 'Upstream response too large' });
     throw err;
   }
 
@@ -317,7 +305,7 @@ async function produce(url: string, key: string | null, account: string): Promis
     // serveur chargé peut le dépasser sur une page ordinaire. Ni gardé ici,
     // ni retenu par le client, qui peut réessayer ; `timedOut` lui dit
     // seulement de ne pas se replier (l'onglet paierait la même analyse).
-    if (err instanceof ExtractTimeoutError) return json(504, { error: 'Extraction timed out', timedOut: true });
+    if (err instanceof ExtractTimeoutError) return failed('extraction timed out', 504, { error: 'Extraction timed out', timedOut: true });
     // Worker mort sans réponse : passager, ni gardé ici ni retenu par le
     // client. `crashed` le distingue du 502 nu d'un site injoignable, sur
     // lequel le client se replie : il referait l'analyse dans l'onglet, sans
@@ -332,7 +320,7 @@ async function produce(url: string, key: string | null, account: string): Promis
     // pas se replier — son extracteur relirait la même page — et de la
     // retenir pour la session.
     if (err instanceof PageTooComplexError) {
-      const refused = json(422, { error: 'Page too complex', tooComplex: true });
+      const refused = failed(`page too complex (${err.reason})`, 422, { error: 'Page too complex', tooComplex: true });
       rememberFailure(url, refused);
       return refused;
     }
@@ -343,7 +331,7 @@ async function produce(url: string, key: string | null, account: string): Promis
   // (N-2, vérification 1.9.0) : il relirait le même HTML, analyse comprise,
   // dans l'onglet ; il retient la page pour la session.
   if (!article) {
-    const unreadable = json(422, { error: 'Not extractable' });
+    const unreadable = failed('no article found', 422, { error: 'Not extractable' });
     rememberFailure(url, unreadable);
     return unreadable;
   }

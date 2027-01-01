@@ -265,6 +265,19 @@ jobs:
           done
           echo "FRIRSS_PORT moves nginx and the health check, PORT cannot move Node, Node is not reachable without nginx, bad values stop the start"
 
+      # Node est le PID 1 : sans gestionnaire de SIGTERM, `docker stop` attendait
+      # ses dix secondes puis tuait le conteneur (code 137).
+      - name: Assert docker stop is quick and clean
+        run: |
+          start=$(date +%s)
+          docker stop frirss >/dev/null
+          took=$(( $(date +%s) - start ))
+          code=$(docker inspect --format '{{.State.ExitCode}}' frirss)
+          if [ "$code" != 0 ] || [ "$took" -ge 8 ]; then
+            echo "::error::docker stop took ${took}s, exit code $code"; docker logs --tail 20 frirss; exit 1
+          fi
+          echo "stopped in ${took}s, exit code 0"
+
       - name: Stop container
         if: always()
         run: docker rm -f frirss frirss-port || true

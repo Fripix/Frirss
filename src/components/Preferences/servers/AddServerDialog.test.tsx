@@ -50,6 +50,21 @@ describe('AddServerDialog', () => {
     expect(attrs('login.serverName')).toEqual([null, null, null]);
   });
 
+  it('adresse sans schéma : acceptée, complétée en quittant le champ et à l’envoi', async () => {
+    vi.mocked(login).mockResolvedValue('tok');
+    vi.mocked(addServer).mockResolvedValue({ id: 4 } as never);
+    render(<AddServerDialog onClose={() => {}} onAdded={() => {}} />);
+    const url = screen.getByLabelText('login.serverUrl') as HTMLInputElement;
+    fireEvent.change(url, { target: { value: ' nas.local:8080 ' } });
+    fireEvent.blur(url);
+    expect(url.value).toBe('http://nas.local:8080');
+    fireEvent.change(url, { target: { value: 'rss.example.com/' } });
+    expect(url.checkValidity()).toBe(true);
+    await act(async () => { fireEvent.submit(document.querySelector('form')!); });
+    expect(login).toHaveBeenCalledWith('https://rss.example.com', '', '');
+    expect(screen.getByText('login.apiAccessHint')).toBeTruthy();
+  });
+
   // Android : le Retour ferme la fenêtre, pas les Préférences derrière elle.
   it('le Retour Android ferme la fenêtre', async () => {
     const onClose = vi.fn();

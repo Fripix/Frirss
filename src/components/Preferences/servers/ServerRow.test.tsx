@@ -163,7 +163,7 @@ describe('ServerRow — supprimer passe par la boîte de confirmation', () => {
     const props = baseProps();
     const { getByText, getByRole } = render(<ServerRow {...props} onRename={vi.fn()} />);
     fireEvent.click(getByText('servers.delete').closest('button') as HTMLButtonElement);
-    const dialog = getByRole('dialog');
+    const dialog = getByRole('alertdialog');
     const confirm = within(dialog).getByRole('button', { name: 'servers.delete' });
     fireEvent.click(confirm);
     expect(props.onDelete).not.toHaveBeenCalled();

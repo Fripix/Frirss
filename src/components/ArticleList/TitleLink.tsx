@@ -7,6 +7,8 @@ interface TitleLinkProps {
   url: string | undefined;
   /** Ouverture native (clic molette, ⌘/Ctrl/Maj-clic) : l'appelant marque lu, sans sélectionner. */
   onOpenedInBackground?: () => void;
+  /** Le nom du lien pour un lecteur d'écran : le titre, et « Non lu » s'il l'est. */
+  label: string;
   children: ReactNode;
 }
 
@@ -51,7 +53,7 @@ interface TitleLinkProps {
  * ligne dans l'élément du titre, qui garde ellipse, coupure à deux lignes,
  * graisse lu / non lu et les `<mark>` de la recherche.
  */
-export default function TitleLink({ url, onOpenedInBackground, children }: TitleLinkProps) {
+export default function TitleLink({ url, onOpenedInBackground, label, children }: TitleLinkProps) {
   const href = safeHref(url);
   if (!href) return <>{children}</>;
   return (
@@ -62,6 +64,7 @@ export default function TitleLink({ url, onOpenedInBackground, children }: Title
       tabIndex={-1}
       draggable={false}
       data-row-link=""
+      aria-label={label}
       className="article-title-link"
       onClick={(e) => {
         // Le clic molette appartient au seul `onAuxClick` : un navigateur qui

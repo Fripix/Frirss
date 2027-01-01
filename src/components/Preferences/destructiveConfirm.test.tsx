@@ -37,7 +37,7 @@ describe('actions qui suppriment : une confirmation', () => {
     render(<KeyboardTab />);
     fireEvent.click(screen.getByRole('button', { name: 'preferences.shortcuts.resetShortcuts' }));
     expect(reset).not.toHaveBeenCalled();
-    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'preferences.shortcuts.reset' });
+    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'preferences.shortcuts.reset' });
     await pastGrace();
     await act(async () => { fireEvent.click(confirm); });
     expect(reset).toHaveBeenCalledTimes(1);
@@ -48,7 +48,7 @@ describe('actions qui suppriment : une confirmation', () => {
     render(<KeysBlock />);
     fireEvent.click(screen.getByRole('button', { name: 'ai.keys.clear' }));
     expect(setAiUserKey).not.toHaveBeenCalled();
-    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'ai.keys.clear' });
+    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ai.keys.clear' });
     await pastGrace();
     await act(async () => { fireEvent.click(confirm); });
     expect(setAiUserKey).toHaveBeenCalledWith('p1', null);

@@ -160,7 +160,8 @@
     "openSource": "打开原文",
     "copyLink": "复制链接",
     "labels": "标签…",
-    "share": "分享…"
+    "share": "分享…",
+    "unread": "未读"
   },
   "swipe": {
     "read": "已读",
@@ -527,12 +528,13 @@
       "nextUnreadFeed": "下一个有未读的订阅源",
       "markAllRead": "全部标为已读",
       "instapaper": "保存到 Instapaper",
-      "unassigned": "未设置按键"
+      "unassigned": "未设置按键",
+      "removeKey": "移除“{{action}}”的按键"
     },
     "offline": {
       "prepareTitle": "准备",
-      "hint": "缓存全部订阅源最近 30 天的内容（文字 + 图片），供离线阅读。会消耗流量，建议在 Wi-Fi 下使用。",
-      "button": "缓存离线内容（30 天）",
+      "hint": "缓存订阅源最近的文章（文字 + 图片），供离线阅读。会消耗流量，建议在 Wi-Fi 下使用。",
+      "button": "缓存离线内容",
       "preparing": "准备中…",
       "done": "离线内容已就绪",
       "auto": "打开应用时自动更新",
@@ -580,7 +582,19 @@
       "doneMissing_one": "离线内容已就绪：{{count}} 篇文章，其中 {{wanted}} 篇应有全文，已获取 {{full}} 篇",
       "doneMissing_other": "离线内容已就绪：{{count}} 篇文章，其中 {{wanted}} 篇应有全文，已获取 {{full}} 篇",
       "missingFull_one": "{{count}} 篇文章将以 RSS 内容打开：未能获取其全文。下次准备时会重新请求。",
-      "missingFull_other": "{{count}} 篇文章将以 RSS 内容打开：未能获取其全文。下次准备时会重新请求。"
+      "missingFull_other": "{{count}} 篇文章将以 RSS 内容打开：未能获取其全文。下次准备时会重新请求。",
+      "readingFeeds": "正在读取订阅源：{{done}} / {{total}}",
+      "failed": "无法准备：未能读取任何订阅源。请稍后重试。",
+      "interrupted": "准备因错误中断。请重新开始：已下载的内容会保留。",
+      "stoppedEarly": "准备在第一篇文章之前已停止。",
+      "feedsFailed_one": "{{count}} 个订阅源未能读取：保留之前的副本。",
+      "feedsFailed_other": "{{count}} 个订阅源未能读取：保留之前的副本。",
+      "keepDays": "保留天数",
+      "keepDaysHint": "时间越长，下载的文章越多（每个订阅源最多 400 篇）；缩短后，下次准备时会释放空间。",
+      "categories": "下载的分类",
+      "categoriesHint": "关闭的分类会在下次准备时从设备中移除，收藏和“稍后阅读”除外。新建的分类默认会下载。",
+      "categoriesAll": "全部",
+      "categoriesSome": "{{kept}} / {{total}}"
     },
     "refresh": {
       "title": "刷新",
@@ -813,7 +827,8 @@
         "counts": "计数, 数字, 未读",
         "reset": "默认, 重置, 恢复",
         "muted": "过滤, 屏蔽, 忽略, 隐藏, 关键词",
-        "swipe": "手势 滑动 左 右"
+        "swipe": "手势 滑动 左 右",
+        "opml": "OPML, 备份, 迁移, 转移, 订阅, RSS 阅读器"
       }
     },
     "swipe": {
@@ -825,6 +840,34 @@
       "readLater": "稍后",
       "star": "收藏",
       "none": "无"
+    },
+    "opml": {
+      "title": "导入或导出订阅源",
+      "hint": "OPML 文件包含你的订阅源及其分类，其他 RSS 阅读器也能打开。",
+      "secret": "有些订阅源地址包含私人密钥：分享导出的文件前请先检查。",
+      "server": "所涉及的服务器：{{name}}",
+      "export": "导出我的订阅源",
+      "import": "导入文件…",
+      "importing": "正在导入。FreshRSS 还在获取文章，可能需要一分钟。",
+      "exportFailed": "导出失败，请重试。",
+      "importFailed": "导入失败，请重试。",
+      "offline": "离线：导入和导出需要网络连接。",
+      "invalid": "此文件不是有效的 OPML 文件。",
+      "empty": "此文件不包含任何订阅源。",
+      "tooLarge": "此文件过大：FreshRSS 最多接受 1 MB。",
+      "ask_one": "导入 {{count}} 个订阅源？",
+      "ask_other": "导入 {{count}} 个订阅源？",
+      "known_one": "其中 {{count}} 个已存在：保留原有分类，并采用文件中的名称。",
+      "known_other": "其中 {{count}} 个已存在：保留原有分类，并采用文件中的名称。",
+      "warning": "之后只能逐个移除订阅源。",
+      "added_one": "已添加 {{count}} 个订阅源。",
+      "added_other": "已添加 {{count}} 个订阅源。",
+      "partial_one": "已添加 {{count}} 个订阅源。FreshRSS 拒绝了文件的一部分。",
+      "partial_other": "已添加 {{count}} 个订阅源。FreshRSS 拒绝了文件的一部分。",
+      "nothingNew": "文件已导入：没有新的订阅源。",
+      "done": "文件已导入。",
+      "refused": "FreshRSS 拒绝了此文件。",
+      "noAnswer": "FreshRSS 尚未完成。导入可能仍在后台进行：请几分钟后查看订阅源列表。"
     }
   },
   "login": {
@@ -881,7 +924,11 @@
     "errorServerUnresolved": "FriRSS 无法解析该服务器的地址：DNS 解析器没有响应。请检查主机名后重试。",
     "emailPlaceholder": "name@example.com",
     "errorSsoLinkRequired": "已有 FriRSS 账户使用此电子邮件地址。请用其密码登录，然后在 偏好设置 › 账户 中将其关联到 SSO。",
-    "sessionEnded": "服务器已结束您的会话。请重新登录以继续。"
+    "sessionEnded": "服务器已结束您的会话。请重新登录以继续。",
+    "apiAccessHint": "还需启用 API 访问：FreshRSS › 设置 › 认证 ›“允许 API 访问”",
+    "forgotPassword": "忘记密码？",
+    "forgotHelp": "FriRSS 不会发送重置邮件。管理员可以在 偏好设置 › 管理 中设置新密码。",
+    "forgotAdmin": "没有管理员能登录？查看救援命令"
   },
   "admin": {
     "users": "用户",

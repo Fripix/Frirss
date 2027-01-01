@@ -45,7 +45,8 @@ export function shortcutRefusal(
   action: string,
   shortcuts: Record<string, string>,
 ): ShortcutRefusal | null {
-  if (RESERVED_KEYS.has(key) || FUNCTION_KEY.test(key)) return { reason: 'reserved' };
+  // `''` est « aucune touche » : un événement sans nom de touche ne l'attribue pas.
+  if (!key || RESERVED_KEYS.has(key) || FUNCTION_KEY.test(key)) return { reason: 'reserved' };
   const owner = Object.keys(shortcuts).find((a) => a !== action && shortcuts[a] === key);
   return owner ? { reason: 'taken', action: owner } : null;
 }

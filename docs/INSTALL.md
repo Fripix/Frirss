@@ -195,15 +195,22 @@ To take a copy out of a running container, use the snapshot script rather than
 `cp`:
 
 ```bash
-docker exec frirss node scripts/backup-db.js /app/data/backups
+docker exec frirss node scripts/backup-db.js
 ```
+
+The copy lands in the `backups` folder of your data directory, named after the
+date and time (UTC); add a path to the command to put it elsewhere. Unlike the
+export above it is **not encrypted** and holds every key, so keep it somewhere
+private. Old copies are never deleted: clear them out yourself, and keep one off
+that machine.
 
 It goes through SQLite's `.backup()` API: atomic, and safe while the server is
 writing. Copying `frirss.db` on its own is **not** a valid backup — the most
 recent writes live in the `-wal` file beside it.
 
-Locked out of every admin account? `docker exec -it frirss node
-scripts/reset-password.js` sets a new password from the terminal. It needs the
+### Locked out of every admin account
+
+`docker exec -it frirss node scripts/reset-password.js` sets a new password from the terminal. It needs the
 `-it`: the password is typed (or pasted) at the prompt, and without a terminal
 the script exits with an error and changes nothing. It picks the first active
 local admin; add a username to choose another account.

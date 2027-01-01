@@ -160,7 +160,8 @@
     "openSource": "Open original",
     "copyLink": "Copy link",
     "labels": "Tags…",
-    "share": "Share…"
+    "share": "Share…",
+    "unread": "Unread"
   },
   "swipe": {
     "read": "Read",
@@ -527,12 +528,13 @@
       "nextUnreadFeed": "Next feed with unread articles",
       "markAllRead": "Mark all as read",
       "instapaper": "Save to Instapaper",
-      "unassigned": "No key"
+      "unassigned": "No key",
+      "removeKey": "Remove the key for “{{action}}”"
     },
     "offline": {
       "prepareTitle": "Prepare",
-      "hint": "Download the last 30 days of all feeds (text + images) for offline reading. Uses data — prefer Wi-Fi.",
-      "button": "Prepare offline (30 days)",
+      "hint": "Download the recent articles of your feeds (text + images) for offline reading. Uses data — prefer Wi-Fi.",
+      "button": "Prepare offline",
       "preparing": "Preparing…",
       "done": "Offline ready",
       "auto": "Auto-update on app open",
@@ -580,7 +582,19 @@
       "doneMissing_one": "Offline ready: {{count}} article, {{full}} of {{wanted}} with the expected full article",
       "doneMissing_other": "Offline ready: {{count}} articles, {{full}} of {{wanted}} with the expected full article",
       "missingFull_one": "{{count}} article will open with its RSS content: its full article could not be fetched. The next preparation will ask for it again.",
-      "missingFull_other": "{{count}} articles will open with their RSS content: their full article could not be fetched. The next preparation will ask for them again."
+      "missingFull_other": "{{count}} articles will open with their RSS content: their full article could not be fetched. The next preparation will ask for them again.",
+      "readingFeeds": "Reading feeds: {{done}} of {{total}}",
+      "failed": "Could not prepare: no feed could be read. Try again in a moment.",
+      "interrupted": "Preparation interrupted by an error. Start it again: what is already downloaded stays.",
+      "stoppedEarly": "Preparation stopped before the first article.",
+      "feedsFailed_one": "{{count}} feed could not be read: it keeps its previous copy.",
+      "feedsFailed_other": "{{count}} feeds could not be read: they keep their previous copy.",
+      "keepDays": "Days kept",
+      "keepDaysHint": "A longer period downloads more articles, up to 400 per feed; a shorter one frees up space at the next preparation.",
+      "categories": "Downloaded categories",
+      "categoriesHint": "A category you turn off leaves the device at the next preparation, except your favorites and “Read later”. A new category is downloaded by default.",
+      "categoriesAll": "All",
+      "categoriesSome": "{{kept}} of {{total}}"
     },
     "refresh": {
       "title": "Refresh",
@@ -813,7 +827,8 @@
         "counts": "counters, numbers, unread, badges",
         "reset": "default, restore, revert, undo",
         "muted": "filter, block, ignore, hide, keyword",
-        "swipe": "gesture slide left right"
+        "swipe": "gesture slide left right",
+        "opml": "OPML, backup, move, migrate, transfer, subscriptions, RSS reader"
       }
     },
     "swipe": {
@@ -825,6 +840,34 @@
       "readLater": "Later",
       "star": "Favorite",
       "none": "Nothing"
+    },
+    "opml": {
+      "title": "Import or export feeds",
+      "hint": "An OPML file holds your feeds and their categories. Other RSS readers can open it too.",
+      "secret": "Some feed addresses contain a private key: check the exported file before sharing it.",
+      "server": "Server concerned: {{name}}",
+      "export": "Export my feeds",
+      "import": "Import a file…",
+      "importing": "Importing. FreshRSS is fetching the articles too: this can take a minute.",
+      "exportFailed": "The export failed. Try again.",
+      "importFailed": "The import failed. Try again.",
+      "offline": "Offline: importing and exporting need a connection.",
+      "invalid": "This file is not a valid OPML file.",
+      "empty": "This file contains no feeds.",
+      "tooLarge": "This file is too large: FreshRSS accepts 1 MB at most.",
+      "ask_one": "Import {{count}} feed?",
+      "ask_other": "Import {{count}} feeds?",
+      "known_one": "{{count}} of them is already there: it keeps its category and takes the name from the file.",
+      "known_other": "{{count}} of them are already there: they keep their category and take the name from the file.",
+      "warning": "Feeds can only be removed one at a time afterwards.",
+      "added_one": "{{count}} feed added.",
+      "added_other": "{{count}} feeds added.",
+      "partial_one": "{{count}} feed added. FreshRSS refused part of the file.",
+      "partial_other": "{{count}} feeds added. FreshRSS refused part of the file.",
+      "nothingNew": "File imported: no new feeds.",
+      "done": "File imported.",
+      "refused": "FreshRSS refused this file.",
+      "noAnswer": "FreshRSS has not finished yet. The import may go on in the background: check the feed list in a few minutes."
     }
   },
   "login": {
@@ -881,7 +924,11 @@
     "hidePassword": "Hide password",
     "emailPlaceholder": "name@example.com",
     "errorSsoLinkRequired": "A FriRSS account already uses this email address. Log in with its password, then link it to SSO in Preferences › Account.",
-    "sessionEnded": "Your session was closed by the server. Log in again to continue."
+    "sessionEnded": "Your session was closed by the server. Log in again to continue.",
+    "apiAccessHint": "API access must be on too: FreshRSS › Settings › Authentication › “Allow API access”",
+    "forgotPassword": "Forgot password?",
+    "forgotHelp": "FriRSS sends no reset email. An administrator can set a new password in Preferences › Administration.",
+    "forgotAdmin": "No administrator can get in? See the rescue command"
   },
   "admin": {
     "users": "Users",

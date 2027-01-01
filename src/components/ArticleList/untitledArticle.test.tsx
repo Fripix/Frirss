@@ -41,7 +41,7 @@ describe('article sans titre — libellé posé au rendu', () => {
         onSelect={noop} onToggleStar={noop} onToggleRead={noop} onToggleReadLater={noop} onOpenSource={noop} />,
     );
     expect(container.querySelector('.article-card__title')?.textContent).toBe('articleList.untitled');
-    expect(container.querySelector('[aria-label="articleList.untitled"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="articleRow.unread, articleList.untitled"]')).not.toBeNull();
   });
 
   it('feuille du menu d’article : son titre', () => {

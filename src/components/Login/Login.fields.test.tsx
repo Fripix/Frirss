@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor, fireEvent, act } from '@testing-library/react';
+import fs from 'node:fs';
 
 const backend = vi.hoisted(() => ({
   getAuthStatus: vi.fn(async () => ({ hasUsers: true, registrationEnabled: true })),
@@ -84,6 +85,39 @@ describe('écran de connexion — le navigateur n’a plus de place', () => {
     await waitFor(() => expect(useAuthStore.getState().backendToken).toBe('jwt'));
     expect(useUiStore.getState().toasts).toEqual([]);
     expect(localStorage.getItem('frirss_backendToken')).toBe('jwt');
+  });
+});
+
+/* Aucun e-mail de réinitialisation n'existe : sans aide, un mot de passe oublié
+ * n'avait aucune issue visible. Repliée, et identique pour tout le monde : elle
+ * ne dit rien d'un compte. */
+describe('écran de connexion — mot de passe oublié', () => {
+  const help = (c: HTMLElement) => c.querySelector('details');
+
+  it('repliée sous le bouton, elle mène à l’administrateur et au guide public', async () => {
+    const { container } = render(<Login />);
+    await field(container, 'password');
+    await waitFor(() => expect(help(container)).toBeTruthy());
+    expect(help(container)!.open).toBe(false);
+    expect(help(container)!.querySelector('summary')!.textContent).toBe(i18n.t('login.forgotPassword'));
+    expect(help(container)!.textContent).toContain(i18n.t('login.forgotHelp'));
+    const link = help(container)!.querySelector('a')!;
+    const [, anchor] = link.href.split('/blob/main/docs/INSTALL.md#');
+    const titles = [...fs.readFileSync('docs/INSTALL.md', 'utf8').matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-'));
+    expect(titles).toContain(anchor);
+  });
+
+  it('pas à l’inscription, ni sans formulaire local (SSO seul)', async () => {
+    backend.getAuthStatus.mockResolvedValueOnce({ hasUsers: false, registrationEnabled: false });
+    const first = render(<Login />);
+    await field(first.container, 'confirmPassword');
+    expect(help(first.container)).toBeNull();
+    cleanup();
+    backend.getOidcConfig.mockResolvedValueOnce({ enabled: true, ssoOnly: true, buttonLabel: 'Authentik' } as never);
+    const { container } = render(<Login />);
+    await waitFor(() => expect(container.querySelector('#password')).toBeNull());
+    expect(container.textContent).toContain('Authentik');
+    expect(help(container)).toBeNull();
   });
 });
 

@@ -160,7 +160,8 @@
     "openSource": "Abrir el original",
     "copyLink": "Copiar enlace",
     "labels": "Etiquetas…",
-    "share": "Compartir…"
+    "share": "Compartir…",
+    "unread": "No leído"
   },
   "swipe": {
     "read": "Leído",
@@ -528,12 +529,13 @@
       "nextUnreadFeed": "Siguiente feed con artículos sin leer",
       "markAllRead": "Marcar todo como leído",
       "instapaper": "Guardar en Instapaper",
-      "unassigned": "Sin tecla"
+      "unassigned": "Sin tecla",
+      "removeKey": "Quitar la tecla de «{{action}}»"
     },
     "offline": {
       "prepareTitle": "Preparar",
-      "hint": "Descarga los últimos 30 días de todas las fuentes (texto + imágenes) para leer sin conexión. Usa datos — mejor con Wi-Fi.",
-      "button": "Preparar sin conexión (30 días)",
+      "hint": "Descarga los artículos recientes de sus fuentes (texto + imágenes) para leer sin conexión. Usa datos — mejor con Wi-Fi.",
+      "button": "Preparar sin conexión",
       "preparing": "Preparando…",
       "done": "Listo sin conexión",
       "auto": "Actualizar al abrir la app",
@@ -581,7 +583,19 @@
       "doneMissing_one": "Listo sin conexión: {{count}} artículo, {{full}} de {{wanted}} con el artículo completo previsto",
       "doneMissing_other": "Listo sin conexión: {{count}} artículos, {{full}} de {{wanted}} con el artículo completo previsto",
       "missingFull_one": "{{count}} artículo se abrirá con el contenido RSS: no se pudo obtener su artículo completo. La próxima preparación lo volverá a pedir.",
-      "missingFull_other": "{{count}} artículos se abrirán con el contenido RSS: no se pudo obtener su artículo completo. La próxima preparación los volverá a pedir."
+      "missingFull_other": "{{count}} artículos se abrirán con el contenido RSS: no se pudo obtener su artículo completo. La próxima preparación los volverá a pedir.",
+      "readingFeeds": "Leyendo las fuentes: {{done}} de {{total}}",
+      "failed": "No se pudo preparar: no se pudo leer ninguna fuente. Inténtelo de nuevo en un momento.",
+      "interrupted": "Preparación interrumpida por un error. Vuelva a iniciarla: lo ya descargado se conserva.",
+      "stoppedEarly": "Preparación detenida antes del primer artículo.",
+      "feedsFailed_one": "{{count}} fuente no se pudo leer: conserva su copia anterior.",
+      "feedsFailed_other": "{{count}} fuentes no se pudieron leer: conservan su copia anterior.",
+      "keepDays": "Días conservados",
+      "keepDaysHint": "Un periodo más largo descarga más artículos, hasta 400 por fuente; uno más corto libera espacio en la próxima preparación.",
+      "categories": "Categorías descargadas",
+      "categoriesHint": "Una categoría desactivada sale del dispositivo en la próxima preparación, salvo sus favoritos y «Leer más tarde». Una categoría nueva se descarga por defecto.",
+      "categoriesAll": "Todas",
+      "categoriesSome": "{{kept}} de {{total}}"
     },
     "refresh": {
       "title": "Actualización",
@@ -816,7 +830,8 @@
         "counts": "contadores, números, no leídos",
         "reset": "por defecto, restablecer, restaurar",
         "muted": "filtrar, bloquear, ignorar, ocultar, palabra clave",
-        "swipe": "gesto deslizar izquierda derecha"
+        "swipe": "gesto deslizar izquierda derecha",
+        "opml": "OPML, copia, migrar, transferir, suscripciones, lector RSS"
       }
     },
     "swipe": {
@@ -828,6 +843,34 @@
       "readLater": "Más tarde",
       "star": "Favorito",
       "none": "Nada"
+    },
+    "opml": {
+      "title": "Importar o exportar fuentes",
+      "hint": "Un archivo OPML contiene tus fuentes y sus categorías. Otros lectores RSS también pueden abrirlo.",
+      "secret": "Algunas direcciones de fuentes contienen una clave privada: revisa el archivo exportado antes de compartirlo.",
+      "server": "Servidor afectado: {{name}}",
+      "export": "Exportar mis fuentes",
+      "import": "Importar un archivo…",
+      "importing": "Importando. FreshRSS también descarga los artículos: puede tardar un minuto.",
+      "exportFailed": "La exportación ha fallado. Inténtalo de nuevo.",
+      "importFailed": "La importación ha fallado. Inténtalo de nuevo.",
+      "offline": "Sin conexión: importar y exportar requieren conexión.",
+      "invalid": "Este archivo no es un archivo OPML válido.",
+      "empty": "Este archivo no contiene ninguna fuente.",
+      "tooLarge": "Este archivo es demasiado grande: FreshRSS acepta 1 MB como máximo.",
+      "ask_one": "¿Importar {{count}} fuente?",
+      "ask_other": "¿Importar {{count}} fuentes?",
+      "known_one": "{{count}} ya existe: conserva su categoría y toma el nombre del archivo.",
+      "known_other": "{{count}} ya existen: conservan su categoría y toman el nombre del archivo.",
+      "warning": "Después, las fuentes solo se pueden quitar de una en una.",
+      "added_one": "{{count}} fuente añadida.",
+      "added_other": "{{count}} fuentes añadidas.",
+      "partial_one": "{{count}} fuente añadida. FreshRSS ha rechazado una parte del archivo.",
+      "partial_other": "{{count}} fuentes añadidas. FreshRSS ha rechazado una parte del archivo.",
+      "nothingNew": "Archivo importado: ninguna fuente nueva.",
+      "done": "Archivo importado.",
+      "refused": "FreshRSS ha rechazado este archivo.",
+      "noAnswer": "FreshRSS aún no ha terminado. La importación puede continuar en segundo plano: mira la lista de fuentes dentro de unos minutos."
     }
   },
   "login": {
@@ -884,7 +927,11 @@
     "hidePassword": "Ocultar la contraseña",
     "emailPlaceholder": "nombre@example.com",
     "errorSsoLinkRequired": "Una cuenta de FriRSS ya usa esta dirección de correo. Inicia sesión con su contraseña y vincúlala al SSO en Preferencias › Cuenta.",
-    "sessionEnded": "El servidor ha cerrado tu sesión. Vuelve a iniciar sesión para continuar."
+    "sessionEnded": "El servidor ha cerrado tu sesión. Vuelve a iniciar sesión para continuar.",
+    "apiAccessHint": "El acceso a la API también debe estar activado: FreshRSS › Configuración › Identificación › «Concederle acceso a la API»",
+    "forgotPassword": "¿Has olvidado la contraseña?",
+    "forgotHelp": "FriRSS no envía correos para restablecerla. Un administrador puede definir una nueva en Preferencias › Administración.",
+    "forgotAdmin": "¿Ningún administrador puede entrar? Ver el comando de rescate"
   },
   "admin": {
     "users": "Usuarios",

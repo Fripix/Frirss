@@ -13,6 +13,7 @@ import { cachedImageStats, type CachedImageStats } from '../../lib/imageCache';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useNumberDraft } from '../../hooks/useNumberDraft';
 import ConfirmDialog from '../ConfirmDialog';
+import OfflineChoices from './OfflineChoices';
 import { PrefCard, PrefHeading, PrefIntro, PrefRow } from './prefsUi';
 import { prepRemainingMs, etaMessage } from '../../lib/offlinePrepEta';
 
@@ -84,7 +85,12 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
   // Arrêtée (« Annuler », réseau coupé, autre serveur) : tous les articles
   // n'ont pas été vus, elle ne se dit pas « prête » — « 3 articles complets
   // sur 6 » se lisait aussi sur une simple interruption.
-  const stopped = !!offlinePrep && (!!offlinePrep.cancelled || offlinePrep.done < offlinePrep.total);
+  const stopped = !!offlinePrep && (!!offlinePrep.stopped || !!offlinePrep.cancelled || offlinePrep.done < offlinePrep.total);
+  const reading = running && offlinePrep?.phase === 'lists';
+  const quarter = offlinePrep?.total ? Math.floor((4 * offlinePrep.done) / offlinePrep.total) / 4 : 0;
+  const spoken = cancelling ? t('preferences.offline.cancelling')
+    : reading ? t('preferences.offline.preparing')
+    : `${t('preferences.offline.preparing')} ${new Intl.NumberFormat(i18n.language, { style: 'percent' }).format(quarter)}`;
   const autoOffline = useUiStore((s) => s.autoOffline);
   const setAutoOffline = useUiStore((s) => s.setAutoOffline);
   const offlineImagePreset = useUiStore((s) => s.offlineImagePreset);
@@ -142,9 +148,9 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
             className="px-4 py-2 text-[13px] font-medium rounded-lg transition-colors disabled:opacity-50"
             style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
           >
-            {offlinePrep?.running
-              ? `${t('preferences.offline.preparing')} ${offlinePrep.done}/${offlinePrep.total || '…'}`
-              : t('preferences.offline.button')}
+            {!offlinePrep?.running ? t('preferences.offline.button')
+              : reading ? t('preferences.offline.preparing')
+              : `${t('preferences.offline.preparing')} ${offlinePrep.done}/${offlinePrep.total}`}
           </button>
           {/* Une préparation complète dure des dizaines de minutes : on peut
               l'arrêter. L'article en cours va au bout, d'où « Arrêt… ». */}
@@ -164,14 +170,16 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
             </button>
           )}
         </div>
+        {/* Les listes de tous les flux se lisent d'abord, parfois une minute :
+            sans ce compte, rien ne bougeait jusqu'au premier article. */}
+        {reading && !cancelling && (
+          <p className="text-xs mt-2 tabular-nums" style={{ color: 'var(--list-summary)' }}>
+            {t('preferences.offline.readingFeeds', { done: offlinePrep.done, total: offlinePrep.total })}
+          </p>
+        )}
         {eta && (
           <p className="text-xs mt-2" style={{ color: 'var(--list-summary)' }}>
             {eta}
-          </p>
-        )}
-        {waitingServer > 0 && (
-          <p role="status" className="text-xs mt-2" style={{ color: 'var(--list-summary)' }}>
-            {t('preferences.offline.waitingServer', { count: waitingServer })}
           </p>
         )}
         {!online && (
@@ -179,43 +187,65 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
             {t('preferences.offline.needsNetwork')}
           </p>
         )}
-        {offlinePrep && !offlinePrep.running && offlinePrep.phase === 'done' && (
-          <p className="text-xs mt-2" style={{ color: 'var(--list-summary)' }}>
-            {stopped
-              ? t('preferences.offline.cancelledReport', { done: offlinePrep.done, total: offlinePrep.total, count: offlinePrep.total })
-              : missingFull > 0
-                ? t('preferences.offline.doneMissing', { count: offlinePrep.done, full: wantFull - missingFull, wanted: wantFull })
-                : `${t('preferences.offline.done')} (${offlinePrep.total})`}
-            {missingFull > 0 && (
-              <span className="block">
-                {t('preferences.offline.missingFull', { count: missingFull })}
-              </span>
-            )}
-            {offlinePrep.imagesFound !== undefined && (
-              <span className="block">
-                {t('preferences.offline.imagesReport', {
-                  found: offlinePrep.imagesFound,
-                  stored: offlinePrep.imagesStored ?? 0,
-                })}
-                {offlinePrep.budgetStopped && ` · ${t('preferences.offline.imagesBudgetStopped')}`}
-                {offlinePrep.deviceFull && ` · ${t('preferences.offline.imagesDeviceFull')}`}
-              </span>
-            )}
-            {!!offlinePrep.imagesFailed && (
-              <span className="block opacity-80">
-                {t('preferences.offline.imagesFailed', { count: offlinePrep.imagesFailed })}
-              </span>
-            )}
-            {/* The raw error only matters when nothing at all got through —
-                otherwise it reads as a breakdown when 80% actually succeeded. */}
-            {offlinePrep.imagesError && !offlinePrep.imagesStored && (
-              <span className="block break-words" style={{ color: 'var(--accent)' }}>
-                {offlinePrep.imagesError}
-              </span>
-            )}
-          </p>
-        )}
+        {/* Une seule région annoncée, montée avant le premier mot (créée avec lui,
+            elle resterait muette) : le départ, chaque quart, puis le bilan. Le
+            compteur à l'écran bouge bien plus souvent, il n'en fait pas partie. */}
+        <div role="status">
+          {running && !waitingServer && <span className="sr-only">{spoken}</span>}
+          {waitingServer > 0 && (
+            <p className="text-xs mt-2" style={{ color: 'var(--list-summary)' }}>
+              {t('preferences.offline.waitingServer', { count: waitingServer })}
+            </p>
+          )}
+          {offlinePrep && !offlinePrep.running && offlinePrep.phase === 'done' && (
+            <p className="text-xs mt-2" style={{ color: 'var(--list-summary)' }}>
+              {offlinePrep.failed
+                ? t(offlinePrep.failed === 'feeds' ? 'preferences.offline.failed' : 'preferences.offline.interrupted')
+                : stopped
+                  ? offlinePrep.done
+                    ? t('preferences.offline.cancelledReport', { done: offlinePrep.done, total: offlinePrep.total, count: offlinePrep.total })
+                    : t('preferences.offline.stoppedEarly')
+                : missingFull > 0
+                  ? t('preferences.offline.doneMissing', { count: offlinePrep.done, full: wantFull - missingFull, wanted: wantFull })
+                  : `${t('preferences.offline.done')} (${offlinePrep.total})`}
+              {!!offlinePrep.feedsFailed && (
+                <span className="block">
+                  {t('preferences.offline.feedsFailed', { count: offlinePrep.feedsFailed })}
+                </span>
+              )}
+              {missingFull > 0 && (
+                <span className="block">
+                  {t('preferences.offline.missingFull', { count: missingFull })}
+                </span>
+              )}
+              {offlinePrep.done > 0 && offlinePrep.imagesFound !== undefined && (
+                <span className="block">
+                  {t('preferences.offline.imagesReport', {
+                    found: offlinePrep.imagesFound,
+                    stored: offlinePrep.imagesStored ?? 0,
+                  })}
+                  {offlinePrep.budgetStopped && ` · ${t('preferences.offline.imagesBudgetStopped')}`}
+                  {offlinePrep.deviceFull && ` · ${t('preferences.offline.imagesDeviceFull')}`}
+                </span>
+              )}
+              {!!offlinePrep.imagesFailed && (
+                <span className="block opacity-80">
+                  {t('preferences.offline.imagesFailed', { count: offlinePrep.imagesFailed })}
+                </span>
+              )}
+              {/* The raw error only matters when nothing at all got through —
+                  otherwise it reads as a breakdown when 80% actually succeeded. */}
+              {offlinePrep.imagesError && !offlinePrep.imagesStored && (
+                <span className="block break-words" style={{ color: 'var(--accent)' }}>
+                  {offlinePrep.imagesError}
+                </span>
+              )}
+            </p>
+          )}
+        </div>
       </div>
+
+      <OfflineChoices />
 
       {/* Auto-update toggle */}
       <PrefCard>

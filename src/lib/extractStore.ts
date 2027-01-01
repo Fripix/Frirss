@@ -142,6 +142,32 @@ export async function dbUnpinExcept(keep: ReadonlySet<string>, scope: string): P
   }
 }
 
+/**
+ * Delete these records, pinned ones excepted, and say which are gone. The pin
+ * is read in the same transaction: a favorite being warmed meanwhile stays.
+ */
+export async function dbDeleteUnpinned(ids: readonly string[]): Promise<string[]> {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve) => {
+      const gone: string[] = [];
+      const os = store(db, 'readwrite');
+      os.transaction.oncomplete = () => resolve(gone);
+      os.transaction.onabort = () => resolve([]);
+      for (const id of ids) {
+        const r = os.get(id);
+        r.onsuccess = () => {
+          if ((r.result as ExtractRecord | undefined)?.pinned) return;
+          os.delete(id);
+          gone.push(id);
+        };
+      }
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** Delete non-pinned records cached before `ts`. */
 export async function dbEvictOlderThan(ts: number): Promise<void> {
   try {

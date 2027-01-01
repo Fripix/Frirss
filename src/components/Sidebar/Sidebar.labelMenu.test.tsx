@@ -248,7 +248,7 @@ describe('Menu d’une étiquette — couleur', () => {
 describe('Menu d’une étiquette — supprimer', () => {
   const confirm = async () => {
     await settle(CONFIRM_GRACE_MS + 20);
-    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DELETE })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: DELETE })); });
     await settle();
   };
 
@@ -264,7 +264,7 @@ describe('Menu d’une étiquette — supprimer', () => {
     await confirm();
     expect(deleteLabel).toHaveBeenCalledExactlyOnceWith(L('Lire'));
     expect(useThemeStore.getState().labelColors).toEqual({});
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(document.activeElement).toBe(row('Zoo'));
   });
 

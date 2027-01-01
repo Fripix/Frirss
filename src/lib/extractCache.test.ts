@@ -14,13 +14,14 @@ vi.mock('./extractStore', async (importActual) => {
     dbEvictOlderThan: async (cutoff: number) => {
       for (const [id, rec] of rows) if (rec.cachedAt < cutoff && !rec.pinned) rows.delete(id);
     },
+    dbDeleteUnpinned: async (ids: string[]) => ids.filter((id) => !rows.get(id)?.pinned && (rows.delete(id), true)),
   };
 });
 
 const extractFullContent = vi.fn();
 vi.mock('../utils/extractContent', () => ({ extractFullContent: (url: string) => extractFullContent(url) }));
 
-const { revalidateIfStale, getExtract, getOutdatedExtract, putExtract, peekExtract, hydrateExtractCache } = await import('./extractCache');
+const { revalidateIfStale, getExtract, getOutdatedExtract, putExtract, peekExtract, hydrateExtractCache, dropExtracts } = await import('./extractCache');
 const { EXTRACT_VERSION } = await import('./extractVersion');
 
 const body = { title: 'T', content: '<p>fragment</p>', excerpt: '', byline: '', siteName: '', length: 8 };
@@ -138,6 +139,12 @@ describe('extractCache — l’éviction des 30 jours attend le réseau', () => 
     expect(rows.has('e1')).toBe(false);
     expect(rows.has('e2')).toBe(true);
   });
+
+  it('hors ligne réglé sur 90 jours : ils restent 90 jours', async () => {
+    rows.set('e3', { ...outdated('e3'), cachedAt: old });
+    await hydrateExtractCache(90);
+    expect(rows.has('e3')).toBe(true);
+  });
 });
 
 // Un favori gardé entier était remplacé, douze heures plus tard, par les trois
@@ -213,5 +220,17 @@ describe('extractCache — mémoire pleine', () => {
     expect(peekExtract('neuf')).toBeDefined();
     expect(peekExtract('m0')).toBeDefined();
     expect(peekExtract('m79')).toBeUndefined();
+  });
+});
+
+// Gardé en mémoire, un extrait rendu passait pour rangé : la préparation
+// suivante ne le remettait pas, et il manquait hors ligne après un rechargement.
+describe('extractCache — extraits que le choix hors ligne ne garde plus', () => {
+  it('partent du stockage et de la mémoire, sauf un favori épinglé', async () => {
+    await putExtract('d1', body);
+    await putExtract('d2', body, { pinned: true, scope: '7@1' });
+    await dropExtracts(['d1', 'd2']);
+    expect([rows.has('d1'), peekExtract('d1')]).toEqual([false, undefined]);
+    expect([rows.has('d2'), !!peekExtract('d2')]).toEqual([true, true]);
   });
 });

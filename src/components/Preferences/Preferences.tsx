@@ -203,6 +203,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   const scrollRef = useRef<HTMLDivElement>(null);
   const navListRef = useRef<HTMLUListElement>(null);
   const subListId = useId();
+  const themeSelectId = useId();
   const [subsBySection, setSubsBySection] = useState<Partial<Record<SectionId, SubSection[]>>>({});
   const subs = subsBySection[tab] ?? NO_SUBS;
   const [currentSub, setCurrentSub] = useState(0);
@@ -718,23 +719,30 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
                 garde le titre et la croix, à l'aise même à 320 px. Les thèmes
                 restent tous dans la section Apparence. */}
             {!isMobile && savedThemes.length > 1 && (
-              <select
-                value={theme.name}
-                aria-label={t('preferences.appearance.theme')}
-                onChange={(e) => sayMode(() => loadSavedTheme(e.target.value))}
-                className="text-[13px] px-2 py-1 rounded-md appearance-none cursor-pointer pr-6 prefs-tap-row min-w-[76px] flex-shrink truncate"
-                style={{
-                  border: '1px solid var(--panel-border)',
-                  color: 'var(--list-title)',
-                  background: `var(--panel-header-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238b8d9a'/%3E%3C/svg%3E") no-repeat right 8px center`,
-                }}
-              >
-                {savedThemes.map((t) => (
-                  <option key={t.name} value={t.name}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2 min-w-0">
+                {/* Serré (disposition d'ordinateur forcée sur un petit écran), la
+                    liste se réduit d'abord, puis le mot ; jamais la croix. */}
+                <label htmlFor={themeSelectId} className="text-[13px] min-w-0 truncate" style={{ color: 'var(--list-summary)' }}>
+                  {t('preferences.appearance.theme')}
+                </label>
+                <select
+                  id={themeSelectId}
+                  value={theme.name}
+                  onChange={(e) => sayMode(() => loadSavedTheme(e.target.value))}
+                  className="text-[13px] px-2 py-1 rounded-md appearance-none cursor-pointer pr-6 prefs-tap-row min-w-[76px] shrink-[1000] truncate"
+                  style={{
+                    border: '1px solid var(--panel-border)',
+                    color: 'var(--list-title)',
+                    background: `var(--panel-header-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238b8d9a'/%3E%3C/svg%3E") no-repeat right 8px center`,
+                  }}
+                >
+                  {savedThemes.map((t) => (
+                    <option key={t.name} value={t.name}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </div>
           <div className="flex items-center gap-1 flex-shrink-0 ml-auto">

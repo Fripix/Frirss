@@ -12,6 +12,7 @@ import { useUiStore } from '../stores/uiStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore } from '../stores/aiStore';
 import AddFeedDialog from '../components/Sidebar/AddFeedDialog';
+import ConfirmDialog from '../components/ConfirmDialog';
 import AddServerDialog from '../components/Preferences/servers/AddServerDialog';
 
 function Harness() {
@@ -106,4 +107,13 @@ describe.each([
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+});
+
+// Une question destructive est un `alertdialog` (point 72) : elle tient le
+// clavier comme les autres boîtes.
+it('une confirmation destructive coupe aussi les raccourcis', () => {
+  render(<><Harness /><ConfirmDialog open danger title="Supprimer ?" confirmLabel="Supprimer" onConfirm={() => {}} onCancel={() => {}} /></>);
+  for (const key of ['ArrowDown', 's', 't']) fireEvent.keyDown(screen.getByRole('button', { name: 'dialog.cancel' }), { key });
+  expect(next).not.toHaveBeenCalled();
+  expect(heard).toHaveLength(0);
 });

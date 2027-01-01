@@ -56,7 +56,7 @@ import { effectiveAutoExtract } from '../lib/effectiveAutoExtract';
 import { worthAutoExtracting } from '../lib/extractFailures';
 import { categoryStreamFeedIds, homeStreamId, mainStreamFeedIds, READING_LIST_STREAM } from '../lib/mainStream';
 import type { HomeEntry } from '../lib/unreadScope';
-import { peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
+import { dropExtracts, peekExtract, getExtract, getOutdatedExtract, putExtract, pinExtract, unpinExtractsExcept } from '../lib/extractCache';
 import { articleFind, listGet, listPut, listsPatch, listEvictOlderThan, listsWithoutSource, subsGet, subsPut, countsGet, countsPut, labelsGet, labelsPut, queueGet, queuePut, clearOfflineViews } from '../lib/offlineStore';
 import { computeRefreshDelta, type RefreshDelta } from '../lib/refreshDelta';
 import { countNewInView, viewFeedIds, arrivalsLeftAfterPage } from '../lib/newArticles';
@@ -68,6 +68,7 @@ import {
   type QueuedAction, type QueuedActionType,
 } from '../lib/actionQueue';
 import { articleImageUrls, imageBudget, prioritizeForOffline } from '../lib/offlineImages';
+import { DAY_MS, droppedByChoice, isFeedKept, retentionDays } from '../lib/offlineChoice';
 import { PREP_BUSY_RETRY_DELAYS_MS, waitUnless } from '../lib/prepBusyRetry';
 import { getStorageEstimate } from '../lib/storageEstimate';
 import { cacheImages, pruneImages } from '../lib/imageCache';
@@ -909,6 +910,33 @@ function reconcile(articles: Article[], filter: Filter, since: number): Article[
   return localWrites.overlay(scope, applyQueued(hideMutedArrivals(articles, keep), scope, keep), since, keep);
 }
 
+/**
+ * Relit Favoris et « À lire plus tard » (les cent premiers de chacun) et les
+ * range pour le hors ligne. `null` pour une liste illisible, qui garde sa copie ;
+ * `null` tout court quand le serveur ou le compte a changé entre-temps.
+ * Les clés et la portée sont celles du départ : une bascule pendant la lecture
+ * rangerait ceux du serveur quitté sous le nouveau.
+ */
+async function storeFavoriteLists(scope: string) {
+  const starredKey = viewKey(null, 'starred');
+  const readLaterKey = viewKey(null, 'readlater');
+  const since = localWrites.mark();
+  const [starred, readLater] = await Promise.all([
+    getStarredItems(100).catch(() => null),
+    getStreamContents(READ_LATER_LABEL, 100, null).catch(() => null),
+  ]);
+  if (offlineScope() !== scope) return null;
+  const keep = async (key: string, filter: Filter, read: typeof starred) => {
+    // Vide aussi : le dernier favori retiré ailleurs revenait hors ligne.
+    if (!Array.isArray(read?.items)) return null;
+    const articles = reconcile(read.items.map(normalizeArticle), filter, since);
+    // Lue en ordre de réception : sous une clé `published`, elle le dit.
+    await listPut(key, articles, read.continuation, undefined, parseViewKey(key)?.order === 'published');
+    return { articles, continuation: read.continuation };
+  };
+  return { starred: await keep(starredKey, 'starred', starred), readLater: await keep(readLaterKey, 'readlater', readLater) };
+}
+
 // ── Mots masqués ────────────────────────────────────────────────────
 // FreshRSS n'a pas de recherche dans son API, et ses propres filtres n'y sont
 // pas réglables : FriRSS examine donc lui-même ce qui arrive. Il marque lus les
@@ -1484,6 +1512,7 @@ export interface FeedState {
   offlinePrep: {
     running: boolean;
     phase: 'lists' | 'articles' | 'done';
+    /** Des flux lus pendant `lists`, des articles ensuite. */
     done: number;
     total: number;
     /** Image URLs the sweep found, and how many it actually stored. */
@@ -1501,6 +1530,12 @@ export interface FeedState {
     startedAt?: number;
     /** Arrêtée par « Annuler » (`cancelOfflinePrep`). */
     cancelled?: boolean;
+    /** Arrêtée avant d'avoir tout vu : « Annuler », réseau coupé, autre serveur. */
+    stopped?: boolean;
+    /** Aucun flux lisible (`feeds`), ou une erreur imprévue (`error`). */
+    failed?: 'feeds' | 'error';
+    /** Flux dont la liste n'a pas pu être lue : ils gardent leur copie précédente. */
+    feedsFailed?: number;
     /** Articles refusés pour occupation qui attendent leur reprise : posé
      *  pendant l'attente seulement (l'onglet dit qu'il attend le serveur). */
     waitingServer?: number;
@@ -1618,6 +1653,8 @@ export interface FeedState {
   addFeed: (feedUrl: string, title?: string, categoryId?: string, categoryLabel?: string) => Promise<boolean>;
   /** Motif du dernier `addFeed` échoué, pour le message de la boîte ; `null` après un succès. */
   addFeedError: AddFeedFailure | null;
+  /** Un fichier OPML vient d'être envoyé : relire les abonnements. Rend l'échec de la lecture. */
+  reloadAfterImport: () => Promise<ReadFailure | void>;
   removeFeed: (feedId: string) => Promise<boolean>;
   selectNextArticle: () => void;
   selectPrevArticle: () => void;
@@ -2839,45 +2876,28 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   // Offline warming: persist the favorites + read-later lists and pre-extract
   // their content (pinned → never auto-evicted) so they're fully readable
-  // offline. Also evicts cached lists older than the 30-day retention window.
+  // offline. Also evicts cached lists older than the retention window.
   warmOfflineCache: async () => {
     // Pas hors ligne : rien ne remplacerait les listes effacées.
     if (!isOffline()) {
-      listEvictOlderThan(Date.now() - 30 * 24 * 60 * 60 * 1000).catch(() => {});
+      listEvictOlderThan(Date.now() - retentionDays(useUiStore.getState().offlineDays) * DAY_MS).catch(() => {});
     }
     // Clés et portée relevées AVANT les attentes : une bascule pendant la
     // lecture des favoris rangeait ceux du serveur quitté sous le nouveau
     // (servis hors ligne sur le mauvais serveur), ou sous `@` après une
     // déconnexion — réécrits après l'effacement des vues du compte parti.
     const scope = offlineScope();
-    const starredKey = viewKey(null, 'starred');
-    const readLaterKey = viewKey(null, 'readlater');
     const sameScope = () => offlineScope() === scope;
-    const since = localWrites.mark();
     try {
-      const [starred, readLater] = await Promise.all([
-        getStarredItems(100).catch(() => null),
-        getStreamContents(READ_LATER_LABEL, 100, null).catch(() => null),
-      ]);
-      if (!sameScope()) return;
-      const pinned: Article[] = [];
-      // Vide aussi : le dernier favori retiré ailleurs revenait hors ligne.
-      if (Array.isArray(starred?.items)) {
-        const arts = reconcile(starred.items.map(normalizeArticle), 'starred', since);
-        // Lue en ordre de réception : sous une clé `published`, elle le dit.
-        await listPut(starredKey, arts, starred.continuation, undefined, parseViewKey(starredKey)?.order === 'published');
-        pinned.push(...arts);
-      }
-      if (Array.isArray(readLater?.items)) {
-        const arts = reconcile(readLater.items.map(normalizeArticle), 'readlater', since);
-        await listPut(readLaterKey, arts, readLater.continuation, undefined, parseViewKey(readLaterKey)?.order === 'published');
-        pinned.push(...arts);
-      }
+      const read = await storeFavoriteLists(scope);
+      if (!read) return;
+      const { starred, readLater } = read;
+      const pinned = [...(starred?.articles ?? []), ...(readLater?.articles ?? [])];
       // Both lists read whole: whatever else THIS scope pinned is no longer
       // starred nor read-later — once no scope pins it, its extract goes back
       // under the normal retention. Not on a truncated or failed list (it
       // would unpin what it never saw).
-      if (starred?.items && readLater?.items && starred.continuation == null && readLater.continuation == null) {
+      if (starred && readLater && starred.continuation == null && readLater.continuation == null) {
         unpinExtractsExcept(new Set(pinned.map((a) => a.id)), scope).catch(() => {});
       }
       // Extract + pin each (sequential, skip already cached) for offline reading.
@@ -2901,10 +2921,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     } catch { /* ignore */ }
   },
 
-  // Full offline preparation (manual, user-triggered): sweep every feed for the
-  // last 30 days — persist their lists, extract + cache content, and prefetch
-  // images into the service-worker cache (capped ~550 MB). Heavy and network-
-  // intensive, hence on-demand. Progress is exposed via `offlinePrep`.
+  // Full offline preparation (manual, user-triggered): sweep the feeds of the
+  // chosen categories over the chosen duration (`offlineChoice.ts`) — persist
+  // their lists, extract + cache content, and prefetch images up to the budget.
+  // Heavy and network-intensive, hence on-demand. Progress is exposed via
+  // `offlinePrep`.
   prepareOffline: async ({ userInitiated = false } = {}) => {
     if (get().offlinePrep?.running) return;
     if (isOffline()) return;
@@ -2916,7 +2937,15 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     if (userInitiated) {
       try { void navigator.storage?.persist?.().catch(() => {}); } catch { /* unsupported */ }
     }
-    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    // Les choix se lisent une fois : changés en route, ils valent pour la
+    // préparation suivante, sans que celle-ci range la moitié des flux sur
+    // 7 jours et l'autre sur 30.
+    const { offlineDays: days, offlineExcluded } = useUiStore.getState();
+    const excluded = offlineExcluded[String(useAuthStore.getState().activeServerId ?? '')] ?? [];
+    const subs = get().subscriptions;
+    const feeds = subs.filter((feed) => isFeedKept(feed, excluded));
+    const startedOn = Date.now();
+    const cutoff = startedOn - days * DAY_MS;
     // Figée au départ : la préparation dure plusieurs minutes, et la relire en
     // route étiquetait les images suivantes du nom du serveur où l'on venait
     // de passer — puis le balayage final tournait sous ce serveur-là avec la
@@ -2929,9 +2958,30 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // articles — l'article en cours va au bout. Une annulation interrompt
     // comme une coupure (`interrupted`) : pas de retrait final des images.
     prepCancelRequested = false;
-    set({ offlinePrep: { running: true, phase: 'lists', done: 0, total: 0 } });
+    set({ offlinePrep: { running: true, phase: 'lists', done: 0, total: feeds.length } });
     try {
-      const subs = get().subscriptions;
+      // Favoris et « À lire plus tard » restent entiers, quels que soient la
+      // durée et les catégories. Leurs listes sont relues d'abord : elles datent
+      // du démarrage, et un favori posé depuis n'y est pas. Les copies rangées
+      // comptent aussi, dans les trois ordres : la relecture peut échouer, et
+      // l'ordre avoir changé.
+      const favoritesRead = storeFavoriteLists(scope).catch(() => null)
+        .then(() => Promise.all(viewListKeys(scope, '').filter((key) => /^(starred|readlater)$/.test(parseViewKey(key)?.filter ?? ''))
+          .map((key) => listGet(key).catch(() => undefined))))
+        .then((lists) => lists.flatMap((list) => list?.articles ?? []));
+      /** Ceux que leur ancienne liste disait favoris : même absents des listes ci-dessus, ils gardent tout. */
+      const spared: Article[] = [];
+      /** Les articles complets que le choix ne garde plus, sauf un favori, un
+       *  geste en attente et l'article ouvert. */
+      const free = async (rows: Article[]) => {
+        const favoriteIds = new Set((await favoritesRead).map((a) => a.id));
+        const waiting = new Set(actionQueue.map((action) => action.articleId));
+        const now = localWrites.overlay(scope, applyQueued(rows, scope), 0);
+        const favorite = (a: Article) => a.starred || a.labels?.includes(READ_LATER_LABEL) || favoriteIds.has(a.id);
+        spared.push(...now.filter(favorite));
+        const gone = now.filter((a) => !favorite(a) && !waiting.has(a.id) && get().selectedArticle?.id !== a.id);
+        if (gone.length) await dropExtracts(gone.map((a) => a.id));
+      };
       const collected: Article[] = [];
       // Une préparation qui n'a pas vu toute la liste ne décide pas de ce qui ne
       // sert plus (voir le retrait, en fin de fonction) : un flux sauté, ou pas
@@ -2942,10 +2992,24 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // demande : « Annuler » touché pendant le dernier article laissait la
       // préparation aller au bout, puis l'annonçait annulée.
       let stoppedOnCancel = false;
-      // Phase 1 — gather recent articles per feed + persist their lists.
+      // Arrêtée en chemin, quelle qu'en soit la raison (voir `offlinePrep.stopped`).
+      let stopped = false;
+      // Une catégorie écartée rend la place qu'elle avait prise.
       for (const feed of subs) {
-        if (scopeLeft()) { interrupted = true; break; }
-        if (prepCancelRequested) { interrupted = true; stoppedOnCancel = true; break; }
+        if (feeds.includes(feed)) continue;
+        const key = preparedListKey(scope, feed.id);
+        const old = await listGet(key).catch(() => undefined);
+        if (scopeLeft()) break;
+        if (!old?.articles.length) continue;
+        await listPut(key, [], null);
+        await free(old.articles);
+      }
+      // Phase 1 — gather recent articles per feed + persist their lists.
+      let feedsRead = 0;
+      let feedsFailed = 0;
+      for (const feed of feeds) {
+        if (scopeLeft() || isOffline()) { interrupted = stopped = true; break; }
+        if (prepCancelRequested) { interrupted = stopped = stoppedOnCancel = true; break; }
         try {
           let cont: string | null = null;
           let pages = 0;
@@ -2953,15 +3017,19 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           const since = localWrites.mark();
           do {
             const res = await getStreamContents(feed.id, PAGE_SIZE, cont, null, {});
-            if (!res) { interrupted = true; break; }
+            if (!res) { interrupted = true; feedsFailed++; break; }
             const arts = res.items.map(normalizeArticle);
             feedArts.push(...arts);
             cont = res.continuation;
             pages++;
-            if ((arts[arts.length - 1]?.published ?? 0) < cutoff) break; // past 30 days
+            if ((arts[arts.length - 1]?.published ?? 0) < cutoff) break; // past the chosen duration
           } while (cont && pages < 8);
+          const key = preparedListKey(scope, feed.id);
+          // Lue avant le recalage qui suit, et non entre lui et le rangement : un
+          // geste fait pendant cette attente manquerait à la nouvelle liste.
+          const old = await listGet(key).catch(() => undefined);
           // Pas de liste rangée sous une autre portée que celle qui l'a lue.
-          if (scopeLeft()) { interrupted = true; break; }
+          if (scopeLeft()) { interrupted = stopped = true; break; }
           const recent = localWrites.overlay(scope, applyQueued(feedArts, scope), since)
             .filter((a) => a.published >= cutoff)
             .slice(0, PREPARED_MAX);
@@ -2971,9 +3039,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // Vide aussi, pour la même raison : une vide ne compte pas à la lecture
           // (`offlineViewList`). L'ordre est celui par défaut, seul lu ici
           // (`getStreamContents` sans `order`) : la vue inverse s'en sert retournée.
-          await listPut(preparedListKey(scope, feed.id), recent, null);
+          await listPut(key, recent, null);
           collected.push(...recent);
-        } catch { interrupted = true; /* skip this feed */ }
+          const dropped = old?.articles.filter((a) => droppedByChoice(a, days, startedOn, old.cachedAt)) ?? [];
+          if (dropped.length) await free(dropped);
+        } catch { interrupted = true; feedsFailed++; /* skip this feed */ }
+        set({ offlinePrep: { running: true, phase: 'lists', done: ++feedsRead, total: feeds.length } });
       }
       // Phase 2 — extract, cache, and prefetch images.
       // Images are prefetched whether or not the extract was already cached (the
@@ -3013,20 +3084,30 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // flux réglé « Non » (relecture du troisième round).
       let wantFull = 0;
       const total = ordered.length;
-      const publish = (waitingServer?: number) => set({
-        offlinePrep: {
-          running: true, phase: 'articles', done, total, imagesFound, imagesStored, startedAt,
-          ...(waitingServer ? { waitingServer } : {}),
-        },
-      });
+      let publishedAt = startedAt;
+      const publish = (waitingServer?: number) => {
+        publishedAt = Date.now();
+        set({
+          offlinePrep: {
+            running: true, phase: 'articles', done, total, imagesFound, imagesStored, startedAt,
+            ...(waitingServer ? { waitingServer } : {}),
+          },
+        });
+      };
+      // Tous les cinq articles quand ils défilent, chacun quand ils sont lents :
+      // cinq extractions de 20 s laissaient le compteur à zéro.
+      const advance = () => {
+        done++;
+        if (done % 5 === 0 || done === total || Date.now() - publishedAt >= 1000) publish();
+      };
       const offline = isOffline;
 
-      const sweepImages = async (urls: string[]) => {
-        imagesFound += urls.length;
+      const sweepImages = async (urls: string[], lookup = false) => {
+        if (!lookup) imagesFound += urls.length;
         // Device full: nothing is downloaded any more, but the images already
         // prepared are still looked up — kept and counted in the budget — or
         // the final sweep, the only one that frees space, would drop them.
-        const res = await cacheImages(urls, { scope, ...(deviceFull ? { noFetch: true } : {}) });
+        const res = await cacheImages(urls, { scope, ...(deviceFull || lookup ? { noFetch: true } : {}) });
         imagesStored += res.stored;
         imagesFailed += res.failed;
         imagesError ??= res.error;
@@ -3049,6 +3130,19 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         // give us the real size.
         if (imagesBytes >= budget.bytes) budgetReached = true;
       };
+
+      // Les favoris hors du choix (trop vieux, catégorie écartée) gardent les
+      // images déjà préparées : le retrait final les ôterait. Rien n'est
+      // téléchargé pour eux, et elles comptent dans le budget, en tête comme eux.
+      if (!budgetReached) {
+        const seen = new Set(collected.map((a) => a.id));
+        for (const a of [...await favoritesRead, ...spared]) {
+          if (seen.has(a.id)) continue;
+          seen.add(a.id);
+          const full = (await getExtract(a.id) ?? await getOutdatedExtract(a.id))?.content ?? null;
+          await sweepImages(articleImageUrls(a.content, full, budget.perArticle), true);
+        }
+      }
 
       // Refusés par l'extracteur du serveur parce que sa file était pleine
       // (`ExtractorBusyError`) : redemandés en fin de passage (voir plus bas),
@@ -3107,8 +3201,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         if (refusedBusy) { busy.push({ article: a, seen: new Set(urls), fallback: !!extracted }); continue; }
         if (lacksFull) missingFull++;
         if (wantsFull) wantFull++;
-        done++;
-        if (done % 5 === 0 || done === total) publish();
+        advance();
       }
 
       // Reprise des refusés pour occupation (limites restantes du second
@@ -3155,8 +3248,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           }
           if (!obtained) missingFull++;
           wantFull++;
-          done++;
-          if (done % 5 === 0 || done === total) publish();
+          advance();
         }
         busy = again;
       }
@@ -3171,13 +3263,17 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           imagesFound, imagesStored, imagesFailed,
           budgetStopped: budgetReached && budget.bytes > 0, deviceFull, imagesError,
           ...(stoppedOnCancel ? { cancelled: true } : {}),
+          ...(stopped || halted ? { stopped: true }
+            : !subs.length || (feedsFailed && feedsFailed === feeds.length) ? { failed: 'feeds' as const }
+            : feedsFailed ? { feedsFailed } : {}),
         },
       });
     } finally {
       // Une erreur imprévue (import dynamique introuvable après un déploiement,
       // IndexedDB) laissait « Préparer » en cours jusqu'au rechargement.
       const prep = get().offlinePrep;
-      if (prep?.running) set({ offlinePrep: { ...prep, running: false, phase: 'done' } });
+      // Interrompue pendant les listes, `done` compte des flux, pas des articles.
+      if (prep?.running) set({ offlinePrep: { ...prep, ...(prep.phase === 'lists' ? { done: 0, total: 0 } : {}), running: false, phase: 'done', failed: 'error' } });
       prepCancelRequested = false;
     }
   },
@@ -5009,6 +5105,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // Même contrôle que pour une étiquette : seule la liste relue fait foi.
       if (subs !== before && (!carried(newId) || carried(categoryId))) return false;
       useUiStore.getState().moveViewRandom(useAuthStore.getState().activeServerId, categoryId, newId);
+      useUiStore.getState().moveOfflineCategory(useAuthStore.getState().activeServerId, categoryId, newId);
       useUiStore.getState().renameSavedSearches(useAuthStore.getState().activeServerId, categoryId, newId, name);
       followRenamedView(set, get, categoryId, newId, name);
       return true;
@@ -5019,8 +5116,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   deleteCategory: async (categoryId) => {
     const left = scopeWatch();
+    const serverId = useAuthStore.getState().activeServerId;
     try {
       await deleteTag(categoryId);
+      // Une future catégorie du même nom se télécharge, comme toute nouvelle.
+      useUiStore.getState().setOfflineCategory(serverId, categoryId, true);
       structureChanged(); // une relecture en vol ne l'écrase pas (R2-4)
       if (left()) return true;
       // Les flux ne sont PAS supprimés : ils se retrouvent sans catégorie.
@@ -5120,6 +5220,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     }
   },
   addFeedError: null,
+
+  reloadAfterImport: () => {
+    structureChanged(); // une relecture en vol ne l'écrase pas (R2-4)
+    return get().loadSubscriptions();
+  },
 
   removeFeed: async (feedId) => {
     // Relevés AVANT l'appel : après une bascule de serveur pendant l'attente,

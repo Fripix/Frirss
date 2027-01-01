@@ -13,6 +13,7 @@ import {
 } from '../lib/randomDraw';
 import { normalizeStartupView, type StartupView } from '../lib/startupView';
 import { clampEditMb, type OfflineImagePreset, type OfflineImageSized, type OfflineImageSizes } from '../lib/offlineImages';
+import { normalizeOfflineDays, normalizeOfflineExcluded, type OfflineDays, type OfflineExcluded } from '../lib/offlineChoice';
 import { normalizeRowActions, type RowActionKind, type RowActionSettings } from '../lib/rowActions';
 import {
   normalizeToolbarVisibility, resetToolbarZone as resetZone,
@@ -507,6 +508,14 @@ export interface UiState {
   // Auto-refresh the offline cache on app open (local per-device, never synced).
   autoOffline: boolean;
   setAutoOffline: (v: boolean) => void;
+  /** Jours gardés par la préparation hors ligne. Propre à l'appareil, comme `autoOffline`. */
+  offlineDays: OfflineDays;
+  setOfflineDays: (days: OfflineDays) => void;
+  /** Catégories que la préparation ne télécharge pas, par serveur. Propre à l'appareil. */
+  offlineExcluded: OfflineExcluded;
+  setOfflineCategory: (serverId: string | number | null | undefined, categoryId: string, on: boolean) => void;
+  /** Une catégorie renommée garde son choix : son identifiant est son nom. */
+  moveOfflineCategory: (serverId: string | number | null | undefined, oldId: string, newId: string) => void;
   // Which offline image budget is active (synced — a comfort preference).
   // 'none' disables image prefetch entirely.
   offlineImagePreset: OfflineImagePreset;
@@ -1225,6 +1234,25 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   setAutoOffline: (v) => {
     writeLocal('frirss_autoOffline', JSON.stringify(v));
     set({ autoOffline: v });
+  },
+  offlineDays: normalizeOfflineDays(loadJson('frirss_offlineDays', 30)),
+  setOfflineDays: (days) => {
+    writeLocal('frirss_offlineDays', JSON.stringify(days));
+    set({ offlineDays: days });
+  },
+  offlineExcluded: normalizeOfflineExcluded(loadJson('frirss_offlineExcluded', {})),
+  setOfflineCategory: (serverId, categoryId, on) => {
+    const server = String(serverId ?? '');
+    const all = get().offlineExcluded;
+    const others = (all[server] ?? []).filter((id) => id !== categoryId);
+    const next = normalizeOfflineExcluded({ ...all, [server]: on ? others : [...others, categoryId] });
+    writeLocal('frirss_offlineExcluded', JSON.stringify(next));
+    set({ offlineExcluded: next });
+  },
+  moveOfflineCategory: (serverId, oldId, newId) => {
+    if (!get().offlineExcluded[String(serverId ?? '')]?.includes(oldId)) return;
+    get().setOfflineCategory(serverId, oldId, true);
+    get().setOfflineCategory(serverId, newId, false);
   },
 
   // Normalised on load: localStorage outlives the code, and an older version

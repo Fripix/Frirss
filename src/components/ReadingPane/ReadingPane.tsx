@@ -2674,7 +2674,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
             </BarBtn>
           )}
 
-          <BarBtn active={readSettingsOpen} activeColor="var(--accent)" label={t('readingPane.more')}
+          <BarBtn active={readSettingsOpen} sheetOpen={readSettingsOpen} activeColor="var(--accent)" label={t('readingPane.more')}
             onClick={() => setReadSettingsOpen((o) => !o)}>
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
               <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
@@ -2848,6 +2848,8 @@ interface BarBtnProps {
   /** Une bascule (favori, à lire plus tard…) : `active` est son état, annoncé
    *  par `aria-pressed` — la couleur seule ne disait rien à un lecteur d'écran. */
   toggle?: boolean;
+  /** Ouvre une feuille du bas : elle est ouverte, ou non. */
+  sheetOpen?: boolean;
   activeColor: string;
   disabled?: boolean;
   /** Occupé (une demande court) : inerte, mais focalisable (`aria-disabled`) —
@@ -2862,7 +2864,7 @@ interface BarBtnProps {
   buttonRef?: Ref<HTMLButtonElement>;
 }
 
-function BarBtn({ children, label, title, active, toggle, activeColor, disabled, busy, onClick, press, onContextMenu, buttonRef }: BarBtnProps) {
+function BarBtn({ children, label, title, active, toggle, sheetOpen, activeColor, disabled, busy, onClick, press, onContextMenu, buttonRef }: BarBtnProps) {
   const pressProps = press
     ? {
         onTouchStart: press.onTouchStart, onTouchMove: press.onTouchMove, onTouchEnd: press.onTouchEnd,
@@ -2886,6 +2888,8 @@ function BarBtn({ children, label, title, active, toggle, activeColor, disabled,
       title={title ?? label}
       aria-label={label}
       aria-pressed={toggle ? !!active : undefined}
+      aria-haspopup={sheetOpen === undefined ? undefined : 'dialog'}
+      aria-expanded={sheetOpen}
       className="flex-1 flex items-center justify-center py-2 transition-colors active-tint disabled:opacity-40 aria-disabled:opacity-40"
       style={{ color: active ? activeColor : 'var(--reading-meta)' }}
     >

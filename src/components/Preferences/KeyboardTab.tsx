@@ -89,7 +89,7 @@ export default function KeyboardTab() {
           {shortcutActions.map((action) => (
             <div key={action} className="prefs-row-wrap">
               <div className="prefs-row flex items-center justify-between gap-3">
-                <span className="prefs-label">
+                <span className="prefs-label flex-1 min-w-0">
                   {t(`preferences.shortcuts.${action}`)}
                 </span>
                 <button
@@ -116,6 +116,31 @@ export default function KeyboardTab() {
                 >
                   {editing === action ? '...' : shortcuts[action] ? formatKey(shortcuts[action]) : t('preferences.shortcuts.unassigned')}
                 </button>
+                {/* Après la touche : la recherche des réglages donne le focus au
+                    premier bouton de la ligne. Place gardée sans touche, pour
+                    que la colonne des touches reste droite. */}
+                <span className="flex-shrink-0 flex justify-center -ml-2 -mr-2 -my-2 w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11">
+                  {shortcuts[action] && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        // La croix part avec la touche : le focus reste sur la ligne, qui dit « Aucune touche ».
+                        e.currentTarget.closest('.prefs-row')?.querySelector('button')?.focus();
+                        setShortcut(action, '');
+                        setEditing(null);
+                        setRefusal(null);
+                      }}
+                      aria-label={t('preferences.shortcuts.removeKey', { action: t(`preferences.shortcuts.${action}`) })}
+                      title={t('preferences.shortcuts.removeKey', { action: t(`preferences.shortcuts.${action}`) })}
+                      className="w-full h-full flex items-center justify-center rounded-md hover-tint"
+                      style={{ color: 'var(--list-summary)' }}
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </span>
               </div>
               {editing === action && refusal && (
                 <p role="alert" className="text-[13px] pb-2 -mt-1 text-right" style={{ color: 'var(--danger)' }}>

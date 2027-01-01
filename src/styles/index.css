@@ -3159,13 +3159,26 @@ summary:focus-visible,
      nulle pendant le glisser). */
   transition: transform 0s var(--ease-drawer);
 }
+/* Un bouton (fermer sans geste) plus large que le trait qu'il montre. Pas les
+   40 px d'un bouton au doigt : la feuille entière se tire, le voile se touche. */
 .bottom-sheet__grip {
-  width: 40px;
+  display: block;
+  width: 96px;
+  height: 20px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 10px 28px 6px;
+  border-radius: 8px;
+}
+.bottom-sheet__grip::before {
+  content: '';
+  display: block;
   height: 4px;
-  margin: 10px auto 6px;
   border-radius: 999px;
   background: var(--panel-border);
 }
+/* En haut d'une feuille qui défile, l'anneau dehors serait rogné. */
+.bottom-sheet__grip:focus-visible { outline-offset: -2px; }
 .bottom-sheet__title {
   padding: 0 16px 8px;
   font-size: 14px;
@@ -3817,18 +3830,18 @@ summary:focus-visible,
    `!important` parce que ces fonds sont posés en ligne par les composants.
    Rien hors de ce mode. En dernier dans la feuille. */
 @media (forced-colors: active) {
-  .toggle-switch, [data-switch] {
+  .toggle-switch {
     forced-color-adjust: none;
     background: Canvas !important;
     /* Une ombre et non une bordure : le bouton rond est placé au pixel. */
     box-shadow: inset 0 0 0 1px CanvasText;
   }
-  .toggle-switch-knob, [data-switch] > * { background: CanvasText; }
-  .toggle-switch[aria-checked='true'], [data-switch='on'] {
+  .toggle-switch-knob { background: CanvasText; }
+  .toggle-switch[aria-checked='true'] {
     background: Highlight !important;
     box-shadow: inset 0 0 0 1px Highlight;
   }
-  .toggle-switch[aria-checked='true'] .toggle-switch-knob, [data-switch='on'] > * { background: HighlightText; }
+  .toggle-switch[aria-checked='true'] .toggle-switch-knob { background: HighlightText; }
 
   /* Un choix parmi d'autres, un bouton enfoncé. Pas ceux d'une ligne d'article
      (l'icône se remplit), du menu des étiquettes (une coche), ni les pastilles

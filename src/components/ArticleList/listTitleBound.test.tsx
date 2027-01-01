@@ -35,7 +35,7 @@ describe('titre borné dans la liste', () => {
       expect(title.textContent!.length).toBeLessThanOrEqual(LIST_TITLE_MAX + 1);
       expect(title.textContent!.endsWith('…')).toBe(true);
       const labelled = container.querySelector('[aria-label]') as HTMLElement;
-      expect(labelled.getAttribute('aria-label')!.length).toBeLessThanOrEqual(LIST_TITLE_MAX + 1);
+      expect(labelled.getAttribute('aria-label')).toBe(`articleRow.unread, ${title.textContent}`);
     });
   }
 

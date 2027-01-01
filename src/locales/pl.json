@@ -168,7 +168,8 @@
     "openSource": "Otwórz oryginał",
     "copyLink": "Kopiuj link",
     "labels": "Etykiety…",
-    "share": "Udostępnij…"
+    "share": "Udostępnij…",
+    "unread": "Nieprzeczytane"
   },
   "swipe": {
     "read": "Przeczytane",
@@ -539,12 +540,13 @@
       "nextUnreadFeed": "Następny kanał z nieprzeczytanymi",
       "markAllRead": "Oznacz wszystko jako przeczytane",
       "instapaper": "Zapisz w Instapaper",
-      "unassigned": "Brak klawisza"
+      "unassigned": "Brak klawisza",
+      "removeKey": "Usuń klawisz akcji „{{action}}”"
     },
     "offline": {
       "prepareTitle": "Przygotowanie",
-      "hint": "Pobiera ostatnie 30 dni wszystkich kanałów (tekst + obrazy) do czytania offline. Zużywa dane — najlepiej Wi-Fi.",
-      "button": "Przygotuj offline (30 dni)",
+      "hint": "Pobiera najnowsze artykuły z kanałów (tekst + obrazy) do czytania offline. Zużywa dane — najlepiej Wi-Fi.",
+      "button": "Przygotuj offline",
       "preparing": "Przygotowywanie…",
       "done": "Offline gotowe",
       "auto": "Aktualizuj przy otwarciu",
@@ -610,7 +612,21 @@
       "missingFull_one": "{{count}} artykuł otworzy się z treścią RSS: nie udało się pobrać pełnego artykułu. Następne przygotowanie spróbuje ponownie.",
       "missingFull_few": "{{count}} artykuły otworzą się z treścią RSS: nie udało się pobrać pełnych artykułów. Następne przygotowanie spróbuje ponownie.",
       "missingFull_many": "{{count}} artykułów otworzy się z treścią RSS: nie udało się pobrać pełnych artykułów. Następne przygotowanie spróbuje ponownie.",
-      "missingFull_other": "{{count}} artykułu otworzy się z treścią RSS: nie udało się pobrać pełnych artykułów. Następne przygotowanie spróbuje ponownie."
+      "missingFull_other": "{{count}} artykułu otworzy się z treścią RSS: nie udało się pobrać pełnych artykułów. Następne przygotowanie spróbuje ponownie.",
+      "readingFeeds": "Odczyt kanałów: {{done}} z {{total}}",
+      "failed": "Nie udało się przygotować: nie odczytano żadnego kanału. Spróbuj ponownie za chwilę.",
+      "interrupted": "Przygotowanie przerwane przez błąd. Uruchom je ponownie: to, co pobrano, zostaje.",
+      "stoppedEarly": "Przygotowanie zatrzymane przed pierwszym artykułem.",
+      "feedsFailed_one": "Nie odczytano {{count}} kanału: zachowuje poprzednią kopię.",
+      "feedsFailed_few": "Nie odczytano {{count}} kanałów: zachowują poprzednią kopię.",
+      "feedsFailed_many": "Nie odczytano {{count}} kanałów: zachowują poprzednią kopię.",
+      "feedsFailed_other": "Nie odczytano {{count}} kanału: zachowują poprzednią kopię.",
+      "keepDays": "Zachowywane dni",
+      "keepDaysHint": "Dłuższy okres pobiera więcej artykułów, do 400 na kanał; krótszy zwalnia miejsce przy następnym przygotowaniu.",
+      "categories": "Pobierane kategorie",
+      "categoriesHint": "Wyłączona kategoria znika z urządzenia przy następnym przygotowaniu, oprócz ulubionych i „Do przeczytania później”. Nowa kategoria jest pobierana domyślnie.",
+      "categoriesAll": "Wszystkie",
+      "categoriesSome": "{{kept}} z {{total}}"
     },
     "refresh": {
       "title": "Odświeżanie",
@@ -851,7 +867,8 @@
         "counts": "liczniki, liczby, nieprzeczytane",
         "reset": "domyślne, przywróć, resetuj",
         "muted": "filtr, blokowanie, ignorowanie, ukrywanie, słowo kluczowe",
-        "swipe": "gest przesunąć lewo prawo"
+        "swipe": "gest przesunąć lewo prawo",
+        "opml": "OPML, kopia, migracja, przenieść, subskrypcje, czytnik RSS"
       }
     },
     "swipe": {
@@ -863,6 +880,42 @@
       "readLater": "Później",
       "star": "Ulubione",
       "none": "Nic"
+    },
+    "opml": {
+      "title": "Import i eksport kanałów",
+      "hint": "Plik OPML zawiera Twoje kanały i ich kategorie. Inne czytniki RSS też potrafią go otworzyć.",
+      "secret": "Niektóre adresy kanałów zawierają klucz prywatny: sprawdź wyeksportowany plik, zanim go udostępnisz.",
+      "server": "Serwer, którego to dotyczy: {{name}}",
+      "export": "Eksportuj moje kanały",
+      "import": "Importuj plik…",
+      "importing": "Trwa import. FreshRSS pobiera też artykuły: może to potrwać minutę.",
+      "exportFailed": "Eksport się nie powiódł. Spróbuj ponownie.",
+      "importFailed": "Import się nie powiódł. Spróbuj ponownie.",
+      "offline": "Brak połączenia: import i eksport wymagają sieci.",
+      "invalid": "Ten plik nie jest prawidłowym plikiem OPML.",
+      "empty": "Ten plik nie zawiera żadnego kanału.",
+      "tooLarge": "Ten plik jest za duży: FreshRSS przyjmuje najwyżej 1 MB.",
+      "ask_one": "Zaimportować {{count}} kanał?",
+      "ask_few": "Zaimportować {{count}} kanały?",
+      "ask_many": "Zaimportować {{count}} kanałów?",
+      "ask_other": "Zaimportować {{count}} kanału?",
+      "known_one": "{{count}} już jest na serwerze: zachowa kategorię i przyjmie nazwę z pliku.",
+      "known_few": "{{count}} już są na serwerze: zachowają kategorię i przyjmą nazwę z pliku.",
+      "known_many": "{{count}} już jest na serwerze: zachowają kategorię i przyjmą nazwę z pliku.",
+      "known_other": "{{count}} już jest na serwerze: zachowa kategorię i przyjmie nazwę z pliku.",
+      "warning": "Później kanały można usuwać tylko pojedynczo.",
+      "added_one": "Dodano {{count}} kanał.",
+      "added_few": "Dodano {{count}} kanały.",
+      "added_many": "Dodano {{count}} kanałów.",
+      "added_other": "Dodano {{count}} kanału.",
+      "partial_one": "Dodano {{count}} kanał. FreshRSS odrzucił część pliku.",
+      "partial_few": "Dodano {{count}} kanały. FreshRSS odrzucił część pliku.",
+      "partial_many": "Dodano {{count}} kanałów. FreshRSS odrzucił część pliku.",
+      "partial_other": "Dodano {{count}} kanału. FreshRSS odrzucił część pliku.",
+      "nothingNew": "Plik zaimportowany: brak nowych kanałów.",
+      "done": "Plik zaimportowany.",
+      "refused": "FreshRSS odrzucił ten plik.",
+      "noAnswer": "FreshRSS jeszcze nie skończył. Import może trwać w tle: sprawdź listę kanałów za kilka minut."
     }
   },
   "login": {
@@ -919,7 +972,11 @@
     "hidePassword": "Ukryj hasło",
     "emailPlaceholder": "nazwa@example.com",
     "errorSsoLinkRequired": "Konto FriRSS już używa tego adresu e-mail. Zaloguj się jego hasłem, a następnie połącz je z SSO w Preferencje › Konto.",
-    "sessionEnded": "Serwer zakończył Twoją sesję. Zaloguj się ponownie, aby kontynuować."
+    "sessionEnded": "Serwer zakończył Twoją sesję. Zaloguj się ponownie, aby kontynuować.",
+    "apiAccessHint": "Dostęp przez API też musi być włączony: FreshRSS › Konfiguracja › Uwierzytelnianie › „Pozwól na dostęp przez API”",
+    "forgotPassword": "Nie pamiętasz hasła?",
+    "forgotHelp": "FriRSS nie wysyła e-maili do resetowania hasła. Administrator może ustawić nowe hasło w Preferencje › Administracja.",
+    "forgotAdmin": "Żaden administrator nie może się zalogować? Zobacz polecenie ratunkowe"
   },
   "admin": {
     "users": "Użytkownicy",

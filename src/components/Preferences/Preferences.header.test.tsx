@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, screen } from '@testing-library/react';
+import { render, cleanup, screen, within } from '@testing-library/react';
 
 const bp = vi.hoisted(() => {
   if (typeof window !== 'undefined' && !window.matchMedia) {
@@ -51,6 +51,14 @@ describe('Préférences — en-tête', () => {
       expect(themeShortcut()).not.toBeNull();
       cleanup();
     }
+  });
+
+  // Une liste « FriRSS Default » sans rien devant : son nom n'existait qu'au lecteur d'écran.
+  it('la liste des thèmes porte un nom visible, qui est aussi le sien', () => {
+    renderAt('desktop');
+    const head = document.querySelector<HTMLElement>('.prefs-panel-head')!;
+    expect(within(head).getByText('preferences.appearance.theme').tagName).toBe('LABEL');
+    expect(within(head).getByRole('combobox', { name: 'preferences.appearance.theme' })).toBe(themeShortcut());
   });
 
   it('drops the theme shortcut on a phone: the title and the close button keep the row', () => {

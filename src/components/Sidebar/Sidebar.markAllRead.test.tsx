@@ -90,7 +90,10 @@ describe('« Tout marquer comme lu » depuis la barre latérale', () => {
 
   it('le « ⋯ » d’une catégorie laisse le focus à son nom, visible après le survol', () => {
     render(<Sidebar />);
-    fireEvent.click(screen.getByRole('button', { name: 'sidebar.editCategory', hidden: true }));
+    const more = screen.getByRole('button', { name: 'sidebar.editCategory', hidden: true });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(document.activeElement?.textContent).toBe('Cat A');
   });

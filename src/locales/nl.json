@@ -160,7 +160,8 @@
     "openSource": "Origineel openen",
     "copyLink": "Link kopiëren",
     "labels": "Labels…",
-    "share": "Delen…"
+    "share": "Delen…",
+    "unread": "Ongelezen"
   },
   "swipe": {
     "read": "Gelezen",
@@ -527,12 +528,13 @@
       "nextUnreadFeed": "Volgende feed met ongelezen artikelen",
       "markAllRead": "Alles als gelezen markeren",
       "instapaper": "Opslaan in Instapaper",
-      "unassigned": "Geen toets"
+      "unassigned": "Geen toets",
+      "removeKey": "Toets van ‘{{action}}’ verwijderen"
     },
     "offline": {
       "prepareTitle": "Voorbereiden",
-      "hint": "Download de laatste 30 dagen van alle feeds (tekst + afbeeldingen) voor offline lezen. Gebruikt data — liefst wifi.",
-      "button": "Offline voorbereiden (30 dagen)",
+      "hint": "Download de recente artikelen van uw feeds (tekst + afbeeldingen) voor offline lezen. Gebruikt data — liefst wifi.",
+      "button": "Offline voorbereiden",
       "preparing": "Voorbereiden…",
       "done": "Offline klaar",
       "auto": "Bijwerken bij openen",
@@ -580,7 +582,19 @@
       "doneMissing_one": "Offline klaar: {{count}} artikel, waarvan {{full}} van {{wanted}} met het verwachte volledige artikel",
       "doneMissing_other": "Offline klaar: {{count}} artikelen, waarvan {{full}} van {{wanted}} met het verwachte volledige artikel",
       "missingFull_one": "{{count}} artikel opent met de RSS-inhoud: het volledige artikel kon niet worden opgehaald. De volgende voorbereiding vraagt het opnieuw op.",
-      "missingFull_other": "{{count}} artikelen openen met de RSS-inhoud: het volledige artikel kon niet worden opgehaald. De volgende voorbereiding vraagt ze opnieuw op."
+      "missingFull_other": "{{count}} artikelen openen met de RSS-inhoud: het volledige artikel kon niet worden opgehaald. De volgende voorbereiding vraagt ze opnieuw op.",
+      "readingFeeds": "Feeds lezen: {{done}} van {{total}}",
+      "failed": "Voorbereiden mislukt: geen enkele feed kon worden gelezen. Probeer het zo opnieuw.",
+      "interrupted": "Voorbereiding onderbroken door een fout. Start opnieuw: wat al gedownload is, blijft.",
+      "stoppedEarly": "Voorbereiding gestopt vóór het eerste artikel.",
+      "feedsFailed_one": "{{count}} feed kon niet worden gelezen: de vorige kopie blijft bewaard.",
+      "feedsFailed_other": "{{count}} feeds konden niet worden gelezen: de vorige kopie blijft bewaard.",
+      "keepDays": "Bewaarde dagen",
+      "keepDaysHint": "Een langere periode downloadt meer artikelen, tot 400 per feed; een kortere maakt ruimte vrij bij de volgende voorbereiding.",
+      "categories": "Gedownloade categorieën",
+      "categoriesHint": "Een uitgeschakelde categorie verdwijnt bij de volgende voorbereiding van het apparaat, behalve uw favorieten en ‘Later lezen’. Een nieuwe categorie wordt standaard gedownload.",
+      "categoriesAll": "Alle",
+      "categoriesSome": "{{kept}} van {{total}}"
     },
     "refresh": {
       "title": "Ophalen",
@@ -813,7 +827,8 @@
         "counts": "tellers, aantallen, ongelezen",
         "reset": "standaard, herstellen, terugzetten",
         "muted": "filteren, blokkeren, negeren, verbergen, trefwoord",
-        "swipe": "gebaar vegen swipen links rechts"
+        "swipe": "gebaar vegen swipen links rechts",
+        "opml": "OPML, back-up, verhuizen, overzetten, abonnementen, RSS-lezer"
       }
     },
     "swipe": {
@@ -825,6 +840,34 @@
       "readLater": "Later",
       "star": "Favoriet",
       "none": "Niets"
+    },
+    "opml": {
+      "title": "Feeds importeren of exporteren",
+      "hint": "Een OPML-bestand bevat uw feeds en hun categorieën. Andere RSS-lezers kunnen het ook openen.",
+      "secret": "Sommige feedadressen bevatten een privésleutel: controleer het geëxporteerde bestand voordat u het deelt.",
+      "server": "Betreffende server: {{name}}",
+      "export": "Mijn feeds exporteren",
+      "import": "Bestand importeren…",
+      "importing": "Bezig met importeren. FreshRSS haalt ook de artikelen op: dit kan een minuut duren.",
+      "exportFailed": "Het exporteren is mislukt. Probeer het opnieuw.",
+      "importFailed": "Het importeren is mislukt. Probeer het opnieuw.",
+      "offline": "Offline: importeren en exporteren vereisen een verbinding.",
+      "invalid": "Dit bestand is geen geldig OPML-bestand.",
+      "empty": "Dit bestand bevat geen feeds.",
+      "tooLarge": "Dit bestand is te groot: FreshRSS accepteert maximaal 1 MB.",
+      "ask_one": "{{count}} feed importeren?",
+      "ask_other": "{{count}} feeds importeren?",
+      "known_one": "{{count}} is er al: die behoudt zijn categorie en krijgt de naam uit het bestand.",
+      "known_other": "{{count}} zijn er al: die behouden hun categorie en krijgen de naam uit het bestand.",
+      "warning": "Daarna kunt u feeds alleen één voor één verwijderen.",
+      "added_one": "{{count}} feed toegevoegd.",
+      "added_other": "{{count}} feeds toegevoegd.",
+      "partial_one": "{{count}} feed toegevoegd. FreshRSS heeft een deel van het bestand geweigerd.",
+      "partial_other": "{{count}} feeds toegevoegd. FreshRSS heeft een deel van het bestand geweigerd.",
+      "nothingNew": "Bestand geïmporteerd: geen nieuwe feeds.",
+      "done": "Bestand geïmporteerd.",
+      "refused": "FreshRSS heeft dit bestand geweigerd.",
+      "noAnswer": "FreshRSS is nog niet klaar. Het importeren kan op de achtergrond doorgaan: bekijk de feedlijst over een paar minuten."
     }
   },
   "login": {
@@ -881,7 +924,11 @@
     "hidePassword": "Wachtwoord verbergen",
     "emailPlaceholder": "naam@example.com",
     "errorSsoLinkRequired": "Een FriRSS-account gebruikt dit e-mailadres al. Log in met het wachtwoord ervan en koppel het daarna aan SSO via Voorkeuren › Account.",
-    "sessionEnded": "Je sessie is door de server beëindigd. Log opnieuw in om verder te gaan."
+    "sessionEnded": "Je sessie is door de server beëindigd. Log opnieuw in om verder te gaan.",
+    "apiAccessHint": "API-toegang moet ook aanstaan: FreshRSS › Configuratie › Authenticatie › ‘Sta API toegang toe’",
+    "forgotPassword": "Wachtwoord vergeten?",
+    "forgotHelp": "FriRSS stuurt geen e-mail om het wachtwoord te herstellen. Een beheerder kan een nieuw wachtwoord instellen via Voorkeuren › Beheer.",
+    "forgotAdmin": "Kan geen enkele beheerder meer inloggen? Bekijk de noodopdracht"
   },
   "admin": {
     "users": "Gebruikers",

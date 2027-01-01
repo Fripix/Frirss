@@ -72,6 +72,18 @@ describe('useKeyboardNav — the browser keeps its keys', () => {
     expect(e.defaultPrevented).toBe(true);
   });
 
+  // Certains claviers d'écran envoient un événement sans nom de touche.
+  it('une action sans touche ne part jamais, même sur un événement sans nom de touche', () => {
+    act(() => {
+      for (const action of Object.keys(useUiStore.getState().shortcuts)) useUiStore.getState().setShortcut(action, '');
+    });
+    const sidebarBefore = useUiStore.getState().sidebarVisible;
+    for (const key of ['', 'r', 'ArrowDown', 'b']) expect(press({ key }).defaultPrevented).toBe(false);
+    expect(store.selectNextArticle).not.toHaveBeenCalled();
+    expect(store.toggleRead).not.toHaveBeenCalled();
+    expect(useUiStore.getState().sidebarVisible).toBe(sidebarBefore);
+  });
+
   it.each([
     ['metaKey', 'r'], ['ctrlKey', 'r'], ['altKey', 'r'],
     ['metaKey', 'l'], ['ctrlKey', 'd'], ['ctrlKey', 'b'], ['metaKey', 'o'], ['ctrlKey', 'u'], ['metaKey', 'f'],

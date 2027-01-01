@@ -123,7 +123,7 @@ Only if they want it:
 - **Save to Instapaper** — per user, in *Preferences → Account → Instapaper*, with a personal token the person creates on their own Instapaper account ([steps](https://github.com/Fripix/Frirss/blob/main/docs/CONFIGURATION.md#save-to-instapaper)). No variable, nothing for the administrator. The server needs outbound HTTPS to `www.instapaper.com`.
 - **Single sign-on (OIDC)** — configured inside the app, in *Preferences → Administration*. Set `FRIRSS_BASE_URL` first.
 - **Sign-in portal in front of FriRSS** (Cloudflare Access, Authelia…) — nothing to set up. Keep `/api/` behind it; only `/api/health` may be exempted.
-- **Backups** — *Preferences → Administration → Backup* (an encrypted file with a mandatory passphrase), or a snapshot of the data folder: `docker exec frirss node scripts/backup-db.js /app/data/backups`. Either way, copy the result off that machine.
+- **Backups** — *Preferences → Administration → Backup* (an encrypted file with a mandatory passphrase), or a snapshot of the database, not encrypted: `docker exec frirss node scripts/backup-db.js`, which writes to the `backups` folder of the data folder. Either way, copy the result off that machine.
 - **Updating** — read the [release notes](https://github.com/Fripix/Frirss/releases), back up, then `docker compose pull && docker compose up -d`; with `docker run`, `docker pull ghcr.io/fripix/frirss:latest`, `docker rm -f frirss`, and the same `docker run` again. The data folder stays, as long as `docker run` is started from the same folder as the first time.
 
 ## Troubleshooting

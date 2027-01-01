@@ -53,6 +53,20 @@ describe("LabelMenu — liste d'étiquettes sur bureau", () => {
   });
 });
 
+// Point 72 : le bouton dit que la liste est ouverte ; sur téléphone et
+// tablette, qu'il ouvre une boîte de dialogue (la feuille du bas).
+describe('LabelMenu — le bouton dit ce qu’il ouvre', () => {
+  it.each([[undefined, null], ['bar', 'dialog']])('variante %s', (variant, popup) => {
+    useFeedStore.setState({ labels: [], loadLabels: vi.fn() } as never);
+    render(<LabelMenu article={article} variant={variant} />);
+    const trigger = screen.getByTitle('readingPane.labels');
+    expect(trigger.getAttribute('aria-haspopup')).toBe(popup);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
 describe('LabelMenu — focus à l’ouverture, à la souris', () => {
   it('dans le champ, prêt à écrire ; Échap le rend au bouton', () => {
     useFeedStore.setState({ labels: [{ id: 'user/-/label/Lire' }], loadLabels: vi.fn() } as never);

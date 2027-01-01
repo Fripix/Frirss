@@ -72,6 +72,27 @@ describe('ConfirmDialog', () => {
       .toBe('Marquer 712 articles comme lus ?');
   });
 
+  // Point 72 : le focus part sur « Annuler », après le message et
+  // l'avertissement ; un lecteur d'écran ne lisait que le titre et le bouton.
+  it('le message et l’avertissement sont la description, lue à l’ouverture', () => {
+    const described = () => (document.body.querySelector('.confirm-dialog')!.getAttribute('aria-describedby') ?? '')
+      .split(' ').filter(Boolean).map((id) => document.getElementById(id)?.textContent);
+    ouvrir({ warning: 'Irréversible.' });
+    expect(described()).toEqual(['Tous les flux', 'Irréversible.']);
+    cleanup();
+    ouvrir({ message: undefined, warning: 'Irréversible.' });
+    expect(described()).toEqual(['Irréversible.']);
+    cleanup();
+    ouvrir({ message: undefined });
+    expect(document.body.querySelector('.confirm-dialog')!.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('destructive : une alerte, le focus toujours sur « Annuler »', () => {
+    ouvrir({ danger: true });
+    expect(screen.getByRole('alertdialog').getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'dialog.cancel' }));
+  });
+
   /**
    * Le cœur de l'issue #17 : le « Confirmer ? » posé à la place du bouton
    * était validé par le second clic d'un double-clic. Deux gardes ici — le

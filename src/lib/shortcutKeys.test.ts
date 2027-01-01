@@ -32,6 +32,11 @@ describe('shortcutRefusal', () => {
     },
   );
 
+  // `''` veut dire « aucune touche » : un événement sans nom de touche ne l'est pas.
+  it('refuses an event without a key name', () => {
+    expect(shortcutRefusal('', 'markRead', { ...shortcuts, toggleStar: '' })).toEqual({ reason: 'reserved' });
+  });
+
   it.each(['é', 'ü', '^', '`', '¨', 'd', 'p', 'u', 'ö'])('accepts the character %j', (key) => {
     expect(shortcutRefusal(key, 'toggleStar', shortcuts)).toBeNull();
   });

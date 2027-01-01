@@ -189,6 +189,14 @@ describe('téléphone : deux rangées dans « Options »', () => {
     expect(sheet.getByRole('radio', { name: `${P}articleSortPublished` }).matches(':disabled')).toBe(true);
   });
 
+  it('le bouton dit qu’il ouvre une boîte, et qu’elle est ouverte', () => {
+    show();
+    const trigger = screen.getByRole('button', { name: 'articleList.viewOptions' });
+    expect([trigger.getAttribute('aria-haspopup'), trigger.getAttribute('aria-expanded')]).toEqual(['dialog', 'false']);
+    openOptions();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('pas de rangée pendant un tirage', () => {
     show({ randomView: true });
     expect(openOptions().queryAllByRole('radio')).toEqual([]);
