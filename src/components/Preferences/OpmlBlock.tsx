@@ -126,8 +126,9 @@ export default function OpmlBlock() {
         <button type="button" onClick={() => { if (ready()) inputRef.current?.click(); }} aria-disabled={!!busy} aria-busy={busy === 'import'} className={BUTTON} style={BUTTON_STYLE}>
           {t('preferences.opml.import')}
         </button>
-        {/* Les types en plus des extensions : iOS ne connaît pas `.opml`. */}
-        <input ref={inputRef} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" aria-label={t('preferences.opml.import')} onChange={handleFile} className="hidden" />
+        {/* iOS ne connaît ni `.opml` ni `text/x-opml` et grise le fichier : seul
+            `octet-stream` l'ouvre. Le contenu est vérifié ensuite (`readOpml`). */}
+        <input ref={inputRef} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml,application/octet-stream" aria-label={t('preferences.opml.import')} onChange={handleFile} className="hidden" />
       </div>
       {/* Montée en permanence, vide au repos (liveRegions.test). */}
       <p role="status" className={busy === 'import' ? 'text-[13px]' : 'sr-only'} style={{ color: 'var(--list-summary)' }}>

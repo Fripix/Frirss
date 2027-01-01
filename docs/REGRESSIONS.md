@@ -84,6 +84,7 @@ Du plus récent au plus ancien.
 
 | ID | Corrigé en | Symptôme | Cause | Protection | État |
 |---|---|---|---|---|---|
+| REG-691 | 1.12.1 | Sur iPhone, un fichier `.opml` restait grisé au moment de l’importer. | iOS ne connaît ni l’extension ni le type `text/x-opml`, et grise ce que le filtre ne nomme pas. | `OpmlBlock.test.tsx` › laisse choisir un `.opml` sur iOS, qui grise tout type qu’il ne connaît pas | Couvert |
 | REG-690 | 1.12.1 | FreshRSS en panne ou réseau coupé pendant la lecture des listes, la préparation se disait « Hors ligne prêt (0) ». | Un flux illisible était sauté sans être compté, et le bilan ne regardait que les articles. | `OfflineTab.test.tsx`<br>`feedStore.offlineChoice.test.ts` | Couvert |
 | REG-689 | 1.12.1 | Sur un port déjà pris, le serveur annonçait « listening » puis s'arrêtait avec le code 0, sans dire pourquoi. | Express 5 remet l'échec d'écoute à la fonction de démarrage, qui l'ignorait. | `portTaken.test.ts` › démarrage sur un port déjà pris dit EADDRINUSE et sort en erreur, sans prétendre écouter | Couvert |
 | REG-688 | 1.12.1 | Le contrôle de santé disait « ok » avec une base disparue ou illisible. | `SELECT 1` ne lit pas la base, et la connexion ouverte répond depuis ses pages en mémoire. | `health.test.ts` › le fichier a disparu : 503, dit une fois au journal, puis tout revient | Couvert |

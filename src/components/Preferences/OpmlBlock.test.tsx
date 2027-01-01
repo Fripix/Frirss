@@ -47,6 +47,12 @@ async function confirm() {
 }
 
 describe('Préférences › Flux › OPML — importer', () => {
+  it('laisse choisir un `.opml` sur iOS, qui grise tout type qu’il ne connaît pas', () => {
+    render(<OpmlBlock />);
+    const accept = document.querySelector<HTMLInputElement>('input[type="file"]')!.accept.split(',');
+    expect(accept).toEqual(expect.arrayContaining(['.opml', '.xml', 'application/octet-stream']));
+  });
+
   it('dit combien de flux, et combien sont déjà là, puis envoie le fichier et annonce ce qui est arrivé', async () => {
     render(<OpmlBlock />);
     await choose(file(1, 2, 3));
