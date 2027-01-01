@@ -74,7 +74,6 @@
   "overrides": {
     "domutils": "^4.1.2",
     "postcss-selector-parser": "^7.1.8",
-    "qs": "6.16.1",
     "workbox-build": {
       "glob": "^15.0.0"
     }

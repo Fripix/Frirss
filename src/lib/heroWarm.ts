@@ -102,8 +102,6 @@ export interface HeroWarmDeps {
   remember: (url: string, measure: ImageMeasure) => void;
   /** Le travail appartient-il encore à l'article ouvert ? */
   cancelled: () => boolean;
-  /** Chargements simultanés. Défaut : `HERO_WARM_CONCURRENCY`. */
-  concurrency?: number;
 }
 
 export interface HeroWarmResult {
@@ -116,7 +114,7 @@ export interface HeroWarmResult {
 }
 
 /**
- * Réchauffer les images du plan, `concurrency` à la fois.
+ * Réchauffer les images du plan, `HERO_WARM_CONCURRENCY` à la fois.
  *
  * Rien de ce qui échoue ici ne remonte : c'est du travail d'avance, invisible,
  * dont l'échec ne coûte que ce qu'il aurait fait gagner.
@@ -129,7 +127,7 @@ export async function runHeroWarm(
   if (!targets.length) return result;
 
   let next = 0;
-  const lanes = Math.max(1, Math.min(deps.concurrency ?? HERO_WARM_CONCURRENCY, targets.length));
+  const lanes = Math.max(1, Math.min(HERO_WARM_CONCURRENCY, targets.length));
 
   async function lane(): Promise<void> {
     for (;;) {

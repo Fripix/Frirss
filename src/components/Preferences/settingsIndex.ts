@@ -227,9 +227,9 @@ export interface FoundSetting {
 interface IndexedSetting extends FoundSetting { name: string; words: string; own: string; all: string }
 
 /** Les réglages de ce compte, dans la langue affichée. */
-export function indexSettings(t: Translate, exists: (key: string) => boolean, c: SettingContext, settings: readonly Setting[] = SETTINGS): IndexedSetting[] {
+export function indexSettings(t: Translate, exists: (key: string) => boolean, c: SettingContext): IndexedSetting[] {
   const text = (key: string) => t(key, { provider: c.sso ?? 'SSO' });
-  return settings.filter((s) => c.sections.includes(s.section) && (s.when?.(c) ?? true)).map((s, i) => {
+  return SETTINGS.filter((s) => c.sections.includes(s.section) && (s.when?.(c) ?? true)).map((s, i) => {
     const section = `preferences.sections.${s.section}`;
     const label = text(s.label);
     const path = [section, s.sub, s.group].filter((key): key is string => !!key && key !== s.label).map(text).join(' › ');
