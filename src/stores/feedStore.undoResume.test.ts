@@ -7,13 +7,13 @@ vi.mock('../api/feeds', async () => {
     ...actual,
     markAllAsRead: vi.fn(), markAsUnread: vi.fn(), markAsRead: vi.fn(),
     getUnreadItemIds: vi.fn(), getUnreadCounts: vi.fn(), getStreamContents: vi.fn(),
-    fetchStreamPage: vi.fn(), getStreamItemCount: vi.fn(),
+    fetchStreamPage: vi.fn(), getStreamItemCount: vi.fn(), itemIdsNewerThanEntry: vi.fn(),
   };
 });
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
 import {
-  markAsUnread, markAsRead, getUnreadItemIds, getUnreadCounts, getStreamContents, fetchStreamPage,
+  markAsUnread, markAsRead, getUnreadItemIds, getUnreadCounts, getStreamContents, fetchStreamPage, itemIdsNewerThanEntry,
 } from '../api/feeds';
 import { useFeedStore } from './feedStore';
 import { useUiStore } from './uiStore';
@@ -143,6 +143,34 @@ describe('« Annuler » interrompu', () => {
     await useFeedStore.getState().replayQueue();
     await new Promise((r) => setTimeout(r, 20));
     expect(markAsUnread).not.toHaveBeenCalled();
+  });
+
+  // L'attente de ce que le second « Tout lu » a couvert est une lecture du réseau :
+  // le serveur vérifié AVANT elle n'était plus celui qui recevait le lot après.
+  it.each([
+    ['un autre serveur', { activeServerId: 2 }],
+    ['un autre compte', { backendToken: 'autre', frirssUser: { id: 2, username: 'v' } }],
+  ])('%s choisi pendant que la reprise attend un « Tout lu » plus récent : rien ne lui part, tout est rendu au retour', async (_n, ailleurs) => {
+    const ici = { backendToken: 'jeton', activeServerId: 1, frirssUser: { id: 1, username: 'u' } };
+    vi.mocked(markAsUnread).mockRejectedValue(offline());
+    await undo(3);
+    vi.mocked(markAsUnread).mockReset().mockResolvedValue(undefined as never);
+    let repond = (_ids: string[]) => {};
+    vi.mocked(itemIdsNewerThanEntry).mockReturnValue(new Promise((oui) => { repond = oui; }));
+    vi.mocked(getUnreadItemIds).mockResolvedValue({ ids: [], complete: true });
+    useFeedStore.setState({ selectedFeed: { id: 'feed/1', title: 'Un', categories: [] } } as never);
+    await useFeedStore.getState().markAllAsRead();
+    await vi.waitFor(() => expect(itemIdsNewerThanEntry).toHaveBeenCalled());
+    const reprise = useFeedStore.getState().replayQueue();
+    await new Promise((r) => setTimeout(r, 20));
+    useAuthStore.setState(ailleurs as never);
+    repond([]);
+    await reprise;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(markAsUnread).not.toHaveBeenCalled();
+    useAuthStore.setState(ici as never);
+    await useFeedStore.getState().replayQueue();
+    await vi.waitFor(() => expect(rendus()).toEqual(decs(3)));
   });
 
   it('un autre onglet a tout rendu : celui-ci n’envoie rien', async () => {

@@ -6594,10 +6594,12 @@ async function finishUndo(scope: string, rest: UndoRest, toastId: number | null)
         // le lot. Le contexte est revu après l'attente.
         const parti = await readBatchInOrder(scope, tranche, async () => {
           for (let essai = 1; ; essai++) {
+            // Attendu AVANT de vérifier le serveur : c'est une lecture du réseau, et un
+            // serveur changé pendant elle recevait le lot du précédent.
+            await covering;
             if (!memeContexte()) return 'stop' as const;
             // Relu à l'instant de l'envoi : un article rouvert, couvert par un
             // nouveau « Tout lu » ou rendu par un autre onglet n'est plus à rendre.
-            await covering;
             pendingUndo.list(scope);
             const due = new Set(rest.ids);
             lot = tranche.filter((id) => due.has(id));
