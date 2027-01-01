@@ -32,7 +32,7 @@ const A = { id: 'feed/1', title: 'A', categories: cat('News') } as never;
 const B = { id: 'feed/2', title: 'B', categories: cat('Tech') } as never;
 const row = (id: string) => document.querySelector(`[data-view-id="${id}"]`) as HTMLElement;
 const grace = () => act(async () => { await new Promise((r) => setTimeout(r, CONFIRM_GRACE_MS + 30)); });
-const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+const tick = () => act(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 5)); });
 /** Quelques images : la barre suit la boîte image par image jusqu'à sa fermeture. */
 const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 80)); });
 
