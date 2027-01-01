@@ -144,6 +144,11 @@ la release publiée.
   de recréer le conteneur.
 - **Port déjà pris** : le serveur le dit et s'arrête en erreur, au lieu d'annoncer
   qu'il écoute.
+- **Disque plein ou base occupée** : le serveur ne s'arrête plus en boucle, et la
+  lecture continue sans se figer.
+- **Script de mot de passe** : il prévient quand le compte est désactivé.
+- `CACHE_TTL=0` ne vide plus le cache Redis en silence : la durée par défaut
+  s'applique, et le journal le dit.
 
 ## Corrigé
 

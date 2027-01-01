@@ -11,7 +11,8 @@ import { envInt } from './envInt.js';
 
 const REDIS_URL = process.env.REDIS_URL || '';
 export const cacheEnabled = !!REDIS_URL;
-const TTL_SECONDS = envInt('CACHE_TTL', 86_400);
+// Redis refuse une durée nulle : le cache restait vide, sans un mot.
+const TTL_SECONDS = envInt('CACHE_TTL', 86_400, { min: 1 });
 const MAX_PER_FEED = envInt('CACHE_ARTICLES_PER_FEED', 50, { min: 1 });
 
 let client: Redis | null = null;

@@ -21,9 +21,9 @@ function makeDb() {
   const dir = mkdtempSync(path.join(tmpdir(), 'frirss-reset-'));
   dirs.push(dir);
   const db = new Database(path.join(dir, 'frirss.db'));
-  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT, auth_provider TEXT);
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT, auth_provider TEXT, active INTEGER);
     CREATE TABLE sessions (id INTEGER PRIMARY KEY, user_id INTEGER);
-    INSERT INTO users VALUES (1, 'alice', 'ancien', 'local');
+    INSERT INTO users VALUES (1, 'alice', 'ancien', 'local', 1);
     INSERT INTO sessions VALUES (1, 1);`);
   return { db, dir };
 }
@@ -163,6 +163,38 @@ describe('reset-password — écriture', () => {
     const run = typeAt([`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`], db);
     db.exec("UPDATE users SET username = 'bob' WHERE id = 1");
     expectUntouched(await run);
+  });
+});
+
+/*
+ * Le script promettait « You can sign in now » à un compte désactivé, que la
+ * connexion refuse ensuite.
+ */
+describe('reset-password — compte désactivé', () => {
+  const both = [`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`];
+
+  it('compte actif : il peut se connecter', async () => {
+    const run = await typeAt(both);
+    expect(run.screen).toContain('You can sign in now.');
+    expect(run.screen).not.toContain('disabled');
+  });
+
+  // `NULL` : refusé à la connexion, comme 0.
+  it.each(['0', 'NULL'])('active = %s : le mot de passe est changé, le compte reste désactivé, et c’est dit', async (active) => {
+    const { db } = makeDb();
+    db.exec(`UPDATE users SET active = ${active}`);
+    const run = await typeAt(both, db);
+    await expectStored(run, NEW_PASSWORD);
+    expect(run.screen).not.toContain('You can sign in now');
+    expect(run.screen).toContain('This account is disabled');
+    expect(db.prepare('SELECT active FROM users').pluck().get()).toBe(active === '0' ? 0 : null);
+  });
+
+  it('désactivé pendant la saisie : dit aussi', async () => {
+    const { db } = makeDb();
+    const run = typeAt(both, db);
+    db.exec('UPDATE users SET active = 0');
+    expect((await run).screen).toContain('This account is disabled');
   });
 });
 

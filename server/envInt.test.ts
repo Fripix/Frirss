@@ -65,4 +65,17 @@ describe('réglages du cache illisibles', () => {
     const body = JSON.stringify({ items: Array.from({ length: 60 }, (_, id) => ({ id })) });
     expect(JSON.parse(cacheableEntry(body)!).items).toHaveLength(50);
   });
+
+  // Redis refuse une durée nulle : rien n'entrait dans le cache, sans un mot.
+  it.each([['0', 86_400], ['60', 60]])('CACHE_TTL=%s : les listes sont gardées %i secondes', async (raw, seconds) => {
+    vi.resetModules();
+    vi.stubEnv('REDIS_URL', 'redis://cache.test');
+    vi.stubEnv('CACHE_TTL', raw);
+    const set = vi.fn(async () => 'OK');
+    vi.doMock('ioredis', () => ({ Redis: class { on() {} set = set; } }));
+    const { cacheSet } = await import('./cache.js');
+    await cacheSet('k', 'v');
+    expect(set).toHaveBeenCalledWith('k', 'v', 'EX', seconds);
+    vi.doUnmock('ioredis');
+  });
 });

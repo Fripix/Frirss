@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
+import Database from 'better-sqlite3';
+import path from 'node:path';
 
 /*
  * Issue #37 : chaque navigateur allait chercher lui-même les icônes de flux,
@@ -484,6 +486,60 @@ describe('/api/favicon — une écriture en échec ne fait pas tomber le serveur
     expect((await getIcon(u)).status).toBe(503);
     await new Promise((r) => setTimeout(r, 30));
     expect(rejections).toEqual([]);
+  });
+
+  // Une écriture par icône : attendre le verrou à chacune figeait tout le serveur.
+  it('base tenue par un autre programme : l’icône est rendue sans attendre le verrou', async () => {
+    const u = fresh();
+    served.set(u, image(ICON));
+    await getIcon(u);
+    const longAgo = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    db.prepare('UPDATE favicons SET settled = 1, used_at = ? WHERE url = ?').run(longAgo, u);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const other = new Database(path.join(process.env.FRIRSS_DATA_DIR!, 'frirss.db'));
+    other.exec('BEGIN IMMEDIATE');
+    const pragma = vi.spyOn(db, 'pragma');
+    try {
+      expect((await getIcon(u)).status).toBe(200);
+      expect(pragma.mock.calls.flat()).toEqual(['busy_timeout = 0', 'busy_timeout = 5000']);
+    } finally { pragma.mockRestore(); other.exec('ROLLBACK'); other.close(); }
+    await getIcon(u);
+    expect((db.prepare('SELECT used_at AS at FROM favicons WHERE url = ?').get(u) as { at: number }).at).toBeGreaterThan(longAgo);
+  });
+
+  it('base tenue par un autre programme : la revérification n’attend pas non plus, garde l’ancienne et se refait ensuite', async () => {
+    const u = fresh();
+    served.set(u, image(ICON));
+    await getIcon(u);
+    const longAgo = Date.now() - FAVICON_RECHECK_MS - 1000;
+    db.prepare('UPDATE favicons SET settled = 1, checked_at = ? WHERE url = ?').run(longAgo, u);
+    served.set(u, image(NEW_ICON));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const other = new Database(path.join(process.env.FRIRSS_DATA_DIR!, 'frirss.db'));
+    other.exec('BEGIN IMMEDIATE');
+    const pragma = vi.spyOn(db, 'pragma');
+    try {
+      expect(Buffer.compare((await getIcon(u)).body as Buffer, ICON)).toBe(0);
+      await vi.waitFor(() => expect(log.mock.calls.flat().join(' ')).toContain('Favicon recheck failed'), 4000);
+      // L'icône, puis la date du contrôle : deux écritures, deux attentes évitées.
+      expect(pragma.mock.calls.flat()).toEqual(['busy_timeout = 0', 'busy_timeout = 5000', 'busy_timeout = 0', 'busy_timeout = 5000']);
+    } finally { pragma.mockRestore(); other.exec('ROLLBACK'); other.close(); }
+    await getIcon(u);
+    await vi.waitFor(async () => expect(Buffer.compare((await getIcon(u)).body as Buffer, NEW_ICON)).toBe(0));
+  });
+
+  it('une icône neuve non plus : 503, que l’appareil redemande, puis l’icône', async () => {
+    const u = fresh();
+    served.set(u, image(ICON));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const other = new Database(path.join(process.env.FRIRSS_DATA_DIR!, 'frirss.db'));
+    other.exec('BEGIN IMMEDIATE');
+    const pragma = vi.spyOn(db, 'pragma');
+    try {
+      expect((await getIcon(u)).status).toBe(503);
+      expect(pragma.mock.calls.flat()).toEqual(['busy_timeout = 0', 'busy_timeout = 5000']);
+    } finally { pragma.mockRestore(); other.exec('ROLLBACK'); other.close(); }
+    expect((await getIcon(u)).status).toBe(200);
   });
 });
 

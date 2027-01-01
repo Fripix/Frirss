@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import db from '../db.js';
+import db, { withoutWaiting } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { fetchUpstream, targetBelongsToServer } from './proxy.js';
 import { hasDotSegment } from '../writeToken.js';
@@ -131,7 +131,8 @@ function store(url: string, type: string, body: Buffer, now: number): void {
   const before = currentUsage();
   const prev = selectRow.get(url) as FaviconRow | undefined;
   const settled = prev && prev.content_type === type && Buffer.compare(prev.body, body) === 0 ? 1 : 0;
-  upsertRow.run(url, type, body, now, now, settled);
+  // Perdue, l'icône se redemande : pas de quoi figer le serveur sur une base occupée.
+  withoutWaiting(() => upsertRow.run(url, type, body, now, now, settled));
   before.rows += prev ? 0 : 1;
   before.bytes += body.length - (prev?.body.length ?? 0);
   trimToLimits(url, FAVICON_MAX_ROWS, FAVICON_MAX_TOTAL_BYTES);
@@ -141,10 +142,10 @@ function store(url: string, type: string, body: Buffer, now: number): void {
  * Retire les icônes que personne n'a demandées depuis `FAVICON_UNUSED_MS`,
  * puis, au-delà des plafonds, les moins récemment demandées.
  */
-export function sweepFavicons(now = Date.now(), maxRows = FAVICON_MAX_ROWS, maxBytes = FAVICON_MAX_TOTAL_BYTES): void {
+export function sweepFavicons(now = Date.now(), maxRows = FAVICON_MAX_ROWS): void {
   db.prepare('DELETE FROM favicons WHERE used_at < ?').run(now - FAVICON_UNUSED_MS);
   usage = null;
-  trimToLimits('', maxRows, maxBytes);
+  trimToLimits('', maxRows, FAVICON_MAX_TOTAL_BYTES);
 }
 
 let lastSweep = 0;
@@ -321,7 +322,7 @@ function fetchAndStore(url: string, server: string): Promise<Outcome> {
 /** Revérifie en arrière-plan. Un échec garde l'ancienne et repousse le prochain essai. */
 function recheck(url: string, server: string): void {
   void fetchAndStore(url, server)
-    .then((outcome) => { if (outcome !== 'stored') markChecked.run(Date.now(), url); })
+    .then((outcome) => { if (outcome !== 'stored') withoutWaiting(() => markChecked.run(Date.now(), url)); })
     .catch((err) => console.error('Favicon recheck failed:', err instanceof Error ? err.message : err));
 }
 
@@ -373,7 +374,7 @@ router.get('/', async (req, res) => {
     if (rechecking && !inFlight.has(u)) recheck(u, srv.url);
     // Une écriture par icône et par jour au plus. Refusée, l'icône part quand même.
     if (now - row.used_at > SWEEP_EVERY_MS) {
-      try { markUsed.run(now, u); } catch (err) { console.error('Favicon use not recorded:', err instanceof Error ? err.message : err); }
+      try { withoutWaiting(() => markUsed.run(now, u)); } catch (err) { console.error('Favicon use not recorded:', err instanceof Error ? err.message : err); }
     }
   }
 

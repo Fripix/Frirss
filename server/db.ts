@@ -12,7 +12,30 @@ const DATA_DIR = process.env.FRIRSS_DATA_DIR || path.join(__dirname, '..', 'data
 mkdirSync(DATA_DIR, { recursive: true });
 
 const dbPath = path.join(DATA_DIR, 'frirss.db');
-const db = new Database(dbPath);
+/** Ce qu'une écriture attend une base tenue par un autre programme (sauvegarde, script). */
+const LOCK_WAIT_MS = 5000;
+const db = new Database(dbPath, { timeout: LOCK_WAIT_MS });
+
+/**
+ * Une écriture dont on peut se passer : base occupée, elle échoue tout de suite
+ * au lieu d'attendre. SQLite attend sans rendre la main, donc tout le serveur
+ * est figé avec elle. À l'appelant d'attraper l'échec. `write` est synchrone :
+ * aucune autre écriture ne passe sous ce réglage.
+ */
+export function withoutWaiting(write: () => unknown): void {
+  db.pragma('busy_timeout = 0');
+  try { write(); } finally { db.pragma(`busy_timeout = ${LOCK_WAIT_MS}`); }
+}
+
+/**
+ * La base n'accepte pas d'écriture pour l'instant, mais se lit : occupée, disque
+ * plein, ou quota atteint (`IOERR_WRITE`, et `IOERR_SHMSIZE` pour le fichier
+ * `-shm` : SQLite ne dit `FULL` que pour ses propres écritures sans place).
+ * Abîmée ou en lecture seule n'en fait pas partie : cela ne passe pas tout seul.
+ */
+export function isPassingRefusal(e: unknown): boolean {
+  return e instanceof Database.SqliteError && /^SQLITE_(BUSY(_.*)?|FULL|IOERR_WRITE|IOERR_SHMSIZE)$/.test(e.code);
+}
 
 /** Place prise sur le disque : le fichier et son journal d'écriture (WAL). */
 export function databaseBytes(): number {
@@ -166,9 +189,14 @@ if (!columnExists('favicons', 'settled')) {
 db.exec(`CREATE INDEX IF NOT EXISTS favicons_used_at ON favicons(used_at)`);
 
 // ── Default global settings ─────────────────────────────────────────
-const initSetting = db.prepare(`
+const insertSetting = db.prepare(`
   INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)
 `);
+// Lu d'abord : même sans rien insérer, `INSERT OR IGNORE` demande le verrou, et
+// une base occupée par un autre programme empêchait le serveur de démarrer.
+const initSetting = {
+  run(key: string, value: string) { if (getSetting(key) === null) insertSetting.run(key, value); },
+};
 
 // Inscription FERMÉE par défaut. Le premier compte reste toujours autorisé —
 // `routes/auth.ts` exempte `count === 0`, sans quoi une instance neuve serait
@@ -207,12 +235,29 @@ if (!encKey) {
 // ── Expired-session cleanup ─────────────────────────────────────────
 // Purge stale sessions on startup, then hourly, so the table doesn't grow
 // unbounded with rows that are already past their expiry.
-function purgeExpiredSessions(): number {
-  return db.prepare(`DELETE FROM sessions WHERE expires_at < datetime('now')`).run().changes;
+let lastPurgeError = '';
+
+/**
+ * Un refus passager n'arrête rien : `requireAuth` juge une session sur sa date,
+ * effacée ou non. Dit une fois au journal, réessayé à l'heure suivante. Au
+ * démarrage, une base abîmée ou en lecture seule arrête le serveur, sinon il se
+ * dirait en bonne santé et refuserait chaque connexion ; déjà en marche, il
+ * continue de servir ce qui se lit.
+ */
+function purgeExpiredSessions(starting = false): void {
+  try {
+    withoutWaiting(() => db.prepare(`DELETE FROM sessions WHERE expires_at < datetime('now')`).run());
+    lastPurgeError = '';
+  } catch (e) {
+    if (starting && !isPassingRefusal(e)) throw e;
+    const { message } = e as Error;
+    if (message !== lastPurgeError) console.error('[db] expired sessions not removed, will try again every hour:', message);
+    lastPurgeError = message;
+  }
 }
 
-purgeExpiredSessions();
-const sessionCleanupTimer = setInterval(purgeExpiredSessions, 60 * 60 * 1000);
+purgeExpiredSessions(true);
+const sessionCleanupTimer = setInterval(() => purgeExpiredSessions(), 60 * 60 * 1000);
 // Don't keep the event loop alive just for the cleanup timer
 sessionCleanupTimer.unref?.();
 

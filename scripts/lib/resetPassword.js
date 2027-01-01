@@ -134,11 +134,15 @@ export async function resetPassword({ db, username, input, output, errorOutput }
   const changed = db.transaction(() => {
     const { changes } = db.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND username = ?')
       .run(hash, user.id, user.username);
-    if (changes) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
-    return changes > 0;
+    if (!changes) return null;
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+    // Relu ici : un administrateur a pu désactiver le compte pendant la saisie.
+    return db.prepare('SELECT active FROM users WHERE id = ?').get(user.id);
   }).immediate();
   if (!changed) return fail(`Local account not found: ${username}`);
 
-  output.write(`\nPassword updated for "${user.username}". You can sign in now.\n`);
+  output.write(`\nPassword updated for "${user.username}". ${changed.active
+    ? 'You can sign in now.'
+    : 'This account is disabled: an administrator must enable it before you can sign in.'}\n`);
   return 0;
 }

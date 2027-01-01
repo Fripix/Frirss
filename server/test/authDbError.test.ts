@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import Database from 'better-sqlite3';
+import path from 'node:path';
 import app from '../index.js';
 import db from '../db.js';
 
@@ -61,6 +63,70 @@ describe('une panne de la base n’est pas un mauvais jeton', () => {
     const res = await me('a.b.c');
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('Invalid token');
+  });
+});
+
+/*
+ * SQLite attend cinq secondes une base tenue par un autre programme, et pendant
+ * ce temps tout le serveur est figé. Même un UPDATE qui ne change aucune ligne
+ * demande le verrou : chaque requête attendait, contrôle de santé compris.
+ */
+describe('base tenue par un autre programme : les lectures ne figent pas le serveur', () => {
+  const wait = () => db.pragma('busy_timeout', { simple: true });
+  const setActivity = (when: string) => db.exec(`UPDATE users SET last_active_at = datetime('now', '${when}')`);
+  const age = () => (db.prepare("SELECT unixepoch('now') - unixepoch(last_active_at) AS s FROM users").get() as { s: number }).s;
+  /** L'attente permise au moment de chaque écriture qui commence par `sql`. */
+  function waitsOf(sql: string): unknown[] {
+    const prepare = db.prepare.bind(db);
+    const waits: unknown[] = [];
+    vi.spyOn(db, 'prepare').mockImplementation(((q: string) => {
+      if (q.trim().startsWith(sql)) waits.push(wait());
+      return prepare(q);
+    }) as typeof db.prepare);
+    return waits;
+  }
+
+  it('activité déjà notée depuis moins de cinq minutes : aucune écriture', async () => {
+    setActivity('-4 minutes');
+    const waits = waitsOf('UPDATE');
+    expect((await me()).status).toBe(200);
+    expect(waits).toEqual([]);
+    expect(age()).toBeGreaterThan(200);
+  });
+
+  it('activité à noter : écrite sans attendre le verrou, puis l’attente normale revient', async () => {
+    setActivity('-1 hour');
+    const waits = waitsOf('UPDATE users SET last_active_at');
+    expect((await me()).status).toBe(200);
+    expect(waits).toEqual([0]);
+    expect(age()).toBeLessThan(60);
+    expect(wait()).toBe(5000);
+  });
+
+  it('base verrouillée : la requête passe, les vraies écritures gardent leur attente, et l’activité se note ensuite', async () => {
+    setActivity('-1 hour');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const other = new Database(path.join(process.env.FRIRSS_DATA_DIR!, 'frirss.db'));
+    other.exec('BEGIN IMMEDIATE');
+    try {
+      for (let i = 0; i < 2; i++) expect((await me()).status).toBe(200);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(wait()).toBe(5000);
+    } finally { other.exec('ROLLBACK'); other.close(); }
+    expect((await me()).status).toBe(200);
+    expect(age()).toBeLessThan(60);
+  }, 30_000);
+
+  it('une session expirée est refusée sans attendre le verrou', async () => {
+    db.prepare("INSERT OR REPLACE INTO sessions (user_id, token, expires_at) SELECT id, 'vieux', '2000-01-01' FROM users LIMIT 1").run();
+    vi.spyOn(jwt, 'verify').mockReturnValue({ userId: 1 } as never);
+    const waits = waitsOf('DELETE FROM sessions');
+    const res = await me('vieux');
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('Session expired');
+    expect(waits).toEqual([0]);
+    expect(wait()).toBe(5000);
+    expect(db.prepare("SELECT 1 FROM sessions WHERE token = 'vieux'").get()).toBeUndefined();
   });
 });
 

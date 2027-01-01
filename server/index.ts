@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import db, { databaseReadable } from './db.js';
+import db, { databaseReadable, isPassingRefusal } from './db.js';
 import authRoutes from './routes/auth.js';
 import serversRoutes from './routes/servers.js';
 import preferencesRoutes from './routes/preferences.js';
@@ -24,8 +24,13 @@ import { cacheClose } from './cache.js';
 import { stopOnSignal } from './shutdown.js';
 import { APP_VERSION } from './version.js';
 
-// Encrypt any FreshRSS tokens still stored in plaintext (one-time, idempotent)
-migrateEncryptTokens();
+// Encrypt any FreshRSS tokens still stored in plaintext (one-time, idempotent).
+// Refus passager (disque plein, base occupée) : `decrypt` lit aussi un jeton
+// en clair, le serveur démarre donc et réessaie au démarrage suivant.
+try { migrateEncryptTokens(); } catch (e) {
+  if (!isPassingRefusal(e)) throw e;
+  console.error('[db] FreshRSS tokens not encrypted yet, will try again at the next start:', (e as Error).message);
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();

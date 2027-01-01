@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
-import db, { getJwtSecret } from '../db.js';
+import db, { getJwtSecret, withoutWaiting } from '../db.js';
 import type { AuthedUser } from '../types.js';
 
 /**
@@ -28,7 +28,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     // Check expiration
     if (new Date(session.expires_at) < new Date()) {
       try {
-        db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+        withoutWaiting(() => db.prepare('DELETE FROM sessions WHERE token = ?').run(token));
       } catch { /* expirée quand même : la ligne partira plus tard */ }
       return res.status(401).json({ error: 'Session expired' });
     }
@@ -58,14 +58,19 @@ let activityErrorLogged = false;
 /**
  * Track activity for the optional background sync worker. Throttled to at most
  * once / 5 min per user to avoid a write on every request. Best effort: a full
- * disk or a locked database must not refuse the request.
+ * disk or a locked database must not refuse the request, nor make it wait.
+ *
+ * Lue d'abord : un UPDATE demande le verrou même sans rien à changer, et une
+ * base occupée figeait le serveur cinq secondes à chaque requête.
  */
 function noteActivity(userId: number): void {
   try {
-    db.prepare(
-      `UPDATE users SET last_active_at = datetime('now')
+    const due = db.prepare(
+      `SELECT 1 FROM users
        WHERE id = ? AND (last_active_at IS NULL OR last_active_at < datetime('now','-5 minutes'))`
-    ).run(userId);
+    ).get(userId);
+    if (!due) return;
+    withoutWaiting(() => db.prepare(`UPDATE users SET last_active_at = datetime('now') WHERE id = ?`).run(userId));
     activityErrorLogged = false;
   } catch (e) {
     if (!activityErrorLogged) console.error('[auth] last activity not saved:', (e as Error).message);

@@ -12951,6 +12951,21 @@ donc le HTTPS forcé sur tous les sous-domaines (1.12.1, `authDbError.test.ts`).
   déconnectait. Ne pas pouvoir noter la dernière activité n'arrête plus rien ; une
   session illisible répond 503 « Session check failed », que la file des gestes
   hors ligne ne compte pas comme un essai (`couldNotCheckSession`).
+- **Un refus passager n'arrête pas le serveur** (1.12.1, `isPassingRefusal`,
+  `server/db.ts`, `refusedWrites.test.ts`) : disque plein, quota atteint ou base
+  occupée, le ménage des sessions expirées (au démarrage, puis chaque heure) est
+  remis à l'heure suivante, avec une ligne au journal ; expirée, une session est
+  refusée même si elle n'a pas pu être effacée. Le démarrage n'écrit un réglage
+  d'origine que s'il manque. Il s'arrête toujours, avec l'erreur, devant une base
+  abîmée ou en lecture seule, un fichier qui n'en est pas une, ou une base neuve
+  ou à mettre à jour qu'il ne peut pas écrire : démarré quand même, il se disait
+  en bonne santé et refusait chaque connexion. Déjà en marche, le ménage dit
+  l'erreur au journal et n'arrête rien.
+- **Ce dont on peut se passer n'attend pas le verrou** (`withoutWaiting`) : SQLite
+  attend une base occupée cinq secondes, et tout le serveur avec lui. Noter
+  l'activité, garder ou revérifier une icône, effacer une session expirée échouent
+  donc tout de suite, et se refont plus tard. Les vraies écritures (préférences,
+  serveurs, connexion) gardent les cinq secondes.
 
 - **Où** : `nginx.conf`, `Dockerfile`, `docker-entrypoint.sh`
 - **Pas de tests dans l'image** (1.9.0, troisième round) : `tsc` compile tout
@@ -13149,6 +13164,8 @@ désactivé, aucune dépendance.
   serveur du compte, `X-Cache-Only` pour la peinture instantanée) et écrit par
   le worker de synchronisation.
 - **Réglages** : `REDIS_URL`, `CACHE_ARTICLES_PER_FEED`, `CACHE_TTL`
+  (au moins 1 seconde ; 0, que Redis refuse, rend la durée par défaut ; pour se
+  passer du cache, laisser `REDIS_URL` vide)
 - **Clé** (`cacheKey`) :
   `frirss:c:<compte>:<serveur>:<sha1(identité du serveur + url) tronqué>`, où
   `<serveur>` est l'id de la ligne `servers` lu en base (pas l'en-tête
@@ -13477,6 +13494,8 @@ les clés modifiées sur l'appareil.
   (entrée redirigée, `docker exec` sans `-it`), Ctrl+C, ou Ctrl+D sur une ligne vide : code de
   sortie non nul, rien de changé. Sans nom, il prend le premier administrateur local
   actif ; s'il n'y en a pas, il liste les comptes locaux et s'arrête (1.12.1).
+  Un compte désactivé reçoit son mot de passe mais reste désactivé, et le script
+  le dit (1.12.1).
 
 ---
 
