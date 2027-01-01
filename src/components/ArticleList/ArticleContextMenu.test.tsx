@@ -25,7 +25,7 @@ function setup(over: {
 } = {}) {
   const handlers = {
     onClose: vi.fn(), onOpenSource: vi.fn(), onToggleRead: vi.fn(),
-    onToggleStar: vi.fn(), onToggleReadLater: vi.fn(), onCopyLink: vi.fn(),
+    onToggleStar: vi.fn(), onToggleReadLater: vi.fn(), onLabels: vi.fn(), onCopyLink: vi.fn(), onShare: vi.fn(),
     onMarkRange: vi.fn(),
     ...over.handlers,
   };
@@ -44,11 +44,11 @@ function setup(over: {
 }
 
 describe('ArticleContextMenu', () => {
-  it('shows the seven entries in order', () => {
+  it('shows the eight entries in order', () => {
     setup();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'articleRow.openSource', 'articleRow.markRead', 'articleRow.markAboveRead', 'articleRow.markBelowRead',
-      'articleRow.addStar', 'articleRow.addReadLater', 'articleRow.copyLink',
+      'articleRow.addStar', 'articleRow.addReadLater', 'articleRow.labels', 'articleRow.copyLink',
     ]);
   });
 
@@ -117,11 +117,12 @@ describe('ArticleContextMenu', () => {
   });
 
   it('runs each entry through its own handler, then closes', () => {
-    const cases: [string, 'onOpenSource' | 'onToggleRead' | 'onToggleStar' | 'onToggleReadLater' | 'onCopyLink'][] = [
+    const cases: [string, 'onOpenSource' | 'onToggleRead' | 'onToggleStar' | 'onToggleReadLater' | 'onLabels' | 'onCopyLink'][] = [
       ['articleRow.openSource', 'onOpenSource'],
       ['articleRow.markRead', 'onToggleRead'],
       ['articleRow.addStar', 'onToggleStar'],
       ['articleRow.addReadLater', 'onToggleReadLater'],
+      ['articleRow.labels', 'onLabels'],
       ['articleRow.copyLink', 'onCopyLink'],
     ];
     for (const [label, handler] of cases) {
@@ -235,7 +236,9 @@ describe('ArticleContextMenu', () => {
                 onMarkRange={() => {}}
                 onToggleStar={() => {}}
                 onToggleReadLater={() => {}}
+                onLabels={() => {}}
                 onCopyLink={() => {}}
+                onShare={() => {}}
               />
             )}
           </div>
@@ -299,7 +302,7 @@ describe('ArticleContextMenu', () => {
               <ArticleContextMenu
                 article={article} isReadLater={false} canMarkRange x={30} y={40} sheet={false}
                 onClose={() => setShow(false)} onOpenSource={() => {}} onToggleRead={() => {}}
-                onMarkRange={() => {}} onToggleStar={() => {}} onToggleReadLater={() => {}} onCopyLink={() => {}}
+                onMarkRange={() => {}} onToggleStar={() => {}} onToggleReadLater={() => {}} onLabels={() => {}} onCopyLink={() => {}} onShare={() => {}}
               />
             )}
           </div>

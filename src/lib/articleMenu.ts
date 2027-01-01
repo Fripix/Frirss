@@ -6,7 +6,7 @@ import { safeHref } from './safeHref';
 
 export type ArticleMenuKind =
   | 'openSource' | 'toggleRead' | 'markBelowRead' | 'markAboveRead'
-  | 'toggleStar' | 'toggleReadLater' | 'copyLink';
+  | 'toggleStar' | 'toggleReadLater' | 'labels' | 'copyLink' | 'share';
 
 /** Bloc visuel de l'entrée (retouche : un filet sépare deux groupes différents). */
 export type ArticleMenuGroup = 1 | 2 | 3;
@@ -17,8 +17,8 @@ export interface ArticleMenuItem {
   labelKey: string;
   /**
    * Groupe visuel : 1 = ouvrir à la source ; 2 = marquer lu et ses deux
-   * marquages de plage ; 3 = favoris, à lire plus tard, copier le lien. Un
-   * filet sépare deux entrées consécutives de groupes différents
+   * marquages de plage ; 3 = favoris, à lire plus tard, étiquettes, copier le
+   * lien, partager. Un filet sépare deux entrées consécutives de groupes différents
    * (`ArticleContextMenu.tsx`) — porté par l'entrée plutôt que déduit de sa
    * position, pour qu'une entrée qui disparaît (pas d'URL, pas de plage) ne
    * fasse pas glisser le filet sur la mauvaise frontière.
@@ -38,11 +38,15 @@ export interface ArticleMenuItem {
  * marquages de plage restent TOUJOURS présents, quelle que soit la position
  * de la ligne dans la liste chargée : elle ne dit rien de ce que le flux
  * contient au-delà, donc les masquer par index mentirait une fois sur deux.
+ *
+ * `canShare` : le système sait partager. Sinon « Copier le lien » suffit. Il
+ * refuse une adresse qui n'est pas en `http(s)` : pas d'entrée non plus.
  */
 export function articleMenuItems(
   article: { url?: string; read: boolean; starred: boolean },
   isReadLater: boolean,
   canMarkRange: boolean,
+  canShare = false,
 ): ArticleMenuItem[] {
   const hasUrl = !!article.url?.trim();
   const items: ArticleMenuItem[] = [];
@@ -71,7 +75,9 @@ export function articleMenuItems(
     labelKey: isReadLater ? 'articleRow.removeReadLater' : 'articleRow.addReadLater',
     group: 3,
   });
+  items.push({ kind: 'labels', labelKey: 'articleRow.labels', group: 3 });
   if (hasUrl) items.push({ kind: 'copyLink', labelKey: 'articleRow.copyLink', group: 3 });
+  if (canShare && safeHref(article.url)) items.push({ kind: 'share', labelKey: 'articleRow.share', group: 3 });
   return items;
 }
 

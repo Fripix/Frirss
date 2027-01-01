@@ -723,6 +723,7 @@ function applyThemeToDOM(theme: Theme): void {
   root.style.setProperty('--on-danger', readableTextOn(theme.colors['danger']));
   // Le libellé révélé par le balayage « À lire plus tard », écrit dessus.
   root.style.setProperty('--on-readlater', readableTextOn(theme.colors['readlater-color']));
+  root.style.setProperty('--on-star', readableTextOn(theme.colors['star-color']));
 
   // Apply font sizes as CSS custom properties
   Object.entries(theme.fontSizes).forEach(([key, value]) => {

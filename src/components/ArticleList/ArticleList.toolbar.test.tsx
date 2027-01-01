@@ -112,7 +112,7 @@ describe('barre de la liste — 3 colonnes', () => {
 
   it('une bascule masquée retire son seul bouton de la piste', () => {
     const c = show({ hidden: ['optFavicons'] });
-    expect(c.container.querySelector('.option-track')!.children).toHaveLength(3);
+    expect(c.container.querySelector('.option-track')!.children).toHaveLength(4);
   });
 });
 
@@ -212,7 +212,7 @@ describe('les commandes offertes à la palette', () => {
     show({ hidden: [...LIST_ITEMS, 'listBar'] });
     expect(commands()).toEqual(expect.arrayContaining([
       'unreadFilter', 'random', 'starredFilter', 'markAllRead',
-      'optSource', 'optFavicons', 'optDateSeparators', 'optServerBar',
+      'optSource', 'optFavicons', 'optDateSeparators', 'optServerBar', 'order:oldest', 'sort:published',
       'density:simple', 'density:compact',
     ]));
   });

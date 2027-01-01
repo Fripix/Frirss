@@ -87,6 +87,13 @@ describe('renameLabel — collisions et résultat réel (L-14)', () => {
     expect(await useFeedStore.getState().renameLabel(L('Veille'), 'Lecture')).toBe(true);
     expect(useFeedStore.getState().articles[0].labels).toEqual([L('Lecture')]);
   });
+
+  it('les non-lus de l’étiquette la suivent, sans attendre le relevé suivant', async () => {
+    useFeedStore.setState({ unreadCounts: { [L('Veille')]: 3, 'feed/1': 9 } } as never);
+    vi.mocked(api.getTagList).mockResolvedValue([tag('Lecture'), tag('Tuto')] as never);
+    expect(await useFeedStore.getState().renameLabel(L('Veille'), 'Lecture')).toBe(true);
+    expect(useFeedStore.getState().unreadCounts).toEqual({ [L('Lecture')]: 3, 'feed/1': 9 });
+  });
 });
 
 describe('renameCategory — collisions et résultat réel (L-14)', () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import HoverTip from './HoverTip';
 
 afterEach(cleanup);
@@ -73,6 +73,34 @@ describe('HoverTip — nom d’une icône au survol', () => {
     const c = setup();
     fireEvent.mouseOver(c.getByLabelText('Vue compacte'));
     expect(tip()?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  // Un titre entier a besoin de ses 320 px : mesurée à la place de la bulle
+  // d'avant (l'heure, au bord droit), elle se pliait en colonne étroite.
+  it('passée d’un élément à l’autre, se mesure depuis la gauche', () => {
+    const c = setup();
+    const [first, second] = [c.getByLabelText('Vue compacte'), c.getByLabelText('Sans bulle')];
+    second.setAttribute('data-tip', 'Un titre entier');
+    first.getBoundingClientRect = () => ({ left: 900, width: 20, top: 0, bottom: 20 }) as DOMRect;
+    fireEvent.mouseOver(first);
+    const lefts: string[] = [];
+    const real = Element.prototype.getBoundingClientRect;
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.className === 'hover-tip') lefts.push((this as HTMLElement).style.left);
+      return real.call(this);
+    });
+    // Un navigateur émet les deux dans la même tâche : un seul rendu.
+    act(() => {
+      first.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: second }));
+      second.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+    spy.mockRestore();
+    expect(tip()?.textContent).toBe('Un titre entier');
+    expect(lefts[0]).toBe('0px');
+  });
+
+  it('un mot sans fin se coupe dans la bulle', () => {
+    expect(readFileSync('src/styles/index.css', 'utf8')).toMatch(/\.hover-tip \{[^}]*overflow-wrap: anywhere/);
   });
 
   // Deux lignes (heure exacte d'une ligne de la liste) : le texte garde son

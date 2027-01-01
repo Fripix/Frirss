@@ -1,8 +1,6 @@
-import { useFloatingMenu } from '../../hooks/useFloatingMenu';
 import { runToolbarCommand } from '../../lib/toolbarCommands';
 import { orderSidebarCategories, UNCATEGORIZED } from '../../lib/sidebarOrder';
-import { useEffect, useMemo, useState, useCallback, useRef, useId, type ReactNode, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, useState, useCallback, useRef, useId, type ReactNode, type CSSProperties, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../ConfirmDialog';
 import { useOnServerChange } from '../../hooks/useOnServerChange';
@@ -23,6 +21,14 @@ import { useThemeStore } from '../../stores/themeStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useLongPress } from '../../hooks/useLongPress';
 import AddFeedDialog from './AddFeedDialog';
+import {
+  ContextMenuItem, DeleteItem, MarkAllReadItem, MenuChoice, MenuDivider, MenuHeader, RenameForm, RenameItem, SidebarMenu, type MenuPlacement,
+} from './SidebarMenu';
+import { useInMenuSheet } from './menuSheet';
+import LabelContextMenu, { type LabelTarget } from './LabelContextMenu';
+import { nameOf } from '../../lib/labelNames';
+import { useLabelEdits } from '../Preferences/useLabelEdits';
+import { menuAnchor } from '../../lib/articleMenu';
 import type { Article, Subscription, Tag } from '../../types';
 import { groupLabels } from '../../utils/labels';
 import {
@@ -56,6 +62,39 @@ const specialTotalsTurnedOn = createTurnOnDetector(useUiStore.getState().showSpe
 function closeDrawer(): void {
   const { sidebarIsPreference, setSidebarVisible } = useUiStore.getState();
   if (!sidebarIsPreference) setSidebarVisible(false);
+}
+
+/**
+ * Un appui long ne focalise rien : la ligne prend le focus avant d'ouvrir son
+ * menu, qui le lui rend en se fermant. Rend la place de la ligne.
+ */
+function focusRow(row: HTMLElement | null): DOMRect | undefined {
+  row?.focus({ preventScroll: true });
+  return row?.getBoundingClientRect();
+}
+
+type MenuOpener = (point: { x: number; y: number }) => void;
+
+/** Le menu d'une étiquette : clic droit, touche Menu, appui long. Rien sans `onOpenMenu`. */
+function useLabelMenuGestures(onOpenMenu: MenuOpener | undefined) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const press = useLongPress(() => {
+    const rect = focusRow(ref.current);
+    if (rect) onOpenMenu?.({ x: rect.right, y: rect.top });
+  }, { enabled: !!onOpenMenu });
+  return {
+    ref,
+    onClickCapture: press.onClickCapture,
+    onTouchStart: press.onTouchStart,
+    onTouchEnd: press.onTouchEnd,
+    onTouchMove: press.onTouchMove,
+    onTouchCancel: press.onTouchCancel,
+    onContextMenu: onOpenMenu && ((e: ReactMouseEvent<HTMLElement>) => {
+      if (press.claimContextMenu(e)) return;
+      e.preventDefault();
+      onOpenMenu(menuAnchor(e, e.currentTarget.getBoundingClientRect()));
+    }),
+  };
 }
 
 export default function Sidebar() {
@@ -145,11 +184,24 @@ export default function Sidebar() {
   const [addFeedOpen, setAddFeedOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<
     { x: number; y: number } & (
-      | { feed: Subscription; category?: undefined; search?: undefined }
-      | { feed?: undefined; category: { name: string; open: () => void }; search?: undefined }
-      | { feed?: undefined; category?: undefined; search: SavedSearch }
+      | { kind: 'feed'; feed: Subscription }
+      | { kind: 'category'; category: { name: string; open: () => void } }
+      | { kind: 'search'; search: SavedSearch }
+      | { kind: 'label'; label: LabelTarget }
     ) | null
   >(null);
+  // Le doigt de l'appui long est encore posé dans le tiroir quand le menu s'ouvre :
+  // en glissant, il refermait le tiroir dessous. Écouteur natif, comme celui du
+  // tiroir, qui entend le geste avant React.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuOpen = contextMenu !== null;
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!menuOpen || !el) return;
+    const keep = (e: TouchEvent) => e.stopPropagation();
+    el.addEventListener('touchmove', keep, { passive: true });
+    return () => el.removeEventListener('touchmove', keep);
+  }, [menuOpen]);
   // « Tout lu » porte sur la vue affichée : le menu l'ouvre, puis la liste pose
   // sa propre question (nombre, anciens seulement, « Annuler »). Une vue en
   // ordre aléatoire ne se marque pas.
@@ -386,6 +438,28 @@ export default function Sidebar() {
     return ok;
   }
 
+  // Renommer ou supprimer une étiquette emporte sa ligne : le focus va à la ligne
+  // sous son nouveau nom, à la voisine, sinon au titre de la section. Une fois le
+  // menu fermé seulement : tant qu'il est là, le focus n'est pas perdu.
+  const { owners: nameOwnersNow, rename: renameLabel, remove: removeLabel } = useLabelEdits();
+  const labelUnreadServer = useFeedStore((s) => s.labelUnreadServer);
+  const labelsToFocus = useRef<string[] | null>(null);
+  useEffect(() => {
+    const ids = labelsToFocus.current;
+    if (menuOpen || !ids) return;
+    labelsToFocus.current = null;
+    const nav = navRef.current;
+    focusFirstIfLost([...ids.map((id) => byData(nav, 'data-label-id', id)), byData(nav, 'data-view-id', ALL_LABELS_STREAM)]);
+  }, [menuOpen]);
+  const renameLabelRow = (labelId: string, name: string) => renameLabel(labelId, name, (id) => { labelsToFocus.current = [id]; });
+  async function deleteLabelRow(labelId: string): Promise<boolean> {
+    const rows = [...(navRef.current?.querySelectorAll<HTMLElement>('[data-label-id]') ?? [])].map((el) => el.dataset.labelId!);
+    const i = rows.indexOf(labelId);
+    const ok = await removeLabel(labelId);
+    if (ok) labelsToFocus.current = [rows[i + 1], rows[i - 1]].filter((id) => !!id);
+    return ok;
+  }
+
   function toggleCategory(catId: string) {
     toggleCategoryCollapsed(catId);
   }
@@ -457,6 +531,11 @@ export default function Sidebar() {
     }
   })();
 
+  // Ne ferme que CE menu : la réponse tardive d'un renommage fermait le suivant.
+  const closeMenu = () => setContextMenu((now) => (now === contextMenu ? null : now));
+  const menuPlacement = { x: contextMenu?.x ?? 0, y: contextMenu?.y ?? 0, sheet: isMobile, onClose: closeMenu };
+  const openLabel = (label: { id: string; title: string }) => { selectView(label as Subscription); closeDrawer(); };
+
   /** Avant les catégories, ou après (réglage `labelsAfterFeeds`). */
   const labelSection = labels.length > 0 && (
     <>
@@ -464,7 +543,7 @@ export default function Sidebar() {
       <LabelSection
         labels={labels}
         selectedFeed={selectedFeed}
-        selectLabel={(label) => { selectView(label); closeDrawer(); }}
+        selectLabel={openLabel}
         allSelected={selectedFeed?.id === ALL_LABELS_STREAM}
         onViewAll={() => { selectView({ id: ALL_LABELS_STREAM, title: t('sidebar.allLabels') } as Subscription); closeDrawer(); }}
         onArticleDrop={(article, labelId) => {
@@ -472,12 +551,13 @@ export default function Sidebar() {
             toggleArticleLabel(article, labelId);
           }
         }}
+        onOpenMenu={(label, point) => setContextMenu({ kind: 'label', label, ...point })}
       />
     </>
   );
 
   return (
-    <div className={`sidebar h-full flex flex-col ${isMobile ? 'sidebar-mobile' : ''}`} style={{ background: 'var(--sidebar-bg)' }}>
+    <div ref={rootRef} className={`sidebar h-full flex flex-col ${isMobile ? 'sidebar-mobile' : ''}`} style={{ background: 'var(--sidebar-bg)' }}>
       {/* Header — gradient vert */}
       <div
         className="sidebar-header px-4 py-5 pb-4 flex-shrink-0"
@@ -768,8 +848,8 @@ export default function Sidebar() {
             label={searchLabel(s)}
             active={s === currentSearch}
             onClick={() => openSearch(s)}
-            onContextMenu={(e) => { e.preventDefault(); setContextMenu({ search: s, x: e.clientX, y: e.clientY }); }}
-            onLongPress={(point) => setContextMenu({ search: s, ...point })}
+            onContextMenu={(e) => { e.preventDefault(); setContextMenu({ kind: 'search', search: s, x: e.clientX, y: e.clientY }); }}
+            onLongPress={(point) => setContextMenu({ kind: 'search', search: s, ...point })}
           />
         ))}
 
@@ -786,7 +866,7 @@ export default function Sidebar() {
           const nameId = `${catIdBase}-${catIndex}-name`;
           const openCategory = () => { selectCategory({ id: cat.id, label: cat.label }); closeDrawer(); };
           const openMenu = !organizeMode && cat.id !== UNCATEGORIZED && canMarkAll(cat.id, catUnread)
-            ? (x: number, y: number) => setContextMenu({ category: { name: cat.label, open: openCategory }, x, y })
+            ? (x: number, y: number) => setContextMenu({ kind: 'category', category: { name: cat.label, open: openCategory }, x, y })
             : undefined;
           return (
             <div
@@ -882,10 +962,10 @@ export default function Sidebar() {
                     onSelect={() => { selectView(feed); closeDrawer(); }}
                     onContextMenu={(e) => {
                       e.preventDefault();
-                      setContextMenu({ feed, x: e.clientX, y: e.clientY });
+                      setContextMenu({ kind: 'feed', feed, x: e.clientX, y: e.clientY });
                     }}
                     onOpenMenu={(rect) => {
-                      setContextMenu({ feed, x: rect.right, y: rect.top });
+                      setContextMenu({ kind: 'feed', feed, x: rect.right, y: rect.top });
                     }}
                     onDragStart={(e) => { e.stopPropagation(); handleFeedDragStart(e, feed.id, cat.id); }}
                     onDragOver={(e) => { e.stopPropagation(); e.preventDefault(); }}
@@ -977,50 +1057,55 @@ export default function Sidebar() {
       </div>
 
       {addFeedOpen && <AddFeedDialog onClose={() => setAddFeedOpen(false)} />}
-      {contextMenu?.search && (
+      {contextMenu?.kind === 'search' && (
         <SearchContextMenu
+          {...menuPlacement}
           name={searchLabel(contextMenu.search)}
-          x={contextMenu.x}
-          y={contextMenu.y}
           onRemove={() => useUiStore.getState().toggleSavedSearch(contextMenu.search)}
-          onClose={() => setContextMenu(null)}
         />
       )}
-      {contextMenu?.category && (
+      {contextMenu?.kind === 'category' && (
         <CategoryContextMenu
+          {...menuPlacement}
           name={contextMenu.category.name}
-          x={contextMenu.x}
-          y={contextMenu.y}
           onMarkAllRead={() => openThenMarkAll(contextMenu.category.open)}
-          onClose={() => setContextMenu(null)}
         />
       )}
-      {contextMenu?.feed && (
+      {contextMenu?.kind === 'feed' && (
         <FeedContextMenu
+          {...menuPlacement}
           feed={contextMenu.feed}
-          x={contextMenu.x}
-          y={contextMenu.y}
           onMarkAllRead={canMarkAll(contextMenu.feed.id, unreadCounts[contextMenu.feed.id] || 0)
             ? () => openThenMarkAll(() => { selectView(contextMenu.feed); closeDrawer(); })
             : undefined}
           onRename={renameFeed}
           onDelete={unsubscribe}
-          onClose={() => setContextMenu(null)}
+        />
+      )}
+      {contextMenu?.kind === 'label' && (
+        <LabelContextMenu
+          {...menuPlacement}
+          label={contextMenu.label}
+          owners={nameOwnersNow}
+          // Avant FreshRSS 1.26, le serveur ne compte pas les non-lus d'une
+          // étiquette : l'entrée reste, et la liste dira s'il n'y avait rien.
+          onMarkAllRead={canMarkAll(contextMenu.label.id, labelUnreadServer === true ? unreadCounts[contextMenu.label.id] || 0 : 1)
+            ? () => openThenMarkAll(() => openLabel({ id: contextMenu.label.id, title: nameOf(contextMenu.label.id) }))
+            : undefined}
+          onRename={renameLabelRow}
+          onDelete={deleteLabelRow}
         />
       )}
     </div>
   );
 }
 
-interface FeedContextMenuProps {
+interface FeedContextMenuProps extends MenuPlacement {
   /** Absent : rien à marquer dans ce flux. */
   onMarkAllRead?: () => void;
   feed: Subscription;
-  x: number;
-  y: number;
   onRename: (feedId: string, title: string) => Promise<boolean>;
   onDelete: (feedId: string) => Promise<boolean>;
-  onClose: () => void;
 }
 
 /**
@@ -1036,6 +1121,7 @@ function OverridePicker({ value, onChange, options, label }: {
    *  tous par « Par défaut », qui sans lui ne disait pas de quoi. */
   label: string;
 }) {
+  const sheet = useInMenuSheet();
   return (
     <div
       role="group"
@@ -1051,13 +1137,13 @@ function OverridePicker({ value, onChange, options, label }: {
           title={opt.title}
           aria-label={opt.title}
           aria-pressed={value === opt.id}
-          className={`p-1 rounded transition-all ${
+          className={`${sheet ? 'w-11 h-11 flex items-center justify-center' : 'p-1'} rounded transition-all ${
             value === opt.id
               ? 'bg-[var(--panel-bg)] shadow-sm text-[var(--accent)]'
               : 'text-[var(--list-summary)] hover:text-[var(--list-title)]'
           }`}
         >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+          <svg className={sheet ? 'w-5 h-5' : 'w-3.5 h-3.5'} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
             {opt.icon}
           </svg>
         </button>
@@ -1150,11 +1236,10 @@ function FeedOrderPicker({ value, onChange, label }: { value: ArticleOrder | 'ra
   return <OverridePicker value={value} onChange={(v) => onChange(v as ArticleOrder | 'random' | '')} options={options} label={label} />;
 }
 
-export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete, onClose }: FeedContextMenuProps) {
+export function FeedContextMenu({ feed, onMarkAllRead, onRename, onDelete, onClose, ...placement }: FeedContextMenuProps) {
   const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<'rename' | 'confirmDelete' | null>(null);
   const [renameValue, setRenameValue] = useState(feed.title);
-  const { menuRef, style } = useFloatingMenu({ x, y, onClose, locked: mode === 'confirmDelete', shape: mode });
   // Le menu agit sur un numéro de flux, et l'autre serveur a le sien. La question se
   // referme d'elle-même, sauf validée : elle attend alors sa réponse.
   useOnServerChange(() => { if (mode !== 'confirmDelete') onClose(); });
@@ -1173,63 +1258,101 @@ export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete,
   const isRandom = useUiStore((s) => !!s.randomViews[randomViewKey(activeServerId, feed.id)]);
   const feedOrder = isRandom ? 'random' : overrides.order || '';
 
-  if (mode === 'rename') {
-    return createPortal(
-      <div ref={menuRef} style={style} className="p-3" data-floating-surface>
-        <form onSubmit={async (e: FormEvent) => {
-          e.preventDefault();
-          if (renameValue.trim() && renameValue.trim() !== feed.title) {
-            // Un échec se dit : le menu se fermait comme si le flux était renommé.
-            const ok = await onRename(feed.id, renameValue.trim());
-            if (!ok) pushToast(t('sidebar.renameFailed'), { tone: 'error' });
-          }
-          onClose();
-        }}>
-          <label className="text-[10px] font-semibold uppercase tracking-wide mb-1.5 block" style={{ color: 'var(--list-summary)' }}>
-            {t('sidebar.renameFeed')}
-          </label>
-          <input
-            autoFocus
-            type="text"
-            aria-label={t('sidebar.renameFeed')}
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
-            className="w-full text-sm px-2.5 py-1.5 rounded-lg border outline-none mb-2"
-            style={{
-              borderColor: 'var(--accent)', color: 'var(--list-title)',
-              background: 'var(--panel-bg)',
-            }}
-            onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-          />
-          <div className="flex gap-1.5 justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-2.5 py-1 text-xs rounded-lg transition-colors hover-tint"
-              style={{ color: 'var(--list-summary)' }}
-            >
-              {t('sidebar.cancel')}
-            </button>
-            <button
-              type="submit"
-              className="px-2.5 py-1 text-xs font-medium rounded-lg"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
-            >
-              {t('sidebar.rename')}
-            </button>
-          </div>
-        </form>
-      </div>
-      , document.body);
+  async function rename() {
+    if (renameValue.trim() && renameValue.trim() !== feed.title) {
+      // Un échec se dit : le menu se fermait comme si le flux était renommé.
+      const ok = await onRename(feed.id, renameValue.trim());
+      if (!ok) pushToast(t('sidebar.renameFailed'), { tone: 'error' });
+    }
+    onClose();
   }
 
-  if (mode === 'confirmDelete') {
-    // La boîte de confirmation remplace le menu : la mini-confirmation posait
-    // son bouton à l'endroit de l'entrée qui l'ouvrait (double-clic = validé),
-    // et disait « Supprimer » pour l'action nommée « Se désabonner ».
-    return (
+  return (
+    <>
+      <SidebarMenu {...placement} onClose={onClose} title={mode === 'rename' ? t('sidebar.renameFeed') : feed.title} locked={mode === 'confirmDelete'} shape={mode}>
+        {mode === 'rename' ? (
+          <RenameForm label={t('sidebar.renameFeed')} value={renameValue} onChange={setRenameValue} onSubmit={rename} onCancel={onClose} />
+        ) : (
+          <>
+            <MenuHeader name={feed.title} note={silent !== null ? t('sidebar.silentSince', { date: monthOf(silent, i18n.language) }) : undefined} />
+            <RenameItem label={t('sidebar.rename')} onClick={() => setMode('rename')} />
+            {onMarkAllRead && <MarkAllReadItem onClick={() => { onClose(); onMarkAllRead(); }} />}
+            <ContextMenuItem
+              icon={
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                </svg>
+              }
+              label={t('sidebar.openSite')}
+              onClick={() => {
+                openExternal(feedSiteUrl(feed, getSampleArticleUrl(feed.id)));
+                onClose();
+              }}
+            />
+            {/* Full article: follow the global default, or this feed's own yes/no —
+                same three-position picker as the layout and the order below. */}
+            <MenuDivider />
+            <MenuChoice label={t('sidebar.autoExtract')}>
+              <FeedAutoExtractPicker
+                label={t('sidebar.autoExtract')}
+                value={feedAutoExtract}
+                onChange={(v) => {
+                  setFeedAutoExtract(feed.id, v);
+                  onClose();
+                }}
+              />
+            </MenuChoice>
+            <MenuChoice label={t('sidebar.openSiteDirectly')} toggle>
+              <ToggleSwitch checked={!!overrides.openSite} onChange={(on) => setFeedOpenSite(feed.id, on)} ariaLabel={t('sidebar.openSiteDirectly')} />
+            </MenuChoice>
+
+            {/* Per-feed layout override — falls back to the global layout when empty */}
+            <MenuDivider />
+            <MenuChoice label={t('sidebar.feedLayoutThisFeed')}>
+              <FeedLayoutPicker
+                label={t('sidebar.feedLayoutThisFeed')}
+                value={feedLayout}
+                onChange={(v) => {
+                  setFeedLayout(feed.id, v);
+                  onClose();
+                }}
+              />
+            </MenuChoice>
+
+            {/* Per-feed order override — the list is reloaded when this feed is on
+                screen: the order is part of the request, not a local sort. */}
+            <MenuChoice label={t('sidebar.feedOrderThisFeed')}>
+              <FeedOrderPicker
+                label={t('sidebar.feedOrderThisFeed')}
+                value={feedOrder}
+                onChange={(v) => {
+                  // Le menu choisit l'un ou l'autre : le bouton de la liste, lui, laisse l'ordre
+                  // du flux en place pour le jour où on l'éteint.
+                  setFeedArticleOrder(feed.id, v === 'random' ? '' : v);
+                  setViewRandom(activeServerId, feed.id, v === 'random');
+                  const fs = useFeedStore.getState();
+                  if (fs.selectedFeed?.id === feed.id) {
+                    const random = v === 'random';
+                    if (random !== fs.randomView) fs.setRandomView(random);
+                    // L'ordre a changé. Hors ligne, sous Favoris ou en recherche, le tirage
+                    // n'a pas lieu : la liste doit suivre quand même.
+                    if (!fs.randomView && !useFeedStore.getState().randomView) void fs.loadArticles();
+                  }
+                  onClose();
+                }}
+              />
+            </MenuChoice>
+
+            <MenuDivider />
+            <DeleteItem label={t('sidebar.unsubscribe')} onClick={() => setMode('confirmDelete')} />
+          </>
+        )}
+      </SidebarMenu>
+      {/* La boîte de confirmation remplace le menu : la mini-confirmation posait
+          son bouton à l'endroit de l'entrée qui l'ouvrait (double-clic = validé),
+          et disait « Supprimer » pour l'action nommée « Se désabonner ». */}
       <ConfirmDialog
-        open
+        open={mode === 'confirmDelete'}
         title={t('sidebar.unsubscribeTitle', { name: feed.title })}
         warning={t('sidebar.unsubscribeWarning')}
         confirmLabel={t('sidebar.unsubscribe')}
@@ -1241,163 +1364,28 @@ export function FeedContextMenu({ feed, x, y, onMarkAllRead, onRename, onDelete,
         }}
         onCancel={onClose}
       />
-    );
-  }
-
-    return createPortal(
-    <div ref={menuRef} style={style} className="py-1" data-floating-surface>
-      {/* Feed name header — anchors every item below to this feed. */}
-      <div
-        className="px-3 pt-1 pb-1.5 text-[11px] font-semibold truncate"
-        style={{ color: 'var(--list-title)' }}
-        title={feed.title}
-      >
-        {feed.title}
-        {silent !== null && (
-          <div className="font-normal truncate" style={{ color: 'var(--list-summary)' }}>{t('sidebar.silentSince', { date: monthOf(silent, i18n.language) })}</div>
-        )}
-      </div>
-      <div className="h-px mx-2 mb-1" style={{ background: 'var(--panel-border)' }} />
-      <ContextMenuItem
-        icon={
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
-          </svg>
-        }
-        label={t('sidebar.rename')}
-        onClick={() => setMode('rename')}
-      />
-      {onMarkAllRead && <MarkAllReadItem onClick={() => { onClose(); onMarkAllRead(); }} />}
-      <ContextMenuItem
-        icon={
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-          </svg>
-        }
-        label={t('sidebar.openSite')}
-        onClick={() => {
-          openExternal(feedSiteUrl(feed, getSampleArticleUrl(feed.id)));
-          onClose();
-        }}
-      />
-      {/* Full article: follow the global default, or this feed's own yes/no —
-          same three-position picker as the layout and the order below. */}
-      <div className="h-px mx-2 my-1" style={{ background: 'var(--panel-border)' }} />
-      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[13px] font-medium" style={{ color: 'var(--list-title)' }}>
-          {t('sidebar.autoExtract')}
-        </span>
-        <FeedAutoExtractPicker
-          label={t('sidebar.autoExtract')}
-          value={feedAutoExtract}
-          onChange={(v) => {
-            setFeedAutoExtract(feed.id, v);
-            onClose();
-          }}
-        />
-      </div>
-
-      <div className="px-3 pb-2 flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium" style={{ color: 'var(--list-title)' }}>{t('sidebar.openSiteDirectly')}</span>
-        <ToggleSwitch checked={!!overrides.openSite} onChange={(on) => setFeedOpenSite(feed.id, on)} ariaLabel={t('sidebar.openSiteDirectly')} />
-      </div>
-
-      {/* Per-feed layout override — falls back to the global layout when empty */}
-      <div className="h-px mx-2 my-1" style={{ background: 'var(--panel-border)' }} />
-      {/* `flex-wrap` : à 236 px de menu, le libellé traduit et les quatre
-          boutons ne tiennent pas sur une ligne — les boutons étaient coupés par
-          l'`overflow: hidden` du menu. Ils passent dessous plutôt que d'imposer
-          un menu plus large à tout le monde. */}
-      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[13px] font-medium" style={{ color: 'var(--list-title)' }}>
-          {t('sidebar.feedLayoutThisFeed')}
-        </span>
-        <FeedLayoutPicker
-          label={t('sidebar.feedLayoutThisFeed')}
-          value={feedLayout}
-          onChange={(v) => {
-            setFeedLayout(feed.id, v);
-            onClose();
-          }}
-        />
-      </div>
-
-      {/* Per-feed order override — the list is reloaded when this feed is on
-          screen: the order is part of the request, not a local sort. */}
-      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[13px] font-medium" style={{ color: 'var(--list-title)' }}>
-          {t('sidebar.feedOrderThisFeed')}
-        </span>
-        <FeedOrderPicker
-          label={t('sidebar.feedOrderThisFeed')}
-          value={feedOrder}
-          onChange={(v) => {
-            // Le menu choisit l'un ou l'autre : le bouton de la liste, lui, laisse l'ordre
-            // du flux en place pour le jour où on l'éteint.
-            setFeedArticleOrder(feed.id, v === 'random' ? '' : v);
-            setViewRandom(activeServerId, feed.id, v === 'random');
-            const fs = useFeedStore.getState();
-            if (fs.selectedFeed?.id === feed.id) {
-              const random = v === 'random';
-              if (random !== fs.randomView) fs.setRandomView(random);
-              // L'ordre a changé. Hors ligne, sous Favoris ou en recherche, le tirage
-              // n'a pas lieu : la liste doit suivre quand même.
-              if (!fs.randomView && !useFeedStore.getState().randomView) void fs.loadArticles();
-            }
-            onClose();
-          }}
-        />
-      </div>
-
-      <div className="h-px mx-2 my-1" style={{ background: 'var(--panel-border)' }} />
-      <ContextMenuItem
-        icon={
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-          </svg>
-        }
-        label={t('sidebar.unsubscribe')}
-        danger
-        onClick={() => setMode('confirmDelete')}
-      />
-    </div>
-      , document.body);
-}
-
-interface CategoryContextMenuProps {
-  name: string;
-  x: number;
-  y: number;
-  onMarkAllRead: () => void;
-  onClose: () => void;
+    </>
+  );
 }
 
 /** Le menu d'une catégorie : clic droit, « ⋯ » au survol, ou appui long. */
-function CategoryContextMenu({ name, x, y, onMarkAllRead, onClose }: CategoryContextMenuProps) {
-  const { menuRef, style } = useFloatingMenu({ x, y, onClose });
+function CategoryContextMenu({ name, onMarkAllRead, onClose, ...placement }: MenuPlacement & { name: string; onMarkAllRead: () => void }) {
   useOnServerChange(onClose);
-  return createPortal(
-    <div ref={menuRef} style={style} className="py-1" data-floating-surface>
-      <div className="px-3 pt-1 pb-1.5 text-[11px] font-semibold truncate" style={{ color: 'var(--list-title)' }} title={name}>
-        {name}
-      </div>
-      <div className="h-px mx-2 mb-1" style={{ background: 'var(--panel-border)' }} />
+  return (
+    <SidebarMenu {...placement} onClose={onClose} title={name}>
+      <MenuHeader name={name} />
       <MarkAllReadItem onClick={() => { onClose(); onMarkAllRead(); }} />
-    </div>
-    , document.body);
+    </SidebarMenu>
+  );
 }
 
 /** Le menu d'une recherche enregistrée. */
-function SearchContextMenu({ name, x, y, onRemove, onClose }: { name: string; x: number; y: number; onRemove: () => void; onClose: () => void }) {
+function SearchContextMenu({ name, onRemove, onClose, ...placement }: MenuPlacement & { name: string; onRemove: () => void }) {
   const { t } = useTranslation();
-  const { menuRef, style } = useFloatingMenu({ x, y, onClose });
   useOnServerChange(onClose);
-  return createPortal(
-    <div ref={menuRef} style={style} className="py-1" data-floating-surface>
-      <div dir="auto" className="px-3 pt-1 pb-1.5 text-[11px] font-semibold truncate" style={{ color: 'var(--list-title)' }} title={name}>
-        {name}
-      </div>
-      <div className="h-px mx-2 mb-1" style={{ background: 'var(--panel-border)' }} />
+  return (
+    <SidebarMenu {...placement} onClose={onClose} title={name}>
+      <MenuHeader name={name} />
       <ContextMenuItem
         icon={
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1407,22 +1395,7 @@ function SearchContextMenu({ name, x, y, onRemove, onClose }: { name: string; x:
         label={t('articleList.unsaveSearch')}
         onClick={() => { onRemove(); onClose(); }}
       />
-    </div>
-    , document.body);
-}
-
-function MarkAllReadItem({ onClick }: { onClick: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <ContextMenuItem
-      icon={
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      }
-      label={t('preferences.shortcuts.markAllRead')}
-      onClick={onClick}
-    />
+    </SidebarMenu>
   );
 }
 
@@ -1440,7 +1413,7 @@ interface CategoryNameProps {
 function CategoryName({ id, viewId, label, onSelect, onOpenMenu }: CategoryNameProps) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const press = useLongPress(() => {
-    const rect = btnRef.current?.getBoundingClientRect();
+    const rect = focusRow(btnRef.current);
     if (rect) onOpenMenu?.(rect.left, rect.bottom);
   }, { enabled: !!onOpenMenu });
   return (
@@ -1463,26 +1436,6 @@ function CategoryName({ id, viewId, label, onSelect, onOpenMenu }: CategoryNameP
       className="truncate flex-1 text-left uppercase tracking-widest"
     >
       {label}
-    </button>
-  );
-}
-
-interface ContextMenuItemProps {
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-}
-
-function ContextMenuItem({ icon, label, onClick, danger }: ContextMenuItemProps) {
-  return (
-    <button
-      onClick={onClick}
-      className="context-menu-item w-full flex items-center gap-2.5 px-3 py-2 text-xs transition-colors hover-tint"
-      style={{ color: danger ? 'var(--danger)' : 'var(--list-title)' }}
-    >
-      {icon}
-      <span>{label}</span>
     </button>
   );
 }
@@ -1530,7 +1483,7 @@ export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organize
   // geste à la souris surprendrait qui maintient le bouton enfoncé. Inerte en
   // mode organisation, où la ligne se glisse.
   const press = useLongPress(() => {
-    const rect = btnRef.current?.getBoundingClientRect();
+    const rect = focusRow(btnRef.current);
     if (rect) onOpenMenu(rect);
   }, { enabled: !organizeMode });
 
@@ -1780,7 +1733,8 @@ interface FilterItemProps {
 }
 
 export function FilterItem({ icon, label, active, count, badge, badgeColor, onClick, onArticleDrop, onContextMenu, onLongPress, onAdd, onToggleCollapse, collapsed, hasChildren }: FilterItemProps) {
-  const press = useLongPress((point) => onLongPress?.(point), { enabled: !!onLongPress });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const press = useLongPress((point) => { focusRow(btnRef.current); onLongPress?.(point); }, { enabled: !!onLongPress });
   const { t } = useTranslation();
   const [dragOver, setDragOver] = useState(false);
   const chevronId = useId();
@@ -1822,6 +1776,7 @@ export function FilterItem({ icon, label, active, count, badge, badgeColor, onCl
       onDrop={handleDrop}
     >
       <button
+        ref={btnRef}
         onClick={onClick}
         onClickCapture={press.onClickCapture}
         onTouchStart={press.onTouchStart}
@@ -2001,9 +1956,11 @@ interface LabelSectionProps {
   /** Ouvre « Toutes les étiquettes » (discussion #7) : le nom de la section, comme celui d'une catégorie. */
   onViewAll?: () => void;
   allSelected?: boolean;
+  /** Absent : les étiquettes n'ont pas de menu. */
+  onOpenMenu?: (label: LabelTarget, point: { x: number; y: number }) => void;
 }
 
-export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop, onViewAll, allSelected = false }: LabelSectionProps) {
+export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop, onViewAll, allSelected = false, onOpenMenu }: LabelSectionProps) {
   const { t } = useTranslation();
   const collapsed = useUiStore((s) => s.labelsCollapsed);
   const setCollapsed = useUiStore((s) => s.setLabelsCollapsed);
@@ -2048,6 +2005,8 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
     () => groupLabels(labels.filter((t) => !isSavedCategory(t.id)), labelOrder, labelSortAlpha),
     [labels, labelOrder, labelSortAlpha]
   );
+
+  const menuOf = (label: LabelTarget): MenuOpener | undefined => onOpenMenu && ((point) => onOpenMenu(label, point));
 
   function toggleGroup(name: string) {
     toggleLabelGroup(name);
@@ -2123,6 +2082,7 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
               name={item.name}
               isSelected={selectedFeed?.id === item.tag!.id}
               onClick={() => selectLabel({ id: item.tag!.id, title: item.name })}
+              onOpenMenu={menuOf({ id: item.tag!.id, name: item.name })}
               onArticleDrop={onArticleDrop}
               labelColor={resolveLabelColor(item.tag!.id)}
               count={showLabelCounts ? labelCounts[item.tag!.id] : undefined}
@@ -2155,6 +2115,8 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
                     ? () => selectLabel({ id: item.tag!.id, title: item.name })
                     : undefined
                   }
+                  labelId={item.tag?.id}
+                  onOpenMenu={item.tag && menuOf({ id: item.tag.id, name: item.name, hasChildren: true })}
                   labelColor={parentLabelColor}
                 />
 
@@ -2166,6 +2128,7 @@ export function LabelSection({ labels, selectedFeed, selectLabel, onArticleDrop,
                     name={leafName}
                     isSelected={selectedFeed?.id === tag.id}
                     onClick={() => selectLabel({ id: tag.id, title: fullName })}
+                    onOpenMenu={menuOf({ id: tag.id, name: leafName })}
                     onArticleDrop={onArticleDrop}
                     labelColor={resolveLabelColor(tag.id)}
                     count={showLabelCounts ? labelCounts[tag.id] : undefined}
@@ -2191,14 +2154,26 @@ interface LabelGroupHeaderProps {
   hasParentTag: boolean;
   onToggle: () => void;
   onViewArticles?: () => void;
+  /** L'étiquette du même nom que le groupe ; sans elle, le groupe n'est qu'un préfixe, et n'a pas de menu. */
+  labelId?: string;
+  onOpenMenu?: MenuOpener;
   labelColor: string | null;
 }
 
-export function LabelGroupHeader({ name, count, unread, isCollapsed, isSelected, hasParentTag, onToggle, onViewArticles, labelColor }: LabelGroupHeaderProps) {
+export function LabelGroupHeader({ name, count, unread, isCollapsed, isSelected, hasParentTag, onToggle, onViewArticles, labelId, onOpenMenu, labelColor }: LabelGroupHeaderProps) {
   const { t } = useTranslation();
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chevronId = useId();
   const nameId = useId();
+  const gestures = useLabelMenuGestures(onOpenMenu && ((point) => {
+    // Un premier clic attend peut-être encore son double : il ouvrirait
+    // l'étiquette derrière le menu.
+    if (clickTimer.current) {
+      clearTimeout(clickTimer.current);
+      clickTimer.current = null;
+    }
+    onOpenMenu(point);
+  }));
 
   function handleClick(e: ReactMouseEvent) {
     if (hasParentTag) {
@@ -2271,7 +2246,9 @@ export function LabelGroupHeader({ name, count, unread, isCollapsed, isSelected,
         </svg>
       </button>
       <button
+        {...gestures}
         type="button"
+        data-label-id={labelId}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
         aria-expanded={hasParentTag ? undefined : !isCollapsed}
@@ -2312,6 +2289,7 @@ interface LabelDropItemProps {
   isSelected: boolean;
   onClick: () => void;
   onArticleDrop: (article: Article, labelId: string) => void;
+  onOpenMenu?: MenuOpener;
   labelColor: string | null;
   isChild?: boolean;
   /** Total de l'étiquette, lus compris (pastille grise). */
@@ -2335,7 +2313,8 @@ function LabelCounts({ unread, count }: { unread?: number; count?: number }) {
   );
 }
 
-function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, labelColor, isChild, count, unread }: LabelDropItemProps) {
+function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, onOpenMenu, labelColor, isChild, count, unread }: LabelDropItemProps) {
+  const gestures = useLabelMenuGestures(onOpenMenu);
   const [dragOver, setDragOver] = useState(false);
 
   function handleDragOver(e: ReactDragEvent) {
@@ -2366,6 +2345,8 @@ function LabelDropItem({ labelId, name, isSelected, onClick, onArticleDrop, labe
 
   return (
     <button
+      {...gestures}
+      data-label-id={labelId}
       onClick={onClick}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

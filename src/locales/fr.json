@@ -158,13 +158,16 @@
     "addReadLater": "À lire plus tard",
     "removeReadLater": "Retirer de À lire plus tard",
     "openSource": "Ouvrir l’original",
-    "copyLink": "Copier le lien"
+    "copyLink": "Copier le lien",
+    "labels": "Étiquettes…",
+    "share": "Partager…"
   },
   "swipe": {
     "read": "Lu",
     "unread": "Non lu",
     "readLater": "Plus tard",
-    "removeReadLater": "Retirer"
+    "removeReadLater": "Retirer",
+    "star": "Favori"
   },
   "emptyState": {
     "noResults": "Aucun résultat",
@@ -210,7 +213,6 @@
     "showRss": "Contenu RSS",
     "readingTime": "{{count}} min",
     "labels": "Étiquettes",
-    "newLabel": "Nouvelle étiquette…",
     "focusEnter": "Mode Focus (article seul)",
     "focusExit": "Quitter le mode Focus",
     "focusHint": "double-clic sur l’article, Échap pour sortir",
@@ -236,7 +238,12 @@
       "busy": "Trop de demandes à la fois. Réessayez dans un instant."
     },
     "upNext": "À suivre",
-    "backToList": "Retour à la liste"
+    "backToList": "Retour à la liste",
+    "moreKeywords_one": "Afficher {{count}} autre mot-clé",
+    "moreKeywords_many": "Afficher {{count}} autres mots-clés",
+    "moreKeywords_other": "Afficher {{count}} autres mots-clés",
+    "findLabel": "Chercher ou créer…",
+    "labelMissing": "« {{name}} » n'existe pas encore : + la crée."
   },
   "preferences": {
     "title": "Préférences",
@@ -779,7 +786,8 @@
         "share": "Partager",
         "instapaper": "Enregistrer sur Instapaper",
         "focus": "Mode Focus (article seul)",
-        "fontSize": "Taille du texte (A− / A+)"
+        "fontSize": "Taille du texte (A− / A+)",
+        "optOrder": "Bouton de l’ordre des articles"
       }
     },
     "search": {
@@ -807,8 +815,19 @@
         "apiKey": "clé API, clé d’API, OpenAI",
         "counts": "compteurs, chiffres, nombre, non lus, badges",
         "reset": "par défaut, remettre à zéro, restaurer, annuler",
-        "muted": "filtrer, bloquer, ignorer, mot-clé"
+        "muted": "filtrer, bloquer, ignorer, mot-clé",
+        "swipe": "glisser geste gauche droite"
       }
+    },
+    "swipe": {
+      "title": "Balayage d’un article",
+      "left": "Vers la gauche",
+      "right": "Vers la droite",
+      "hint": "Sur téléphone et tablette, en glissant un article de la liste.",
+      "read": "Lu / non lu",
+      "readLater": "Plus tard",
+      "star": "Favori",
+      "none": "Rien"
     }
   },
   "login": {

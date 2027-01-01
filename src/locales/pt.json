@@ -158,13 +158,16 @@
     "addReadLater": "Ler mais tarde",
     "removeReadLater": "Remover de Ler mais tarde",
     "openSource": "Abrir o original",
-    "copyLink": "Copiar ligação"
+    "copyLink": "Copiar ligação",
+    "labels": "Etiquetas…",
+    "share": "Partilhar…"
   },
   "swipe": {
     "read": "Lido",
     "unread": "Não lido",
     "readLater": "Mais tarde",
-    "removeReadLater": "Remover"
+    "removeReadLater": "Remover",
+    "star": "Favorito"
   },
   "emptyState": {
     "noResults": "Sem resultados",
@@ -210,7 +213,6 @@
     "showRss": "Conteúdo RSS",
     "readingTime": "{{count}} min",
     "labels": "Etiquetas",
-    "newLabel": "Nova etiqueta…",
     "focusEnter": "Modo Foco (só o artigo)",
     "focusExit": "Sair do modo Foco",
     "focusHint": "duplo clique no artigo, Esc para sair",
@@ -236,7 +238,12 @@
       "busy": "Demasiados pedidos ao mesmo tempo. Tente de novo daqui a pouco."
     },
     "upNext": "A seguir",
-    "backToList": "Voltar à lista"
+    "backToList": "Voltar à lista",
+    "moreKeywords_one": "Mostrar mais {{count}} palavra-chave",
+    "moreKeywords_many": "Mostrar mais {{count}} palavras-chave",
+    "moreKeywords_other": "Mostrar mais {{count}} palavras-chave",
+    "findLabel": "Procurar ou criar…",
+    "labelMissing": "«{{name}}» ainda não existe: + cria-a."
   },
   "preferences": {
     "title": "Preferências",
@@ -779,7 +786,8 @@
         "share": "Partilhar",
         "instapaper": "Guardar no Instapaper",
         "focus": "Modo Foco (só o artigo)",
-        "fontSize": "Tamanho do texto (A− / A+)"
+        "fontSize": "Tamanho do texto (A− / A+)",
+        "optOrder": "Botão da ordem dos artigos"
       }
     },
     "search": {
@@ -807,8 +815,19 @@
         "apiKey": "chave API, chave de API, OpenAI",
         "counts": "contadores, números, não lidos",
         "reset": "predefinição, repor, restaurar",
-        "muted": "filtrar, bloquear, ignorar, ocultar, palavra-chave"
+        "muted": "filtrar, bloquear, ignorar, ocultar, palavra-chave",
+        "swipe": "gesto deslizar esquerda direita"
       }
+    },
+    "swipe": {
+      "title": "Deslizar um artigo",
+      "left": "Para a esquerda",
+      "right": "Para a direita",
+      "hint": "No telefone e no tablet, ao deslizar um artigo da lista.",
+      "read": "Lido / não lido",
+      "readLater": "Mais tarde",
+      "star": "Favorito",
+      "none": "Nada"
     }
   },
   "login": {

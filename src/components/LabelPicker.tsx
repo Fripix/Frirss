@@ -6,8 +6,11 @@ import { useFeedStore } from '../stores/feedStore';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { useMenuKeys } from '../hooks/useMenuKeys';
 import { useBackLayer } from '../hooks/useAndroidBack';
+import { repeatsLastClick } from '../hooks/useOpeningClick';
 import { clampToViewport } from '../lib/clampToViewport';
 import { nameOf, nameOwners, takenBy } from '../lib/labelNames';
+import { normalizeForSearch } from '../lib/searchMatch';
+import { isCoarsePointer } from '../lib/swatchPopover';
 import { userLabelsOf } from '../lib/userLabels';
 import BottomSheet from './BottomSheet';
 import NameRefusal from './NameRefusal';
@@ -24,17 +27,35 @@ interface LabelPickerProps {
 }
 
 /**
- * Les étiquettes d'un article, à cocher, et le champ qui en crée une : liste
- * flottante sur ordinateur, feuille du bas ailleurs. Ouverte par le bouton du
- * volet de lecture (`LabelMenu`) et par le menu d'un article de la liste.
+ * Les étiquettes d'un article, à cocher, sous le champ qui les trouve et qui en
+ * crée une : liste flottante sur ordinateur, feuille du bas ailleurs. Ouverte
+ * par le bouton du volet de lecture (`LabelMenu`) et par le menu d'un article
+ * de la liste.
  */
 export default function LabelPicker({ article, open, onClose, at, triggerRef }: LabelPickerProps) {
   const { t } = useTranslation();
   const { labels, loadLabels, toggleArticleLabel, categoryIds, folderIds } = useFeedStore();
   const [newLabel, setNewLabel] = useState('');
+  // Hauteur minimale de la liste une fois le champ utilisé, jusqu'à la fermeture :
+  // elle ne saute pas à chaque lettre.
+  const [minHeight, setMinHeight] = useState<string | undefined>(undefined);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setNewLabel('');
+    setMinHeight(undefined);
+  }
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
   useMenuKeys(dropdownRef, open);
   const isMobile = useBreakpoint() !== 'desktop';
+  // À la souris, prêt à écrire. Pas au doigt (un iPad couché a cette disposition
+  // aussi) : le clavier virtuel s'ouvrirait. Après `useMenuKeys`, qui a retenu à
+  // qui rendre le focus.
+  useEffect(() => {
+    if (open && !isMobile && !isCoarsePointer()) fieldRef.current?.focus({ preventScroll: true });
+  }, [open, isMobile]);
   // Android : le retour ferme la liste déroulante (la feuille du bas, au
   // format mobile, porte sa propre couche) (M-08).
   useBackLayer(open && !isMobile, onClose);
@@ -53,6 +74,9 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
   useEffect(() => {
     if (!open || isMobile) return;
     function handleClick(e: MouseEvent) {
+      // Ouverte par le menu d'un article, elle n'est pas sous le pointeur : un
+      // double-clic sur l'entrée la refermait.
+      if (repeatsLastClick(e)) return;
       const node = e.target as Node;
       if (triggerRef?.current?.contains(node) || dropdownRef.current?.contains(node)) return;
       onClose();
@@ -95,6 +119,18 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
   const newName = newLabel.trim();
   const clash = takenBy(newName, nameOwners({ labels, categoryIds, folderIds }));
   const refusalId = `label-refusal-${article.id}`;
+  const query = normalizeForSearch(newName);
+  const found = query ? labels.filter((l) => normalizeForSearch(nameOf(l.id)).includes(query)) : labels;
+
+  // « À lire plus tard » est un nom pris sans être dans la liste.
+  const missing = !!query && !found.length && !clash;
+
+  function handleType(value: string) {
+    const list = listRef.current;
+    if (!minHeight && list) setMinHeight(`${list.offsetHeight}px`);
+    if (list) list.scrollTop = 0;
+    setNewLabel(value);
+  }
 
   async function handleAddNew(e: FormEvent) {
     e.preventDefault();
@@ -113,15 +149,63 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
   function renderLabelList() {
     return (
       <>
-        <div className={`overflow-y-auto py-1 ${isMobile ? 'max-h-[50vh]' : 'max-h-48'}`}>
-          {labels.length === 0 && articleLabels.length === 0 && (
+        <form
+          onSubmit={handleAddNew}
+          className={isMobile ? 'px-4 py-3' : 'px-3 py-2'}
+          style={{ borderBottom: '1px solid var(--panel-border)' }}
+        >
+          <div className="flex gap-1.5">
+          <input
+            ref={fieldRef}
+            type="text"
+            value={newLabel}
+            onChange={(e) => handleType(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowDown' || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              listRef.current?.querySelector('button')?.focus();
+            }}
+            aria-invalid={clash === 'category' || undefined}
+            aria-describedby={refusalId}
+            aria-label={t('readingPane.findLabel')}
+            placeholder={t('readingPane.findLabel')}
+            className={`flex-1 ${isMobile ? 'text-sm px-3 py-2' : 'text-xs px-2 py-1'} rounded border outline-none`}
+            style={{
+              borderColor: 'var(--panel-border)',
+              color: 'var(--list-title)',
+              background: 'var(--panel-bg)',
+            }}
+            onFocus={(e) => e.target.style.borderColor = 'var(--accent)'}
+            onBlur={(e) => e.target.style.borderColor = 'var(--panel-border)'}
+          />
+          <button
+            type="submit"
+            disabled={!newName || clash === 'category'}
+            aria-label={t('app.create')}
+            className={`${isMobile ? 'p-2' : 'p-1'} rounded transition-colors disabled:opacity-30`}
+            style={{ color: 'var(--accent)' }}
+          >
+            <svg className={`${isMobile ? 'w-5 h-5' : 'w-4 h-4'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </button>
+          </div>
+          <NameRefusal id={refusalId} issue={clash === 'category' ? 'category' : null} name={newName}
+            className={isMobile ? 'text-xs' : ''} />
+        </form>
+
+        <div ref={listRef} className={`overflow-y-auto py-1 ${isMobile ? 'max-h-[50vh]' : 'max-h-48'}`} style={{ minHeight }}>
+          <p role="status" className={`break-words ${missing ? `px-3 py-2 ${isMobile ? 'text-sm' : 'text-xs'}` : ''}`} style={{ color: 'var(--list-summary)' }}>
+            {missing && t('readingPane.labelMissing', { name: newName })}
+          </p>
+          {!query && labels.length === 0 && articleLabels.length === 0 && (
             <p className={`px-3 py-2 ${isMobile ? 'text-sm' : 'text-xs'}`} style={{ color: 'var(--list-summary)' }}>
               {t('preferences.labels.noLabels')}
             </p>
           )}
-          {labels.map((tag) => {
+          {found.map((tag) => {
             const isActive = articleLabels.includes(tag.id);
-            const name = tag.id.split('/label/').pop();
+            const name = nameOf(tag.id);
             return (
               <button
                 key={tag.id}
@@ -149,45 +233,6 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
             );
           })}
         </div>
-
-        <form
-          onSubmit={handleAddNew}
-          className={isMobile ? 'px-4 py-3' : 'px-3 py-2'}
-          style={{ borderTop: '1px solid var(--panel-border)' }}
-        >
-          <div className="flex gap-1.5">
-          <input
-            type="text"
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            aria-invalid={clash === 'category' || undefined}
-            aria-describedby={refusalId}
-            aria-label={t('readingPane.newLabel')}
-            placeholder={t('readingPane.newLabel')}
-            className={`flex-1 ${isMobile ? 'text-sm px-3 py-2' : 'text-xs px-2 py-1'} rounded border outline-none`}
-            style={{
-              borderColor: 'var(--panel-border)',
-              color: 'var(--list-title)',
-              background: 'var(--panel-bg)',
-            }}
-            onFocus={(e) => e.target.style.borderColor = 'var(--accent)'}
-            onBlur={(e) => e.target.style.borderColor = 'var(--panel-border)'}
-          />
-          <button
-            type="submit"
-            disabled={!newName || clash === 'category'}
-            aria-label={t('app.create')}
-            className={`${isMobile ? 'p-2' : 'p-1'} rounded transition-colors disabled:opacity-30`}
-            style={{ color: 'var(--accent)' }}
-          >
-            <svg className={`${isMobile ? 'w-5 h-5' : 'w-4 h-4'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-          </button>
-          </div>
-          <NameRefusal id={refusalId} issue={clash === 'category' ? 'category' : null} name={newName}
-            className={isMobile ? 'text-xs' : ''} />
-        </form>
       </>
     );
   }

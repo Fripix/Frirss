@@ -13,7 +13,12 @@ interface Props {
   prefix: string;
   article: Article;
   /** Where to anchor the popover, in viewport coordinates. */
-  anchor: { x: number; y: number };
+  anchor: {
+    x: number;
+    y: number;
+    /** Haut du bouton : présent, le sélecteur s'ouvre au-dessus (barre du bas d'un article). */
+    above?: number;
+  };
   onClose: () => void;
 }
 
@@ -55,16 +60,17 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
   // A portal, not an inline popover: inside the toolbar it was clipped by the
   // surrounding flex row and pushed the buttons around.
   const WIDTH = 210;
-  const [pos, setPos] = useState({ left: anchor.x - WIDTH / 2, top: anchor.y + 6 });
+  const GAP = 6;
+  const [pos, setPos] = useState({ left: anchor.x - WIDTH / 2, top: anchor.y + GAP });
   // Sa hauteur dépend du nombre de catégories : mesurée, puis replacée avant la
   // peinture, comme le menu d'article.
   useLayoutEffect(() => {
     const h = menuRef.current?.getBoundingClientRect().height ?? 0;
     setPos(clampToViewport({
-      x: anchor.x - WIDTH / 2, y: anchor.y + 6, w: WIDTH, h,
+      x: anchor.x - WIDTH / 2, y: anchor.above === undefined ? anchor.y + GAP : anchor.above - GAP - h, w: WIDTH, h,
       vw: window.innerWidth, vh: window.innerHeight,
     }));
-  }, [anchor.x, anchor.y, cats.length]);
+  }, [anchor.x, anchor.y, anchor.above, cats.length]);
 
   return createPortal(
     <>
@@ -76,7 +82,9 @@ export default function SavedCategoryPicker({ prefix, article, anchor, onClose }
         data-floating-surface
         style={{
           ...pos, width: WIDTH,
-          maxHeight: `calc(100dvh - ${2 * MENU_MARGIN}px)`,
+          maxHeight: anchor.above === undefined
+            ? `calc(100dvh - ${2 * MENU_MARGIN}px)`
+            : `calc(${anchor.above - GAP}px - max(${MENU_MARGIN}px, env(safe-area-inset-top, 0px)))`,
           overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
           background: 'var(--panel-bg)', border: '1px solid var(--panel-border)',
         }}

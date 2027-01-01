@@ -1,16 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { clampToViewport, MENU_MARGIN } from '../lib/clampToViewport';
 import { useMenuKeys } from './useMenuKeys';
+import { repeatsLastClick } from './useOpeningClick';
 import { useBackLayer } from './useAndroidBack';
 
 /**
  * Un menu posé au point du clic dans la barre latérale (flux, catégorie) :
  * place, clavier, et ce qui le ferme. `locked` : une boîte est ouverte
- * par-dessus, clic et Échap sont à elle. `shape` change avec le contenu du menu,
- * qui se remesure alors.
+ * par-dessus, clic et Échap sont à elle.
  */
-export function useFloatingMenu({ x, y, onClose, locked = false, shape }: {
-  x: number; y: number; onClose: () => void; locked?: boolean; shape?: unknown;
+export function useFloatingMenu({ x, y, onClose, locked = false }: {
+  x: number; y: number; onClose: () => void; locked?: boolean;
 }): { menuRef: RefObject<HTMLDivElement | null>; style: CSSProperties } {
   const menuRef = useRef<HTMLDivElement>(null);
   useMenuKeys(menuRef);
@@ -27,7 +27,8 @@ export function useFloatingMenu({ x, y, onClose, locked = false, shape }: {
   // laissait le menu ouvert.
   useEffect(() => {
     function handleClick(e: Event) {
-      if (lockedRef.current) return;
+      // Le second clic d'un double-clic sur « Renommer » tombait sous le menu, devenu plus petit.
+      if (lockedRef.current || repeatsLastClick(e as PointerEvent)) return;
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
     }
     // Échap ferme dans tous les états : la garde de `useKeyboardNav` se tait
@@ -51,17 +52,21 @@ export function useFloatingMenu({ x, y, onClose, locked = false, shape }: {
 
   // Position ramenée dans la fenêtre APRÈS mesure : la hauteur dépend du mode
   // (menu, renommage, confirmation) et la largeur du plus long libellé traduit.
+  // À chaque rendu : le motif d'un nom refusé, « Retirer la couleur » agrandissent
+  // le menu sans changer de mode, et ses boutons passaient sous le bord.
   // `useLayoutEffect` corrige avant la peinture, donc sans saut visible.
   const [pos, setPos] = useState({ left: x, top: y });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- une place inchangée ne redemande pas de rendu
   useLayoutEffect(() => {
     const el = menuRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    setPos(clampToViewport({
+    const next = clampToViewport({
       x, y, w: r.width, h: r.height,
       vw: window.innerWidth, vh: window.innerHeight,
-    }));
-  }, [x, y, shape]);
+    });
+    setPos((now) => (now.left === next.left && now.top === next.top ? now : next));
+  });
 
   // Rendu par portail sous <body>, comme le menu des articles : sur mobile le
   // tiroir est `fixed`, transformé (glissement) et `overflow: hidden`, donc un

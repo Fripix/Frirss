@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { Article } from '../../types';
 import { readFileSync } from 'node:fs';
@@ -53,7 +53,24 @@ describe("LabelMenu — liste d'étiquettes sur bureau", () => {
   });
 });
 
-describe('LabelMenu — focus à l’ouverture', () => {
+describe('LabelMenu — focus à l’ouverture, à la souris', () => {
+  it('dans le champ, prêt à écrire ; Échap le rend au bouton', () => {
+    useFeedStore.setState({ labels: [{ id: 'user/-/label/Lire' }], loadLabels: vi.fn() } as never);
+    render(<LabelMenu article={article} />);
+    const trigger = screen.getByTitle('readingPane.labels');
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+});
+
+// Le champ n'y prend pas le focus : le clavier virtuel s'ouvrirait.
+describe('LabelMenu — focus à l’ouverture, au doigt', () => {
+  beforeEach(() => { vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), addEventListener() {}, removeEventListener() {} })); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('sans étiquette : le focus entre dans la liste (le champ suit au premier Tab), Échap le rend au bouton', () => {
     useFeedStore.setState({ labels: [], loadLabels: vi.fn() } as never);
     render(<LabelMenu article={article} />);
@@ -64,7 +81,7 @@ describe('LabelMenu — focus à l’ouverture', () => {
     expect(document.activeElement).toBe(menu);
     // Le champ est le premier arrêt de tabulation dans la liste.
     const tabbables = Array.from(menu.querySelectorAll<HTMLElement>('input, button:not(:disabled)'));
-    expect(tabbables[0]?.getAttribute('aria-label')).toBe('readingPane.newLabel');
+    expect(tabbables[0]?.getAttribute('aria-label')).toBe('readingPane.findLabel');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.activeElement).toBe(trigger);
   });
@@ -83,7 +100,7 @@ describe('LabelMenu — focus à l’ouverture', () => {
     expect(css).toMatch(/\.label-menu:focus-visible\s*\{[^}]*outline:\s*2px solid/);
   });
 
-  it('avec une étiquette : le focus va sur elle, comme avant', () => {
+  it('avec une étiquette : le focus va sur elle', () => {
     useFeedStore.setState({ labels: [{ id: 'user/-/label/Lire' }], loadLabels: vi.fn() } as never);
     render(<LabelMenu article={article} />);
     fireEvent.click(screen.getByTitle('readingPane.labels'));

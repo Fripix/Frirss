@@ -158,13 +158,16 @@
     "addReadLater": "加入稍后阅读",
     "removeReadLater": "移出稍后阅读",
     "openSource": "打开原文",
-    "copyLink": "复制链接"
+    "copyLink": "复制链接",
+    "labels": "标签…",
+    "share": "分享…"
   },
   "swipe": {
     "read": "已读",
     "unread": "未读",
     "readLater": "稍后",
-    "removeReadLater": "移除"
+    "removeReadLater": "移除",
+    "star": "收藏"
   },
   "emptyState": {
     "noResults": "没有结果",
@@ -210,7 +213,6 @@
     "showRss": "RSS 内容",
     "readingTime": "{{count}} 分钟",
     "labels": "标签",
-    "newLabel": "新建标签…",
     "focusEnter": "专注模式（仅文章）",
     "focusExit": "退出专注模式",
     "focusHint": "双击文章进入，按 Esc 退出",
@@ -236,7 +238,11 @@
       "busy": "同时请求过多，请稍后再试。"
     },
     "upNext": "下一篇",
-    "backToList": "返回列表"
+    "backToList": "返回列表",
+    "moreKeywords_one": "再显示 {{count}} 个关键词",
+    "moreKeywords_other": "再显示 {{count}} 个关键词",
+    "findLabel": "查找或新建…",
+    "labelMissing": "“{{name}}”尚不存在：点 + 创建。"
   },
   "preferences": {
     "title": "偏好设置",
@@ -777,7 +783,8 @@
         "share": "分享",
         "instapaper": "保存到 Instapaper",
         "focus": "专注模式（仅文章）",
-        "fontSize": "文字大小（A− / A+）"
+        "fontSize": "文字大小（A− / A+）",
+        "optOrder": "文章排序按钮"
       }
     },
     "search": {
@@ -805,8 +812,19 @@
         "apiKey": "API 密钥, API密钥, OpenAI",
         "counts": "计数, 数字, 未读",
         "reset": "默认, 重置, 恢复",
-        "muted": "过滤, 屏蔽, 忽略, 隐藏, 关键词"
+        "muted": "过滤, 屏蔽, 忽略, 隐藏, 关键词",
+        "swipe": "手势 滑动 左 右"
       }
+    },
+    "swipe": {
+      "title": "滑动文章",
+      "left": "向左滑动",
+      "right": "向右滑动",
+      "hint": "在手机和平板上滑动列表中的文章时。",
+      "read": "已读 / 未读",
+      "readLater": "稍后",
+      "star": "收藏",
+      "none": "无"
     }
   },
   "login": {

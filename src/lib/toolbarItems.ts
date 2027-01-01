@@ -28,6 +28,7 @@ export const TOOLBAR_ITEMS = [
   { id: 'optFavicons', zone: 'list' },
   { id: 'optDateSeparators', zone: 'list' },
   { id: 'optServerBar', zone: 'list' },
+  { id: 'optOrder', zone: 'list' },
   { id: 'density', zone: 'list' },
   { id: 'layout', zone: 'list' },
   // Barre du volet de lecture

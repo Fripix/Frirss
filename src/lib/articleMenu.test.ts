@@ -4,7 +4,7 @@ import { articleMenuItems, menuAnchor } from './articleMenu';
 const base = { url: 'https://example.com/a', read: false, starred: false };
 
 describe('articleMenuItems', () => {
-  it('liste les sept entrées, dans l’ordre, pour un article non lu et non favori avec URL', () => {
+  it('liste les huit entrées, dans l’ordre, pour un article non lu et non favori avec URL', () => {
     expect(articleMenuItems(base, false, true)).toEqual([
       { kind: 'openSource', labelKey: 'articleRow.openSource', group: 1 },
       { kind: 'toggleRead', labelKey: 'articleRow.markRead', group: 2 },
@@ -12,6 +12,7 @@ describe('articleMenuItems', () => {
       { kind: 'markBelowRead', labelKey: 'articleRow.markBelowRead', group: 2 },
       { kind: 'toggleStar', labelKey: 'articleRow.addStar', group: 3 },
       { kind: 'toggleReadLater', labelKey: 'articleRow.addReadLater', group: 3 },
+      { kind: 'labels', labelKey: 'articleRow.labels', group: 3 },
       { kind: 'copyLink', labelKey: 'articleRow.copyLink', group: 3 },
     ]);
   });
@@ -25,6 +26,7 @@ describe('articleMenuItems', () => {
       { kind: 'toggleRead', group: 2 },
       { kind: 'toggleStar', group: 3 },
       { kind: 'toggleReadLater', group: 3 },
+      { kind: 'labels', group: 3 },
       { kind: 'copyLink', group: 3 },
     ]);
   });
@@ -38,6 +40,7 @@ describe('articleMenuItems', () => {
       'articleRow.markBelowRead',
       'articleRow.removeStar',
       'articleRow.removeReadLater',
+      'articleRow.labels',
       'articleRow.copyLink',
     ]);
   });
@@ -48,9 +51,18 @@ describe('articleMenuItems', () => {
     expect(kinds).toContain('copyLink');
   });
 
+  it('« Partager… » ferme la liste là où le système sait partager une page, pas ailleurs', () => {
+    const last = (url: string, share: boolean) => articleMenuItems({ ...base, url }, false, true, share).at(-1);
+    expect(last(base.url, true)).toEqual({ kind: 'share', labelKey: 'articleRow.share', group: 3 });
+    expect(last(base.url, false)?.kind).toBe('copyLink');
+    expect(last('', true)?.kind).toBe('labels');
+    // `navigator.share` refuse une telle adresse.
+    expect(last('javascript:alert(1)', true)?.kind).toBe('copyLink');
+  });
+
   it('garde les deux marquages de plage même sans URL — ils ne dépendent pas du lien', () => {
     expect(articleMenuItems({ ...base, url: '' }, false, true).map((i) => i.kind)).toEqual([
-      'toggleRead', 'markAboveRead', 'markBelowRead', 'toggleStar', 'toggleReadLater',
+      'toggleRead', 'markAboveRead', 'markBelowRead', 'toggleStar', 'toggleReadLater', 'labels',
     ]);
   });
 
@@ -60,16 +72,17 @@ describe('articleMenuItems', () => {
   // ce refus jusqu'au menu.
   it('efface les deux marquages de plage quand canMarkRange est faux — Favoris / À lire plus tard', () => {
     expect(articleMenuItems(base, false, false).map((i) => i.kind)).toEqual([
-      'openSource', 'toggleRead', 'toggleStar', 'toggleReadLater', 'copyLink',
+      'openSource', 'toggleRead', 'toggleStar', 'toggleReadLater', 'labels', 'copyLink',
     ]);
   });
 
-  it('garde les cinq autres entrées, dans l’ordre, quand canMarkRange est faux', () => {
+  it('garde les six autres entrées, dans l’ordre, quand canMarkRange est faux', () => {
     expect(articleMenuItems({ ...base, read: true, starred: true }, true, false).map((i) => i.labelKey)).toEqual([
       'articleRow.openSource',
       'articleRow.markUnread',
       'articleRow.removeStar',
       'articleRow.removeReadLater',
+      'articleRow.labels',
       'articleRow.copyLink',
     ]);
   });

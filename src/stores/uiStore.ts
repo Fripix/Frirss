@@ -1,5 +1,6 @@
 import { renameSavedSearches, toggleSavedSearch, type SavedSearch } from '../lib/savedSearches';
 import { normalizeMutedWhere, type MutedWhere } from '../lib/mutedWords';
+import { normalizeSwipeActions, type SwipeAction, type SwipeActions } from '../lib/swipeActions';
 import type { SpotMark } from '../lib/readingSpot';
 import { savedCategoryOf } from '../lib/savedCategories';
 import { create, type StateCreator } from 'zustand';
@@ -269,6 +270,9 @@ export interface UiState {
   toggleFavicons: () => void;
   /** Quelles icônes d'action apparaissent sur une ligne d'article. */
   rowActions: RowActionSettings;
+  /** Ce que fait le balayage d'une ligne, un choix par sens. Synchronisé. */
+  swipeActions: SwipeActions;
+  setSwipeAction: (side: keyof SwipeActions, action: SwipeAction) => void;
   setRowAction: (kind: RowActionKind, visible: boolean) => void;
   /** Boutons et barres affichés sur desktop (Préférences → Mise en page). Voir `src/lib/toolbarItems.ts`. */
   toolbarVisibility: ToolbarVisibility;
@@ -685,6 +689,12 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
 
   // Icônes d'action d'une ligne d'article (Préférences → Mise en page)
   rowActions: normalizeRowActions(loadJson('frirss_rowActions', null)),
+  swipeActions: normalizeSwipeActions(loadJson('frirss_swipeActions', null)),
+  setSwipeAction: (side, action) => {
+    const next = { ...get().swipeActions, [side]: action };
+    writeLocal('frirss_swipeActions', JSON.stringify(next));
+    set({ swipeActions: next });
+  },
   setRowAction: (kind, visible) => {
     set((state) => {
       const next = { ...state.rowActions, [kind]: visible };
@@ -1555,7 +1565,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts',
       'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'mutedWords', 'mutedWhere', 'mutedUpTo', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
       'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons', 'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed',
-      'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView', 'aiPanelCollapsed', 'aiSummaryRatio',
+      'rowActions', 'swipeActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView', 'aiPanelCollapsed', 'aiSummaryRatio',
       'gridCardWidth', 'gridImageRatio', 'gridCardFill',
       'randomCount', 'randomWindowAmount', 'randomWindowUnit', 'randomViews',
       'aiPreferredProvider', 'aiFallback', 'aiAutoSummary', 'aiCategoryProviders',
@@ -1571,6 +1581,7 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
         // preset we dropped — normalise it here too, not just on load.
         const value = k === 'offlineImagePreset' ? normalizeImagePreset(prefs[k])
           : k === 'rowActions' ? normalizeRowActions(prefs[k])
+          : k === 'swipeActions' ? normalizeSwipeActions(prefs[k])
           : k === 'toolbarVisibility' ? normalizeToolbarVisibility(prefs[k])
           : k === 'unreadOnlyScope' ? normalizeUnreadScope(prefs[k])
           : k === 'articleOrder' ? normalizeArticleOrder(prefs[k])
@@ -1640,7 +1651,7 @@ export const UI_SYNC_KEYS = [
   'feedSettings', 'appTitle', 'appLogo', 'logoMode', 'shortcuts',
   'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'readingSpots', 'savedSearches', 'mutedWords', 'mutedWhere', 'mutedUpTo', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
   'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons',
-  'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed', 'rowActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView',
+  'offlineImagePreset', 'inlineVideos', 'prefsNavAutoCollapse', 'markAllJumpNext', 'refreshHintDismissed', 'rowActions', 'swipeActions', 'toolbarVisibility', 'articleOrder', 'articleSort', 'autoExtractDefault', 'startupView',
   'aiPanelCollapsed', 'aiSummaryRatio', 'gridCardWidth', 'gridImageRatio', 'gridCardFill',
   'randomCount', 'randomWindowAmount', 'randomWindowUnit', 'randomViews',
   'aiPreferredProvider', 'aiFallback', 'aiAutoSummary', 'aiCategoryProviders',

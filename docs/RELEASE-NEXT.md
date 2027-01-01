@@ -55,6 +55,16 @@ la release publiée.
 - **Mots masqués** : Préférences → Lecture. Un nouvel article qui contient un de
   ces mots arrive déjà lu, dans FriRSS comme dans FreshRSS. Un bouton applique
   aussi la règle aux articles non lus déjà reçus.
+- **Balayage d'un article** : Préférences → Lecture. Sur téléphone et tablette,
+  vous choisissez ce que fait chaque sens : lu / non lu, plus tard, favori ou rien.
+- **Ordre et tri** se changent aussi depuis la liste, sans ouvrir les Préférences.
+- **Menu d'un article** : il propose aussi « Étiquettes » et « Partager ».
+- **Étiquettes** : elles ont leur menu dans la barre latérale (clic droit ou appui
+  long), et se cherchent en tapant leur nom.
+- **Mots-clés d'un article** : sur une seule ligne, avec un « +3 » pour voir les autres.
+- **Sur téléphone**, le menu d'un flux s'ouvre en bas de l'écran ; un appui long
+  sur l'étoile ou l'horloge classe aussi l'article ouvert.
+- **Vue compacte** : le titre coupé s'affiche en entier au survol.
 - **Flux silencieux** : Préférences → Flux montre ceux qui n'ont rien reçu depuis
   plus de trois mois, avec « Se désabonner ». Leur menu le dit aussi.
 - **« Ouvrir directement le site »** : un réglage du menu d'un flux, pour ceux qui

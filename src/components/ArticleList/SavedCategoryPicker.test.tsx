@@ -61,3 +61,24 @@ describe('SavedCategoryPicker — beaucoup de catégories', () => {
     expect(screen.getByRole('button', { name: /Cat 04/, pressed: false })).toBeTruthy();
   });
 });
+
+// Depuis la barre du bas d'un article : dessous, il n'y a que le bord de l'écran.
+describe('SavedCategoryPicker — au-dessus de son bouton', () => {
+  const open = (height: number) => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 210, height, left: 0, top: 0, right: 210, bottom: height, x: 0, y: 0, toJSON: () => ({}) });
+    render(<SavedCategoryPicker prefix="saved/" article={article} anchor={{ x: 20, y: 760, above: 700 }} onClose={() => {}} />);
+    rect.mockRestore();
+    return document.querySelector('[data-floating-surface]') as HTMLElement;
+  };
+
+  it('se pose juste au-dessus, sans sortir par le côté', () => {
+    const menu = open(150);
+    expect(menu.style.top).toBe('544px');
+    expect(menu.style.left).toBe('8px');
+  });
+
+  it('ne dépasse pas la place qu’il y a au-dessus : il défile', () => {
+    expect(open(150).style.maxHeight).toContain('694px');
+  });
+});

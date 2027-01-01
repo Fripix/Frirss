@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { useUiStore } from '../../stores/uiStore';
 import { useFeedStore } from '../../stores/feedStore';
+import { chooseOrder, chooseSort } from '../../lib/chooseOrder';
 import ToggleSwitch from '../ToggleSwitch';
 import MutedWords from './MutedWords';
+import SwipeSettings from './SwipeSettings';
 import RandomViewSettings from './RandomViewSettings';
 import { PrefCard, PrefHeading, PrefRow, Segmented } from './prefsUi';
 
@@ -27,9 +29,7 @@ export default function ReadingTab() {
   const startupView = useUiStore((s) => s.startupView);
   const setStartupView = useUiStore((s) => s.setStartupView);
   const articleOrder = useUiStore((s) => s.articleOrder);
-  const setArticleOrder = useUiStore((s) => s.setArticleOrder);
   const articleSort = useUiStore((s) => s.articleSort);
-  const setArticleSort = useUiStore((s) => s.setArticleSort);
   const inlineVideos = useUiStore((s) => s.inlineVideos);
   const setInlineVideos = useUiStore((s) => s.setInlineVideos);
   const autoExtractDefault = useUiStore((s) => s.autoExtractDefault);
@@ -67,12 +67,7 @@ export default function ReadingTab() {
             <Segmented
               label={t('preferences.general.articleOrder')}
               value={articleOrder}
-              onChange={(order) => {
-                if (order === articleOrder) return;
-                setArticleOrder(order);
-                // Un tirage ne dépend pas de l'ordre.
-                if (!useFeedStore.getState().randomView) void useFeedStore.getState().loadArticles();
-              }}
+              onChange={chooseOrder}
               options={[
                 { value: 'newest', label: t('preferences.general.articleOrderNewest') },
                 { value: 'oldest', label: t('preferences.general.articleOrderOldest') },
@@ -92,12 +87,7 @@ export default function ReadingTab() {
             <Segmented
               label={t('preferences.general.articleSort')}
               value={articleSort}
-              onChange={(sort) => {
-                if (sort === articleSort) return;
-                setArticleSort(sort);
-                // Un tirage ne dépend pas du tri : `reloadForSort` le laisse.
-                useFeedStore.getState().reloadForSort();
-              }}
+              onChange={chooseSort}
               options={[
                 { value: 'received', label: t('preferences.general.articleSortReceived') },
                 { value: 'published', label: t('preferences.general.articleSortPublished') },
@@ -173,6 +163,11 @@ export default function ReadingTab() {
             />
           }
         />
+      </PrefCard>
+
+      <PrefHeading>{t('preferences.swipe.title')}</PrefHeading>
+      <PrefCard>
+        <SwipeSettings />
       </PrefCard>
 
       <PrefHeading>{t('preferences.muted.title')}</PrefHeading>

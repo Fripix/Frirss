@@ -53,7 +53,7 @@ const androidBack = () => act(() => { window.dispatchEvent(new PopStateEvent('po
 const article = { id: 'a1', title: 'Hello', url: 'https://example.com/1', read: false, starred: false, labels: [] } as unknown as Article;
 const menuHandlers = () => ({
   onClose: vi.fn(), onOpenSource: vi.fn(), onToggleRead: vi.fn(), onMarkRange: vi.fn(),
-  onToggleStar: vi.fn(), onToggleReadLater: vi.fn(), onCopyLink: vi.fn(),
+  onToggleStar: vi.fn(), onToggleReadLater: vi.fn(), onLabels: vi.fn(), onCopyLink: vi.fn(), onShare: vi.fn(),
 });
 const feed = { id: 'feed/1', title: 'The Register' } as Subscription;
 const yes = async () => true;

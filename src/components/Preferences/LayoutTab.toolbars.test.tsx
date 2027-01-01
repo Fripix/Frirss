@@ -23,9 +23,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('LayoutTab — barres sur ordinateur', () => {
-  it('un interrupteur par élément du registre : 11 pour la liste, 13 pour le volet', () => {
+  it('un interrupteur par élément du registre : 12 pour la liste, 13 pour le volet', () => {
     const c = render(<LayoutTab />);
-    expect(itemSwitches(c, 'list')).toHaveLength(11);
+    expect(itemSwitches(c, 'list')).toHaveLength(12);
     expect(itemSwitches(c, 'reading')).toHaveLength(13);
   });
 

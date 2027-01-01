@@ -158,13 +158,16 @@
     "addReadLater": "Later lezen",
     "removeReadLater": "Uit Later lezen verwijderen",
     "openSource": "Origineel openen",
-    "copyLink": "Link kopiëren"
+    "copyLink": "Link kopiëren",
+    "labels": "Labels…",
+    "share": "Delen…"
   },
   "swipe": {
     "read": "Gelezen",
     "unread": "Ongelezen",
     "readLater": "Later",
-    "removeReadLater": "Verwijderen"
+    "removeReadLater": "Verwijderen",
+    "star": "Favoriet"
   },
   "emptyState": {
     "noResults": "Geen resultaten",
@@ -210,7 +213,6 @@
     "showRss": "RSS-inhoud",
     "readingTime": "{{count}} min",
     "labels": "Labels",
-    "newLabel": "Nieuw label…",
     "focusEnter": "Focusmodus (alleen artikel)",
     "focusExit": "Focusmodus verlaten",
     "focusHint": "dubbelklik op het artikel, Esc om te verlaten",
@@ -236,7 +238,11 @@
       "busy": "Te veel verzoeken tegelijk. Probeer het zo opnieuw."
     },
     "upNext": "Hierna",
-    "backToList": "Terug naar de lijst"
+    "backToList": "Terug naar de lijst",
+    "moreKeywords_one": "Nog {{count}} trefwoord tonen",
+    "moreKeywords_other": "Nog {{count}} trefwoorden tonen",
+    "findLabel": "Zoeken of aanmaken…",
+    "labelMissing": "‘{{name}}’ bestaat nog niet: + maakt het aan."
   },
   "preferences": {
     "title": "Voorkeuren",
@@ -777,7 +783,8 @@
         "share": "Delen",
         "instapaper": "Opslaan in Instapaper",
         "focus": "Focusmodus (alleen artikel)",
-        "fontSize": "Tekstgrootte (A− / A+)"
+        "fontSize": "Tekstgrootte (A− / A+)",
+        "optOrder": "Knop van de artikelvolgorde"
       }
     },
     "search": {
@@ -805,8 +812,19 @@
         "apiKey": "API-sleutel, OpenAI",
         "counts": "tellers, aantallen, ongelezen",
         "reset": "standaard, herstellen, terugzetten",
-        "muted": "filteren, blokkeren, negeren, verbergen, trefwoord"
+        "muted": "filteren, blokkeren, negeren, verbergen, trefwoord",
+        "swipe": "gebaar vegen swipen links rechts"
       }
+    },
+    "swipe": {
+      "title": "Artikel vegen",
+      "left": "Naar links vegen",
+      "right": "Naar rechts vegen",
+      "hint": "Op telefoon en tablet, als je over een artikel in de lijst veegt.",
+      "read": "Gelezen / ongelezen",
+      "readLater": "Later",
+      "star": "Favoriet",
+      "none": "Niets"
     }
   },
   "login": {

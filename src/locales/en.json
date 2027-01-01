@@ -158,13 +158,16 @@
     "addReadLater": "Read later",
     "removeReadLater": "Remove from read later",
     "openSource": "Open original",
-    "copyLink": "Copy link"
+    "copyLink": "Copy link",
+    "labels": "Tags…",
+    "share": "Share…"
   },
   "swipe": {
     "read": "Read",
     "unread": "Unread",
     "readLater": "Later",
-    "removeReadLater": "Remove"
+    "removeReadLater": "Remove",
+    "star": "Favorite"
   },
   "emptyState": {
     "noResults": "No results",
@@ -210,7 +213,6 @@
     "showRss": "RSS content",
     "readingTime": "{{count}} min",
     "labels": "Tags",
-    "newLabel": "New tag…",
     "focusEnter": "Focus mode (article only)",
     "focusExit": "Exit focus mode",
     "focusHint": "double-click the article, Esc to exit",
@@ -236,7 +238,11 @@
       "busy": "Too many requests at once. Try again in a moment."
     },
     "upNext": "Up next",
-    "backToList": "Back to the list"
+    "backToList": "Back to the list",
+    "moreKeywords_one": "Show {{count}} more keyword",
+    "moreKeywords_other": "Show {{count}} more keywords",
+    "findLabel": "Find or create…",
+    "labelMissing": "“{{name}}” doesn’t exist yet: + creates it."
   },
   "preferences": {
     "title": "Preferences",
@@ -777,7 +783,8 @@
         "share": "Share",
         "instapaper": "Save to Instapaper",
         "focus": "Focus mode (article only)",
-        "fontSize": "Text size (A− / A+)"
+        "fontSize": "Text size (A− / A+)",
+        "optOrder": "Article order button"
       }
     },
     "search": {
@@ -805,8 +812,19 @@
         "apiKey": "API key, OpenAI",
         "counts": "counters, numbers, unread, badges",
         "reset": "default, restore, revert, undo",
-        "muted": "filter, block, ignore, hide, keyword"
+        "muted": "filter, block, ignore, hide, keyword",
+        "swipe": "gesture slide left right"
       }
+    },
+    "swipe": {
+      "title": "Swiping an article",
+      "left": "Swipe left",
+      "right": "Swipe right",
+      "hint": "On phones and tablets, when you slide an article in the list.",
+      "read": "Read / unread",
+      "readLater": "Later",
+      "star": "Favorite",
+      "none": "Nothing"
     }
   },
   "login": {

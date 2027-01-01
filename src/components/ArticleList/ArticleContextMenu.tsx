@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Article } from '../../types';
 import { listTitle } from '../../lib/articleTitle';
 import BottomSheet from '../BottomSheet';
+import { canShare } from '../../lib/shareArticle';
 import { articleMenuItems, type ArticleMenuItem, type ArticleMenuKind } from '../../lib/articleMenu';
 import { clampToViewport, MENU_MARGIN } from '../../lib/clampToViewport';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
@@ -64,6 +65,19 @@ function ArticleMenuIcon({ kind }: { kind: ArticleMenuKind }) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       );
+    case 'labels':
+      return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6z" />
+        </svg>
+      );
+    case 'share':
+      return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 8.25H7.5a2.25 2.25 0 00-2.25 2.25v9a2.25 2.25 0 002.25 2.25h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25H15m0-3l-3-3m0 0l-3 3m3-3V15" />
+        </svg>
+      );
     case 'copyLink':
       return (
         <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
@@ -102,7 +116,11 @@ interface ArticleContextMenuProps {
   onMarkRange: (direction: 'above' | 'below') => void;
   onToggleStar: () => void;
   onToggleReadLater: () => void;
+  /** Ouvre la liste des étiquettes à la place du menu. */
+  onLabels: () => void;
   onCopyLink: () => void;
+  /** Appelé dans le clic même : `navigator.share` exige le geste. */
+  onShare: () => void;
 }
 
 /**
@@ -117,10 +135,10 @@ interface ArticleContextMenuProps {
 export default function ArticleContextMenu({
   article, isReadLater, canMarkRange, x, y, sheet,
   onClose, onOpenSource, onToggleRead, onMarkRange,
-  onToggleStar, onToggleReadLater, onCopyLink,
+  onToggleStar, onToggleReadLater, onLabels, onCopyLink, onShare,
 }: ArticleContextMenuProps) {
   const { t } = useTranslation();
-  const items = articleMenuItems(article, isReadLater, canMarkRange);
+  const items = articleMenuItems(article, isReadLater, canMarkRange, canShare());
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -131,7 +149,9 @@ export default function ArticleContextMenu({
     markAboveRead: () => onMarkRange('above'),
     toggleStar: onToggleStar,
     toggleReadLater: onToggleReadLater,
+    labels: onLabels,
     copyLink: onCopyLink,
+    share: onShare,
   };
   // Le menu n'interroge plus : il transmet. La question, quand le réglage la
   // demande, est posée par la LISTE, dans la même boîte de dialogue que le

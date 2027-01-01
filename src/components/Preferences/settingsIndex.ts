@@ -73,6 +73,8 @@ export const SETTINGS: readonly Setting[] = [
     'preferences.general.newArticlesPill',
   ]),
   ...part('reading', 'preferences.reading.markRead', ['preferences.general.confirmMarkAllRead', 'preferences.general.markAllJumpNext', 'preferences.general.markReadOnScroll']),
+  ...part('reading', { label: 'preferences.swipe.title', also: ['preferences.search.words.swipe'] }, (['left', 'right'] as const).map((side) => (
+    { label: `preferences.swipe.${side}`, also: ['preferences.swipe.hint', 'preferences.swipe.readLater', 'preferences.swipe.star'] }))),
   ...part('reading', { label: 'preferences.muted.title', also: ['preferences.search.words.muted'] }, [
     { label: 'preferences.muted.word', also: ['preferences.muted.wordHint'] },
     { label: 'preferences.muted.where', also: ['preferences.muted.whereTitle', 'preferences.muted.whereAll'] },

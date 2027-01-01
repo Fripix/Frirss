@@ -846,9 +846,25 @@ le menu ; voir *Menu d'un article*, piège Chrome Android).
   liste gardée s'arrête aux anciens articles : les arrivées restaient non lues),
   quitte le Focus, puis lance la commande « Tout lu » de la liste : même question, même choix des anciens, même « Annuler ». Absent
   sans non-lu, sur une vue en ordre aléatoire (elle ne se marque pas), sur « Sans
-  catégorie » et pendant l'organisation. Les deux menus partagent leur coque,
-  `src/hooks/useFloatingMenu.ts` (place, clavier, Échap, retour Android). Test :
-  `Sidebar.markAllRead.test.tsx`.
+  catégorie » et pendant l'organisation. Test : `Sidebar.markAllRead.test.tsx`.
+- **Menu d'une étiquette** (`LabelContextMenu.tsx`) : clic droit, touche Menu ou
+  appui long, comme pour un flux. Renommer, tout marquer comme lu, choisir la
+  couleur, supprimer : les actions de Préférences → Étiquettes, avec le même
+  refus d'un nom pris et la même confirmation (`useLabelEdits`,
+  `LabelColorPalette`). Une étiquette parente a le sien ; un groupe qui n'est
+  qu'un préfixe (`Tech/` sans étiquette « Tech ») garde le menu du navigateur.
+  « Tout marquer comme lu » est absent sans non-lu, sauf si le serveur ne compte
+  pas ceux des étiquettes (avant FreshRSS 1.26). Le focus va ensuite à l'étiquette
+  sous son nouveau nom, ou à la voisine de celle supprimée. Déplacer d'un groupe
+  à l'autre reste dans les Préférences. Test : `Sidebar.labelMenu.test.tsx`.
+- **Sur téléphone, ces menus sont des feuilles du bas** (flux, catégorie,
+  recherche enregistrée, étiquette), au nom de la ligne, lignes et boutons de
+  44 px ; renommer et choisir la couleur se font dans la même feuille. Ailleurs,
+  le menu flottant (`useFloatingMenu`). Coque commune : `SidebarMenu.tsx`, prop
+  `sheet`. Échap, le voile et le retour d'Android ferment la feuille, pas le
+  tiroir, et le focus revient à la ligne. Tant qu'un menu est ouvert, la barre
+  latérale retient `touchmove` : le doigt de l'appui long, en glissant, refermait
+  le tiroir dessous. Test : `Sidebar.menuSheet.test.tsx`.
 - **« Ouvrir directement le site »** (1.12.1) : un interrupteur du menu d'un flux.
   Cliquer un article de ce flux, ou Entrée sur sa ligne, ouvre sa page dans un
   onglet et le sélectionne (`openArticleAtSource`), dans toutes les vues. Hors
@@ -1272,8 +1288,8 @@ par un lecteur qui lit dans l'ordre de parution.
   serveur (clé = URL complète) ne mélangent jamais les deux sens. L'ordre par
   défaut garde l'ancienne forme de clé.
 - **Changer l'ordre recharge la vue** — c'est l'appelant qui le fait
-  (`loadArticles()` depuis la section Lecture et depuis le menu du flux quand ce
-  flux est affiché), pas le store : `uiStore` ne peut pas importer `feedStore`.
+  (`chooseOrder.ts` pour la section Lecture et la liste, `loadArticles()` depuis
+  le menu du flux quand ce flux est affiché), pas le store : `uiStore` ne peut pas importer `feedStore`.
   Un nouveau point de réglage doit le faire aussi.
 - **Piège — « Marquer au-dessus / en dessous »** : les libellés sont des
   positions, mais `markReadRelative()` raisonne en entrées plus récentes /
@@ -1294,6 +1310,32 @@ par un lecteur qui lit dans l'ordre de parution.
   ordre inverse se sert de cette liste, retournée (`offlineViewList`, voir
   « Hors-ligne et PWA »).
 
+
+#### Changer l'ordre et le tri depuis la liste
+Les deux réglages se changent aussi sans ouvrir les Préférences, avec les mêmes
+textes et le même effet.
+
+- **Ordinateur et tablette** : un bouton « deux flèches » ferme la piste
+  d'options, dans les trois dispositions, et ouvre un petit menu : l'ordre, un
+  filet, « Trier par », une coche sur le choix en cours. Un choix ferme le menu.
+  C'est `Popover` (flèches, Échap, clic dehors, retour d'Android, jamais sur son
+  bouton), rendu sous `<body>`. La bulle du bouton dit l'ordre en cours.
+- **Téléphone** : deux rangées en bas de la feuille « Options », qui reste ouverte.
+- **Un flux qui a son propre ordre** (menu de la barre latérale) : le choix change
+  l'ordre de CE flux, sinon rien ne bougerait à l'écran ; le titre devient « Ordre
+  de ce flux ». Ailleurs, c'est le réglage général. Le tri est toujours général.
+- **« Anciens d'abord »** : « Trier par » est pâle et inerte, la publication ne
+  valant que pour « Récents d'abord ». Inerte plutôt que retiré : la feuille du
+  téléphone changerait de hauteur sous le doigt.
+- **Absent pendant un tirage et une recherche**, qui ont leur propre ordre.
+  Présent partout ailleurs : Favoris, « À lire plus tard », catégories et
+  étiquettes suivent l'ordre (`viewOrder`).
+- **Masquable** (`optOrder`) ; palette : l'ordre et le tri qui ne sont pas en
+  cours (`order:<ordre>`, `sort:<tri>`), sous les mêmes conditions.
+- **Où** : `src/lib/chooseOrder.ts` (`chooseOrder` et `chooseSort`, aussi pour les
+  Préférences ; `chooseListOrder` pour la liste), `src/hooks/useOrderChoices.ts`,
+  `src/components/ArticleList/OrderMenu.tsx`. Tests : `chooseOrder.test.ts`,
+  `ArticleList.order.test.tsx`.
 
 #### Trier par date de réception ou de publication
 Réglage global « Trier par » (1.12.0, issue #42) dans Préférences → Lecture,
@@ -1635,10 +1677,10 @@ d'adopter la disposition mobile.
     Focus », un bouton atteignable au doigt et au clavier ;
   - les **surfaces flottantes**, au-dessus de toutes, la dernière ouverte
     d'abord : `useBackLayer(open, onClose)` est appelé par `BottomSheet`
-    (menus d'options, feuille « More », menu d'article et d'étiquettes au
-    format mobile, menus IA au doigt), `ConfirmDialog` (« Tout lu ? »,
+    (menus d'options, feuille « More », menu d'article, d'étiquettes et menus de
+    la barre latérale au format mobile, menus IA au doigt), `ConfirmDialog` (« Tout lu ? »,
     désabonnement…), `Popover`, `ArticleContextMenu` flottant,
-    `FeedContextMenu`, le menu du sélecteur de serveurs, `SavedCategoryPicker`,
+    les menus flottants de la barre latérale, celui du sélecteur de serveurs, `SavedCategoryPicker`,
     `AddFeedDialog`, la palette de commandes, l'aide des raccourcis, la liste
     d'étiquettes du volet, le sélecteur de couleur des étiquettes et une
     recherche de réglage en cours (le retour l'efface).
@@ -1937,7 +1979,7 @@ non réassignables : Espace, Échap, double-clic (mode Focus), clic prolongé (r
   d'aide de l'app (`HoverTip`) : un article y affichait le sien, comme s'il
   venait de FriRSS (1.11.2, campagne m9). Les six : menu
   contextuel d'article sur ordinateur (`ArticleContextMenu`, volontairement
-  sans `role`), menu d'un flux (`FeedContextMenu`, ses deux états de menu ; le troisième, la confirmation du désabonnement, est un `ConfirmDialog`), sélecteur
+  sans `role`), menus de la barre latérale (`SidebarMenu` ; leurs confirmations sont des `ConfirmDialog`), sélecteur
   de catégorie (`SavedCategoryPicker`), `Popover` (« Traduire en… »,
   « Résumer avec… », menus des Préférences IA), liste d'étiquettes du volet de
   lecture (`LabelMenu`) et menu « Gérer » du sélecteur de serveur
@@ -2045,6 +2087,14 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   (`src/utils/exactDate.ts`, même sortie que `toLocaleDateString`). `.hover-tip` rend le saut de ligne (`white-space:
   pre-line`). Souris seulement : au toucher, la date exacte de publication se
   lit déjà dans le volet de lecture.
+- **Titre entier au survol, en Compact** : un titre coupé par l'ellipse s'affiche
+  en entier dans la même bulle, le nom du flux aussi ; rien quand il tient, rien
+  au doigt. `tipWhenCut` (`src/components/ArticleList/cutTip.ts`) mesure à
+  l'arrivée de la souris, jamais au rendu (mille lignes montées), et pose ou
+  retire `data-tip`. La bulle fait 320 px au plus, passe à la ligne, coupe un mot
+  sans fin (`overflow-wrap: anywhere`) et se mesure toujours depuis la gauche :
+  passée de l'heure au titre, elle se pliait au bord droit. Tests :
+  `cutTip.test.tsx`, `HoverTip.test.tsx`.
 - **Dates impossibles et dates à venir** (1.12.0) : un flux peut dater une
   entrée de l'an 275 761 ou d'une époque en microsecondes, et FreshRSS la garde
   telle quelle. `Date` ne sait pas porter ces instants (au-delà de ±8,64e15 ms)
@@ -2382,6 +2432,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   compté depuis l'ouverture ne suffit pas** — première tentative, insuffisante :
   l'écho n'arrive pas après l'ouverture mais au **lever du doigt**, donc après
   un appui long de durée quelconque.
+- **Le clavier ne recouvre pas la feuille** (`useKeyboardInset`) : iOS et Chrome
+  Android l'ouvrent par-dessus la page sans la raccourcir. Quand un champ de la
+  feuille a le focus, elle se pose sur le clavier et défile dans la place qui
+  reste, d'après `visualViewport`. Rien sous 120 px (barre du navigateur) ni sur
+  une page agrandie au pincement. Test : `BottomSheet.keyboard.test.tsx`.
 - **Un double-clic n'ouvre et ne choisit pas d'un même geste** (1.12.1,
   `useOpeningClick`, dans `BottomSheet` et `Popover`). Le second toucher tombait
   sur la feuille qui monte, et y choisissait une ligne. Un clic au même endroit
@@ -2439,7 +2494,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   un article le marque lu, et rien dans l'article ne permettait de revenir
   dessus sans retourner à la liste.
 - **Bascules d'affichage groupées** : nom du flux, icônes des flux, séparateurs
-  de date et barre serveur vivent dans une même piste (`.option-track`), comme
+  de date, barre serveur et le bouton de l'ordre (« Changer l'ordre et le tri
+  depuis la liste ») vivent dans une même piste (`.option-track`), comme
   la densité et la disposition en avaient déjà une. Leur état actif passe par
   la **seule couleur de l'icône** : le fond `--accent-glow` d'origine ressortait
   beaucoup plus sur le nouvel en-tête tiède que sur l'ancien blanc froid, et
@@ -3148,7 +3204,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 Clic droit sur une ligne (normale ou compacte) ou une carte de la grille,
 touche Menu du clavier, ou **appui long** au doigt : un menu propose **Ouvrir
 l'original**, **Marquer lu / non lu**, **Tout lu au-dessus / en dessous**,
-**Favori**, **À lire plus tard** et **Copier le lien**. Le **clic molette**
+**Favori**, **À lire plus tard**, **Étiquettes…**, **Copier le lien** et
+**Partager…**. Le **clic molette**
 sur le titre suit le lien natif (onglet en arrière-plan) ; ailleurs sur la
 ligne, il ouvre la source au premier plan (voir plus bas). Demandé dans l'issue #11 : le réflexe vient de
 FreshRSS, où le titre est un vrai lien — et depuis 1.8.0, il l'est aussi dans
@@ -3171,7 +3228,8 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   colonne de largeur fixe (20px) pour que les libellés s'alignent, et trois
   blocs séparés par un filet (`1px solid var(--panel-border)`, 4px de marge
   verticale) — 1 : ouvrir l'original ; 2 : marquer lu et ses deux marquages
-  de plage ; 3 : favoris, à lire plus tard, copier le lien. Le groupe est un
+  de plage ; 3 : favoris, à lire plus tard, étiquettes, copier le lien,
+  partager. Le groupe est un
   champ de l'entrée (`ArticleMenuItem.group`, `src/lib/articleMenu.ts`), pas
   déduit de sa position : une entrée absente (pas d'URL, pas de plage) ne fait
   donc jamais glisser un filet sur la mauvaise frontière. **Les icônes sont
@@ -3187,6 +3245,17 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   (« Tout lu au-dessus/en dessous »), où l'icône suit la couleur du libellé
   (`--list-title`) — seul le libellé change côté texte pendant l'attente,
   mais l'icône reste cohérente avec lui.
+- **« Étiquettes… »** ouvre `LabelPicker`, la liste du volet de lecture, à la place
+  du menu : au même point sur ordinateur, en feuille du bas ailleurs (une seule
+  couche de retour Android ; à la fermeture, le focus revient à la ligne). Elle
+  suit l'article courant et se ferme s'il quitte la liste ou si la vue change.
+  Retirer l'étiquette de la vue affichée ne retire pas la ligne sur le moment :
+  on peut en cocher une autre. Le second clic d'un double-clic sur l'entrée ne
+  coche rien (`useOpeningClick`). État `labelPick` dans `ArticleList.tsx`.
+- **« Partager… »** (`src/lib/shareArticle.ts`) n'est là que si le système sait
+  partager (`navigator.share`) et si l'adresse est en `http(s)` : il refuse les
+  autres. Sinon, « Copier le lien » suffit. Appelé dans le clic même, que le
+  navigateur exige. Tests : `ArticleList.menuLabels.test.tsx`.
 - **Les actions sont celles des icônes** : « Ouvrir l'original » passe par
   `openArticleAtSource()` (sélection, la ligne garde sa place), « Marquer lu »
   par `toggleRead` (retrait sous « Non lus » compris). Sans URL, « Ouvrir
@@ -3312,7 +3381,7 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   liste chargée** : celle-ci ne dit rien de ce que le flux contient au-delà
   (page suivante non chargée, articles arrivés depuis), donc les masquer par
   index mentirait une fois sur deux. **Absentes du menu en Favoris et À lire
-  plus tard** — `articleMenuItems(article, isReadLater, canMarkRange)` prend
+  plus tard** — `articleMenuItems(article, isReadLater, canMarkRange, canShare)` prend
   `canMarkRange` en troisième paramètre, et `ArticleList` lui passe
   `canMarkAllRead(filter)` (`src/lib/markAllRead.ts`) : l'action du store s'y
   refuse déjà, ce ne sont pas des flux qu'on vide mais des sélections
@@ -3445,6 +3514,12 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   puis bornée (`clampToViewport`), et il défile. Placé pour 260 px, il laissait
   des catégories et le champ de création sous le bord. Le choix en cours porte
   `aria-pressed`.
+- **Dans un article ouvert, sur téléphone et tablette, le même geste** :
+  maintenir Favori ou À lire plus tard dans la barre du bas (ou clic droit dans
+  une fenêtre étroite) ouvre ce sélecteur, **au-dessus** de la barre
+  (`anchor.above`) ; une tape garde son effet immédiat. `BarBtn` reçoit le même
+  `useLongPress` que « Traduire ». Tests : `ReadingPane.bottombar.test.tsx`,
+  `SavedCategoryPicker.test.tsx`.
 - **Piège — le contenu d'un portail est un enfant React de la ligne** :
   `SavedCategoryPicker` (rangement par catégorie) se rend dans un portail —
   son DOM vit hors de la ligne, mais les événements synthétiques React
@@ -3901,6 +3976,24 @@ est marqué lu une seconde après être sorti par le **haut** de la liste.
   cas. Le balayage vers le haut proposé dans l'issue a été écarté : au bout
   d'une liste, c'est le geste normal de défilement.
 
+### Balayage d'une ligne
+
+Préférences → Lecture → « Balayage d'un article » : ce que fait le glissement
+vers la gauche et vers la droite, sur téléphone et tablette. Au choix pour
+chaque sens : lu / non lu (gauche, par défaut), « Plus tard » (droite, par
+défaut), favori, ou rien.
+
+- **Où** : `src/lib/swipeActions.ts` (réglage et valeurs admises),
+  `src/components/ArticleList/swipeSide.ts` (libellé, couleur, icône et action
+  d'un sens, sur l'article), `SwipeableArticleRow` (le geste),
+  `src/components/Preferences/SwipeSettings.tsx`. Synchronisé : `swipeActions`.
+- Le geste ne change pas avec l'action : mêmes seuils, même exclusion avec
+  l'appui long (*Menu d'un article*). Un sens réglé sur « Rien » ne s'ouvre pas.
+- « Ouvrir l'original » n'est pas proposé : un téléphone peut refuser d'ouvrir
+  un onglet au bout d'un glissement.
+- Tests : `swipeActions.test.ts`, `swipeChoice.test.tsx`,
+  `SwipeableArticleRow.test.tsx`.
+
 ### Mots masqués
 Préférences → Lecture (1.12.1). Un article qui **arrive** et contient un des mots
 est marqué lu dans FreshRSS : il quitte les non lus, et les compteurs restent
@@ -4077,7 +4170,7 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   compte (Administration), et toutes les suppressions — se désabonner d'un
   flux (menu du flux, `FeedContextMenu` : la boîte remplace le menu, dont le
   clic extérieur est ignoré pendant la confirmation), une étiquette
-  (`LabelsTab`), une catégorie de flux (`CategoryList`, qui dit ce que
+  (`LabelsTab`, et son menu dans la barre latérale), une catégorie de flux (`CategoryList`, qui dit ce que
   deviennent ses flux), un serveur (`ServerRow`), un thème enregistré, une
   catégorie de Favoris / À lire plus tard (`SavedCategoryList`). **Un échec
   se dit** partout (toast `tone: 'error'`) : se désabonner, renommer un flux,
@@ -4274,6 +4367,19 @@ catégorie, depuis l'accueil dans tous les flux (`resolveSearchStreamId`).
   mot-clé dans l'article le cherche dans la vue ouverte ; l'article se referme
   s'il cachait la liste. **Le nom du flux**, au-dessus du titre, ouvre ce flux
   (du texte quand on y est déjà). Test : `ReadingPane.everyday.test.tsx`.
+- **Les mots-clés d'un article tiennent sur une ligne** (`ArticleTags.tsx`) :
+  autant que la largeur le permet, puis « +3 », le nombre de ceux qui restent.
+  Le toucher les montre tous, à la ligne ; il disparaît et le focus passe au
+  premier révélé. L'article suivant repart replié. Les étiquettes du lecteur
+  ne sont jamais repliées et « Résumer » garde sa place. À côté des étiquettes
+  si au moins un mot-clé entier y tient, sinon sur leur propre ligne ; seul, un
+  mot-clé trop long est coupé (`dir="auto"` : un mot arabe par sa fin). Un
+  dernier mot-clé pas plus large que « +1 » se montre à sa place.
+  Calcul dans `lib/keywordFit.ts` ; les largeurs sont mesurées avant la
+  peinture (`data-measuring`, `index.css`), puis à chaque changement de taille
+  (`ResizeObserver`). Le fantôme du balayage rend le même composant, et il est
+  dans la page **avant** d'être rempli, sans quoi rien ne s'y mesure. Tests :
+  `keywordFit.test.ts`, `ArticleTags.test.tsx`, `swipeGhost.test.tsx`.
 
 > ⚠️ **L'API greader de FreshRSS n'a PAS de paramètre de recherche.** Dans
 > `p/api/greader.php`, `streamContentsFilters` ne lit que `xt`, `it`, `n`, `r`,
@@ -5026,7 +5132,7 @@ sortie au doigt). Contenu bidirectionnel rendu dans son sens propre.
   les vrais composants, dans une racine React à part, inerte, démontée avec le fantôme
   (`removeSwipeGhost`). Sur iPhone, un texte arabe ne se calait à droite
   qu'après le geste et la boîte surgissait à l'arrivée (REG-254). Les étiquettes
-  du lecteur y sont aussi (1.12.0, `labelPill`, la même pastille que le volet) :
+  du lecteur et les mots-clés y sont aussi (1.12.0, `ArticleTags`, le composant du volet) :
   elles surgissaient au lâcher et le texte descendait de 45 px. L'icône du flux
   (`FeedFavicon`, selon le réglage) et l'auteur tiré de l'article complet
   (`displayAuthor`) aussi (1.12.1) : le nom du flux se décalait au lâcher.
@@ -9183,8 +9289,20 @@ noms créés par l'utilisateur vivent dans les préférences synchronisées
 Renommer ou supprimer l'étiquette dans les Préférences met ce nom à jour
 (`followSavedCategory`, 1.12.1) : l'ancien restait dans la barre latérale.
 
+- **Trouver une étiquette en tapant** : dans la liste « Étiquettes » d'un article
+  (`LabelPicker.tsx`), le champ est au-dessus et sert à trouver comme à créer.
+  Il réduit la liste sans casse ni accents (`normalizeForSearch`), au milieu du
+  nom, groupe compris. Entrée ou « + » crée ce qui est écrit, ou coche
+  l'étiquette du même nom. Rien trouvé : la liste dit que l'étiquette n'existe
+  pas et que « + » la crée (sauf nom de catégorie, refusé sous le champ). À la
+  souris, le champ a le focus à l'ouverture ; au doigt, non (le clavier
+  s'ouvrirait). La liste garde sa hauteur pendant la frappe ; sur téléphone,
+  la feuille se pose au-dessus du clavier (`BottomSheet`).
+  Refermée, elle oublie ce qui était écrit. Test : `LabelPicker.test.tsx`.
 - **Où** : `src/lib/savedCategories.ts`, `src/utils/labels.ts`, `src/components/Preferences/LabelsTab.tsx`,
-  `src/lib/labelNames.ts` (noms pris)
+  `src/lib/labelNames.ts` (noms pris), `src/components/Preferences/useLabelEdits.ts`
+  (renommer et supprimer, avec la couleur, l'ordre et la catégorie enregistrée qui
+  suivent : pour les Préférences et le menu de la barre latérale)
 - **Un nom pris est refusé, et dit** (1.9.0) : étiquettes et catégories
   partagent un espace de noms (voir « Catégories » ci-dessus). Renommer une
   étiquette vers le nom d'une autre ou d'une catégorie (vide comprise) est
@@ -9218,7 +9336,8 @@ Renommer ou supprimer l'étiquette dans les Préférences met ce nom à jour
   portail sous `<body>` depuis la 1.9.0 (`role="dialog"` nommé « Choisir la
   couleur : <étiquette> ») ; à l'ouverture le focus entre sur la nuance
   choisie, sinon la première, et Tab boucle dans le sélecteur ; Échap le
-  ferme seul et rend le focus à son bouton (voir « Accessibilité »).
+  ferme seul et rend le focus à son bouton (voir « Accessibilité »). Son contenu,
+  `LabelColorPalette.tsx`, sert aussi au menu d'une étiquette.
   Test : `labelColorPicker.test.tsx`.
 - **Renommer une étiquette enfant garde son parent** (1.9.0) : le champ montre
   la feuille (`Tuto` pour `Tech/Tuto`), mais le nom contrôlé et envoyé est
@@ -9233,7 +9352,7 @@ Renommer ou supprimer l'étiquette dans les Préférences met ce nom à jour
   focus. Seulement si le focus est perdu (`src/lib/focusWhenLost.ts`). Test :
   `LabelsTab.focus.test.tsx`.
 - **Renommée ou déplacée, une étiquette garde sa place dans l'ordre
-  personnalisé** (1.12.0, `followRename`) : l'ordre retenait l'ancien
+  personnalisé** (1.12.0, `followRename`, dans `useLabelEdits.ts`) : l'ordre retenait l'ancien
   identifiant, et elle partait en bas de la liste. Le nouveau prend sa place,
   comme pour la couleur, dans l'ordre tel qu'il est après l'envoi. Rien n'est
   écrit si l'étiquette n'était pas dans l'ordre, ou si le renommage est
@@ -9440,7 +9559,7 @@ lui-même.** La chaîne tient en trois temps, et le cache n'en fait pas partie.
    une étiquette nouvelle (`loadLabels({ newCountsOnly })`), sans quoi chaque
    retour coûtait une requête par étiquette. **Le menu « Étiquettes » de
    l'article relit aussi la liste à chaque ouverture** (une requête, comptes
-   pour les seules nouvelles ; `LabelMenu.test.tsx`) : un appareil resté
+   pour les seules nouvelles ; `LabelPicker.tsx`, `LabelMenu.test.tsx`) : un appareil resté
    affiché, sans retour sur l'onglet, proposait une étiquette supprimée
    ailleurs, et la cocher la recréait sur FreshRSS sans un mot. Reste ouvert
    le cas d'un menu laissé affiché pendant que l'autre appareil supprime.
@@ -10899,8 +11018,8 @@ dans quelques composants partagés.
   l'a déjà) ; sans entrée active, sur le menu lui-même s'il est focalisable
   (le menu d'étiquettes d'un compte sans étiquette : un champ et « Créer »
   désactivé, le focus restait sur « Étiquettes » et le champ était à dix Tab ;
-  le champ n'est pas focalisé d'office, pour ne pas ouvrir le clavier d'une
-  tablette ; la liste est un `role="group"` nommé « Étiquettes », avec un
+  au doigt, le champ n'est pas focalisé d'office, pour ne pas ouvrir le clavier
+  d'une tablette ; à la souris il l'est, et la flèche bas descend dans la liste ; la liste est un `role="group"` nommé « Étiquettes », avec un
   repère de focus visible au clavier, `.label-menu:focus-visible` ;
   `LabelMenu.test.tsx`), flèches haut/bas et Début/Fin entre les éléments actifs (jamais
   dans un champ), et **focus rendu au déclencheur à la fermeture** — sauf si
@@ -11607,9 +11726,9 @@ d'étiquettes (Étiquettes). Test : `ResetThemeSection.test.tsx`.
     `offlineImagePreset`.
 
 - **Barres personnalisables sur desktop** (1.9.0, *Préférences → Mise en
-  page → Sur ordinateur*) : chaque bouton de la barre de la liste (11 :
-  Rechercher, Non lus, Aléatoire, Favoris, Tout lu, les quatre bascules de la
-  piste d'options, la densité, la disposition), la barre de la liste
+  page → Sur ordinateur*) : chaque bouton de la barre de la liste (12 :
+  Rechercher, Non lus, Aléatoire, Favoris, Tout lu, les quatre bascules et le
+  bouton de l'ordre de la piste d'options, la densité, la disposition), la barre de la liste
   **entière**, chaque bouton du volet de lecture (12 : Retour, Lu/Non lu,
   Favori, À lire plus tard, Étiquettes, Article complet, Résumer, Traduire,
   Original, Partager, Mode Focus, A−/A+) et la barre des raccourcis se
@@ -11702,7 +11821,7 @@ d'étiquettes (Étiquettes). Test : `ResetThemeSection.test.tsx`.
     masqué ; non destructif, donc sans confirmation. Son nom accessible dit la
     zone (« Tout réafficher : Barre de la liste », `app.labelValue`, 1.9.0) :
     les trois boutons portaient le même. Barre de la liste
-    éteinte, ses onze interrupteurs restent visibles mais grisés.
+    éteinte, ses douze interrupteurs restent visibles mais grisés.
   - **Piège** : comme `rowActions`, un appareil resté sur une version
     antérieure synchronise un objet sans les éléments récents — une clé absente
     ou non booléenne vaut **visible** (`normalizeToolbarVisibility`, au
@@ -12985,7 +13104,7 @@ les clés modifiées sur l'appareil.
   `toolbarVisibility`), raccourcis (`shortcuts`), ordres (`categoryOrder`,
   `feedOrder`, `labelOrder`), noms des catégories de favoris
   (`savedCategoryNames`), recherches enregistrées (`savedSearches`), mots
-  masqués (`mutedWords`), articles à reprendre (`readingSpots`), tirages (`randomViews`), réglages IA par catégorie
+  masqués (`mutedWords`), balayage (`swipeActions`), articles à reprendre (`readingSpots`), tirages (`randomViews`), réglages IA par catégorie
   (`aiCategoryProviders`, `aiCategoryAutoTranslate`, `aiCategoryAutoSummary`,
   `aiCategoryAutoSummaryTranslate`, `aiCategoryPanel`), thèmes enregistrés et
   couleurs d'étiquettes (`savedThemes`, `labelColors`). Exemple constaté :
@@ -13353,7 +13472,8 @@ l'article (IA) »).
   favoris » / « Retirer des favoris », « Ajouter à À lire plus tard » — et
   non « Non lus » ou « Favoris », noms des vues, qu'un filtre masqué ne
   montrerait nulle part ailleurs. La densité n'est proposée que pour les deux
-  modes inactifs (choisir l'actif ne ferait rien), et jamais en grille.
+  modes inactifs (choisir l'actif ne ferait rien), et jamais en grille ; de
+  même l'ordre et le tri (« Ordre des articles : Anciens d'abord »).
   Commande statique ajoutée :
   `action:toggleSidebar` (le ☰ vit dans la barre de la liste, masquable ; la
   barre masquée et la barre latérale fermée, un ☰ de secours le remplace).

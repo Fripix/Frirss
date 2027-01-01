@@ -263,7 +263,7 @@ describe('useKeyboardNav — sous une surface flottante', () => {
       <ArticleContextMenu
         article={article} isReadLater={false} canMarkRange x={30} y={40} sheet={false}
         onClose={noop} onOpenSource={noop} onToggleRead={noop} onMarkRange={noop}
-        onToggleStar={noop} onToggleReadLater={noop} onCopyLink={noop}
+        onToggleStar={noop} onToggleReadLater={noop} onLabels={noop} onCopyLink={noop} onShare={noop}
       />
     ),
     'le menu d\'un flux': () => <FeedContextMenu feed={feed} x={20} y={20} onRename={yes} onDelete={yes} onClose={noop} />,

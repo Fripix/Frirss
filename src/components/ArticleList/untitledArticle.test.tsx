@@ -48,7 +48,7 @@ describe('article sans titre — libellé posé au rendu', () => {
     render(
       <ArticleContextMenu article={untitled} isReadLater={false} canMarkRange x={0} y={0} sheet
         onClose={noop} onOpenSource={noop} onToggleRead={noop} onToggleStar={noop}
-        onToggleReadLater={noop} onCopyLink={noop} onMarkRange={noop} />,
+        onToggleReadLater={noop} onLabels={noop} onCopyLink={noop} onShare={noop} onMarkRange={noop} />,
     );
     expect(document.querySelector('.bottom-sheet__title')?.textContent).toBe('articleList.untitled');
   });

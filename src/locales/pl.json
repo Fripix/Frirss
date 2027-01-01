@@ -166,13 +166,16 @@
     "addReadLater": "Do przeczytania później",
     "removeReadLater": "Usuń z Do przeczytania później",
     "openSource": "Otwórz oryginał",
-    "copyLink": "Kopiuj link"
+    "copyLink": "Kopiuj link",
+    "labels": "Etykiety…",
+    "share": "Udostępnij…"
   },
   "swipe": {
     "read": "Przeczytane",
     "unread": "Nieprzeczytane",
     "readLater": "Później",
-    "removeReadLater": "Usuń"
+    "removeReadLater": "Usuń",
+    "star": "Ulubione"
   },
   "emptyState": {
     "noResults": "Brak wyników",
@@ -218,7 +221,6 @@
     "showRss": "Treść RSS",
     "readingTime": "{{count}} min",
     "labels": "Etykiety",
-    "newLabel": "Nowa etykieta…",
     "focusEnter": "Tryb skupienia (tylko artykuł)",
     "focusExit": "Wyjdź z trybu skupienia",
     "focusHint": "podwójne kliknięcie artykułu, Esc, aby wyjść",
@@ -244,7 +246,13 @@
       "busy": "Zbyt wiele żądań naraz. Spróbuj ponownie za chwilę."
     },
     "upNext": "Następny",
-    "backToList": "Wróć do listy"
+    "backToList": "Wróć do listy",
+    "moreKeywords_one": "Pokaż jeszcze {{count}} słowo kluczowe",
+    "moreKeywords_few": "Pokaż jeszcze {{count}} słowa kluczowe",
+    "moreKeywords_many": "Pokaż jeszcze {{count}} słów kluczowych",
+    "moreKeywords_other": "Pokaż jeszcze {{count}} słowa kluczowego",
+    "findLabel": "Znajdź lub utwórz…",
+    "labelMissing": "„{{name}}” jeszcze nie istnieje: + utworzy ją."
   },
   "preferences": {
     "title": "Preferencje",
@@ -811,7 +819,8 @@
         "share": "Udostępnij",
         "instapaper": "Zapisz w Instapaper",
         "focus": "Tryb skupienia (tylko artykuł)",
-        "fontSize": "Rozmiar tekstu (A− / A+)"
+        "fontSize": "Rozmiar tekstu (A− / A+)",
+        "optOrder": "Przycisk kolejności artykułów"
       }
     },
     "search": {
@@ -841,8 +850,19 @@
         "apiKey": "klucz API, OpenAI",
         "counts": "liczniki, liczby, nieprzeczytane",
         "reset": "domyślne, przywróć, resetuj",
-        "muted": "filtr, blokowanie, ignorowanie, ukrywanie, słowo kluczowe"
+        "muted": "filtr, blokowanie, ignorowanie, ukrywanie, słowo kluczowe",
+        "swipe": "gest przesunąć lewo prawo"
       }
+    },
+    "swipe": {
+      "title": "Przesuwanie artykułu",
+      "left": "W lewo",
+      "right": "W prawo",
+      "hint": "Na telefonie i tablecie, po przesunięciu artykułu na liście.",
+      "read": "Przeczytane / nieprzeczytane",
+      "readLater": "Później",
+      "star": "Ulubione",
+      "none": "Nic"
     }
   },
   "login": {

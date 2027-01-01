@@ -1224,6 +1224,13 @@ function redoSpecialWhenSettled(): void {
 // geste local crée aussi des clés (voir `labelUnreadFromServer`).
 let serverCountIds: ReadonlySet<string> = new Set();
 
+/** La même table, la valeur de `from` passée sous `to`. */
+function moveKey<T>(table: Record<string, T>, from: string, to: string): Record<string, T> {
+  if (!(from in table)) return table;
+  const { [from]: value, ...rest } = table;
+  return { ...rest, [to]: value };
+}
+
 /** Le relevé des non-lus des deux listes, gardé comme décrit ci-dessus. */
 async function loadSpecialUnread(set: (p: { specialUnread: SpecialUnread }) => void, redos = 0): Promise<void> {
   if (!useUiStore.getState().showSpecialUnread) return;
@@ -4910,6 +4917,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       }
       useUiStore.getState().moveViewRandom(useAuthStore.getState().activeServerId, oldLabelId, newLabelId);
       useUiStore.getState().renameSavedSearches(useAuthStore.getState().activeServerId, oldLabelId, newLabelId, name);
+      if (serverCountIds.has(oldLabelId)) serverCountIds = new Set([...serverCountIds].map((id) => (id === oldLabelId ? newLabelId : id)));
       // Update all articles that had the old label
       set((state) => {
         const updateLabels = (a: Article): Article => {
@@ -4920,6 +4928,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           };
         };
         return {
+          // Ses non-lus aussi : la ligne renommée perdait les siens jusqu'au relevé suivant.
+          unreadCounts: moveKey(state.unreadCounts, oldLabelId, newLabelId),
+          labelUnreadServer: labelUnreadFromServer(serverCountIds, state.labels),
           articles: state.articles.map(updateLabels),
           selectedArticle: state.selectedArticle
             ? updateLabels(state.selectedArticle)

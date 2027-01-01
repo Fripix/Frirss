@@ -39,9 +39,10 @@ import { IMAGE_CACHE_NAME, PREPARED_IMAGE_CACHE_NAME } from '../../lib/storageEs
 import SavedCategoryPicker from '../ArticleList/SavedCategoryPicker';
 import BottomSheet from '../BottomSheet';
 import FeedFavicon from '../FeedFavicon';
-import SummarizePill, { SummarizeIcon } from './SummarizePill';
+import { SummarizeIcon } from './SummarizePill';
 import AiSummary, { type AiSummaryProps } from './AiSummary';
-import { fillSwipeGhost, removeSwipeGhost, type GhostAi, type GhostLabel } from './swipeGhost';
+import { fillSwipeGhost, removeSwipeGhost, type GhostAi } from './swipeGhost';
+import ArticleTags, { type TagLabel } from './ArticleTags';
 import { expandOnFirstSummary } from './aiPanelExpand';
 import ArticleEnd from './ArticleEnd';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
@@ -236,7 +237,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   const limitReadingColumn = useUiStore((s) => s.limitReadingColumn);
   const readingColumnWidth = useUiStore((s) => s.readingColumnWidth);
   // Which saved-category picker is open (null = none).
-  const [filing, setFiling] = useState<{ prefix: string; x: number; y: number } | null>(null);
+  const [filing, setFiling] = useState<{ prefix: string; x: number; y: number; above?: number } | null>(null);
   const toggleReadingFocus = useUiStore((s) => s.toggleReadingFocus);
   const setReadingFocus = useUiStore((s) => s.setReadingFocus);
   const mobileReadingFontSize = useUiStore((s) => s.mobileReadingFontSize);
@@ -724,6 +725,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               background:var(--panel-bg);
               z-index:1;overflow-y:auto;pointer-events:none;
             `;
+            // Dans la page avant d'être rempli : ses mots-clés s'y mesurent (`ArticleTags`).
+            contentWrapperRef.current.appendChild(preview);
             const uiNow = useUiStore.getState();
             const adjAuto = effectiveAutoExtract(uiNow.autoExtractDefault, uiNow.feedSettings, adj.sourceId) && worthAutoExtracting(adj.url);
             const adjExtract = peekExtract(adj.id);
@@ -738,7 +741,6 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
               t: (k, o) => i18n.t(k, o),
               skeletonHtml: SKELETON_HTML,
             });
-            contentWrapperRef.current.appendChild(preview);
             t.preview = preview;
             t.previewSide = side;
             t.adj = adj; // navigate to THIS exact article on commit (avoids
@@ -1576,6 +1578,19 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   }, [returnTranslateFocus]);
   const translatePress = useLongPress(() => { if (translateMenuAllowed) openTranslateMenuFromTouch(); });
 
+  // Barre du bas : maintenir Favori ou À lire plus tard range l'article, comme
+  // dans la liste ; le sélecteur s'ouvre au-dessus de la barre.
+  const starBarBtn = useRef<HTMLButtonElement>(null);
+  const readLaterBarBtn = useRef<HTMLButtonElement>(null);
+  const fileFromBar = (prefix: string, btn: HTMLButtonElement | null) => {
+    const r = btn?.getBoundingClientRect();
+    if (r) setFiling({ prefix, x: r.left + r.width / 2, y: r.bottom, above: r.top });
+  };
+  const fileStarred = () => fileFromBar(STARRED_PREFIX, starBarBtn.current);
+  const fileReadLater = () => fileFromBar(READ_LATER_PREFIX, readLaterBarBtn.current);
+  const starPress = useLongPress(fileStarred, { mouse: true });
+  const readLaterPress = useLongPress(fileReadLater, { mouse: true });
+
   // Un article de flux YouTube EST la vidéo : on la montre en tête, sauf si le
   // corps porte déjà la même (l'injection ci-dessus l'a alors transformée en
   // façade).
@@ -2382,61 +2397,19 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           )}
 
           {/* Tags & Labels */}
-          {(() => {
-            const feedTags = shownTags(article.tags);
-            const userLabels = userLabelsOf(article, categoryIds, folderIds);
-            if (!feedTags.length && !userLabels.length && !showSummarizePill) return null;
-            return (
-              <div className="flex flex-wrap items-center gap-1.5 mb-5">
-                {/* User labels as pills with theme colors */}
-                {userLabels.map((label) => {
-                  const { name, color, ink } = labelPill(label, getLabelColor(label));
-                  return (
-                    <span
-                      key={label}
-                      data-label-id={label}
-                      className="inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-semibold"
-                      style={{
-                        background: color,
-                        color: ink,
-                      }}
-                    >
-                      <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-                      </svg>
-                      <span className="min-w-0">{name}</span>
-                    </span>
-                  );
-                })}
-                {/* Feed tags — subtle style */}
-                {feedTags.map((tag) => (
-                  <button
-                    type="button"
-                    key={tag}
-                    className="inline-flex items-center px-2.5 py-1 rounded-[13px] max-w-full [overflow-wrap:anywhere] text-[11px] font-medium text-start keyword-pill"
-                    title={t('readingPane.searchKeyword', { name: tag })}
-                    onClick={() => searchKeyword(tag)}
-                    style={{
-                      background: 'var(--list-active)',
-                      color: 'var(--reading-meta)',
-                      border: '1px solid var(--panel-border)',
-                    }}
-                  >
-                    {tag}
-                  </button>
-                ))}
-                {showSummarizePill && (
-                  <SummarizePill
-                    disabled={!online}
-                    onClick={(e) => {
-                      focusAiPanel.current = document.activeElement === e.currentTarget;
-                      summarizeFromBar();
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })()}
+          <ArticleTags
+            key={article.id}
+            labels={userLabelsOf(article, categoryIds, folderIds).map((l) => labelPill(l, getLabelColor(l)))}
+            tags={shownTags(article.tags)}
+            onKeyword={searchKeyword}
+            summarize={showSummarizePill ? {
+              disabled: !online,
+              onClick: (e) => {
+                focusAiPanel.current = document.activeElement === e.currentTarget;
+                summarizeFromBar();
+              },
+            } : null}
+          />
 
           {showAiPanel && (
             // `contents` : sans boîte, seulement de quoi y trouver le titre
@@ -2664,14 +2637,16 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
           <LabelMenu article={article} variant="bar" />
 
           <BarBtn toggle active={article.starred} activeColor="var(--star-color)" label={t('readingPane.star')}
-            onClick={() => toggleStar(article)}>
+            title={`${t('readingPane.star')} — ${t('saved.holdHint')}`}
+            buttonRef={starBarBtn} press={starPress} onContextMenu={fileStarred} onClick={() => toggleStar(article)}>
             <svg className="w-5 h-5" fill={article.starred ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
             </svg>
           </BarBtn>
 
           <BarBtn toggle active={article.labels?.includes(READ_LATER_LABEL)} activeColor="var(--readlater-color)" label={t('readingPane.readLater')}
-            onClick={() => toggleReadLater(article)}>
+            title={`${t('readingPane.readLater')} — ${t('saved.holdHint')}`}
+            buttonRef={readLaterBarBtn} press={readLaterPress} onContextMenu={fileReadLater} onClick={() => toggleReadLater(article)}>
             <ReadLaterIcon filled={article.labels?.includes(READ_LATER_LABEL)} className="w-5 h-5" strokeWidth={1.6} />
           </BarBtn>
 
@@ -2847,7 +2822,7 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
         <SavedCategoryPicker
           prefix={filing.prefix}
           article={article}
-          anchor={{ x: filing.x, y: filing.y }}
+          anchor={filing}
           onClose={() => setFiling(null)}
         />
       )}
@@ -2881,18 +2856,23 @@ interface BarBtnProps {
   onClick: () => void;
   /** Appui long (`useLongPress`) : ouvre un menu sans voler le tap. */
   press?: ReturnType<typeof useLongPress>;
+  /** Clic droit d'une souris (fenêtre étroite) : le même menu. */
+  onContextMenu?: () => void;
   /** Pour y rendre le focus à la fermeture d'un menu ouvert depuis ce bouton. */
   buttonRef?: Ref<HTMLButtonElement>;
 }
 
-function BarBtn({ children, label, title, active, toggle, activeColor, disabled, busy, onClick, press, buttonRef }: BarBtnProps) {
+function BarBtn({ children, label, title, active, toggle, activeColor, disabled, busy, onClick, press, onContextMenu, buttonRef }: BarBtnProps) {
   const pressProps = press
     ? {
         onTouchStart: press.onTouchStart, onTouchMove: press.onTouchMove, onTouchEnd: press.onTouchEnd,
         onTouchCancel: press.onTouchCancel, onClickCapture: press.onClickCapture,
+        // Sans effet tant que l'appui n'a pas été déclaré pour la souris.
+        onMouseDown: press.onMouseDown, onMouseMove: press.onMouseMove,
+        onMouseUp: press.onMouseUp, onMouseLeave: press.onMouseLeave,
         // Chrome Android émet `contextmenu` pendant un appui long, avant le
         // minuteur : pas de menu du navigateur, et l'appui aboutit tout de suite.
-        onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); press.claimContextMenu(e); },
+        onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); if (!press.claimContextMenu(e)) onContextMenu?.(); },
       }
     : {};
   return (
@@ -3027,9 +3007,10 @@ function ToolbarSeparator() {
  * pale label (yellow, beige) used to write its own name in white on itself. No
  * colour set = the accent, whose ink is already published as a variable.
  */
-function labelPill(label: string, ownColor: string | null): GhostLabel {
+function labelPill(label: string, ownColor: string | null): TagLabel {
   const fullName = label.split('/label/').pop() ?? label;
   return {
+    id: label,
     name: fullName.split('/').pop() ?? fullName,
     color: ownColor || 'var(--accent)',
     ink: ownColor ? readableTextOn(ownColor) : 'var(--on-accent)',

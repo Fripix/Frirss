@@ -157,7 +157,7 @@ describe('ReadingPane — Résumé IA', () => {
     const { container, getByRole, getByText } = render(<ReadingPane />);
     expect(container.querySelector('.ai-summary')).toBeNull();
     const pill = getByRole('button', { name: 'ai.summarizeAction' });
-    expect(pill.previousElementSibling).toBe(getByText('Web'));
+    expect(pill.previousElementSibling?.contains(getByText('Web'))).toBe(true);
   });
   it('an article without labels still has the button', () => {
     useFeedStore.setState({ selectedArticle: { ...article('a1'), tags: [], labels: [] } });

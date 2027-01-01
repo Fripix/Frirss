@@ -159,3 +159,21 @@ describe('fantôme du balayage — image très haute (issue #46)', () => {
     expect(b.classList.contains('tall-image')).toBe(true);
   });
 });
+
+describe('fantôme du balayage — mots-clés sur une ligne', () => {
+  it('replie les mêmes que le rendu, dès son apparition', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.classList.contains('article-tags') ? 300 : 70;
+      return { left: 0, right: width, width, top: 0, bottom: 27, height: 27 } as DOMRect;
+    });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    fillSwipeGhost(el, { ...adj, tags: ['a', 'b', 'c', 'd', 'e', 'f'] } as unknown as Article, { ...base, labels: [{ id: 'l', name: 'Tech', color: 'red', ink: 'white' }] });
+    // 300 − 76 (l'étiquette) : deux mots-clés et « +4 ».
+    expect([...el.querySelectorAll<HTMLElement>('[data-keyword]')].filter((k) => !k.hidden).map((k) => k.textContent)).toEqual(['a', 'b']);
+    expect(el.querySelector('[aria-expanded="false"]')?.textContent).toBe('+4');
+    expect(el.textContent).toContain('Tech');
+    removeSwipeGhost(el);
+    spy.mockRestore();
+  });
+});

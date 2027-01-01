@@ -14,6 +14,11 @@ if (typeof document !== 'undefined') {
   }, true);
 }
 
+/** Un appui à l'endroit du dernier clic, aussitôt après : le second d'un double-clic. */
+export function repeatsLastClick({ clientX, clientY, timeStamp }: { clientX: number; clientY: number; timeStamp: number }): boolean {
+  return !!last && timeStamp - last.at < ECHO_MS && Math.hypot(clientX - last.x, clientY - last.y) <= ECHO_PX;
+}
+
 /**
  * Le second clic d'un double-clic sur un bouton qui ouvre un menu : il tombe
  * sur ce qui vient de s'ouvrir sous le pointeur, et y choisissait une ligne
@@ -25,14 +30,15 @@ if (typeof document !== 'undefined') {
  * chaque toucher pour un premier clic. Un clic ailleurs, si rapide soit-il, et
  * le clavier passent toujours. Dès qu'un clic a été accepté, la garde s'efface :
  * « Agrandir le texte » se touche plusieurs fois de suite, là même où était le
- * bouton qui a ouvert la feuille.
+ * bouton qui a ouvert la feuille. `content` : ce que la surface montre ; la
+ * garde se repose quand il change sous le pointeur (« Renommer »).
  */
-export function useOpeningClick(open = true) {
+export function useOpeningClick(open = true, content?: unknown) {
   const opener = useRef<Click | null>(null);
   useLayoutEffect(() => {
     if (!open) return;
     opener.current = last && performance.now() - last.at < ECHO_MS ? last : null;
-  }, [open]);
+  }, [open, content]);
   const drop = (e: MouseEvent) => {
     const from = opener.current;
     const { detail, clientX, clientY, timeStamp } = e.nativeEvent;

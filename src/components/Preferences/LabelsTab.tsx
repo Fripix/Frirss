@@ -9,11 +9,13 @@ import { TabResetButton } from './TabResetButton';
 import ConfirmDialog from '../ConfirmDialog';
 import { useBackLayer } from '../../hooks/useAndroidBack';
 import { swatchPopoverWidth, isCoarsePointer } from '../../lib/swatchPopover';
-import { nameOwners, takenBy, type NameOwners } from '../../lib/labelNames';
+import { takenBy, type NameOwners } from '../../lib/labelNames';
 import NameRefusal from '../NameRefusal';
 import { groupLabels } from '../../utils/labels';
 import { byData, focusFirstIfLost } from '../../lib/focusWhenLost';
 import { PrefCard, PrefIntro, PrefRow } from './prefsUi';
+import LabelColorPalette from './LabelColorPalette';
+import { useLabelEdits } from './useLabelEdits';
 
 type DropPosition = 'before' | 'after' | 'onto';
 interface DropTarget { id: string; position: DropPosition }
@@ -21,18 +23,11 @@ interface DropTarget { id: string; position: DropPosition }
 export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () => void }) {
   const { t } = useTranslation();
   const labels = useFeedStore((s) => s.labels);
-  const renameLabel = useFeedStore((s) => s.renameLabel);
-  const deleteLabel = useFeedStore((s) => s.deleteLabel);
-  const followSavedCategory = useUiStore((s) => s.followSavedCategory);
   const loadLabelCounts = useFeedStore((s) => s.loadLabelCounts);
   const labelUnreadServer = useFeedStore((s) => s.labelUnreadServer);
-  const categoryIds = useFeedStore((s) => s.categoryIds);
-  const folderIds = useFeedStore((s) => s.folderIds);
   const pushToast = useUiStore((s) => s.pushToast);
-  // Étiquettes et catégories partagent un seul espace de noms (voir
-  // `labelNames.ts`) : un nom pris est refusé avant l'envoi, avec son motif.
-  const owners = useMemo(() => nameOwners({ labels, categoryIds, folderIds }), [labels, categoryIds, folderIds]);
-  const { labelColors, setLabelColor, toggleLabelInherit, removeLabelColor, getLabelColor, renameLabelColor } = useThemeStore();
+  const { owners, rename, remove } = useLabelEdits();
+  const { labelColors, setLabelColor, toggleLabelInherit, removeLabelColor, getLabelColor } = useThemeStore();
   const { labelOrder, setLabelOrder, labelSortAlpha, setLabelSortAlpha, labelsAfterFeeds, setLabelsAfterFeeds, showLabelCounts, setShowLabelCounts, showLabelUnread, setShowLabelUnread } = useUiStore();
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -88,7 +83,6 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
     if (newParentName === currentParent) { stay(); return; } // no change
     if (!newParentName && newParentName !== '') { stay(); return; }
     const newName = newParentName === '' ? leafName : `${newParentName}/${leafName}`;
-    const newLabelId = `user/-/label/${newName}`;
     // Sortir « Tech/Tuto » de son groupe quand « Tuto » existe : refusé, et
     // dit. Avant, rien ne bougeait, mais la couleur partait vers un nom vide.
     const clash = takenBy(newName, owners, labelId);
@@ -97,39 +91,11 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
       stay();
       return;
     }
-    const ok = await renameLabel(labelId, newName);
-    // Migrate label color entry to new ID — seulement si le nom a vraiment changé.
-    if (ok) followRename(labelId, newLabelId);
-    else pushToast(t('preferences.labels.renameFailed'), { tone: 'error' });
-    if (fromMenu) focusRow(ok ? newLabelId : labelId, 'move');
+    const ok = await rename(labelId, newName, (id) => { if (fromMenu) focusRow(id, 'move'); });
+    if (!ok) pushToast(t('preferences.labels.renameFailed'), { tone: 'error' });
   }
 
-  // La couleur et la place dans l'ordre personnalisé suivent le nouvel
-  // identifiant : l'étiquette renommée partait en bas de la liste. L'ordre est
-  // relu ici, après l'envoi : un autre appareil a pu l'écrire entre-temps.
-  function followRename(oldId: string, newId: string) {
-    renameLabelColor(oldId, newId);
-    followSavedCategory(oldId, newId);
-    const order = useUiStore.getState().labelOrder;
-    if (oldId === newId || !order.includes(oldId)) return;
-    setLabelOrder(order.filter((id) => id !== newId).map((id) => (id === oldId ? newId : id)));
-  }
-
-  // Rename label + migrate color entry
-  async function renameLabelWithColor(oldLabelId: string, newName: string) {
-    const newLabelId = `user/-/label/${newName.trim()}`;
-    const ok = await renameLabel(oldLabelId, newName);
-    if (ok) followRename(oldLabelId, newLabelId);
-    focusRow(ok ? newLabelId : oldLabelId, 'rename');
-    return ok;
-  }
-
-  // Delete label + remove color entry
-  async function deleteLabelWithColor(labelId: string) {
-    const ok = await deleteLabel(labelId);
-    if (ok) { removeLabelColor(labelId); followSavedCategory(labelId, null); }
-    return ok;
-  }
+  const renameRow = (oldLabelId: string, newName: string) => rename(oldLabelId, newName, (id) => focusRow(id, 'rename'));
 
   // Handle drop on a group header → move label into that group
   function handleGroupDrop(groupName: string) {
@@ -267,10 +233,10 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
                 effectiveColor={getLabelColor(tag.id)}
                 onChangeColor={(c) => setLabelColor(tag.id, c)}
                 onRemoveColor={() => removeLabelColor(tag.id)}
-                onRename={renameLabelWithColor}
+                onRename={renameRow}
                 onFocusRow={focusRow}
                 owners={owners}
-                onDelete={deleteLabelWithColor}
+                onDelete={remove}
                 groupNames={groupNames}
                 currentParent={null}
                 onMoveToParent={(p) => moveLabel(tag.id, p, true)}
@@ -312,10 +278,10 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
                   effectiveColor={getLabelColor(parentId)}
                   onChangeColor={(c) => setLabelColor(parentId, c)}
                   onRemoveColor={() => removeLabelColor(parentId)}
-                  onRename={renameLabelWithColor}
+                  onRename={renameRow}
                   onFocusRow={focusRow}
                   owners={owners}
-                  onDelete={deleteLabelWithColor}
+                  onDelete={remove}
                   groupNames={groupNames}
                   currentParent={null}
                   onMoveToParent={(p) => moveLabel(parentId, p, true)}
@@ -353,10 +319,10 @@ export default function LabelsTab({ resetLabelColors }: { resetLabelColors: () =
                     inherited={!hasOwnColor && inheritEnabled && !!parentColor}
                     onChangeColor={(c) => setLabelColor(tag.id, c)}
                     onRemoveColor={() => removeLabelColor(tag.id)}
-                    onRename={renameLabelWithColor}
+                    onRename={renameRow}
                     onFocusRow={focusRow}
                     owners={owners}
-                    onDelete={deleteLabelWithColor}
+                    onDelete={remove}
                     groupNames={groupNames}
                     currentParent={item.name}
                     onMoveToParent={(p) => moveLabel(tag.id, p, true)}
@@ -779,21 +745,7 @@ function LabelRow({
   );
 }
 
-/* ── Label Color Picker — swatches + hex input ─────────────────────── */
-// Chaque nuance porte un nom (`preferences.labelSwatches.*`) : un lecteur
-// d'écran annonçait « dièse e f 4 4 4 4 » pour chacune des 24.
-const LABEL_SWATCHES = [
-  // Row 1 — reds / pinks
-  ['#ef4444', 'red'], ['#f97316', 'orange'], ['#f59e0b', 'amber'], ['#eab308', 'yellow'],
-  ['#84cc16', 'lime'], ['#22c55e', 'green'], ['#10b981', 'emerald'], ['#14b8a6', 'teal'],
-  // Row 2 — blues / purples
-  ['#06b6d4', 'cyan'], ['#0ea5e9', 'sky'], ['#3b82f6', 'blue'], ['#6366f1', 'indigo'],
-  ['#8b5cf6', 'violet'], ['#a855f7', 'purple'], ['#d946ef', 'fuchsia'], ['#ec4899', 'pink'],
-  // Row 3 — neutrals / earth
-  ['#78716c', 'taupe'], ['#737373', 'midGray'], ['#71717a', 'zinc'], ['#6b7280', 'blueGray'],
-  ['#92400e', 'brown'], ['#991b1b', 'maroon'], ['#1e3a5f', 'navy'], ['#064e3b', 'forest'],
-] as const;
-
+/* ── Label Color Picker : la pastille et sa fenêtre (`LabelColorPalette`) ─ */
 interface LabelColorPickerProps {
   /** Le nom de l'étiquette : il distingue les boutons d'une ligne à l'autre. */
   labelName: string;
@@ -806,19 +758,12 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const popWidth = swatchPopoverWidth(isCoarsePointer());
-  const [hex, setHex] = useState(color || effectiveColor || '#4cd4a1');
   const [openUp, setOpenUp] = useState(false);
   const popRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const pickerRef = useRef<HTMLInputElement>(null);
   const displayColor = color || effectiveColor || 'var(--accent)';
   // Android : le retour ferme le sélecteur, pas les Préférences dessous (M-08).
   useBackLayer(open, () => setOpen(false));
-
-  // Sync hex field when color prop changes
-  useEffect(() => {
-    setHex(color || effectiveColor || '#4cd4a1');
-  }, [color, effectiveColor]);
 
   // Decide popover direction on open
   useEffect(() => {
@@ -876,14 +821,6 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
     const last = items[items.length - 1];
     if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  }
-
-  function applyHex(v: string) {
-    const clean = v.startsWith('#') ? v : `#${v}`;
-    if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
-      onChangeColor(clean.toLowerCase());
-      setHex(clean.toLowerCase());
-    }
   }
 
   return (
@@ -951,71 +888,7 @@ function LabelColorPicker({ labelName, color, effectiveColor, onChangeColor, onR
             })() : {}),
           }}
         >
-          {/* Swatches grid */}
-          <div className="label-swatch-grid grid grid-cols-8 gap-1 mb-3">
-            {LABEL_SWATCHES.map(([sw, swatchName]) => (
-              <button
-                key={sw}
-                onClick={() => { onChangeColor(sw); setHex(sw); }}
-                className="w-5 h-5 rounded-md border transition-transform hover:scale-125"
-                style={{
-                  background: sw,
-                  borderColor: (color || effectiveColor || '') === sw
-                    ? 'var(--list-title)'
-                    : 'rgba(0,0,0,0.1)',
-                  boxShadow: (color || effectiveColor || '') === sw
-                    ? '0 0 0 2px var(--panel-bg), 0 0 0 3px var(--list-title)'
-                    : 'none',
-                }}
-                title={t(`preferences.labelSwatches.${swatchName}`)}
-                aria-label={t(`preferences.labelSwatches.${swatchName}`)}
-                aria-pressed={(color || effectiveColor || '') === sw}
-              />
-            ))}
-          </div>
-
-          {/* Hex input + native picker */}
-          <div className="flex items-center gap-2">
-            <div
-              className="prefs-keep-colors w-7 h-7 prefs-tap-swatch rounded-md border flex-shrink-0 relative overflow-hidden cursor-pointer"
-              style={{
-                background: color || effectiveColor || '#4cd4a1',
-                borderColor: 'rgba(0,0,0,0.1)',
-              }}
-              onClick={() => pickerRef.current?.click()}
-              title={t('preferences.labels.customColor')}
-            >
-              <input
-                ref={pickerRef}
-                type="color"
-                value={(color || effectiveColor || '#4cd4a1').startsWith('#') ? (color || effectiveColor || '#4cd4a1') : '#4cd4a1'}
-                onChange={(e) => { onChangeColor(e.target.value); setHex(e.target.value); }}
-                aria-label={t('preferences.labels.customColor')}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-              />
-            </div>
-            <div className="flex-1 flex items-center rounded-md border overflow-hidden"
-              style={{ borderColor: 'var(--panel-border)', background: 'var(--panel-header-bg)' }}
-            >
-              <span className="pl-2 text-xs font-mono" style={{ color: 'var(--list-summary)' }}>#</span>
-              <input
-                type="text"
-                value={hex.replace('#', '')}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
-                  setHex(`#${v}`);
-                  if (v.length === 6) applyHex(`#${v}`);
-                }}
-                onBlur={() => applyHex(hex)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { applyHex(hex); e.currentTarget.blur(); } }}
-                className="flex-1 text-xs font-mono px-1 py-1.5 bg-transparent outline-none"
-                style={{ color: 'var(--list-title)' }}
-                maxLength={6}
-                aria-label={t('preferences.labels.hexColor')}
-                placeholder="4cd4a1"
-              />
-            </div>
-          </div>
+          <LabelColorPalette color={color} effectiveColor={effectiveColor} onChangeColor={onChangeColor} />
         </div>,
         document.body,
       )}

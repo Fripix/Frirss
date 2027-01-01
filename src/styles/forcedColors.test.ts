@@ -35,7 +35,8 @@ describe('couleurs forcées : l’état se voit encore', () => {
   it.each([
     ['../components/Preferences/AppearanceTab.tsx', ['prefs-theme-preset', 'prefs-keep-colors', 'data-chosen']],
     ['../components/Preferences/ThemePreview.tsx', ['prefs-keep-colors']],
-    ['../components/Preferences/LabelsTab.tsx', ['prefs-keep-colors', 'label-swatch-grid']],
+    ['../components/Preferences/LabelsTab.tsx', ['prefs-keep-colors']],
+    ['../components/Preferences/LabelColorPalette.tsx', ['prefs-keep-colors', 'label-swatch-grid']],
     ['../components/Preferences/AdminTab.tsx', ['data-switch', 'data-chosen']],
     ['../components/Preferences/OfflineTab.tsx', ['data-chosen']],
     ['../components/Sidebar/Sidebar.tsx', ['data-chosen', 'sidebar-feed-active']],

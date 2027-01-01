@@ -4,6 +4,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
 import { useOpeningClick } from '../hooks/useOpeningClick';
+import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { prefersReducedMotion } from '../lib/reducedMotion';
 import { createVelocityTracker, releaseDuration, rubberBand, swipeOutcome } from '../lib/swipeGesture';
 
@@ -11,6 +12,8 @@ interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** Change quand la feuille montre autre chose : le second toucher d'un double toucher est alors ignoré. */
+  content?: unknown;
   children: ReactNode;
 }
 
@@ -116,14 +119,18 @@ function leave(root: HTMLElement, ms: number) {
  * le haut) ; tirée de plus d'un quart de sa hauteur, ou lancée d'un coup vif,
  * elle se ferme. Pas quand son contenu a défilé, ni vers le haut quand une
  * liste sous le doigt peut encore défiler : le geste est alors à elle.
+ *
+ * Clavier ouvert sur un champ de la feuille : elle se pose dessus
+ * (`useKeyboardInset`), et défile dans la place qui reste.
  */
-export default function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, title, content, children }: BottomSheetProps) {
   const armed = useRef(false);
   // Le second toucher d'un double toucher tombe sur la feuille qui monte : il n'y choisit rien.
-  const echo = useOpeningClick(open);
+  const echo = useOpeningClick(open, content);
   useReturnFocus(open);
   const sheetRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardInset(rootRef, open);
 
   // Décalage sous le doigt pendant un glisser, et durée de la sortie.
   const [dragY, setDragY] = useState(0);
@@ -309,7 +316,11 @@ export default function BottomSheet({ open, onClose, title, children }: BottomSh
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        style={{ transform: `translateY(${dragY}px)`, transitionDuration: settle }}
+        style={{
+          transform: `translateY(${dragY}px)`, transitionDuration: settle,
+          // 24 px au-dessus : le voile reste à portée du doigt.
+          ...(keyboard ? { bottom: keyboard.bottom, maxHeight: keyboard.height - 24 } : {}),
+        }}
       >
         {/* Poignée : elle dit d'où vient la feuille, et par où elle repart
             quand on la tire. */}

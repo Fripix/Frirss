@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../../hooks/useLongPress';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
+import type { SwipeSide } from './swipeSide';
 
 /** Distance à partir de laquelle la direction du geste est décidée : la
  *  tolérance de l'appui long, importée pour que les deux ne divergent jamais. */
@@ -17,15 +18,9 @@ interface RowTouch {
 
 interface SwipeableArticleRowProps {
   children: ReactNode;
-  onSwipeLeft?: () => void;
-  onSwipeRight?: () => void;
-  swipeLeftLabel?: string;
-  swipeRightLabel?: string;
-  swipeLeftColor?: string;
-  swipeRightColor?: string;
-  /** Encre du libellé révélé, lisible sur sa couleur (blanc par défaut). */
-  swipeLeftInk?: string;
-  swipeRightInk?: string;
+  /** Ce que fait le balayage vers la gauche, vers la droite (`swipeSide`) ; absent : ce côté ne bouge pas. */
+  left?: SwipeSide;
+  right?: SwipeSide;
   /** Appelé une fois, dès que la direction du geste est décidée (horizontale
    *  ou verticale) : l'appelant y annule l'appui long en cours. */
   onSwipeDecided?: () => void;
@@ -36,8 +31,7 @@ interface SwipeableArticleRowProps {
 
 /**
  * iOS-style swipe actions for article rows.
- * - Swipe left → action (e.g. toggle read/unread)
- * - Swipe right → action (e.g. read later)
+ * Une action par sens, choisie dans les Préférences (`swipeSide`).
  * Row content slides with finger, revealing colored action panel behind.
  *
  * L'appui long (menu de l'article) et le balayage s'excluent : la direction
@@ -47,14 +41,8 @@ interface SwipeableArticleRowProps {
  */
 export default function SwipeableArticleRow({
   children,
-  onSwipeLeft,
-  onSwipeRight,
-  swipeLeftLabel = 'Lu',
-  swipeRightLabel = 'Plus tard',
-  swipeLeftColor = 'var(--accent)',
-  swipeRightColor = 'var(--accent)',
-  swipeLeftInk = 'var(--on-accent)',
-  swipeRightInk = 'var(--on-accent)',
+  left,
+  right,
   onSwipeDecided,
   swipeBlocked,
 }: SwipeableArticleRowProps) {
@@ -66,9 +54,11 @@ export default function SwipeableArticleRow({
   // courantes par ces refs.
   const decidedRef = useRef(onSwipeDecided);
   const blockedRef = useRef(swipeBlocked);
+  const sidesRef = useRef({ left, right });
   useEffect(() => {
     decidedRef.current = onSwipeDecided;
     blockedRef.current = swipeBlocked;
+    sidesRef.current = { left, right };
   });
 
   // Native touchmove for passive:false (allows e.preventDefault)
@@ -98,7 +88,8 @@ export default function SwipeableArticleRow({
 
       e.preventDefault(); // Block scroll + suppress click
       // Rubber-band resistance past threshold
-      const sign = Math.sign(dx);
+      // Un côté sans action ne s'ouvre pas.
+      const sign = (dx < 0 ? sidesRef.current.left : sidesRef.current.right) ? Math.sign(dx) : 0;
       const abs = Math.abs(dx);
       const clamped = abs <= THRESHOLD
         ? abs
@@ -126,16 +117,16 @@ export default function SwipeableArticleRow({
     if (swipeBlocked?.()) {
       // Filet : rien ne devrait arriver ici, la direction décidée ayant annulé
       // l'appui long — mais un balayage ne doit jamais suivre un menu ouvert.
-    } else if (dragX < -THRESHOLD && onSwipeLeft) {
-      onSwipeLeft();
-    } else if (dragX > THRESHOLD && onSwipeRight) {
-      onSwipeRight();
+    } else if (dragX < -THRESHOLD) {
+      left?.run();
+    } else if (dragX > THRESHOLD) {
+      right?.run();
     }
 
     setDragX(0);
     setDragging(false);
     touchRef.current = {};
-  }, [dragging, dragX, onSwipeLeft, onSwipeRight, swipeBlocked]);
+  }, [dragging, dragX, left, right, swipeBlocked]);
 
   // Le système reprend le contact (iOS : bandeau d'appel, centre de
   // notifications, indicateur d'accueil) : rien n'est décidé, la ligne revient.
@@ -167,41 +158,41 @@ export default function SwipeableArticleRow({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}
     >
-      {/* Action revealed when swiping RIGHT (read later) */}
-      {isRight && (
+      {/* L'action du balayage vers la droite */}
+      {isRight && right && (
         <div
           className="absolute inset-0 flex items-center edge-pl-5"
-          style={{ background: swipeRightColor }}
+          style={{ background: right.color }}
         >
           <div
             data-swipe-action
             {...(armed ? { 'data-armed': '' } : {})}
             className="flex items-center gap-2 origin-left"
-            style={actionStyle(swipeRightInk)}
+            style={actionStyle(right.ink)}
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d={right.icon} />
             </svg>
-            <span className="text-xs font-semibold">{swipeRightLabel}</span>
+            <span className="text-xs font-semibold">{right.label}</span>
           </div>
         </div>
       )}
 
-      {/* Action revealed when swiping LEFT (read/unread) */}
-      {isLeft && (
+      {/* L'action du balayage vers la gauche */}
+      {isLeft && left && (
         <div
           className="absolute inset-0 flex items-center justify-end edge-pr-5"
-          style={{ background: swipeLeftColor }}
+          style={{ background: left.color }}
         >
           <div
             data-swipe-action
             {...(armed ? { 'data-armed': '' } : {})}
             className="flex items-center gap-2 origin-right"
-            style={actionStyle(swipeLeftInk)}
+            style={actionStyle(left.ink)}
           >
-            <span className="text-xs font-semibold">{swipeLeftLabel}</span>
+            <span className="text-xs font-semibold">{left.label}</span>
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              <path strokeLinecap="round" strokeLinejoin="round" d={left.icon} />
             </svg>
           </div>
         </div>

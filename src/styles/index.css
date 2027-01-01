@@ -534,6 +534,11 @@ html {
   .source-link:hover { text-decoration: underline; text-underline-offset: 2px; }
   .keyword-pill:hover { color: var(--reading-title) !important; }
 }
+/* Les mots-clés sur une ligne (`ArticleTags`) : `hidden` perdrait face à
+   `inline-flex`. Le temps d'une mesure, tous reprennent leur largeur. */
+.keyword-pill[hidden] { display: none; }
+.keyword-group[data-measuring] { max-width: none !important; }
+.keyword-group[data-measuring] > .keyword-pill { display: inline-flex; flex-shrink: 0; white-space: nowrap; }
 /* Une note en bulle : ses paragraphes n'ont pas les marges d'un article. */
 .note-bubble > :first-child { margin-top: 0; }
 .note-bubble > :last-child { margin-bottom: 0; }
@@ -1528,6 +1533,8 @@ html {
   line-height: 1.4;
   /* Un saut de ligne du texte s'affiche (heure exacte : deux lignes). */
   white-space: pre-line;
+  /* Un titre sans espace (une adresse) reste dans la bulle. */
+  overflow-wrap: anywhere;
   color: var(--panel-bg);
   background: var(--list-title);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);

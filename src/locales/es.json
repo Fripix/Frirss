@@ -158,13 +158,16 @@
     "addReadLater": "Leer más tarde",
     "removeReadLater": "Quitar de Leer más tarde",
     "openSource": "Abrir el original",
-    "copyLink": "Copiar enlace"
+    "copyLink": "Copiar enlace",
+    "labels": "Etiquetas…",
+    "share": "Compartir…"
   },
   "swipe": {
     "read": "Leído",
     "unread": "No leído",
     "readLater": "Más tarde",
-    "removeReadLater": "Quitar"
+    "removeReadLater": "Quitar",
+    "star": "Favorito"
   },
   "emptyState": {
     "noResults": "Sin resultados",
@@ -210,7 +213,6 @@
     "showRss": "Contenido RSS",
     "readingTime": "{{count}} min",
     "labels": "Etiquetas",
-    "newLabel": "Nueva etiqueta…",
     "focusEnter": "Modo Enfoque (solo el artículo)",
     "focusExit": "Salir del modo Enfoque",
     "focusHint": "doble clic en el artículo, Esc para salir",
@@ -236,7 +238,12 @@
       "busy": "Demasiadas solicitudes a la vez. Inténtalo de nuevo en un momento."
     },
     "upNext": "A continuación",
-    "backToList": "Volver a la lista"
+    "backToList": "Volver a la lista",
+    "moreKeywords_one": "Mostrar {{count}} palabra clave más",
+    "moreKeywords_many": "Mostrar {{count}} palabras clave más",
+    "moreKeywords_other": "Mostrar {{count}} palabras clave más",
+    "findLabel": "Buscar o crear…",
+    "labelMissing": "«{{name}}» aún no existe: + la crea."
   },
   "preferences": {
     "title": "Preferencias",
@@ -779,7 +786,8 @@
         "share": "Compartir",
         "instapaper": "Guardar en Instapaper",
         "focus": "Modo Enfoque (solo el artículo)",
-        "fontSize": "Tamaño del texto (A− / A+)"
+        "fontSize": "Tamaño del texto (A− / A+)",
+        "optOrder": "Botón del orden de los artículos"
       }
     },
     "search": {
@@ -807,8 +815,19 @@
         "apiKey": "clave API, clave de API, OpenAI",
         "counts": "contadores, números, no leídos",
         "reset": "por defecto, restablecer, restaurar",
-        "muted": "filtrar, bloquear, ignorar, ocultar, palabra clave"
+        "muted": "filtrar, bloquear, ignorar, ocultar, palabra clave",
+        "swipe": "gesto deslizar izquierda derecha"
       }
+    },
+    "swipe": {
+      "title": "Deslizar un artículo",
+      "left": "Hacia la izquierda",
+      "right": "Hacia la derecha",
+      "hint": "En el teléfono y la tableta, al deslizar un artículo de la lista.",
+      "read": "Leído / no leído",
+      "readLater": "Más tarde",
+      "star": "Favorito",
+      "none": "Nada"
     }
   },
   "login": {

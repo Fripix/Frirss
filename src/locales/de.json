@@ -158,13 +158,16 @@
     "addReadLater": "Später lesen",
     "removeReadLater": "Aus „Später lesen“ entfernen",
     "openSource": "Original öffnen",
-    "copyLink": "Link kopieren"
+    "copyLink": "Link kopieren",
+    "labels": "Labels…",
+    "share": "Teilen…"
   },
   "swipe": {
     "read": "Gelesen",
     "unread": "Ungelesen",
     "readLater": "Später",
-    "removeReadLater": "Entfernen"
+    "removeReadLater": "Entfernen",
+    "star": "Favorit"
   },
   "emptyState": {
     "noResults": "Keine Ergebnisse",
@@ -210,7 +213,6 @@
     "showRss": "RSS-Inhalt",
     "readingTime": "{{count}} Min.",
     "labels": "Labels",
-    "newLabel": "Neues Label…",
     "focusEnter": "Fokusmodus (nur Artikel)",
     "focusExit": "Fokusmodus verlassen",
     "focusHint": "Doppelklick auf den Artikel, Esc zum Verlassen",
@@ -236,7 +238,11 @@
       "busy": "Zu viele Anfragen gleichzeitig. Versuche es gleich noch einmal."
     },
     "upNext": "Als Nächstes",
-    "backToList": "Zurück zur Liste"
+    "backToList": "Zurück zur Liste",
+    "moreKeywords_one": "{{count}} weiteres Stichwort anzeigen",
+    "moreKeywords_other": "{{count}} weitere Stichwörter anzeigen",
+    "findLabel": "Suchen oder erstellen…",
+    "labelMissing": "„{{name}}“ gibt es noch nicht: + erstellt es."
   },
   "preferences": {
     "title": "Einstellungen",
@@ -777,7 +783,8 @@
         "share": "Teilen",
         "instapaper": "Bei Instapaper speichern",
         "focus": "Fokusmodus (nur Artikel)",
-        "fontSize": "Textgröße (A− / A+)"
+        "fontSize": "Textgröße (A− / A+)",
+        "optOrder": "Schaltfläche der Artikelreihenfolge"
       }
     },
     "search": {
@@ -805,8 +812,19 @@
         "apiKey": "API-Schlüssel, API-Key, OpenAI",
         "counts": "Zähler, Zahlen, ungelesen, Anzahl",
         "reset": "Standard, zurücksetzen, wiederherstellen",
-        "muted": "filtern, blockieren, ignorieren, ausblenden, Stichwort"
+        "muted": "filtern, blockieren, ignorieren, ausblenden, Stichwort",
+        "swipe": "Geste wischen links rechts"
       }
+    },
+    "swipe": {
+      "title": "Artikel wischen",
+      "left": "Nach links wischen",
+      "right": "Nach rechts wischen",
+      "hint": "Auf Smartphone und Tablet, beim Wischen über einen Artikel der Liste.",
+      "read": "Gelesen / ungelesen",
+      "readLater": "Später",
+      "star": "Favorit",
+      "none": "Nichts"
     }
   },
   "login": {

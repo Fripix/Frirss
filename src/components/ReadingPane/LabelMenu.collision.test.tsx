@@ -34,7 +34,7 @@ beforeEach(() => {
 // cochait, rien n'était enregistré, sans un mot (L-14).
 describe('LabelMenu — nouvelle étiquette au nom d’une catégorie', () => {
   it('dit pourquoi, et n’envoie rien', () => {
-    const field = screen.getByPlaceholderText('readingPane.newLabel');
+    const field = screen.getByPlaceholderText('readingPane.findLabel');
     fireEvent.change(field, { target: { value: 'sans catégorie' } });
     expect(screen.getByText('preferences.labels.nameIsCategory:sans catégorie')).toBeTruthy();
     expect(field.getAttribute('aria-invalid')).toBe('true');
@@ -44,7 +44,7 @@ describe('LabelMenu — nouvelle étiquette au nom d’une catégorie', () => {
   });
 
   it('le nom d’une étiquette existante, autrement capitalisé, pose cette étiquette-là', () => {
-    const field = screen.getByPlaceholderText('readingPane.newLabel');
+    const field = screen.getByPlaceholderText('readingPane.findLabel');
     fireEvent.change(field, { target: { value: 'veille' } });
     fireEvent.submit(field.closest('form')!);
     expect(toggle).toHaveBeenCalledWith(article, 'user/-/label/Veille');

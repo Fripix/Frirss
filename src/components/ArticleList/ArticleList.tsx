@@ -16,6 +16,7 @@ import { markSmallThumb } from '../../lib/smallThumb';
 import { ALL_LABELS_STREAM } from '../../lib/allLabelsStream';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSearchBarBack } from '../../hooks/useAndroidBack';
+import { useOpeningClick } from '../../hooks/useOpeningClick';
 import { useToolbarFold } from '../../hooks/useToolbarFold';
 import { useToolbarShown } from '../../hooks/useToolbarShown';
 import { separatorsBefore } from '../../lib/toolbarItems';
@@ -40,6 +41,7 @@ import { timeAgo } from '../../lib/timeAgo';
 import { exactTimesTip } from '../../lib/exactTimes';
 import ViewModeSwitcher from './ViewModeSwitcher';
 import SwipeableArticleRow from './SwipeableArticleRow';
+import { swipeSide } from './swipeSide';
 import { ArticleRowActions } from './ArticleActions';
 import TitleLink from './TitleLink';
 import ArticleCard from './ArticleCard';
@@ -47,6 +49,10 @@ import { ListSkeleton } from './ListSkeleton';
 import FeedFavicon from '../FeedFavicon';
 import BottomSheet from '../BottomSheet';
 import ArticleContextMenu from './ArticleContextMenu';
+import LabelPicker from '../LabelPicker';
+import { OrderButton, OrderRows } from './OrderMenu';
+import { useOrderChoices } from '../../hooks/useOrderChoices';
+import { tipWhenCut } from './cutTip';
 import NewArticlesBanner from './NewArticlesBanner';
 import { newArticlesOffsetStyle, newArticlesPlacement } from '../../lib/newArticles';
 import SearchScanBar from './SearchScanBar';
@@ -60,6 +66,9 @@ import { parseQuery } from '../../lib/searchMatch';
 import { useArticleMenuGestures } from '../../hooks/useArticleMenuGestures';
 import { RowPressContext, createRowPressRegistry } from '../../hooks/rowPress';
 import { copyLink } from '../../lib/copyLink';
+import { shareArticle } from '../../lib/shareArticle';
+import { chooseListOrder, chooseSort } from '../../lib/chooseOrder';
+import type { ArticleOrder, ArticleSort } from '../../lib/effectiveOrder';
 import { useAuthStore } from '../../stores/authStore';
 import { loadSearchHistory, rememberSearch, forgetSearch, focusAfterForget } from '../../lib/searchHistory';
 import { leftThroughTop, shouldMark, markReadScope, seenAt, scrolledPast, seenAfterMove, MARK_READ_DELAY_MS, type SeenAt } from '../../lib/markReadOnScroll';
@@ -417,6 +426,19 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
   useEffect(() => {
     if (articleMenu && !menuArticle) setArticleMenu(null);
   }, [articleMenu, menuArticle]);
+  // La liste d'étiquettes ouverte par ce menu, au même endroit. Comme lui :
+  // l'article courant, pour que les cases suivent, et elle se ferme s'il part.
+  const [labelPick, setLabelPick] = useState<typeof articleMenu>(null);
+  const closeLabelPick = useCallback(() => setLabelPick(null), []);
+  const pickArticle = labelPick && labelPick.view === currentView
+    ? articles.find((a) => a.id === labelPick.articleId) ?? null
+    : null;
+  useEffect(() => {
+    if (labelPick && !pickArticle) setLabelPick(null);
+  }, [labelPick, pickArticle]);
+  // Elle s'ouvre là où était le menu : sans cette garde, le second clic d'un
+  // double-clic sur « Étiquettes… » cochait celle qui arrivait dessous.
+  const labelEcho = useOpeningClick(!!pickArticle);
   // Les gestes des lignes et des cartes (MIN-5, campagne 1.11.5-r3). Les
   // lignes sont mémoïsées : un marquage ne doit rendre que la sienne, et non
   // le millier monté. Leurs rappels sont donc les MÊMES d'un rendu à l'autre,
@@ -1487,7 +1509,13 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     source: shown('optSource'), favicons: shown('optFavicons'),
     dateSep: shown('optDateSeparators'), serverBar: shown('optServerBar'),
   };
-  const anyOption = optShown.source || optShown.favicons || optShown.dateSep || optShown.serverBar;
+  // Un tirage et une recherche ont leur propre ordre : rien à proposer. Les
+  // autres vues, favoris et « À lire plus tard » compris, le suivent.
+  const canOrder = !randomView && !searchQuery;
+  const ownOrder = !!(selectedFeed && feedOverride(feedSettings, activeServerId, selectedFeed.id).order);
+  const orderChoices = useOrderChoices({ order, own: ownOrder });
+  const showOrder = canOrder && shown('optOrder');
+  const anyOption = optShown.source || optShown.favicons || optShown.dateSep || optShown.serverBar || showOrder;
   const showDensity = shown('density');
   const showLayout = shown('layout');
   const anyFilter = showUnreadBtn || showRandomBtn || showStarredBtn;
@@ -1517,6 +1545,16 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     // Comme les filtres : le libellé dit l'effet. « Aléatoire » tout court, une
     // fois dans le tirage, en faisait sortir sans le dire.
     if (randomButton && !randomButton.disabled) offers.push({ command: 'random', item: 'random', label: t(randomView ? 'palette.randomOff' : 'palette.randomOn') });
+    // Pas le choix en cours, ni un tri sans effet.
+    if (canOrder) {
+      const { order: byOrder, sort: bySort } = orderChoices;
+      for (const o of byOrder.options) {
+        if (o.value !== byOrder.value) offers.push({ command: `order:${o.value}`, item: 'optOrder', label: t('app.labelValue', { label: byOrder.label, value: o.label }) });
+      }
+      for (const o of bySort.options) {
+        if (!bySort.inert && o.value !== bySort.value) offers.push({ command: `sort:${o.value}`, item: 'optOrder', label: t('app.labelValue', { label: bySort.label, value: o.label }) });
+      }
+    }
     if (canMarkAll) {
       offers.push({ command: 'markAllRead', item: 'markAllRead', label: t('articleList.markAllRead') });
       offers.push({ command: 'markOlder', item: 'markAllRead', label: t('articleList.markOlder') });
@@ -1538,6 +1576,8 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
     else if (command === 'optFavicons') toggleShowListFavicons();
     else if (command === 'optDateSeparators') toggleDateSep();
     else if (command === 'optServerBar') toggleTopbar();
+    else if (command.startsWith('order:')) chooseListOrder(command.slice('order:'.length) as ArticleOrder);
+    else if (command.startsWith('sort:')) chooseSort(command.slice('sort:'.length) as ArticleSort);
     else if (command.startsWith('density:')) useUiStore.getState().setViewMode(command.slice('density:'.length));
   });
 
@@ -1643,8 +1683,15 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
           }}
           onToggleStar={() => { void toggleStar(menuArticle); }}
           onToggleReadLater={() => { void toggleReadLater(menuArticle); }}
+          onLabels={() => setLabelPick(articleMenu)}
           onCopyLink={() => { void copyArticleLink(menuArticle.url); }}
+          onShare={() => { void shareArticle(menuArticle, t); }}
         />
+      )}
+      {pickArticle && labelPick && (
+        <div className="contents" {...labelEcho}>
+          <LabelPicker article={pickArticle} open onClose={closeLabelPick} at={labelPick} />
+        </div>
       )}
       {/* Header — barre entière masquée (desktop), il ne reste que la zone de
           recherche, et seulement quand une recherche est ouverte ou active. */}
@@ -1722,6 +1769,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                   </div>
                 </>
               )}
+              {canOrder && <OrderRows order={order} own={ownOrder} />}
             </BottomSheet>
           </div>
         ) : !listBarShown ? null : is2Panel ? (
@@ -1771,7 +1819,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
             <div className="flex-1" />
 
             <div className="flex items-center gap-1.5 flex-shrink-0">
-              {/* Les quatre bascules d'affichage forment un groupe, comme la
+              {/* Les quatre bascules d'affichage et l'ordre forment un groupe, comme la
                   densité et la disposition en ont déjà un. Vide, la piste
                   n'est pas rendue : son fond resterait seul à l'écran. */}
               {anyOption && (
@@ -1786,6 +1834,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                   {optShown.favicons && <FaviconToggle />}
                   {optShown.dateSep && <DateSepToggle active={dateSepActive} onClick={toggleDateSep} />}
                   {optShown.serverBar && <TopbarToggle />}
+                  {showOrder && <OrderButton order={order} own={ownOrder} />}
                 </div>
               )}
               {!gridLayout && showDensity && <ViewModeSwitcher />}
@@ -1836,6 +1885,7 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                       {optShown.favicons && <FaviconToggle />}
                       {optShown.dateSep && <DateSepToggle active={showDateSeparators} onClick={toggleDateSeparators} />}
                       {optShown.serverBar && <TopbarToggle />}
+                      {showOrder && <OrderButton order={order} own={ownOrder} />}
                     </div>
                   )}
                   {showDensity && <ViewModeSwitcher />}
@@ -2884,7 +2934,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
             dir="auto"
             className="font-medium uppercase truncate text-start"
             data-theme="list-source"
-            title={article.source}
+            onPointerEnter={tipWhenCut}
             style={{
               color: 'var(--list-source)', fontSize: 'var(--fs-list-source)',
               flexGrow: 1, flexShrink: 1, flexBasis: '0px', minWidth: '0px', maxWidth: 'max-content',
@@ -2897,6 +2947,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, favicon,
           dir="auto"
           className={`article-title text-start truncate ${article.read ? 'font-normal' : 'font-medium'}`}
           data-theme={titleColor}
+          onPointerEnter={tipWhenCut}
           style={{
             color: `var(--${titleColor})`, fontSize: 'var(--fs-list-title)',
             flexGrow: 2, flexShrink: 1, flexBasis: '0px', minWidth: '0px',
@@ -3065,6 +3116,7 @@ type ListArticleRowProps = Omit<ArticleRowProps, 'onSelect' | 'onToggleStar' | '
  */
 const ListArticleRow = memo(function ListArticleRow({ article, touch, age: _age, handlers, ...display }: ListArticleRowProps) {
   const { t } = useTranslation();
+  const swipe = useUiStore((s) => s.swipeActions);
   const row = (
     <ArticleRow
       article={article}
@@ -3079,18 +3131,10 @@ const ListArticleRow = memo(function ListArticleRow({ article, touch, age: _age,
     />
   );
   if (!touch) return <div>{row}</div>;
-  const isReadLater = article.labels?.includes(READ_LATER_LABEL);
   return (
     <MobileArticleRow
-      onSwipeLeft={() => handlers.toggleRead(article)}
-      onSwipeRight={() => handlers.toggleReadLater(article)}
-      swipeLeftLabel={article.read ? t('swipe.unread') : t('swipe.read')}
-      // Libellé lisible sur sa couleur : blanc sur #10b981 faisait ~2,5:1.
-      swipeLeftColor={article.read ? '#2563eb' : 'var(--accent)'}
-      swipeLeftInk={article.read ? '#ffffff' : 'var(--on-accent)'}
-      swipeRightLabel={isReadLater ? t('swipe.removeReadLater') : t('swipe.readLater')}
-      swipeRightColor="var(--readlater-color)"
-      swipeRightInk="var(--on-readlater)"
+      left={swipeSide(swipe.left, article, handlers, t)}
+      right={swipeSide(swipe.right, article, handlers, t)}
     >
       {row}
     </MobileArticleRow>

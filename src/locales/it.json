@@ -158,13 +158,16 @@
     "addReadLater": "Leggi più tardi",
     "removeReadLater": "Rimuovi da Leggi più tardi",
     "openSource": "Apri l'originale",
-    "copyLink": "Copia link"
+    "copyLink": "Copia link",
+    "labels": "Etichette…",
+    "share": "Condividi…"
   },
   "swipe": {
     "read": "Letto",
     "unread": "Non letto",
     "readLater": "Più tardi",
-    "removeReadLater": "Rimuovi"
+    "removeReadLater": "Rimuovi",
+    "star": "Preferito"
   },
   "emptyState": {
     "noResults": "Nessun risultato",
@@ -210,7 +213,6 @@
     "showRss": "Contenuto RSS",
     "readingTime": "{{count}} min",
     "labels": "Etichette",
-    "newLabel": "Nuova etichetta…",
     "focusEnter": "Modalità Focus (solo articolo)",
     "focusExit": "Esci dalla modalità Focus",
     "focusHint": "doppio clic sull’articolo, Esc per uscire",
@@ -236,7 +238,12 @@
       "busy": "Troppe richieste insieme. Riprova tra un momento."
     },
     "upNext": "A seguire",
-    "backToList": "Torna all'elenco"
+    "backToList": "Torna all'elenco",
+    "moreKeywords_one": "Mostra un'altra parola chiave",
+    "moreKeywords_many": "Mostra altre {{count}} parole chiave",
+    "moreKeywords_other": "Mostra altre {{count}} parole chiave",
+    "findLabel": "Cerca o crea…",
+    "labelMissing": "«{{name}}» non esiste ancora: + la crea."
   },
   "preferences": {
     "title": "Preferenze",
@@ -779,7 +786,8 @@
         "share": "Condividi",
         "instapaper": "Salva su Instapaper",
         "focus": "Modalità Focus (solo articolo)",
-        "fontSize": "Dimensione del testo (A− / A+)"
+        "fontSize": "Dimensione del testo (A− / A+)",
+        "optOrder": "Pulsante dell’ordine degli articoli"
       }
     },
     "search": {
@@ -807,8 +815,19 @@
         "apiKey": "chiave API, OpenAI",
         "counts": "contatori, numeri, non letti",
         "reset": "predefinito, ripristinare, reimpostare",
-        "muted": "filtrare, bloccare, ignorare, nascondere, parola chiave"
+        "muted": "filtrare, bloccare, ignorare, nascondere, parola chiave",
+        "swipe": "gesto scorrere sinistra destra"
       }
+    },
+    "swipe": {
+      "title": "Scorrimento di un articolo",
+      "left": "Verso sinistra",
+      "right": "Verso destra",
+      "hint": "Su telefono e tablet, scorrendo lateralmente un articolo dell’elenco.",
+      "read": "Letto / non letto",
+      "readLater": "Più tardi",
+      "star": "Preferito",
+      "none": "Niente"
     }
   },
   "login": {

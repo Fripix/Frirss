@@ -13,6 +13,7 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('./SavedCategoryPicker', () => ({ default: () => <div data-testid="picker" /> }));
 
+const side = (run: () => void = () => {}) => ({ label: 'x', color: 'red', ink: 'white', icon: 'M0 0', run });
 const at = (x: number, y = 100) => ({ touches: [{ clientX: x, clientY: y }] });
 
 /** Un doigt posé en (100, 100), puis déplacé pas à pas jusqu'à `toX`. */
@@ -30,7 +31,7 @@ describe('SwipeableArticleRow', () => {
   function setup(props: { swipeBlocked?: () => boolean; onSwipeDecided?: () => void } = {}) {
     const spies = { left: vi.fn(), right: vi.fn() };
     const c = render(
-      <SwipeableArticleRow onSwipeLeft={spies.left} onSwipeRight={spies.right} {...props}>
+      <SwipeableArticleRow left={side(spies.left)} right={side(spies.right)} {...props}>
         <div data-testid="content">row</div>
       </SwipeableArticleRow>,
     );
@@ -105,7 +106,7 @@ describe('a list row on a phone: long press and swipe exclude each other', () =>
   function setup() {
     const spies = { left: vi.fn(), right: vi.fn(), onOpenMenu: vi.fn(), onSelect: vi.fn() };
     const c = render(
-      <MobileArticleRow onSwipeLeft={spies.left} onSwipeRight={spies.right}>
+      <MobileArticleRow left={side(spies.left)} right={side(spies.right)}>
         <ArticleRow
           article={article}
           viewMode="normal"
@@ -256,7 +257,7 @@ describe('SwipeableArticleRow — balayage interrompu', () => {
   const at = (x: number, y = 100) => ({ touches: [{ clientX: x, clientY: y }] });
   it('remet la ligne en place et n’exécute rien à la tape suivante', () => {
     const left = vi.fn();
-    const c = render(<SwipeableArticleRow onSwipeLeft={left}><div data-testid="c">row</div></SwipeableArticleRow>);
+    const c = render(<SwipeableArticleRow left={side(left)}><div data-testid="c">row</div></SwipeableArticleRow>);
     const el = c.getByTestId('c');
     fireEvent.touchStart(el, at(200));
     for (let i = 1; i <= 10; i++) fireEvent.touchMove(el, at(200 - 15 * i));
@@ -276,7 +277,7 @@ describe('SwipeableArticleRow — balayage interrompu', () => {
 describe('SwipeableArticleRow — seuil et retour', () => {
   function setup() {
     const c = render(
-      <SwipeableArticleRow onSwipeLeft={() => {}} onSwipeRight={() => {}}>
+      <SwipeableArticleRow left={side()} right={side()}>
         <div data-testid="content">row</div>
       </SwipeableArticleRow>,
     );

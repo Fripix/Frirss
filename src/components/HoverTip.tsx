@@ -42,6 +42,8 @@ export default function HoverTip() {
       const text = el?.getAttribute('data-tip');
       if (!el || !text) { hide(); return; }
       current = el;
+      // Mesurée depuis la gauche : la place de la bulle d'avant la pliait au bord.
+      setPos(null);
       setTip({ text, anchor: el.getBoundingClientRect() });
     }
     function onOut(e: MouseEvent) {
