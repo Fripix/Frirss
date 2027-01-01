@@ -15,13 +15,12 @@ vi.mock('../../api/backend', () => ({
   getAiSummaryProfiles: vi.fn(), createAiSummaryProfile: vi.fn(), updateAiSummaryProfile: vi.fn(), deleteAiSummaryProfile: vi.fn(),
   assignAiSummaryProfile: vi.fn(), getAdminUsers: vi.fn(),
 }));
-import { getAiProviders, createAiProvider, updateAiProvider, deleteAiProvider, updateAiSettings, testAiProvider, reorderAiProviders, listAiModels, setAiUserKey, getAiConfig, getAiSummaryProfiles, getAdminUsers } from '../../api/backend';
+import { getAiProviders, createAiProvider, updateAiProvider, deleteAiProvider, updateAiSettings, testAiProvider, reorderAiProviders, listAiModels, getAiConfig, getAiSummaryProfiles, getAdminUsers } from '../../api/backend';
 import { useAuthStore } from '../../stores/authStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useAiStore } from '../../stores/aiStore';
 import { useFeedStore } from '../../stores/feedStore';
 import type { AiConfig, AiProviderView } from '../../api/backend';
-import { CONFIRM_GRACE_MS } from '../ConfirmDialog';
 import { AI_LANGUAGES, languageName } from '../../lib/aiLanguages';
 import AiTab from './AiTab';
 

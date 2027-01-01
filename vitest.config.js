@@ -30,7 +30,8 @@ export default defineConfig({
     environment: 'node', // default; frontend tests opt into jsdom via a docblock
     include: ['server/**/*.test.{js,ts}', 'src/**/*.test.{js,jsx,ts,tsx}', 'scripts/**/*.test.ts'],
     setupFiles: ['./server/test/setup.ts'],
-    fileParallelism: false, // backend tests share a temp DB → run serially
+    // Les fichiers tournent en parallèle : `setup.ts` donne à chacun son propre
+    // dossier de données, aucun test ne partage de base.
     // Node 25+ définit son propre `localStorage` (Web Storage) sur l'objet
     // global : sans `--localstorage-file`, un accesseur qui rend `undefined`.
     // L'environnement jsdom ne remplace pas une propriété déjà là, et 293

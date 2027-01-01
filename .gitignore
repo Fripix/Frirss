@@ -4,6 +4,7 @@ data/
 backups/
 .DS_Store
 *.local
+.cache/
 
 # Compiled server (tsc output)
 server-dist/
