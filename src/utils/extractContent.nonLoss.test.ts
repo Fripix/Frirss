@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { vi, afterEach } from 'vitest';
-import { extractFromPage, extractFullContent, forgetExtractFailures, guardForTests, resolveLazyImages, withoutRepeatsForTests } from './extractContent';
+import { extractFromPage, extractFullContent, forgetExtractFailures, guardForTests, keepProseButtons, resolveLazyImages, withoutRepeatsForTests } from './extractContent';
 import { defineContainerGuardCases } from '../test/containerGuardCases';
 import { defineMediaCases } from '../test/mediaGuardCases';
 import { defineImageAddressCases } from '../test/imageAddressCases';
@@ -65,6 +65,7 @@ defineFidelityCases({
   extractArticle,
   guardForTests,
   resolveLazyImages,
+  keepProseButtons,
   parse,
 });
 

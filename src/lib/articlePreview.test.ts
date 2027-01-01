@@ -4,6 +4,21 @@ import { expectLinearCpu } from '../../server/test/workMeasures';
 import { previewText, PREVIEW_LENGTH } from './articlePreview';
 
 describe('previewText', () => {
+  // L'aperçu d'une vidéo YouTube commençait par « 💾 » : le lien de
+  // téléchargement que FreshRSS ajoute à chaque pièce jointe.
+  it('le lien 💾 d’une pièce jointe n’est pas du texte, celui de l’article reste', () => {
+    const attached = (type: string, before = '') => `<figure class="enclosure"><p class="enclosure-content">${before}<a download="" href="https://example.com/f" data-type="${type}" title="enclosure">💾</a></p><figcaption>La description entière.</figcaption></figure>`;
+    expect(previewText(`<p><img src="v.jpg"></p>${attached('application/x-shockwave-flash')}`)).toBe('La description entière.');
+    expect(previewText(`<p>Un épisode.</p>${attached('audio/mpeg', '<audio controls src="e.mp3"></audio> ')}`)).toBe('Un épisode.');
+    expect(previewText('<figure class="enclosure"><p class="enclosure-content"><a download="" href="https://example.com/f">💾</a></p></figure>')).toBe('');
+    expect(previewText('<p>Sauvegardez 💾 souvent, <a href="/f.zip" download>💾 télécharger</a> ou <a href="/a">💾</a>.</p>')).toBe('Sauvegardez 💾 souvent, 💾 télécharger ou 💾.');
+  });
+
+  it('un texte piégé de liens ouverts reste lu en temps linéaire', () => {
+    expectLinearCpu(previewText, (size) => '<a download '.repeat(size / 12), 400_000);
+    expectLinearCpu(previewText, (size) => `<a download>${' '.repeat(size)}`, 400_000);
+  });
+
   it('retire les balises et décode les entités (M-14)', () => {
     expect(previewText('<p>Health &amp; Bioscience, AT&amp;T&#8217;s</p>')).toBe('Health & Bioscience, AT&T’s');
   });

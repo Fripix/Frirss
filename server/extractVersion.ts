@@ -163,5 +163,8 @@
  * 30 : 1.12.1 — les photos marquées `data-nosnippet` que Readability retire
  *     reviennent (carrousel d'OpenAI) : les extraits v29, servis à l'instance de
  *     test, sont refaits.
+ * 31 : 1.12.1 — un mot de la phrase écrit dans un bouton se lit, et un
+ *     intertitre fermé par la balise d'un autre niveau n'avale plus le texte
+ *     qui suit : les extraits v30, servis à l'instance de test, sont refaits.
  */
-export const EXTRACT_VERSION = 30;
+export const EXTRACT_VERSION = 31;

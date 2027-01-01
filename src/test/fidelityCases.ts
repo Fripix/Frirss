@@ -9,6 +9,7 @@
  * correctif (`docs/TESTING.md`).
  */
 import { describe, it, expect } from 'vitest';
+import { expectLinearCpu } from '../../server/test/workMeasures';
 import { registerPageHtml } from './boilerplatePageFixtures';
 import { charsRead as countCharsRead, domWork as countDomWork, elementReads as countElementReads } from './domWork';
 
@@ -19,6 +20,7 @@ export interface FidelityApi {
   extractArticle: (url: string, html: string) => Extracted | null;
   guardForTests: (input: { page: string; result: string; title?: string; base?: string }) => { content: string };
   resolveLazyImages: (root: Element) => void;
+  keepProseButtons: (root: Element) => void;
   /** Un document lu par l'analyseur de ce côté (linkedom, DOMParser). */
   parse: (html: string) => Document;
 }
@@ -39,7 +41,7 @@ export function cloudflareEncoded(address: string, key = 0x5a): string {
 }
 
 export function defineFidelityCases(api: FidelityApi): void {
-  const { prefix, extractArticle, guardForTests, resolveLazyImages, parse } = api;
+  const { prefix, extractArticle, guardForTests, resolveLazyImages, keepProseButtons, parse } = api;
   const norm = (s: string | null | undefined) => (s || '').replace(/\s+/g, ' ').trim();
   const textOf = (html: string) => norm(parse(`<!doctype html><html><body>${html}</body></html>`).body.textContent);
   const all = (html: string, selector: string) => Array.from(parse(`<!doctype html><html><body>${html}</body></html>`).querySelectorAll(selector)) as Element[];
@@ -1160,6 +1162,188 @@ export function defineFidelityCases(api: FidelityApi): void {
       expect(withBox!.title).toBe(without!.title);
       expect(withBox!.byline).toBe(without!.byline);
       expect(textOf(withBox!.content)).toBe(textOf(without!.content));
+    });
+  });
+
+  // ── Un mot de la phrase écrit dans un `<button>` ─────────────────────
+  // Une page interactive met un terme de sa phrase dans un bouton qui agit sur
+  // un schéma. Readability retire tout bouton avec son texte : la phrase
+  // perdait un mot. Les boutons d'habillage, eux, restent dehors.
+  describe(`${prefix}bouton au fil d’une phrase`, () => {
+    const article = (inner: string) => doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 4)}${inner}${paragraphs(5, 4)}</article>`);
+    const text = (inner: string) => textOf(extractArticle(URL_, article(inner))!.content);
+    const before = 'Il faut distinguer les cases occupées des cases vides et des';
+    const after = 'laissées par un effacement, ce qui ne laisse que sept bits utiles au calcul.';
+
+    it('un terme au milieu de la phrase se lit, avec ses espaces', () => {
+      expect(text(`<p>${before} <button id="t" type="button" aria-controls="schema">tombes</button> ${after}</p>`)).toContain(`${before} tombes ${after}`);
+    });
+
+    it('deux noms propres, le second devant la ponctuation de fin', () => {
+      expect(text('<p>Connaissez-vous <button>Alpha</button> et <button>Bravo</button>? Les deux failles sont ici, choisissez-en une et regardez le secret sortir.</p>'))
+        .toContain('Connaissez-vous Alpha et Bravo? Les deux failles');
+    });
+
+    it('une phrase entière en bouton, son point juste après', () => {
+      expect(text(`<p>${sentence(20, 'Remerciements')} <button>Voici qui ils sont</button>.</p>`)).toContain('Voici qui ils sont.');
+    });
+
+    it('dans une liste, une citation, une définition, et enveloppé de `<em>` ou d’un élément du site', () => {
+      const wrapped = `${before} <em><x-terme><button><b>tombes</b></button></x-terme></em> ${after}`;
+      for (const inner of [`<ul><li>${wrapped}</li><li>${sentence(21, 'Point')}</li></ul>`, `<blockquote>${wrapped}</blockquote>`, `<dl><dt>Case</dt><dd>${wrapped}</dd></dl>`]) {
+        expect(text(inner)).toContain(`${before} tombes ${after}`);
+      }
+    });
+
+    it('un texte sans majuscules (arabe, chinois) garde son mot', () => {
+      expect(text('<p>这个表需要区分已占用的位置和<button>墓碑</button>留下的位置，这样每个控制字节只剩下七位可以使用。</p>')).toContain('位置和墓碑留下的位置');
+    });
+
+    it('l’icône et le texte réservé aux lecteurs d’écran du bouton n’entrent pas dans la phrase', () => {
+      const button = '<button><span class="sr-only">Ouvrir la définition de</span>tombes<svg><title>Icône info</title></svg><span aria-hidden="true">ⓘ</span></button>';
+      expect(text(`<p>${before} ${button} ${after}</p>`)).toContain(`${before} tombes ${after}`);
+    });
+
+    // Formes qui pourraient casser : l'habillage des sites, qui reste dehors.
+    const unchanged = (inner: string, label: string) => {
+      const out = text(inner);
+      expect(out, inner).not.toContain(label);
+      for (const n of [1, 4, 5, 8]) expect(out).toContain(sentence(n, 'Paragraphe'));
+    };
+
+    it('« Copier », « Partager », « S’abonner », « Écouter » en début, en fin ou au milieu d’un paragraphe restent dehors', () => {
+      for (const label of ['Copier', 'Copy link', 'Share', 'Partager', 'Subscribe', 'S’abonner', 'Listen', 'Écouter', 'Teilen', 'Compartir']) {
+        unchanged(`<p>${sentence(30, 'Outils')} <button>${label}</button></p>`, label);
+        unchanged(`<p><button>${label}</button> ${sentence(30, 'Outils')}</p>`, label);
+        unchanged(`<p>Lancez <code>outil --tout</code> <button>${label}</button> pour tout refaire, puis attendez la fin du travail en cours.</p>`, label);
+      }
+    });
+
+    it('« Lire la suite », « Show more » restent dehors, même devant la suite du texte', () => {
+      for (const label of ['Lire la suite', 'Show more', 'Read more…', 'Voir plus']) {
+        unchanged(`<p>${before}… <button aria-expanded="false">${label}</button></p>`, label.replace('…', ''));
+        unchanged(`<p>${before} <button aria-expanded="false">${label}</button><span> ${after}</span></p>`, label.replace('…', ''));
+      }
+      unchanged(`<p>${before}… <button>Déplier ce texte</button><span> ${after}</span></p>`, 'Déplier ce texte');
+    });
+
+    it('un bouton d’infobulle, un appel de note, une icône ne collent rien au mot', () => {
+      for (const button of ['<button aria-label="Info">?</button>', '<button>i</button>', '<button aria-label="Note 1">1</button>', '<button>[2]</button>', '<button aria-label="Agrandir"><svg><title>Agrandir</title></svg></button>', '<sup><button>a</button></sup>']) {
+        const out = text(`<p>${before} tombes${button} ${after}</p>`);
+        expect(out, button).toContain(`${before} tombes ${after}`);
+      }
+    });
+
+    it('des onglets, une barre d’outils, les réponses d’un questionnaire restent dehors', () => {
+      unchanged('<ul role="tablist"><li>Voir <button role="tab">Onglet Linux</button> ou <button role="tab">Onglet Windows</button> selon le système.</li></ul>', 'Onglet');
+      unchanged('<p role="toolbar">Taille <button>Grande lettre</button> ou petite, selon votre vue.</p>', 'Grande lettre');
+      unchanged('<p>La capitale est <button>Réponse Paris</button> <button>Réponse Rome</button> <button>Réponse Oslo</button>, à vous de choisir.</p>', 'Réponse');
+      unchanged('<p>La capitale est <button>Réponse Paris</button> <input type="text"> dans ce pays, à vous de choisir.</p>', 'Réponse');
+      unchanged(`<p>${before} <button aria-pressed="false">Aimer ceci</button> ${after}</p>`, 'Aimer ceci');
+      unchanged('<p>Rejoignez 141 autres abonnés <button>Inscrivez-moi</button> Vous avez un compte ? Connectez-vous maintenant.</p>', 'Inscrivez-moi');
+      unchanged('<p>Jeanne Exemple <button>Suivre cet auteur</button> 3 min de lecture</p>', 'Suivre cet auteur');
+    });
+
+    it('un bouton hors d’une phrase reste dehors : seul dans son bloc, entre deux lignes, dans un `<div>` d’interface', () => {
+      unchanged('<p><button>voir la carte</button></p>', 'voir la carte');
+      unchanged(`<p>${before}<br><button>voir la carte</button><br>${after}</p>`, 'voir la carte');
+      unchanged('<div>Trier par <button>date croissante</button> ou par nom</div>', 'date croissante');
+      unchanged(`<ul><li>${sentence(31, 'Point')}<div><button>voir la carte</button></div>${after}</li></ul>`, 'voir la carte');
+    });
+
+    it('un bouton qui n’enveloppe qu’une image donne encore son image, pas un mot', () => {
+      const out = extractArticle(URL_, article(`<p>${before} <button class="lightbox" aria-label="Agrandir"><img src="https://example.com/p.jpg" alt="Une photo" width="800" height="450"></button> ${after}</p>`))!.content;
+      expect(all(out, 'img').map((i) => i.getAttribute('src'))).toContain('https://example.com/p.jpg');
+      expect(textOf(out)).not.toContain('Agrandir');
+    });
+
+    it('le texte d’un menu caché dans le bouton reste caché', () => {
+      unchanged(`<p>${before} <button hidden>menu caché</button> ${after}</p>`, 'menu caché');
+    });
+
+    it('un libellé d’outil et son objet, un état « copié », un nombre à déplier restent dehors', () => {
+      for (const label of ['Copy command', 'Copy URL', 'CopyCopied!', '▶ Play audio', 'Show 3 more comments', 'Add to cart', 'Follow author', 'Copier la commande', 'Écouter la prononciation', 'Ajouter au panier']) {
+        unchanged(`<p>Lancez <code>outil --tout</code> <button>${label}</button> et attendez la fin du travail en cours.</p>`, label);
+      }
+    });
+
+    it('un terme qui commence comme un outil reste un mot de la phrase', () => {
+      for (const term of ['copy elision', 'copy command', 'share price', 'play button', 'save points', 'Copy Protection', 'Play Store', 'Show HN', 'follow-up work']) {
+        expect(text(`<p>${before} <button>${term}</button> ${after}</p>`)).toContain(`${before} ${term} ${after}`);
+      }
+    });
+
+    it('la bulle écrite dans le bouton ne se colle pas au mot ; un mot porté par une classe « tooltip » reste', () => {
+      for (const bubble of ['<span role="tooltip">Bulle cachée</span>', '<span class="tooltip">Bulle cachée</span>', '<span class="tooltiptext">Bulle cachée</span>', '<span class="term__popover-content">Bulle cachée</span>']) {
+        expect(text(`<p>${before} <button>tombes${bubble}</button> ${after}</p>`), bubble).toContain(`${before} tombes ${after}`);
+      }
+      expect(text(`<p>${before} <button><span class="tooltip-trigger">tombes</span></button> ${after}</p>`)).toContain(`${before} tombes ${after}`);
+    });
+
+    it('une longue phrase en bouton n’est jamais un outil', () => {
+      const long = `${'copier '.repeat(40)}sans fin`;
+      expect(text(`<p>${before} <button>${long}</button> ${after}</p>`)).toContain(`${before} ${long} ${after}`);
+    });
+
+    // Pages piégées : une longue suite de signes dans un bouton, des milliers de
+    // blancs en ligne après lui. Le document est lu avant la mesure.
+    it('une page piégée de signes ou de blancs coûte en proportion de sa taille', () => {
+      const ready = (html: string) => parse(`<!doctype html><html><body>${html}</body></html>`).documentElement as unknown as Element;
+      const cpu = (make: (size: number) => string, size: number) => {
+        // `expectLinearCpu` relit le même texte : un document neuf par lecture, hors de la fonction mesurée.
+        const pool = new Map<string, Element[]>();
+        const fill = (html: string, count: number) => pool.set(html, Array.from({ length: count }, () => ready(html)));
+        fill(make(size), 3);
+        fill(make(Math.ceil(size / 32)), 96);
+        expectLinearCpu((html) => keepProseButtons(pool.get(html)!.pop()!), make, size);
+      };
+      cpu((size) => `<p>mot <button>a${'-'.repeat(size)}b</button> suite</p>`, 60_000);
+      cpu((size) => `<p>mot <button>tombe</button>${`<b>${' '.repeat(100)}</b>`.repeat(Math.ceil(size / 107))}suite</p>`, 1_000_000);
+    });
+
+    it('un paragraphe de milliers de boutons coûte en proportion de sa taille', () => {
+      const work = (n: number) => {
+        const d = parse(`<!doctype html><html><body><p>${'un mot <button>tombe</button> de '.repeat(n)}fin.</p></body></html>`);
+        return domWork(() => keepProseButtons(d.documentElement as unknown as Element));
+      };
+      expect(work(2000)).toBeLessThan(work(1000) * 2.5);
+    });
+  });
+
+  // ── Un intertitre fermé par la balise d'un autre niveau ──────────────
+  // `<h3>Partie</h2>` : un navigateur ferme le titre ouvert, quel que soit le
+  // niveau écrit. L'analyseur du serveur ignorait la fermeture, et le texte
+  // qui suit passait tout entier dans le titre.
+  describe(`${prefix}intertitre fermé par la balise d’un autre niveau`, () => {
+    const article = (inner: string) => doc(`<article><h1>Le titre de l’article</h1>${paragraphs(1, 4)}${inner}</article>`);
+    const content = (inner: string) => extractArticle(URL_, article(inner))!.content;
+    const headings = (html: string) => all(html, 'h2, h3, h4').map((h) => norm(h.textContent));
+
+    it('le texte qui suit sort du titre, et le titre suivant aussi', () => {
+      const out = content(`<h3>Appel de fonction</h2>${paragraphs(5, 3)}<h3>Suite</h3>${paragraphs(8, 2)}`);
+      expect(headings(out)).toEqual(['Appel de fonction', 'Suite']);
+      for (let n = 1; n <= 9; n++) expect(textOf(out)).toContain(sentence(n, 'Paragraphe'));
+    });
+
+    it('un niveau plus haut, une balise en majuscules, un titre qui porte un lien', () => {
+      expect(headings(content(`<h2>Un</h4>${paragraphs(5, 2)}<H3><a href="#b"><b>Deux</b></a></H2 >${paragraphs(7, 2)}`))).toEqual(['Un', 'Deux']);
+    });
+
+    // Formes qui pourraient casser.
+    it('`</h2>` dans un commentaire, un attribut, un script ou du code écrit n’est pas une balise', () => {
+      const out = content(`<h3 title="a</h2>b">Un<!-- </h2> --><script>var x = "</h2>";</script> titre</h3>${paragraphs(5, 3)}<pre><code>&lt;h3&gt;Exemple&lt;/h2&gt;</code></pre>${paragraphs(8, 2)}`);
+      expect(headings(out)).toEqual(['Un titre']);
+      expect(all(out, 'pre').map((e) => e.textContent)).toEqual(['<h3>Exemple</h2>']);
+    });
+
+    it('une fermeture sans titre ouvert, et des titres bien fermés, ne changent rien', () => {
+      expect(headings(content(`</h2>${paragraphs(5, 2)}</h3><h2>Un</h2>${paragraphs(7, 2)}<h3>Deux</h3>${paragraphs(9, 2)}`))).toEqual(['Un', 'Deux']);
+    });
+
+    it('un titre qui contient déjà un bloc n’est pas coupé', () => {
+      const out = content(`<h2><div>Un titre</div></h2>${paragraphs(5, 3)}`);
+      expect(norm(headings(out).join(' '))).toContain('Un titre');
+      for (let n = 1; n <= 7; n++) expect(textOf(out)).toContain(sentence(n, 'Paragraphe'));
     });
   });
 }

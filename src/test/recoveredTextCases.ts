@@ -24,7 +24,7 @@ const doc = (main: string, head = `<title>${TITLE}</title>`) =>
 const result = (inner: string) => `<div id="readability-page-1" class="page">${inner}</div>`;
 const post = (inner: string) => doc(`<article><h1>${TITLE}</h1><div class="post-content">${inner}</div></article>`);
 
-export function defineRecoveredTextCases(api: FidelityApi): void {
+export function defineRecoveredTextCases(api: Omit<FidelityApi, 'keepProseButtons'>): void {
   const { prefix, extractArticle, guardForTests, parse } = api;
   const norm = (s: string | null | undefined) => (s || '').replace(/\s+/g, ' ').trim();
   const bodyOf = (html: string) => parse(`<!doctype html><html><body>${html}</body></html>`).body;

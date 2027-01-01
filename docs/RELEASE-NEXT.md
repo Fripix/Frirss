@@ -151,6 +151,11 @@ la release publiée.
 - **Les formules mathématiques s'affichent** dans les articles (Hugging Face,
   blogs de science). Elles disparaissaient et laissaient un trou dans la phrase.
 - Les articles du blog de GitHub gardent leur dernière phrase.
+- Article complet : un mot que la page met dans un bouton, au milieu d'une phrase,
+  n'est plus perdu.
+- Article complet : après un intertitre mal fermé par le site, le texte ne
+  s'affiche plus en gras.
+- Chaînes YouTube : plus de « 💾 » seul dans l'article, ni au début de l'aperçu.
 - Blog de Docker : toucher le texte n'ouvre plus un autre article, et le début
   n'est plus coupé.
 - Des vidéos et des photos qui manquaient dans certains articles (OpenAI) sont

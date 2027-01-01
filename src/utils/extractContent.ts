@@ -852,6 +852,164 @@ export function keepCodeControlsAsText(root: Element): void {
   }
 }
 
+// ── Un mot de la phrase écrit dans un bouton (1.12.1) ─────────────────
+// Copie de `keepProseButtons` (`server/extract.ts`, qui dit pourquoi :
+// Readability retire tout bouton avec son texte, et « …and
+// <button>tombstones</button> left behind… » perdait un mot).
+
+/** Ce que dit, en entier, un bouton d'outil : il n'est pas un mot de la phrase, même posé en son milieu. */
+const TOOL_LABELS = new RegExp(`^(?:${[
+  'cop(?:y|ied)(?: (?:link|code|to clipboard))?|copy ?copied|show \\d+ more(?: \\p{L}+)?|add to (?:cart|basket|bag)|share|tweet|subscribe|sign up|follow|listen|play|pause|save|print|like|reply|close|dismiss|expand|collapse|enlarge|zoom|show|hide|(?:show|read|see|view|load|learn) (?:more|less|all)|continue reading',
+  'copi(?:er|é)(?: le (?:lien|code))?|copier ?copié|(?:voir|afficher) \\d+ (?:\\p{L}+ )?de plus|ajouter au panier|partager|s.abonner|suivre|écouter|enregistrer|imprimer|fermer|agrandir|déplier|replier|développer|réduire|afficher|masquer|lire la suite|en savoir plus|(?:voir|lire|afficher) (?:plus|moins|tout)',
+  'kopieren|teilen|abonnieren|folgen|anhören|schließen|weiterlesen|mehr (?:an)?(?:zeigen|lesen)|kopiëren|delen|volgen|lees (?:meer|verder)',
+  'copiar|compartir|compartilhar|suscribirse|seguir|escuchar|cerrar|(?:leer|ver|ler) (?:más|mais)|copia|condividi|iscriviti|segui|ascolta|chiudi|leggi (?:tutto|di più)|mostra altro',
+].join('|')})$`, 'iu');
+/** Un outil et son objet. Avec sa majuscule seulement : « copy command » ou « play button » peuvent être les mots de la phrase. */
+const TOOL_PHRASES = new RegExp(`^(?:${[
+  'Copy (?:the )?(?:command|URL|address|snippet|text|prompt|page|all)|(?:Play|Pause) (?:the )?(?:audio|video|clip|episode)|Listen to (?:the |this )?(?:article|story|episode|pronunciation)|Follow (?:author|us)|Share (?:this|article)',
+  'Copier (?:la commande|l.adresse|l.URL|le texte)|(?:Lire|Écouter) (?:l.audio|la vidéo|l.article|la prononciation)|Suivre l.auteur|Partager (?:l.|cet )article',
+].join('|')})$`, 'u');
+/** Un libellé d'outil est court ; au-delà, c'est du texte, et les motifs ci-dessus ne le lisent pas. */
+const TOOL_LABEL_MAX = 60;
+/** La bulle d'un terme, à sa classe : `tooltip`, `tooltiptext`, `term__popover-content`. */
+const BUBBLE_CLASS = /^(?:.*[-_])?(?:tooltip|popover|hovercard)(?:[-_]*(?:text|content|body|inner|box|bubble|panel))?$/i;
+/** Un bouton qui règle, choisit ou envoie : jamais un mot. */
+const TOOL_BUTTON = '[aria-pressed], [data-clipboard-text], [data-clipboard-target], [type="submit"], [type="reset"], [role="tab"], [role="switch"], [role="radio"], [role="checkbox"], [role="option"], [role^="menuitem"]';
+const TOOL_AREA = 'nav, sup, [role="toolbar"], [role="tablist"], [role="radiogroup"], [role="menu"], [role="listbox"]';
+/** Les blocs où s'écrivent les phrases. */
+const PROSE_BLOCKS = new Set(['p', 'li', 'dd', 'blockquote']);
+/** Une fin de phrase, guillemets et parenthèses fermants compris. */
+const SENTENCE_END = /[.!?:。！？：]["'»”’)\]]*$/u;
+/** Assez de la fin d'un texte pour y lire son dernier mot et sa ponctuation. */
+const TAIL = 40;
+
+/** Le texte que montre `el`, sans ses icônes, ce qui est caché, ni le texte réservé aux lecteurs d'écran ; `null` s'il porte une image ou un bloc. */
+function buttonLabel(el: Element): string | null {
+  if (el.querySelector('img, picture, video, canvas, input, select, textarea')) return null;
+  let text = '';
+  let worded = false;
+  const stack: Node[] = [el];
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (node.nodeType === 3) {
+      const piece = node.textContent || '';
+      text += piece;
+      worded ||= /\S/.test(piece);
+      continue;
+    }
+    if (node.nodeType !== 1) continue;
+    const at = node as Element;
+    const tag = at.tagName.toLowerCase();
+    if (at !== el && BLOCKS.has(tag)) return null;
+    if (tag === 'svg' || at.getAttribute('role') === 'tooltip' || readerOnly(at) || hiddenForReadability(at)) continue;
+    // Une bulle suit son mot ; la même classe peut aussi porter le mot lui-même.
+    if (worded && classTokens(at).some((token) => BUBBLE_CLASS.test(token))) continue;
+    for (let child = at.lastChild; child; child = child.previousSibling) stack.push(child);
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/** `label` est-il, en entier, celui d'un outil ? */
+function isToolLabel(label: string): boolean {
+  // La longueur d'abord : sur une longue suite de signes, le retrait qui suit
+  // relit la fin depuis chacun d'eux.
+  if (label.length > TOOL_LABEL_MAX) return false;
+  const said = label.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  return TOOL_LABELS.test(said) || TOOL_PHRASES.test(said);
+}
+
+/** Le bloc de texte où `button` est posé au fil du texte, ou `null`. */
+function proseBlockOf(button: Element): Element | null {
+  for (let up = button.parentElement; up; up = up.parentElement) {
+    const tag = up.tagName.toLowerCase();
+    if (PROSE_BLOCKS.has(tag)) return up;
+    if (BLOCKS.has(tag) || tag === 'button' || tag === 'form') return null;
+  }
+  return null;
+}
+
+/** La phrase passe-t-elle par le bouton : `before` et `after`, ce qui se lit juste avant et juste après lui ? */
+function sentenceRunsThrough(label: string, before: string, after: string): boolean {
+  const said = before.trimEnd();
+  if (/(?:…|\.\.\.)$/.test(said)) return false;
+  // « [Alpha]? », « [mot], » : une ponctuation collée au bouton est celle de sa phrase.
+  if (/^[,;.:!?…)»”。，、；：！？]/u.test(after)) return true;
+  const next = after.trimStart();
+  if (/^\p{Ll}/u.test(next)) return true;
+  if (!next || SENTENCE_END.test(said)) return false;
+  if (/^[,;.:!?…)»”]/u.test(next) || /^\p{Ll}/u.test(label)) return true;
+  // Une écriture sans majuscules des deux côtés du mot.
+  if (/^\p{Lo}/u.test(label) && /^\p{Lo}/u.test(next)) return true;
+  // « dans [Kubernetes] 1.30 », mais pas « Jeanne Exemple [Suivre] 3 min ».
+  return /(?:^|[\s'’(])\p{Ll}+,?$/u.test(said) && /^[\p{N}(–—"“«]/u.test(next);
+}
+
+/** Remplace, sous `root`, chaque bouton posé au fil d'une phrase par son texte. */
+export function keepProseButtons(root: Element): void {
+  const judged = new Set<Element>();
+  for (const button of Array.from(root.querySelectorAll('button')) as Element[]) {
+    const block = proseBlockOf(button);
+    if (!block || judged.has(block)) continue;
+    judged.add(block);
+    if (!block.closest(TOOL_AREA)) keepButtonsOf(block);
+  }
+}
+
+/** `keepProseButtons` pour un bloc : une seule lecture, ligne par ligne (un `<br>` ou un bloc en finit une). */
+function keepButtonsOf(block: Element): void {
+  // Un texte, un bouton, ou `null` : un champ, qui n'est pas du texte.
+  let line: Array<string | Element | null> = [];
+  const judge = () => {
+    let said = '';
+    let letters = false;
+    let beside = false; // le voisin d'avant est-il un contrôle ?
+    for (let i = 0; i < line.length; i++) {
+      const piece = line[i];
+      if (typeof piece === 'string') {
+        said = (said + piece).slice(-TAIL);
+        letters ||= /\p{L}/u.test(piece);
+        if (piece.trim()) beside = false;
+        continue;
+      }
+      let after = '';
+      let shown = false;
+      // Le début suffit, et des milliers de blancs en valent un.
+      for (let next = i + 1; !shown && next < line.length && typeof line[next] === 'string'; next++) {
+        const whole = line[next] as string;
+        const rest = whole.trimStart();
+        if (rest.length < whole.length) after = ' ';
+        if (rest) { after += rest.slice(0, TAIL); shown = true; }
+      }
+      const alone = !shown || beside;
+      beside = true;
+      if (!piece || alone || !letters || piece.matches(TOOL_BUTTON) || piece.closest(TOOL_AREA)) continue;
+      const label = buttonLabel(piece);
+      // Une lettre seule est une icône ou un appel de note ; un chiffre aussi.
+      if (!label || !/\p{L}/u.test(label) || label.length < 2 || isToolLabel(label)) continue;
+      if (!sentenceRunsThrough(label, said, after)) continue;
+      piece.replaceWith(piece.ownerDocument.createTextNode(label));
+      said = (said + label).slice(-TAIL);
+    }
+    line = [];
+  };
+  const stack: Node[] = [];
+  const open = (el: Element) => { for (let child = el.lastChild; child; child = child.previousSibling) stack.push(child); };
+  open(block);
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (node.nodeType === 3) { line.push(node.textContent || ''); continue; }
+    if (node.nodeType !== 1) continue;
+    const el = node as Element;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'br' || BLOCKS.has(tag)) { judge(); continue; }
+    if (hiddenForReadability(el)) continue;
+    if (tag === 'button') line.push(el);
+    else if (tag === 'input' || tag === 'select' || tag === 'textarea') line.push(null);
+    else if (!UNREAD.has(tag)) open(el);
+  }
+  judge();
+}
+
 // ── Adresses e-mail protégées par Cloudflare (campagne 1.11.5-r3) ─────
 // Copie de `decodeProtectedEmails` (`server/extract.ts`, qui dit pourquoi :
 // « [email protected] » chez servo.org, le script de Cloudflare ne tourne pas).
@@ -4765,6 +4923,8 @@ function pagePass(url: string, html: string, options: PassOptions): Pass | null 
     gradesAsText(parsed.documentElement);
     // Les contrôles posés dans du code deviennent texte (REG-219).
     keepCodeControlsAsText(parsed.documentElement);
+    // Un mot de la phrase écrit dans un bouton se lit.
+    keepProseButtons(parsed.documentElement);
     // Les adresses e-mail protégées par Cloudflare se lisent en clair.
     decodeProtectedEmails(parsed.documentElement);
     // Le texte d’un intertitre écrit dans son ancre `aria-hidden` se lit (campagne 1.12.0).
@@ -4891,6 +5051,7 @@ export function guardForTests(input: { page: string; result: string; title?: str
       resolveLazyImages(page.documentElement);
       gradesAsText(page.documentElement);
       keepCodeControlsAsText(page.documentElement);
+      keepProseButtons(page.documentElement);
       decodeProtectedEmails(page.documentElement);
       showHeadingAnchors(page.documentElement);
       dropUnshownTexts(page.documentElement);

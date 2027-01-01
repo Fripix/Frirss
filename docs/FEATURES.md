@@ -2235,7 +2235,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   déjà rangée hors ligne garde son ancien aperçu jusqu'à sa relecture.
   Des chevrons écrits dans un attribut (`alt="… <em>…"`, The Verge) sont
   d'abord neutralisés (`src/lib/tagAttributes.ts`, 1.12.1), pour l'aperçu comme
-  pour la vignette.
+  pour la vignette. Le lien « 💾 » que FreshRSS ajoute à une pièce jointe n'y est
+  pas non plus (1.12.1) : l'aperçu d'une vidéo YouTube commençait par lui.
   **La légende d'une photo n'y est pas** (1.12.1) : l'aperçu commençait par
   « Photo : Marie Dupont Il est un peu… ». Partent `<figcaption>` et les
   légendes d'anciens gabarits, reconnues à leur classe exacte (WordPress,
@@ -7830,7 +7831,21 @@ serveur de développement en 1.4.4.)*
   code » : dans un `<code>`, ou dans un `<pre>` qui n'en porte aucun ; un
   bouton posé dans le `<pre>` **à côté** de son `<code>` (le « Copy » du
   greffon de highlight.js) est la barre d'outils du bloc et part comme avant,
-  et un contrôle sans texte (une icône) aussi. Au même moment, les
+  et un contrôle sans texte (une icône) aussi.
+  **Un mot de la phrase écrit dans un bouton** (`keepProseButtons`, 1.12.1, des
+  deux côtés) devient aussi son texte : « des cases vides et des
+  `<button>tombes</button>` laissées par… » (consurgent.net) perdait un mot. Il
+  faut que la phrase passe par lui : dans un `p`, `li`, `dd` ou `blockquote`, des
+  mots avant lui sur la même ligne, et après lui la suite de la phrase ou sa
+  ponctuation. Restent dehors, comme avant : un bouton au début ou à la fin du
+  paragraphe, un libellé d'outil même au milieu (« Copier », « Partager »,
+  « Lire la suite » : `TOOL_LABELS`), un outil et son objet quand il a sa majuscule
+  (« Copy command », mais « copy elision » reste un mot : `TOOL_PHRASES`), deux
+  boutons côte à côte (un questionnaire), un onglet, une bascule, une icône, un
+  appel de note, la bulle écrite dans le bouton. ⚠️ Limites, où le mot
+  manque encore : un bouton qui ouvre le paragraphe, un paragraphe écrit dans un
+  `<div>`, un mot à majuscule suivi d'une majuscule, et « cliquez sur
+  `<button>Copier</button>` » dans un mode d'emploi. Au même moment, les
   **infobulles que Twoslash ne montre qu'au survol**
   (`span.twoslash-hover > span.twoslash-popup-container`, dans du code)
   sortent : gardées, elles entraient dans le code (« import function
@@ -9013,6 +9028,11 @@ Vignette cliquable (façade) au lieu d'un `<iframe>` chargé d'emblée.
   façades (dont la propre vignette porte la même URL) ; celles d'une autre
   vidéo restent, et rien n'est retiré façades éteintes — la vignette est alors
   la seule trace de la vidéo.
+  **La pièce jointe « 💾 » sort aussi** (`withoutFlashDownload`, 1.12.1), façades
+  éteintes comprises : FreshRSS joint à chaque vidéo un lien de téléchargement
+  vers l'ancien lecteur Flash (`youtube.com/v/<id>`), qui ne télécharge rien.
+  Seulement s'il mène à la vidéo qu'est l'article : un podcast, un PDF, une autre
+  vidéo gardent le leur.
 - **Piège — spécificité CSS** : la vignette vit dans `.article-content`, et
   `.article-content img` pèse 0,1,1 (une classe + un type) contre 0,1,0 pour
   une classe seule. Elle héritait donc de `width:auto; height:auto;
@@ -12576,7 +12596,12 @@ qu'elle rend (voir *Extraction du contenu complet*).
     `\x0f` pour `/` dans `</script`. Un test différentiel
     (`server/test/markupBounds.test.ts`) confronte le balayage à l'arbre réel
     sur 76 formes étranges ; 28 000 cas tirés au hasard sont tombés juste
-    (2026-11-06). ⚠️ **L'analyse HTML
+    (2026-11-06). Le même balayage, au serveur, relève les **titres fermés par la
+    balise d'un autre niveau** (`<h3>Partie</h2>`, 1.12.1) ; `closeHeadings` en
+    corrige le chiffre avant l'analyse. Le navigateur ferme le titre ouvert quel
+    que soit le niveau écrit, linkedom ignore la fermeture, et le titre avalait
+    tout le texte suivant. Rien ne change si un titre du niveau écrit est ouvert,
+    ou si un bloc sépare la fermeture du titre. ⚠️ **L'analyse HTML
     n'est pas bon marché sur une page piégée** : la première version mesurait
     l'arbre APRÈS `parseHTML`, or linkedom est lui-même quadratique en
     profondeur (sa pile insère en tête) — 50 000 `<div>` imbriqués coûtaient

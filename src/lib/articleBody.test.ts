@@ -480,6 +480,45 @@ describe('article de flux YouTube : vignette du flux', () => {
   });
 });
 
+// FreshRSS joint à chaque vidéo YouTube un lien « 💾 » vers l'ancien lecteur
+// Flash (`youtube.com/v/<id>`) : il ne télécharge rien, et s'affichait seul sur
+// une ligne avant la description.
+describe('article de flux YouTube : la pièce jointe « 💾 » du lecteur Flash', () => {
+  const ID = 'dQw4w9WgXcQ';
+  const videoUrl = `https://www.youtube.com/watch?v=${ID}`;
+  const link = (href: string) => `<a download="" href="${href}" data-type="application/x-shockwave-flash" title="enclosure">💾</a>`;
+  const feed = (inner: string) => `<figure class="enclosure"><p class="enclosure-content">${inner}</p><figcaption>La description de la vidéo.</figcaption></figure>`;
+  const body = (rssHtml: string, url: string | null = videoUrl, inlineVideos = true) =>
+    buildArticleBody({ rssHtml, extractedHtml: null, inlineVideos, videoLabels: labels, videoUrl: url });
+
+  it('elle sort, avec ou sans façades ; la description reste', () => {
+    for (const facades of [true, false]) {
+      const { html } = body(feed(link(`https://www.youtube.com/v/${ID}?version=3`)), videoUrl, facades);
+      expect(html).not.toContain('💾');
+      expect(html).not.toContain('enclosure-content');
+      expect(html).toContain('La description de la vidéo.');
+    }
+  });
+
+  // Formes qui pourraient casser.
+  it('un vrai fichier (podcast, PDF, torrent) garde son 💾', () => {
+    for (const href of ['https://example.com/e1.mp3', 'https://example.com/rapport.pdf', 'https://example.com/x.torrent']) {
+      expect(body(feed(`<audio controls src="${href}"></audio> ${link(href)}`)).html, href).toContain('💾');
+    }
+  });
+
+  it('une autre vidéo, ou un article qui n’est pas sur YouTube, garde son lien : rien d’autre n’y mène', () => {
+    expect(body(feed(link('https://www.youtube.com/v/abcdefghijk?version=3'))).html).toContain('💾');
+    for (const url of ['https://example.com/billet', null]) expect(body(feed(link(`https://www.youtube.com/v/${ID}?version=3`)), url).html).toContain('💾');
+  });
+
+  it('un 💾 écrit dans le texte, ou dans un lien qui dit autre chose, reste', () => {
+    const { html } = body(`<p>Sauvegardez 💾 souvent, ou <a href="https://youtu.be/${ID}">💾 voyez la vidéo</a>.</p>`);
+    expect(html).toContain('Sauvegardez 💾 souvent');
+    expect(html).toContain('💾 voyez la vidéo');
+  });
+});
+
 // 1.11.5 (#5) : un flux fait d'une image seule (xkcd) — la BD EST l'article.
 // La page n'a ni `<article>` ni `<main>` : Readability y prend l'habillage
 // (bandeau « Selected Comics », pied), qui ouvre sur une image, et la règle

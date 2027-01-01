@@ -338,6 +338,20 @@ export function sameLeadPhoto(a: string, b: string): 'path' | 'number' | null {
   return (ua.pathname.match(/\d+/g) ?? []).some((run) => run.endsWith(wanted)) ? 'number' : null;
 }
 
+/** Un lien dont tout le texte est 💾, et son adresse. */
+const DISK_LINK = /<a\b([^<>]*)>\s*💾\s*<\/a>/giu;
+
+/**
+ * Sans la pièce jointe « 💾 » que FreshRSS ajoute à la vidéo `id` : elle mène à
+ * l'ancien lecteur Flash de YouTube et ne télécharge rien. Seulement quand elle
+ * mène à la vidéo qu'EST l'article : ailleurs, ce lien peut être le seul.
+ */
+const withoutFlashDownload = (html: string, id: string): string =>
+  html.replace(DISK_LINK, (link, attrs: string) => {
+    const href = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    return articleVideoRef(unescapeAttr(href?.[1] ?? href?.[2] ?? ''))?.id === id ? '' : link;
+  });
+
 /** Durée de lecture en minutes, jamais inférieure à 1. */
 export function readingMinutes(words: number): number {
   return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
@@ -358,10 +372,12 @@ export function readingMinutes(words: number): number {
  *     (`reserveImgAspect`, `imageAspect.ts`) et retirer les paragraphes vides.
  */
 export function buildArticleBody(input: ArticleBodyInput): ArticleBody {
-  const displayed = displayedHtml(input.rssHtml, input.extractedHtml, { forced: input.extractForced });
+  const video = articleVideoRef(input.videoUrl || '');
+  const chosen = displayedHtml(input.rssHtml, input.extractedHtml, { forced: input.extractForced });
+  const displayed = video ? withoutFlashDownload(chosen, video.id) : chosen;
   const words = displayed.replace(/<[^<>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
 
-  const headVideo = input.inlineVideos ? articleVideoRef(input.videoUrl || '') : null;
+  const headVideo = input.inlineVideos ? video : null;
   const shown = headVideo ? dropVideoThumbnails(displayed, headVideo.id) : displayed;
   const withVideos = input.inlineVideos
     ? injectVideoFacades(shown, input.videoLabels)

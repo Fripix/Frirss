@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseHTML } from 'linkedom';
-import { markupTooComplex as serverCheck } from '../markupBounds.js';
+import { closeHeadings, markupTooComplex as serverCheck, type MisclosedHeading } from '../markupBounds.js';
 import { markupTooComplex as clientCheck } from '../../src/lib/markupBounds.js';
 import { advisoryPageHtml } from '../../src/test/advisoryPageFixture.js';
 import { blogPageHtml, newsPageHtml } from '../../src/test/boilerplatePageFixtures.js';
@@ -187,3 +187,54 @@ for (const [name, check] of [['serveur', serverCheck], ['navigateur', clientChec
     });
   });
 }
+
+// Un titre fermé par la balise d'un autre niveau : le navigateur ferme le titre
+// ouvert, linkedom ignore la fermeture. Au serveur seulement.
+describe('closeHeadings', () => {
+  const closed = (html: string) => {
+    const misclosed: MisclosedHeading[] = [];
+    serverCheck(html, LIMITS, misclosed);
+    return closeHeadings(html, misclosed);
+  };
+
+  it('récrit la fermeture au niveau du titre ouvert, sans déplacer un caractère', () => {
+    expect(closed(page('<h3>Un</h2><p>a</p><H2><b>Deux</H4 ><p>b</p>'))).toBe(page('<h3>Un</h3><p>a</p><H2><b>Deux</H2 ><p>b</p>'));
+  });
+
+  it('ne touche ni un texte qui ressemble à une balise, ni une fermeture qui n’est pas celle du titre', () => {
+    for (const html of [
+      '<h3>Un<!-- </h2> --></h3>',
+      '<h3><script>"</h2>"</script><style>/*</h2>*/</style></h3>',
+      '<h3><a title="</h2>">Un</a></h3><textarea></h2></textarea>',
+      '<pre><code>&lt;h3&gt;x&lt;/h2&gt;</code></pre>',
+      '</h2><p>a</p></h3>',
+      '<h2>Un</h2></h3><p>a</p>',
+      // Un bloc, un `<template>` ou une image vectorielle entre les deux ; un niveau déjà ouvert plus haut.
+      '<h3><div>Un</h2></div></h3>',
+      '<h3><template></h2></template>Un</h3>',
+      '<h3><svg><g></h2></g></svg>Un</h3>',
+      '<h2><h3>Un</h2>',
+    ]) expect(closed(page(html)), html).toBe(page(html));
+  });
+
+  it('les pages réelles des fixtures ne changent pas', () => {
+    for (const html of [advisoryPageHtml(), newsPageHtml(), blogPageHtml()]) expect(closed(html)).toBe(html);
+  });
+
+  it('les bornes tiennent sur la page récrite : des titres mal fermés ne s’imbriquent plus', () => {
+    const html = page('<h3>a</h2>'.repeat(1000));
+    const misclosed: MisclosedHeading[] = [];
+    expect(serverCheck(html, LIMITS, misclosed)).toBeNull();
+    expect(misclosed).toHaveLength(1000);
+    expect(parsedDepth(closeHeadings(html, misclosed))).toBeLessThan(5);
+  });
+
+  it('reste linéaire, même sur des milliers de titres mal fermés', () => {
+    for (const make of [(n: number) => '<h3>a</h2>'.repeat(n), (n: number) => `<h3>${'</h2 x'.repeat(n)}`, (n: number) => `<h3>${'<b>'.repeat(200)}${'<i></h2>'.repeat(n)}`]) {
+      const html = make(5_000);
+      const counted = countedText(html);
+      serverCheck(counted.text, LIMITS, []);
+      expect(counted.read() / html.length, make(1)).toBeLessThan(10);
+    }
+  });
+});

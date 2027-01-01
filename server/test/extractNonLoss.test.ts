@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { parseHTML } from 'linkedom';
-import { extractArticle, extractWithoutGuard, guardForTests, resolveLazyImages, withoutRepeatsForTests } from '../extract.js';
+import { extractArticle, extractWithoutGuard, guardForTests, keepProseButtons, resolveLazyImages, withoutRepeatsForTests } from '../extract.js';
 import { defineContainerGuardCases } from '../../src/test/containerGuardCases.js';
 import { defineMediaCases } from '../../src/test/mediaGuardCases.js';
 import { defineImageAddressCases } from '../../src/test/imageAddressCases.js';
@@ -54,6 +54,7 @@ defineFidelityCases({
   extractArticle,
   guardForTests,
   resolveLazyImages,
+  keepProseButtons,
   parse: (html) => parseHTML(html).document as unknown as Document,
 });
 

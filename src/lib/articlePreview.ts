@@ -72,6 +72,16 @@ function withoutCaptions(html: string): string {
   return out + html.slice(kept);
 }
 
+/** Un lien dont tout le texte est 💾. */
+const DISK_LINK = /<a\b([^<>]*)>\s*💾\s*<\/a>/giu;
+
+/**
+ * Sans le lien « 💾 » que FreshRSS ajoute à chaque pièce jointe (`<a download>`) :
+ * un aperçu n'a pas de lien, et celui d'une vidéo YouTube commençait par « 💾 ».
+ */
+const withoutDiskLinks = (html: string): string =>
+  html.replace(DISK_LINK, (link, attrs: string) => (/\sdownload\b/i.test(attrs) ? '' : link));
+
 /** Les balises retirées, les blancs réduits ; les entités restent à décoder. */
 const bareText = (html: string): string =>
   html.replace(TAG, (_tag, block) => (block ? ' ' : '')).replace(/[ \t\r\n\f]+/g, ' ').trim();
@@ -102,7 +112,7 @@ const hasArticleText = (html: string): boolean =>
  */
 export function previewText(html: string | undefined): string {
   if (!html) return '';
-  const source = mathAsPlain(escapeAttributeMarkup(html));
+  const source = withoutDiskLinks(mathAsPlain(escapeAttributeMarkup(html)));
   const body = withoutCaptions(source);
   const text = bareText(body === source || hasArticleText(body) ? body : source);
   return decodeEntities(text.slice(0, DECODE_WINDOW)).slice(0, PREVIEW_LENGTH);

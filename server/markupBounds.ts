@@ -42,6 +42,7 @@
  *
  * Copie conforme dans `src/lib/markupBounds.ts` (le repli du navigateur, qui
  * n'avait aucune borne) : `server/test/markupBounds.test.ts` passe les deux.
+ * Seul `misclosed` n'y est pas : le navigateur ferme lui-même ces titres.
  */
 
 export interface MarkupLimits {
@@ -75,6 +76,16 @@ const OPEN_IMPLIES_CLOSE = new Map<string, Set<string>>([
     'table', 'ul'].map((tag) => [tag, P] as [string, Set<string>]),
 ]);
 
+const HEADING = /^h[1-6]$/;
+/** Ce qu'un titre contient au fil de son texte : rien d'autre ne sépare une fermeture du titre qu'elle ferme. */
+const IN_HEADING = new Set([
+  'a', 'abbr', 'b', 'bdi', 'cite', 'code', 'del', 'em', 'font', 'i', 'ins', 'kbd', 'mark', 'q', 's', 'small', 'span',
+  'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var',
+]);
+
+/** `</h2>` qui ferme en fait un `<h3>` : où est son chiffre, et celui qu'il faudrait. */
+export interface MisclosedHeading { at: number; level: string }
+
 const isSpace = (c: string) => c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f';
 const isAlpha = (c: string) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 const endsName = (c: string) => isSpace(c) || c === '/' || c === '>';
@@ -82,8 +93,15 @@ const endsName = (c: string) => isSpace(c) || c === '/' || c === '>';
 /**
  * `'depth'` ou `'elements'` si la page dépasse une borne, `null` sinon.
  * Linéaire en la taille du texte.
+ *
+ * `misclosed`, s'il est donné, reçoit les titres fermés par la balise d'un autre
+ * niveau (`<h3>Partie</h2>`), à récrire par `closeHeadings` avant l'analyse. Ce
+ * balayage est le seul à savoir, sans relire la page, qu'un `</h2>` n'est ni
+ * dans un commentaire, ni dans un attribut, ni dans un script. Seulement quand
+ * aucun titre du niveau écrit n'est ouvert et que rien d'autre que du texte en
+ * ligne ne sépare la fermeture du titre ouvert : le reste se lit comme avant.
  */
-export function markupTooComplex(html: string, limits: MarkupLimits): 'depth' | 'elements' | null {
+export function markupTooComplex(html: string, limits: MarkupLimits, misclosed?: MisclosedHeading[]): 'depth' | 'elements' | null {
   const n = html.length;
   const stack: string[] = [];
   const foreign: boolean[] = [false];
@@ -103,6 +121,13 @@ export function markupTooComplex(html: string, limits: MarkupLimits): 'depth' | 
     if (pos !== -1) stack.length = pos;
     else if (name === 'p') return leaf();
     return null;
+  };
+  /** Le titre ouvert que ferme `</h2>` alors qu'aucun `<h2>` ne l'est, ou `null`. */
+  const headingClosedBy = (name: string): string | null => {
+    if (!HEADING.test(name)) return null;
+    let top = stack.length - 1;
+    while (top >= 0 && IN_HEADING.has(stack[top])) top--;
+    return top >= 0 && HEADING.test(stack[top]) && !stack.includes(name) ? stack[top] : null;
   };
 
   while (i < n) {
@@ -146,7 +171,13 @@ export function markupTooComplex(html: string, limits: MarkupLimits): 'depth' | 
       if (j < n && isAlpha(html[j])) {
         const start = j;
         while (j < n && !isSpace(html[j]) && html[j] !== '>') j++;
-        const over = close(html.slice(start, j).toLowerCase());
+        let name = html.slice(start, j).toLowerCase();
+        const open = misclosed ? headingClosedBy(name) : null;
+        if (open) {
+          misclosed!.push({ at: start + 1, level: open[1] });
+          name = open;
+        }
+        const over = close(name);
         if (over) return over;
       }
       const end = html.indexOf('>', j);
@@ -262,4 +293,22 @@ function rawTextEnd(html: string, name: string, from: number): number {
     i++;
   }
   return -1;
+}
+
+/**
+ * La page dont chaque titre est fermé par sa propre balise : linkedom ignore
+ * `</h2>` quand c'est un `<h3>` qui est ouvert, et le titre avalait tout le
+ * texte qui suit, affiché en gras. Le navigateur, lui, ferme le titre ouvert
+ * quel que soit le niveau écrit. Un chiffre en remplace un autre, rien ne bouge.
+ */
+export function closeHeadings(html: string, misclosed: readonly MisclosedHeading[]): string {
+  if (!misclosed.length) return html;
+  const parts: string[] = [];
+  let from = 0;
+  for (const { at, level } of misclosed) {
+    parts.push(html.slice(from, at), level);
+    from = at + 1;
+  }
+  parts.push(html.slice(from));
+  return parts.join('');
 }
