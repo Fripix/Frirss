@@ -132,3 +132,17 @@ describe('une question plus haute que l’écran', () => {
     expect(rule('.confirm-dialog')).toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
+
+/*
+ * iOS : un appui long sur un bouton sans texte sélectionne celui de la page,
+ * avec sa bulle « Copier », par-dessus le menu qui s'ouvre. Vu sur la barre du
+ * bas d'un article, où l'étoile, l'horloge et « Traduire » se maintiennent.
+ */
+describe('un appui long n’y sélectionne pas le texte de la page (iOS)', () => {
+  it.each(['.sidebar-feed-item', '.sidebar-category-row', '.article-row', '.reading-bottombar'])('%s', (sel) => {
+    const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sels]) => sels.replace(/\/\*[\s\S]*?\*\//g, '').split(',').some((x) => x.trim() === sel));
+    const all = blocks.map((b) => b[2]).join();
+    expect(all).toMatch(/-webkit-touch-callout:\s*none/);
+    expect(all).toMatch(/-webkit-user-select:\s*none/);
+  });
+});

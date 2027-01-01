@@ -475,8 +475,11 @@ html {
   user-select: none;
   -webkit-user-select: none;
 }
-/* L'appui long d'une catégorie ouvre aussi son menu. */
-.sidebar-category-row {
+/* L'appui long d'une catégorie ouvre aussi son menu ; celui de l'étoile, de
+   l'horloge et de « Traduire », dans la barre du bas d'un article : ces boutons
+   n'ont pas de texte, iOS sélectionnait celui de la page entière. */
+.sidebar-category-row,
+.reading-bottombar {
   -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;

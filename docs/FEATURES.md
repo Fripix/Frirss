@@ -3518,8 +3518,11 @@ FriRSS (voir « Le titre est un vrai lien » plus bas).
   maintenir Favori ou À lire plus tard dans la barre du bas (ou clic droit dans
   une fenêtre étroite) ouvre ce sélecteur, **au-dessus** de la barre
   (`anchor.above`) ; une tape garde son effet immédiat. `BarBtn` reçoit le même
-  `useLongPress` que « Traduire ». Tests : `ReadingPane.bottombar.test.tsx`,
-  `SavedCategoryPicker.test.tsx`.
+  `useLongPress` que « Traduire ». Toute la barre (`.reading-bottombar`) coupe la
+  sélection de texte et la bulle d'iOS : ses boutons n'ont pas de texte, et un
+  appui long y sélectionnait l'article entier. Tests :
+  `ReadingPane.bottombar.test.tsx`, `SavedCategoryPicker.test.tsx`,
+  `layoutGuards.test.ts`.
 - **Piège — le contenu d'un portail est un enfant React de la ligne** :
   `SavedCategoryPicker` (rangement par catégorie) se rend dans un portail —
   son DOM vit hors de la ligne, mais les événements synthétiques React

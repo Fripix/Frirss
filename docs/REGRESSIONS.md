@@ -84,6 +84,7 @@ Du plus récent au plus ancien.
 
 | ID | Corrigé en | Symptôme | Cause | Protection | État |
 |---|---|---|---|---|---|
+| REG-685 | 1.12.1 | Sur iPhone, maintenir un bouton de la barre du bas d'un article sélectionnait tout le texte, avec la bulle « Copier », par-dessus le menu. | Ces boutons n'ont pas de texte : iOS sélectionnait celui de la page. La règle n'existait que sur la liste et la barre latérale. | `layoutGuards.test.ts` › un appui long n’y sélectionne pas le texte de la page (iOS) | Couvert |
 | REG-684 | 1.12.1 | Sur un FreshRSS lent, la première liste arrivait après les abonnements, les compteurs et les étiquettes. | Toutes les lectures avaient la même adresse : Chromium les fait passer une par une. | `proxyAddress.test.ts` › la liste affichée à part, tout le reste à l’adresse nue | Couvert |
 | REG-683 | 1.12.1 | Avec un FreshRSS lent, ou sur un second serveur, aucun flux n'était préparé d'avance. | Préparation lancée à heure fixe, une seule fois, avant les compteurs. | `feedStore.warmAfterLoad.test.ts` › serveur lent : attend les compteurs, puis part ; serveur suivant : préparé aussi, et une seule fois | Couvert |
 | REG-682 | 1.12.1 | L'article complet le plus récent quittait la mémoire le premier. | `hydrateExtractCache` la remplissait du plus récent au plus ancien. | `extractCache.test.ts` › le plus ancien part, pas le plus récent | Couvert |
