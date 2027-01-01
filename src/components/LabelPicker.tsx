@@ -1,0 +1,217 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import type { Article } from '../types';
+import { useFeedStore } from '../stores/feedStore';
+import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useMenuKeys } from '../hooks/useMenuKeys';
+import { useBackLayer } from '../hooks/useAndroidBack';
+import { clampToViewport } from '../lib/clampToViewport';
+import { nameOf, nameOwners, takenBy } from '../lib/labelNames';
+import { userLabelsOf } from '../lib/userLabels';
+import BottomSheet from './BottomSheet';
+import NameRefusal from './NameRefusal';
+
+interface LabelPickerProps {
+  /** L'article À JOUR : les cases suivent ses étiquettes. */
+  article: Article;
+  open: boolean;
+  onClose: () => void;
+  /** Ordinateur : coin haut gauche de la liste, en coordonnées de la fenêtre. */
+  at: { x: number; y: number };
+  /** Le bouton qui ouvre la liste : un clic dessus n'est pas un clic dehors. */
+  triggerRef?: RefObject<HTMLElement | null>;
+}
+
+/**
+ * Les étiquettes d'un article, à cocher, et le champ qui en crée une : liste
+ * flottante sur ordinateur, feuille du bas ailleurs. Ouverte par le bouton du
+ * volet de lecture (`LabelMenu`) et par le menu d'un article de la liste.
+ */
+export default function LabelPicker({ article, open, onClose, at, triggerRef }: LabelPickerProps) {
+  const { t } = useTranslation();
+  const { labels, loadLabels, toggleArticleLabel, categoryIds, folderIds } = useFeedStore();
+  const [newLabel, setNewLabel] = useState('');
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  useMenuKeys(dropdownRef, open);
+  const isMobile = useBreakpoint() !== 'desktop';
+  // Android : le retour ferme la liste déroulante (la feuille du bas, au
+  // format mobile, porte sa propre couche) (M-08).
+  useBackLayer(open && !isMobile, onClose);
+
+  // Relue à chaque ouverture, pas seulement vide : la liste n'est sinon relue
+  // qu'au démarrage et au retour sur l'onglet, et un appareil resté affiché
+  // proposait une étiquette supprimée ailleurs — la cocher la recréait sur
+  // FreshRSS. La liste connue reste affichée pendant la relecture ; les comptes
+  // ne sont redemandés que pour une étiquette nouvelle.
+  useEffect(() => {
+    if (open) void loadLabels({ newCountsOnly: true });
+  }, [open, loadLabels]);
+
+  // Ordinateur : un clic dehors ferme. La liste vit dans un portail : un clic
+  // sur elle, ou sur son bouton, n'est pas dehors.
+  useEffect(() => {
+    if (!open || isMobile) return;
+    function handleClick(e: MouseEvent) {
+      const node = e.target as Node;
+      if (triggerRef?.current?.contains(node) || dropdownRef.current?.contains(node)) return;
+      onClose();
+    }
+    // Échap ferme aussi : la liste coupe les raccourcis tant qu'elle est ouverte
+    // (`data-floating-surface`), donc plus rien d'autre n'écouterait la touche.
+    // Capture + stopPropagation, comme Popover : un seul effet par pression
+    // (Échap ne quitte pas aussi le mode Focus).
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+    }
+    document.addEventListener('pointerdown', handleClick);
+    document.addEventListener('keydown', handleKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', handleClick);
+      document.removeEventListener('keydown', handleKey, true);
+    };
+  }, [open, isMobile, onClose, triggerRef]);
+
+  // Lock body scroll when mobile sheet is open
+  useEffect(() => {
+    if (open && isMobile) document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = ''; };
+  }, [open, isMobile]);
+
+  // Replacée dans la fenêtre après mesure, avant la peinture : ouverte depuis
+  // le bas de la liste d'articles, elle sortirait de l'écran.
+  const [pos, setPos] = useState({ left: at.x, top: at.y });
+  useLayoutEffect(() => {
+    const r = dropdownRef.current?.getBoundingClientRect();
+    if (!open || isMobile || !r) return;
+    setPos(clampToViewport({ x: at.x, y: at.y, w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight }));
+  }, [open, isMobile, at.x, at.y, labels.length]);
+
+  const articleLabels = userLabelsOf(article, categoryIds, folderIds);
+
+  // Un nom de catégorie (même vide) est refusé, et dit : FreshRSS ignorait
+  // l'étiquette, la case se cochait sans rien enregistrer (L-14). Le nom
+  // d'une étiquette existante, quelle que soit sa casse, pose celle-ci.
+  const newName = newLabel.trim();
+  const clash = takenBy(newName, nameOwners({ labels, categoryIds, folderIds }));
+  const refusalId = `label-refusal-${article.id}`;
+
+  async function handleAddNew(e: FormEvent) {
+    e.preventDefault();
+    if (!newName || clash === 'category') return;
+    const existing = labels.find((l) => nameOf(l.id).toLowerCase() === newName.toLowerCase());
+    const labelId = existing?.id ?? `user/-/label/${newName}`;
+    if (!articleLabels.includes(labelId)) await toggleArticleLabel(article, labelId);
+    setNewLabel('');
+  }
+
+  // Shared label list rendering
+  const labelSize = isMobile ? 'px-4 py-3 text-sm' : 'px-3 py-1.5 text-xs';
+  const checkSize = isMobile ? 'w-5 h-5' : 'w-4 h-4';
+  const checkIcon = isMobile ? 'w-3.5 h-3.5' : 'w-3 h-3';
+
+  function renderLabelList() {
+    return (
+      <>
+        <div className={`overflow-y-auto py-1 ${isMobile ? 'max-h-[50vh]' : 'max-h-48'}`}>
+          {labels.length === 0 && articleLabels.length === 0 && (
+            <p className={`px-3 py-2 ${isMobile ? 'text-sm' : 'text-xs'}`} style={{ color: 'var(--list-summary)' }}>
+              {t('preferences.labels.noLabels')}
+            </p>
+          )}
+          {labels.map((tag) => {
+            const isActive = articleLabels.includes(tag.id);
+            const name = tag.id.split('/label/').pop();
+            return (
+              <button
+                key={tag.id}
+                aria-pressed={isActive}
+                onClick={() => toggleArticleLabel(article, tag.id)}
+                className={`w-full flex items-center gap-2 ${labelSize} transition-colors hover-tint`}
+                style={{ color: 'var(--list-title)' }}
+              >
+                <span
+                  className={`${checkSize} rounded flex items-center justify-center flex-shrink-0`}
+                  style={{
+                    border: isActive ? 'none' : '1.5px solid var(--panel-border)',
+                    background: isActive ? 'var(--accent)' : 'transparent',
+                    color: 'var(--on-accent)',
+                  }}
+                >
+                  {isActive && (
+                    <svg className={checkIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                </span>
+                <span className="truncate">{name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <form
+          onSubmit={handleAddNew}
+          className={isMobile ? 'px-4 py-3' : 'px-3 py-2'}
+          style={{ borderTop: '1px solid var(--panel-border)' }}
+        >
+          <div className="flex gap-1.5">
+          <input
+            type="text"
+            value={newLabel}
+            onChange={(e) => setNewLabel(e.target.value)}
+            aria-invalid={clash === 'category' || undefined}
+            aria-describedby={refusalId}
+            aria-label={t('readingPane.newLabel')}
+            placeholder={t('readingPane.newLabel')}
+            className={`flex-1 ${isMobile ? 'text-sm px-3 py-2' : 'text-xs px-2 py-1'} rounded border outline-none`}
+            style={{
+              borderColor: 'var(--panel-border)',
+              color: 'var(--list-title)',
+              background: 'var(--panel-bg)',
+            }}
+            onFocus={(e) => e.target.style.borderColor = 'var(--accent)'}
+            onBlur={(e) => e.target.style.borderColor = 'var(--panel-border)'}
+          />
+          <button
+            type="submit"
+            disabled={!newName || clash === 'category'}
+            aria-label={t('app.create')}
+            className={`${isMobile ? 'p-2' : 'p-1'} rounded transition-colors disabled:opacity-30`}
+            style={{ color: 'var(--accent)' }}
+          >
+            <svg className={`${isMobile ? 'w-5 h-5' : 'w-4 h-4'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </button>
+          </div>
+          <NameRefusal id={refusalId} issue={clash === 'category' ? 'category' : null} name={newName}
+            className={isMobile ? 'text-xs' : ''} />
+        </form>
+      </>
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <BottomSheet open={open} onClose={onClose} title={t('readingPane.labels')}>
+        {renderLabelList()}
+      </BottomSheet>
+    );
+  }
+
+  return open ? createPortal(
+    <div
+      ref={dropdownRef}
+      data-floating-surface
+      tabIndex={-1}
+      role="group"
+      aria-label={t('readingPane.labels')}
+      className="label-menu fixed w-56 rounded-xl shadow-xl z-[200] overflow-hidden"
+      style={{ background: 'var(--panel-bg)', border: '1px solid var(--panel-border)', ...pos }}
+    >
+      {renderLabelList()}
+    </div>,
+    document.body,
+  ) : null;
+}

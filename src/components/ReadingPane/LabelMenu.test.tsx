@@ -11,7 +11,7 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../hooks/useBreakpoint', () => ({ useBreakpoint: () => 'desktop' }));
 
-import { LabelMenu } from './ReadingPane';
+import { LabelMenu } from './LabelMenu';
 import { useFeedStore } from '../../stores/feedStore';
 
 afterEach(cleanup);

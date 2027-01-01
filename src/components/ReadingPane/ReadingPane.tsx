@@ -1,12 +1,11 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode, type Ref, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode, type Ref, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { isOffline } from '../../lib/network';
 import { effectiveAutoExtract } from '../../lib/effectiveAutoExtract';
 import { isExtractableUrl, worthAutoExtracting } from '../../lib/extractFailures';
 import { useTranslation } from 'react-i18next';
 import { keyLabel } from '../../lib/keyLabel';
-import { edgeInsets } from '../../lib/clampToViewport';
 import { shownTags } from '../../lib/feedTags';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { useFeedStore, READ_LATER_LABEL } from '../../stores/feedStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -32,8 +31,6 @@ import { isFocusToggleTarget } from '../../lib/readingFocus';
 import { focusSidebar } from '../../lib/focusSidebar';
 import { articleVideoRef, facadeMarkup, youtubeThumbnail } from '../../lib/youtube';
 import { READ_LATER_PREFIX, STARRED_PREFIX } from '../../lib/savedCategories';
-import { nameOf, nameOwners, takenBy } from '../../lib/labelNames';
-import NameRefusal from '../NameRefusal';
 import { readableTextOn } from '../../lib/readableText';
 import { planHeroWarm, runHeroWarm } from '../../lib/heroWarm';
 import { rememberImageSize } from '../../lib/imageAspect';
@@ -66,7 +63,6 @@ import { useArticleTranslation, plainText, type TranslateChoice } from './useArt
 import { AI_TRANSLATE_PROBE, AI_SUMMARIZE_PROBE, answerTranslateProbe } from '../../lib/aiTranslateProbe';
 import TranslateMenu from './TranslateMenu';
 import { useLongPress } from '../../hooks/useLongPress';
-import { useBackLayer } from '../../hooks/useAndroidBack';
 import { useToolbarFold } from '../../hooks/useToolbarFold';
 import ReadLaterIcon from '../ReadLaterIcon';
 import { useToolbarShown } from '../../hooks/useToolbarShown';
@@ -79,7 +75,9 @@ import { followInPageAnchor } from '../../lib/inPageAnchor';
 import { footnoteOf } from '../../lib/footnote';
 import { extractReason } from '../../lib/extractReason';
 import NoteBubble from './NoteBubble';
-import { useMenuKeys } from '../../hooks/useMenuKeys';
+import { LabelMenu } from './LabelMenu';
+import { userLabelsOf } from '../../lib/userLabels';
+import { canShare, shareArticle as shareLink } from '../../lib/shareArticle';
 import { clampReadingBody, READING_BODY_BOUNDS } from '../../lib/readingFontSize';
 // extractFullContent is loaded on demand (code-split) — see handleExtract.
 
@@ -254,22 +252,8 @@ export default function ReadingPane({ showBack }: ReadingPaneProps) {
   // et `window.open` qui le feraient, et ceux-là sont filtrés.
   const pushToast = useUiStore((s) => s.pushToast);
   const dismissToast = useUiStore((s) => s.dismissToast);
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-  const shareArticle = useCallback(async (article: Article) => {
-    if (!article.url) return;
-    try {
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        await navigator.share({ title: articleTitle(article, t), url: article.url });
-        return;
-      }
-      await navigator.clipboard.writeText(article.url);
-      pushToast(t('toast.linkCopied'));
-    } catch (err) {
-      // Un partage refusé par l'utilisateur n'est pas une erreur à annoncer.
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      pushToast(t('toast.copyFailed'), { tone: 'error' });
-    }
-  }, [pushToast, t]);
+  const canNativeShare = canShare();
+  const shareArticle = useCallback((article: Article) => shareLink(article, t), [t]);
 
   // « Enregistrer sur Instapaper » : seulement si le compte a branché son jeton
   // (Préférences → Compte). Le serveur fait l'appel ; le navigateur ne parle
@@ -3036,23 +3020,6 @@ function ToolbarSeparator() {
   );
 }
 
-interface LabelMenuProps {
-  article: Article;
-  variant?: string;
-}
-
-/**
- * Les étiquettes de l'utilisateur sur un article : ni « À lire plus tard », ni
- * les catégories. Une catégorie vidée de son dernier flux n'est plus dans
- * `categoryIds` (lu des abonnements) mais reste un dossier FreshRSS
- * (`folderIds`) : elle s'affichait en pastille fantôme.
- */
-function userLabelsOf(article: Article, categoryIds: string[], folderIds: string[]): string[] {
-  return (article.labels || []).filter(
-    (l) => l !== READ_LATER_LABEL && !categoryIds.includes(l) && !folderIds.includes(l),
-  );
-}
-
 /**
  * La pastille d'une étiquette, pour le volet et pour l'aperçu du balayage : nom
  * court (« Groupe/Nom »), couleurs. The pill is filled with the label's own
@@ -3067,245 +3034,4 @@ function labelPill(label: string, ownColor: string | null): GhostLabel {
     color: ownColor || 'var(--accent)',
     ink: ownColor ? readableTextOn(ownColor) : 'var(--on-accent)',
   };
-}
-
-export function LabelMenu({ article, variant }: LabelMenuProps) {
-  const { t } = useTranslation();
-  const { labels, loadLabels, toggleArticleLabel, categoryIds, folderIds } = useFeedStore();
-  const [open, setOpen] = useState(false);
-  const [newLabel, setNewLabel] = useState('');
-  const menuRef = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  useMenuKeys(dropdownRef, open);
-  const breakpoint = useBreakpoint();
-  const isMobile = breakpoint !== 'desktop';
-  // Android : le retour ferme la liste déroulante (la feuille du bas, au
-  // format mobile, porte sa propre couche) (M-08).
-  useBackLayer(open && !isMobile, () => setOpen(false));
-
-  // Relue à chaque ouverture, pas seulement vide : la liste n'est sinon relue
-  // qu'au démarrage et au retour sur l'onglet, et un appareil resté affiché
-  // proposait une étiquette supprimée ailleurs — la cocher la recréait sur
-  // FreshRSS. La liste connue reste affichée pendant la relecture ; les comptes
-  // ne sont redemandés que pour une étiquette nouvelle.
-  useEffect(() => {
-    if (open) void loadLabels({ newCountsOnly: true });
-  }, [open, loadLabels]);
-
-  // Close on outside click — desktop only. The dropdown lives in a portal
-  // (outside menuRef), so we must also treat clicks inside it as "inside".
-  useEffect(() => {
-    if (!open || isMobile) return;
-    function handleClick(e: MouseEvent) {
-      const node = e.target as Node;
-      if (menuRef.current?.contains(node) || dropdownRef.current?.contains(node)) return;
-      setOpen(false);
-    }
-    // Échap ferme aussi : la liste coupe les raccourcis tant qu'elle est ouverte
-    // (`data-floating-surface`), donc plus rien d'autre n'écouterait la touche.
-    // Capture + stopPropagation, comme Popover : un seul effet par pression
-    // (Échap ne quitte pas aussi le mode Focus).
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); }
-    }
-    document.addEventListener('pointerdown', handleClick);
-    document.addEventListener('keydown', handleKey, true);
-    return () => {
-      document.removeEventListener('pointerdown', handleClick);
-      document.removeEventListener('keydown', handleKey, true);
-    };
-  }, [open, isMobile]);
-
-  // Lock body scroll when mobile sheet is open
-  useEffect(() => {
-    if (open && isMobile) document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, [open, isMobile]);
-
-  const articleLabels = userLabelsOf(article, categoryIds, folderIds);
-
-  // Un nom de catégorie (même vide) est refusé, et dit : FreshRSS ignorait
-  // l'étiquette, la case se cochait sans rien enregistrer (L-14). Le nom
-  // d'une étiquette existante, quelle que soit sa casse, pose celle-ci.
-  const newName = newLabel.trim();
-  const clash = takenBy(newName, nameOwners({ labels, categoryIds, folderIds }));
-  const refusalId = `label-refusal-${article.id}`;
-
-  async function handleAddNew(e: FormEvent) {
-    e.preventDefault();
-    if (!newName || clash === 'category') return;
-    const existing = labels.find((l) => nameOf(l.id).toLowerCase() === newName.toLowerCase());
-    const labelId = existing?.id ?? `user/-/label/${newName}`;
-    if (!articleLabels.includes(labelId)) await toggleArticleLabel(article, labelId);
-    setNewLabel('');
-  }
-
-  const hasLabels = articleLabels.length > 0;
-  const triggerButton = variant === 'bar' ? (
-    /* Bottom-bar variant: icon-only, fills its slot (matches BarBtn) */
-    <button
-      onClick={() => setOpen(!open)}
-      title={t('readingPane.labels')}
-      aria-label={t('readingPane.labels')}
-      className="flex-1 flex items-center justify-center py-2 transition-colors active-tint"
-      style={{ color: hasLabels ? 'var(--accent)' : 'var(--reading-meta)' }}
-    >
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6z" />
-      </svg>
-    </button>
-  ) : (
-    <button
-      onClick={() => setOpen(!open)}
-      className="action-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all duration-200"
-      style={{
-        color: hasLabels ? 'var(--accent)' : 'var(--reading-meta)',
-        background: hasLabels ? 'var(--accent-glow)' : 'transparent',
-        border: hasLabels ? '1.5px solid color-mix(in srgb, var(--accent) 30%, transparent)' : '1.5px solid transparent',
-      }}
-      title={t('readingPane.labels')}
-    >
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6z" />
-      </svg>
-      <span className="toolbar-label toolbar-label-secondary">{t('readingPane.labels')}{hasLabels ? ` (${articleLabels.length})` : ''}</span>
-    </button>
-  );
-
-  // Shared label list rendering
-  const labelSize = isMobile ? 'px-4 py-3 text-sm' : 'px-3 py-1.5 text-xs';
-  const checkSize = isMobile ? 'w-5 h-5' : 'w-4 h-4';
-  const checkIcon = isMobile ? 'w-3.5 h-3.5' : 'w-3 h-3';
-
-  function renderLabelList() {
-    return (
-      <>
-        <div className={`overflow-y-auto py-1 ${isMobile ? 'max-h-[50vh]' : 'max-h-48'}`}>
-          {labels.length === 0 && articleLabels.length === 0 && (
-            <p className={`px-3 py-2 ${isMobile ? 'text-sm' : 'text-xs'}`} style={{ color: 'var(--list-summary)' }}>
-              {t('preferences.labels.noLabels')}
-            </p>
-          )}
-          {labels.map((tag) => {
-            const isActive = articleLabels.includes(tag.id);
-            const name = tag.id.split('/label/').pop();
-            return (
-              <button
-                key={tag.id}
-                aria-pressed={isActive}
-                onClick={() => toggleArticleLabel(article, tag.id)}
-                className={`w-full flex items-center gap-2 ${labelSize} transition-colors hover-tint`}
-                style={{ color: 'var(--list-title)' }}
-              >
-                <span
-                  className={`${checkSize} rounded flex items-center justify-center flex-shrink-0`}
-                  style={{
-                    border: isActive ? 'none' : '1.5px solid var(--panel-border)',
-                    background: isActive ? 'var(--accent)' : 'transparent',
-                    color: 'var(--on-accent)',
-                  }}
-                >
-                  {isActive && (
-                    <svg className={checkIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                  )}
-                </span>
-                <span className="truncate">{name}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <form
-          onSubmit={handleAddNew}
-          className={isMobile ? 'px-4 py-3' : 'px-3 py-2'}
-          style={{ borderTop: '1px solid var(--panel-border)' }}
-        >
-          <div className="flex gap-1.5">
-          <input
-            type="text"
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            aria-invalid={clash === 'category' || undefined}
-            aria-describedby={refusalId}
-            aria-label={t('readingPane.newLabel')}
-            placeholder={t('readingPane.newLabel')}
-            className={`flex-1 ${isMobile ? 'text-sm px-3 py-2' : 'text-xs px-2 py-1'} rounded border outline-none`}
-            style={{
-              borderColor: 'var(--panel-border)',
-              color: 'var(--list-title)',
-              background: 'var(--panel-bg)',
-            }}
-            onFocus={(e) => e.target.style.borderColor = 'var(--accent)'}
-            onBlur={(e) => e.target.style.borderColor = 'var(--panel-border)'}
-          />
-          <button
-            type="submit"
-            disabled={!newName || clash === 'category'}
-            aria-label={t('app.create')}
-            className={`${isMobile ? 'p-2' : 'p-1'} rounded transition-colors disabled:opacity-30`}
-            style={{ color: 'var(--accent)' }}
-          >
-            <svg className={`${isMobile ? 'w-5 h-5' : 'w-4 h-4'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-          </button>
-          </div>
-          <NameRefusal id={refusalId} issue={clash === 'category' ? 'category' : null} name={newName}
-            className={isMobile ? 'text-xs' : ''} />
-        </form>
-      </>
-    );
-  }
-
-  // ── Mobile: bottom sheet ─────────────────────────────────────────
-  // La feuille était posée à la main ici ; elle vit maintenant dans
-  // `BottomSheet`, partagée avec les deux menus d'options du format mobile.
-  if (isMobile) {
-    return (
-      <>
-        {triggerButton}
-        <BottomSheet
-          open={open}
-          onClose={() => setOpen(false)}
-          title={t('readingPane.labels')}
-        >
-          {renderLabelList()}
-        </BottomSheet>
-      </>
-    );
-  }
-
-  // ── Desktop: dropdown rendered in a portal, positioned under the trigger.
-  //    (The reading toolbar uses overflow-x:auto, which would otherwise clip
-  //    an absolutely-positioned dropdown — it'd "scroll inside the toolbar".)
-  const anchor = menuRef.current?.getBoundingClientRect();
-  const edge = edgeInsets();
-  return (
-    <div className="relative" ref={menuRef}>
-      {triggerButton}
-      {open && createPortal(
-        <div
-          ref={dropdownRef}
-          data-floating-surface
-          tabIndex={-1}
-          role="group"
-          aria-label={t('readingPane.labels')}
-          className="label-menu fixed w-56 rounded-xl shadow-xl z-[200] overflow-hidden"
-          style={{
-            background: 'var(--panel-bg)',
-            border: '1px solid var(--panel-border)',
-            top: anchor ? anchor.bottom + 4 : undefined,
-            left: anchor ? Math.max(8 + edge.left, Math.min(anchor.left, window.innerWidth - 232 - edge.right)) : undefined,
-          }}
-        >
-          {renderLabelList()}
-        </div>,
-        document.body
-      )}
-    </div>
-  );
 }
