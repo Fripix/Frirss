@@ -2912,11 +2912,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       if (String(useAuthStore.getState().activeServerId) !== String(reading.serverId)) return;
       // Offline fallback: persisted subscriptions so the sidebar still works.
       const persisted = await subsGet(storedKey('subscriptions'));
+      if (String(useAuthStore.getState().activeServerId) !== String(reading.serverId)) return;
       if (persisted && persisted.length) {
         set({ subscriptions: persisted, categoryIds: categoryIdsOf(persisted) });
         get().loadLabels();
         await restoreKeptCounts(set);
-      } else if (String(useAuthStore.getState().activeServerId) === String(reading.serverId)) subsReadFailed = true;
+      } else subsReadFailed = true;
       return readFailure(err);
     } finally {
       // L'indicateur appartient au chargement du serveur actif : celui d'un
@@ -5912,6 +5913,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     } catch {
       job = null; // transient failure — this attempt degrades, the flag stands
     }
+    // Serveur changé pendant la demande : sa réponse rallumait « en cours » sur le
+    // suivant, où plus rien ne l'éteignait.
+    if (offlineScope() !== scope) return;
 
     if (!job) {
       if (noToken) set({ hasRefreshToken: false });
@@ -6561,13 +6565,10 @@ async function finishUndo(scope: string, rest: UndoRest, toastId: number | null)
     const rendered = new Set<string>();
     // Vérifié avant CHAQUE lot, pas seulement au clic : un changement de
     // serveur (ou une déconnexion) en route enverrait les lots suivants au
-    // nouveau, où les mêmes numéros désignent d'autres articles.
-    const serveur = String(useAuthStore.getState().activeServerId ?? '');
+    // nouveau, où les mêmes numéros désignent d'autres articles. Comparé à celui du
+    // clic (`scope`) : il a pu changer pendant l'attente du verrou aussi.
     const jeton = useAuthStore.getState().backendToken;
-    const memeContexte = () => {
-      const auth = useAuthStore.getState();
-      return String(auth.activeServerId ?? '') === serveur && auth.backendToken === jeton;
-    };
+    const memeContexte = () => offlineScope() === scope && useAuthStore.getState().backendToken === jeton;
     const { default: i18n } = await import('../i18n');
     const ui = useUiStore.getState();
     let toast = toastId;

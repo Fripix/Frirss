@@ -195,6 +195,8 @@ la release publiée.
 - Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
 - Changer de serveur au mauvais moment (renommage, préparation hors ligne,
   écriture refusée) ne mélange plus les deux serveurs.
+- Changer de serveur juste après « Actualiser » ne bloque plus ce bouton sur le
+  nouveau serveur.
 - Une ligne que FreshRSS refuse de marquer lue revient à sa place.
 - « Plus anciens d'abord » vaut aussi hors ligne dans Favoris et À lire plus tard.
 - Un article ouvert, remis en non lu pendant un rafraîchissement, ne paraît plus lu

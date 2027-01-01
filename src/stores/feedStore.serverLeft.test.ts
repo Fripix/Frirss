@@ -11,6 +11,7 @@ vi.mock('../api/feeds', async () => {
     getStreamContents: vi.fn(empty), fetchStreamPage: vi.fn(empty), getStreamItemCount: vi.fn(),
     renameTag: vi.fn(), deleteTag: vi.fn(), unsubscribeFeed: vi.fn(), editFeed: vi.fn(),
     markAsStarred: vi.fn(), markAsRead: vi.fn(), setArticleLabel: vi.fn(),
+    markAllAsRead: vi.fn(async () => {}), markAsUnread: vi.fn(async () => {}), getUnreadItemIds: vi.fn(async () => ({ ids: ['5', '4', '3'], complete: true })),
   };
 });
 const disk = vi.hoisted(() => new Map<string, Article[]>());
@@ -24,11 +25,14 @@ vi.mock('../lib/offlineStore', () => ({
   queueGet: vi.fn(async () => []), queuePut: vi.fn(async () => {}),
   articleFind: vi.fn(async () => undefined), clearOfflineViews: vi.fn(async () => {}),
 }));
+vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn(async () => ({ status: 'done', startedAt: 1 })) }));
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
 import {
-  getSubscriptionList, getStreamContents, renameTag, unsubscribeFeed, editFeed, markAsStarred, markAsRead, setArticleLabel,
+  getSubscriptionList, getStreamContents, renameTag, unsubscribeFeed, editFeed, markAsStarred, markAsRead, setArticleLabel, markAsUnread,
 } from '../api/feeds';
+import { startActualize } from '../api/backend';
+import { subsGet } from '../lib/offlineStore';
 import { useFeedStore } from './feedStore';
 import { useAuthStore } from './authStore';
 import { useUiStore } from './uiStore';
@@ -190,5 +194,58 @@ describe('le serveur change pendant l’attente', () => {
     await store().prepareOffline({ userInitiated: true });
     await settle();
     expect([...disk.values()].flat().map((a) => a.id)).not.toContain('beta');
+  });
+});
+
+/* Vérifié, puis attendu, puis écrit : le serveur a pu changer entre les deux. */
+describe('le serveur change juste avant l’écriture', () => {
+  const answers = [['un départ', { status: 'running', startedAt: 1 }], ['un refus faute de jeton', null]] as const;
+  it.each(answers)('« Actualiser » : %s reçu de l’autre serveur ne bloque ni ne change celui-ci', async (_n, answer) => {
+    const slow = deferred<unknown>();
+    vi.mocked(startActualize).mockReturnValueOnce(slow.p as never);
+    useFeedStore.setState({ hasRefreshToken: true } as never);
+    const run = store().refresh();
+    await settle();
+    go('ailleurs');
+    store().resetAndReload();
+    useFeedStore.setState({ hasRefreshToken: true } as never);
+    await settle();
+    slow.ok(answer);
+    await settle();
+    expect([store().refreshPhase, store().hasRefreshToken]).toEqual(['idle', true]);
+    await run;
+  });
+
+  it('« Annuler » qui attend son verrou ne part pas à l’autre serveur, et reste à rendre au retour', async () => {
+    const slow = deferred<void>();
+    const here = String(useAuthStore.getState().activeServerId);
+    await store().markAllAsRead();
+    const locks = { request: async (_n: string, _o: unknown, pass: (l: unknown) => unknown) => { await slow.p; return pass({}); } };
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+    try {
+      const run = useUiStore.getState().toasts.at(-1)!.action!.run();
+      go('ailleurs');
+      slow.ok();
+      await run;
+      await settle();
+      expect(markAsUnread).not.toHaveBeenCalled();
+      go(here);
+      await store().replayQueue();
+      await settle();
+      expect(vi.mocked(markAsUnread).mock.calls.flatMap(([ids]) => ids)).toEqual(['5', '4', '3']);
+    } finally { delete (navigator as { locks?: unknown }).locks; }
+  });
+
+  it('serveur en panne : sa copie gardée ne remplace pas les flux du suivant', async () => {
+    const slow = deferred<Subscription[]>();
+    vi.mocked(getSubscriptionList).mockRejectedValueOnce(Object.assign(new Error('502'), { response: { status: 502 } }));
+    vi.mocked(subsGet).mockReturnValueOnce(slow.p as never);
+    const run = store().loadSubscriptions().catch(() => {});
+    await settle();
+    go('ailleurs');
+    useFeedStore.setState({ subscriptions: [feed(1, 'd’ici')] } as never);
+    slow.ok([feed(1, 'd’avant')]);
+    await run;
+    expect(store().subscriptions.map((s) => s.title)).toEqual(['d’ici']);
   });
 });
