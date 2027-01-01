@@ -7,7 +7,16 @@ on:
   workflow_dispatch: {}
 
 jobs:
+  # A stable image (main, release tags) waits for the whole CI and is not
+  # published if it fails: `latest` used to leave alongside the tests. dev does
+  # not wait: it is the test image, and CI runs next to it.
+  checks:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
   publish:
+    needs: checks
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

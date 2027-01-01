@@ -46,3 +46,42 @@ describe('image Docker — serveur compilé', () => {
     expect(builder).toMatch(/npm run build[^\n]*&& rm -rf server-dist\/test\b/);
   });
 });
+
+/*
+ * `npm prune --omit=dev` gardait ce que le navigateur reçoit déjà, fondu dans
+ * `dist/` (react-dom, axios…), TypeScript, retenu par i18next, et les sources C
+ * de SQLite : 50 Mo sur 70 que le serveur n'ouvre jamais.
+ */
+describe('image Docker — dépendances', () => {
+  const deps = Object.keys((JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies);
+  /** Les paquets importés par ce que l'image exécute : le serveur et les scripts de secours. */
+  const used = new Set<string>();
+  const read = (dir: string, keep: (name: string) => boolean) => {
+    for (const entry of fs.readdirSync(path.join(process.cwd(), dir), { withFileTypes: true })) {
+      if (entry.isDirectory()) { if (entry.name !== 'test') read(`${dir}/${entry.name}`, keep); continue; }
+      if (!keep(entry.name)) continue;
+      const src = fs.readFileSync(path.join(process.cwd(), dir, entry.name), 'utf8');
+      for (const m of src.matchAll(/(?:from|import|require\(|import\()\s*['"]([^.'"][^'"]*)['"]/g)) used.add(m[1].split('/').slice(0, m[1][0] === '@' ? 2 : 1).join('/'));
+    }
+  };
+  read('server', (n) => /\.ts$/.test(n) && !/\.test\.ts$/.test(n));
+  read('scripts/lib', (n) => /\.js$/.test(n));
+  for (const script of ['backup-db.js', 'reset-password.js']) read('scripts', (n) => n === script);
+  const removed = (builder.match(/CLIENT="([^"]*)"/)?.[1] ?? '').split(' ');
+
+  it('seuls les paquets que le serveur n’importe pas sont retirés, et tous le sont', () => {
+    expect(used).toContain('express');
+    expect(removed.toSorted()).toEqual(deps.filter((d) => !used.has(d)).toSorted());
+  });
+
+  it('les sources de SQLite partent, son binaire compilé et sa licence restent', () => {
+    expect(builder).toMatch(/rm -rf node_modules\/better-sqlite3\/deps node_modules\/better-sqlite3\/src\b/);
+    expect(builder).not.toMatch(/rm -rf[^\n]*better-sqlite3\/(build|lib|LICENSE)/);
+  });
+
+  // Le serveur compilé ne se charge pas ici : c'est le job `docker` de la CI,
+  // qui démarre l'image et lit sa base, qui prouve qu'il n'y manque rien.
+  it('après la compilation, qui en a besoin', () => {
+    expect(builder.indexOf('npm uninstall')).toBeGreaterThan(builder.indexOf('npm run build'));
+  });
+});

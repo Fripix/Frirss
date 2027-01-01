@@ -5,6 +5,8 @@ on:
     branches: [main, dev]
   pull_request:
     branches: [main]
+  # publish.yml runs all of it before a stable image goes out.
+  workflow_call:
 
 jobs:
   build:

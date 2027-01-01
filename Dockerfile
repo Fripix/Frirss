@@ -24,6 +24,14 @@ RUN npm run build && find server-dist -name '*.test.js' -delete && rm -rf server
 RUN find dist -type f -size +1000c \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) -exec gzip -9 -k {} +
 # Drop dev dependencies — keeps the compiled better-sqlite3 binary
 RUN npm prune --omit=dev
+# Then what only the browser uses: Vite has already bundled it into dist/, and
+# the server never loads it (server/test/imageContents.test.ts compares this list
+# with its imports). i18next alone kept all of TypeScript. Their licences stay.
+# Last, the SQLite sources, needed only to compile the binary. About 50 MB less.
+RUN CLIENT="axios dompurify i18next react react-dom react-i18next zustand" \
+ && for p in $CLIENT scheduler use-sync-external-store void-elements; do mkdir -p "licenses/$p" && cp node_modules/$p/LICENSE* "licenses/$p/"; done \
+ && npm uninstall --no-save --omit=dev --ignore-scripts $CLIENT \
+ && rm -rf node_modules/better-sqlite3/deps node_modules/better-sqlite3/src
 
 # ── Stage 2: Production (nginx + Express) ───────────────────────────
 FROM node:26-alpine
@@ -75,6 +83,7 @@ ENV FRIRSS_DATA_DIR=/app/data
 
 # Production node_modules (with the already-compiled native binary) from the builder
 COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/licenses ./licenses
 COPY --from=builder /app/dist ./dist
 # Compiled server (TypeScript → JS) from the builder
 COPY --from=builder /app/server-dist ./server-dist
