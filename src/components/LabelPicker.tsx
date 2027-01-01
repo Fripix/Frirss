@@ -15,6 +15,7 @@ import { isCoarsePointer } from '../lib/swatchPopover';
 import { userLabelsOf } from '../lib/userLabels';
 import BottomSheet from './BottomSheet';
 import NameRefusal from './NameRefusal';
+import { useMenuResize } from '../hooks/useMenuResize';
 
 interface LabelPickerProps {
   /** L'article À JOUR : les cases suivent ses étiquettes. */
@@ -104,6 +105,7 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
     return () => { document.body.style.overflow = ''; };
   }, [open, isMobile]);
 
+  const resized = useMenuResize(dropdownRef);
   // Replacée dans la fenêtre après mesure, avant la peinture : ouverte depuis
   // le bas de la liste d'articles, elle sortirait de l'écran.
   const [pos, setPos] = useState({ left: at.x, top: at.y });
@@ -111,7 +113,7 @@ export default function LabelPicker({ article, open, onClose, at, triggerRef }: 
     const r = dropdownRef.current?.getBoundingClientRect();
     if (!open || isMobile || !r) return;
     setPos(clampToViewport({ x: at.x, y: at.y, w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight }));
-  }, [open, isMobile, at.x, at.y, labels.length]);
+  }, [open, isMobile, at.x, at.y, labels.length, resized]);
 
   const articleLabels = userLabelsOf(article, categoryIds, folderIds);
 

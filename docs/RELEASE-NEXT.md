@@ -259,8 +259,11 @@ la release publiée.
   l'aide ne promet plus sur téléphone une zone cerclée qui n'y existe pas.
 - Petits écrans et texte agrandi : noms de couleurs, choix et en-tête restent
   lisibles. En vue compacte, les titres ne disparaissent plus.
-- Fenêtre étroite : sélectionner du texte à la souris dans une feuille du bas, puis
-  relâcher au-dessus, ne la ferme plus en perdant la saisie.
+- Sélectionner du texte à la souris dans une feuille du bas, les Préférences ou la
+  palette, puis relâcher à côté, ne les ferme plus en perdant la saisie.
+- iPad tourné, fenêtre rétrécie : un menu ouvert revient dans l'écran.
+- Téléphone couché : « Ajouter un flux » défile, ses boutons sont accessibles.
+- Texte du navigateur agrandi : tous les boutons en tête de la liste restent visibles.
 
 ### Accessibilité
 - Lecteur d'écran : « Non lu » est dit devant un article non lu, la vue ouverte est

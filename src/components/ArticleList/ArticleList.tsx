@@ -1871,8 +1871,9 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
                 {randomView && !showRandomBtn && <RandomChip onExit={focusList} />}
               </div>
 
+              {/* Texte agrandi : plus larges que la colonne, ces groupes passent à la ligne. */}
               {(anyOption || showDensity || showLayout) && (
-                <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                   {anyOption && (
                     <div className="option-track">
                       {optShown.source && (

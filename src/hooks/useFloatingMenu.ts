@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { clampToViewport, MENU_MARGIN } from '../lib/clampToViewport';
 import { absorbOutsideTap } from '../lib/outsideTap';
 import { useMenuKeys } from './useMenuKeys';
+import { useMenuResize } from './useMenuResize';
 import { repeatsLastClick } from './useOpeningClick';
 import { useFloatingLayer } from './useFloatingLayer';
 
@@ -15,6 +16,7 @@ export function useFloatingMenu({ x, y, onClose, locked = false }: {
 }): { menuRef: RefObject<HTMLDivElement | null>; style: CSSProperties } {
   const menuRef = useRef<HTMLDivElement>(null);
   useMenuKeys(menuRef);
+  useMenuResize(menuRef); // un rendu de plus suffit : le menu se replace à chacun
   // Lu par l'écouteur de clic extérieur, posé une seule fois : pendant la
   // confirmation, la boîte vit hors du menu, et un clic dedans ne le ferme pas.
   const lockedRef = useRef(locked);

@@ -10,6 +10,7 @@ import { useThemeStore } from '../stores/themeStore';
 import { useAiStore, aiUsable } from '../stores/aiStore';
 import { keyLabel } from '../lib/keyLabel';
 import { builtInGestures } from '../lib/builtInGestures';
+import { isBackdropClick } from '../lib/backdropClick';
 
 
 /**
@@ -77,7 +78,7 @@ export default function ShortcutHelp() {
   return createPortal(
     <div
       className="shortcut-help-backdrop"
-      onClick={() => setOpen(false)}
+      onClick={(e) => { if (isBackdropClick(e)) setOpen(false); }}
       role="presentation"
     >
       <div

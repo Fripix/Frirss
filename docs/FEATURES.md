@@ -2567,6 +2567,8 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   8rem et la rangée passe à la ligne (`flex-wrap`, bascules en `ml-auto`).
   Dans une liste d'environ 340 px (à 1 280 px de large), les dix bascules
   prenaient toute la largeur et « BleepingComputer » se réduisait à « B ».
+  Texte du navigateur à 125 % ou plus, les groupes de bascules passent eux aussi à
+  la ligne (1.12.1) : les derniers boutons sortaient de la colonne.
 - **Favicon du flux dans la ligne** (1.4.5) : `src/components/FeedFavicon.tsx`,
   extrait de la barre latérale où il ne servait qu'elle. La source n'était
   qu'un mot en majuscules de 10 px : repérer un flux dans une vue Tous les flux
@@ -4848,7 +4850,8 @@ note** (« 1 », « [12] », « * ») ouvre sa note **en bulle** à côté de lu
 (`src/lib/footnote.ts`, `NoteBubble.tsx`, 1.12.1), d'après les règles du serveur
 (`callsNote`), plus les noms de Word et une note qui renvoie à son appel
 (WordPress) ; Échap, un clic à côté ou le retour Android la ferment. Elle prend le
-focus et garde Tab (`useFocusTrap`) ; fermée, elle le rend à l'appel. Le lien de
+focus et garde Tab (`useFocusTrap`) ; fermée, elle le rend à l'appel. Une image
+arrivée après l'ouverture la fait se replacer, et défiler s'il le faut. Le lien de
 retour (« ↩ », « ↑ a et b ») y est retiré, un renvoi vers une autre note y reste en
 texte. Dans le texte d'un flux, FreshRSS rend ces liens absolus et renomme leurs
 cibles (`data-sanitized-id`) : la bulle et le saut les reconnaissent (1.12.1) ;
@@ -9370,6 +9373,16 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   `src/lib/outsideTap.ts`) : sur iPad, le clic qui suit ouvrait l'article dessous.
   À la souris, le clic traverse toujours. Un défilement ou un appui long ne fait
   rien perdre au toucher suivant. Test : `outsideTap.test.ts`.
+- **Un menu ouvert se replace quand la fenêtre change** (1.12.1, `useMenuResize`) :
+  menus de flux, de catégorie, d'étiquette et d'article, liste « Étiquettes ». iPad
+  tourné, ils restaient sous l'écran. Le clavier virtuel, qui peut raccourcir la
+  fenêtre, ne déplace ni ne ferme le menu où l'on écrit : seule une autre largeur
+  compte alors.
+- **Le voile des Préférences, de la palette et de l'aide ne ferme que si l'appui
+  y a commencé** (1.12.1, `isBackdropClick`, `src/lib/backdropClick.ts`) : du texte
+  sélectionné dans la boîte et relâché dehors la fermait, saisie perdue.
+- **« Ajouter un flux » défile sur un écran trop bas** (1.12.1) : téléphone
+  couché, son titre et ses boutons en sortaient. Sous 36 rem de haut seulement.
 - **Rendue par portail sous `<body>`** (1.8.0) : ouverte depuis la barre
   latérale, donc dans le tiroir mobile (`fixed` + `transform` +
   `overflow: hidden`), elle s'y ancrait et y était rognée. Test :

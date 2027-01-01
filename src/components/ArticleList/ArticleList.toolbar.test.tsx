@@ -78,6 +78,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('barre de la liste — 3 colonnes', () => {
+  // Texte du navigateur à 125 % : « Grille » sortait de la colonne, et Tab la
+  // faisait défiler de côté. jsdom ne mesure rien, on garde ce qui l'évite.
+  it('les groupes d’affichage passent à la ligne au lieu de sortir de la colonne', () => {
+    const groups = show().container.querySelector('.option-track')!.parentElement!;
+    expect(groups.className).toContain('flex-wrap');
+    expect(groups.className).not.toContain('flex-shrink-0');
+  });
+
   it('rien de masqué : la rangée d’actions garde ses séparateurs habituels', () => {
     const c = show();
     const row = c.container.querySelector('.list-actions')!;

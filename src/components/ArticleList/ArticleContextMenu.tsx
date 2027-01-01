@@ -10,6 +10,7 @@ import { clampToViewport, MENU_MARGIN } from '../../lib/clampToViewport';
 import { absorbOutsideTap } from '../../lib/outsideTap';
 import { useMenuKeys } from '../../hooks/useMenuKeys';
 import { useFloatingLayer } from '../../hooks/useFloatingLayer';
+import { useMenuResize } from '../../hooks/useMenuResize';
 
 /**
  * Icônes du menu — retouche visuelle décidée avec le propriétaire.
@@ -201,6 +202,7 @@ export default function ArticleContextMenu({
     };
   }, [sheet, onClose]);
 
+  const resized = useMenuResize(menuRef);
   // Replacé dans la fenêtre APRÈS mesure : la largeur dépend du plus long libellé
   // traduit. `useLayoutEffect` corrige avant la peinture, sans saut visible.
   useLayoutEffect(() => {
@@ -212,7 +214,7 @@ export default function ArticleContextMenu({
       x, y, w: r.width, h: r.height,
       vw: window.innerWidth, vh: window.innerHeight,
     }));
-  }, [sheet, x, y, items.length]);
+  }, [sheet, x, y, items.length, resized]);
 
   // Menu flottant seulement (la feuille du bas n'a pas de `menuRef`) : ouvert
   // au clavier (touche Menu), il doit rester utilisable au clavier — focus sur

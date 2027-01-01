@@ -97,13 +97,16 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
   // tiroir mobile (`fixed` + `transform` + `overflow: hidden`), elle s'y
   // ancrait et y était rognée.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    // Écran trop bas pour la boîte (téléphone couché) : elle défile avec le voile. `m-auto` la
+    // centre, `items-center` laisserait le haut hors d'atteinte. En `rem`, le seuil suit
+    // aussi la taille de texte du navigateur.
+    <div className="fixed inset-0 z-50 flex bg-black/40 [@media(max-height:36rem)]:overflow-y-auto">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-xl shadow-2xl p-6"
+        className="m-auto w-full max-w-md rounded-xl shadow-2xl p-6"
         style={{ background: 'var(--panel-bg)' }}
       >
         <h2 id={titleId} className="text-lg font-bold mb-4" style={{ color: 'var(--list-title)' }}>
@@ -224,7 +227,7 @@ export default function AddFeedDialog({ onClose }: AddFeedDialogProps) {
           )}
 
           {/* Actions */}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}

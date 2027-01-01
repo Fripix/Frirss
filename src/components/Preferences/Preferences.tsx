@@ -23,6 +23,7 @@ import { useModeThemeNotice } from './useModeThemeNotice';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { PREFS_SECTIONS, visiblePrefsSections, type PrefsSection as SectionId } from '../../lib/prefsSections';
+import { isBackdropClick } from '../../lib/backdropClick';
 
 interface HighlightRect { top: number; left: number; width: number; height: number }
 
@@ -623,7 +624,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
         // panel »: React events bubble through portals, so a click inside a
         // menu / sheet / confirmation rendered under <body> by a section
         // would reach this handler with a target outside the panel's DOM.
-        if (e.target === e.currentTarget) closePreferences();
+        if (isBackdropClick(e)) closePreferences();
       }}
       onKeyDown={(e) => {
         // Escape closes the dialog. Shortcut-capture stops propagation, so it

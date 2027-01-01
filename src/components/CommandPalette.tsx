@@ -18,6 +18,7 @@ import { nameOwners, takenBy } from '../lib/labelNames';
 import { visiblePrefsSections } from '../lib/prefsSections';
 import { useModeThemeNotice } from './Preferences/useModeThemeNotice';
 import AddFeedDialog from './Sidebar/AddFeedDialog';
+import { isBackdropClick } from '../lib/backdropClick';
 
 /**
  * Les offres des barres portent le libellé de leur bouton. Celle dont le
@@ -331,7 +332,7 @@ export default function CommandPalette() {
   });
 
   return <>{addFeed}{createPortal(
-    <div className="palette-backdrop" onClick={() => setOpen(false)} role="presentation">
+    <div className="palette-backdrop" onClick={(e) => { if (isBackdropClick(e)) setOpen(false); }} role="presentation">
       <div
         ref={paletteRef}
         className="palette"

@@ -40,3 +40,15 @@ describe('AddFeedDialog — focus', () => {
     opener.remove();
   });
 });
+
+// Téléphone couché, nom de catégorie refusé : titre et boutons sortaient de
+// l'écran. jsdom ne mesure rien, on garde donc ce qui la fait tenir.
+it('AddFeedDialog — plus haute que l’écran, elle défile', () => {
+  render(<AddFeedDialog onClose={() => {}} />);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.parentElement!.className).toContain('[@media(max-height:36rem)]:overflow-y-auto');
+  // `items-center` laisserait le haut de la boîte hors d'atteinte du défilement.
+  expect(dialog.parentElement!.className).not.toContain('items-center');
+  expect(dialog.className).toContain('m-auto');
+  expect(screen.getByText('sidebar.cancel').parentElement!.className).toContain('flex-wrap');
+});
