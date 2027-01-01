@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import db, { getSetting, setSetting } from '../db.js';
+import db, { databaseBytes, databaseReadable, getSetting, setSetting } from '../db.js';
 import { requireAuth, requireAdmin, isAdminSession } from '../middleware/auth.js';
 import { strictId } from '../middleware/strictId.js';
 import { clearDiscoveryCache, getRedirectUri } from '../oidc.js';
 import { accountFieldError, isValidEmail } from '../validate.js';
 import { cachePurgeUser } from '../cache.js';
 import { forgetSummaryProfileOf } from '../ai/summaryProfiles.js';
+import { extractFailuresToday } from '../extractFailures.js';
+import { APP_VERSION } from '../version.js';
+import { fetchUpstream } from './proxy.js';
 
 const router = Router();
 const SALT_ROUNDS = 12;
@@ -14,6 +17,50 @@ const SALT_ROUNDS = 12;
 // All routes require admin
 router.use(requireAuth, requireAdmin);
 router.param('id', strictId('User not found'));
+
+/** Au-delà, FreshRSS est dit injoignable plutôt que de faire attendre la carte. */
+const FRESHRSS_TIMEOUT_MS = 8000;
+
+/**
+ * FreshRSS répond-il, et en combien de temps ? Demandé sans jeton, son API
+ * refuse (401) : c'est la bonne réponse. Son entrée `greader.php` dit « OK » même
+ * API désactivée (503 ici), et un 200 vient d'un portail de connexion posé
+ * devant, comme un 401 qui réclame un mot de passe HTTP.
+ */
+async function freshrssStatus(server: { name: string | null; url: string } | undefined) {
+  if (!server) return null;
+  const name = server.name || server.url;
+  const started = performance.now();
+  try {
+    const resp = await fetchUpstream(`${server.url.replace(/\/+$/, '')}/api/greader.php/reader/api/0/token`, {
+      timeoutMs: FRESHRSS_TIMEOUT_MS,
+      // En tout, redirections comprises : `timeoutMs` vaut pour chacune.
+      signal: AbortSignal.timeout(FRESHRSS_TIMEOUT_MS),
+    });
+    resp.body?.cancel().catch(() => {});
+    return resp.status === 401 && !resp.headers.has('www-authenticate')
+      ? { name, ok: true, ms: Math.round(performance.now() - started) }
+      : { name, ok: false, httpStatus: resp.status };
+  } catch {
+    return { name, ok: false };
+  }
+}
+
+// ── GET /api/admin/status ───────────────────────────────────────────
+// La carte « État de l'instance ». `server` : celui que l'administrateur a
+// ouvert ; à défaut son serveur par défaut. Jamais celui d'un autre compte.
+router.get('/status', async (req, res) => {
+  const wanted = Number(req.query.server) || 0;
+  const server = db.prepare('SELECT name, url FROM servers WHERE user_id = ? ORDER BY id = ? DESC, is_default DESC, id LIMIT 1')
+    .get(req.user.id, wanted) as { name: string | null; url: string } | undefined;
+  res.json({
+    version: APP_VERSION,
+    uptime: Math.floor(process.uptime()),
+    database: { ok: databaseReadable(), bytes: databaseBytes() },
+    freshrss: await freshrssStatus(server),
+    extractFailures: extractFailuresToday(),
+  });
+});
 
 // ── POST /api/admin/users ───────────────────────────────────────────
 // Admin manually creates a local account (bypasses the registration toggle)

@@ -110,7 +110,7 @@ export default function RefreshBanner() {
             <button
               type="button"
               className="refresh-banner__action"
-              onClick={() => openPreferences('feeds')}
+              onClick={() => openPreferences('feeds', 'refreshToken')}
             >
               {t('refresh.enable')}
             </button>

@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { randomBytes } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { mkdirSync } from 'fs';
+import { mkdirSync, statSync } from 'fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,6 +13,11 @@ mkdirSync(DATA_DIR, { recursive: true });
 
 const dbPath = path.join(DATA_DIR, 'frirss.db');
 const db = new Database(dbPath);
+
+/** Place prise sur le disque : le fichier et son journal d'écriture (WAL). */
+export function databaseBytes(): number {
+  return [dbPath, `${dbPath}-wal`].reduce((sum, file) => sum + (statSync(file, { throwIfNoEntry: false })?.size ?? 0), 0);
+}
 
 // Enable WAL mode for better concurrent performance
 db.pragma('journal_mode = WAL');

@@ -129,9 +129,9 @@
     "scanIncludesRead": "lus compris",
     "scanStop": "Arrêter",
     "scanRetry": "Réessayer",
-    "scanStopped": "Balayage interrompu",
+    "scanStopped": "Recherche interrompue",
     "scanOffline": "Hors ligne — résultats parmi les articles disponibles",
-    "scanNetworkError": "Connexion perdue pendant le balayage",
+    "scanNetworkError": "Connexion perdue pendant la recherche",
     "scanRateLimited": "Trop de requêtes — réessayez dans une minute",
     "endOfList": "Fin de la liste",
     "endOfListMarkRead": "Tout marquer comme lu",
@@ -269,7 +269,7 @@
       "articleOrder": "Ordre des articles",
       "articleOrderNewest": "Récents d’abord",
       "articleOrderOldest": "Anciens d’abord",
-      "articleOrderHint": "Plus anciens d’abord convient à qui lit dans l’ordre de parution. Chaque flux peut garder son propre ordre depuis son menu.",
+      "articleOrderHint": "Choisissez « Anciens d’abord » pour lire dans l’ordre de parution. Chaque flux peut garder son propre ordre depuis son menu.",
       "articleSort": "Trier par",
       "articleSortReceived": "Date de réception",
       "articleSortPublished": "Date de publication",
@@ -467,7 +467,6 @@
       "save": "Enregistrer",
       "load": "Charger",
       "active": "Actif",
-      "deleteShort": "Suppr.",
       "export": "Exporter",
       "import": "Importer",
       "imported": "Thème « {{name}} » importé et ajouté à vos thèmes",
@@ -607,7 +606,10 @@
       "testFail": "Le jeton a été refusé.",
       "testRateLimited": "Trop de requêtes en ce moment : le jeton n’a pas pu être éprouvé. Réessayez dans une minute.",
       "testInconclusive": "Le test n’a pas abouti : le jeton n’a pas pu être éprouvé. Réessayez.",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "tokenShort": "Jeton maître",
+      "tokenStored": "enregistré",
+      "tokenNone": "aucun"
     },
     "sections": {
       "reading": "Lecture",
@@ -633,7 +635,9 @@
       "previewSource": "Exemple de flux",
       "previewTitle": "Exemple de titre d’article",
       "previewSummary": "Cette ligne de résumé montre l’effet des changements de taille.",
-      "previewBody": "Le corps du texte suit le curseur de taille de lecture."
+      "previewBody": "Le corps du texte suit le curseur de taille de lecture.",
+      "customColors": "Personnaliser les couleurs",
+      "customColorsHint": "{{n}} couleurs, zone par zone"
     },
     "nav": {
       "back": "Retour"
@@ -758,7 +762,19 @@
       "ssoPassword": "Mot de passe actuel",
       "ssoUnlink": "Délier",
       "ssoUnlinked": "Compte délié de {{provider}}.",
-      "ssoUnlinkFailed": "Le compte n’a pas pu être délié."
+      "ssoUnlinkFailed": "Le compte n’a pas pu être délié.",
+      "sessionTitle": "Session",
+      "roleAdmin": "administrateur",
+      "roleUser": "utilisateur",
+      "viaPassword": "Connexion par mot de passe",
+      "viaSso": "Connexion par SSO",
+      "logoutOthers": "Déconnecter mes autres appareils",
+      "logoutOthersTitle": "Déconnecter vos autres appareils ?",
+      "logoutOthersMessage": "Il faudra s’y reconnecter. Cet appareil reste connecté, et votre mot de passe ne change pas.",
+      "logoutOthersNone": "Aucun autre appareil n’était connecté.",
+      "logoutOthersFailed": "Vos autres appareils n’ont pas pu être déconnectés.",
+      "logoutOthersDone_one": "{{count}} autre session fermée.",
+      "logoutOthersDone_other": "{{count}} autres sessions fermées."
     },
     "tooLarge": "Vos réglages dépassent la taille permise par le serveur : les derniers changements restent sur cet appareil. Un logo plus léger ou moins de thèmes libèrent de la place.",
     "toolbars": {
@@ -909,7 +925,7 @@
     "serverUrl": "URL du serveur",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "Utilisateur FreshRSS",
-    "freshrssPassword": "Mot de passe API",
+    "freshrssPassword": "Mot de passe API FreshRSS",
     "freshrssPasswordHint": "Configuré dans FreshRSS › Configuration › Profil",
     "serverName": "Nom (optionnel)",
     "addServer": "Connecter",
@@ -1018,7 +1034,21 @@
     "unlinkSsoName": "Délier le SSO du compte de {{name}}",
     "confirmUnlinkSsoTitle": "Délier le SSO du compte de {{name}} ?",
     "confirmUnlinkSsoMessage": "{{name}} ne pourra plus ouvrir ce compte par le SSO, seulement avec son mot de passe. Le compte peut être lié de nouveau depuis ses Préférences.",
-    "confirmUnlinkSso": "Délier"
+    "confirmUnlinkSso": "Délier",
+    "statusTitle": "État de l’instance",
+    "statusOk": "Tout va bien",
+    "statusCheck": "À vérifier",
+    "statusVersion": "Version",
+    "statusUptime": "En marche depuis",
+    "statusAnswers": "répond en {{ms}} ms",
+    "statusHttpError": "répond par une erreur ({{status}})",
+    "statusNotApi": "l’API ne répond pas à cette adresse",
+    "statusSilent": "ne répond pas",
+    "statusNoServer": "aucun serveur",
+    "statusDatabase": "Base de données",
+    "statusUnreadable": "illisible",
+    "statusExtract": "Articles complets en échec aujourd’hui",
+    "statusFailed": "L’état de l’instance n’a pas pu être lu."
   },
   "servers": {
     "refreshTokenNotSaved": "Le serveur est ajouté, mais son jeton de relève n’a pas pu être enregistré. Saisissez-le de nouveau dans Préférences › Flux › Serveurs.",
@@ -1189,7 +1219,8 @@
       "feeds": "Flux",
       "labels": "Étiquettes",
       "actions": "Actions",
-      "servers": "Serveurs"
+      "servers": "Serveurs",
+      "settings": "Réglages"
     },
     "labelAdd": "Ajouter l’étiquette {{name}}",
     "labelRemove": "Retirer l’étiquette {{name}}",
@@ -1200,7 +1231,8 @@
     "filterStarredOff": "Afficher tous les articles",
     "randomOn": "Afficher un tirage aléatoire",
     "randomOff": "Quitter le tirage aléatoire",
-    "labelCreate": "Créer l’étiquette {{name}}"
+    "labelCreate": "Créer l’étiquette {{name}}",
+    "setting": "Réglage : {{name}}"
   },
   "dialog": {
     "cancel": "Annuler",

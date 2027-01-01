@@ -103,6 +103,17 @@ la release publiée.
 - **Feuilles du bas** : toucher leur poignée les ferme aussi.
 - « Ouvrir l'original » : le même nom partout pour ouvrir la page d'un article.
 - « Réinitialiser le thème » est en bas de Compte, loin de la croix.
+- **Déconnecter mes autres appareils** : Préférences → Compte montre le compte
+  ouvert, et ferme d'un clic les sessions d'un appareil perdu, sans changer de mot
+  de passe.
+- **Préférences plus calmes** : les 38 couleurs se déplient à la demande, le jeton
+  maître aussi, et la page Flux commence par les catégories.
+- **Palette de commandes** (⌘K ou Ctrl+K) : elle change de thème, rafraîchit, ajoute
+  un flux et ouvre chaque page des Préférences.
+- **État de l'instance** : en haut de Préférences → Administration, la version,
+  FreshRSS, la base et les articles complets en échec du jour.
+- **Textes plus clairs** : recherche interrompue, mot de passe API FreshRSS, ordre de
+  parution.
 - Curseurs plus clairs, champ actif de la connexion à la couleur du thème, petits
   textes de la barre latérale lisibles dans High Contrast.
 
@@ -122,6 +133,8 @@ la release publiée.
 
 - **Arrêt et mise à jour du conteneur** : un instant au lieu de dix secondes, et la
   base est fermée proprement.
+- **Image plus légère** : ce qui ne sert qu'à la fabriquer n'y est plus.
+- **Images stables** : elles ne sont publiées que si tous les tests passent.
 - **Contrôle de santé** : il voit maintenant une base disparue ou illisible.
 - **Journal du conteneur** : quand un site ou FreshRSS ne répond pas, il dit lequel
   et pourquoi. Le nom du site seulement, jamais l'adresse de l'article.

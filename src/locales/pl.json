@@ -137,9 +137,9 @@
     "scanIncludesRead": "łącznie z przeczytanymi",
     "scanStop": "Zatrzymaj",
     "scanRetry": "Ponów",
-    "scanStopped": "Przeszukiwanie zatrzymane",
+    "scanStopped": "Wyszukiwanie zatrzymane",
     "scanOffline": "Offline — wyniki wśród dostępnych artykułów",
-    "scanNetworkError": "Utracono połączenie podczas przeszukiwania",
+    "scanNetworkError": "Utracono połączenie podczas wyszukiwania",
     "scanRateLimited": "Zbyt wiele żądań — spróbuj ponownie za minutę",
     "endOfList": "Koniec listy",
     "endOfListMarkRead": "Oznacz wszystko jako przeczytane",
@@ -278,7 +278,7 @@
       "articleOrder": "Kolejność artykułów",
       "articleOrderNewest": "Od najnowszych",
       "articleOrderOldest": "Od najstarszych",
-      "articleOrderHint": "Najstarsze najpierw sprawdza się przy czytaniu w kolejności publikacji. Każdy kanał może zachować własną kolejność w swoim menu.",
+      "articleOrderHint": "Wybierz „Od najstarszych”, aby czytać w kolejności publikacji. Każdy kanał może zachować własną kolejność w swoim menu.",
       "articleSort": "Sortuj według",
       "articleSortReceived": "Daty otrzymania",
       "articleSortPublished": "Daty publikacji",
@@ -476,7 +476,6 @@
       "save": "Zapisz",
       "load": "Wczytaj",
       "active": "Aktywny",
-      "deleteShort": "Usuń",
       "export": "Eksportuj",
       "import": "Importuj",
       "imported": "Motyw „{{name}}” zaimportowano i dodano do Twoich motywów",
@@ -638,7 +637,10 @@
       "testFail": "Token został odrzucony.",
       "testRateLimited": "Zbyt wiele żądań w tej chwili: nie udało się sprawdzić tokenu. Spróbuj ponownie za minutę.",
       "testInconclusive": "Test nie został ukończony: nie udało się sprawdzić tokenu. Spróbuj ponownie.",
-      "save": "Zapisz"
+      "save": "Zapisz",
+      "tokenShort": "Token główny",
+      "tokenStored": "zapisany",
+      "tokenNone": "brak"
     },
     "sections": {
       "reading": "Czytanie",
@@ -664,7 +666,9 @@
       "previewSource": "Przykładowy kanał",
       "previewTitle": "Przykładowy tytuł artykułu",
       "previewSummary": "Ten wiersz podsumowania pokazuje wpływ zmian rozmiaru.",
-      "previewBody": "Treść tekstu podąża za suwakiem rozmiaru czytania."
+      "previewBody": "Treść tekstu podąża za suwakiem rozmiaru czytania.",
+      "customColors": "Dostosuj kolory",
+      "customColorsHint": "Kolory ({{n}}), strefa po strefie"
     },
     "nav": {
       "back": "Wstecz"
@@ -793,7 +797,21 @@
       "ssoPassword": "Obecne hasło",
       "ssoUnlink": "Odłącz",
       "ssoUnlinked": "Konto odłączone od {{provider}}.",
-      "ssoUnlinkFailed": "Nie udało się odłączyć konta."
+      "ssoUnlinkFailed": "Nie udało się odłączyć konta.",
+      "sessionTitle": "Sesja",
+      "roleAdmin": "administrator",
+      "roleUser": "użytkownik",
+      "viaPassword": "Logowanie hasłem",
+      "viaSso": "Logowanie przez SSO",
+      "logoutOthers": "Wyloguj moje inne urządzenia",
+      "logoutOthersTitle": "Wylogować inne urządzenia?",
+      "logoutOthersMessage": "Trzeba będzie zalogować się na nich ponownie. To urządzenie pozostaje zalogowane, a hasło się nie zmienia.",
+      "logoutOthersNone": "Żadne inne urządzenie nie było zalogowane.",
+      "logoutOthersFailed": "Nie udało się wylogować innych urządzeń.",
+      "logoutOthersDone_one": "Zamknięto {{count}} inną sesję.",
+      "logoutOthersDone_few": "Zamknięto {{count}} inne sesje.",
+      "logoutOthersDone_many": "Zamknięto {{count}} innych sesji.",
+      "logoutOthersDone_other": "Zamknięto {{count}} innej sesji."
     },
     "tooLarge": "Twoje ustawienia przekraczają rozmiar dozwolony przez serwer: ostatnie zmiany pozostają na tym urządzeniu. Lżejsze logo lub mniej motywów zwolni miejsce.",
     "toolbars": {
@@ -954,7 +972,7 @@
     "serverUrl": "Adres URL serwera",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "Użytkownik FreshRSS",
-    "freshrssPassword": "Hasło API",
+    "freshrssPassword": "Hasło API FreshRSS",
     "freshrssPasswordHint": "Skonfigurowane w FreshRSS › Konfiguracja › Profil",
     "serverName": "Nazwa (opcjonalnie)",
     "addServer": "Połącz",
@@ -1065,7 +1083,21 @@
     "unlinkSsoName": "Odłącz SSO od konta {{name}}",
     "confirmUnlinkSsoTitle": "Odłączyć SSO od konta {{name}}?",
     "confirmUnlinkSsoMessage": "{{name}} nie otworzy już tego konta przez SSO, tylko hasłem. Konto można ponownie połączyć w jego Preferencjach.",
-    "confirmUnlinkSso": "Odłącz"
+    "confirmUnlinkSso": "Odłącz",
+    "statusTitle": "Stan instancji",
+    "statusOk": "Wszystko w porządku",
+    "statusCheck": "Do sprawdzenia",
+    "statusVersion": "Wersja",
+    "statusUptime": "Działa od",
+    "statusAnswers": "odpowiada w {{ms}} ms",
+    "statusHttpError": "odpowiada błędem ({{status}})",
+    "statusNotApi": "API nie odpowiada pod tym adresem",
+    "statusSilent": "nie odpowiada",
+    "statusNoServer": "brak serwera",
+    "statusDatabase": "Baza danych",
+    "statusUnreadable": "nieczytelna",
+    "statusExtract": "Nieudane pełne artykuły dzisiaj",
+    "statusFailed": "Nie udało się odczytać stanu instancji."
   },
   "servers": {
     "refreshTokenNotSaved": "Serwer został dodany, ale nie udało się zapisać jego tokenu odświeżania. Wpisz go ponownie w Preferencje › Kanały › Serwery.",
@@ -1258,7 +1290,8 @@
       "feeds": "Kanały",
       "labels": "Etykiety",
       "actions": "Akcje",
-      "servers": "Serwery"
+      "servers": "Serwery",
+      "settings": "Ustawienia"
     },
     "labelAdd": "Dodaj etykietę {{name}}",
     "labelRemove": "Usuń etykietę {{name}}",
@@ -1269,7 +1302,8 @@
     "filterStarredOff": "Pokaż wszystkie artykuły",
     "randomOn": "Pokaż losowanie",
     "randomOff": "Zakończ losowanie",
-    "labelCreate": "Utwórz etykietę {{name}}"
+    "labelCreate": "Utwórz etykietę {{name}}",
+    "setting": "Ustawienie: {{name}}"
   },
   "dialog": {
     "cancel": "Anuluj",

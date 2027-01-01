@@ -574,7 +574,14 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   porte toutes les actions — basculer, ajouter, renommer, définir par défaut,
   supprimer, et le jeton maître de chaque serveur. La barre du haut ne fait que
   basculer ; son `+` et son clic droit sont des raccourcis vers Préférences,
-  ils n'exécutent rien.
+  ils n'exécutent rien. « Gérer » y mène droit aux serveurs, qui ne sont plus en
+  tête de la page (1.12.1).
+- **Page Flux, l'ordre** (1.12.1, décision du propriétaire) : Catégories, Flux
+  silencieux, Serveurs, puis Importer/exporter : ce qui se règle souvent
+  d'abord.
+- **Jeton maître replié** (1.12.1) : une ligne « Jeton maître · enregistré »
+  (ou « aucun ») ; l'avertissement et le champ n'apparaissent qu'en l'ouvrant.
+  Le bandeau « Activer la relève » et la recherche de réglages l'ouvrent.
 - **La barre se montre d'elle-même dès deux serveurs** (1.12.1) : avec un seul,
   elle prenait une ligne entière pour rien. Préférences → Mise en page offre
   trois choix, *Automatique* (défaut), *Toujours*, *Jamais* ; le bouton de la
@@ -11290,6 +11297,11 @@ de l'application, thèmes enregistrables, exportables en CSS, importables et
 partageables par lien. **Six thèmes sont livrés** et le thème peut suivre le
 réglage clair/sombre du système.
 
+**Les couleurs sont repliées** (1.12.1, décision du propriétaire) derrière une
+ligne, « Personnaliser les couleurs », avec leur nombre : l'aperçu et les
+préréglages suffisent à la plupart. Rien n'est supprimé, et la recherche d'un
+réglage ouvre la ligne (voir « Partie repliée » dans *Préférences*).
+
 - **Où** : `src/stores/themeStore.ts`, `src/components/Preferences/AppearanceTab.tsx`,
   `src/components/Preferences/ThemePreview.tsx`, `src/components/Preferences/colorHighlight.ts`
 - **Logo illisible** (1.12.1) : un fichier que le navigateur ne sait pas lire
@@ -11730,6 +11742,25 @@ téléphone et trois au-delà ; avant, des codes (« FR », « UK », « ZH »).
 réparti entre Lecture, Clavier et Compte ; un nom de section inconnu ouvre
 Lecture.
 
+**Partie repliée** (1.12.1, `PrefFold` dans `prefsUi.tsx`, `prefsFold.ts`) : une
+ligne cliquable à chevron cache ce qui sert rarement. Le contenu reste monté,
+sous `hidden` : la recherche l'y trouve, et `revealFolds(ligne)` l'ouvre avant
+de défiler. Une ouverture vers un endroit précis
+(`openPreferences('feeds', 'refreshToken' | 'servers')`) suit le même chemin
+(`INTENT_TARGETS`, `Preferences.tsx`). Refermée à la main, elle le reste.
+**Limite** : le jeton d'un serveur dont la ligne est fermée n'est pas dans la
+page ; sa recherche mène alors au titre « Serveurs ». Tests :
+`prefsFold.test.tsx`, `SettingsSearch.test.tsx`.
+
+**Session, en tête de Compte** (1.12.1, `SessionSection.tsx`) : le compte
+connecté, son rôle, mot de passe ou SSO, « Déconnexion », et **« Déconnecter mes
+autres appareils »** (après confirmation) pour un appareil perdu, sans changer de
+mot de passe. `POST /api/auth/logout-others` ferme toutes les sessions du compte
+sauf celle qui le demande et dit combien l'étaient encore ; une session expirée
+ne compte pas. Un appareil hors ligne garde à l'écran ce qu'il a téléchargé
+jusqu'à sa prochaine connexion. Tests : `sessionTokens.test.ts`,
+`SessionSection.test.tsx`.
+
 **« Chercher un réglage »** (1.12.1, `SettingsSearch.tsx`, `settingsIndex.ts`) :
 un champ en haut de la navigation, sur ordinateur comme sur téléphone, collé en
 haut quand la liste défile. Dès la première lettre, les résultats prennent la
@@ -12005,6 +12036,19 @@ d'avant se dessinaient autrement sur chaque appareil et ne suivaient pas le
 thème (garde-fou `src/components/noEmojiIcons.test.ts`, toute l'interface).
 
 - **Où** : `server/routes/admin.ts`, `src/components/Preferences/AdminTab.tsx`
+- **État de l'instance** (1.12.1, `admin/InstanceStatus.tsx`,
+  `GET /api/admin/status`, administrateur seul) : en haut de la page, « Tout va
+  bien » ou « À vérifier », puis la version, la durée de marche, FreshRSS (le
+  serveur ouvert : délai de réponse, ou ce qu'il a répondu), la taille de la base
+  et les **articles complets en échec aujourd'hui**, avec les sites. FreshRSS est
+  interrogé sur une route de son API, sans jeton : son refus (401) prouve qu'elle
+  marche. API désactivée (503), mauvaise adresse ou portail de connexion devant
+  (200) donnent « À vérifier ». 8 s au plus, hors résolution du nom. Les échecs se comptent en mémoire
+  (`server/extractFailures.ts`) : un article réussi ensuite en sort, et le compte
+  repart à zéro à minuit et au redémarrage. Ils ne changent pas l'état : un site
+  qui refuse n'est pas une panne de FriRSS. Le nom des sites, jamais l'adresse
+  des articles. Tests : `adminStatus.test.ts`, `extractFailures.test.ts`,
+  `InstanceStatus.test.tsx`.
 - **`PUT /api/admin/settings` tout ou rien** (1.9.0,
   `server/test/requestShapes.test.ts`) : chaque champ est vérifié avant la
   première écriture — booléens pour `registrationEnabled`, `ssoOnly`,
@@ -13615,7 +13659,7 @@ et le jetable de l'IA, `ai_usage` (compteur du jour) et `ai_cache`.
 
 Entrée unique sur **⌘K / Ctrl+K** : aller à un flux, une catégorie, une
 étiquette, une vue fixe, ou lancer une action (recherche, aide-mémoire des
-raccourcis, dispositions, sections de préférences, et — quand un article est
+raccourcis, rafraîchir, ajouter un flux, dispositions, et — quand un article est
 ouvert et que l'IA est utilisable — « Résumer l'article (IA) » et « Traduire
 l'article (IA) »).
 
@@ -13625,6 +13669,13 @@ l'article (IA) »).
   raccourcis, une recherche à périmètre, flux, catégories, étiquettes, sections
   de préférences — il manquait l'entrée unique. Avec soixante-et-onze flux,
   atteindre le bon demandait de dérouler la barre latérale et de lire.
+- **Réglages** (1.12.1) : « Thème : Night »… (tous ceux de la liste, sauf celui
+  à l'écran), « Réglage : Suivre le thème du système » (qui dit s'il est actif),
+  et **chaque page des Préférences**, sauf celles que le compte ne voit pas
+  (`visiblePrefsSections`, `src/lib/prefsSections.ts`, partagé avec le panneau).
+  Ils viennent après les autres groupes : sans rien taper, la liste s'arrête à
+  quarante lignes. « Ajouter un flux » ouvre la boîte de la barre latérale, même
+  quand celle-ci n'est pas affichée. Tests : `CommandPalette.test.tsx`.
 - **Résumer / Traduire l'article (IA)** (`action:aiSummarize`,
   `action:aiTranslate`) : entrées conditionnelles, absentes sans article
   ouvert ou tant que l'IA est éteinte ou inutilisable (`aiUsable`). Elles
@@ -13893,6 +13944,15 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
   à l'exécution — `publish.yml` la passe en argument de build, le `Dockerfile`
   en fait une variable d'environnement de l'étape builder, et `vite.config.js`
   la fige dans le bundle via `define`. Vide sur les images de production.
+- **Une image stable attend les tests** (1.12.1) : sur `main` et les tags `v*`,
+  `publish.yml` lance d'abord toute la CI (`ci.yml`, `workflow_call`) et ne
+  publie rien si elle échoue. `latest` partait en même temps que les tests.
+  `dev` n'attend pas. Test : `server/test/publishWorkflow.test.ts`.
+- **Image allégée** (1.12.1) : après la compilation, le `Dockerfile` retire les
+  paquets que seul le navigateur utilise (déjà fondus dans `dist/`), TypeScript
+  qu'i18next retenait, et les sources C de SQLite. Leurs licences restent dans
+  `/app/licenses`. Un paquet ajouté à `package.json` et que le serveur n'importe
+  pas doit entrer dans cette liste : `server/test/imageContents.test.ts` le dit.
 - **Branches de travail** : un lancement manuel du workflow sur une autre
   branche publie `:sha-…` et `:<branche>` (nom assaini en `[A-Za-z0-9._-]`),
   en amd64 seulement.
@@ -13907,6 +13967,7 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 | POST | `/api/auth/register` | Créer un compte |
 | POST | `/api/auth/login` | Ouvrir une session |
 | POST | `/api/auth/logout` | Fermer la session |
+| POST | `/api/auth/logout-others` | Fermer les autres sessions du compte ; rend combien étaient encore ouvertes |
 | GET | `/api/auth/me` | Utilisateur courant |
 | POST | `/api/auth/change-password` | Changer son mot de passe (Préférences › Compte ; limite par compte) |
 | GET | `/api/auth/status` | Inscriptions ouvertes, existence d'un compte |
@@ -13932,6 +13993,7 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
 | PUT | `/api/admin/users/:id/password` | Réinitialiser un mot de passe |
 | DELETE | `/api/admin/users/:id/sso` | Délier l'identité SSO d'un compte local |
 | DELETE | `/api/admin/users/:id` | Supprimer un compte |
+| GET | `/api/admin/status` | État de l'instance : version, durée de marche, base, FreshRSS, articles complets en échec |
 | GET | `/api/admin/settings` | Lire les réglages du serveur |
 | PUT | `/api/admin/settings` | Écrire les réglages du serveur |
 | GET | `/api/ai/config` | Ce que le client sait de l'IA (fournisseurs sans clés, plafond, usage) |

@@ -29,7 +29,7 @@ describe('Préférences › Apparence › Thème — supprimer un thème enregis
     const mine = { ...SHIPPED_THEMES[0], name: 'Mon thème' };
     useThemeStore.setState({ savedThemes: [...SHIPPED_THEMES, mine], deleteSavedTheme });
     render(<AppearanceTab onHighlight={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'preferences.themes.deleteShort' }));
+    fireEvent.click(screen.getByRole('button', { name: 'preferences.themes.delete' }));
     const dialog = screen.getByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'preferences.themes.delete' }));
     expect(deleteSavedTheme).not.toHaveBeenCalled();

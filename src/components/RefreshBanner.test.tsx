@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import RefreshBanner from './RefreshBanner';
+import { useThemeStore } from '../stores/themeStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useUiStore } from '../stores/uiStore';
 
@@ -52,6 +53,8 @@ describe('bandeau de relève — invitation au clavier', () => {
       act(() => { vi.advanceTimersByTime(20_000); });
       expect(useFeedStore.getState().refreshResult).not.toBeNull();
       expect(c.getByRole('button', { name: 'refresh.hintDismiss' })).toBeTruthy();
+      act(() => { enable.click(); });
+      expect(useThemeStore.getState()).toMatchObject({ preferencesTab: 'feeds', preferencesIntent: 'refreshToken' });
       act(() => { enable.blur(); });
       act(() => { vi.advanceTimersByTime(20_000); });
       expect(useFeedStore.getState().refreshResult).toBeNull();

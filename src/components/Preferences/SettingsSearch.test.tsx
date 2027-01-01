@@ -304,3 +304,55 @@ describe('Chercher un réglage', () => {
     });
   });
 });
+
+describe('Ce qui est replié s’ouvre pour qui vient le chercher', () => {
+  const server = { id: 1, name: 'Maison', url: 'https://rss.frirss.test', freshrss_user: 'alice', is_default: 1, has_refresh_token: false };
+  const token = () => screen.getByLabelText('Jeton d’identification maître');
+  beforeEach(() => { useAuthStore.setState({ servers: [server] as never, activeServerId: 1 as never }); });
+
+  it('une couleur cherchée : les couleurs s’ouvrent, et sa ligne est teintée', () => {
+    render(<Preferences />);
+    type('accent');
+    fireEvent.click(options().find((o) => o.textContent!.includes('Couleurs'))!);
+    const fold = screen.getByRole('button', { name: /Personnaliser les couleurs/ });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(pointed()).toHaveLength(1);
+    expect(pointed()[0].closest('[hidden]')).toBeNull();
+  });
+
+  it('le bandeau « activer la relève » mène au champ du jeton, ouvert', async () => {
+    useThemeStore.getState().openPreferences('feeds', 'refreshToken');
+    render(<Preferences />);
+    await act(async () => {});
+    expect(token().closest('[hidden]')).toBeNull();
+    expect(document.activeElement).toBe(token());
+    expect(useThemeStore.getState().preferencesIntent).toBeNull();
+  });
+
+  it('« Gérer les serveurs » mène à leur titre, le jeton replié', async () => {
+    useThemeStore.getState().openPreferences('feeds', 'servers');
+    render(<Preferences />);
+    await act(async () => {});
+    expect(document.activeElement?.textContent).toContain('Serveurs');
+    expect(token().closest('[hidden]')).toBeTruthy();
+  });
+
+  it('une autre section déjà ouverte : elle change, et le champ s’ouvre', async () => {
+    useThemeStore.getState().openPreferences('reading');
+    render(<Preferences />);
+    await act(async () => { useThemeStore.getState().openPreferences('feeds', 'refreshToken'); });
+    expect(document.activeElement).toBe(token());
+  });
+
+  // Une fois ouvert, un nouveau rendu de la page ne le rouvre pas de force.
+  it('refermé à la main, il le reste', async () => {
+    useThemeStore.getState().openPreferences('feeds', 'refreshToken');
+    render(<Preferences />);
+    await act(async () => {});
+    const fold = screen.getByRole('button', { name: /Jeton maître/ });
+    fireEvent.pointerDown(fold);
+    fireEvent.click(fold);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+  });
+});

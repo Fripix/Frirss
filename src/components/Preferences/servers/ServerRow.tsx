@@ -2,6 +2,7 @@ import { useId, useState, useRef, useEffect, type FormEvent, type Ref } from 're
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../../ConfirmDialog';
 import { hostnameOf, type DisplayServer } from '../../../lib/serverList';
+import { PrefFold } from '../prefsUi';
 import RefreshTokenField from './RefreshTokenField';
 import ServerCredentialsForm from './ServerCredentialsForm';
 
@@ -184,12 +185,17 @@ export default function ServerRow({
             />
           )}
 
-          <RefreshTokenField
-            serverId={Number(server.id)}
-            isActive={isActive}
-            configured={!!server.has_refresh_token}
-            onSaved={onSaved}
-          />
+          <PrefFold
+            label={t('preferences.refresh.tokenShort')}
+            value={t(server.has_refresh_token ? 'preferences.refresh.tokenStored' : 'preferences.refresh.tokenNone')}
+          >
+            <RefreshTokenField
+              serverId={Number(server.id)}
+              isActive={isActive}
+              configured={!!server.has_refresh_token}
+              onSaved={onSaved}
+            />
+          </PrefFold>
 
           <div className="pt-1" style={{ borderTop: '1px solid var(--panel-border)' }}>
             {/* Par la boîte de confirmation : en place, « Supprimer » se posait

@@ -37,8 +37,8 @@ export default function ServerList() {
   const clearPreferencesIntent = useThemeStore((s) => s.clearPreferencesIntent);
 
   const [addOpen, setAddOpen] = useState(false);
-  // Le serveur actif est déplié d'office : RefreshBanner pointe ici en
-  // promettant le champ jeton, il doit s'y trouver sans repli à ouvrir.
+  // Le serveur actif est déplié d'office : RefreshBanner mène à son champ
+  // jeton (`INTENT_TARGETS`, Preferences.tsx), qui n'existe que déplié.
   const [expandedId, setExpandedId] = useState<string | null>(
     activeServerId != null ? String(activeServerId) : null,
   );

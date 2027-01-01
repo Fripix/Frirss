@@ -28,6 +28,7 @@ vi.mock('dns', () => {
 });
 
 const { default: router, forgetExtractFailuresForTests } = await import('../routes/extract.js');
+const { extractFailuresToday, forgetExtractFailure } = await import('../extractFailures.js');
 const { ExtractTimeoutError, ExtractorBusyError, PageTooComplexError } = await import('../extract.js');
 const app = express();
 app.use('/api/extract', router);
@@ -64,6 +65,23 @@ describe('/api/extract — quel site a échoué', () => {
     arrange();
     expect((await ask()).status).toBe(status);
     expect(warn.mock.calls.map((c) => c.join(' '))).toEqual([`Extract error: ${reason} → https://news.example.com`]);
+    expect(extractFailuresToday()).toEqual({ count: 1, sites: ['news.example.com'] });
+  });
+
+  it('lu au second essai, l’article sort du compte du jour', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(page(503)).mockResolvedValueOnce(page(200)));
+    await ask();
+    expect(extractFailuresToday().count).toBe(1);
+    expect((await ask()).status).toBe(200);
+    expect(extractFailuresToday().count).toBe(0);
+  });
+
+  it('une file pleine n’est pas un échec du site', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(page(200)));
+    withExtractSlot.mockRejectedValue(new ExtractorBusyError());
+    forgetExtractFailure(URL_SECRET);
+    expect((await ask()).status).toBe(503);
+    expect(extractFailuresToday().count).toBe(0);
   });
 
   it('un échec gardé en mémoire n’est pas écrit à chaque demande', async () => {

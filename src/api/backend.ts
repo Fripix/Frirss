@@ -107,6 +107,12 @@ export async function changePassword(currentPassword: string, newPassword: strin
   await backend.post('/auth/change-password', { currentPassword, newPassword });
 }
 
+/** Ferme les sessions des autres appareils du compte ; rend combien étaient ouvertes. */
+export async function logoutOtherDevices(): Promise<number> {
+  const { data } = await backend.post<{ closed: number }>('/auth/logout-others');
+  return data.closed;
+}
+
 /** `timeout` : le retour OIDC lit l'utilisateur avec un délai court (`OIDC_GETME_TIMEOUT_MS`). */
 export async function getMe(opts: { timeout?: number } = {}): Promise<User> {
   const { data } = await backend.get<{ user: User }>('/auth/me', opts.timeout ? { timeout: opts.timeout } : undefined);
@@ -287,6 +293,22 @@ export async function deleteAdminUser(id: number): Promise<void> {
 
 export async function unlinkAdminUserSso(id: number): Promise<void> {
   await backend.delete(`/admin/users/${id}/sso`);
+}
+
+export interface InstanceStatus {
+  version: string;
+  /** Depuis le démarrage du serveur, en secondes. */
+  uptime: number;
+  database: { ok: boolean; bytes: number };
+  /** `null` : l'administrateur n'a pas de serveur FreshRSS. */
+  freshrss: { name: string; ok: boolean; ms?: number; httpStatus?: number } | null;
+  extractFailures: { count: number; sites: string[] };
+}
+
+/** `server` : le serveur FreshRSS ouvert ; à défaut, le serveur répond pour celui par défaut. */
+export async function getInstanceStatus(server: number | string | null): Promise<InstanceStatus> {
+  const { data } = await backend.get<InstanceStatus>('/admin/status', { params: server ? { server } : {} });
+  return data;
 }
 
 export async function getAdminSettings(): Promise<Record<string, unknown>> {

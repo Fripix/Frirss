@@ -5,6 +5,7 @@ import { cacheEnabled, cacheGet, cacheSet, extractKey } from '../cache.js';
 import { decodeBody } from '../charset.js';
 import { ScriptStripper } from '../stripScripts.js';
 import { EXTRACT_USER_AGENT } from '../userAgent.js';
+import { forgetExtractFailure, noteExtractFailure } from '../extractFailures.js';
 import { extractInWorker, ExtractorBusyError, ExtractTimeoutError, ExtractWorkerCrashedError, PageTooComplexError, withExtractSlot } from '../extract.js';
 
 const router = Router();
@@ -232,6 +233,7 @@ async function produce(url: string, key: string | null, account: string): Promis
   // que `/api/extract 502`. `reason` est un texte d'ici, jamais un mot du site.
   const failed = (reason: string, status: number, body: unknown): Outcome => {
     console.warn('Extract error:', reason, '→', loggableTarget(url));
+    noteExtractFailure(url);
     return json(status, body);
   };
 
@@ -313,6 +315,7 @@ async function produce(url: string, key: string | null, account: string): Promis
     // chaque analyse — fichier absent après un déploiement — doit se voir.
     if (err instanceof ExtractWorkerCrashedError) {
       console.error('Extract error: worker crashed', err.detail, '→', loggableTarget(url));
+      noteExtractFailure(url);
       return json(502, { error: 'Extractor crashed', crashed: true });
     }
     // Page piégée (trop imbriquée, trop d'éléments, mémoire du worker
@@ -336,6 +339,7 @@ async function produce(url: string, key: string | null, account: string): Promis
     return unreadable;
   }
 
+  forgetExtractFailure(url);
   const body = JSON.stringify(article);
   // Écriture au mieux : un Redis en panne ne doit pas priver le client de sa
   // réponse, qui est déjà calculée.
@@ -430,7 +434,10 @@ router.get('/', async (req, res) => {
     // littéral interne, nom inexistant, nom qui résout vers une adresse
     // privée — qui restent confondus dans un seul 403, sans code à part et sans
     // corps qui nomme la cible.
-    if (!(err instanceof UnresolvedTargetError)) return finishError(res, err, loggableTarget(url), 'Extract error:');
+    if (!(err instanceof UnresolvedTargetError)) {
+      noteExtractFailure(url);
+      return finishError(res, err, loggableTarget(url), 'Extract error:');
+    }
   }
 
   const key = cacheEnabled ? extractKey(url) : null;
@@ -490,6 +497,7 @@ router.get('/', async (req, res) => {
     // Cible refusée, délai, panne amont : classés exactement comme sur
     // `/api/proxy` — deux routes ne doivent pas décrire le même échec de deux
     // façons. Le journal ne reçoit que l'origine (voir `loggableTarget`).
+    noteExtractFailure(url);
     return finishError(res, err, loggableTarget(url), 'Extract error:');
   }
 

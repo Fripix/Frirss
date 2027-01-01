@@ -129,9 +129,9 @@
     "scanIncludesRead": "read ones included",
     "scanStop": "Stop",
     "scanRetry": "Retry",
-    "scanStopped": "Scan stopped",
+    "scanStopped": "Search stopped",
     "scanOffline": "Offline — results among the available articles",
-    "scanNetworkError": "Connection lost during the scan",
+    "scanNetworkError": "Connection lost during the search",
     "scanRateLimited": "Too many requests — try again in a minute",
     "endOfList": "End of the list",
     "endOfListMarkRead": "Mark all as read",
@@ -268,7 +268,7 @@
       "articleOrder": "Article order",
       "articleOrderNewest": "Newest first",
       "articleOrderOldest": "Oldest first",
-      "articleOrderHint": "Oldest first suits reading in publication order. Each feed can keep its own order from its menu.",
+      "articleOrderHint": "Choose “Oldest first” to read in publication order. Each feed can keep its own order from its menu.",
       "articleSort": "Sort by",
       "articleSortReceived": "Date received",
       "articleSortPublished": "Date published",
@@ -466,7 +466,6 @@
       "save": "Save",
       "load": "Load",
       "active": "Active",
-      "deleteShort": "Del.",
       "export": "Export",
       "import": "Import",
       "imported": "Theme “{{name}}” imported and added to your themes",
@@ -606,7 +605,10 @@
       "testFail": "The token was rejected.",
       "testRateLimited": "Too many requests right now: the token could not be tested. Try again in a minute.",
       "testInconclusive": "The test did not complete: the token could not be checked. Try again.",
-      "save": "Save"
+      "save": "Save",
+      "tokenShort": "Master token",
+      "tokenStored": "saved",
+      "tokenNone": "none"
     },
     "sections": {
       "reading": "Reading",
@@ -632,7 +634,9 @@
       "previewSource": "Sample feed",
       "previewTitle": "Sample article title",
       "previewSummary": "This summary line shows how size changes affect it.",
-      "previewBody": "Body text follows the reading size slider."
+      "previewBody": "Body text follows the reading size slider.",
+      "customColors": "Customize the colors",
+      "customColorsHint": "{{n}} colors, area by area"
     },
     "nav": {
       "back": "Back"
@@ -755,7 +759,19 @@
       "ssoPassword": "Current password",
       "ssoUnlink": "Unlink",
       "ssoUnlinked": "Account unlinked from {{provider}}.",
-      "ssoUnlinkFailed": "The account could not be unlinked."
+      "ssoUnlinkFailed": "The account could not be unlinked.",
+      "sessionTitle": "Session",
+      "roleAdmin": "administrator",
+      "roleUser": "user",
+      "viaPassword": "Logged in with a password",
+      "viaSso": "Logged in with SSO",
+      "logoutOthers": "Log out my other devices",
+      "logoutOthersTitle": "Log out your other devices?",
+      "logoutOthersMessage": "You’ll need to log in on them again. This device stays logged in, and your password doesn’t change.",
+      "logoutOthersNone": "No other device was logged in.",
+      "logoutOthersFailed": "Your other devices could not be logged out.",
+      "logoutOthersDone_one": "{{count}} other session closed.",
+      "logoutOthersDone_other": "{{count}} other sessions closed."
     },
     "tooLarge": "Your settings exceed the size the server allows: recent changes stay on this device. A lighter logo or fewer themes frees up space.",
     "toolbars": {
@@ -906,7 +922,7 @@
     "serverUrl": "Server URL",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "FreshRSS username",
-    "freshrssPassword": "API password",
+    "freshrssPassword": "FreshRSS API password",
     "freshrssPasswordHint": "Configured in FreshRSS › Settings › Profile",
     "serverName": "Name (optional)",
     "addServer": "Connect",
@@ -1015,7 +1031,21 @@
     "unlinkSsoName": "Unlink SSO from {{name}}’s account",
     "confirmUnlinkSsoTitle": "Unlink SSO from {{name}}’s account?",
     "confirmUnlinkSsoMessage": "{{name}} will no longer be able to open this account through SSO, only with their password. The account can be linked again from its Preferences.",
-    "confirmUnlinkSso": "Unlink"
+    "confirmUnlinkSso": "Unlink",
+    "statusTitle": "Instance status",
+    "statusOk": "All good",
+    "statusCheck": "Needs attention",
+    "statusVersion": "Version",
+    "statusUptime": "Running for",
+    "statusAnswers": "answers in {{ms}} ms",
+    "statusHttpError": "answers with an error ({{status}})",
+    "statusNotApi": "the API does not answer at this address",
+    "statusSilent": "does not answer",
+    "statusNoServer": "no server",
+    "statusDatabase": "Database",
+    "statusUnreadable": "unreadable",
+    "statusExtract": "Full articles that failed today",
+    "statusFailed": "The instance status could not be read."
   },
   "servers": {
     "refreshTokenNotSaved": "The server was added, but its refresh token could not be saved. Enter it again in Preferences › Feeds › Servers.",
@@ -1186,7 +1216,8 @@
       "feeds": "Feeds",
       "labels": "Tags",
       "actions": "Actions",
-      "servers": "Servers"
+      "servers": "Servers",
+      "settings": "Settings"
     },
     "labelAdd": "Add tag {{name}}",
     "labelRemove": "Remove tag {{name}}",
@@ -1197,7 +1228,8 @@
     "filterStarredOff": "Show all articles",
     "randomOn": "Show a random draw",
     "randomOff": "Leave the random draw",
-    "labelCreate": "Create tag {{name}}"
+    "labelCreate": "Create tag {{name}}",
+    "setting": "Setting: {{name}}"
   },
   "dialog": {
     "cancel": "Cancel",

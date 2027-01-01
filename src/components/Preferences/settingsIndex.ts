@@ -4,6 +4,7 @@ import { matchScore } from '../../lib/commandPalette';
 import { matchesTerms, normalizeForSearch, parseQuery } from '../../lib/searchMatch';
 import { TOOLBAR_ITEMS, type ToolbarZone } from '../../lib/toolbarItems';
 import { ROW_ACTION_ORDER } from '../../lib/rowActions';
+import { PREFS_SECTIONS, type PrefsSection } from '../../lib/prefsSections';
 import { COLOR_SECTIONS, FONT_SECTIONS } from './appearanceKeys';
 
 /**
@@ -14,7 +15,7 @@ import { COLOR_SECTIONS, FONT_SECTIONS } from './appearanceKeys';
  * et refuse un réglage absent d'ici, ou d'ici introuvable dans la page.
  */
 
-export type SettingSection = 'reading' | 'appearance' | 'layout' | 'keyboard' | 'feeds' | 'labels' | 'offline' | 'ai' | 'account' | 'admin';
+export type SettingSection = PrefsSection;
 
 /** Ce qui décide si un réglage existe pour ce compte. */
 export interface SettingContext {
@@ -62,7 +63,7 @@ const isLocal = (c: SettingContext) => c.isLocal;
 
 export const SETTINGS: readonly Setting[] = [
   // Les sections elles-mêmes : « Étiquettes » n'a pas de sous-titre.
-  ...(['reading', 'appearance', 'layout', 'keyboard', 'feeds', 'labels', 'offline', 'ai', 'account', 'admin'] as const)
+  ...PREFS_SECTIONS
     .map((section): Setting => ({ section, label: `preferences.sections.${section}`, also: section === 'ai' ? ['preferences.search.words.ai'] : undefined })),
 
   ...part('reading', 'preferences.reading.list', [
@@ -99,7 +100,7 @@ export const SETTINGS: readonly Setting[] = [
     { label: 'preferences.themes.saveTitle', also: ['preferences.themes.themeName'] },
     { label: 'preferences.themes.share', also: ['preferences.themes.export', 'preferences.themes.import'] },
   ]),
-  ...part('appearance', 'preferences.appearance.colors'),
+  ...part('appearance', 'preferences.appearance.colors', ['preferences.appearance.customColors']),
   ...COLOR_SECTIONS.flatMap(({ titleKey, keys }) => rows(
     { section: 'appearance', sub: 'preferences.appearance.colors', group: `preferences.colorSections.${titleKey}` },
     keys.map((key) => (key === 'accent'
@@ -140,9 +141,11 @@ export const SETTINGS: readonly Setting[] = [
     'preferences.shortcuts.holdToFile', 'preferences.shortcuts.spaceDown', 'preferences.shortcuts.spaceUp', 'palette.title', 'preferences.shortcuts.helpTitle',
   ]),
 
-  ...part('feeds', { label: 'servers.label', also: ['preferences.search.words.server', 'preferences.refresh.title', 'preferences.refresh.tokenLabel'] }),
-  ...part('feeds', { label: 'preferences.silentFeeds.title', also: ['preferences.silentFeeds.hint', 'sidebar.unsubscribe'], near: 'preferences.categories.title' }),
   ...part('feeds', { label: 'preferences.categories.title', also: ['preferences.categories.hint'] }),
+  ...part('feeds', { label: 'preferences.silentFeeds.title', also: ['preferences.silentFeeds.hint', 'sidebar.unsubscribe'], near: 'preferences.categories.title' }),
+  ...part('feeds', { label: 'servers.label', also: ['preferences.search.words.server', 'preferences.refresh.title'] }, [
+    { label: 'preferences.refresh.tokenLabel', also: ['preferences.refresh.tokenShort', 'preferences.refresh.tokenHelp', 'preferences.refresh.title'] },
+  ]),
   ...part('feeds', { label: 'preferences.opml.title', also: ['preferences.opml.export', 'preferences.opml.import', 'preferences.search.words.opml'] }),
 
   ...rows({ section: 'labels' }, [
@@ -181,6 +184,10 @@ export const SETTINGS: readonly Setting[] = [
   }),
   ...part('ai', { label: 'ai.keys.title', also: ['ai.keys.hint', 'preferences.search.words.apiKey'], when: (c) => c.ownKeys }),
 
+  ...part('account', 'preferences.account.sessionTitle', [
+    'sidebar.disconnect',
+    { label: 'preferences.account.logoutOthers', also: ['preferences.account.logoutOthersMessage'] },
+  ]),
   ...part('account', { label: 'preferences.branding.language', also: ['preferences.search.words.language'] }),
   ...part('account', { label: 'preferences.account.passwordTitle', also: ['preferences.account.hint', 'preferences.search.words.password'], when: isLocal }, [
     'preferences.account.current', 'preferences.account.new', 'preferences.account.confirm',
@@ -189,6 +196,7 @@ export const SETTINGS: readonly Setting[] = [
   ...part('account', { label: 'Instapaper', also: ['instapaper.intro'] }, ['instapaper.tokenLabel']),
   ...part('account', { label: 'preferences.resetThemeHeading', also: ['preferences.resetThemeTooltip', 'preferences.search.words.reset'] }),
 
+  ...part('admin', { label: 'admin.statusTitle', also: ['admin.statusVersion', 'admin.statusUptime', 'admin.statusDatabase', 'admin.statusExtract'], plain: 'FreshRSS' }),
   ...part('admin', { label: 'admin.users', also: ['preferences.search.words.users'] }),
   ...part('admin', { label: 'admin.createUser', also: ['preferences.search.words.users'] }, [
     'admin.fieldUsername', 'admin.fieldDisplayName', 'admin.fieldEmail', 'admin.fieldPassword', 'admin.role',

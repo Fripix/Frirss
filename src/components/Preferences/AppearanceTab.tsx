@@ -5,7 +5,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useModeThemeNotice } from './useModeThemeNotice';
 import { TabResetButton } from './TabResetButton';
-import { PrefGroupTitle, PrefHeading, RangeInput } from './prefsUi';
+import { PrefFold, PrefGroupTitle, PrefHeading, RangeInput } from './prefsUi';
 import ConfirmDialog from '../ConfirmDialog';
 import { COLOR_SECTIONS, FONT_SECTIONS } from './appearanceKeys';
 import ThemePreview from './ThemePreview';
@@ -54,13 +54,20 @@ export default function AppearanceTab({ onHighlight, active = true, fullScreen =
       <PrefHeading>{t('preferences.appearance.theme')}</PrefHeading>
       <ThemeSection />
       <PrefHeading>{t('preferences.appearance.colors')}</PrefHeading>
-      <ColorsSection
-        shown={shown}
-        isFullScreen={isFullScreen}
-        setFocusedKey={setFocusedKey}
-        pinnedKey={pinnedKey}
-        setPinnedKey={setPinnedKey}
-      />
+      <PrefFold
+        label={t('preferences.appearance.customColors')}
+        hint={t('preferences.appearance.customColorsHint', { n: COLOR_SECTIONS.reduce((sum, s) => sum + s.keys.length, 0) })}
+        // Repliées, aucune couleur ne reste encadrée dans l'interface.
+        onToggle={(open) => { if (!open) { setFocusedKey(null); setPinnedKey(null); } }}
+      >
+        <ColorsSection
+          shown={shown}
+          isFullScreen={isFullScreen}
+          setFocusedKey={setFocusedKey}
+          pinnedKey={pinnedKey}
+          setPinnedKey={setPinnedKey}
+        />
+      </PrefFold>
       <PrefHeading>{t('preferences.appearance.sizes')}</PrefHeading>
       <SizesSection />
     </div>
@@ -214,7 +221,7 @@ function ThemeSection() {
                     className="text-[11px] px-2 py-0.5 rounded hover:opacity-80"
                     style={{ color: 'var(--danger)' }}
                   >
-                    {t('preferences.themes.deleteShort')}
+                    {t('preferences.themes.delete')}
                   </button>
                 </div>
               );

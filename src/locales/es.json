@@ -129,9 +129,9 @@
     "scanIncludesRead": "leídos incluidos",
     "scanStop": "Detener",
     "scanRetry": "Reintentar",
-    "scanStopped": "Análisis detenido",
+    "scanStopped": "Búsqueda detenida",
     "scanOffline": "Sin conexión — resultados entre los artículos disponibles",
-    "scanNetworkError": "Conexión perdida durante el análisis",
+    "scanNetworkError": "Conexión perdida durante la búsqueda",
     "scanRateLimited": "Demasiadas solicitudes — inténtelo de nuevo en un minuto",
     "endOfList": "Fin de la lista",
     "endOfListMarkRead": "Marcar todo como leído",
@@ -269,7 +269,7 @@
       "articleOrder": "Orden de los artículos",
       "articleOrderNewest": "Más recientes",
       "articleOrderOldest": "Más antiguos",
-      "articleOrderHint": "Más antiguos primero conviene a quien lee en orden de publicación. Cada fuente puede conservar su propio orden desde su menú.",
+      "articleOrderHint": "Elige «Más antiguos» para leer en orden de publicación. Cada fuente puede conservar su propio orden desde su menú.",
       "articleSort": "Ordenar por",
       "articleSortReceived": "Fecha de recepción",
       "articleSortPublished": "Fecha de publicación",
@@ -467,7 +467,6 @@
       "save": "Guardar",
       "load": "Cargar",
       "active": "Activo",
-      "deleteShort": "Elim.",
       "export": "Exportar",
       "import": "Importar",
       "imported": "Tema «{{name}}» importado y añadido a tus temas",
@@ -607,7 +606,10 @@
       "testFail": "El token fue rechazado.",
       "testRateLimited": "Demasiadas solicitudes en este momento: no se pudo probar el token. Inténtelo de nuevo dentro de un minuto.",
       "testInconclusive": "La prueba no se completó: no se pudo comprobar el token. Inténtelo de nuevo.",
-      "save": "Guardar"
+      "save": "Guardar",
+      "tokenShort": "Token maestro",
+      "tokenStored": "guardado",
+      "tokenNone": "ninguno"
     },
     "sections": {
       "reading": "Lectura",
@@ -633,7 +635,9 @@
       "previewSource": "Fuente de ejemplo",
       "previewTitle": "Título de artículo de ejemplo",
       "previewSummary": "Esta línea de resumen muestra el efecto de los cambios de tamaño.",
-      "previewBody": "El cuerpo del texto sigue el control deslizante de tamaño de lectura."
+      "previewBody": "El cuerpo del texto sigue el control deslizante de tamaño de lectura.",
+      "customColors": "Personalizar los colores",
+      "customColorsHint": "{{n}} colores, zona por zona"
     },
     "nav": {
       "back": "Volver"
@@ -758,7 +762,19 @@
       "ssoPassword": "Contraseña actual",
       "ssoUnlink": "Desvincular",
       "ssoUnlinked": "Cuenta desvinculada de {{provider}}.",
-      "ssoUnlinkFailed": "No se pudo desvincular la cuenta."
+      "ssoUnlinkFailed": "No se pudo desvincular la cuenta.",
+      "sessionTitle": "Sesión",
+      "roleAdmin": "administrador",
+      "roleUser": "usuario",
+      "viaPassword": "Conexión con contraseña",
+      "viaSso": "Conexión con SSO",
+      "logoutOthers": "Cerrar sesión en mis otros dispositivos",
+      "logoutOthersTitle": "¿Cerrar sesión en tus otros dispositivos?",
+      "logoutOthersMessage": "Tendrás que volver a iniciar sesión en ellos. Este dispositivo sigue conectado y tu contraseña no cambia.",
+      "logoutOthersNone": "No había ningún otro dispositivo conectado.",
+      "logoutOthersFailed": "No se pudo cerrar la sesión en tus otros dispositivos.",
+      "logoutOthersDone_one": "{{count}} otra sesión cerrada.",
+      "logoutOthersDone_other": "{{count}} otras sesiones cerradas."
     },
     "tooLarge": "Sus ajustes superan el tamaño que permite el servidor: los últimos cambios se quedan en este dispositivo. Un logotipo más ligero o menos temas liberan espacio.",
     "toolbars": {
@@ -909,7 +925,7 @@
     "serverUrl": "URL del servidor",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "Usuario de FreshRSS",
-    "freshrssPassword": "Contraseña de la API",
+    "freshrssPassword": "Contraseña de la API de FreshRSS",
     "freshrssPasswordHint": "Configurada en FreshRSS › Configuración › Perfil",
     "serverName": "Nombre (opcional)",
     "addServer": "Conectar",
@@ -1018,7 +1034,21 @@
     "unlinkSsoName": "Desvincular el SSO de la cuenta de {{name}}",
     "confirmUnlinkSsoTitle": "¿Desvincular el SSO de la cuenta de {{name}}?",
     "confirmUnlinkSsoMessage": "{{name}} ya no podrá abrir esta cuenta mediante SSO, solo con su contraseña. La cuenta puede volver a vincularse desde sus Preferencias.",
-    "confirmUnlinkSso": "Desvincular"
+    "confirmUnlinkSso": "Desvincular",
+    "statusTitle": "Estado de la instancia",
+    "statusOk": "Todo va bien",
+    "statusCheck": "Hay que revisarlo",
+    "statusVersion": "Versión",
+    "statusUptime": "En marcha desde hace",
+    "statusAnswers": "responde en {{ms}} ms",
+    "statusHttpError": "responde con un error ({{status}})",
+    "statusNotApi": "la API no responde en esta dirección",
+    "statusSilent": "no responde",
+    "statusNoServer": "ningún servidor",
+    "statusDatabase": "Base de datos",
+    "statusUnreadable": "ilegible",
+    "statusExtract": "Artículos completos fallidos hoy",
+    "statusFailed": "No se pudo leer el estado de la instancia."
   },
   "servers": {
     "refreshTokenNotSaved": "El servidor se ha añadido, pero no se ha podido guardar su token de actualización. Vuelve a introducirlo en Preferencias › Fuentes › Servidores.",
@@ -1189,7 +1219,8 @@
       "feeds": "Fuentes",
       "labels": "Etiquetas",
       "actions": "Acciones",
-      "servers": "Servidores"
+      "servers": "Servidores",
+      "settings": "Ajustes"
     },
     "labelAdd": "Añadir la etiqueta {{name}}",
     "labelRemove": "Quitar la etiqueta {{name}}",
@@ -1200,7 +1231,8 @@
     "filterStarredOff": "Mostrar todos los artículos",
     "randomOn": "Mostrar una selección aleatoria",
     "randomOff": "Salir de la selección aleatoria",
-    "labelCreate": "Crear la etiqueta {{name}}"
+    "labelCreate": "Crear la etiqueta {{name}}",
+    "setting": "Ajuste: {{name}}"
   },
   "dialog": {
     "cancel": "Cancelar",

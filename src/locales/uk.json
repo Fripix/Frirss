@@ -137,9 +137,9 @@
     "scanIncludesRead": "разом із прочитаними",
     "scanStop": "Зупинити",
     "scanRetry": "Повторити",
-    "scanStopped": "Сканування зупинено",
+    "scanStopped": "Пошук зупинено",
     "scanOffline": "Офлайн — результати серед доступних статей",
-    "scanNetworkError": "З’єднання втрачено під час сканування",
+    "scanNetworkError": "З’єднання втрачено під час пошуку",
     "scanRateLimited": "Забагато запитів — спробуйте ще раз за хвилину",
     "endOfList": "Кінець списку",
     "endOfListMarkRead": "Позначити все як прочитане",
@@ -278,7 +278,7 @@
       "articleOrder": "Порядок статей",
       "articleOrderNewest": "Від найновіших",
       "articleOrderOldest": "Від найстаріших",
-      "articleOrderHint": "Спочатку найстаріші підходить тим, хто читає в порядку публікації. Кожна стрічка може зберігати власний порядок у своєму меню.",
+      "articleOrderHint": "Виберіть «Від найстаріших», щоб читати в порядку публікації. Кожна стрічка може зберігати власний порядок у своєму меню.",
       "articleSort": "Сортувати за",
       "articleSortReceived": "Датою отримання",
       "articleSortPublished": "Датою публікації",
@@ -476,7 +476,6 @@
       "save": "Зберегти",
       "load": "Завантажити",
       "active": "Активна",
-      "deleteShort": "Видал.",
       "export": "Експортувати",
       "import": "Імпортувати",
       "imported": "Тему «{{name}}» імпортовано й додано до ваших тем",
@@ -638,7 +637,10 @@
       "testFail": "Токен відхилено.",
       "testRateLimited": "Забагато запитів зараз: токен не вдалося перевірити. Спробуйте ще раз за хвилину.",
       "testInconclusive": "Перевірку не завершено: токен не вдалося перевірити. Спробуйте ще раз.",
-      "save": "Зберегти"
+      "save": "Зберегти",
+      "tokenShort": "Головний токен",
+      "tokenStored": "збережено",
+      "tokenNone": "немає"
     },
     "sections": {
       "reading": "Читання",
@@ -664,7 +666,9 @@
       "previewSource": "Приклад стрічки",
       "previewTitle": "Приклад заголовка статті",
       "previewSummary": "Цей рядок резюме показує вплив зміни розміру.",
-      "previewBody": "Основний текст слідує повзунку розміру читання."
+      "previewBody": "Основний текст слідує повзунку розміру читання.",
+      "customColors": "Налаштувати кольори",
+      "customColorsHint": "Кольори ({{n}}), зона за зоною"
     },
     "nav": {
       "back": "Назад"
@@ -793,7 +797,21 @@
       "ssoPassword": "Поточний пароль",
       "ssoUnlink": "Від’єднати",
       "ssoUnlinked": "Обліковий запис від’єднано від {{provider}}.",
-      "ssoUnlinkFailed": "Не вдалося від’єднати обліковий запис."
+      "ssoUnlinkFailed": "Не вдалося від’єднати обліковий запис.",
+      "sessionTitle": "Сеанс",
+      "roleAdmin": "адміністратор",
+      "roleUser": "користувач",
+      "viaPassword": "Вхід за паролем",
+      "viaSso": "Вхід через SSO",
+      "logoutOthers": "Вийти на інших моїх пристроях",
+      "logoutOthersTitle": "Вийти на інших пристроях?",
+      "logoutOthersMessage": "На них доведеться увійти знову. Цей пристрій залишається в системі, а пароль не змінюється.",
+      "logoutOthersNone": "Жоден інший пристрій не був у системі.",
+      "logoutOthersFailed": "Не вдалося вийти на інших пристроях.",
+      "logoutOthersDone_one": "Закрито {{count}} інший сеанс.",
+      "logoutOthersDone_few": "Закрито {{count}} інші сеанси.",
+      "logoutOthersDone_many": "Закрито {{count}} інших сеансів.",
+      "logoutOthersDone_other": "Закрито {{count}} іншого сеансу."
     },
     "tooLarge": "Ваші налаштування перевищують розмір, дозволений сервером: останні зміни залишаються на цьому пристрої. Легший логотип або менше тем звільнять місце.",
     "toolbars": {
@@ -954,7 +972,7 @@
     "serverUrl": "URL сервера",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "Користувач FreshRSS",
-    "freshrssPassword": "Пароль API",
+    "freshrssPassword": "Пароль API FreshRSS",
     "freshrssPasswordHint": "Налаштовується у FreshRSS › Конфігурація › Профіль",
     "serverName": "Назва (необов’язково)",
     "addServer": "Підключити",
@@ -1065,7 +1083,21 @@
     "unlinkSsoName": "Від’єднати SSO від облікового запису {{name}}",
     "confirmUnlinkSsoTitle": "Від’єднати SSO від облікового запису {{name}}?",
     "confirmUnlinkSsoMessage": "{{name}} більше не зможе відкрити цей обліковий запис через SSO, лише паролем. Обліковий запис можна знову пов’язати в його налаштуваннях.",
-    "confirmUnlinkSso": "Від’єднати"
+    "confirmUnlinkSso": "Від’єднати",
+    "statusTitle": "Стан інсталяції",
+    "statusOk": "Усе гаразд",
+    "statusCheck": "Потрібна перевірка",
+    "statusVersion": "Версія",
+    "statusUptime": "Працює вже",
+    "statusAnswers": "відповідає за {{ms}} мс",
+    "statusHttpError": "відповідає помилкою ({{status}})",
+    "statusNotApi": "API не відповідає за цією адресою",
+    "statusSilent": "не відповідає",
+    "statusNoServer": "немає сервера",
+    "statusDatabase": "База даних",
+    "statusUnreadable": "не читається",
+    "statusExtract": "Невдалі повні статті сьогодні",
+    "statusFailed": "Не вдалося прочитати стан інсталяції."
   },
   "servers": {
     "refreshTokenNotSaved": "Сервер додано, але його токен оновлення не вдалося зберегти. Введіть його знову в Налаштування › Стрічки › Сервери.",
@@ -1258,7 +1290,8 @@
       "feeds": "Стрічки",
       "labels": "Мітки",
       "actions": "Дії",
-      "servers": "Сервери"
+      "servers": "Сервери",
+      "settings": "Налаштування"
     },
     "labelAdd": "Додати мітку {{name}}",
     "labelRemove": "Прибрати мітку {{name}}",
@@ -1269,7 +1302,8 @@
     "filterStarredOff": "Показувати всі статті",
     "randomOn": "Показати випадкову вибірку",
     "randomOff": "Вийти з випадкової вибірки",
-    "labelCreate": "Створити мітку {{name}}"
+    "labelCreate": "Створити мітку {{name}}",
+    "setting": "Налаштування: {{name}}"
   },
   "dialog": {
     "cancel": "Скасувати",

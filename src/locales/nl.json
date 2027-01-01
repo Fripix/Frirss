@@ -129,9 +129,9 @@
     "scanIncludesRead": "gelezen inbegrepen",
     "scanStop": "Stoppen",
     "scanRetry": "Opnieuw proberen",
-    "scanStopped": "Zoekactie gestopt",
+    "scanStopped": "Zoeken gestopt",
     "scanOffline": "Offline — resultaten uit de beschikbare artikelen",
-    "scanNetworkError": "Verbinding verloren tijdens het doorzoeken",
+    "scanNetworkError": "Verbinding verloren tijdens het zoeken",
     "scanRateLimited": "Te veel aanvragen — probeer het over een minuut opnieuw",
     "endOfList": "Einde van de lijst",
     "endOfListMarkRead": "Alles als gelezen markeren",
@@ -268,7 +268,7 @@
       "articleOrder": "Volgorde van artikelen",
       "articleOrderNewest": "Nieuwste eerst",
       "articleOrderOldest": "Oudste eerst",
-      "articleOrderHint": "Oudste eerst past bij lezen in volgorde van verschijnen. Elke feed kan via zijn menu een eigen volgorde houden.",
+      "articleOrderHint": "Kies ‘Oudste eerst’ om in volgorde van verschijnen te lezen. Elke feed kan via zijn menu een eigen volgorde houden.",
       "articleSort": "Sorteren op",
       "articleSortReceived": "Ontvangstdatum",
       "articleSortPublished": "Publicatiedatum",
@@ -466,7 +466,6 @@
       "save": "Opslaan",
       "load": "Laden",
       "active": "Actief",
-      "deleteShort": "Verw.",
       "export": "Exporteren",
       "import": "Importeren",
       "imported": "Thema ‘{{name}}’ geïmporteerd en aan je thema’s toegevoegd",
@@ -606,7 +605,10 @@
       "testFail": "Het token is geweigerd.",
       "testRateLimited": "Op dit moment te veel verzoeken: het token kon niet worden getest. Probeer het over een minuut opnieuw.",
       "testInconclusive": "De test is niet voltooid: het token kon niet worden gecontroleerd. Probeer het opnieuw.",
-      "save": "Opslaan"
+      "save": "Opslaan",
+      "tokenShort": "Hoofdtoken",
+      "tokenStored": "opgeslagen",
+      "tokenNone": "geen"
     },
     "sections": {
       "reading": "Lezen",
@@ -632,7 +634,9 @@
       "previewSource": "Voorbeeldfeed",
       "previewTitle": "Voorbeeldtitel van artikel",
       "previewSummary": "Deze samenvattingsregel toont het effect van formaatwijzigingen.",
-      "previewBody": "De hoofdtekst volgt de schuifregelaar voor leesgrootte."
+      "previewBody": "De hoofdtekst volgt de schuifregelaar voor leesgrootte.",
+      "customColors": "Kleuren aanpassen",
+      "customColorsHint": "{{n}} kleuren, per zone"
     },
     "nav": {
       "back": "Terug"
@@ -755,7 +759,19 @@
       "ssoPassword": "Huidig wachtwoord",
       "ssoUnlink": "Ontkoppelen",
       "ssoUnlinked": "Account ontkoppeld van {{provider}}.",
-      "ssoUnlinkFailed": "Het account kon niet worden ontkoppeld."
+      "ssoUnlinkFailed": "Het account kon niet worden ontkoppeld.",
+      "sessionTitle": "Sessie",
+      "roleAdmin": "beheerder",
+      "roleUser": "gebruiker",
+      "viaPassword": "Aangemeld met wachtwoord",
+      "viaSso": "Aangemeld met SSO",
+      "logoutOthers": "Mijn andere apparaten afmelden",
+      "logoutOthersTitle": "Uw andere apparaten afmelden?",
+      "logoutOthersMessage": "Daar moet u opnieuw inloggen. Dit apparaat blijft aangemeld en uw wachtwoord verandert niet.",
+      "logoutOthersNone": "Er was geen ander apparaat aangemeld.",
+      "logoutOthersFailed": "Uw andere apparaten konden niet worden afgemeld.",
+      "logoutOthersDone_one": "{{count}} andere sessie gesloten.",
+      "logoutOthersDone_other": "{{count}} andere sessies gesloten."
     },
     "tooLarge": "Uw instellingen overschrijden de grootte die de server toestaat: de laatste wijzigingen blijven op dit apparaat. Een lichter logo of minder thema's maakt ruimte vrij.",
     "toolbars": {
@@ -906,7 +922,7 @@
     "serverUrl": "Server-URL",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "FreshRSS-gebruiker",
-    "freshrssPassword": "API-wachtwoord",
+    "freshrssPassword": "API-wachtwoord van FreshRSS",
     "freshrssPasswordHint": "Ingesteld in FreshRSS › Configuratie › Profiel",
     "serverName": "Naam (optioneel)",
     "addServer": "Verbinden",
@@ -1015,7 +1031,21 @@
     "unlinkSsoName": "SSO ontkoppelen van het account van {{name}}",
     "confirmUnlinkSsoTitle": "SSO ontkoppelen van het account van {{name}}?",
     "confirmUnlinkSsoMessage": "{{name}} kan dit account dan niet meer via SSO openen, alleen met het wachtwoord. Het account kan opnieuw worden gekoppeld via de Voorkeuren.",
-    "confirmUnlinkSso": "Ontkoppelen"
+    "confirmUnlinkSso": "Ontkoppelen",
+    "statusTitle": "Status van de installatie",
+    "statusOk": "Alles in orde",
+    "statusCheck": "Controle nodig",
+    "statusVersion": "Versie",
+    "statusUptime": "Draait al",
+    "statusAnswers": "antwoordt in {{ms}} ms",
+    "statusHttpError": "antwoordt met een fout ({{status}})",
+    "statusNotApi": "de API antwoordt niet op dit adres",
+    "statusSilent": "antwoordt niet",
+    "statusNoServer": "geen server",
+    "statusDatabase": "Database",
+    "statusUnreadable": "onleesbaar",
+    "statusExtract": "Volledige artikelen mislukt vandaag",
+    "statusFailed": "De status van de installatie kon niet worden gelezen."
   },
   "servers": {
     "refreshTokenNotSaved": "De server is toegevoegd, maar het ophaaltoken kon niet worden opgeslagen. Voer het opnieuw in via Voorkeuren › Feeds › Servers.",
@@ -1186,7 +1216,8 @@
       "feeds": "Feeds",
       "labels": "Labels",
       "actions": "Acties",
-      "servers": "Servers"
+      "servers": "Servers",
+      "settings": "Instellingen"
     },
     "labelAdd": "Label {{name}} toevoegen",
     "labelRemove": "Label {{name}} verwijderen",
@@ -1197,7 +1228,8 @@
     "filterStarredOff": "Alle artikelen tonen",
     "randomOn": "Willekeurige trekking tonen",
     "randomOff": "Willekeurige trekking verlaten",
-    "labelCreate": "Label {{name}} aanmaken"
+    "labelCreate": "Label {{name}} aanmaken",
+    "setting": "Instelling: {{name}}"
   },
   "dialog": {
     "cancel": "Annuleren",

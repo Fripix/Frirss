@@ -66,3 +66,37 @@ describe('se déconnecter ferme la session côté serveur', () => {
     expect(await me(await login())).toBe(200);
   });
 });
+
+/*
+ * Un appareil perdu se ferme sans changer de mot de passe (Préférences →
+ * Compte), et sans se déconnecter soi-même.
+ */
+describe('fermer mes autres sessions', () => {
+  const closeOthers = (value: string) => request(app).post('/api/auth/logout-others').set(bearer(value));
+
+  it('les autres appareils sont fermés, pas celui-ci, et la réponse dit combien', async () => {
+    await closeOthers(token);
+    const phone = await login();
+    const tablet = await login();
+    const res = await closeOthers(token);
+    expect([res.status, res.body]).toEqual([200, { ok: true, closed: 2 }]);
+    expect([await me(phone), await me(tablet), await me(token)]).toEqual([401, 401, 200]);
+    expect((await closeOthers(token)).body).toEqual({ ok: true, closed: 0 });
+  });
+
+  it('une session déjà expirée ne compte pas comme un appareil', async () => {
+    await closeOthers(token);
+    db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run('vieux', id, new Date(Date.now() - 60_000).toISOString());
+    expect((await closeOthers(token)).body.closed).toBe(0);
+    expect(db.prepare('SELECT 1 FROM sessions WHERE token = ?').get('vieux')).toBeUndefined();
+  });
+
+  it('un autre compte n’est pas touché, et sans session : 401', async () => {
+    const other = Number(db.prepare("INSERT INTO users (username, auth_provider) VALUES ('alice', 'oidc')").run().lastInsertRowid);
+    const theirs = jwt.sign({ userId: other }, getJwtSecret(), { algorithm: 'HS256' });
+    db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(theirs, other, new Date(Date.now() + 60_000).toISOString());
+    await closeOthers(token);
+    expect(await me(theirs)).toBe(200);
+    expect((await request(app).post('/api/auth/logout-others')).status).toBe(401);
+  });
+});

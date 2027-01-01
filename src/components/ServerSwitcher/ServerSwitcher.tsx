@@ -94,7 +94,7 @@ export default function ServerSwitcher() {
       </div>
 
       {menu && (
-        <ManageMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} onManage={() => { setMenu(null); openPreferences('feeds'); }} />
+        <ManageMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} onManage={() => { setMenu(null); openPreferences('feeds', 'servers'); }} />
       )}
     </nav>
   );

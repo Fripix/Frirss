@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import { render, cleanup, fireEvent, act, screen } from '@testing-library/react';
 import CommandPalette from './CommandPalette';
 import { useUiStore } from '../stores/uiStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore } from '../stores/aiStore';
+import { useAuthStore } from '../stores/authStore';
+import { useThemeStore } from '../stores/themeStore';
 import { AI_TRANSLATE_PROBE, AI_SUMMARIZE_PROBE, answerTranslateProbe } from '../lib/aiTranslateProbe';
 import { useToolbarCommands } from '../lib/toolbarCommands';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string, o?: { label?: string; value?: string; name?: string }) => (k === 'app.labelValue' ? `${o!.label} : ${o!.value}` : k === 'palette.setting' ? o!.name! : k) }),
+}));
 
 const provider = { id: 1, name: 'P', type: 'openai' as const, hasAdminKey: false, shared: false, hasUserKey: false, available: true };
 const ON = { enabled: true, providers: [provider], userKeysAllowed: false, dailyCap: 0, usageToday: 0, defaultProvider: 1 };
@@ -339,5 +343,80 @@ describe('CommandPalette — vue choisie en mode Focus (M3)', () => {
       unmount();
     }
     expect(order).toEqual(['select', 'focus', 'select', 'focus', 'select', 'focus']);
+  });
+});
+
+describe('CommandPalette — thèmes, réglages et pages des Préférences', () => {
+  const ids = () => Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.id.replace(/^palette-/, ''));
+  const type = (value: string) => fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+  beforeEach(() => {
+    useUiStore.setState({ commandPaletteOpen: true });
+    useFeedStore.setState({ selectedArticle: null, subscriptions: [], labels: [] });
+    useAuthStore.setState({ backendUser: { id: 1, username: 'alice', role: 'user' } as never, backendToken: 'tok' });
+    useAiStore.setState({ config: null });
+  });
+
+  it('chaque thème, sans celui déjà à l’écran, se charge d’ici', () => {
+    const load = vi.fn();
+    const before = useThemeStore.getState();
+    const [current, other] = before.savedThemes;
+    useThemeStore.setState({ theme: { ...before.theme, name: current.name }, loadSavedTheme: load } as never);
+    render(<CommandPalette />);
+    type('preferences.appearance.theme');
+    const shown = Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.textContent);
+    expect(shown.some((l) => l!.includes(other.name.replace(/^FriRSS /, '')))).toBe(true);
+    expect(shown.some((l) => l!.endsWith(`: ${current.name.replace(/^FriRSS /, '')}`))).toBe(false);
+    fireEvent.click(screen.getAllByRole('option').find((o) => o.textContent!.includes(other.name.replace(/^FriRSS /, '')))!);
+    expect(load).toHaveBeenCalledWith(other.name);
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+    useThemeStore.setState(before);
+  });
+
+  it('« Suivre le thème du système » bascule, et dit s’il est actif', () => {
+    const set = vi.fn();
+    const before = useThemeStore.getState();
+    useThemeStore.setState({ followSystem: true, setFollowSystem: set } as never);
+    render(<CommandPalette />);
+    type('preferences.themes.followSystem');
+    const option = document.getElementById('palette-action:followSystem')!;
+    expect(option.textContent).toContain('preferences.themes.active');
+    fireEvent.click(option);
+    expect(set).toHaveBeenCalledWith(false);
+    useThemeStore.setState(before);
+  });
+
+  it('chaque page des Préférences, sauf celles que ce compte n’a pas', () => {
+    render(<CommandPalette />);
+    const pages = () => ids().filter((i) => i.startsWith('action:prefs:')).map((i) => i.slice('action:prefs:'.length));
+    expect(pages()).toEqual(['reading', 'appearance', 'layout', 'keyboard', 'feeds', 'labels', 'offline', 'account']);
+    cleanup();
+    useAuthStore.setState({ backendUser: { id: 1, username: 'root', role: 'admin' } as never });
+    render(<CommandPalette />);
+    expect(pages()).toEqual(['reading', 'appearance', 'layout', 'keyboard', 'feeds', 'labels', 'offline', 'ai', 'account', 'admin']);
+    fireEvent.click(document.getElementById('palette-action:prefs:admin')!);
+    expect(useThemeStore.getState()).toMatchObject({ preferencesOpen: true, preferencesTab: 'admin' });
+    useThemeStore.getState().closePreferences();
+  });
+
+  it('rafraîchir les flux, et en ajouter un', async () => {
+    const refresh = vi.fn(async () => {});
+    useFeedStore.setState({ refresh } as never);
+    render(<CommandPalette />);
+    fireEvent.click(document.getElementById('palette-action:refresh')!);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => { useUiStore.setState({ commandPaletteOpen: true }); });
+    fireEvent.click(document.getElementById('palette-action:addFeed')!);
+    expect(screen.getByRole('dialog', { name: 'addFeed.title' })).toBeTruthy();
+    // La palette se referme sous la boîte ; le focus reste dans la boîte.
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    // ⌘K par-dessus, puis Échap : ce qui est tapé reste.
+    const url = screen.getByRole('dialog').querySelector('input')!;
+    fireEvent.change(url, { target: { value: 'https://a.example/f' } });
+    act(() => { useUiStore.setState({ commandPaletteOpen: true }); });
+    act(() => { useUiStore.setState({ commandPaletteOpen: false }); });
+    expect(screen.getByRole('dialog', { name: 'addFeed.title' }).querySelector('input')!.value).toBe('https://a.example/f');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

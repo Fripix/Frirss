@@ -23,7 +23,7 @@ vi.mock('../../api/backend', async (original) => {
     getMe: vi.fn(async () => null),
     getAdminUsers: vi.fn(async () => [{ id: 1, username: 'root', role: 'admin', active: true, auth_provider: 'local' }]),
     getAdminSettings: vi.fn(async () => ({ registrationEnabled: true, loginAnimation: 'none', oidcEnabled: true, redirectUri: 'https://frirss.test/cb' })),
-    getServers: vi.fn(async () => []),
+    getServers: vi.fn(async () => [{ id: 1, name: 'Maison', url: 'https://rss.frirss.test', freshrss_user: 'root', is_default: 1, has_refresh_token: true }]),
     getAiProviders: vi.fn(async () => ({ providers: [], settings: { enabled: true, userKeysAllowed: true, dailyCap: 50, defaultProvider: null } })),
     getAiSummaryProfiles: vi.fn(async () => ({ profiles: [], assignments: {}, defaultText: '', limits: { maxProfiles: 20, maxNameChars: 40, maxTextChars: 2000 } })),
   };
@@ -48,7 +48,7 @@ beforeAll(async () => { await i18n.changeLanguage('fr'); });
 beforeEach(() => {
   localStorage.clear();
   // Tout ce qui dépend d'un autre réglage est allumé : rien ne se cache.
-  useAuthStore.setState({ backendUser: { id: 1, username: 'root', role: 'admin', auth_provider: 'local' } as never, backendToken: 'tok' });
+  useAuthStore.setState({ backendUser: { id: 1, username: 'root', role: 'admin', auth_provider: 'local' } as never, backendToken: 'tok', activeServerId: 1 as never });
   useAiStore.setState({ config: { enabled: true, providers: [], userKeysAllowed: true, dailyCap: 50, usageToday: 0, defaultProvider: null } });
   useUiStore.setState({ limitReadingColumn: true, appLogo: 'data:image/png;base64,AA', logoMode: 'small', mutedWords: ['foot'] });
   useThemeStore.setState({ followSystem: true, labelColors: { 'user/-/label/Recettes': { color: '#ff0000' } } as never });
@@ -72,6 +72,8 @@ const NOT_A_SETTING = [
   '[data-routing-row]', '.ai-routing', 'ul.prefs-card',
   // La saisie d'un fichier ou d'un logo, dans le groupe du réglage.
   '[placeholder="https://example.com/logo.png"]',
+  // Ce qui se lit sans se régler : le compte connecté, l'état de l'instance.
+  '[data-pref-info]',
 ].join(', ');
 function unknownTo(settings: readonly Setting[], pane: HTMLElement, section: SettingSection): string[] {
   const spots = settings.filter((s) => s.section === section).map((s) => ({ s, spot: locateSetting(pane, s, text) }));
@@ -90,8 +92,8 @@ function unknownTo(settings: readonly Setting[], pane: HTMLElement, section: Set
   ];
 }
 
-/** Rien à régler derrière : un aperçu, des listes, et le choix du réglage que montre « Par flux et catégorie ». */
-const NOTHING_TO_SET = /^(Aperçu|Thèmes enregistrés \(\d+\)|Réglage à montrer)$/;
+/** Rien à régler derrière : un aperçu, des listes, le choix du réglage que montre « Par flux et catégorie », et la ligne qui replie le jeton (son champ, lui, est un réglage). */
+const NOTHING_TO_SET = /^(Aperçu|Jeton maître|Thèmes enregistrés \(\d+\)|Réglage à montrer)$/;
 
 describe('index des réglages — il suit les pages', () => {
   it.each(ALL)('%s : chaque réglage affiché est dans l’index', async (section) => {
@@ -128,9 +130,9 @@ describe('index des réglages — il suit les pages', () => {
       const full = path.join(dir, e.name);
       return e.isDirectory() ? files(full) : /\.tsx$/.test(e.name) && !/\.test\./.test(e.name) ? [full] : [];
     });
-    const cited = (src: string) => Array.from(src.matchAll(/<(?:PrefRow|Row|FontRow|TabResetButton|PrefHeading|BlockTitle)\b(?:(?!\/>|<\/)[\s\S])*?(?:\blabel=\{t\(|>\s*\{?t\()'([\w.-]+)'/g), (m) => m[1]);
+    const cited = (src: string) => Array.from(src.matchAll(/<(?:PrefRow|PrefFold|Row|FontRow|TabResetButton|PrefHeading|BlockTitle)\b(?:(?!\/>|<\/)[\s\S])*?(?:\blabel=\{t\(|>\s*\{?t\()'([\w.-]+)'/g), (m) => m[1]);
     const known = new Set(SETTINGS.map((s) => s.label));
-    const missing = files(path.join(process.cwd(), 'src/components/Preferences')).flatMap((f) => cited(fs.readFileSync(f, 'utf8'))).filter((k) => !known.has(k) && !k.startsWith('app.'));
+    const missing = files(path.join(process.cwd(), 'src/components/Preferences')).flatMap((f) => cited(fs.readFileSync(f, 'utf8'))).filter((k) => !known.has(k) && !k.startsWith('app.') && k !== 'preferences.refresh.tokenShort');
     expect([...new Set(missing)]).toEqual([]);
     expect(cited("<PrefRow\n  stacked\n  label={t('preferences.nouveau')} control={null} />")).toEqual(['preferences.nouveau']);
   });
@@ -140,7 +142,8 @@ describe('index des réglages — ce que chacun voit', () => {
   it('un compte SSO sans IA : ni administration, ni IA, ni mot de passe', () => {
     const plain = index({ sections: ALL.filter((s) => s !== 'ai' && s !== 'admin'), isAdmin: false, isLocal: false, ownKeys: false, sso: 'Authentik' });
     expect(new Set(plain.map((r) => r.setting.section))).toEqual(new Set(['reading', 'appearance', 'layout', 'keyboard', 'feeds', 'labels', 'offline', 'account']));
-    expect(plain.map((r) => r.setting.label).filter((l) => /password|account\.|sso/i.test(l))).toEqual([]);
+    expect(plain.map((r) => r.setting.label).filter((l) => /password|account\.(current|new|confirm)|sso/i.test(l))).toEqual([]);
+    expect(plain.map((r) => r.setting.label)).toContain('preferences.account.logoutOthers');
   });
 
   it('un compte avec l’IA, sans être administrateur : ses réglages, pas ceux de l’instance', () => {
@@ -165,6 +168,13 @@ describe('index des réglages — ce que chacun voit', () => {
 });
 
 describe('recherche d’un réglage', () => {
+  it('ce qui est replié, et les nouveaux blocs, se trouvent', () => {
+    expect(labels('jeton')).toContain('Jeton d’identification maître');
+    expect(labels('personnaliser')[0]).toBe('Personnaliser les couleurs');
+    expect(labels('deconnecter')).toContain('Déconnecter mes autres appareils');
+    expect(labels('etat de l instance')[0] ?? labels('etat')[0]).toBe('État de l’instance');
+  });
+
   it('sans accents, sans majuscules, mots dans le désordre', () => {
     expect(labels('REPLI')[0]).toBe('Replier les autres sections');
     expect(labels('etiquettes')[0]).toBe('Étiquettes');

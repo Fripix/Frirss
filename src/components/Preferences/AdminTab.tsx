@@ -7,6 +7,7 @@ import {
 } from '../../api/backend';
 import type { User } from '../../types';
 import BackupBlock from './admin/BackupBlock';
+import InstanceStatus from './admin/InstanceStatus';
 import ConfirmDialog from '../ConfirmDialog';
 import { PrefHeading } from './prefsUi';
 import ToggleSwitch from '../ToggleSwitch';
@@ -375,6 +376,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
 
   return (
     <div className="space-y-10">
+      <InstanceStatus active={active} />
       {/* ── Users ──────────────────────────────────────────── */}
       <div>
         <PrefHeading navLabel={t('admin.users')}>

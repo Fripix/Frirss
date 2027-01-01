@@ -129,9 +129,9 @@
     "scanIncludesRead": "gelesene eingeschlossen",
     "scanStop": "Stopp",
     "scanRetry": "Erneut versuchen",
-    "scanStopped": "Suchlauf angehalten",
+    "scanStopped": "Suche angehalten",
     "scanOffline": "Offline – Ergebnisse aus den verfügbaren Artikeln",
-    "scanNetworkError": "Verbindung während des Suchlaufs verloren",
+    "scanNetworkError": "Verbindung während der Suche verloren",
     "scanRateLimited": "Zu viele Anfragen – in einer Minute erneut versuchen",
     "endOfList": "Ende der Liste",
     "endOfListMarkRead": "Alle als gelesen markieren",
@@ -268,7 +268,7 @@
       "articleOrder": "Artikelreihenfolge",
       "articleOrderNewest": "Neueste zuerst",
       "articleOrderOldest": "Älteste zuerst",
-      "articleOrderHint": "Älteste zuerst eignet sich zum Lesen in Erscheinungsreihenfolge. Jeder Feed kann über sein Menü eine eigene Reihenfolge behalten.",
+      "articleOrderHint": "Wählen Sie „Älteste zuerst“, um in Erscheinungsreihenfolge zu lesen. Jeder Feed kann über sein Menü eine eigene Reihenfolge behalten.",
       "articleSort": "Sortieren nach",
       "articleSortReceived": "Empfangsdatum",
       "articleSortPublished": "Veröffentlichungsdatum",
@@ -466,7 +466,6 @@
       "save": "Speichern",
       "load": "Laden",
       "active": "Aktiv",
-      "deleteShort": "Löschen",
       "export": "Exportieren",
       "import": "Importieren",
       "imported": "Theme „{{name}}“ importiert und zu Ihren Themes hinzugefügt",
@@ -606,7 +605,10 @@
       "testFail": "Das Token wurde abgelehnt.",
       "testRateLimited": "Gerade zu viele Anfragen: Das Token konnte nicht geprüft werden. Versuchen Sie es in einer Minute erneut.",
       "testInconclusive": "Der Test wurde nicht abgeschlossen: Das Token konnte nicht geprüft werden. Versuchen Sie es erneut.",
-      "save": "Speichern"
+      "save": "Speichern",
+      "tokenShort": "Master-Token",
+      "tokenStored": "gespeichert",
+      "tokenNone": "keines"
     },
     "sections": {
       "reading": "Lesen",
@@ -632,7 +634,9 @@
       "previewSource": "Beispiel-Feed",
       "previewTitle": "Beispiel-Artikeltitel",
       "previewSummary": "Diese Zusammenfassungszeile zeigt die Wirkung von Größenänderungen.",
-      "previewBody": "Der Fließtext folgt dem Schieberegler für die Lesegröße."
+      "previewBody": "Der Fließtext folgt dem Schieberegler für die Lesegröße.",
+      "customColors": "Farben anpassen",
+      "customColorsHint": "{{n}} Farben, Bereich für Bereich"
     },
     "nav": {
       "back": "Zurück"
@@ -755,7 +759,19 @@
       "ssoPassword": "Aktuelles Passwort",
       "ssoUnlink": "Verknüpfung lösen",
       "ssoUnlinked": "Verknüpfung mit {{provider}} gelöst.",
-      "ssoUnlinkFailed": "Die Verknüpfung konnte nicht gelöst werden."
+      "ssoUnlinkFailed": "Die Verknüpfung konnte nicht gelöst werden.",
+      "sessionTitle": "Sitzung",
+      "roleAdmin": "Administrator",
+      "roleUser": "Benutzer",
+      "viaPassword": "Anmeldung mit Passwort",
+      "viaSso": "Anmeldung mit SSO",
+      "logoutOthers": "Meine anderen Geräte abmelden",
+      "logoutOthersTitle": "Ihre anderen Geräte abmelden?",
+      "logoutOthersMessage": "Dort müssen Sie sich neu anmelden. Dieses Gerät bleibt angemeldet, und Ihr Passwort ändert sich nicht.",
+      "logoutOthersNone": "Kein anderes Gerät war angemeldet.",
+      "logoutOthersFailed": "Ihre anderen Geräte konnten nicht abgemeldet werden.",
+      "logoutOthersDone_one": "{{count}} andere Sitzung beendet.",
+      "logoutOthersDone_other": "{{count}} andere Sitzungen beendet."
     },
     "tooLarge": "Ihre Einstellungen überschreiten die vom Server erlaubte Größe: Die letzten Änderungen bleiben auf diesem Gerät. Ein kleineres Logo oder weniger Themes schaffen Platz.",
     "toolbars": {
@@ -906,7 +922,7 @@
     "serverUrl": "Server-URL",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "FreshRSS-Benutzer",
-    "freshrssPassword": "API-Passwort",
+    "freshrssPassword": "FreshRSS-API-Passwort",
     "freshrssPasswordHint": "Konfiguriert in FreshRSS › Einstellungen › Profil",
     "serverName": "Name (optional)",
     "addServer": "Verbinden",
@@ -1015,7 +1031,21 @@
     "unlinkSsoName": "SSO-Verknüpfung des Kontos von {{name}} lösen",
     "confirmUnlinkSsoTitle": "SSO-Verknüpfung des Kontos von {{name}} lösen?",
     "confirmUnlinkSsoMessage": "{{name}} kann dieses Konto dann nicht mehr über SSO öffnen, nur noch mit dem Passwort. Das Konto lässt sich in seinen Einstellungen erneut verknüpfen.",
-    "confirmUnlinkSso": "Lösen"
+    "confirmUnlinkSso": "Lösen",
+    "statusTitle": "Zustand der Instanz",
+    "statusOk": "Alles in Ordnung",
+    "statusCheck": "Bitte prüfen",
+    "statusVersion": "Version",
+    "statusUptime": "In Betrieb seit",
+    "statusAnswers": "antwortet in {{ms}} ms",
+    "statusHttpError": "antwortet mit einem Fehler ({{status}})",
+    "statusNotApi": "die API antwortet unter dieser Adresse nicht",
+    "statusSilent": "antwortet nicht",
+    "statusNoServer": "kein Server",
+    "statusDatabase": "Datenbank",
+    "statusUnreadable": "nicht lesbar",
+    "statusExtract": "Heute fehlgeschlagene vollständige Artikel",
+    "statusFailed": "Der Zustand der Instanz konnte nicht gelesen werden."
   },
   "servers": {
     "refreshTokenNotSaved": "Der Server wurde hinzugefügt, aber sein Abruf-Token konnte nicht gespeichert werden. Geben Sie es unter Einstellungen › Feeds › Server erneut ein.",
@@ -1186,7 +1216,8 @@
       "feeds": "Feeds",
       "labels": "Labels",
       "actions": "Aktionen",
-      "servers": "Server"
+      "servers": "Server",
+      "settings": "Einstellungen"
     },
     "labelAdd": "Label {{name}} hinzufügen",
     "labelRemove": "Label {{name}} entfernen",
@@ -1197,7 +1228,8 @@
     "filterStarredOff": "Alle Artikel anzeigen",
     "randomOn": "Zufallsauswahl anzeigen",
     "randomOff": "Zufallsauswahl verlassen",
-    "labelCreate": "Label {{name}} erstellen"
+    "labelCreate": "Label {{name}} erstellen",
+    "setting": "Einstellung: {{name}}"
   },
   "dialog": {
     "cancel": "Abbrechen",

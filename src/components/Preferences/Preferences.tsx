@@ -14,23 +14,21 @@ import AccountTab from './AccountTab';
 import AppearanceTab from './AppearanceTab';
 import LayoutTab from './LayoutTab';
 import SettingsSearch from './SettingsSearch';
-import { controlOf, locateSetting, type Setting } from './settingsIndex';
+import { controlOf, locateSetting, SETTINGS, type Setting } from './settingsIndex';
+import { revealFolds } from './prefsFold';
 import AiTab from './AiTab';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { COLOR_HIGHLIGHT_MAP } from './colorHighlight';
 import { useModeThemeNotice } from './useModeThemeNotice';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { PREFS_SECTIONS, visiblePrefsSections, type PrefsSection as SectionId } from '../../lib/prefsSections';
 
 interface HighlightRect { top: number; left: number; width: number; height: number }
 
-type SectionId = 'reading' | 'appearance' | 'layout' | 'keyboard' | 'feeds' | 'labels' | 'offline' | 'ai' | 'account' | 'admin';
-
-const ALL_SECTIONS: readonly SectionId[] = ['reading', 'appearance', 'layout', 'keyboard', 'feeds', 'labels', 'offline', 'ai', 'account', 'admin'];
-
 function sectionOf(tab: string | null | undefined): SectionId {
   if (!tab) return 'reading';
-  return (ALL_SECTIONS as readonly string[]).includes(tab) ? (tab as SectionId) : 'reading';
+  return (PREFS_SECTIONS as readonly string[]).includes(tab) ? (tab as SectionId) : 'reading';
 }
 
 /** Icônes de la navigation : même famille (contour 1,6) que le reste de l'interface. */
@@ -59,6 +57,9 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
 const POINT_MS = 4000;
 /** Le temps laissé au serveur pour compléter la page (Administration, IA). */
 const SEEK_MS = 5000;
+
+/** Où mène chaque intention d'ouverture (`openPreferences(section, intention)`). */
+const INTENT_TARGETS: Record<string, string> = { refreshToken: 'preferences.refresh.tokenLabel', servers: 'servers.label' };
 
 const NO_SUBS: SubSection[] = [];
 /** Sections d'un seul tenant : sur téléphone, elles s'ouvrent au lieu de se déplier. */
@@ -188,9 +189,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
 
   const isAdmin = useAuthStore((s) => s.backendUser?.role === 'admin');
   const aiOn = useAiStore(aiEnabled);
-  const showAi = aiOn || isAdmin;
-  const sections = ALL_SECTIONS
-    .filter((id) => (id === 'ai' ? showAi : id === 'admin' ? isAdmin : true))
+  const sections = visiblePrefsSections({ isAdmin, aiOn })
     .map((id) => ({ id, label: t(`preferences.sections.${id}`) }));
 
   // ── Navigation dépliable ─────────────────────────────────────────────
@@ -476,6 +475,8 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     const pane = sc?.querySelector<HTMLElement>(`[data-pane="${s.section}"]`);
     if (!sc || !pane) return { el: null, top: 0 };
     const spot = locateSetting(pane, s, (key) => t(key, { provider: ssoName.current }));
+    // Avant de mesurer : dans une partie repliée, la ligne n'a pas de place.
+    if (spot?.row && last?.el !== spot.row) revealFolds(spot.row);
     const heads = Array.from(pane.querySelectorAll<HTMLElement>('[data-pref-sub]'));
     const i = spot?.sub ? heads.indexOf(spot.sub) : 0;
     const el = spot?.row ?? spot?.sub ?? null;
@@ -547,6 +548,23 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
     acts.forEach((type) => panel.addEventListener(type, stop, { capture: true, passive: true }));
     stopSeek.current = stop;
   }
+
+  // Ouvertes pour montrer un endroit précis (le jeton de relève depuis le
+  // bandeau, les serveurs depuis leur barre) : le même chemin qu'un réglage
+  // trouvé par la recherche. Après l'effet qui pose la section et le focus.
+  const intent = useThemeStore((s) => s.preferencesIntent);
+  useEffect(() => {
+    const target = SETTINGS.find((s) => s.label === INTENT_TARGETS[intent ?? '']);
+    if (!target) return;
+    useThemeStore.getState().clearPreferencesIntent();
+    if (target.section === tab && !(isMobile && showNav)) { seekSetting(target); return; }
+    pendingSetting.current = target;
+    setVisited((cur) => (cur.has(target.section) ? cur : new Set(cur).add(target.section)));
+    setTab(target.section);
+    setShowNav(false);
+    // Une seule fois par demande : les autres valeurs sont celles du moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent, preferencesOpenId]);
 
   // L'indicateur de la section active, mesuré dans la liste.
   const [pill, setPill] = useState<{ y: number; h: number } | null>(null);

@@ -7,7 +7,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useBackLayer } from '../hooks/useAndroidBack';
 import { useThemeStore } from '../stores/themeStore';
 import { useFeedStore, READ_LATER_LABEL } from '../stores/feedStore';
-import { useAiStore, aiUsable } from '../stores/aiStore';
+import { useAiStore, aiEnabled, aiUsable } from '../stores/aiStore';
 import { useAuthStore } from '../stores/authStore';
 import { displayServers, hostnameOf } from '../lib/serverList';
 import { switchToServer } from '../lib/switchServer';
@@ -15,6 +15,9 @@ import { paletteOptionId, rankCommands, type Command } from '../lib/commandPalet
 import { translateWouldAct, summarizeWouldAct } from '../lib/aiTranslateProbe';
 import { probeToolbarCommands, runToolbarCommand } from '../lib/toolbarCommands';
 import { nameOwners, takenBy } from '../lib/labelNames';
+import { visiblePrefsSections } from '../lib/prefsSections';
+import { useModeThemeNotice } from './Preferences/useModeThemeNotice';
+import AddFeedDialog from './Sidebar/AddFeedDialog';
 
 /**
  * Les offres des barres portent le libellé de leur bouton. Celle dont le
@@ -38,6 +41,10 @@ export default function CommandPalette() {
   const open = useUiStore((s) => s.commandPaletteOpen);
   const setOpen = useUiStore((s) => s.setCommandPaletteOpen);
   useReturnFocus(open);
+  // « Ajouter un flux » ouvre la même boîte que la barre latérale, qui n'est
+  // pas toujours là (téléphone, mode Focus).
+  const [addingFeed, setAddingFeed] = useState(false);
+  useReturnFocus(addingFeed);
   const paletteRef = useRef<HTMLDivElement>(null);
   useFocusTrap(paletteRef, open);
   // Android : le retour ferme cette surface, elle seule (M-08).
@@ -53,6 +60,14 @@ export default function CommandPalette() {
   const unreadCounts = useFeedStore((s) => s.unreadCounts);
   const hasOpenArticle = useFeedStore((s) => !!s.selectedArticle);
   const aiAvailable = useAiStore(aiUsable);
+  const aiOn = useAiStore(aiEnabled);
+  const isAdmin = useAuthStore((s) => s.backendUser?.role === 'admin');
+  const savedThemes = useThemeStore((s) => s.savedThemes);
+  const themeName = useThemeStore((s) => s.theme.name);
+  const followSystem = useThemeStore((s) => s.followSystem);
+  const sayMode = useModeThemeNotice();
+  const sayModeRef = useRef(sayMode);
+  useEffect(() => { sayModeRef.current = sayMode; });
 
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -141,15 +156,14 @@ export default function CommandPalette() {
 
     const actions: Array<[string, string, () => void]> = [
       ['search', t('articleList.search'), () => window.dispatchEvent(new CustomEvent('frirss:open-search'))],
+      ['refresh', t('sidebar.refresh'), () => { void feedStore.refresh(); }],
+      ['addFeed', t('sidebar.addFeed'), () => setAddingFeed(true)],
       ['shortcuts', t('preferences.shortcuts.helpTitle'), () => useUiStore.getState().setShortcutHelpOpen(true)],
       // Le ☰ vit dans la barre de la liste, masquable : la palette garde la sortie.
       ['toggleSidebar', t('preferences.shortcuts.toggleSidebar'), () => useUiStore.getState().toggleSidebar()],
       ['layout2', t('articleList.listOnly'), () => setPanelLayout('2')],
       ['layout3', t('articleList.listAndReading'), () => setPanelLayout('3')],
       ['layoutGrid', t('articleList.gridLayout'), () => setPanelLayout('grid')],
-      ['prefsReading', t('preferences.sections.reading'), () => openPreferences('reading')],
-      ['prefsAppearance', t('preferences.sections.appearance'), () => openPreferences('appearance')],
-      ['prefsFeeds', t('preferences.sections.feeds'), () => openPreferences('feeds')],
       // Le « + » de la barre des serveurs, masquée d'office avec un seul serveur.
       ['addServer', t('servers.addTitle'), () => openPreferences('feeds', 'addServer')],
     ];
@@ -185,8 +199,40 @@ export default function CommandPalette() {
       });
     }
 
+    // Les réglages, en dernier : sans rien taper, la liste s'arrête à quarante
+    // lignes, et les actions d'ici passent avant. Le nom seul (« Compte »,
+    // « Night ») compte comme un début de libellé.
+    out.push({
+      id: 'action:followSystem',
+      label: t('palette.setting', { name: t('preferences.themes.followSystem') }),
+      group: 'settings',
+      hint: followSystem ? t('preferences.themes.active') : undefined,
+      run: () => { close(); useThemeStore.getState().setFollowSystem(!followSystem); },
+    });
+    for (const { name } of savedThemes) {
+      if (name === themeName) continue;
+      const short = name.replace(/^FriRSS /, '');
+      out.push({
+        id: `theme:${name}`,
+        label: t('app.labelValue', { label: t('preferences.appearance.theme'), value: short }),
+        keywords: [short, name],
+        group: 'settings',
+        run: () => { close(); sayModeRef.current(() => useThemeStore.getState().loadSavedTheme(name)); },
+      });
+    }
+    for (const section of visiblePrefsSections({ isAdmin, aiOn })) {
+      const name = t(`preferences.sections.${section}`);
+      out.push({
+        id: `action:prefs:${section}`,
+        label: t('app.labelValue', { label: t('preferences.title'), value: name }),
+        keywords: [name],
+        group: 'settings',
+        run: () => { close(); openPreferences(section); },
+      });
+    }
+
     return out;
-  }, [open, subscriptions, labels, unreadCounts, servers, activeServerId, serverUrl, hasOpenArticle, aiAvailable, t, setOpen, setPanelLayout, openPreferences]);
+  }, [open, subscriptions, labels, unreadCounts, servers, activeServerId, serverUrl, hasOpenArticle, aiAvailable, aiOn, isAdmin, savedThemes, themeName, followSystem, t, setOpen, setPanelLayout, openPreferences]);
 
   // Le volet de lecture accepte-t-il une étiquette nouvelle ? (sonde à l'ouverture)
   const canCreateLabel = useMemo(
@@ -248,7 +294,9 @@ export default function CommandPalette() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open, setOpen]);
 
-  if (!open) return null;
+  // À la même place, palette ouverte ou non : ⌘K par-dessus ne vide pas la saisie.
+  const addFeed = addingFeed && <AddFeedDialog onClose={() => setAddingFeed(false)} />;
+  if (!open) return <>{addFeed}{null}</>;
 
   // Écouté sur toute la boîte, pas sur le seul champ : une option qui a pris
   // le focus (un clic, un lecteur d'écran) laissait Échap et les flèches sans
@@ -282,7 +330,7 @@ export default function CommandPalette() {
     else sections.push({ group: command.group, rows: [{ command, index }] });
   });
 
-  return createPortal(
+  return <>{addFeed}{createPortal(
     <div className="palette-backdrop" onClick={() => setOpen(false)} role="presentation">
       <div
         ref={paletteRef}
@@ -347,5 +395,5 @@ export default function CommandPalette() {
       </div>
     </div>,
     document.body
-  );
+  )}</>;
 }

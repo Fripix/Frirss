@@ -19,7 +19,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../api/backend', () => ({
-  getAdminUsers: vi.fn(), getAdminSettings: vi.fn(async () => ({})), createAdminUser: vi.fn(),
+  getInstanceStatus: vi.fn(() => new Promise(() => {})), getAdminUsers: vi.fn(), getAdminSettings: vi.fn(async () => ({})), createAdminUser: vi.fn(),
   updateAdminUser: vi.fn(), deleteAdminUser: vi.fn(), setAdminUserPassword: vi.fn(), updateAdminSettings: vi.fn(),
   unlinkAdminUserSso: vi.fn(),
 }));

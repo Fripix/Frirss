@@ -130,8 +130,8 @@ export default function RefreshTokenField({ serverId, isActive, configured, onSa
       </div>
 
       {/* Avertissement de portée — ce jeton donne aussi accès en lecture à
-          tout, pas seulement au rafraîchissement : il reste dans le flux
-          plutôt que replié derrière un dépliant. */}
+          tout, pas seulement au rafraîchissement : toujours à côté du champ.
+          Les Préférences replient les deux ensemble (`ServerRow`). */}
       <div
         className="px-4 py-3 rounded-lg text-[13px] flex items-start gap-2"
         style={{ background: 'var(--danger-light)', color: 'var(--danger)', border: '1px solid var(--danger)' }}

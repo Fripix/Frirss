@@ -129,9 +129,9 @@
     "scanIncludesRead": "包含已读",
     "scanStop": "停止",
     "scanRetry": "重试",
-    "scanStopped": "扫描已停止",
+    "scanStopped": "搜索已停止",
     "scanOffline": "离线 — 结果来自可用的文章",
-    "scanNetworkError": "扫描过程中连接中断",
+    "scanNetworkError": "搜索过程中连接中断",
     "scanRateLimited": "请求过多 — 请一分钟后重试",
     "endOfList": "列表末尾",
     "endOfListMarkRead": "全部标为已读",
@@ -268,7 +268,7 @@
       "articleOrder": "文章排序",
       "articleOrderNewest": "最新在前",
       "articleOrderOldest": "最早在前",
-      "articleOrderHint": "最早在前适合按发布顺序阅读。每个订阅源都可以在其菜单中保留自己的排序。",
+      "articleOrderHint": "选择“最早在前”可按发布顺序阅读。每个订阅源都可以在其菜单中保留自己的排序。",
       "articleSort": "排序依据",
       "articleSortReceived": "接收日期",
       "articleSortPublished": "发布日期",
@@ -466,7 +466,6 @@
       "save": "保存",
       "load": "加载",
       "active": "当前使用",
-      "deleteShort": "删除",
       "export": "导出",
       "import": "导入",
       "imported": "主题“{{name}}”已导入并添加到您的主题",
@@ -606,7 +605,10 @@
       "testFail": "令牌被拒绝。",
       "testRateLimited": "当前请求过多：无法测试该令牌。请一分钟后重试。",
       "testInconclusive": "测试未完成：无法验证该令牌。请重试。",
-      "save": "保存"
+      "save": "保存",
+      "tokenShort": "主令牌",
+      "tokenStored": "已保存",
+      "tokenNone": "无"
     },
     "sections": {
       "reading": "阅读",
@@ -632,7 +634,9 @@
       "previewSource": "示例订阅源",
       "previewTitle": "示例文章标题",
       "previewSummary": "此行摘要用于展示字号变化的效果。",
-      "previewBody": "正文文字跟随阅读字号滑块。"
+      "previewBody": "正文文字跟随阅读字号滑块。",
+      "customColors": "自定义颜色",
+      "customColorsHint": "{{n}} 种颜色，按区域分组"
     },
     "nav": {
       "back": "返回"
@@ -755,7 +759,19 @@
       "ssoPassword": "当前密码",
       "ssoUnlink": "解除关联",
       "ssoUnlinked": "账户已解除与 {{provider}} 的关联。",
-      "ssoUnlinkFailed": "无法解除账户关联。"
+      "ssoUnlinkFailed": "无法解除账户关联。",
+      "sessionTitle": "会话",
+      "roleAdmin": "管理员",
+      "roleUser": "用户",
+      "viaPassword": "使用密码登录",
+      "viaSso": "使用 SSO 登录",
+      "logoutOthers": "退出我的其他设备",
+      "logoutOthersTitle": "退出你的其他设备？",
+      "logoutOthersMessage": "这些设备需要重新登录。当前设备保持登录，密码不变。",
+      "logoutOthersNone": "没有其他设备处于登录状态。",
+      "logoutOthersFailed": "无法退出你的其他设备。",
+      "logoutOthersDone_one": "已关闭其他 {{count}} 个会话。",
+      "logoutOthersDone_other": "已关闭其他 {{count}} 个会话。"
     },
     "tooLarge": "您的设置超出了服务器允许的大小：最近的更改仅保留在此设备上。使用更小的徽标或减少主题可释放空间。",
     "toolbars": {
@@ -906,7 +922,7 @@
     "serverUrl": "服务器地址",
     "serverPlaceholder": "https://rss.example.com",
     "freshrssUser": "FreshRSS 用户名",
-    "freshrssPassword": "API 密码",
+    "freshrssPassword": "FreshRSS API 密码",
     "freshrssPasswordHint": "在 FreshRSS › 设置 › 账户（或个人资料）中配置",
     "serverName": "名称（可选）",
     "addServer": "连接",
@@ -1015,7 +1031,21 @@
     "unlinkSsoName": "解除 {{name}} 账户的 SSO 关联",
     "confirmUnlinkSsoTitle": "解除 {{name}} 账户的 SSO 关联？",
     "confirmUnlinkSsoMessage": "{{name}} 将无法再通过 SSO 打开此账户，只能使用密码。可在其偏好设置中重新关联。",
-    "confirmUnlinkSso": "解除关联"
+    "confirmUnlinkSso": "解除关联",
+    "statusTitle": "实例状态",
+    "statusOk": "一切正常",
+    "statusCheck": "需要检查",
+    "statusVersion": "版本",
+    "statusUptime": "已运行",
+    "statusAnswers": "响应时间 {{ms}} 毫秒",
+    "statusHttpError": "返回错误（{{status}}）",
+    "statusNotApi": "此地址上的 API 没有响应",
+    "statusSilent": "无响应",
+    "statusNoServer": "没有服务器",
+    "statusDatabase": "数据库",
+    "statusUnreadable": "无法读取",
+    "statusExtract": "今天失败的全文文章",
+    "statusFailed": "无法读取实例状态。"
   },
   "servers": {
     "refreshTokenNotSaved": "服务器已添加，但其刷新令牌未能保存。请在 偏好设置 › 订阅源 › 服务器 中重新输入。",
@@ -1186,7 +1216,8 @@
       "feeds": "订阅源",
       "labels": "标签",
       "actions": "操作",
-      "servers": "服务器"
+      "servers": "服务器",
+      "settings": "设置"
     },
     "labelAdd": "添加标签 {{name}}",
     "labelRemove": "移除标签 {{name}}",
@@ -1197,7 +1228,8 @@
     "filterStarredOff": "显示所有文章",
     "randomOn": "显示随机抽取",
     "randomOff": "退出随机抽取",
-    "labelCreate": "创建标签 {{name}}"
+    "labelCreate": "创建标签 {{name}}",
+    "setting": "设置：{{name}}"
   },
   "dialog": {
     "cancel": "取消",

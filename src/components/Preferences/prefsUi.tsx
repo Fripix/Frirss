@@ -1,6 +1,7 @@
-import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useThemeStore } from '../../stores/themeStore';
 import { contrastRatio } from '../../lib/readableText';
+import { UNFOLD } from './prefsFold';
 
 /**
  * Briques communes du panneau Préférences.
@@ -106,6 +107,56 @@ export function PrefRow({ label, hint, control, stacked, disabled, labelFor, hin
     <div className="prefs-row flex items-start justify-between gap-4 select-none">
       {text}
       <span className="prefs-row-control flex-shrink-0 mt-0.5">{control}</span>
+    </div>
+  );
+}
+
+/**
+ * Une partie repliée, fermée au départ : un bouton à chevron, et son contenu
+ * dessous. Ce qu'on règle rarement (38 couleurs, un jeton) ne s'étale plus sous
+ * ce qu'on règle souvent. Le contenu reste monté (`prefsFold.ts`).
+ */
+export function PrefFold({ label, hint, value, children, onToggle }: {
+  label: string;
+  hint?: string;
+  /** L'état en un mot, à droite (« enregistré »). */
+  value?: string;
+  children: ReactNode;
+  onToggle?: (open: boolean) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const body = useRef<HTMLDivElement>(null);
+  // Avant la peinture : une section qui s'ouvre sur un réglage replié envoie
+  // l'événement dans son propre effet de mise en page, dès le premier rendu.
+  useLayoutEffect(() => {
+    const el = body.current;
+    const unfold = () => setOpen(true);
+    el?.addEventListener(UNFOLD, unfold);
+    return () => el?.removeEventListener(UNFOLD, unfold);
+  }, []);
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => { setOpen(!open); onToggle?.(!open); }}
+        className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-[44px] rounded-lg text-left transition-colors hover-tint"
+        style={{ border: '1px solid var(--panel-border)' }}
+      >
+        <span className="min-w-0">
+          <span className="prefs-label block">{label}</span>
+          {hint && <span className="prefs-hint block">{hint}</span>}
+        </span>
+        <span className="flex items-center gap-2 flex-shrink-0 text-[13px]" style={{ color: 'var(--list-summary)' }}>
+          {value}
+          <svg className={`w-3 h-3 transition-transform ${open ? 'rotate-90' : 'rtl:rotate-180'}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
+          </svg>
+        </span>
+      </button>
+      <div ref={body} id={id} data-pref-fold="" hidden={!open} className="pt-3">{children}</div>
     </div>
   );
 }

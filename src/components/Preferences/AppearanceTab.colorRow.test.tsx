@@ -30,6 +30,7 @@ describe('Préférences › Apparence › une ligne de couleur', () => {
   });
 
   it('la valeur se borne sur téléphone, et se lit en entier ailleurs que dans la ligne', () => {
+    fireEvent.click(screen.getByRole('button', { name: /customColors/ }));
     const value = screen.getByRole('button', { name: `${NAME} : ${VALUE}` });
     expect(value.classList.contains('prefs-color-value')).toBe(true);
     expect(value.classList.contains('truncate')).toBe(true);

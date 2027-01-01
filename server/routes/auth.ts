@@ -253,6 +253,17 @@ router.post('/logout', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ── POST /api/auth/logout-others ────────────────────────────────────
+// Un appareil perdu se ferme sans changer de mot de passe. `closed` ne compte
+// que les sessions encore ouvertes : une expirée n'est plus un appareil.
+router.post('/logout-others', requireAuth, (req, res) => {
+  const closed = db.transaction(() => {
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ? AND expires_at <= ?').run(req.user.id, req.token, new Date().toISOString());
+    return db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, req.token).changes;
+  })();
+  res.json({ ok: true, closed });
+});
+
 // ── GET /api/auth/me ────────────────────────────────────────────────
 router.get('/me', requireAuth, (req, res) => {
   // `sso_linked` : le client propose « Lier au SSO » seulement s'il ne l'est pas.

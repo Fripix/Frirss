@@ -11,6 +11,7 @@ vi.mock('../../lib/switchServer', () => ({ switchToServer: vi.fn() }));
 vi.mock('../../hooks/useBreakpoint', () => ({ useBreakpoint: () => 'desktop' }));
 
 import ServerSwitcher from './ServerSwitcher';
+import { useThemeStore } from '../../stores/themeStore';
 import { useAuthStore } from '../../stores/authStore';
 
 afterEach(cleanup);
@@ -37,5 +38,12 @@ describe('ServerSwitcher — menu contextuel', () => {
     open();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByText('servers.manage')).toBeNull();
+  });
+
+  // Les serveurs ne sont plus en tête de la page Flux.
+  it('« Gérer » mène aux serveurs, pas au haut de la page', () => {
+    open();
+    fireEvent.click(screen.getByText('servers.manage'));
+    expect(useThemeStore.getState()).toMatchObject({ preferencesTab: 'feeds', preferencesIntent: 'servers' });
   });
 });
