@@ -40,9 +40,12 @@ export function renameSavedSearches(all: readonly SavedSearch[], serverId: strin
   return all.map((s) => (s?.server === String(serverId ?? '') && s.view?.id === oldId ? { ...s, view: { id: newId, title } } : s));
 }
 
-/** L'ajoute à la fin, ou la retire. Au-delà du plafond, la plus ancienne part. */
+/** L'ajoute à la fin, ou la retire. Au-delà du plafond, la plus ancienne de ce serveur part : celles d'un autre ne se voient pas d'ici. */
 export function toggleSavedSearch(all: readonly SavedSearch[], search: SavedSearch): SavedSearch[] {
   const list = Array.isArray(all) ? all.filter((s) => !!s && typeof s.q === 'string') : [];
   const others = list.filter((s) => keyOf(s) !== keyOf(search));
-  return others.length < list.length ? others : [...others, search].slice(-MAX_SAVED_SEARCHES);
+  if (others.length < list.length) return others;
+  const here = others.filter((s) => s.server === search.server);
+  const extra = new Set(here.slice(0, Math.max(0, here.length + 1 - MAX_SAVED_SEARCHES)));
+  return [...others.filter((s) => !extra.has(s)), search];
 }

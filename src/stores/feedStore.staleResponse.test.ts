@@ -295,6 +295,87 @@ describe('silentRefresh en vol pendant un geste', () => {
   });
 });
 
+describe('un ✓ refusé rend sa ligne à sa place', () => {
+  // Arrivés dans cet ordre, publiés dans un autre : seul le tri par publication suit les dates.
+  const dated = (n: number, published: number) => ({ ...item(n), published });
+  const rows = [dated(4, 100), dated(3, 900), dated(2, 400), dated(1, 800)];
+  async function refuse(i: number, set: object, list = rows) {
+    const env = await load();
+    const { api, useFeedStore } = env;
+    const { useUiStore } = await import('./uiStore');
+    useUiStore.setState(set as never);
+    vi.mocked(api.getStreamContents).mockResolvedValue(page(...list) as never);
+    useFeedStore.getState().selectView(feed1, 'unread');
+    await settled();
+    const before = useFeedStore.getState().articles.map((a) => a.id);
+    vi.mocked(api.markAsRead).mockRejectedValueOnce(Object.assign(new Error('refus'), { response: { status: 403 } }));
+    await useFeedStore.getState().toggleRead(useFeedStore.getState().articles[i]);
+    return { before, after: useFeedStore.getState().articles.map((a) => a.id) };
+  }
+
+  it.each([0, 1, 2, 3])('ordre par défaut, ligne %i', async (i) => {
+    const { before, after } = await refuse(i, {});
+    expect(after).toEqual(before);
+  });
+
+  it('« Plus anciens d’abord »', async () => {
+    const { before, after } = await refuse(1, { articleOrder: 'oldest' }, [...rows].reverse());
+    expect(after).toEqual(before);
+  });
+
+  it.each([0, 1, 2, 3])('tri par date de publication, ligne %i', async (i) => {
+    const { before, after } = await refuse(i, { articleSort: 'published' }, [...rows].sort((a, b) => b.published - a.published));
+    expect(after).toEqual(before);
+  });
+});
+
+describe('sous Non lus, l’article ouvert que la relecture ne rend plus', () => {
+  /** Ouvert, donc lu ; une relecture part, `act` se fait pendant son vol, et elle répond sans lui. */
+  async function reread(act: (env: Env) => unknown, published = false) {
+    const env = await load();
+    const { api, useFeedStore } = env;
+    const { useUiStore } = await import('./uiStore');
+    if (published) useUiStore.setState({ articleSort: 'published' } as never);
+    vi.mocked(api.getStreamContents).mockResolvedValue(page(item(3), item(2), item(1)) as never);
+    useFeedStore.getState().selectView(feed1, 'unread');
+    await settled();
+    useFeedStore.getState().selectArticle(useFeedStore.getState().articles[1]);
+    await settled();
+    const live = deferred();
+    vi.mocked(api.getStreamContents).mockImplementation(() => live.promise as never);
+    const p = useFeedStore.getState().silentRefresh();
+    await flush();
+    await act(env);
+    live.resolve(page(item(3), item(1)));
+    await p; await settled();
+    const s = useFeedStore.getState();
+    return { rows: s.articles.map((a) => `${a.title} ${a.read ? 'lu' : 'non lu'}`), open: s.selectedArticle?.read };
+  }
+  const unread = ({ useFeedStore }: Env) => useFeedStore.getState().toggleRead(useFeedStore.getState().selectedArticle!);
+
+  it('remis en non lu pendant le vol : sa ligne le dit aussi', async () => {
+    expect(await reread(unread)).toEqual({ rows: ['T3 non lu', 'T2 non lu', 'T1 non lu'], open: false });
+  });
+
+  it('rien touché : sa ligne reste lue, à sa place', async () => {
+    expect(await reread(() => {})).toEqual({ rows: ['T3 non lu', 'T2 lu', 'T1 non lu'], open: true });
+  });
+
+  it('resté non lu ici, lu sur un autre appareil : sa ligne dit lu, comme FreshRSS', async () => {
+    const env = await load();
+    const { api, useFeedStore } = env;
+    vi.mocked(api.getStreamContents).mockResolvedValue(page(item(3), item(2), item(1)) as never);
+    useFeedStore.getState().selectView(feed1, 'unread');
+    await settled();
+    useFeedStore.getState().selectArticle(useFeedStore.getState().articles[1]);
+    await settled();
+    await unread(env);
+    vi.mocked(api.getStreamContents).mockResolvedValue(page(item(3), item(1)) as never);
+    await useFeedStore.getState().silentRefresh();
+    expect(useFeedStore.getState().articles.map((a) => a.read)).toEqual([false, true, false]);
+  });
+});
+
 describe('les autres écrivains de cache', () => {
   it('une page préchargée en vol ne repeint pas la ligne non lue', async () => {
     const env = await load();

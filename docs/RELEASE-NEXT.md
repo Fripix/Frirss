@@ -188,12 +188,19 @@ la release publiée.
 - « Tout lu » ne marque plus les articles arrivés après l'affichage de la liste.
 - Un article remis en non lu pendant ou juste après « Tout lu », ou « Tout lu
   au-dessus / en dessous », le reste.
+- **« Annuler » après « Tout lu »** rend aussi le nombre de non lus du flux, même
+  rouvert entre-temps : il restait à zéro.
 - **« Annuler » va au bout** : interrompu par une coupure ou une page rechargée,
   il se termine au retour de la connexion.
 - Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
 - Changer de serveur au mauvais moment (renommage, préparation hors ligne,
   écriture refusée) ne mélange plus les deux serveurs.
-- « Plus anciens d'abord » : une ligne remise revient à sa place.
+- Une ligne que FreshRSS refuse de marquer lue revient à sa place.
+- « Plus anciens d'abord » vaut aussi hors ligne dans Favoris et À lire plus tard.
+- Un article ouvert, remis en non lu pendant un rafraîchissement, ne paraît plus lu
+  dans la liste.
+- Une recherche montre les articles que vous venez de lire ou de mettre en favori
+  dans leur bon état.
 - The Verge : l'extrait ne montre plus de code, et la photo est là.
 - Les titres de date restent justes la semaine du changement d'heure.
 - Le nom « À lire plus tard » est refusé pour une catégorie.

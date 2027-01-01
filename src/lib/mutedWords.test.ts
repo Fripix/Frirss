@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import type { Article } from '../types';
-import { addMutedWord, MAX_MUTED_WORDS, mutedMatcher, mutedWordsOf, removeMutedWord } from './mutedWords';
+import { addMutedWord, latestMarks, MAX_MUTED_WORDS, mutedMatcher, mutedWordsOf, removeMutedWord } from './mutedWords';
 
 const art = (title: string, content = '', over: Partial<Article> = {}) => ({ id: 'a', title, content, summary: '', read: false, starred: false, labels: [], tags: [], ...over }) as unknown as Article;
 const hits = (words: string[], title: string, where: 'title' | 'all' = 'title', content = '') => !!mutedMatcher(words, where)?.(art(title, content));
@@ -89,5 +89,17 @@ describe('mots masqués : la liste', () => {
     expect(removeMutedWord(['a', 'b'], 'a')).toEqual(['b']);
     expect(mutedWordsOf(['a', 3, null, ''] as never)).toEqual(['a']);
     expect(mutedWordsOf({} as never)).toEqual([]);
+  });
+});
+
+describe('repères de deux appareils', () => {
+  it('le plus récent quand les deux en ont un, comparé en nombre ; oublié d’un côté, oublié', () => {
+    expect(latestMarks({ 1: '900', 2: '99', 3: '5' }, { 1: '200', 2: '1000', 4: '5' })).toEqual({ 1: '900', 2: '1000' });
+    expect(latestMarks({ 1: '0' }, { 1: '12' })).toEqual({ 1: '12' });
+    expect(latestMarks({ 1: '5' }, {})).toEqual({});
+  });
+
+  it('une table illisible venue d’ailleurs ne vaut rien', () => {
+    for (const odd of [null, 'abc', 3, { 1: 7 }, { 1: null }]) expect(latestMarks({ 1: '5' }, odd)).toEqual({});
   });
 });

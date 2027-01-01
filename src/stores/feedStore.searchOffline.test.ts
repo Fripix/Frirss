@@ -20,6 +20,8 @@ vi.mock('../lib/offlineStore', () => ({
 import { fetchStreamPage } from '../api/feeds';
 import { listGet } from '../lib/offlineStore';
 import { useFeedStore, __resetSearchStateForTests } from './feedStore';
+import { useUiStore } from './uiStore';
+import * as feedsApi from '../api/feeds';
 
 const page = vi.mocked(fetchStreamPage);
 const cached = vi.mocked(listGet);
@@ -99,5 +101,22 @@ describe('search hors ligne', () => {
     // somme brute des deux sources (qui vaudrait 3 ici) : le doublon ne doit
     // pas gonfler artificiellement ce qui a été regardé.
     expect(s.searchScan.scanned).toBe(2);
+  });
+
+  // Ces résultats sont ceux de la liste gardée, dans son ordre ; un vrai balayage va du plus récent au plus ancien.
+  it.each([['newest', [3, 2, 1]], ['oldest', [1, 2, 3]]] as const)('ordre « %s » : un ✓ refusé, le réseau revenu, rend la ligne à sa place', async (order, ns) => {
+    const list = ns.map((n) => ({ ...article(`tag:google.com,2005:reader/item/${String(n).padStart(16, '0')}`, `moteur ${n}`), published: n }));
+    useUiStore.setState({ articleOrder: order } as never);
+    cached.mockResolvedValue({ key: 'k', articles: list, continuation: null, cachedAt: 0 } as never);
+    await useFeedStore.getState().search('moteur');
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    const refused = vi.spyOn(feedsApi, 'markAsRead').mockRejectedValue(Object.assign(new Error('refus'), { response: { status: 403 } }));
+    for (const i of [0, 1, 2]) {
+      await useFeedStore.getState().toggleRead(useFeedStore.getState().articles[i]);
+      expect(useFeedStore.getState().articles.map((a) => a.title)).toEqual(list.map((a) => a.title));
+    }
+    expect(refused).toHaveBeenCalledTimes(3);
+    refused.mockRestore();
+    useUiStore.setState({ articleOrder: 'newest' } as never);
   });
 });

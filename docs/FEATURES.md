@@ -1337,7 +1337,9 @@ par un lecteur qui lit dans l'ordre de parution.
   sous `:oldest` : elle y rangeait une liste du plus récent au plus ancien,
   servie telle quelle à une vue qui demandait l'inverse. Hors ligne, la vue en
   ordre inverse se sert de cette liste, retournée (`offlineViewList`, voir
-  « Hors-ligne et PWA »).
+  « Hors-ligne et PWA »). Favoris et « À lire plus tard » n'ont pas de clé à
+  part : sous « Plus anciens d'abord », ils se rangent déjà retournés et sans
+  suite (`storeFavoriteLists`). Au-delà de cent, ce sont les cent derniers.
 
 
 #### Changer l'ordre et le tri depuis la liste
@@ -2172,8 +2174,11 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
   `SaveSearchButton.tsx`) : le signet à côté de la recherche en cours la garde
   dans la barre latérale, sous « À lire plus tard ». Un clic rouvre la vue où elle
   a été faite (flux, catégorie, Favoris…), puis cherche ; si cette vue a disparu,
-  dans tous les flux ; renommée depuis FriRSS, la recherche la suit. Le même signet, le clic droit ou l'appui long sur la ligne
-  la retire. Synchronisées, par serveur, 20 au plus. Pas de compteur : la recherche
+  dans tous les flux ; renommée depuis FriRSS, la recherche la suit, serveur changé entre-temps compris (`followInSettings`). Le même signet, le clic droit ou l'appui long sur la ligne
+  la retire. Synchronisées, 20 au plus par serveur : en garder une ici n'en
+  efface aucune sur un autre. Retirée depuis son menu, le focus va à la voisine,
+  sinon à la première ligne dessous. Ouverte, elle est la seule ligne marquée : sa
+  vue (flux, catégorie, étiquette) ne l'est pas en plus. Pas de compteur : la recherche
   se fait dans le navigateur, il faudrait tout balayer pour en donner un. Tests :
   `savedSearches.test.ts`, `Sidebar.savedSearches.test.tsx`.
 - **Recherche sans résultat** : « Chercher dans tous les flux » n'est proposé
@@ -2733,10 +2738,12 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       SECONDE copie, deux enfants React sous la même clé, et le doublon
       persisté.
     - **La liste a bougé.** Deux ✓ rapprochés dont l'un est confirmé : l'index
-      retenu pour l'autre désigne la fin de la liste. La place se déduit de la
-      DATE de publication, l'ordre de la liste elle-même ; le voisin du dessus
-      ne sert qu'à départager un bloc publié à la même seconde, et il est
-      vérifié présent, jamais supposé.
+      retenu pour l'autre désigne la fin de la liste. La place se déduit de ce qui
+      ordonne la liste : l'ARRIVÉE (l'identifiant d'entrée, `byReception`),
+      balayage de recherche compris (hors ligne, la recherche garde l'ordre de la
+      liste gardée), ou la DATE de publication sous ce tri, pour un tirage et
+      pour un identifiant illisible. Le voisin du dessus ne sert qu'à départager
+      un bloc publié à la même seconde, et il est vérifié présent, jamais supposé.
 
     Ce chemin n'a rien d'exotique : le jeton d'écriture CSRF était mis en
     cache pour toute la session. Un jeton périmé envoyait donc chaque ✓ dans
@@ -2833,8 +2840,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
       décomptée une seconde fois quand on la coche ; le relevé suivant (60 s au
       plus) remet le compteur juste. L'éviter demanderait une requête par
       geste.
-    - **Ne couvre pas** : les pages du balayage de recherche (le corpus a ses
-      propres relais). Une action en file passe par `applyQueued` (voir « File
+    - **Les pages du balayage de recherche** y passent aussi (`toCorpusEntries`),
+      sans qu'une ligne en sorte : un geste fait juste avant la recherche se voit
+      sur son résultat. Une action en file passe par `applyQueued` (voir « File
       d'actions hors-ligne »).
     - **Durée de vie** : 5 minutes (`LOCAL_WRITE_TTL_MS`), au-delà du délai
       d'attente de 75 s. Une réponse partie APRÈS un geste a le dernier mot : un
@@ -4080,21 +4088,49 @@ justes partout, autres applications comprises.
 - **L'examen** précède chaque lecture des compteurs et ne lit que ce qui est
   arrivé depuis le dernier (`mutedUpTo`, par serveur) : un article remis en non
   lu le reste. Sans mot, aucune requête de plus ; sans arrivée, une seule, d'un
-  identifiant. Mots changés ou réglages reçus en route : l'examen repart. Il retient les compteurs 3 s au plus : au-delà, ils s'affichent et
-  sont relus à la fin. Un échec laisse le repère en place : on recommence.
+  identifiant. Mots changés ou réglages reçus en route : l'examen repart. Il retient la liste et les
+  compteurs 3 s au plus, dont 1 s pour relire les réglages (`PREFS_WAIT_MS`) : au-delà, ils s'affichent et
+  sont relus à la fin, et le bandeau « nouveaux articles » retire ceux que
+  l'examen vient de marquer. Un échec laisse le repère en place : on recommence.
+- **Toujours avec les mots d'aujourd'hui** : des articles sont arrivés, FriRSS
+  relit d'abord ses réglages (`setPrefsReader`), même dans un onglet à
+  l'arrière-plan, où rien d'autre ne les relit. Un tel onglet marquait lu ce
+  qu'on avait cessé de masquer ailleurs. Une requête à FriRSS par examen qui a
+  des arrivées, aucune à FreshRSS. Réglages illisibles : rien n'est marqué.
+- **Mots reçus d'un autre appareil** (appareil neuf, onglet resté ouvert) : l'examen
+  part à leur arrivée, sans attendre le relevé de la minute. Un relevé de plus à
+  ce moment-là seulement, aucun si les mots étaient déjà connus.
+- **Votre geste gagne** : un article remis en non lu, mis en favori ou « À lire
+  plus tard » pendant l'examen n'est plus touché (`untouchedHere`).
 - **Une liste plus rapide que l'examen** cache déjà ces articles
-  (`hideMutedArrivals`), sinon ils apparaissaient un instant.
+  (`hideMutedArrivals`), sinon ils apparaissaient un instant. Plus rapide que les
+  réglages du jour, elle peut en cacher un à tort (remis en non lu ou mot retiré
+  ailleurs) : quand ils arrivent, la liste est relue une fois
+  (`showWronglyHidden`), sans bouger ni fermer l'article ouvert. Triée par
+  publication et défilée, elle attend la relecture suivante.
+- **Sans repère**, l'examen en pose un sans rien marquer : premier mot, liste
+  FreshRSS vide à ce moment-là, sauvegarde restaurée (`applyBackup` rend le repère
+  vide, et non absent, sinon chaque appareil garderait le sien).
+- **Deux onglets** : ce que l'un a changé sans pouvoir l'enregistrer vaut aussi
+  pour l'autre, lu dans le dossier du compte.
 - **Articles déjà reçus** : un bouton les cherche parmi les non lus, montre
   combien et lesquels, et ne marque qu'après confirmation. Ajouter un mot n'y
   touche pas : le premier mot repart de maintenant, un autre aussi sur les
-  serveurs qui ne sont pas ouverts (leur repère est oublié).
-- **Synchronisés** : `mutedWords`, `mutedWhere`, `mutedUpTo`.
+  serveurs qui ne sont pas ouverts (leur repère est oublié). Passer de « Titre »
+  à « Partout » fait de même.
+- **Synchronisés** : `mutedWords`, `mutedWhere`, `mutedUpTo`. Le repère n'est
+  pas un choix : entre deux appareils, le plus récent gagne, serveur par serveur,
+  et un repère oublié d'un côté le reste (`latestMarks`). Un repère plus ancien reçu
+  d'un autre appareil ne fait pas reculer celui d'ici. Resté plus de 10 s à
+  envoyer, il ne part qu'après une relecture du serveur.
 - **Non couvert, assumé** : l'examen demande FriRSS ouvert ; d'ici là, une autre
   application montre ces articles non lus. Les flux cachés de FreshRSS n'y
-  passent pas. Un appareil resté longtemps fermé peut réexaminer, avant d'avoir
-  reçu les réglages, des articles déjà vus ailleurs.
+  passent pas. Un article remis en non lu pendant que FreshRSS refuse l'examen
+  plus de cinq minutes peut être repris. Un article arrivé pendant que l'horloge du
+  serveur FreshRSS avançait emporte le repère dans le futur : jusqu'à cette date,
+  les mots masqués ne marquent plus rien.
 - Tests : `mutedWords.test.ts`, `feedStore.mutedWords.test.ts`,
-  `MutedWords.test.tsx`.
+  `App.mutedWords.test.tsx`, `prefsSync.mutedMarks.test.ts`, `MutedWords.test.tsx`.
 
 ### Marquer tout comme lu
 Confirmation optionnelle avant de vider une vue entière, **par une boîte de
@@ -4343,7 +4379,8 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   quand tout est rendu, `toast.undoPartial` (« N sur M », ton d'erreur) sinon.
   Et la vue est **relue dans tous les cas** : l'ancien code renonçait au
   premier échec, donc l'écran restait sur un état que le serveur n'avait plus —
-  d'où « je dois recharger moi-même ». La vue est **relue** après coup plutôt que rapiécée : les
+  d'où « je dois recharger moi-même ». Le compteur aussi : le zéro tenu 30 s sur
+  un flux vidé est levé d'abord (`liftZeroFloors`). La vue est **relue** après coup plutôt que rapiécée : les
   identifiants relevés sont la forme décimale de `stream/items/ids`, quand les
   lignes portent la forme hexadécimale d'`Article.id`.
   - **Le relevé PAGINE** (`UNDO_PAGE` = 1 000 par requête, `UNDO_PAGES` = 25,
@@ -13453,7 +13490,8 @@ les clés modifiées sur l'appareil.
   couleurs d'étiquettes (`savedThemes`, `labelColors`). Exemple constaté :
   une catégorie repliée sur l'ordinateur se rouvre une minute plus tard, parce
   que le téléphone en a replié une autre entre-temps. Rare, et refait d'un
-  geste ; une fusion par entrée reste une idée.
+  geste ; une fusion par entrée reste une idée. Exception : `mutedUpTo`, fusionné
+  serveur par serveur (voir « Mots masqués »).
 - **Amorçage** : un `200` dont l'objet `preferences` ne porte aucune clé
   synchronisée = compte neuf ; toutes
   les clés synchronisées sont marquées sales et partent, depuis l'état local.

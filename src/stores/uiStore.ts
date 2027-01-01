@@ -1105,9 +1105,8 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
     set({ mutedWords: words });
     // Un mot ajouté ne vaut que pour la suite : le premier repart de maintenant,
     // un autre aussi sur les serveurs qui ne sont pas ouverts.
-    const here = String(useAuthStore.getState().activeServerId);
     const kept = !words.length || !before.length ? {}
-      : words.some((w) => !before.includes(w)) ? Object.fromEntries(Object.entries(mutedUpTo).filter(([id]) => id === here))
+      : words.some((w) => !before.includes(w)) ? markHereOnly(mutedUpTo)
       : mutedUpTo;
     if (kept === mutedUpTo) return;
     writeLocal('frirss_mutedUpTo', JSON.stringify(kept));
@@ -1115,8 +1114,14 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
   },
   mutedWhere: normalizeMutedWhere(loadJson('frirss_mutedWhere', 'title')),
   setMutedWhere: (where) => {
+    const wider = where === 'all' && get().mutedWhere !== 'all';
     writeLocal('frirss_mutedWhere', JSON.stringify(where));
     set({ mutedWhere: where });
+    if (!wider) return;
+    // Comme un mot ajouté : plus d'articles concernés, pour la suite seulement.
+    const kept = markHereOnly(get().mutedUpTo);
+    writeLocal('frirss_mutedUpTo', JSON.stringify(kept));
+    set({ mutedUpTo: kept });
   },
   mutedUpTo: loadJson('frirss_mutedUpTo', {} as Record<string, string>),
   setMutedUpTo: (serverId, upTo) => {
@@ -1657,6 +1662,12 @@ const createUiState: StateCreator<UiState> = (set, get) => ({
     if (Object.keys(next).length) set(next as Partial<UiState>);
   },
 });
+
+/** Les repères des serveurs qui ne sont pas ouverts s'oublient : l'examen y repartira de maintenant. */
+const markHereOnly = (marks: Record<string, string>): Record<string, string> => {
+  const here = String(useAuthStore.getState().activeServerId);
+  return Object.fromEntries(Object.entries(marks).filter(([id]) => id === here));
+};
 
 export const useUiStore = create<UiState>()(createUiState);
 

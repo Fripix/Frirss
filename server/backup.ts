@@ -311,6 +311,13 @@ export function applyBackup(payload: unknown): void {
     insertRows('users', p.users);
     insertRows('servers', p.servers);
     insertRows('preferences', p.preferences);
+    // Le repère des mots masqués date de la sauvegarde : gardé, tout ce qui est arrivé
+    // depuis serait examiné de nouveau, et des articles remis en non lu marqués lus.
+    // Vide, l'examen repart de maintenant. Vide et non absent, même si la sauvegarde
+    // n'en a pas : sans la clé, chaque appareil garderait le sien, aussi vieux. Un
+    // compte sans aucun réglage reste sans : son appareil doit pouvoir envoyer les siens.
+    db.prepare("DELETE FROM preferences WHERE key = 'mutedUpTo'").run();
+    db.prepare("INSERT INTO preferences (user_id, key, value) SELECT DISTINCT user_id, 'mutedUpTo', '{}' FROM preferences").run();
     insertRows('settings', p.settings);
     insertRows('ai_providers', p.ai_providers ?? []);
     insertRows('ai_user_keys', p.ai_user_keys ?? []);

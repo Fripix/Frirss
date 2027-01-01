@@ -172,3 +172,30 @@ describe('planRowRestore — « Plus anciens d’abord »', () => {
     })).toEqual({ insert: true, index: i });
   });
 });
+
+describe('planRowRestore — liste en ordre de réception', () => {
+  // Les dates de publication ne suivent pas l'arrivée : un vieil article peut arriver le dernier.
+  const gid = (n: number) => `tag:google.com,2005:reader/item/${n.toString(16).padStart(16, '0')}`;
+  const rows = [row(gid(40), 1), row(gid(30), 9), row(gid(20), 4), row(gid(10), 9)];
+  const without = (list: typeof rows, i: number) => ({
+    row: list[i], articles: list.filter((_, k) => k !== i), viewAtRemoval: 'v', viewNow: 'v',
+    previousId: list[i - 1]?.id ?? null, byReception: true,
+  });
+
+  it.each([0, 1, 2, 3])('la ligne %i revient à sa place, quelles que soient les dates', (i) => {
+    expect(planRowRestore(without(rows, i))).toEqual({ insert: true, index: i });
+  });
+
+  it.each([0, 1, 2, 3])('… et du plus ancien au plus récent (%i)', (i) => {
+    expect(planRowRestore({ ...without([...rows].reverse(), i), oldestFirst: true })).toEqual({ insert: true, index: i });
+  });
+
+  it('des arrivées et un voisin disparu n’y changent rien', () => {
+    expect(planRowRestore({ ...without(rows, 2), articles: [row(gid(50), 2), rows[0], rows[3]] })).toEqual({ insert: true, index: 2 });
+  });
+
+  it('un identifiant illisible (autre serveur) : la date reprend la main', () => {
+    const list = [row('x', 9), row('y', 5), row('z', 1)];
+    expect(planRowRestore(without(list, 1))).toEqual({ insert: true, index: 1 });
+  });
+});

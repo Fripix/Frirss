@@ -31,6 +31,7 @@ import {
 } from '../api/feeds';
 import { useFeedStore } from './feedStore';
 import { useAuthStore } from './authStore';
+import { useUiStore } from './uiStore';
 import { READ_LATER_LABEL } from '../lib/viewLists';
 
 /* Ce qui revient d'un serveur quitté, ou d'avant un geste sur les flux (campagne 4 : W3-2, W3-4, W3-5, W3-6). */
@@ -86,6 +87,61 @@ describe('le serveur change pendant l’attente', () => {
     go(`${n + 1}`);
     slow.ok();
     expect(await run).toBe(true);
+  });
+
+  describe('les réglages rangés sous l’ancien nom suivent, sur le serveur du renommage', () => {
+    const OLD = 'user/-/label/Sport';
+    const NEW = 'user/-/label/Course';
+    const search = (server: number, id = OLD) => ({ q: 'x', server: `${server}`, view: { id, title: id.slice(13) } });
+    const ui = () => useUiStore.getState();
+    beforeEach(() => useUiStore.setState({
+      savedSearches: [search(n), search(n + 1)], offlineExcluded: { [n]: [OLD], [n + 1]: [OLD] }, randomViews: {},
+    } as never));
+
+    it.each([
+      ['une catégorie', () => store().renameCategory(OLD, 'Course'), NEW],
+      ['une étiquette', () => store().renameLabel(OLD, 'Course'), OLD],
+    ])('%s, serveur quitté pendant l’envoi ; le même nom sur l’autre ne bouge pas', async (what, rename, excluded) => {
+      if (what === 'une étiquette') useFeedStore.setState({ subscriptions: [], labels: [{ id: OLD, name: 'Sport' }] } as never);
+      const slow = deferred<void>();
+      vi.mocked(renameTag).mockReturnValueOnce(slow.p as never);
+      const run = rename();
+      go(`${n + 1}`);
+      slow.ok();
+      expect(await run).toBe(true);
+      expect(ui().savedSearches).toEqual([search(n, NEW), search(n + 1)]);
+      expect(ui().offlineExcluded).toEqual({ [n]: [excluded], [n + 1]: [OLD] });
+    });
+
+    it('serveur quitté pendant la relecture, puis retrouvé', async () => {
+      const slow = deferred<Subscription[]>();
+      vi.mocked(renameTag).mockResolvedValueOnce(undefined as never);
+      vi.mocked(getSubscriptionList).mockReturnValueOnce(slow.p as never).mockResolvedValue([feed(1, 'f1', 'Course')] as never);
+      const run = store().renameCategory(OLD, 'Course');
+      await settle();
+      const here = `${n}`;
+      go(`${n + 1}`); go(here);
+      slow.ok([feed(1, 'f1', 'Course')]);
+      expect(await run).toBe(true);
+      expect(ui().savedSearches[0]).toEqual(search(n, NEW));
+    });
+
+    it('renommage refusé, sans effet, ou compte fermé entre-temps : rien ne suit', async () => {
+      const before = ui().savedSearches;
+      vi.mocked(renameTag).mockRejectedValueOnce(refused());
+      expect(await store().renameCategory(OLD, 'Course')).toBe(false);
+      vi.mocked(renameTag).mockResolvedValueOnce(undefined as never);
+      vi.mocked(getSubscriptionList).mockResolvedValue([feed(1)] as never);
+      expect(await store().renameCategory(OLD, 'Course')).toBe(false);
+      const slow = deferred<void>();
+      vi.mocked(renameTag).mockReturnValueOnce(slow.p as never);
+      const run = store().renameCategory(OLD, 'Course');
+      useAuthStore.setState({ backendToken: null, backendUser: { id: 2 }, activeServerId: null } as never);
+      slow.ok();
+      await run;
+      useAuthStore.setState({ backendUser: null } as never);
+      expect(ui().savedSearches).toBe(before);
+    });
   });
 
   it.each([

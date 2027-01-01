@@ -20,16 +20,19 @@
 //     liste. Un index est un instantané ; il ne survit pas à la concurrence.
 //
 // D'où la règle : la place se CALCULE au moment du rollback, sur la liste
-// telle qu'elle est. La date de publication l'ordonne — c'est l'ordre de la
-// liste elle-même. Le voisin du dessus ne sert qu'à trancher À L'INTÉRIEUR
-// d'un bloc de même horodatage, où la date ne dit plus rien (flux datés au
-// jour, imports en masse), et il est vérifié présent, jamais supposé.
+// telle qu'elle est, par ce qui ordonne cette liste : l'arrivée (l'identifiant
+// d'entrée, `byReception`), ou la date de publication. Le voisin du dessus ne
+// sert qu'à trancher À L'INTÉRIEUR d'un bloc de même horodatage, où la date ne
+// dit plus rien (flux datés au jour, imports en masse), et il est vérifié
+// présent, jamais supposé.
 //
 // ⚠️ Ce chemin n'a rien d'exotique. Le jeton d'écriture CSRF est mis en cache
 // pour toute la session (`src/api/feeds.ts`) : un jeton périmé envoyait CHAQUE
 // ✓ dans le refus, et pour toujours. `postSigned()` en redemande désormais un
 // et rejoue l'écriture une fois — mais une seule, et un refus qui persiste
 // arrive bien ici.
+
+import { entryIdUsec, isOlderEntry } from './entryId';
 
 /** Le strict minimum dont la décision a besoin — pas un `Article` entier. */
 export interface RestorableRow {
@@ -60,21 +63,25 @@ export function planRowRestore(opts: {
   viewAtRemoval: string;
   viewNow: string;
   previousId: string | null;
-  /** « Plus anciens d'abord » : les dates montent au lieu de descendre. */
+  /** « Plus anciens d'abord » : la liste monte au lieu de descendre. */
   oldestFirst?: boolean;
+  /** La liste suit l'arrivée des articles, pas leur date de publication. */
+  byReception?: boolean;
 }): RestorePlan {
   const { row, articles, previousId } = opts;
   if (opts.viewAtRemoval !== opts.viewNow) return { insert: false, reason: 'view-changed' };
   if (articles.some((a) => a.id === row.id)) return { insert: false, reason: 'already-present' };
 
+  // Un identifiant illisible (un autre serveur que FreshRSS) ne dit pas l'arrivée : la date, alors.
+  const byId = opts.byReception && [row, ...articles].every((a) => entryIdUsec(a.id) !== null);
+  const older = (a: RestorableRow, b: RestorableRow) => (byId ? isOlderEntry(a.id, b.id) : publishedAt(a) < publishedAt(b));
   // Bloc [start, end) des lignes publiées à la même seconde que la nôtre : ce
   // que la date ne sait pas ordonner.
-  const target = publishedAt(row);
   let start = 0;
-  const above = (a: RestorableRow) => (opts.oldestFirst ? publishedAt(a) < target : publishedAt(a) > target);
+  const above = (a: RestorableRow) => (opts.oldestFirst ? older(a, row) : older(row, a));
   while (start < articles.length && above(articles[start])) start++;
   let end = start;
-  while (end < articles.length && publishedAt(articles[end]) === target) end++;
+  while (end < articles.length && !older(articles[end], row) && !older(row, articles[end])) end++;
 
   // Sans voisin retenu, la ligne était en tête de son bloc — elle y retourne.
   if (previousId == null) return { insert: true, index: start };

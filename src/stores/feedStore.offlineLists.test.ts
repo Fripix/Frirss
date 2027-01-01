@@ -180,6 +180,41 @@ describe('la préparation a sa propre clé', () => {
   });
 });
 
+describe('Favoris et « À lire plus tard » préparés, « Plus anciens d’abord »', () => {
+  const STAR = 'user/-/state/com.google/starred';
+  const starred = (n: number) => ({ ...item(n), categories: [STAR] });
+  async function shownOffline(order: string, favourites: unknown, continuation: string | null = null) {
+    const env = await load();
+    env.useUiStore.setState({ articleOrder: order } as never);
+    streamOf(env.api, 2);
+    vi.mocked(env.api.getStarredItems).mockResolvedValue({ items: favourites, continuation } as never);
+    await prepare(env);
+    const again = await reopenOffline();
+    again.useUiStore.setState({ articleOrder: order } as never);
+    vi.mocked(again.api.getStarredItems).mockRejectedValue(netErr());
+    again.useFeedStore.getState().selectView(null, 'starred');
+    await settled();
+    return { ids: rows(again).map((a) => a.title), continuation: again.useFeedStore.getState().continuation };
+  }
+
+  it('hors ligne, ils vont du plus ancien au plus récent', async () => {
+    expect((await shownOffline('oldest', [starred(3), starred(2), starred(1)])).ids).toEqual(['T1', 'T2', 'T3']);
+  });
+
+  it('une lecture incomplète ne promet pas de suite : elle irait dans l’autre sens', async () => {
+    expect(await shownOffline('oldest', [starred(3), starred(2)], 'K')).toEqual({ ids: ['T2', 'T3'], continuation: null });
+  });
+
+  it('ordre par défaut : rien ne change', async () => {
+    expect((await shownOffline('newest', [starred(3), starred(2), starred(1)])).ids).toEqual(['T3', 'T2', 'T1']);
+  });
+
+  it('le dernier favori retiré ailleurs ne revient pas hors ligne', async () => {
+    idb.lists.set('7@1|:starred:oldest', { articles: [{ id: hex(9), title: 'T9', starred: true, labels: [] }], continuation: null, cachedAt: 1 } as never);
+    expect((await shownOffline('oldest', [])).ids).toEqual([]);
+  });
+});
+
 describe('une liste exacte périmée ne masque plus la préparation', () => {
   it('« Tout lu » la semaine passée, nouveaux articles, préparation : Non lus les montre', async () => {
     const env = await load();

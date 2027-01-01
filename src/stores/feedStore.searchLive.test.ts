@@ -96,6 +96,30 @@ describe('la recherche reste vivante', () => {
     expect(s.searchResults[0].read).toBe(true);
   });
 
+  it('un geste fait juste avant la recherche, écriture encore en vol, se voit sur son résultat', async () => {
+    const before = item('a', 'alpha moteur');
+    streamContents.mockResolvedValue({ items: [before], continuation: null } as never);
+    useFeedStore.getState().selectView({ id: 'feed/1', title: 'Flux' } as never, 'all');
+    await flush(); await flush();
+    const { markAsRead } = await import('../api/feeds');
+    let done!: () => void;
+    vi.mocked(markAsRead).mockImplementationOnce(() => new Promise<void>((r) => { done = r; }) as never);
+    const write = useFeedStore.getState().toggleRead(useFeedStore.getState().articles[0]);
+    page.mockResolvedValueOnce({ items: [before], continuation: null });
+    await useFeedStore.getState().search('moteur');
+    expect(useFeedStore.getState().searchResults.map((a) => a.read)).toEqual([true]);
+    done(); await write;
+  });
+
+  it('… mais un geste déjà reçu par FreshRSS ne couvre pas ce que la recherche lit ensuite', async () => {
+    const a = item('b', 'beta moteur');
+    useFeedStore.setState({ articles: [{ id: 'b', title: 'beta moteur', sourceId: 'feed/1', read: false, starred: false, labels: [] }] as never });
+    await useFeedStore.getState().toggleRead(useFeedStore.getState().articles[0]);
+    page.mockResolvedValueOnce({ items: [a], continuation: null }); // remis en non lu ailleurs
+    await useFeedStore.getState().search('moteur');
+    expect(useFeedStore.getState().searchResults.map((r) => r.read)).toEqual([false]);
+  });
+
   it('a label toggled during a search is in the corpus', async () => {
     page.mockResolvedValueOnce({ items: [item('a', 'alpha moteur')], continuation: null });
     await useFeedStore.getState().search('moteur');

@@ -8,7 +8,8 @@
 //
 //   • hydratePrefs()  — pull from the server on login and apply to the stores
 //   • write-through   — debounced push of the keys changed HERE, and only those
-//   • refreshPrefs()  — re-read the server on return to the foreground
+//   • refreshPrefs()  — re-read the server on return to the foreground, and
+//     before muted words act on new articles
 //
 // Clés modifiées seulement : un envoi ne porte que ce qui a changé ICI depuis
 // la dernière valeur connue du serveur. Un appareil resté ouvert ne réécrit
@@ -50,12 +51,13 @@ import { useUiStore, UI_SYNC_KEYS, resetSyncedUiPrefs } from '../stores/uiStore'
 import { useThemeStore, SHIPPED_THEMES, THEME_SYNC_KEYS, resetSyncedThemePrefs } from '../stores/themeStore';
 import { useAiStore } from '../stores/aiStore';
 import { useInstapaperStore } from '../stores/instapaperStore';
-import { useFeedStore } from '../stores/feedStore';
+import { setPrefsReader, useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
 import { jwtUserId } from './jwtUserId';
 import { effectiveOrder, effectiveListOrder } from './effectiveOrder';
 import { changedKeys, mergeForRelecture, pickKeys, type PrefsSnapshot } from './prefsDiff';
 import { writeLocal } from './localStore';
+import { latestMarks } from './mutedWords';
 
 let hydrating = false;
 let started = false;
@@ -77,6 +79,11 @@ let refreshSeq = 0;
 let account: number | null | undefined;
 // Dernière valeur du serveur que cette page a reçue, clé par clé.
 let known: PrefsSnapshot = {};
+// Quand le serveur a été lu pour la dernière fois (voir `MARKS`).
+let readAt = -Infinity;
+// La première lecture en cours, et la dernière relecture lancée.
+let hydration: Promise<void> = Promise.resolve();
+let latestRefresh: Promise<boolean> = Promise.resolve(false);
 // Clés changées dans cette page depuis qu'elle attend sa première lecture réussie.
 let touched = new Set<string>();
 
@@ -92,6 +99,18 @@ let loadedFor = readStored<number>(LAST_ACCOUNT_STORAGE);
 
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
+
+/**
+ * Le repère des mots masqués, le seul réglage qui n'est pas un choix : il dit
+ * jusqu'où les arrivées ont été examinées. Le dernier écrivain ne gagne donc pas
+ * (`latestMarks`) : un vieux repère resté à envoyer ramenait celui du compte en
+ * arrière, et des articles vus et laissés non lus étaient marqués lus.
+ */
+const MARKS = 'mutedUpTo';
+/** Ce que l'examen des arrivées lit avant de marquer un article lu. */
+const MUTED_KEYS = ['mutedWords', 'mutedWhere', MARKS];
+/** Au-delà, un repère ne part qu'après une relecture du serveur. */
+const MARKS_FRESH_MS = 10_000;
 
 const SYNCED_KEYS: readonly string[] = [...UI_SYNC_KEYS, ...THEME_SYNC_KEYS];
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
@@ -194,6 +213,24 @@ function adoptOldKeys(id: number | null): void {
     });
   }
   for (const k of ['Owner', 'Dirty', 'Known']) localStorage.removeItem(`frirss_prefs${k}`);
+}
+
+/** Ce qui attend, son repère accordé avec celui que le serveur a reçu d'un autre appareil entre-temps. */
+function withServerMarks({ unsent, known: last }: AccountRecord, server: PrefsSnapshot): PrefsSnapshot {
+  if (!has(unsent, MARKS) || !has(server, MARKS) || !changedKeys(pickKeys(server, [MARKS]), last).length) return unsent;
+  return { ...unsent, [MARKS]: latestMarks(unsent[MARKS] as Record<string, string>, server[MARKS]) };
+}
+
+/** Le même accord, rangé et affiché ; rend le dossier à jour. */
+function settleMarks(record: AccountRecord, server: PrefsSnapshot): AccountRecord {
+  const unsent = withServerMarks(record, server);
+  if (unsent === record.unsent) return record;
+  const theirs = pickKeys(server, [MARKS]);
+  known = { ...known, ...theirs };
+  const settled = { ...record, known: { ...record.known, ...theirs }, unsent };
+  writeRecord(account!, settled);
+  applyQuietly(pickKeys(unsent, [MARKS]), { onlyPresent: true });
+  return settled;
 }
 
 // ── À qui sont les réglages affichés ────────────────────────────────
@@ -376,6 +413,20 @@ async function doPush(): Promise<void> {
     refusedBatch = null;
     return;
   }
+  // Envoi raté, ou page endormie avant lui : un autre appareil a pu avancer.
+  if (keys.includes(MARKS) && Date.now() - readAt > MARKS_FRESH_MS) {
+    let server: PrefsSnapshot;
+    try {
+      server = await getPreferences();
+    } catch (err) {
+      if (gen === generation && (err as { response?: { status?: number } })?.response?.status !== 401) armPushRetry();
+      return;
+    }
+    if (gen !== generation) return;
+    readAt = Date.now();
+    settleMarks(readRecord(id), server);
+    return doPush();
+  }
   const signature = JSON.stringify(batch);
   if (signature === refusedBatch) return;
   try {
@@ -534,8 +585,9 @@ function startSync(): void {
  */
 function stillUnsent(record: AccountRecord, server: PrefsSnapshot, away: boolean): PrefsSnapshot {
   const changed = changedKeys(record.unsent, record.known);
-  return pickKeys(record.unsent, Object.keys(record.unsent).filter((k) => {
+  return pickKeys(withServerMarks(record, server), Object.keys(record.unsent).filter((k) => {
     if (touched.has(k)) return true;
+    if (k === MARKS) return changed.includes(k); // déjà accordé, l'absence n'y change rien
     const changedElsewhere = has(server, k) && has(record.known, k) && changedKeys({ [k]: server[k] }, record.known).length > 0;
     return changed.includes(k) && !(away && changedElsewhere);
   }));
@@ -545,7 +597,11 @@ function stillUnsent(record: AccountRecord, server: PrefsSnapshot, away: boolean
 // On a brand-new account (the server answered, with nothing stored), seed the
 // server with whatever is currently local so future devices inherit it —
 // unless what is local belongs to another account (`showAccount`).
-export async function hydratePrefs(): Promise<void> {
+export function hydratePrefs(): Promise<void> {
+  return (hydration = readAccount());
+}
+
+async function readAccount(): Promise<void> {
   clearRetry();
   const gen = ++generation;
 
@@ -595,6 +651,7 @@ export async function hydratePrefs(): Promise<void> {
   }
   if (gen !== generation) return;
   retryDelay = 0;
+  readAt = Date.now();
 
   const record = readRecord(me);
   let server = pickKeys(serverPrefs ?? {}, SYNCED_KEYS);
@@ -635,12 +692,17 @@ export async function hydratePrefs(): Promise<void> {
  * d'abord ; ensuite seules s'appliquent les clés que le serveur porte, qui ont
  * changé depuis la dernière valeur connue, et qui ne sont pas sales ici.
  */
-export async function refreshPrefs(): Promise<void> {
-  if (!started) return;
+export function refreshPrefs(): Promise<boolean> {
+  return (latestRefresh = reread());
+}
+
+/** Rend `false` si rien n'a pu être lu, ou si une relecture plus récente a pris la suite. */
+async function reread(): Promise<boolean> {
+  if (!started) return false;
   const gen = generation;
   const seq = ++refreshSeq;
   await pushNow();
-  if (gen !== generation || seq !== refreshSeq) return;
+  if (gen !== generation || seq !== refreshSeq) return false;
 
   // Un envoi peut aboutir pendant la lecture, lue côté serveur AVANT lui, d'ici
   // ou d'un autre onglet : la réponse porterait l'ancienne valeur d'une clé qui
@@ -651,21 +713,31 @@ export async function refreshPrefs(): Promise<void> {
   try {
     serverPrefs = await getPreferences();
   } catch {
-    return; // rien de su : rien ne change, le prochain retour réessaiera
+    return false; // rien de su : rien ne change, le prochain retour réessaiera
   }
   // Deux retours au premier plan rapprochés : les réponses peuvent arriver
   // dans le désordre. Une relecture dépassée par une plus récente n'applique
   // rien — ni réglage, ni valeur connue périmée.
-  if (gen !== generation || seq !== refreshSeq || !serverPrefs || typeof serverPrefs !== 'object') return;
+  if (gen !== generation || seq !== refreshSeq || !serverPrefs || typeof serverPrefs !== 'object') return false;
+  readAt = Date.now();
 
   const server = pickKeys(serverPrefs, SYNCED_KEYS);
   // Le dossier est lu APRÈS la lecture : une modification faite pendant qu'elle
   // était en route est protégée elle aussi, envoyée ou non.
-  const record = readRecord(account ?? null);
+  let record = readRecord(account ?? null);
   const pushedMeanwhile = changedKeys(record.known, knownBefore);
+  if (!pushedMeanwhile.includes(MARKS)) record = settleMarks(record, server);
   const incoming = mergeForRelecture(server, new Set([...Object.keys(record.unsent), ...pushedMeanwhile]));
   const changes = pickKeys(incoming, changedKeys(incoming, known));
+  // Un repère plus ancien, envoyé en retard par un autre appareil, ne fait pas reculer
+  // celui d'ici. Un serveur absent de la réponse a été oublié exprès : il l'est ici aussi.
+  const theirs = changes[MARKS];
+  if (theirs && typeof theirs === 'object') changes[MARKS] = { ...theirs, ...latestMarks(useUiStore.getState().mutedUpTo, theirs) };
   const orderBefore = shownOrder();
+  // Changés dans un autre onglet et pas encore reçus par le serveur (envoi refusé) :
+  // celui-ci marquerait lu ce que l'utilisateur ne masque plus, ou a remis en non lu.
+  const waiting = pickKeys(record.unsent, MUTED_KEYS);
+  Object.assign(changes, pickKeys(waiting, changedKeys(waiting, collectPrefs())));
   if (Object.keys(changes).length) applyQuietly(changes, { onlyPresent: true });
   // La valeur envoyée pendant la lecture est plus récente que celle lue. Envoyée
   // d'un autre onglet, elle n'est pas à l'écran ici : cette page ne la connaît
@@ -679,7 +751,25 @@ export async function refreshPrefs(): Promise<void> {
   // menu du flux) : un ordre arrivé d'ailleurs doit recharger la liste aussi.
   reloadIfOrderChanged(orderBefore, 'articleSort' in changes);
   if (Object.keys(changes).some((k) => k.startsWith('ai'))) void useAiStore.getState().load();
+  return true;
 }
+
+/**
+ * Les réglages du compte sont-ils ceux du serveur, à l'instant ? L'examen des
+ * mots masqués le demande avant d'agir, même à l'arrière-plan, où rien d'autre ne
+ * les relit. Une requête à FriRSS, aucune à FreshRSS, et seulement quand des
+ * articles sont arrivés.
+ */
+setPrefsReader(async () => {
+  if (!started) {
+    await hydration;
+    return started;
+  }
+  for (let read = refreshPrefs(); ; read = latestRefresh) {
+    if (await read) return true;
+    if (read === latestRefresh) return false;
+  }
+});
 
 // Tear down the write-through subscriptions (on logout).
 export function stopSync(): void {

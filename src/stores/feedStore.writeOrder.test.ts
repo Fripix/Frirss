@@ -592,19 +592,41 @@ describe('plage quittée en route : au retour, la liste dit ce que le serveur a 
   });
 });
 
+it('« lu » en file renvoyé, « non lu » touché pendant cet envoi : une relecture garde le dernier geste', async () => {
+  const { api, useFeedStore } = await load();
+  const first = () => useFeedStore.getState().articles[0];
+  vi.mocked(api.markAsRead).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { response: undefined }));
+  await useFeedStore.getState().toggleRead(first());
+  const read = deferred();
+  const unread = deferred();
+  vi.mocked(api.markAsRead).mockReturnValueOnce(read.promise);
+  vi.mocked(api.markAsUnread).mockReturnValueOnce(unread.promise);
+  const replay = useFeedStore.getState().replayQueue();
+  await settled();
+  const g = useFeedStore.getState().toggleRead(first());
+  read.resolve();
+  await settled();
+  // FreshRSS n'a encore reçu que « lu ».
+  vi.mocked(api.getStreamContents).mockResolvedValue({ items: [{ ...item(2), categories: ['user/-/state/com.google/read'] }, item(1)], continuation: null } as never);
+  await useFeedStore.getState().loadArticles();
+  expect(first().read).toBe(false);
+  unread.resolve();
+  await Promise.all([g, replay]);
+});
+
 /*
  * Le relevé des non-lus précède l'envoi du « tout lu » : une requête par millier
  * d'articles. Un article remis en non lu pendant ce temps partait AVANT le « tout
  * lu », qui l'emportait : il finissait lu, à l'écran et chez FreshRSS.
  */
 describe('« non lu » touché pendant la préparation de « tout lu » : il l’emporte', () => {
-  async function during(filter: 'all' | 'unread', act: (w: Awaited<ReturnType<typeof load>>) => unknown, answer?: () => Promise<void>) {
+  async function during(filter: 'all' | 'unread', act: (w: Awaited<ReturnType<typeof load>>) => unknown, answer?: () => Promise<void>, start: object = {}) {
     const w = await load();
     const order: string[] = [];
     vi.mocked(w.api.markAsRead).mockImplementation(async (id) => { order.push(`lu ${id}`); });
     vi.mocked(w.api.markAsUnread).mockImplementation(async (id) => { order.push(`non lu ${id}`); });
     vi.mocked(w.api.markAllAsRead).mockImplementation(async () => { order.push('tout lu'); await answer?.(); });
-    w.useFeedStore.setState((s) => ({ filter, articles: s.articles.map((a) => ({ ...a, read: a.id === hex(2) })), unreadCounts: { 'feed/1': 1 } }));
+    w.useFeedStore.setState((s) => ({ filter, articles: s.articles.map((a) => ({ ...a, read: a.id === hex(2) })), unreadCounts: { 'feed/1': 1 }, ...start }));
     let release!: (v: unknown) => void;
     vi.mocked(w.api.getUnreadItemIds).mockReturnValueOnce(new Promise((r) => { release = r; }) as never);
     const p = w.useFeedStore.getState().markAllAsRead();
@@ -696,6 +718,46 @@ describe('« non lu » touché pendant la préparation de « tout lu » : il l�
       w.useFeedStore.setState({ selectedFeed });
     });
     expect(r.rows).toEqual(['T2 non lu', 'T1 lu']);
+  });
+
+  // La liste affichée peut être remplacée pendant ce temps : l'article n'y est plus, le geste vaut encore.
+  const other = (w: Awaited<ReturnType<typeof load>>) =>
+    w.useFeedStore.setState((s) => ({ articles: s.articles.filter((a) => a.id !== hex(2)) }));
+
+  it.each(['all', 'unread'] as const)('liste remplacée depuis (ordre changé, tirage), vue %s : il reste non lu', async (filter) => {
+    const r = await during(filter, async (w) => { await flip(0)(w); other(w); });
+    expect(r.order).toEqual([`non lu ${hex(2)}`, 'tout lu', `non lu ${hex(2)}`]);
+    expect(r.count).toBe(1);
+    expect(r.rows).toEqual(filter === 'all' ? ['T1 lu'] : ['T2 non lu']);
+  });
+
+  it('accueil marqué avant que la barre latérale soit lue, puis un flux ouvert : il reste non lu', async () => {
+    const r = await during('all', async (w) => {
+      await flip(0)(w);
+      w.useFeedStore.setState({ selectedFeed: { id: 'feed/2', title: 'F2' } as never, articles: [] });
+    }, undefined, { selectedFeed: null, subscriptions: [] });
+    expect(r.order.at(-1)).toBe(`non lu ${hex(2)}`);
+  });
+
+  it('liste remplacée, puis article marqué lu avec les autres de la liste : rien de plus ne part', async () => {
+    const r = await during('all', async (w) => {
+      await flip(0)(w);
+      await w.useFeedStore.getState().markReadRelative(w.useFeedStore.getState().articles[1], 'above');
+      other(w);
+    });
+    expect(r.order.at(-1)).toBe('tout lu');
+  });
+
+  it('un « non lu » fait sur un autre serveur pendant ce temps n’est pas renvoyé à celui-ci', async () => {
+    const r = await during('all', async (w) => {
+      const { useAuthStore } = await import('./authStore');
+      const rows = w.useFeedStore.getState().articles;
+      useAuthStore.setState({ activeServerId: '2' } as never);
+      await w.useFeedStore.getState().toggleRead(rows[0]);
+      useAuthStore.setState({ activeServerId: '1' } as never);
+      w.useFeedStore.setState({ articles: rows });
+    });
+    expect(r.order.at(-1)).toBe('tout lu');
   });
 
   it('remis en non lu AVANT le clic : « tout lu » l’emporte', async () => {

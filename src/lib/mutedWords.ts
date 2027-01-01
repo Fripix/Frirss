@@ -1,4 +1,5 @@
 import type { Article } from '../types';
+import { isOlderEntry } from './entryId';
 import { articleHaystack, decodeEntities, normalizeForSearch } from './searchMatch';
 
 /**
@@ -38,6 +39,20 @@ export function addMutedWord(words: readonly string[], word: string): readonly s
 
 export function removeMutedWord(words: readonly string[], word: string): string[] {
   return words.filter((w) => w !== word);
+}
+
+/**
+ * Deux tables de repères (`mutedUpTo`) pour un même compte. Le plus récent quand
+ * les deux en ont un : reculer ferait marquer lus des articles déjà vus. Absent
+ * d'un côté, il a été oublié exprès (un mot ajouté) : il le reste, et l'examen
+ * repartira de maintenant.
+ */
+export function latestMarks(ours: Record<string, string>, theirs: unknown): Record<string, string> {
+  const other = (theirs && typeof theirs === 'object' ? theirs : {}) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(ours ?? {}).flatMap(([id, a]) => {
+    const b = other[id];
+    return typeof a === 'string' && typeof b === 'string' ? [[id, isOlderEntry(a, b) ? b : a]] : [];
+  }));
 }
 
 interface Term { text: string; start: boolean; end: boolean }

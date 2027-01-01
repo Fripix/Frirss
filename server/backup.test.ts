@@ -344,7 +344,8 @@ describe('applyBackup', () => {
     const after = collectBackup();
     expect(after.users).toEqual(before.users);
     expect(after.servers).toEqual(before.servers);
-    expect(after.preferences).toEqual(before.preferences);
+    // Seul ajout voulu : le repère des mots masqués, vidé.
+    expect(after.preferences.filter((p) => p.key !== 'mutedUpTo')).toEqual(before.preferences);
   });
 
   it('emporte et restaure les fournisseurs IA et les clés personnelles, chiffrées telles quelles', () => {
@@ -443,6 +444,31 @@ describe('applyBackup', () => {
     const backup = collectBackup() as unknown as Record<string, unknown>;
     backup.ai_providers = 'pas un tableau';
     expect(() => applyBackup(backup)).toThrow(/ai_providers/);
+  });
+
+  // Un vieux repère rendrait à examiner tout ce qui est arrivé depuis la sauvegarde :
+  // des articles remis en non lu seraient marqués lus.
+  // Vide et non absent : sans la clé, un appareil garderait le sien, tout aussi vieux.
+  it('vide le repère des mots masqués, et rend les mots', () => {
+    const add = db.prepare('INSERT INTO preferences (user_id, key, value) VALUES (?, ?, ?)');
+    add.run('1', 'mutedWords', '["foot"]');
+    add.run('1', 'mutedUpTo', '{"7":"100"}');
+    const payload = JSON.parse(JSON.stringify(collectBackup()));
+    applyBackup(payload);
+    expect(db.prepare('SELECT key, value FROM preferences ORDER BY key').all()).toEqual([
+      { key: 'mutedUpTo', value: '{}' }, { key: 'mutedWords', value: '["foot"]' }, { key: 'theme', value: 'dark' },
+    ]);
+  });
+
+  // Les mots ont pu être ajoutés après la sauvegarde : l'appareil les a encore, avec son repère.
+  it('sauvegarde sans repère : vidé pour chaque compte qui a des réglages, et pour lui seul', () => {
+    const user = db.prepare('INSERT INTO users (id, username, role) VALUES (?, ?, ?)');
+    user.run(2, 'bob', 'user'); user.run(3, 'carol', 'user');
+    db.prepare('INSERT INTO preferences (user_id, key, value) VALUES (?, ?, ?)').run(2, 'mutedWords', '["foot"]');
+    applyBackup(JSON.parse(JSON.stringify(collectBackup())));
+    // Carol n'a aucun réglage : son premier appareil doit encore pouvoir envoyer les siens.
+    expect(db.prepare("SELECT user_id AS id, value FROM preferences WHERE key = 'mutedUpTo' ORDER BY user_id").all())
+      .toEqual([{ id: 1, value: '{}' }, { id: 2, value: '{}' }]);
   });
 
   it('remplace l’existant au lieu de fusionner', () => {
