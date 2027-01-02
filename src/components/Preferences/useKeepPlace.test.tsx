@@ -102,6 +102,19 @@ describe('useKeepPlace', () => {
     expect(pane().scrollTop).toBe(310);
   });
 
+  // Entre deux titres, sous une grande carte : sans repère, la page partait de 300 px.
+  it('aucune ligne courte sous les yeux : le plus petit bloc sert de repère', () => {
+    const block = pane().querySelector('p')!;
+    block.getBoundingClientRect = () => ({ top: 100 + lineAt - pane().scrollTop, left: 0, width, height: 298 }) as DOMRect;
+    const big = document.createElement('div');
+    pane().append(big);
+    big.getBoundingClientRect = () => ({ top: 100 - pane().scrollTop, left: 0, width, height: 2264 }) as DOMRect;
+    document.elementFromPoint = (_x, y) => (y > 300 ? block : big);
+    scrollTo(430);
+    turn(844, 300);
+    expect(pane().scrollTop).toBe(230);
+  });
+
   it('un titre collé en haut ne sert pas de repère : la ligne dessous, si', () => {
     const [title, line] = [document.createElement('h3'), pane().querySelector('p')!];
     title.style.position = 'sticky';

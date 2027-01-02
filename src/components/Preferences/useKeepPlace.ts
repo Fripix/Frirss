@@ -38,12 +38,14 @@ export function useKeepPlace(ref: RefObject<HTMLElement | null>): void {
       const box = sc.getBoundingClientRect();
       // Marges, titres et lignes grandissent avec la taille du texte.
       const zoom = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+      let smallest = Infinity;
       for (const y of PROBES) {
         const el = document.elementFromPoint(box.left + Math.min(40 * zoom, box.width / 2), box.top + y * zoom);
-        // Un conteneur ne dit pas quelle ligne on lit.
-        if (!el || el === sc || !sc.contains(el) || el.getBoundingClientRect().height > 160 * zoom || isStuck(el, sc)) continue;
-        line = { el, top: offset(el) };
-        return;
+        if (!el || el === sc || !sc.contains(el) || isStuck(el, sc)) continue;
+        // Un conteneur ne dit pas quelle ligne on lit : il ne sert qu'à défaut, le plus petit d'abord.
+        const { height } = el.getBoundingClientRect();
+        if (height < smallest) { smallest = height; line = { el, top: offset(el) }; }
+        if (height <= 160 * zoom) return;
       }
     };
     const onScroll = () => {
