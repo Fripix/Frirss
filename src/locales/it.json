@@ -1202,6 +1202,7 @@
     "undoWaiting_other": "{{count}} di {{total}} articoli di nuovo da leggere. Il resto seguirà quando il server risponderà.",
     "undoPartial_one": "{{count}} di {{total}} articoli di nuovo da leggere",
     "undoPartial_other": "{{count}} di {{total}} articoli di nuovo da leggere",
+    "undoLater": "L’annullamento avverrà al ritorno sul server «{{name}}».",
     "undoing": "Annullamento… {{done}}/{{total}}",
     "markAllOffline": "Offline: niente è stato segnato come letto. Riprova quando sei connesso.",
     "markAllSavedList": "Questa è la lista salvata su questo dispositivo: nulla è stato segnato come letto. Ricarica prima la lista.",

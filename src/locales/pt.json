@@ -1202,6 +1202,7 @@
     "undoWaiting_other": "{{count}} de {{total}} artigos de volta a não lidos. O resto seguirá quando o servidor responder.",
     "undoPartial_one": "{{count}} de {{total}} artigos de volta a não lidos",
     "undoPartial_other": "{{count}} de {{total}} artigos de volta a não lidos",
+    "undoLater": "Será desfeito quando voltar ao servidor «{{name}}».",
     "undoing": "A desfazer… {{done}}/{{total}}",
     "markAllOffline": "Offline: nada foi marcado como lido. Tente novamente quando estiver ligado.",
     "markAllSavedList": "Esta é a lista guardada neste dispositivo: nada foi marcado como lido. Recarregue primeiro a lista.",

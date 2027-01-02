@@ -5,6 +5,7 @@ import { abandonOpenById, useFeedStore } from '../stores/feedStore';
 import { useAuthStore } from '../stores/authStore';
 import { useUiStore } from '../stores/uiStore';
 import { formatArticleLink, parseArticleLink, takeStashedArticleLink, type ArticleLink } from '../lib/articleLink';
+import { entryIdUsec } from '../lib/entryId';
 import { createAddressWriter } from '../lib/addressWrites';
 import { afterBackLayers, holdBackLayers, lastBack, releaseBackLayers } from './useAndroidBack';
 import type { ServerConnection } from '../types';
@@ -18,6 +19,10 @@ let pending = false;
 let linkSearch = '';
 let linkInAddress = false; // faux : lien gardé pendant une connexion externe
 let linkRun = 0;
+// L'article ouvert que le lecteur a remis en non lu, `serveur article` : rechargée,
+// la page le rouvre sans le marquer lu. Par onglet, donc pas pour un lien reçu.
+const KEPT_UNREAD_KEY = 'frirss_openUnread';
+let keptUnread: string | null = null;
 // Après une session expirée, la lecture refusée des préférences se termine
 // encore (`finally`) : ce signal-là ne vaut pas pour la session suivante.
 let prefsFromNextSession = false;
@@ -149,7 +154,8 @@ async function followLink(link: ArticleLink | 'invalid', until: <T>(p: Promise<T
     // `openArticleById` ouvre lui-même l'article et voit seul les gestes suivants.
     stopWatching();
   }
-  const result = await until(useFeedStore.getState().openArticleById(link.article));
+  const keepUnread = keptUnread === `${useAuthStore.getState().activeServerId} ${link.article}`;
+  const result = await until(useFeedStore.getState().openArticleById(link.article, ...(keepUnread ? [{ keepUnread }] : [])));
   if (result === 'notFound') notFound();
   else if (result === 'failed') openFailed();
 }
@@ -198,6 +204,7 @@ function replaceAddress(url: string): void {
  */
 export function useArticleLink(): void {
   const articleId = useFeedStore((s) => s.selectedArticle?.id ?? null);
+  const openUnread = useFeedStore((s) => (s.selectedArticle?.read === false ? s.selectedArticle.id : null));
   const activeServerId = useAuthStore((s) => s.activeServerId);
   const serverCount = useAuthStore((s) => s.servers.length);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -215,6 +222,7 @@ export function useArticleLink(): void {
     const stashed = takeStashedArticleLink();
     const link = parseArticleLink(location.search) ?? (stashed === null ? null : parseArticleLink(stashed));
     if (link === null) return;
+    try { keptUnread = sessionStorage.getItem(KEPT_UNREAD_KEY); } catch { /* stockage refusé */ }
     pending = true;
     holdBackLayers();
     linkInAddress = parseArticleLink(location.search) !== null;
@@ -280,6 +288,15 @@ export function useArticleLink(): void {
   // Après une session expirée, `linkRead` est retombé : les entrées attendent
   // la reconnexion, où l'article reprendra la sienne.
   useEffect(() => { if (linkRead && !pending) releaseBackLayers(); }, [isAuthenticated, linkSettled]);
+  // Lien pas encore lu (session expirée comprise) ou en route : la marque doit lui servir.
+  useEffect(() => {
+    if (!linkRead || pending) return;
+    try {
+      const id = isAuthenticated && openUnread && entryIdUsec(openUnread);
+      if (id) sessionStorage.setItem(KEPT_UNREAD_KEY, `${activeServerId} ${id}`);
+      else sessionStorage.removeItem(KEPT_UNREAD_KEY);
+    } catch { /* stockage refusé */ }
+  }, [openUnread, activeServerId, isAuthenticated, linkSettled]);
   useEffect(() => { afterBackLayers(syncAddress); }, [articleId, activeServerId, serverCount, isAuthenticated, linkSettled]);
 
   // Android : un article fermé dans l'app (bouton, glissé, Échap) rend son

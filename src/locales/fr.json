@@ -1202,6 +1202,7 @@
     "undoWaiting_other": "{{count}} articles remis en non lus sur {{total}}. Le reste suivra dès que le serveur répondra.",
     "undoPartial_one": "{{count}} article remis en non lu sur {{total}}",
     "undoPartial_other": "{{count}} articles remis en non lus sur {{total}}",
+    "undoLater": "Annulation gardée : elle se fera à votre retour sur le serveur « {{name}} ».",
     "undoing": "Annulation… {{done}}/{{total}}",
     "markAllOffline": "Hors ligne : rien n’a été marqué comme lu. Réessayez une fois connecté.",
     "markAllSavedList": "Vous lisez la liste gardée sur cet appareil : rien n’a été marqué comme lu. Rechargez d’abord la liste.",

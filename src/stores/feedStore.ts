@@ -1733,8 +1733,9 @@ export interface FeedState {
   selectArticle: (article: Article | null) => void;
   /** Ouvre l'article de ce numéro FreshRSS (décimal), dans la liste s'il y est,
    *  sinon demandé au serveur sans toucher à la liste. `abandoned` : le lecteur
-   *  a changé de vue ou d'article pendant l'attente, on ne lui impose rien. */
-  openArticleById: (decimalId: string) => Promise<'opened' | 'notFound' | 'failed' | 'abandoned'>;
+   *  a changé de vue ou d'article pendant l'attente, on ne lui impose rien.
+   *  `keepUnread` : sans le marquer lu (page rechargée sur un article remis en non lu). */
+  openArticleById: (decimalId: string, opts?: { keepUnread?: boolean }) => Promise<'opened' | 'notFound' | 'failed' | 'abandoned'>;
   /** Recharge abonnements et compteurs, et compte les arrivées comme
    *  `syncCounts`. `countArrivals: false` : ne rien ajouter à `newInView`
    *  (le rafraîchissement manuel, qui a son propre bandeau).
@@ -2819,12 +2820,18 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const stop = useFeedStore.subscribe(() => { if (settle()) stop(); });
   },
 
-  openArticleById: async (decimalId) => {
+  openArticleById: async (decimalId, opts) => {
+    const open = (a: Article) => (opts?.keepUnread ? set({ selectedArticle: applyQueued([a], offlineScope())[0] }) : get().selectArticle(a));
     const attempt = openByIdAttempt;
-    const found = get().articles.find((a) => entryIdUsec(a.id) === decimalId);
-    if (found) { get().selectArticle(found); return 'opened'; }
     const snap = () => { const s = get(); return [useAuthStore.getState().activeServerId, s.selectedFeed?.id, s.filter, s.searchQuery, s.randomView, s.selectedArticle?.id, openByIdAttempt === attempt]; };
     const before = snap();
+    // Le « non lu » peut encore attendre son envoi : FreshRSS le dit lu.
+    if (opts?.keepUnread) {
+      await ensureQueue();
+      if (snap().some((v, i) => v !== before[i])) return 'abandoned';
+    }
+    const found = get().articles.find((a) => entryIdUsec(a.id) === decimalId);
+    if (found) { open(found); return 'opened'; }
     let items: GReaderItem[];
     try {
       items = await getItemsByIds([decimalId]);
@@ -2837,14 +2844,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const kept = await keptArticle(decimalId);
       if (snap().some((v, i) => v !== before[i])) return 'abandoned';
       if (!kept) return 'failed';
-      get().selectArticle(kept);
+      open(kept);
       return 'opened';
     }
     if (snap().some((v, i) => v !== before[i])) return 'abandoned';
     // Seul l'article demandé s'ouvre : une autre réponse du serveur ne compte pas.
     const wanted = items.find((it) => entryIdUsec(it.id) === decimalId);
     if (!wanted) return 'notFound';
-    get().selectArticle(normalizeArticle(wanted));
+    open(normalizeArticle(wanted));
     return 'opened';
   },
 
@@ -4601,7 +4608,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
                 // `run` REND la promesse (la signature du toast l'autorise) : sans
         // cela, rien — ni un test, ni un appelant — ne peut attendre la fin de
         // la remise en non lus, qui se fait par lots successifs.
-        avant ? { action: { label: i18n.t('toast.undo'), run: () => (memeContexte() ? restoreUnread(avant, toastId, selectedFeed?.id ?? '') : undefined) }, keep: true } : undefined,
+        avant ? { action: { label: i18n.t('toast.undo'), run: () => (memeContexte() ? restoreUnread(avant, toastId, selectedFeed?.id ?? '') : undoElsewhere(scopeDemandee, avant, toastId, selectedFeed?.id ?? '')) }, keep: true } : undefined,
       );
       // Issue #35 : vider un flux et passer au suivant, en une seule action.
       // Seulement si l'utilisateur est resté sur la vue vidée ; le bandeau
@@ -6626,6 +6633,21 @@ async function restoreUnread(ids: readonly string[], toastId: number, stream: st
   const marks = [...bulkMarks].filter(([, of]) => of === scope).map(([mark]) => mark);
   // Sous le verrou s'il est libre : un onglet ouvert entre-temps ne renvoie pas la même chose.
   await underUndoLock(scope, () => finishUndo(scope, rest, toastId, marks), true);
+}
+/**
+ * « Annuler » cliqué alors qu'un autre serveur du même compte est affiché : rien ne part
+ * vers celui-ci, l'annulation attend le retour sur le sien (`resumeUndo`).
+ */
+async function undoElsewhere(scope: string, ids: readonly string[], toastId: number, stream: string): Promise<void> {
+  const auth = useAuthStore.getState();
+  const ui = useUiStore.getState();
+  const server = auth.servers.find((s) => scopeOf({ ...auth, activeServerId: s.id }) === scope);
+  // Déconnecté, autre compte ou serveur supprimé : plus personne à qui le rendre.
+  if (!auth.backendToken || !server) return ui.dismissToast(toastId);
+  pendingUndo.add(scope, stream, ids);
+  ui.updateToast(toastId, { action: undefined }); // un second clic le garderait deux fois
+  const { default: i18n } = await import('../i18n');
+  ui.updateToast(toastId, { message: i18n.t('toast.undoLater', { name: server.name || server.url }) });
 }
 async function underUndoLock(scope: string, pass: () => Promise<void>, always: boolean): Promise<void> {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;

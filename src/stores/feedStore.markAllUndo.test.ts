@@ -161,6 +161,41 @@ describe('markAllAsRead — retour en arrière', () => {
     useAuthStore.setState({ activeServerId: '1' });
   });
 
+  // Deux serveurs : « Annuler » cliqué une fois passé sur l'autre ne faisait rien, sans un mot.
+  it('cliqué depuis un autre serveur : rien n’y part, c’est dit, et rendu au retour', async () => {
+    (getUnreadItemIds as ReturnType<typeof vi.fn>).mockResolvedValue({ ids: ids(3), complete: true });
+    useAuthStore.setState({ activeServerId: '1', backendToken: 't', servers: [{ id: 1, name: 'Alpha', url: 'https://a.test' }, { id: 2, name: 'Beta', url: 'https://b.test' }] as never });
+    await useFeedStore.getState().markAllAsRead();
+    const shown = useUiStore.getState().toasts.length;
+    const undo = useUiStore.getState().toasts.at(-1)!.action!;
+    useAuthStore.setState({ activeServerId: '2' });
+    await undo.run();
+    // Le bandeau cliqué le dit lui-même, et ne propose plus d'annuler.
+    expect(useUiStore.getState().toasts).toHaveLength(shown);
+    expect(useUiStore.getState().toasts.at(-1)).toMatchObject({ message: 'toast.undoLater', action: undefined });
+    await useFeedStore.getState().replayQueue();
+    expect(markAsUnread).not.toHaveBeenCalled();
+    useAuthStore.setState({ activeServerId: '1' });
+    await useFeedStore.getState().replayQueue();
+    expect(markAsUnread).toHaveBeenCalledExactlyOnceWith(ids(3));
+  });
+
+  it('cliqué une fois déconnecté, ou sous un autre compte : rien', async () => {
+    (getUnreadItemIds as ReturnType<typeof vi.fn>).mockResolvedValue({ ids: ids(3), complete: true });
+    const token = (id: number) => `x.${btoa(JSON.stringify({ userId: id }))}.y`;
+    useAuthStore.setState({ activeServerId: '1', backendToken: token(7), servers: [{ id: 1, name: 'Alpha', url: 'https://a.test' }] as never });
+    await useFeedStore.getState().markAllAsRead();
+    const undo = useUiStore.getState().toasts.at(-1)!.action!;
+    for (const left of [{ activeServerId: null, backendToken: '' }, { activeServerId: '2', backendToken: token(8) }]) {
+      useAuthStore.setState(left as never);
+      await undo.run();
+      await new Promise((r) => setTimeout(r));
+    }
+    expect(useUiStore.getState().toasts).toEqual([]);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('frirss-undo:'))).toEqual([]);
+    useAuthStore.setState({ activeServerId: '1', backendToken: 't' });
+  });
+
   // Un lot muet échoue au bout de 75 s : la reprise revoit elle aussi à qui
   // elle parle, et le bandeau ne compte que ce qui a été rendu.
   it.each([

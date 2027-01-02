@@ -1271,6 +1271,7 @@
     "undoPartial_few": "{{count}} z {{total}} artykułów ponownie nieprzeczytanych",
     "undoPartial_many": "{{count}} z {{total}} artykułów ponownie nieprzeczytanych",
     "undoPartial_other": "{{count}} z {{total}} artykułów ponownie nieprzeczytanych",
+    "undoLater": "Cofnięcie nastąpi po powrocie na serwer „{{name}}”.",
     "undoing": "Cofanie… {{done}}/{{total}}",
     "markAllOffline": "Brak połączenia: nic nie zostało oznaczone jako przeczytane. Spróbuj ponownie po połączeniu.",
     "markAllSavedList": "To lista zapisana na tym urządzeniu: nic nie oznaczono jako przeczytane. Najpierw wczytaj listę ponownie.",

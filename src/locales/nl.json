@@ -1199,6 +1199,7 @@
     "undoWaiting_other": "{{count}} van {{total}} artikelen weer ongelezen. De rest volgt zodra de server reageert.",
     "undoPartial_one": "{{count}} van {{total}} artikelen weer ongelezen",
     "undoPartial_other": "{{count}} van {{total}} artikelen weer ongelezen",
+    "undoLater": "Wordt ongedaan gemaakt zodra u terugkeert naar de server ‘{{name}}’.",
     "undoing": "Ongedaan maken… {{done}}/{{total}}",
     "markAllOffline": "Offline: er is niets als gelezen gemarkeerd. Probeer het opnieuw zodra u verbonden bent.",
     "markAllSavedList": "Dit is de op dit apparaat bewaarde lijst: er is niets als gelezen gemarkeerd. Laad de lijst eerst opnieuw.",

@@ -37,7 +37,7 @@ const RESUME_HOLD_MS = 20_000;
 /** Le corps affiché (pas la vidéo d'en-tête, ni l'aperçu du balayage). */
 const BODY = '.reading-body-enter';
 const BLOCKS = `${BODY} :is(p, h1, h2, h3, h4, h5, h6, li, figure, pre, blockquote, table)`;
-const GESTURES = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
+export const GESTURES = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
 
 let kept: Spot | null = null;
 /** L'article dont `kept` dit l'endroit, même « au début » (`null`) : le repère d'une lecture passée ne compte plus. */
@@ -130,18 +130,23 @@ function markToKeep(box: HTMLElement, spot: Spot | null, known: SpotMark | undef
 /**
  * Suit le défilement de l'article `id` ; oublie l'endroit quand il se ferme.
  *
- * Un lecteur vidéo garde le volet en place quand l'appareil tourne
- * (`useBreakpoint`) : rien n'est recréé, donc rien n'est remis. Le texte
- * recomposé au-dessus emportait la vidéo hors de l'écran : elle y est ramenée
- * si on la regardait, sinon c'est la ligne lue qui l'est.
+ * Le volet reste parfois en place quand l'appareil tourne : même disposition
+ * (iPad 13", petit téléphone), ou lecteur vidéo ouvert (`useBreakpoint`). Rien
+ * n'est recréé, donc rien n'est remis, et Safari ne rattrape pas le texte
+ * recomposé au-dessus. La vidéo qu'on regardait est ramenée à l'écran, sinon
+ * c'est la ligne lue qui l'est.
  */
 export function trackReadingSpot(
   box: HTMLElement, id: string, stillOpen: () => boolean,
   resume?: { known: () => (SpotMark & { at?: number }) | undefined; keep: (mark: SpotMark | null) => void },
 ): () => void {
-  let width = window.innerWidth;
+  // Pas `innerWidth` : agrandir la page du doigt la change, sans rien recomposer.
+  const pageWidth = () => document.documentElement.clientWidth;
+  let width = pageWidth();
   let saving: ReturnType<typeof setTimeout> | undefined;
   let resizing: ReturnType<typeof setTimeout> | undefined;
+  // Le lecteur a repris la main avant que l'endroit soit remis.
+  let moved = false;
   // Vraie au départ : le lecteur naît du clic sur sa vignette.
   let watching = true;
   // Pris au défilement, comme `kept` : à la fermeture, le texte est déjà parti.
@@ -159,7 +164,7 @@ export function trackReadingSpot(
     saving = undefined;
     // La fenêtre vient de changer de largeur : ce qu'on lirait là n'est plus
     // l'endroit du lecteur.
-    if (window.innerWidth !== width) return;
+    if (pageWidth() !== width) return;
     kept = readSpot(box, id);
     placed = id;
     if (resume) mark = markToKeep(box, kept, resume.known());
@@ -169,21 +174,25 @@ export function trackReadingSpot(
   };
   const keepPlace = () => {
     const player = playerIn(box);
-    if (!player) return;
-    if (watching) centre(box, player);
+    if (player && watching) centre(box, player);
     else if (kept?.id === id) applySpot(box, kept);
   };
   const onScroll = () => { saving ??= setTimeout(save, SAVE_MS); };
   const onResize = () => {
     clearTimeout(resizing);
     resizing = setTimeout(() => {
-      if (window.innerWidth === width) return;
-      width = window.innerWidth;
-      keepPlace();
+      resizing = undefined;
+      const left = moved;
+      moved = false;
+      if (pageWidth() === width) return;
+      width = pageWidth();
+      if (!left) keepPlace();
       save();
     }, RESIZE_SETTLED_MS);
   };
+  const onGesture = () => { if (resizing) moved = true; };
   box.addEventListener('scroll', onScroll, { passive: true });
+  GESTURES.forEach((g) => window.addEventListener(g, onGesture, { capture: true, passive: true }));
   window.addEventListener('resize', onResize);
   window.addEventListener('visibilitychange', onHide, true);
   return () => {
@@ -191,6 +200,7 @@ export function trackReadingSpot(
     clearTimeout(saving);
     clearTimeout(resizing);
     box.removeEventListener('scroll', onScroll);
+    GESTURES.forEach((g) => window.removeEventListener(g, onGesture, true));
     window.removeEventListener('resize', onResize);
     window.removeEventListener('visibilitychange', onHide, true);
     if (!stillOpen()) {

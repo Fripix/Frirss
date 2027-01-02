@@ -1084,7 +1084,11 @@ en haut du volet (1.12.0) ; l'article repartait du début, chaque disposition
 ayant son propre volet, recréé au passage. Le repère est un bloc du texte et la
 part déjà lue de ce bloc, noté pendant le défilement, puis tenu 3 s après la
 rotation (article complet ou image qui arrive au-dessus) ou jusqu'au premier
-geste. En mémoire seulement, pour l'article resté ouvert. Code : `src/lib/readingSpot.ts`,
+geste. En mémoire seulement, pour l'article resté ouvert. Là où le volet n'est pas
+recréé (iPad 13", petit téléphone : même disposition debout et couché), la ligne lue
+est remise aussi (1.12.1) : Safari ne rattrape pas le texte recomposé au-dessus.
+Agrandir la page du doigt ne déplace rien, et un geste du lecteur juste après la
+rotation a le dernier mot. Code : `src/lib/readingSpot.ts`,
 `ReadingPane.tsx` ; tests : `ReadingPane.rotate.test.tsx`.
 
 **Reprendre un long article** (1.12.1). Un article de plus de trois hauteurs de
@@ -1252,6 +1256,13 @@ autre application. Issue #45.
   du navigateur ne remonte jamais : l'écriture est retentée chaque seconde
   (15 fois au plus). Une écriture en attente part au `pagehide`, pour qu'un
   rechargement rouvre l'article où l'on était.
+- **Remis en non lu, il le reste** (1.12.1) : rechargée (F5, mise à jour de
+  FriRSS), la page rouvre l'article sans le marquer lu. L'onglet le retient dans
+  `sessionStorage` (`frirss_openUnread`, `serveur article`), jusqu'à ce qu'on le
+  relise, le ferme ou en ouvre un autre ; une session expirée ne l'efface pas,
+  une déconnexion voulue si. Un lien ouvert dans un nouvel onglet marque lu,
+  comme toujours ; lu sur un autre appareil entre-temps, il s'affiche lu.
+  Tests : `useArticleLink.reload.test.tsx`, `feedStore.openById.test.ts`.
 - **Une entrée, une adresse** (Android) : l'article ouvert a sa propre entrée
   d'historique, et son adresse s'écrit sur celle-là, une fois l'entrée poussée
   (`afterBackLayers`) ; l'entrée de la liste garde `/`. Écrite avant, elle
@@ -4429,7 +4440,9 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     `src/lib/pendingUndo.ts`) : ce qui reste à rendre est gardé sur l'appareil,
     par compte et par serveur, 7 jours au plus. Réseau coupé ou page rechargée :
     la suite part au retour de la connexion ou à la réouverture, et le bandeau le
-    dit (`toast.undoWaiting`). Un lot refusé pour un temps (5xx, 429) est repris,
+    dit (`toast.undoWaiting`). « Annuler » cliqué une fois passé sur un autre
+    serveur : rien ne part vers celui-ci, le reste attend le retour sur le sien, et
+    le bandeau le dit (`toast.undoLater`) ; déconnecté, il se ferme. Un lot refusé pour un temps (5xx, 429) est repris,
     5 fois au plus ; un refus définitif donne `toast.undoPartial`. Trois lots de
     suite en erreur arrêtent la passe, et la reprise lancée par un relevé s'espace
     (1, 2, 4… minutes, une heure au plus) : des compteurs qui répondent ne disent
@@ -10977,7 +10990,9 @@ mises en file et rejouées au retour.
     son geste : un autre onglet attend 80 s, le temps que toute demande ait
     réussi ou échoué, puis relit l'emplacement.
   - **Entre deux onglets, l'heure du geste décide** : le dernier fait l'emporte,
-    quel que soit l'ordre dans lequel les onglets se ferment.
+    quel que soit l'ordre dans lequel les onglets se ferment. ⚠️ Limite : un onglet
+    resté ouvert garde sa copie de la file, et peut renvoyer un geste qu'un autre
+    onglet a remplacé depuis.
   - **Base du navigateur pleine ou refusée** (`queuePut` rend `false`) : la file,
     qui ne tiendrait qu'en mémoire, est gardée au même endroit jusqu'à l'envoi.
   - ⚠️ Limites : un plantage ou une batterie vide, page à l'écran, perd encore
@@ -11866,7 +11881,8 @@ Toujours sur téléphone : la liste, cachée pendant la page, revient centrée s
 la sous-partie quittée (elle repartait du haut), et « Retour » lui rend le
 focus (il tombait sur la page : le Tab suivant repartait de « Réinitialiser ») ;
 tourner le téléphone garde la ligne lue à sa hauteur, à l'aller comme au retour
-(`useKeepPlace.ts` ; la page revenait en haut) ; une section dépliée en bas de
+(`useKeepPlace.ts` ; la page revenait en haut), texte agrandi et bas de page
+compris ; une section dépliée en bas de
 liste remonte à l'écran une fois ses sous-titres lus ; une page lue sans aucun
 sous-titre s'ouvre au premier toucher, sauf l'administration, qui charge ses
 comptes dès qu'on la déplie (`SUBS_FROM_SERVER` : ses sous-titres viennent du

@@ -1199,6 +1199,7 @@
     "undoWaiting_other": "{{count}} of {{total}} articles back to unread. The rest will follow once the server responds.",
     "undoPartial_one": "{{count}} of {{total}} articles back to unread",
     "undoPartial_other": "{{count}} of {{total}} articles back to unread",
+    "undoLater": "Undo saved: it will run when you return to the “{{name}}” server.",
     "undoing": "Undoing… {{done}}/{{total}}",
     "markAllOffline": "Offline: nothing was marked as read. Try again once connected.",
     "markAllSavedList": "This is the list saved on this device: nothing was marked as read. Reload the list first.",

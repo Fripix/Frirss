@@ -116,6 +116,58 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// « Marquer non lu », puis la page se recharge (F5, mise à jour de FriRSS) :
+// l'article se rouvrait et redevenait lu, ici et dans FreshRSS.
+describe('article remis en non lu, puis page rechargée', () => {
+  const asked: unknown[] = [];
+  const LONG = 'tag:google.com,2005:reader/item/' + BigInt(ID).toString(16).padStart(16, '0');
+  const show = async (read: boolean, id = LONG) => { act(() => useFeedStore.setState({ selectedArticle: { id, read } as Article })); await settle(); };
+  beforeEach(() => {
+    asked.length = 0;
+    ua = IPHONE; // rien n'est poussé dans l'historique : l'adresse reste celle de l'article
+    sessionStorage.clear();
+    useFeedStore.setState({
+      openArticleById: async (_id: string, opts?: { keepUnread?: boolean }) => {
+        asked.push(!!opts?.keepUnread);
+        useFeedStore.setState({ selectedArticle: { id: LONG, read: !opts?.keepUnread } as Article });
+        return 'opened';
+      },
+    });
+  });
+
+  it('il se rouvre non lu, autant de fois qu’on recharge', async () => {
+    await show(true);
+    await show(false);
+    await reload();
+    await reload();
+    expect(asked).toEqual([true, true]);
+  });
+
+  it('relu depuis, ou un autre article ouvert : marqué lu comme d’habitude', async () => {
+    await show(false);
+    await show(true);
+    await reload();
+    await show(false, LONG.replace(/.$/, '1'));
+    history.replaceState(history.state, '', `/?article=${ID}`);
+    await reload();
+    expect(asked).toEqual([false, false]);
+  });
+
+  it('déconnexion voulue : oublié ; session expirée : gardé jusqu’à la reconnexion', async () => {
+    await show(false);
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: true }));
+    act(() => useFeedStore.setState({ selectedArticle: null }));
+    await settle();
+    act(() => { useAuthStore.setState({ isAuthenticated: true, sessionEnded: false }); markStartupViewReady(); markPrefsApplied(); });
+    await settle();
+    expect(asked).toEqual([true]);
+    // L'article reste dans le store : la déconnexion ne l'en retire pas.
+    act(() => useAuthStore.setState({ isAuthenticated: false, sessionEnded: false, activeServerId: null }));
+    await settle();
+    expect(sessionStorage.length).toBe(0);
+  });
+});
+
 describe('Android : Retour après une page reconstruite', () => {
   it("l'article ouvert reprend son entrée : aucune n'est poussée, un Retour le ferme et la liste reste", async () => {
     await openArticle(ID);

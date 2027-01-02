@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react';
+import { GESTURES } from '../../lib/readingSpot';
 
-/** Depuis le haut du volet, où chercher la première ligne qu'on lit. */
+/** Depuis le haut du volet, où chercher la première ligne qu'on lit (texte à sa taille normale). */
 const PROBES = [40, 60, 80, 100, 120, 140, 160, 190, 220];
 
 /** La disposition suit en deux temps, par une largeur de passage : le repère d'avant y sert jusqu'au bout. */
@@ -35,10 +36,12 @@ export function useKeepPlace(ref: RefObject<HTMLElement | null>): void {
       line = null;
       if (sc.scrollTop <= 0) return;
       const box = sc.getBoundingClientRect();
+      // Marges, titres et lignes grandissent avec la taille du texte.
+      const zoom = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
       for (const y of PROBES) {
-        const el = document.elementFromPoint(box.left + Math.min(40, box.width / 2), box.top + y);
+        const el = document.elementFromPoint(box.left + Math.min(40 * zoom, box.width / 2), box.top + y * zoom);
         // Un conteneur ne dit pas quelle ligne on lit.
-        if (!el || el === sc || !sc.contains(el) || el.getBoundingClientRect().height > 160 || isStuck(el, sc)) continue;
+        if (!el || el === sc || !sc.contains(el) || el.getBoundingClientRect().height > 160 * zoom || isStuck(el, sc)) continue;
         line = { el, top: offset(el) };
         return;
       }
@@ -49,14 +52,24 @@ export function useKeepPlace(ref: RefObject<HTMLElement | null>): void {
       timer = window.setTimeout(note, 80);
     };
     const watch = new ResizeObserver(() => {
-      if (sc.clientWidth === width || sc.clientWidth === 0) return;
-      width = sc.clientWidth;
-      window.clearTimeout(turning);
-      turning = window.setTimeout(() => { turning = 0; }, SETTLE_MS);
+      if (sc.clientWidth === 0) return;
+      if (sc.clientWidth !== width) {
+        width = sc.clientWidth;
+        // En bas, la page raccourcie a défilé toute seule : ce n'est pas le lecteur.
+        window.clearTimeout(timer);
+        window.clearTimeout(turning);
+        turning = window.setTimeout(() => { turning = 0; }, SETTLE_MS);
+      } else if (!turning) return;
       if (line?.el.isConnected && line.el.getBoundingClientRect().height) sc.scrollTop += offset(line.el) - line.top;
     });
+    // Le lecteur reprend la main : rien ne le ramène, et sa ligne compte.
+    const onGesture = () => { window.clearTimeout(turning); turning = 0; };
     sc.addEventListener('scroll', onScroll, { passive: true });
+    GESTURES.forEach((g) => window.addEventListener(g, onGesture, { capture: true, passive: true }));
     watch.observe(sc);
-    return () => { window.clearTimeout(timer); window.clearTimeout(turning); sc.removeEventListener('scroll', onScroll); watch.disconnect(); };
+    // La disposition suit la largeur d'un temps : les lignes changent alors de
+    // hauteur sans que le volet change de taille.
+    if (sc.lastElementChild) watch.observe(sc.lastElementChild);
+    return () => { window.clearTimeout(timer); window.clearTimeout(turning); sc.removeEventListener('scroll', onScroll); GESTURES.forEach((g) => window.removeEventListener(g, onGesture, true)); watch.disconnect(); };
   }, [ref]);
 }

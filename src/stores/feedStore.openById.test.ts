@@ -48,6 +48,55 @@ describe('openArticleById', () => {
     expect(useFeedStore.getState().selectedArticle?.id).toBe(LONG);
   });
 
+  // Page rechargée sur un article remis en non lu : il redevenait lu, ici et dans FreshRSS.
+  it('gardé non lu : ouvert sans être marqué lu, dans la liste ou demandé au serveur', async () => {
+    useFeedStore.setState({ articles: [other, inList] } as never);
+    expect(await useFeedStore.getState().openArticleById(DEC, { keepUnread: true })).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ id: LONG, read: false });
+    useFeedStore.setState({ articles: [other], selectedArticle: null } as never);
+    vi.mocked(api.getItemsByIds).mockResolvedValue([{ ...item, categories: [] }]);
+    expect(await useFeedStore.getState().openArticleById(DEC, { keepUnread: true })).toBe('opened');
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ id: LONG, read: false });
+    expect(api.markAsRead).not.toHaveBeenCalled();
+  });
+
+  it('gardé non lu, mais lu sur un autre appareil depuis : FreshRSS a le dernier mot', async () => {
+    vi.mocked(api.getItemsByIds).mockResolvedValue([item]);
+    await useFeedStore.getState().openArticleById(DEC, { keepUnread: true });
+    expect(useFeedStore.getState().selectedArticle).toMatchObject({ id: LONG, read: true });
+  });
+
+  it('gardé non lu, mais quitté pendant que la file se lit : rien ne s’ouvre', async () => {
+    for (const back of [true, false]) {
+      vi.resetModules();
+      const fresh = await import('./feedStore');
+      const store = await import('../lib/offlineStore');
+      let ready!: (v: never[]) => void;
+      vi.mocked(store.queueGet).mockReturnValueOnce(new Promise((r) => { ready = r; }));
+      fresh.useFeedStore.setState({ articles: [other, inList], selectedArticle: null } as never);
+      const opening = fresh.useFeedStore.getState().openArticleById(DEC, { keepUnread: true });
+      if (back) fresh.abandonOpenById(); else fresh.useFeedStore.setState({ selectedArticle: other } as never);
+      await vi.waitFor(() => expect(ready).toBeDefined());
+      ready([]);
+      expect(await opening).toBe('abandoned');
+      expect(fresh.useFeedStore.getState().selectedArticle?.id).not.toBe(LONG);
+    }
+  });
+
+  it('gardé non lu, le geste encore en attente d’envoi : montré non lu', async () => {
+    const { queueGet } = await import('../lib/offlineStore');
+    useAuthStore.setState({ activeServerId: '1' } as never);
+    vi.resetModules();
+    vi.mocked(queueGet).mockResolvedValue([{ key: `|read|${LONG}`, articleId: LONG, type: 'read', value: false, at: 1, attempts: 0 }] as never);
+    const fresh = await import('./feedStore');
+    const { getItemsByIds } = await import('../api/feeds');
+    const store = await import('../lib/offlineStore');
+    vi.mocked(store.queueGet).mockResolvedValue([{ key: `|read|${LONG}`, articleId: LONG, type: 'read', value: false, at: 1, attempts: 0 }] as never);
+    vi.mocked(getItemsByIds).mockResolvedValue([item]);
+    await fresh.useFeedStore.getState().openArticleById(DEC, { keepUnread: true });
+    expect(fresh.useFeedStore.getState().selectedArticle).toMatchObject({ id: LONG, read: false });
+  });
+
   it('fetches an article missing from the list, and leaves the list alone', async () => {
     vi.mocked(api.getItemsByIds).mockResolvedValue([item]);
     const before = useFeedStore.getState().articles;

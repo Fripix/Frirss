@@ -191,12 +191,14 @@ la release publiée.
   d'articles non lus, et une annulation interrompue ne s'annonce plus réussie.
 - « Tout lu » ne marque plus les articles arrivés après l'affichage de la liste.
 - Un article remis en non lu pendant ou juste après « Tout lu », ou « Tout lu
-  au-dessus / en dessous », le reste.
+  au-dessus / en dessous », le reste. L'article ouvert aussi, quand la page se
+  recharge (il redevenait lu).
 - **« Annuler » après « Tout lu »** rend aussi le nombre de non lus du flux, même
   rouvert entre-temps : il restait à zéro.
 - **« Annuler » va au bout** : interrompu par une coupure ou une page rechargée,
   il se termine au retour de la connexion. Cliqué pendant un second « Tout lu », il
-  rend bien les articles.
+  rend bien les articles. Cliqué après être passé sur un autre serveur, il attend
+  le retour sur le sien, et le dit.
 - Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
 - Changer de serveur au mauvais moment (renommage, préparation hors ligne,
   écriture refusée) ne mélange plus les deux serveurs.
@@ -276,6 +278,8 @@ la release publiée.
   palette, puis relâcher à côté, ne les ferme plus en perdant la saisie.
 - iPad tourné, fenêtre rétrécie : un menu ouvert revient dans l'écran.
 - Préférences : tourner le téléphone ne ramène plus en haut de la page.
+- iPad 13" et petits téléphones : tourner l'appareil en lisant ne décale plus
+  l'article.
 - Téléphone couché : « Ajouter un flux » et « Ajouter un serveur » défilent, leurs
   boutons sont accessibles.
 - Texte du navigateur agrandi : tous les boutons en tête de la liste restent visibles.

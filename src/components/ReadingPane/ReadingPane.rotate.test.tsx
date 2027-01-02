@@ -51,6 +51,8 @@ const art = (id: string, content = paragraphs(id, 40)) => ({
 // `<p>`, haut de 100 px (debout) ou 50 px (couché). Une image prend 300 px.
 const HEAD = 200;
 let imageHeight = 0;
+/** Largeur du volet quand elle ne suit pas la fenêtre. */
+let paneWidth: number | null = null;
 const line = () => (window.innerWidth < 768 ? 100 : 50);
 const isBody = (el: Element) => el.classList.contains('reading-body-enter');
 const inBody = (el: Element) => !!el.parentElement && isBody(el.parentElement);
@@ -68,6 +70,7 @@ const props = {
     return top;
   },
   offsetHeight: heightOf,
+  clientWidth: () => paneWidth ?? window.innerWidth,
   offsetParent: (el: Element) => (inBody(el) ? el.parentElement : null),
 };
 const saved: [string, PropertyDescriptor | undefined][] = [];
@@ -104,6 +107,7 @@ beforeEach(async () => {
   localStorage.clear();
   forgetReadingSpot();
   imageHeight = 0;
+  paneWidth = null;
   resized = [];
   for (const [name, get] of Object.entries(props)) {
     saved.push([name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)]);
@@ -248,6 +252,63 @@ describe('Tourner l’appareil : le texte bouge encore après', () => {
     await scrollTo(HEAD + h / 2);
     await rotate(915);
     expect(box().scrollTop).toBeCloseTo(HEAD + heightOf(document.querySelector('.reading-body-enter')!) / 2, 0);
+  });
+});
+
+// iPad 13" (même disposition debout et couché), petits téléphones : le volet
+// reste, et Safari ne rattrape pas le texte recomposé au-dessus de la ligne lue.
+describe('Tourner l’appareil sans que le volet soit recréé', () => {
+  async function turn(width: number) {
+    window.innerWidth = width;
+    fireEvent(window, new Event('resize'));
+    await settle(600);
+  }
+
+  it('le paragraphe lu reste en haut, à l’aller et au retour', async () => {
+    await scrollTo(HEAD + 1750);
+    await turn(1376);
+    expect(topBlock()).toBe('a 17');
+    await turn(412);
+    expect(topBlock()).toBe('a 17');
+  });
+
+  it('tout en haut, on reste tout en haut', async () => {
+    await scrollTo(500);
+    await scrollTo(0);
+    await turn(1376);
+    expect(box().scrollTop).toBe(0);
+  });
+
+  it('agrandir la page du doigt n’est pas tourner : le volet, de même largeur, ne bouge pas', async () => {
+    await scrollTo(HEAD + 1010);
+    paneWidth = 412;
+    window.innerWidth = 300;
+    await scrollTo(HEAD + 2510);
+    fireEvent(window, new Event('resize'));
+    await settle(600);
+    expect(box().scrollTop).toBe(HEAD + 2510);
+  });
+
+  it('agrandie du doigt, lue plus loin, puis tournée : c’est la dernière ligne lue qui reste', async () => {
+    await scrollTo(HEAD + 510);
+    paneWidth = 412;
+    window.innerWidth = 300;
+    await scrollTo(HEAD + 2510);
+    paneWidth = null;
+    await turn(1376);
+    expect(topBlock()).toBe('a 25');
+  });
+
+  it('défilé aussitôt tourné : on reste où le lecteur est allé, au retour aussi', async () => {
+    await scrollTo(HEAD + 1750);
+    window.innerWidth = 1376;
+    fireEvent(window, new Event('resize'));
+    await settle(200);
+    fireEvent(box(), new Event('touchstart', { bubbles: true }));
+    await scrollTo(HEAD + 1510, 600);
+    expect(topBlock()).toBe('a 30');
+    await turn(412);
+    expect(topBlock()).toBe('a 30');
   });
 });
 
