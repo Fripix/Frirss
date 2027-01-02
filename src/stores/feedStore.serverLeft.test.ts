@@ -29,10 +29,10 @@ vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: 
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
 import {
-  getSubscriptionList, getStreamContents, renameTag, unsubscribeFeed, editFeed, markAsStarred, markAsRead, setArticleLabel, markAsUnread,
+  getSubscriptionList, getUnreadCounts, getStreamContents, renameTag, unsubscribeFeed, editFeed, markAsStarred, markAsRead, setArticleLabel, markAsUnread,
 } from '../api/feeds';
 import { startActualize } from '../api/backend';
-import { subsGet } from '../lib/offlineStore';
+import { subsGet, subsPut } from '../lib/offlineStore';
 import { useFeedStore } from './feedStore';
 import { useAuthStore } from './authStore';
 import { useUiStore } from './uiStore';
@@ -247,5 +247,58 @@ describe('le serveur change juste avant l’écriture', () => {
     slow.ok([feed(1, 'd’avant')]);
     await run;
     expect(store().subscriptions.map((s) => s.title)).toEqual(['d’ici']);
+  });
+});
+
+describe('catégorie renommée, la relecture qui suit tombe en panne', () => {
+  const OLD = 'user/-/label/Sport';
+  const NEW = 'user/-/label/Course';
+  const noms = () => store().subscriptions.map((s) => s.categories?.[0]?.id);
+  const down = () => Object.assign(new Error('503'), { response: { status: 503 } });
+  beforeEach(() => {
+    vi.mocked(renameTag).mockReset().mockResolvedValue(undefined as never);
+    vi.mocked(getSubscriptionList).mockReset().mockResolvedValue([feed(1), feed(2)] as never);
+    vi.mocked(subsGet).mockResolvedValue([feed(1), feed(2)]);
+    useFeedStore.setState({ selectedFeed: { id: OLD, title: 'Sport', isCategory: true }, categoryIds: new Set([OLD]) } as never);
+  });
+
+  it.each([['la liste des flux', getSubscriptionList], ['les compteurs', getUnreadCounts]])('%s : renommée, la vue et la barre latérale suivent', async (_n, read) => {
+    vi.mocked(read).mockRejectedValueOnce(down());
+    expect(await store().renameCategory(OLD, 'Course')).toBe(true);
+    expect(store().selectedFeed).toMatchObject({ id: NEW, title: 'Course' });
+    expect(noms()).toEqual([NEW, NEW]);
+    expect([...store().categoryIds]).toEqual([NEW]);
+    expect(vi.mocked(subsPut).mock.calls.at(-1)![1].map((s) => s.categories?.[0]?.id)).toEqual([NEW, NEW]);
+  });
+
+  it('les flux des autres catégories ne bougent pas', async () => {
+    vi.mocked(subsGet).mockResolvedValue([feed(1), feed(2, 'f2', 'Tech')]);
+    vi.mocked(getSubscriptionList).mockRejectedValueOnce(down());
+    await store().renameCategory(OLD, 'Course');
+    expect(noms()).toEqual([NEW, 'user/-/label/Tech']);
+  });
+
+  it('FreshRSS refuse le renommage : échec, rien ne change', async () => {
+    vi.mocked(renameTag).mockRejectedValueOnce(refused());
+    expect(await store().renameCategory(OLD, 'Course')).toBe(false);
+    expect(store().selectedFeed?.id).toBe(OLD);
+    expect(noms()).toEqual([OLD, OLD]);
+  });
+
+  it('« OK » sans rien changer, et la liste relue le montre : toujours un échec', async () => {
+    expect(await store().renameCategory(OLD, 'Course')).toBe(false);
+    expect(store().selectedFeed?.id).toBe(OLD);
+  });
+
+  it('serveur changé pendant la relecture en panne : l’autre garde la sienne', async () => {
+    const slow = deferred<Subscription[]>();
+    vi.mocked(getSubscriptionList).mockReturnValueOnce(slow.p as never);
+    const run = store().renameCategory(OLD, 'Course');
+    await settle();
+    go(`${n + 1}`);
+    slow.ko(down());
+    expect(await run).toBe(true);
+    expect(noms()).toEqual([OLD, OLD]);
+    expect(store().selectedFeed?.id).toBe(OLD);
   });
 });

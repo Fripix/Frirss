@@ -333,6 +333,51 @@ describe('mots masqués : le bandeau « nouveaux articles » quand l’examen tr
     expect(await slowPass(counts(6), counts(5), () => useFeedStore.setState({ newInView: 0 }))).toBe(0);
   });
 
+  /** FreshRSS met `ms` à répondre, à chaque demande : les compteurs partent à 3 s, l'examen finit quand il peut. */
+  async function slowServer(ms: number, before: never, after: never) {
+    const wait = () => new Promise((r) => setTimeout(r, ms));
+    for (const f of [api.newestItemId, api.itemIdsNewerThanEntry, api.getItemsByIds] as never[]) {
+      const real = vi.mocked(f as typeof api.newestItemId).getMockImplementation()!;
+      vi.mocked(f as typeof api.newestItemId).mockImplementation(async (...a) => { await wait(); return real(...a); });
+    }
+    let marked = false;
+    vi.mocked(api.markAsRead).mockImplementation(async () => { await wait(); marked = true; });
+    vi.mocked(api.getUnreadCounts).mockImplementation(async () => { const now = marked ? after : before; await wait(); return now; });
+    void sync();
+    await vi.advanceTimersByTimeAsync(50_000);
+  }
+
+  it.each([300, 700, 800, 850, 900, 1_000, 1_500, 4_000])('FreshRSS à %i ms par demande : deux vraies arrivées, deux annoncées, compteur juste', async (ms) => {
+    received([item(101, 'Foot'), item(102, 'Un'), item(103, 'Deux')]);
+    await slowServer(ms, counts(8), counts(7));
+    expect(useFeedStore.getState().newInView).toBe(2);
+    expect(useFeedStore.getState().unreadCounts['feed/1']).toBe(7);
+  });
+
+  it('un geste pendant un examen qui n’a rien à marquer : les compteurs s’appliquent tout de suite', async () => {
+    received([item(102, 'Un')]);
+    const row = { ...(item(50, 'x') as object), sourceId: 'feed/2', read: false, starred: false, labels: [], tags: [] } as never;
+    vi.mocked(api.newestItemId).mockImplementationOnce(() => new Promise((r) => { setTimeout(() => r('102'), 3_500); }));
+    vi.mocked(api.getUnreadCounts).mockImplementation(async () => { await new Promise((r) => setTimeout(r, 200)); return counts(6); });
+    void sync();
+    await vi.advanceTimersByTimeAsync(3_100);
+    void useFeedStore.getState().toggleRead(row);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(useFeedStore.getState().unreadCounts['feed/1']).toBe(6);
+  });
+
+  it('un marquage lent, et refusé à chaque fois : les compteurs avancent et s’annoncent, sans relevés en boucle', async () => {
+    received([item(101, 'Foot'), item(102, 'Un')]);
+    vi.mocked(api.markAsRead).mockImplementation(async () => { await new Promise((r) => setTimeout(r, 4_000)); throw new Error('503'); });
+    vi.mocked(api.getUnreadCounts).mockImplementation(async () => counts(7));
+    void sync();
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(useFeedStore.getState().unreadCounts['feed/1']).toBe(7);
+    expect(useFeedStore.getState().newInView).toBe(2);
+    expect(api.getUnreadCounts).toHaveBeenCalledTimes(2);
+    expect(api.markAsRead).toHaveBeenCalledTimes(1);
+  });
+
   it('FreshRSS refuse l’examen : ce qui est annoncé reste, l’article est toujours non lu', async () => {
     received([item(101, 'Foot')]);
     const run = slowPass(counts(6), counts(6));

@@ -195,13 +195,18 @@ la release publiée.
 - **« Annuler » après « Tout lu »** rend aussi le nombre de non lus du flux, même
   rouvert entre-temps : il restait à zéro.
 - **« Annuler » va au bout** : interrompu par une coupure ou une page rechargée,
-  il se termine au retour de la connexion.
+  il se termine au retour de la connexion. Cliqué pendant un second « Tout lu », il
+  rend bien les articles.
 - Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
 - Changer de serveur au mauvais moment (renommage, préparation hors ligne,
   écriture refusée) ne mélange plus les deux serveurs.
+- Plusieurs serveurs : rouverte hors ligne, l'app les montre tous, plus seulement
+  le dernier ouvert.
 - Changer de serveur juste après « Actualiser » ne bloque plus ce bouton sur le
   nouveau serveur.
 - Une ligne que FreshRSS refuse de marquer lue revient à sa place.
+- **Réseau qui ne répond plus** : les articles lus, favoris et étiquettes ne se
+  perdent plus si vous fermez l'app avant la réponse. Ils partent à la réouverture.
 - « Plus anciens d'abord » vaut aussi hors ligne dans Favoris et À lire plus tard.
 - Un article ouvert, remis en non lu pendant un rafraîchissement, ne paraît plus lu
   dans la liste.

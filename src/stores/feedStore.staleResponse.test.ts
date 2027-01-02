@@ -680,3 +680,42 @@ describe('silentRefresh est une relecture (M-02)', () => {
     expect(useFeedStore.getState().revalidating).toBe(false);
   });
 });
+
+describe('l’article ouvert, non lu, que la relecture ne rend plus pour une autre raison', () => {
+  /** Ouvert puis remis en non lu ; la relecture suivante rend `answer`. */
+  async function reread(filter: 'starred' | 'readlater' | 'unread', answer: unknown, published = false) {
+    const env = await load();
+    const { api, useFeedStore } = env;
+    const { useUiStore } = await import('./uiStore');
+    if (published) useUiStore.setState({ articleSort: 'published' } as never);
+    const first = page(item(3, [STARRED]), item(2, [STARRED]), item(1, [STARRED]));
+    vi.mocked(api.getStreamContents).mockResolvedValue(first as never);
+    vi.mocked(api.getStarredItems).mockResolvedValue(first as never);
+    useFeedStore.getState().selectView(filter === 'unread' ? feed1 : null, filter);
+    await settled();
+    useFeedStore.getState().selectArticle(useFeedStore.getState().articles[1]);
+    await settled();
+    await useFeedStore.getState().toggleRead(useFeedStore.getState().selectedArticle!);
+    if (filter === 'starred') await useFeedStore.getState().toggleStar(useFeedStore.getState().selectedArticle!);
+    vi.mocked(api.getStreamContents).mockResolvedValue(answer as never);
+    vi.mocked(api.getStarredItems).mockResolvedValue(answer as never);
+    await useFeedStore.getState().silentRefresh(); await settled();
+    return useFeedStore.getState().articles.find((a) => a.title === 'T2')?.read;
+  }
+
+  it.each(['starred', 'readlater'] as const)('%s : sorti de la liste, sa ligne reste non lue', async (filter) => {
+    expect(await reread(filter, page(item(3, [STARRED]), item(1, [STARRED])))).toBe(false);
+  });
+
+  it('la même, triée par publication', async () => {
+    expect(await reread('starred', page(item(3, [STARRED]), item(1, [STARRED])), true)).toBe(false);
+  });
+
+  it('Non lus : poussé hors de la page par des arrivées, sa ligne reste non lue', async () => {
+    expect(await reread('unread', { items: [item(9), item(8), item(7)], continuation: 'suite' })).toBe(false);
+  });
+
+  it('Non lus : la page va plus loin que lui et ne le rend pas, il a été lu ailleurs', async () => {
+    expect(await reread('unread', { items: [item(9), item(8), item(1)], continuation: 'suite' })).toBe(true);
+  });
+});

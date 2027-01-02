@@ -89,8 +89,8 @@ export function createPendingUndo() {
       return rest;
     },
     /** Rendus, ou relus depuis : ces articles ne sont plus à rendre. */
-    withdraw(scope: string, ids: readonly string[]): void {
-      const rests = list(scope);
+    withdraw(scope: string, ids: readonly string[], among?: ReadonlySet<string>): void {
+      const rests = list(scope).filter((r) => !among || among.has(r.key));
       if (!rests.length) return;
       const gone = new Set(ids.map((id) => entryIdUsec(id) ?? id));
       let changed = false;
@@ -98,11 +98,13 @@ export function createPendingUndo() {
         const left = r.ids.filter((id) => !gone.has(id));
         if (left.length !== r.ids.length) { r.ids = left; changed = true; }
       }
-      if (changed) save(scope, rests);
+      if (changed) save(scope, list(scope));
     },
+    /** Les « Annuler » demandés jusqu'ici : un marquage de masse ne couvre que ceux d'avant lui. */
+    keys: (scope: string): ReadonlySet<string> => new Set(list(scope).map((r) => r.key)),
     /** Un nouveau marquage les veut lus : dans les restes de ces flux, ceux qu'il couvre. */
-    cover(scope: string, streams: readonly string[], covers: (id: string) => boolean): void {
-      const rests = list(scope).filter((r) => streams.includes(r.stream));
+    cover(scope: string, streams: readonly string[], covers: (id: string) => boolean, among: ReadonlySet<string>): void {
+      const rests = list(scope).filter((r) => among.has(r.key) && streams.includes(r.stream));
       if (!rests.length) return;
       for (const r of rests) r.ids = r.ids.filter((id) => !covers(id));
       save(scope, list(scope));

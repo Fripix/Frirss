@@ -605,6 +605,13 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   session) : la barre ne surgit pas après coup au lancement, ni ne manque hors
   ligne. Sans elle, « Ajouter un serveur » reste dans Préférences → Flux et
   dans la palette. Test : `uiStore.serverBar.test.ts`.
+- **La liste des serveurs est gardée sur l'appareil** (1.12.1, `frirss_servers`,
+  `authStore.ts`) : noms, adresses et utilisateurs FreshRSS, aucun jeton, oubliée
+  avec la session. Rouverte hors ligne, l'app n'en montrait qu'un, nommé d'après
+  son adresse : les articles préparés des autres étaient hors d'atteinte. Une
+  lecture ratée est refaite au retour du réseau ou au premier plan
+  (`src/hooks/useServerList.ts`, `useServerList.test.tsx`). ⚠️ Hors ligne, un
+  serveur supprimé sur un autre appareil reste affiché jusque-là.
 - **Jeton par serveur** : le jeton maître se configure et s'éprouve depuis la
   ligne de n'importe quel serveur, sans y basculer — les routes sont adressées
   par `/:id`. Le drapeau global `hasRefreshToken` ne décrit que le serveur
@@ -4101,7 +4108,9 @@ justes partout, autres applications comprises.
   identifiant. Mots changés ou réglages reçus en route : l'examen repart. Il retient la liste et les
   compteurs 3 s au plus, dont 1 s pour relire les réglages (`PREFS_WAIT_MS`) : au-delà, ils s'affichent et
   sont relus à la fin, et le bandeau « nouveaux articles » retire ceux que
-  l'examen vient de marquer. Un échec laisse le repère en place : on recommence.
+  l'examen vient de marquer. Des compteurs lus pendant qu'il marque sont laissés
+  de côté et relus à la fin, marquage refusé compris : les vraies arrivées
+  n'étaient sinon jamais annoncées. Un échec laisse le repère en place : on recommence.
 - **Toujours avec les mots d'aujourd'hui** : des articles sont arrivés, FriRSS
   relit d'abord ses réglages (`setPrefsReader`), même dans un onglet à
   l'arrière-plan, où rien d'autre ne les relit. Un tel onglet marquait lu ce
@@ -4425,9 +4434,19 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     pas que l'écriture passe. Un article relu entre-temps sort du reste, comme ce
     que couvre un nouveau « Tout lu » ou « au-dessus / en dessous » (`coverUndo` :
     si le reste vient d'une vue plus large, FreshRSS dit quels articles sont du
-    flux marqué). Le stockage fait foi entre onglets. Une reprise corrige les
+    flux marqué). **Seulement une annulation demandée avant ce marquage** :
+    « Annuler » cliqué pendant qu'un second « Tout lu » ou une plage se fait
+    encore, relevé des non-lus compris, est le dernier geste. Il attend la fin de
+    ce marquage (`bulkMarks`), puis part derrière lui ; envoyé tout de suite, il
+    était recouvert et se disait réussi. « Tout lu » sur une catégorie laisse
+    aussi le reste d'un flux « visible seulement dans son propre flux », que
+    FreshRSS ne marque pas. Le stockage fait foi entre onglets. Une reprise corrige les
     lignes en place, sans relire la liste : elle raccourcissait sous le lecteur.
+    Un relevé qui tombe entre deux lots ne prend pas les articles rendus pour de
+    nouveaux articles (`undoHidesArrivals`) ; seule exception, une reprise sous
+    Non lus, où ceux qui n'ont plus leur ligne sont annoncés par le bandeau.
     Tests : `pendingUndo.test.ts`, `feedStore.undoResume.test.ts`,
+    `feedStore.undoDuringMark.test.ts`,
     `feedStore.gesteCroise.test.ts`.
   - **L'annulation s'affiche DANS SON BANDEAU** : le bandeau cliqué ne
     disparaît pas, il devient l'avancement — « Annulation… 300/1 200 » et une
@@ -9246,7 +9265,8 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   espaces autour.
 - **Le résultat est vérifié** : après `rename-tag`, les abonnements relus
   doivent porter le nouveau nom et plus l'ancien, sinon c'est un échec. Une
-  relecture impossible (liste inchangée) laisse foi à la réponse.
+  relecture en panne laisse foi à la réponse : la liste gardée prend le nouveau
+  nom, et la vue suit.
 - **La vue affichée suit** (1.9.0) : renommer la catégorie ouverte fait passer
   la vue sous son nouveau nom et la recharge (filtre et article ouvert
   gardés) ; la supprimer ramène à l'accueil, au même filtre. La vue restait
@@ -10926,8 +10946,32 @@ mises en file et rejouées au retour.
   `offlineStore.lists.test.ts`), et une lecture ou un effacement voit toujours
   ce qui a été demandé avant lui. Les reports d'une plage sur beaucoup de flux
   partent dans une seule transaction ; refusée (stockage plein), chacun repart
-  seul, une fois. ⚠️ Limite : l'app fermée dans la seconde qui suit des centaines
-  de gestes peut encore perdre les derniers.
+  seul, une fois.
+- **Fermer l'app ne perd plus un geste resté sans réponse** (1.12.1,
+  `src/lib/flyingGestures.ts`, `unrecorded` dans `feedStore.ts`,
+  `feedStore.gestureInFlight.test.ts`). Sur un réseau muet, une demande met
+  jusqu'à 75 s à échouer, et le geste n'entrait en file qu'à cet échec : app
+  fermée, rechargée ou tuée par le système avant, il était perdu alors que
+  l'écran le montrait fait. Quand la page est cachée ou quittée, les gestes qui
+  n'ont ni réponse ni place rangée en file sont écrits d'un coup dans
+  `localStorage` (écriture immédiate : une base asynchrone perdrait celle d'une
+  page qui se ferme), et `loadQueue` les verse dans la file à l'ouverture
+  suivante. La suite est celle de toute action en file : même portée, même
+  ordre, même compteur, même sort à la déconnexion (gardée pour le retour du
+  compte).
+  - **À l'écran, rien ne s'écrit** : aucune écriture par geste, une seule en
+    partant, et aucune s'il n'y a rien en route.
+  - **Une réponse reçue page cachée** retire le geste ; revenue à l'écran, la
+    page reprend la main et l'emplacement disparaît : un seul envoi.
+  - **Un emplacement par page ouverte.** Une page cachée mais vivante tient un
+    verrou du navigateur : un autre onglet ne double pas ce qu'elle envoie
+    encore, et prend la suite quand elle meurt. Sans verrous (adresse en
+    `http`), il envoie aussitôt : même état final.
+  - ⚠️ Limites : un plantage ou une batterie vide, page à l'écran, perd encore
+    les gestes sans réponse ; stockage plein ou refusé aussi. Si FreshRSS avait
+    reçu le geste sans pouvoir répondre, il est envoyé deux fois, comme le fait
+    déjà la file. « Tout lu » et les marquages « au-dessus / en dessous » ne sont
+    pas gardés : ils ne passent pas par la file.
 - **La lecture de la file pose le compteur du bandeau** (1.9.0, `pendingPatch`
   dans `loadQueue`, `feedStore.offlineNotices.test.ts`), et le rejeu lancé
   HORS LIGNE lit la file avant de rendre la main (rien ne part). ⚠️ Jusqu'en

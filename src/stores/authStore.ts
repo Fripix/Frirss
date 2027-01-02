@@ -58,6 +58,21 @@ function accountLeft(before: string | null, after: string | null): boolean {
   return !after || user === null || jwtUserId(after) !== user;
 }
 
+/**
+ * Les serveurs du compte, gardés d'un lancement à l'autre : rouverte sans
+ * réseau, l'app n'en montrait qu'un, sous le nom de son adresse, et les articles
+ * préparés des autres étaient hors d'atteinte. Aucun secret : le navigateur n'en
+ * reçoit pas. Oubliés avec la session ; la réponse du serveur les remplace.
+ */
+function keptServers(): ServerConnection[] {
+  try {
+    const kept: unknown = localStorage.getItem('frirss_backendToken') && JSON.parse(localStorage.getItem('frirss_servers') ?? '[]');
+    return Array.isArray(kept) ? kept.filter((s) => s?.id != null && typeof s.url === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   // ── Backend (FriRSS) ────────────────────────────────────────────
   backendToken: localStorage.getItem('frirss_backendToken') || null,
@@ -74,6 +89,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       localStorage.removeItem('frirss_serverUrl');
       localStorage.removeItem('frirss_activeServerId');
       localStorage.removeItem('frirss_serverCount');
+      localStorage.removeItem('frirss_servers');
     }
     set({
       backendToken: token,
@@ -108,6 +124,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       localStorage.removeItem('frirss_serverUrl');
       localStorage.removeItem('frirss_activeServerId');
       localStorage.removeItem('frirss_serverCount');
+      localStorage.removeItem('frirss_servers');
     }
     set({
       backendToken: null,
@@ -127,10 +144,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   activeServerId: localStorage.getItem('frirss_activeServerId') || null,
 
   // List of the user's FreshRSS servers (loaded from the backend)
-  servers: [],
+  servers: keptServers(),
   serverCount: Number(localStorage.getItem('frirss_serverCount')) || 0,
   setServers: (servers) => {
     writeLocal('frirss_serverCount', String(servers.length));
+    // Pas depuis un onglet resté sur un autre compte : la copie est celle de la session gardée.
+    if (localStorage.getItem('frirss_backendToken') === get().backendToken) writeLocal('frirss_servers', JSON.stringify(servers));
     set({ servers, serverCount: servers.length });
   },
 

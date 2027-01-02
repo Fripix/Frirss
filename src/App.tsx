@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isOffline } from './lib/network';
 import { useAuthStore } from './stores/authStore';
-import { getMe, getAuthStatus, getServers, completeOidcLink, confirmOidcReturn } from './api/backend';
+import { getMe, getAuthStatus, completeOidcLink, confirmOidcReturn } from './api/backend';
 import { useFeedStore } from './stores/feedStore';
 import { useThemeStore } from './stores/themeStore';
 import { useUiStore, isUnreadOnly } from './stores/uiStore';
@@ -41,6 +41,7 @@ import { statusBarColor } from './lib/statusBarColor';
 import MobileDrawer from './components/MobileDrawer';
 import MobileStack from './components/MobileStack';
 import { useArticleFocusReturn } from './hooks/useArticleFocusReturn';
+import { useServerList } from './hooks/useServerList';
 import { useArticleLink, markStartupViewReady, markPrefsApplied } from './hooks/useArticleLink';
 import { useServerBarShown } from './hooks/useServerBarShown';
 import AppMain from './components/AppMain';
@@ -389,33 +390,8 @@ export default function App() {
   // ── L'adresse suit l'article ouvert (après le changement de serveur) ──
   useArticleLink();
 
-  // ── Can the active server do a REAL feed refresh? ────────────────
-  // Resolved here rather than in ServerSwitcher: that component renders only
-  // while the topbar is shown: never with a single server, unless asked for.
-  // With it hidden, nothing ever set the flag — Refresh silently fell back to
-  // a read-only sync and the banner offered to "enable feed refreshing" to
-  // someone who had configured it long ago. ServerList, RefreshTokenField and
-  // AddServerDialog keep writing it; ServerSwitcher only does on an explicit
-  // switch, not on mount. They are updates, this is the source.
-  // A failed lookup leaves the flag untouched: not knowing is not "no token".
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-    getServers()
-      .then((servers) => {
-        if (cancelled) return;
-        // La liste est aussi rangée dans le store ici, et non plus seulement
-        // par `ServerSwitcher` : ce composant ne se monte que si la barre du
-        // haut est visible, et la masquer est un réglage. La palette de
-        // commandes a besoin de la liste dans les deux cas — c'est le même
-        // piège que celui déjà consigné pour la gestion des serveurs.
-        useAuthStore.getState().setServers(servers);
-        const active = servers.find((s) => String(s.id) === String(activeServerId));
-        useFeedStore.getState().setHasRefreshToken(!!active?.has_refresh_token);
-      })
-      .catch(() => { /* keep whatever we already know */ });
-    return () => { cancelled = true; };
-  }, [isAuthenticated, activeServerId]);
+  // ── Les serveurs du compte, et si l'actif sait vraiment relever ses flux ──
+  useServerList();
 
   // ── Background sync: periodic polling + visibility-based refresh ──
   useEffect(() => {

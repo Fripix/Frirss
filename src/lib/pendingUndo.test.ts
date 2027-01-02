@@ -42,10 +42,22 @@ describe('pendingUndo — ce qu’un « Annuler » interrompu doit encore rendre
     const p = createPendingUndo();
     p.add('u@1', 'feed/2', [A, C]);
     p.add('u@1', 'feed/3', [B]);
-    p.cover('u@1', ['feed/2'], (id) => id <= B);
+    p.cover('u@1', ['feed/2'], (id) => id <= B, p.keys('u@1'));
     expect(p.list('u@1').map((r) => r.ids)).toEqual([[C], [B]]);
-    p.cover('u@1', ['feed/2', 'feed/3'], () => true);
+    p.cover('u@1', ['feed/2', 'feed/3'], () => true, p.keys('u@1'));
     expect(p.list('u@1')).toEqual([]);
+  });
+
+  // Une clé, pas une heure : l'horloge de l'appareil peut reculer entre les deux.
+  it('un « Annuler » demandé après ce « Tout lu » lui échappe', () => {
+    const p = createPendingUndo();
+    p.add('u@1', 'feed/2', [A, B]);
+    const before = p.keys('u@1');
+    p.add('u@1', 'feed/2', [A, C]);
+    p.cover('u@1', ['feed/2'], (id) => id === A, before);
+    expect(p.list('u@1').map((r) => r.ids)).toEqual([[B], [A, C]]);
+    p.withdraw('u@1', [B, C], before);
+    expect(p.list('u@1').map((r) => r.ids)).toEqual([[A, C]]);
   });
 
   it('suit ce qu’un autre onglet a rendu, sans changer d’objet', () => {
