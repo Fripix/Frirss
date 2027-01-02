@@ -17,6 +17,12 @@ describe('PrefFold — une partie repliée des Préférences', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  // Le cadre rogne ce qui dépasse : au clavier, l'anneau ne se voyait plus.
+  it('l’anneau de focus reste à l’intérieur de son cadre', () => {
+    render(<PrefFold label="Jeton maître"><input aria-label="champ" /></PrefFold>);
+    expect(toggle().style.outlineOffset).toBe('-2px');
+  });
+
   it('s’ouvre et se referme au clic, et le dit à son parent', () => {
     const onToggle = vi.fn();
     render(<PrefFold label="Jeton maître" onToggle={onToggle}><input aria-label="champ" /></PrefFold>);

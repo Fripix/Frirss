@@ -142,6 +142,11 @@ describe('veiledInkOn', () => {
     expect(veiledInkOn('#067a52', [{ under: 'nope', veil: 0.12 }])).toBe('#067a52');
   });
 
+  it('des surfaces claire et moyenne qu’aucune encre ne sert toutes : la moins mauvaise, jamais du blanc sur du clair', () => {
+    const mixed = [{ under: '#f0f0f0', veil: 0.18 }, { under: '#767676', veil: 0.12 }];
+    for (const color of ['#067a52', '#4f6f62', '#1f6f50']) expect(contrastRatio(veiledInkOn(color, mixed), '#f0f0f0')).toBeGreaterThan(4.5);
+  });
+
   it('éclaircit sur un panneau sombre', () => {
     const ink = veiledInkOn('#067a52', [{ under: '#101010', veil: 0.12 }]);
     expect(contrastRatio(ink, '#101010')).toBeGreaterThan(4.5);

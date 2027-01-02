@@ -2774,6 +2774,10 @@ html {
 [data-layout="mobile"] .prefs-h3 { font-size: 17px; }
 [data-layout="mobile"] .prefs-h2 { font-size: 24px; }
 
+/* Un écran qui tourne : `useKeepPlace` remet la ligne lue, et l'ajustement du
+   navigateur s'y ajouterait. */
+@media (pointer: coarse) { .prefs-content { overflow-anchor: none; } }
+
 /* ── Focus clavier ────────────────────────────────────────────────── */
 /* Il n'y avait rien : 137 boutons dans `src/components`, 4 anneaux de focus
    (tous dans `Login.tsx`), aucune occurrence de `:focus-visible`, et 18

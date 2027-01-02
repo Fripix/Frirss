@@ -150,6 +150,7 @@ export function PrefFold({ label, hint, value, lead, action, below, children, on
           aria-controls={id}
           onClick={() => { setOpen(!open); onToggle?.(!open); }}
           className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-[44px] text-left transition-colors hover-tint"
+          style={{ outlineOffset: -2 }} // le cadre rogne ce qui dépasse
         >
           <span className="min-w-0">
             <span className="prefs-label block">{label}</span>

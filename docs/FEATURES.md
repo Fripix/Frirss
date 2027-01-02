@@ -11850,7 +11850,8 @@ quitte. Le survol de la navigation est réservé aux souris
 Toujours sur téléphone : la liste, cachée pendant la page, revient centrée sur
 la sous-partie quittée (elle repartait du haut), et « Retour » lui rend le
 focus (il tombait sur la page : le Tab suivant repartait de « Réinitialiser ») ;
-tourner le téléphone garde la page à sa place (elle revenait en haut) ; une section dépliée en bas de
+tourner le téléphone garde la ligne lue à sa hauteur, à l'aller comme au retour
+(`useKeepPlace.ts` ; la page revenait en haut) ; une section dépliée en bas de
 liste remonte à l'écran une fois ses sous-titres lus ; une page lue sans aucun
 sous-titre s'ouvre au premier toucher, sauf l'administration, qui charge ses
 comptes dès qu'on la déplie (`SUBS_FROM_SERVER` : ses sous-titres viennent du

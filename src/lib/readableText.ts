@@ -173,7 +173,9 @@ export function badgeInkOn(sidebar: string, color: string, veil: number): string
 /**
  * L'encre d'une pastille du PANNEAU, dans un thème à fort contraste : `color`
  * écrite sur un voile d'elle-même (`veil`) posé sur `under`. Assombrie (ou
- * éclaircie) par petits pas, jusqu'à passer sur toutes les surfaces données.
+ * éclaircie) par petits pas, jusqu'à passer sur toutes les surfaces données. Si
+ * aucune n'y arrive (en-tête clair, survol moyen), celle dont le pire contraste
+ * est le meilleur.
  */
 export function veiledInkOn(color: string, surfaces: Array<{ under: string; veil: number }>): string {
   const fg = parseHex(color);
@@ -183,13 +185,16 @@ export function veiledInkOn(color: string, surfaces: Array<{ under: string; veil
   });
   if (!fg || !grounds.length || grounds.includes(null)) return color;
   const lums = grounds as number[];
-  const target: [number, number, number] = Math.min(...lums) < 0.18 ? [255, 255, 255] : [0, 0, 0];
-  for (let step = 0; step <= 20; step++) {
-    const ink = mix(fg, target, step / 20);
-    const lum = relativeLuminance(ink);
-    if (lums.every((l) => ratioOfLuminance(lum, l) >= READABLE)) return toHex(ink);
+  const worst = (ink: [number, number, number]) => Math.min(...lums.map((l) => ratioOfLuminance(relativeLuminance(ink), l)));
+  let best = fg;
+  for (const target of [[0, 0, 0], [255, 255, 255]] as Array<[number, number, number]>) {
+    for (let step = 0; step <= 20; step++) {
+      const ink = mix(fg, target, step / 20);
+      if (worst(ink) >= READABLE) return toHex(ink);
+      if (worst(ink) > worst(best)) best = ink;
+    }
   }
-  return toHex(target);
+  return toHex(best);
 }
 
 export function readableTextOn(background: string | undefined | null): string {
