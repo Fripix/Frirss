@@ -887,10 +887,10 @@ interface ImportedTheme {
  * Parse a CSS theme file back into a theme object.
  * Extracts --key: value pairs and the theme name.
  */
-function cssToTheme(cssString: string): ImportedTheme | null {
+function cssToTheme(cssString: string, unnamed = 'Imported Theme'): ImportedTheme | null {
   if (!cssString || typeof cssString !== 'string') return null;
 
-  const theme: ImportedTheme = { name: 'Imported Theme', colors: {}, fontSizes: {} };
+  const theme: ImportedTheme = { name: unnamed, colors: {}, fontSizes: {} };
 
   // Extract theme name: --frirss-theme-name: "My Theme";
   const nameMatch = cssString.match(/--frirss-theme-name:\s*"([^"]+)"/);
@@ -965,7 +965,8 @@ export interface ThemeState {
   restoreTheme: (before: Pick<ThemeState, 'theme' | 'baseTheme' | 'lightThemeName' | 'darkThemeName'>) => void;
   deleteSavedTheme: (name: string) => void;
   exportTheme: () => void;
-  importTheme: (fileContent: string) => boolean;
+  /** `unnamed` : le nom donné à un fichier qui n'en porte pas. */
+  importTheme: (fileContent: string, unnamed?: string) => boolean;
   setLabelColor: (labelId: string, color: string) => void;
   toggleLabelInherit: (labelId: string) => void;
   removeLabelColor: (labelId: string) => void;
@@ -1137,9 +1138,9 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       URL.revokeObjectURL(url);
     },
 
-    importTheme: (fileContent) => {
+    importTheme: (fileContent, unnamed) => {
       try {
-        const imported = cssToTheme(fileContent);
+        const imported = cssToTheme(fileContent, unnamed);
         if (!imported) return false;
         const merged: Theme & { logo?: string } = {
           ...defaultTheme,

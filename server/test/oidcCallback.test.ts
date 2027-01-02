@@ -125,3 +125,12 @@ describe('retour SSO — cadence', () => {
     expect(res.headers.location).toBe('/#oidc_error=token_exchange');
   });
 });
+
+// Le navigateur y va en pleine page : un JSON brut y était une impasse.
+it('SSO coupé entre-temps : la connexion revient à FriRSS avec son message', async () => {
+  setSetting('oidc_enabled', 'false');
+  try {
+    const res = await request(app).get('/api/auth/oidc/login').set('X-Forwarded-For', '198.51.100.77');
+    expect([res.status, res.headers.location]).toEqual([302, '/#oidc_error=disabled']);
+  } finally { setSetting('oidc_enabled', 'true'); }
+});

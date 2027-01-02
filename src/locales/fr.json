@@ -244,7 +244,7 @@
     "moreKeywords_many": "Afficher {{count}} autres mots-clés",
     "moreKeywords_other": "Afficher {{count}} autres mots-clés",
     "findLabel": "Chercher ou créer…",
-    "labelMissing": "« {{name}} » n'existe pas encore : + la crée."
+    "labelMissing": "« {{name}} » n’existe pas encore : + la crée."
   },
   "preferences": {
     "title": "Préférences",
@@ -252,7 +252,7 @@
       "confirmMarkAllRead": "Confirmer avant de tout marquer comme lu",
       "confirmMarkAllReadHint": "Désactivé, « Tout marquer comme lu » agit en un seul clic, sans confirmation.",
       "markAllJumpNext": "Après « Tout marquer comme lu », passer au suivant",
-      "markAllJumpNextHint": "Sur un flux, ouvre le flux suivant de la barre latérale qui a encore des non-lus ; sur une catégorie, la catégorie suivante. S'il n'en reste aucun, ouvre Non lus.",
+      "markAllJumpNextHint": "Sur un flux, ouvre le flux suivant de la barre latérale qui a encore des non-lus ; sur une catégorie, la catégorie suivante. S’il n’en reste aucun, ouvre Non lus.",
       "inlineVideos": "Lire les vidéos dans l’article",
       "inlineVideosHint": "Affiche la miniature ; la vidéo n’est chargée qu’au clic. Désactivé, un lien vers YouTube s’affiche.",
       "autoExtractDefault": "Article complet par défaut",
@@ -474,6 +474,7 @@
       "import": "Importer",
       "imported": "Thème « {{name}} » importé et ajouté à vos thèmes",
       "changesReplaced": "Vos retouches non enregistrées ont été remplacées",
+      "importedName": "Thème importé",
       "importError": "Fichier de thème invalide",
       "delete": "Supprimer",
       "savedThemes_one": "Thème enregistré ({{count}})",
@@ -1171,7 +1172,7 @@
     "errPassphrase": "Phrase de passe incorrecte, ou fichier abîmé.",
     "errNoAdmin": "Cette sauvegarde ne contient aucun administrateur actif : elle ne peut pas être restaurée.",
     "errTooLarge": "Cette sauvegarde dépasse 64 Mo : elle ne pourrait pas être restaurée. Allégez les logos et les thèmes enregistrés, puis réessayez.",
-    "errBodyRefused": "Cet envoi a été refusé avant d'atteindre FriRSS, pour sa taille : soit la sauvegarde dépasse 64 Mo, soit un proxy inverse placé devant FriRSS limite la taille des envois (1 Mo par défaut avec nginx) et sa limite est à relever.",
+    "errBodyRefused": "Cet envoi a été refusé avant d’atteindre FriRSS, pour sa taille : soit la sauvegarde dépasse 64 Mo, soit un proxy inverse placé devant FriRSS limite la taille des envois (1 Mo par défaut avec nginx) et sa limite est à relever.",
     "errGeneric": "L’opération a échoué. Réessayez.",
     "errSchema": "La sauvegarde contient une donnée que cette version de FriRSS ne sait pas ranger, probablement parce qu’elle vient d’une version plus récente. Rien n’a été modifié.",
     "errTooMany": "Trop de tentatives. Réessayez plus tard.",
@@ -1503,7 +1504,7 @@
     "connecting": "Vérification…",
     "errors": {
       "tokenInvalid": "Instapaper refuse ce jeton. Vérifiez-le, ou générez-en un nouveau.",
-      "notConnected": "Instapaper n’est plus connecté. Ajoutez votre jeton dans Préférences → Compte.",
+      "notConnected": "Instapaper n’est plus connecté. Ajoutez votre jeton dans Préférences › Compte.",
       "rateLimited": "Trop d’enregistrements d’un coup. Réessayez dans un instant.",
       "rejected": "Instapaper n’a pas accepté cet article.",
       "forbidden": "Instapaper refuse l’accès à cette application. Vérifiez-la sur instapaper.com.",

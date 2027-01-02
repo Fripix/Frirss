@@ -256,6 +256,8 @@ la release publiée.
 - Catégories : un nom abandonné ne revient plus, « Nouvelle catégorie » a son
   bouton Annuler.
 - Logo : un fichier que le navigateur ne sait pas lire est signalé.
+- Traductions relues dans les dix langues : espagnol et néerlandais vouvoient partout,
+  les boutons sont cités sous leur vrai nom, et le portugais suit les dates du Portugal.
 - Téléphone couché : le menu d'un flux défile, « Se désabonner » est accessible.
 - Au doigt, un message touché s'efface de nouveau tout seul.
 - Firefox : un émoji cherché est surligné.

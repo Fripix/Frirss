@@ -124,6 +124,9 @@ describe('Préférences › Apparence › Thème — importer', () => {
   it('le thème entre dans la liste, un message le dit, et il survit à un autre thème', async () => {
     await importFile(':root { --frirss-theme-name: "Reçu"; --accent: #777777; }');
     expect(toasts()).toEqual(['preferences.themes.imported:Reçu']);
+    // Un fichier sans nom reçoit un nom traduit, pas « Imported Theme ».
+    store().importTheme(':root { --accent: #abcdef; }', 'Thème importé');
+    expect(store().theme.name).toBe('Thème importé');
     act(() => store().loadSavedTheme(shipped.name));
     expect(accentOf('Reçu')).toBe('#777777');
     expect(JSON.parse(localStorage.getItem('frirss_savedThemes')!).map((x: { name: string }) => x.name)).toContain('Reçu');

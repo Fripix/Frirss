@@ -1,5 +1,6 @@
 import i18n from '../i18n';
 import type { Article } from '../types';
+import { localeTag } from '../lib/localeTag';
 import { formatExactDate, isValidTime } from './exactDate';
 
 export interface DateGroup {
@@ -96,7 +97,7 @@ function getDateLabel(timestamp: number): string | null {
 }
 
 /**
- * Locale de formatage des dates — la langue de l'interface, telle quelle.
+ * Locale de formatage des dates — la langue de l'interface.
  *
  * ⚠️ Trois endroits testaient auparavant `lng === 'fr' ? 'fr-FR' : 'en-US'`,
  * et la liste s'était arrêtée aux deux premières langues du projet. Un lecteur
@@ -106,10 +107,10 @@ function getDateLabel(timestamp: number): string | null {
  *
  * L'étiquette i18next (`fr`, `de`, `uk`…) est une balise BCP 47 valide :
  * `toLocaleDateString` sait la résoudre seule, sans table de correspondance à
- * tenir à jour à chaque langue ajoutée.
+ * tenir à jour à chaque langue ajoutée. Seul `pt` se précise (`localeTag`).
  */
 export function dateLocale(): string {
-  return i18n.language || 'fr';
+  return localeTag(i18n.language || 'fr');
 }
 
 /**

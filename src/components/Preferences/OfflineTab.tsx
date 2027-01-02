@@ -15,6 +15,7 @@ import { useNumberDraft } from '../../hooks/useNumberDraft';
 import ConfirmDialog from '../ConfirmDialog';
 import OfflineChoices from './OfflineChoices';
 import { PrefCard, PrefHeading, PrefIntro, PrefRow } from './prefsUi';
+import { localeTag } from '../../lib/localeTag';
 import { prepRemainingMs, etaMessage } from '../../lib/offlinePrepEta';
 
 export default function OfflineTab({ active = true }: { active?: boolean }) {
@@ -22,7 +23,7 @@ export default function OfflineTab({ active = true }: { active?: boolean }) {
   const size = (bytes: number) => formatBytes(
     bytes,
     { mb: t('preferences.offline.imagesMb'), gb: t('preferences.offline.imagesGb') },
-    i18n.language,
+    localeTag(i18n.language),
   );
   const offlinePrep = useFeedStore((s) => s.offlinePrep);
   const prepareOffline = useFeedStore((s) => s.prepareOffline);

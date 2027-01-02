@@ -4,6 +4,8 @@
  * le vérifie). Module pur : utilisable des deux côtés de l'application. Les
  * noms affichés viennent d'`Intl.DisplayNames`, jamais d'une clé de traduction.
  */
+import { localeTag } from './localeTag';
+
 export const AI_LANGUAGES = ['fr', 'en', 'de', 'es', 'it', 'nl', 'pl', 'pt', 'uk', 'zh-Hans', 'zh-Hant', 'sv', 'da', 'nb', 'fi', 'cs', 'ro', 'hu', 'el', 'ca', 'ja', 'ko', 'ar', 'tr', 'hi', 'id', 'vi', 'th'] as const;
 export type AiLanguage = typeof AI_LANGUAGES[number];
 
@@ -59,7 +61,7 @@ export function sameLanguage(a: string | null | undefined, b: string): boolean {
 /** Nom de la langue dans la langue d'interface ; repli sur le code. */
 export function languageName(code: AiLanguage, uiLang: string): string {
   try {
-    return new Intl.DisplayNames([uiLang], { type: 'language' }).of(code) ?? code;
+    return new Intl.DisplayNames([localeTag(uiLang)], { type: 'language' }).of(code) ?? code;
   } catch {
     return code;
   }

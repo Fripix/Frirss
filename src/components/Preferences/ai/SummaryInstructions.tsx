@@ -5,6 +5,7 @@ import {
   getAiSummaryProfiles, createAiSummaryProfile, updateAiSummaryProfile, deleteAiSummaryProfile, assignAiSummaryProfile,
   getAdminUsers, type AiSummaryProfile, type AiSummaryProfilesAdmin,
 } from '../../../api/backend';
+import { localeTag } from '../../../lib/localeTag';
 import type { User } from '../../../types';
 import { useAiStore } from '../../../stores/aiStore';
 import ConfirmDialog from '../../ConfirmDialog';
@@ -98,7 +99,7 @@ export default function SummaryInstructions({ active }: { active: boolean }) {
   });
 
   const fmt = (n: number) => {
-    try { return new Intl.NumberFormat(i18n?.language || undefined).format(n); } catch { return String(n); }
+    try { return new Intl.NumberFormat(localeTag(i18n?.language ?? '') || undefined).format(n); } catch { return String(n); }
   };
   const muted = 'var(--list-summary)';
   const labelClass = 'block text-[13px] mb-1';

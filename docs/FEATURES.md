@@ -14086,6 +14086,9 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
   interface française, la date changeait à l'instant où le fantôme cédait la
   place au rendu. `formatArticleDate()` sert désormais les deux, pour qu'ils ne
   puissent plus diverger.
+- **Le portugais est celui du Portugal** (1.12.1) : `localeTag()` (`src/lib/localeTag.ts`)
+  précise `pt` en `pt-PT` pour les dates, les nombres, les noms de langues et la
+  langue déclarée de la page ; `pt` seul y était compris comme brésilien.
 
 ---
 

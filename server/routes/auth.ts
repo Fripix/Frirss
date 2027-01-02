@@ -394,7 +394,7 @@ async function authorizationUrl(req: Request, res: Response, link?: number): Pro
 router.get('/oidc/login', async (req, res) => {
   try {
     if (!isOidcEnabled()) {
-      return res.status(404).json({ error: 'SSO not enabled' });
+      return res.redirect('/#oidc_error=disabled');
     }
     res.redirect(await authorizationUrl(req, res));
   } catch (err) {

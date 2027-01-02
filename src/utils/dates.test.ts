@@ -140,7 +140,8 @@ describe('locale de formatage', () => {
   it("suit la langue de l'interface, pas seulement fr ou en", () => {
     for (const lng of ['fr', 'en', 'de', 'es', 'it', 'nl', 'pl', 'pt', 'uk']) {
       i18nStub.language = lng;
-      expect(dateLocale()).toBe(lng);
+      // `pt` seul y serait compris comme brésilien (« 12 de ago. »).
+      expect(dateLocale()).toBe(lng === 'pt' ? 'pt-PT' : lng);
     }
   });
 

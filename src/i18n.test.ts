@@ -57,5 +57,7 @@ describe('langue déclarée par le document', () => {
     expect(document.documentElement.lang).toBe('de');
     await i18n.changeLanguage('pl');
     expect(document.documentElement.lang).toBe('pl');
+    await i18n.changeLanguage('pt');
+    expect(document.documentElement.lang).toBe('pt-PT');
   });
 });

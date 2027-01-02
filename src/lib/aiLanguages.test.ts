@@ -63,5 +63,7 @@ describe('aiLanguages', () => {
     expect(languageName('de', 'fr')).toBe('allemand');
     expect(languageName('de', 'en')).toBe('German');
     expect(languageName('de', 'not a locale!')).toBe('de');
+    // Portugais du Portugal, pas « tcheco » du Brésil.
+    expect(languageName('cs', 'pt')).toBe('checo');
   });
 });

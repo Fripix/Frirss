@@ -1,5 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { localeTag } from './lib/localeTag';
 
 // Only the default/fallback locale is bundled in the main chunk.
 // Every other language is a separate chunk loaded on demand.
@@ -73,9 +74,9 @@ i18n.use(initReactI18next).init({
  * porté bloc par bloc par `dir="auto"` (`src/lib/articleBody.ts`).
  */
 if (typeof document !== 'undefined') {
-  document.documentElement.lang = i18n.language;
+  document.documentElement.lang = localeTag(i18n.language);
   i18n.on('languageChanged', (lng) => {
-    document.documentElement.lang = lng;
+    document.documentElement.lang = localeTag(lng);
   });
 }
 

@@ -107,7 +107,7 @@ function ThemeSection() {
       const res = ev.target?.result;
       let ok = false;
       sayMode(
-        () => { ok = typeof res === 'string' && importTheme(res); },
+        () => { ok = typeof res === 'string' && importTheme(res, t('preferences.themes.importedName')); },
         () => (ok ? t('preferences.themes.imported', { name: useThemeStore.getState().theme.name }) : null),
       );
       setImportError(ok ? '' : t('preferences.themes.importError'));
