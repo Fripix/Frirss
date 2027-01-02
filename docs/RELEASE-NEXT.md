@@ -117,7 +117,7 @@ la release publiée.
 - **Textes plus clairs** : recherche interrompue, mot de passe API FreshRSS, ordre de
   parution.
 - Curseurs plus clairs, champ actif de la connexion à la couleur du thème, petits
-  textes de la barre latérale lisibles dans High Contrast.
+  textes de la barre latérale et de la liste lisibles dans High Contrast.
 
 ## Vitesse
 
@@ -270,8 +270,11 @@ la release publiée.
 - Sélectionner du texte à la souris dans une feuille du bas, les Préférences ou la
   palette, puis relâcher à côté, ne les ferme plus en perdant la saisie.
 - iPad tourné, fenêtre rétrécie : un menu ouvert revient dans l'écran.
-- Téléphone couché : « Ajouter un flux » défile, ses boutons sont accessibles.
+- Préférences : tourner le téléphone ne ramène plus en haut de la page.
+- Téléphone couché : « Ajouter un flux » et « Ajouter un serveur » défilent, leurs
+  boutons sont accessibles.
 - Texte du navigateur agrandi : tous les boutons en tête de la liste restent visibles.
+- Tablette debout : le titre « Tous les flux » n'est plus coupé en tête de la liste.
 
 ### Accessibilité
 - Lecteur d'écran : « Non lu » est dit devant un article non lu, la vue ouverte est
@@ -280,6 +283,8 @@ la release publiée.
 - Administration : les interrupteurs Inscriptions et SSO disent leur état.
 - Menu du téléphone ouvert : un lecteur d'écran ne lit plus la liste derrière.
 - ⌘K par-dessus un menu le ferme : il restait affiché, et prenait le premier Échap.
+- ⌘K par-dessus « Ajouter un flux » : Échap ferme la palette d'abord, et l'adresse
+  tapée reste.
 - Contraste élevé de Windows : interrupteurs, choix et article ouvert se voient.
 - Administration : les boutons des comptes ont chacun leur nom, et passent sous
   celui du compte sur un écran étroit au lieu de l'écraser.

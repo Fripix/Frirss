@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 import { useState } from 'react';
 import ConfirmDialog, { CONFIRM_GRACE_MS } from './ConfirmDialog';
+import BottomSheet from './BottomSheet';
 import { useAuthStore } from '../stores/authStore';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
@@ -248,6 +249,96 @@ describe('ConfirmDialog — focus rendu à la fermeture', () => {
     fireEvent.click(trigger);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(document.activeElement).toBe(trigger);
+  });
+
+  // « Gérer les étiquettes » puis « Tout lu » avant que la fenêtre soit chargée :
+  // les Préférences s'ouvrent sous la question. Le focus rendu au bouton, derrière
+  // leur voile, les rendait sourdes à Échap (elles ne l'écoutent que chez elles ou
+  // sur la page).
+  it('une boîte ouverte entre-temps recouvre le déclencheur : le focus ne part pas derrière elle', () => {
+    render(<Host />);
+    const trigger = screen.getByText('Supprimer');
+    trigger.focus();
+    fireEvent.click(trigger);
+    const prefs = document.createElement('div');
+    prefs.setAttribute('aria-modal', 'true');
+    document.body.appendChild(prefs);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+    prefs.remove();
+  });
+
+  it('déclencheur dans une boîte, une autre restée dessous : le focus lui revient', () => {
+    const under = document.createElement('div');
+    under.setAttribute('aria-modal', 'true');
+    document.body.appendChild(under);
+    render(<div role="dialog" aria-modal="true"><Host /></div>);
+    const trigger = screen.getByText('Supprimer');
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    under.remove();
+  });
+
+  it('un `aria-modal` du corps d’un article ne compte pas', () => {
+    render(<><div className="article-content"><div aria-modal="true">newsletter</div></div><Host /></>);
+    const trigger = screen.getByText('Supprimer');
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+});
+
+// « Marquer lus les anciens articles… », dans la feuille Options : la ligne qui
+// ouvre la question disparaît avec la feuille. Après Échap, le focus tombait sur
+// la page, et Tab repartait du tout premier bouton.
+describe('ConfirmDialog — ouverte depuis une feuille qui se ferme', () => {
+  function Options({ gone = false }: { gone?: boolean }) {
+    const [sheet, setSheet] = useState(false);
+    const [ask, setAsk] = useState(false);
+    return (
+      <>
+        {!(gone && ask) && <button onClick={() => setSheet(true)}>Options</button>}
+        <BottomSheet open={sheet} onClose={() => setSheet(false)} title="Options de la liste">
+          <button onClick={() => { setSheet(false); setAsk(true); }}>Anciens</button>
+        </BottomSheet>
+        <ConfirmDialog open={ask} title="Sûr ?" confirmLabel="Oui" onConfirm={() => setAsk(false)} onCancel={() => setAsk(false)} />
+      </>
+    );
+  }
+  const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const openFromSheet = async () => {
+    const options = screen.getByText('Options');
+    options.focus();
+    fireEvent.click(options);
+    const row = screen.getByText('Anciens');
+    row.focus();
+    fireEvent.click(row);
+    await tick();
+    expect(document.activeElement?.textContent).toBe('dialog.cancel');
+    return options;
+  };
+
+  it.each([
+    ['Échap', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+    ['Annuler', () => fireEvent.click(screen.getByText('dialog.cancel'))],
+  ])('%s : le focus revient au bouton qui avait ouvert la feuille', async (_n, close) => {
+    render(<Options />);
+    const options = await openFromSheet();
+    close();
+    await tick();
+    expect(document.activeElement).toBe(options);
+  });
+
+  it('ce bouton disparu : le focus reste sur la page, sans erreur', async () => {
+    render(<Options gone />);
+    await openFromSheet();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await tick();
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

@@ -555,7 +555,9 @@ function TypeTag({ type, className = '' }: { type: AiProviderAdmin['type']; clas
  * badge « par défaut ») puis le modèle ; à droite l'étiquette de type puis les
  * actions. Sous 640 px, le modèle et les actions prennent chacun toute la
  * largeur — trois lignes, boutons alignés à droite, 44 px au doigt
- * (`prefs-tap-btn`). Monter, descendre, définir par défaut et supprimer
+ * (`prefs-tap-btn`). De même quand la ligne fait moins de 22 rem : avec un texte
+ * agrandi, le panneau d'une tablette n'a plus la place des deux, et la mention de
+ * clé s'écrivait sur « Tester ». Monter, descendre, définir par défaut et supprimer
  * vivent dans le menu « ⋯ » : à la ligne, ils faisaient cinq boutons pour
  * deux usages fréquents.
  */
@@ -568,7 +570,7 @@ function ProviderRow({ provider: p, first, isDefault, test: res, menuOpen, touch
   const resColor = !res ? muted : res.state === 'fail' ? 'var(--danger)' : res.state === 'ok' ? 'var(--accent)' : muted;
   const rowBtn = `${quietBtn} min-h-[32px] hover-tint`;
   return (
-    <li className="px-3 py-2.5" style={first ? undefined : { borderTop: '1px solid var(--panel-border)' }}>
+    <li className="px-3 py-2.5 [container-type:inline-size]" style={first ? undefined : { borderTop: '1px solid var(--panel-border)' }}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:gap-x-4">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-sm font-semibold truncate" title={p.name} style={{ color: 'var(--list-title)' }}>{p.name}</span>
@@ -581,7 +583,7 @@ function ProviderRow({ provider: p, first, isDefault, test: res, menuOpen, touch
         <TypeTag type={p.type} className="justify-self-end sm:justify-self-start" />
         {/* Le modèle se coupe, la mention de clé jamais : sans cela un écran
             étroit ne la montrerait pas. */}
-        <div className="col-span-2 sm:col-span-1 flex items-baseline gap-1 min-w-0 text-xs" style={{ color: muted }}>
+        <div className="col-span-2 sm:[@container(min-width:22rem)]:col-span-1 flex items-baseline gap-1 min-w-0 text-xs" style={{ color: muted }}>
           <span className="truncate min-w-0" title={p.model}>{p.model}</span>
           {p.hasAdminKey && (
             <span className="flex-shrink-0 whitespace-nowrap">
@@ -590,7 +592,7 @@ function ProviderRow({ provider: p, first, isDefault, test: res, menuOpen, touch
             </span>
           )}
         </div>
-        <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1 -mr-1.5" style={{ color: 'var(--list-title)' }}>
+        <div className="col-span-2 sm:[@container(min-width:22rem)]:col-span-1 flex items-center justify-end gap-1 -mr-1.5" style={{ color: 'var(--list-title)' }}>
           <button type="button" aria-label={`${t('ai.admin.test')} — ${p.name}`} onClick={onTest} disabled={res?.state === 'busy'} className={rowBtn}>{t('ai.admin.test')}</button>
           <button type="button" aria-label={`${t('ai.admin.edit')} — ${p.name}`} onClick={onEdit} className={rowBtn}>{t('ai.admin.edit')}</button>
           <button

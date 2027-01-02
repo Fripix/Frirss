@@ -1789,9 +1789,10 @@ export default function ArticleList({ cramped = false }: { cramped?: boolean }) 
               </button>
             )}
 
-            {/* 6rem : le titre ne se réduit pas à rien avant que la ligne déborde. */}
+            {/* 6rem : le titre ne se réduit pas à rien avant que la ligne déborde.
+                `data-fold-title` : court et coupé, il fait céder des mots aux boutons. */}
             <div className="min-w-[6rem] flex items-center gap-2">
-              <h2 dir="auto" className={`text-[16px] ${headingClass} ${searchQuery ? 'leading-tight' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
+              <h2 data-fold-title={searchQuery ? undefined : ''} dir="auto" className={`text-[16px] ${headingClass} ${searchQuery ? 'leading-tight' : ''}`} title={heading} style={{ color: 'var(--list-title)' }}>
                 {heading}
               </h2>
               {!searchQuery && <HeaderUnread count={headerUnread} />}
@@ -2335,7 +2336,7 @@ function HeaderUnread({ count }: { count: number | null }) {
   return (
     <span
       className="unread-badge flex-shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
-      style={{ color: 'var(--accent)', background: 'var(--badge-bg)' }}
+      style={{ color: 'var(--badge-ink, var(--accent))', background: 'var(--badge-bg)' }}
       title={t('articleList.unread')}
     >
       {count}

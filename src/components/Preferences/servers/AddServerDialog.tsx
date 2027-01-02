@@ -110,8 +110,10 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
   // Sous <body>, comme `AddFeedDialog` : le corps des Préférences (`isolate`)
   // l'enfermait dans sa couche, et le menu des sections passait devant elle.
   return createPortal(
+    // Plus haute que l'écran (téléphone couché, texte agrandi), elle défile avec le
+    // voile. `m-auto` la centre ; `items-center` laisserait le haut hors d'atteinte.
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center px-4"
+      className="fixed inset-0 z-[200] flex overflow-y-auto overscroll-contain p-4"
       style={{ background: 'rgba(0,0,0,0.5)' }}
     >
       {/* Pas de fermeture au clic sur le fond : elle perdait l'adresse,
@@ -121,7 +123,7 @@ export default function AddServerDialog({ onClose, onAdded, onAddedAfterClose }:
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-sm rounded-xl p-6 shadow-2xl"
+        className="m-auto w-full max-w-sm rounded-xl p-6 shadow-2xl"
         style={{ background: 'var(--panel-bg)', border: '1px solid var(--panel-border)' }}
       >
         <h2 id={titleId} className="text-lg font-bold mb-1" style={{ color: 'var(--list-title)' }}>

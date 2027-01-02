@@ -9,7 +9,7 @@ import {
   pickAutoTheme,
   useThemeStore,
 } from './themeStore';
-import { readableTextOn, DARK_INK } from '../lib/readableText';
+import { contrastRatio, readableTextOn, DARK_INK } from '../lib/readableText';
 import type { Theme } from '../types';
 
 const base = SHIPPED_THEMES[0];
@@ -319,5 +319,49 @@ describe('ce qui découle du thème appliqué', () => {
       expect(root().getPropertyValue('--sidebar-dim'), name).toBe('');
       expect(root().getPropertyValue('--sidebar-accent-text'), name).toBe('');
     }
+  });
+
+  /*
+   * High Contrast : l'accent sur son propre voile faisait 4,0:1 (pastille des non
+   * lus à côté du titre, « Actif »), le nom du flux 4,1:1 sur l'article ouvert.
+   */
+  it('en fort contraste, pastilles et nom du flux passent 4,5:1 dans chaque état', () => {
+    useThemeStore.getState().loadSavedTheme(CONTRAST_THEME_NAME);
+    const c = SHIPPED_THEMES.find((th) => th.name === CONTRAST_THEME_NAME)!.colors as Record<string, string>;
+    const part = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+    /** `color` posée à `share` sur `under`, comme un fond translucide. */
+    const over = (color: string, under: string, share: number) => '#' + part(color)
+      .map((v, k) => Math.round(v * share + part(under)[k] * (1 - share)).toString(16).padStart(2, '0')).join('');
+    const ink = root().getPropertyValue('--badge-ink');
+    // En-tête au repos, survol de la pastille « Aléatoire » (18 %), ligne active de la palette.
+    for (const [under, share] of [['panel-bg', 0.12], ['panel-header-bg', 0.12], ['panel-header-bg', 0.18], ['list-hover', 0.12]] as const) {
+      expect(contrastRatio(ink, over(c.accent, c[under], share)), `${under} ${share}`).toBeGreaterThanOrEqual(4.5);
+    }
+    const source = root().getPropertyValue('--list-source');
+    for (const under of ['panel-bg', 'list-hover', 'list-selected']) {
+      expect(contrastRatio(source, c[under]), under).toBeGreaterThanOrEqual(4.5);
+    }
+    // L'accent lui-même ne bouge pas, ni ce que les Préférences montrent du thème.
+    expect(root().getPropertyValue('--accent')).toBe(c.accent);
+    expect(useThemeStore.getState().theme.colors['list-source']).toBe(c['list-source']);
+  });
+
+  it('les autres thèmes gardent ces deux couleurs telles quelles', () => {
+    for (const { name, colors } of SHIPPED_THEMES) {
+      if (name === CONTRAST_THEME_NAME) continue;
+      // Depuis High Contrast : rien ne doit en rester.
+      useThemeStore.getState().loadSavedTheme(CONTRAST_THEME_NAME);
+      useThemeStore.getState().loadSavedTheme(name);
+      expect(root().getPropertyValue('--badge-ink'), name).toBe('');
+      expect(root().getPropertyValue('--list-source'), name).toBe((colors as Record<string, string>)['list-source']);
+    }
+  });
+
+  it('un thème contrasté fait main, ligne choisie d’un ton moyen : le nom du flux n’y perd pas sur le blanc', () => {
+    const contrast = SHIPPED_THEMES.find((th) => th.name === CONTRAST_THEME_NAME)!;
+    const mine = { ...contrast, name: 'À moi', colors: { ...contrast.colors, 'list-selected': '#8fb3a2' } };
+    useThemeStore.setState({ savedThemes: ensureShippedThemes([mine]) });
+    useThemeStore.getState().loadSavedTheme('À moi');
+    expect(root().getPropertyValue('--list-source')).toBe(contrast.colors['list-source']);
   });
 });

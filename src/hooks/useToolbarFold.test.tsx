@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterEach } from 'vitest';
-import { useRef } from 'react';
-import { render } from '@testing-library/react';
+import { useRef, type ReactElement } from 'react';
+import { cleanup, render } from '@testing-library/react';
 import { useToolbarFold } from './useToolbarFold';
 
 // jsdom ne mesure rien : on simule la barre en dictant `scrollWidth` selon
@@ -73,6 +73,58 @@ describe('useToolbarFold', () => {
       return null;
     }
     expect(() => render(<Empty />)).not.toThrow();
+  });
+});
+
+/*
+ * Liste seule, tablette debout : « Tous les flux » se coupait (« Tous le… ») alors
+ * qu'un mot de bouton pouvait céder. Un titre COURT coupé compte comme un
+ * débordement ; un long nom de flux garde la barre d'avant, il serait coupé
+ * de toute façon.
+ */
+describe('useToolbarFold — un titre court dans la barre', () => {
+  /** `room` : la place du titre à chaque palier ; `need` : ce qu'il lui faut. */
+  function Titled({ room, need, widths = {}, size = 16 }: { room: Record<string, number>; need: number; widths?: Record<string, number>; size?: number }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const fold = () => ref.current?.dataset.fold ?? '0';
+    const bar = (el: HTMLDivElement | null) => {
+      (ref as { current: HTMLDivElement | null }).current = el;
+      if (!el) return;
+      Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => 500 });
+      Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => widths[fold()] ?? 500 });
+    };
+    const title = (el: HTMLElement | null) => {
+      if (!el) return;
+      Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => Math.min(need, room[fold()]) });
+      Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => need });
+    };
+    useToolbarFold(ref, []);
+    return <div ref={bar} data-testid="bar"><h2 ref={title} data-fold-title="" style={{ fontSize: `${size}px` }}>t</h2></div>;
+  }
+  const foldOf = (ui: ReactElement) => render(ui).getByTestId('bar').dataset.fold;
+  afterEach(cleanup);
+
+  it('entier d’emblée : tous les mots restent', () => {
+    expect(foldOf(<Titled need={96} room={{ 0: 120, 1: 180, 2: 230 }} />)).toBe('0');
+  });
+  it('coupé : un mot cède, pas plus qu’il n’en faut', () => {
+    expect(foldOf(<Titled need={96} room={{ 0: 77, 1: 139, 2: 190 }} />)).toBe('1');
+    cleanup();
+    expect(foldOf(<Titled need={136} room={{ 0: 62, 1: 102, 2: 152 }} />)).toBe('2');
+  });
+  it('un long nom de flux garde les mots des boutons, même si une seconde ligne le montrerait entier', () => {
+    expect(foldOf(<Titled need={330} room={{ 0: 84, 1: 146, 2: 700 }} />)).toBe('0');
+    cleanup();
+    // La barre, elle, débordait : même palier que sans titre.
+    expect(foldOf(<Titled need={330} room={{ 0: 62, 1: 69, 2: 700 }} widths={{ 0: 540 }} />)).toBe('1');
+  });
+  it('coupé quoi qu’on fasse : les mots ne cèdent pas pour rien', () => {
+    expect(foldOf(<Titled need={140} room={{ 0: 60, 1: 80, 2: 90 }} />)).toBe('0');
+  });
+  it('« court » suit la taille du texte', () => {
+    expect(foldOf(<Titled need={204} size={24} room={{ 0: 90, 1: 210, 2: 300 }} />)).toBe('1');
+    cleanup();
+    expect(foldOf(<Titled need={204} size={16} room={{ 0: 90, 1: 210, 2: 300 }} />)).toBe('0');
   });
 });
 

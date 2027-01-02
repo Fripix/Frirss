@@ -279,20 +279,21 @@ export default function CommandPalette() {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [cursor]);
 
-  // Échap est écouté sur le champ. Un clic dans la liste, hors d'une ligne,
-  // pose le focus sur <body> : Échap ne fermait alors plus rien. Ici,
-  // seulement dans ce cas (comme les Préférences).
+  // Ouverte, elle est devant tout le reste : Échap est à elle, où que soit le
+  // focus. Sur `window` en capture, donc avant les boîtes du dessous : elles
+  // l'écoutent sur le document et se fermaient les premières (« Ajouter un flux »
+  // y perdait l'adresse tapée). Seule une question s'affiche par-dessus.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const active = document.activeElement;
-      if (active && active !== document.body) return;
+      if (e.key !== 'Escape') return;
+      if ([...document.querySelectorAll('.confirm-dialog-root')].some((d) => !d.closest('.article-content'))) return;
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [open, setOpen]);
 
   // À la même place, palette ouverte ou non : ⌘K par-dessus ne vide pas la saisie.
@@ -300,8 +301,7 @@ export default function CommandPalette() {
   if (!open) return <>{addFeed}{null}</>;
 
   // Écouté sur toute la boîte, pas sur le seul champ : une option qui a pris
-  // le focus (un clic, un lecteur d'écran) laissait Échap et les flèches sans
-  // effet.
+  // le focus (un clic, un lecteur d'écran) laissait les flèches sans effet.
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -314,10 +314,6 @@ export default function CommandPalette() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       results[active]?.run();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
     }
   }
 

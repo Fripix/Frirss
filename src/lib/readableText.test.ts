@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readableTextOn, readableOn, contrastRatio, inactiveIconOn, isHighContrast, badgeInkOn, DARK_INK, LIGHT_INK } from './readableText';
+import { readableTextOn, readableOn, contrastRatio, inactiveIconOn, isHighContrast, badgeInkOn, veiledInkOn, DARK_INK, LIGHT_INK } from './readableText';
 
 describe('readableTextOn', () => {
   it('puts dark text on the star yellow', () => {
@@ -122,5 +122,28 @@ describe('badgeInkOn', () => {
 
   it('rend telle quelle une couleur qu’il ne sait pas lire', () => {
     expect(badgeInkOn('#000000', 'var(--accent)', 0.12)).toBe('var(--accent)');
+  });
+});
+
+describe('veiledInkOn', () => {
+  const surfaces = [{ under: '#f0f0f0', veil: 0.18 }, { under: '#dff0e8', veil: 0.12 }];
+
+  it('fonce d’un rien une couleur trop claire pour son propre voile, sans changer de teinte', () => {
+    const ink = veiledInkOn('#067a52', surfaces);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16));
+    expect(g).toBeGreaterThan(b);
+    expect(b).toBeGreaterThan(r);
+    expect(g).toBeGreaterThan(0x7a * 0.8);
+  });
+
+  it('laisse telle quelle une couleur déjà lisible, ou qu’il ne sait pas lire', () => {
+    expect(veiledInkOn('#003d28', surfaces)).toBe('#003d28');
+    expect(veiledInkOn('var(--accent)', surfaces)).toBe('var(--accent)');
+    expect(veiledInkOn('#067a52', [{ under: 'nope', veil: 0.12 }])).toBe('#067a52');
+  });
+
+  it('éclaircit sur un panneau sombre', () => {
+    const ink = veiledInkOn('#067a52', [{ under: '#101010', veil: 0.12 }]);
+    expect(contrastRatio(ink, '#101010')).toBeGreaterThan(4.5);
   });
 });

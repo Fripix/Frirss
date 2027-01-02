@@ -2,6 +2,9 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act, screen } from '@testing-library/react';
 import CommandPalette from './CommandPalette';
+import ConfirmDialog from './ConfirmDialog';
+import ShortcutHelp from './ShortcutHelp';
+import AddFeedDialog from './Sidebar/AddFeedDialog';
 import { useUiStore } from '../stores/uiStore';
 import { useFeedStore } from '../stores/feedStore';
 import { useAiStore } from '../stores/aiStore';
@@ -136,6 +139,70 @@ describe('CommandPalette — Échap', () => {
     document.body.dispatchEvent(ev);
     expect(useUiStore.getState().commandPaletteOpen).toBe(false);
     expect(ev.defaultPrevented).toBe(true);
+  });
+});
+
+// La boîte du dessous écoute Échap en capture : elle prenait la touche, se
+// fermait sous la palette (l'adresse tapée avec elle) et rendait le focus à un
+// bouton derrière le voile, d'où la palette ne répondait plus.
+describe('CommandPalette — Échap par-dessus une boîte ouverte', () => {
+  const escape = (target: Element | null = document.activeElement) => fireEvent.keyDown(target!, { key: 'Escape' });
+  const openPalette = () => act(() => { useUiStore.setState({ commandPaletteOpen: true }); });
+  const paletteOpen = () => useUiStore.getState().commandPaletteOpen;
+
+  it('« Ajouter un flux » : la palette d’abord, la boîte et sa saisie restent ; la boîte ensuite', () => {
+    useUiStore.setState({ commandPaletteOpen: false });
+    const onClose = vi.fn();
+    render(<><CommandPalette /><AddFeedDialog onClose={onClose} /></>);
+    const url = screen.getByLabelText(/addFeed.urlLabel/) as HTMLInputElement;
+    fireEvent.change(url, { target: { value: 'https://a.example/f' } });
+    openPalette();
+    escape();
+    expect(paletteOpen()).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(url.value).toBe('https://a.example/f');
+    escape(url);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('l’aide des raccourcis : la palette d’abord', () => {
+    useUiStore.setState({ commandPaletteOpen: false, shortcutHelpOpen: true });
+    render(<><ShortcutHelp /><CommandPalette /></>);
+    openPalette();
+    escape();
+    expect(paletteOpen()).toBe(false);
+    expect(useUiStore.getState().shortcutHelpOpen).toBe(true);
+    escape(document.body);
+    expect(useUiStore.getState().shortcutHelpOpen).toBe(false);
+  });
+
+  it('focus resté sur un bouton derrière le voile : elle se ferme quand même', () => {
+    const behind = document.createElement('button');
+    document.body.appendChild(behind);
+    render(<CommandPalette />);
+    behind.focus();
+    escape(behind);
+    expect(paletteOpen()).toBe(false);
+    behind.remove();
+  });
+
+  it('une question posée par-dessus elle garde Échap', () => {
+    const onCancel = vi.fn();
+    render(<><CommandPalette /><ConfirmDialog open title="?" confirmLabel="ok" onConfirm={() => {}} onCancel={onCancel} /></>);
+    escape();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(paletteOpen()).toBe(true);
+  });
+
+  it('fermée, elle laisse Échap aux autres', () => {
+    useUiStore.setState({ commandPaletteOpen: false });
+    render(<CommandPalette />);
+    const heard = vi.fn();
+    document.addEventListener('keydown', heard);
+    escape(document.body);
+    document.removeEventListener('keydown', heard);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heard.mock.calls[0][0].defaultPrevented).toBe(false);
   });
 });
 

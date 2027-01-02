@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import type { ReactElement } from 'react';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 
 const bp = vi.hoisted(() => {
@@ -260,5 +261,55 @@ describe('Préférences — navigation sur téléphone', () => {
     fireEvent.click(section('labels'));
     expect(nav().hidden).toBe(true);
     expect(screen.getByText('Contenu des étiquettes')).toBeTruthy();
+  });
+
+  // Tourner le téléphone change la disposition, pas ce qu'on lit : la page
+  // revenait en haut, loin du réglage qu'on avait sous les yeux.
+  describe('téléphone tourné', () => {
+    const turn = (view: { rerender: (ui: ReactElement) => void }, to: 'mobile' | 'desktop') => {
+      bp.value = to;
+      view.rerender(<Preferences />);
+    };
+
+    it('la page ouverte garde sa place et sa sous-partie, à l’aller comme au retour', () => {
+      bp.value = 'mobile';
+      const view = render(<Preferences />);
+      fireEvent.click(section('layout'));
+      fireEvent.click(screen.getByRole('button', { name: 'Colonne' }));
+      content().scrollTop = 300;
+      turn(view, 'desktop');
+      expect(content().scrollTop).toBe(300);
+      expect(document.querySelector('[data-pref-marked]')?.textContent).toBe('Colonne de lecture limitée');
+      turn(view, 'mobile');
+      expect(content().scrollTop).toBe(300);
+    });
+
+    it('changer de section après avoir tourné repart bien du haut', () => {
+      bp.value = 'mobile';
+      const view = render(<Preferences />);
+      fireEvent.click(section('layout'));
+      fireEvent.click(screen.getByRole('button', { name: 'Colonne' }));
+      content().scrollTop = 300;
+      turn(view, 'desktop');
+      fireEvent.click(section('reading'));
+      expect(content().scrollTop).toBe(0);
+    });
+
+    it('sur la liste des sections, le retour en portrait la ramène à la section ouverte', () => {
+      bp.value = 'mobile';
+      const view = render(<Preferences />);
+      turn(view, 'desktop');
+      const seen: string[] = [];
+      const proto = Element.prototype as unknown as { scrollIntoView?: () => void };
+      proto.scrollIntoView = function (this: Element) { seen.push(this.textContent ?? ''); };
+      try {
+        fireEvent.click(section('layout'));
+        turn(view, 'mobile');
+        expect(nav().hidden).toBe(false);
+        expect(seen.join()).toContain('Barre de la liste');
+      } finally {
+        delete proto.scrollIntoView;
+      }
+    });
   });
 });

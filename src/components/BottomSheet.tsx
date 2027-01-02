@@ -320,8 +320,9 @@ export default function BottomSheet({ open, onClose, title, content, children }:
         aria-label={title}
         style={{
           transform: `translateY(${dragY}px)`, transitionDuration: settle,
-          // 24 px au-dessus : le voile reste à portée du doigt.
-          ...(keyboard ? { bottom: keyboard.bottom, maxHeight: keyboard.height - 24 } : {}),
+          // 24 px au-dessus : le voile reste à portée du doigt. App installée sur iPhone :
+          // cette hauteur comprend la barre d'état, la feuille s'arrête dessous.
+          ...(keyboard ? { bottom: keyboard.bottom, maxHeight: `calc(${keyboard.height}px - max(24px, 8px + env(safe-area-inset-top, 0px)))` } : {}),
         }}
       >
         {/* Poignée : elle dit d'où vient la feuille, et par où elle repart

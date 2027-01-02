@@ -28,6 +28,20 @@ describe('AddServerDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // Téléphone couché : le titre était coupé en haut, « Connecter » et « Annuler »
+  // restaient sous l'écran, sans défilement. jsdom ne mesure rien, on garde donc
+  // ce qui la fait tenir. À toute hauteur : « Relève » ouvert à 150 %, elle
+  // dépasse aussi un iPad.
+  it('plus haute que l’écran, elle défile, et son titre reste atteignable', () => {
+    render(<AddServerDialog onClose={() => {}} onAdded={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    const veil = dialog.parentElement as HTMLElement;
+    expect(veil.classList.contains('overflow-y-auto')).toBe(true);
+    // `items-center` laisserait le haut de la boîte hors d'atteinte du défilement.
+    expect(veil.classList.contains('items-center')).toBe(false);
+    expect(dialog.classList.contains('m-auto')).toBe(true);
+  });
+
   // Le corps des Préférences (`isolate`) l'enfermait, sous le menu de gauche :
   // « IA » recouvrait le champ du mot de passe, et le clic changeait d'onglet.
   it('s’affiche sous <body>, hors du panneau des Préférences et de ses couches', () => {

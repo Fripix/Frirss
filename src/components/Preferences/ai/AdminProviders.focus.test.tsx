@@ -206,3 +206,20 @@ describe('le message « champs obligatoires »', () => {
     expect(alert()).toBe('ai.admin.loadError');
   });
 });
+
+// Texte du navigateur à 150 %, tablette : « clé enregistrée » s'écrivait par-dessus
+// « Tester ». La rangée tenait sur deux colonnes d'après la largeur de la fenêtre,
+// pas celle du panneau. jsdom ne mesure rien : on garde ce qui la décide.
+describe('la ligne d’un fournisseur dans un panneau étroit', () => {
+  it('ses deux colonnes dépendent de sa propre largeur, pas seulement de la fenêtre', async () => {
+    render(<AdminProviders active />);
+    const actions = (await screen.findByRole('button', { name: 'ai.admin.more — Ollama' })).parentElement!;
+    const model = actions.previousElementSibling!;
+    expect(actions.closest('li')!.className).toContain('[container-type:inline-size]');
+    for (const half of [model, actions]) {
+      expect(half.classList.contains('col-span-2')).toBe(true);
+      expect(half.classList.contains('sm:col-span-1')).toBe(false);
+      expect(half.className).toContain('sm:[@container(min-width:22rem)]:col-span-1');
+    }
+  });
+});

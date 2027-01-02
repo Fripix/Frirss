@@ -265,7 +265,11 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   }, [visited]);
 
   // Changer de section repart du haut de sa page, ou du sous-titre choisi.
+  const shownView = useRef('');
   useLayoutEffect(() => {
+    const view = `${tab} ${showNav}`;
+    const sameView = shownView.current === view;
+    shownView.current = view;
     const pending = pendingSub.current;
     pendingSub.current = null;
     const sought = pendingSetting.current;
@@ -288,6 +292,8 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
       backPressed.current = false;
       return;
     }
+    // Téléphone tourné, fenêtre élargie : la même page, on y garde sa place.
+    if (sameView) return;
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     setCurrentSub(0);
     setMarked(null);

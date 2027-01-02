@@ -18,21 +18,39 @@ import { markOrphanSeparators } from '../lib/orphanSeparators';
  * alors sur le contenu du moment. `deps` : tout ce qui change le contenu de la barre,
  * un libellé comme un bouton qui apparaît ou disparaît.
  *
+ * Un titre dans la barre (`[data-fold-title]`, la liste seule) : il se coupait avant
+ * que la ligne déborde, et « Tous les flux » devenait « Tous le… » sur une tablette
+ * debout. Court (`SHORT_TITLE_EM`), un titre coupé compte donc comme un débordement,
+ * si un palier suffit à le rendre entier. Un long nom de flux ne change rien : il
+ * ferait perdre leurs mots aux boutons de chaque flux.
+ *
  * Après le palier, chaque trait `[data-toolbar-sep]` resté seul au bout ou en
  * tête d'une ligne reçoit `data-orphan` (`markOrphanSeparators`) ; seule la
  * liste en pose.
  */
+/** « Tous les flux » dans la plus longue des dix langues fait 8,5 fois la taille du titre. */
+const SHORT_TITLE_EM = 9;
+
+function cutShortTitle(title: HTMLElement | null): boolean {
+  if (!title || title.scrollWidth <= title.clientWidth) return false;
+  return title.scrollWidth <= SHORT_TITLE_EM * (parseFloat(getComputedStyle(title).fontSize) || 16);
+}
+
 export function useToolbarFold(ref: RefObject<HTMLElement | null>, deps: unknown[]): void {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const overflows = () => el.scrollWidth > el.clientWidth;
+    const LEVELS = ['0', '1', '2'];
     const fold = () => {
+      let level = 0;
       el.dataset.fold = '0';
-      if (!overflows()) return;
-      el.dataset.fold = '1';
-      if (!overflows()) return;
-      el.dataset.fold = '2';
+      while (level < 2 && overflows()) el.dataset.fold = LEVELS[++level];
+      const title = el.querySelector<HTMLElement>('[data-fold-title]');
+      for (let more = level; cutShortTitle(title);) {
+        if (more === 2) { el.dataset.fold = LEVELS[level]; return; }
+        el.dataset.fold = LEVELS[++more];
+      }
     };
     // Une fois le palier choisi, la barre a peut-être passé à la ligne : un
     // trait séparateur resté seul en bout de ligne est marqué, puis rendu

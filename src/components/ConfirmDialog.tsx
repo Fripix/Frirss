@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useBackLayer } from '../hooks/useAndroidBack';
 import { useServerKey } from '../hooks/useOnServerChange';
 import { createPortal } from 'react-dom';
@@ -14,6 +15,15 @@ import { useTranslation } from 'react-i18next';
  * « Confirmer ? » posé à la place du bouton.
  */
 export const CONFIRM_GRACE_MS = 350;
+
+/**
+ * Une boîte ouverte entre-temps (les Préférences, lentes à charger) recouvre-t-elle
+ * le déclencheur ? Lui rendre le focus le mettrait derrière son voile.
+ */
+function covered(opener: HTMLElement, own: HTMLElement | null): boolean {
+  if (opener.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [data-floating-surface]')) return false;
+  return [...document.querySelectorAll('[aria-modal="true"]')].some((m) => !own?.contains(m) && !m.closest('.article-content'));
+}
 
 interface Props {
   open: boolean;
@@ -47,7 +57,7 @@ interface Props {
  * Et il REVIENT à ce qui l'avait avant l'ouverture : sans cela il tombait sur
  * <body>, Tab repartait du haut de la page, et dans les Préférences Échap ne
  * fermait plus le panneau. Seulement si le focus s'est perdu (sur <body> ou
- * dans la boîte) et si le déclencheur existe encore.
+ * dans la boîte), si le déclencheur existe encore et si rien ne le recouvre.
  */
 export default function ConfirmDialog({ open, title, message, children, subject, confirmLabel, warning, danger, onConfirm, onCancel }: Props) {
   const { t } = useTranslation();
@@ -57,6 +67,9 @@ export default function ConfirmDialog({ open, title, message, children, subject,
   const cancelRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useFocusTrap(rootRef, open);
+  // Ouverte depuis une feuille ou un menu qui se ferme : son déclencheur disparaît
+  // avec lui, le focus remonte au bouton d'avant.
+  useReturnFocus(open);
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   // Lue par l'écouteur d'Échap, qui n'est posé qu'à l'ouverture.
@@ -92,7 +105,7 @@ export default function ConfirmDialog({ open, title, message, children, subject,
       clearTimeout(timer);
       const now = document.activeElement;
       const lost = !now || now === document.body || !!root?.contains(now);
-      if (lost && opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+      if (lost && opener && opener !== document.body && opener.isConnected && !covered(opener, root)) opener.focus({ preventScroll: true });
     };
   }, [open]);
 

@@ -464,7 +464,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
                     className="text-[11px] px-2 py-0.5 rounded-full"
                     style={{
                       background: user.active ? 'var(--accent-glow)' : 'color-mix(in srgb, var(--danger) 15%, transparent)',
-                      color: user.active ? 'var(--accent)' : 'var(--danger)',
+                      color: user.active ? 'var(--badge-ink, var(--accent))' : 'var(--danger)',
                     }}
                   >
                     {user.active ? t('admin.active') : t('admin.inactive')}
@@ -779,7 +779,7 @@ export default function AdminTab({ active = true }: { active?: boolean }) {
               {saved && (
                 <span
                   className="text-[13px] font-semibold px-2.5 py-1 rounded-full"
-                  style={{ background: 'var(--accent-glow)', color: 'var(--accent)' }}
+                  style={{ background: 'var(--accent-glow)', color: 'var(--badge-ink, var(--accent))' }}
                 >
                   ✓ {t('admin.saved')}
                 </span>

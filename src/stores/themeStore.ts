@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useUiStore } from './uiStore';
 import { useAuthStore } from './authStore';
-import { readableTextOn, readableOn, badgeInkOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
+import { contrastRatio, readableTextOn, readableOn, badgeInkOn, veiledInkOn, inactiveIconOn, isHighContrast, LIGHT_INK } from '../lib/readableText';
 import type { Theme, LabelColor } from '../types';
 import { writeLocal } from '../lib/localStore';
 
@@ -703,6 +703,19 @@ function applyThemeToDOM(theme: Theme): void {
   } else {
     root.style.removeProperty('--sidebar-dim');
     root.style.removeProperty('--sidebar-accent-text');
+  }
+  // Le même manque dans le panneau : l'accent écrit sur son propre voile (pastille
+  // des non lus à côté du titre, « Actif ») et le nom du flux sur l'article ouvert.
+  // L'accent reste celui du thème, seules ces encres foncent, d'un rien.
+  if (strong) {
+    const { accent, 'panel-header-bg': header, 'list-hover': hover, 'list-selected': selected, 'list-source': source } = theme.colors;
+    // 18 % : la pastille « Aléatoire » survolée ; `hover` : la ligne active de la palette.
+    root.style.setProperty('--badge-ink', veiledInkOn(accent, [{ under: header, veil: 0.18 }, { under: hover, veil: 0.12 }]));
+    // Jamais au prix des autres lignes : une ligne choisie d'un ton moyen ferait pâlir le nom.
+    const onSelected = readableOn(selected, source);
+    if (contrastRatio(onSelected, theme.colors['panel-bg']) > contrastRatio(source, theme.colors['panel-bg'])) root.style.setProperty('--list-source', onSelected);
+  } else {
+    root.style.removeProperty('--badge-ink');
   }
   // Commandes éteintes d'une ligne, et cartes lues de la grille : le gris fixe
   // et l'estompage de 0,62 effaçaient l'un et l'autre dans « Contraste élevé ».

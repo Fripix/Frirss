@@ -1487,7 +1487,12 @@ mesurer (1.9.0). En 2 colonnes, le titre et le compte de non-lus vivent dans
 la barre : la mesure se refait aussi quand ils changent (dépendances de
 `useToolbarFold`), un autre titre déplaçant le passage à la ligne sans
 changer la taille de la barre — les traits restaient marqués selon l'ancien
-(relecture 1.9.0, `ArticleList.toolbar.test.tsx`). ⚠️ Mesuré et pas un seuil : la longueur
+(relecture 1.9.0, `ArticleList.toolbar.test.tsx`). En 2 colonnes toujours, un
+titre **court** (`data-fold-title`, 9 fois la taille de son texte au plus, soit
+« Tous les flux » dans les dix langues) qui serait coupé compte comme un
+débordement (1.12.1) : les mots cèdent dans le même ordre jusqu'à ce qu'il soit
+entier, et s'il reste coupé quand même, ils reviennent. Un long nom de flux ne
+fait rien céder. ⚠️ Mesuré et pas un seuil : la longueur
 des mots change avec la langue, et une requête `@container` à 430 px retirait
 « Random » qui tenait. Placé sur la ligne du titre, sans texte, le bouton ne se
 trouvait pas.
@@ -2486,8 +2491,9 @@ groupe par date. Trois densités (Aperçu / Standard / Compact) et le mode grill
 - **Le clavier ne recouvre pas la feuille** (`useKeyboardInset`) : iOS et Chrome
   Android l'ouvrent par-dessus la page sans la raccourcir. Quand un champ de la
   feuille a le focus, elle se pose sur le clavier et défile dans la place qui
-  reste, d'après `visualViewport`. Rien sous 120 px (barre du navigateur) ni sur
-  une page agrandie au pincement. Test : `BottomSheet.keyboard.test.tsx`.
+  reste, d'après `visualViewport`, sans passer sous la barre d'état de l'app
+  installée, que cette place comprend. Rien sous 120 px (barre du navigateur) ni
+  sur une page agrandie au pincement. Test : `BottomSheet.keyboard.test.tsx`.
   App installée sur iPhone : la page remontée, les zones de toucher restent 62 px
   trop haut jusqu'à la mise en page suivante ; le hook en force une 200 ms après
   le dernier mouvement (plus tôt, le curseur s'affiche trop bas). « Ranger dans »
@@ -6385,7 +6391,9 @@ traduction automatiques par flux ou catégorie et le raccourci `t` (plan 3).
     exemples, reste celui du choix de l'éditeur — puis les actions
     **« Tester »**, **« Modifier »** et **« ⋯ »**. Sous 640 px (`sm`), trois
     lignes : nom + étiquette, modèle + clé, puis les trois boutons alignés à
-    droite, 44 px au format mobile (`prefs-tap-btn`). Noms accessibles :
+    droite, 44 px au format mobile (`prefs-tap-btn`) ; de même quand la ligne
+    fait moins de 22 rem (texte agrandi, 1.12.1 : la mention de clé s'écrivait
+    sur « Tester »). Noms accessibles :
     « Tester — X », « Modifier — X », « Plus d'actions — X »
     (`aria-haspopup` `menu`, ou `dialog` au doigt ; `aria-expanded`).
   - **Menu « ⋯ »** : `Popover` du volet de lecture **par portail** sous
@@ -9365,8 +9373,9 @@ Renommer, supprimer, et déplacer un flux d'une catégorie à l'autre.
   boîtes. Rendue dans le corps des Préférences (`isolate`), elle passait sous le
   menu des sections, sur ordinateur et tablette couchée : un clic dans la moitié
   droite du mot de passe ouvrait « IA », et la fenêtre disparaissait. Le Retour
-  d'Android la ferme aussi, sans fermer les Préférences. Test :
-  `AddServerDialog.test.tsx`.
+  d'Android la ferme aussi, sans fermer les Préférences. Plus haute que l'écran
+  (téléphone couché, texte agrandi), elle défile avec son voile, à toute hauteur.
+  Test : `AddServerDialog.test.tsx`.
 - **Clic extérieur des menus = `pointerdown`**, partout (menu des étiquettes
   du volet de lecture, gestion des serveurs, couleurs d'étiquettes depuis la
   1.8.0) : iOS n'émet pas `mousedown` pour un tap hors d'un élément
@@ -11069,8 +11078,9 @@ dans quelques composants partagés.
     repart pour sa durée entière. Un bouton retiré sous le focus (l'« Annuler »
     remplacé par le résultat de l'annulation) n'émet pas de `blur` : à chaque
     rendu, le bandeau relâche sa prise si le focus n'est plus dedans ;
-  - **focus rendu** à la fermeture des Préférences, de la palette, de l'aide
-    et de la feuille du bas (`useReturnFocus`), au tour suivant et seulement
+  - **focus rendu** à la fermeture des Préférences, de la palette, de l'aide,
+    de la feuille du bas et, depuis 1.12.1, des questions ouvertes depuis l'une
+    d'elles (`useReturnFocus`), au tour suivant et seulement
     s'il est retombé sur `<body>` (une commande de la palette peut ouvrir les
     Préférences, qui prennent le focus). Les surfaces ouvertes s'empilent :
     une surface ne rend rien tant qu'une autre, ouverte après elle, est là
@@ -11111,11 +11121,15 @@ dans quelques composants partagés.
   - **Échap** : le tiroir mobile ignore une touche déjà traitée ou une boîte
     modale ouverte au-dessus (les Préférences s'y ouvrent sans le fermer, et
     une pression fermait les deux) — mais pas un `aria-modal` du corps d'un
-    article (`.article-content`, que DOMPurify laisse passer). Les Préférences
-    et la palette ferment aussi sur Échap quand le focus est retombé sur
-    `<body>`, et marquent la touche traitée ; les Préférences laissent la
-    touche à la palette ouverte par-dessus (⌘K), leur écouteur passant le
-    premier, et leur panneau ignore une touche **déjà traitée** (1.9.0) : le
+    article (`.article-content`, que DOMPurify laisse passer). La palette,
+    ouverte par-dessus tout le reste, prend Échap la première, où que soit le
+    focus (écouteur de `window` en capture, 1.12.1) : « Ajouter un flux », « Ajouter
+    un serveur » ou l'aide se fermaient sous elle, saisie perdue ; une question
+    affichée par-dessus elle garde la touche. Les Préférences ferment aussi sur
+    Échap quand le focus est retombé sur `<body>`, et marquent la touche traitée ;
+    c'est pourquoi une question ne rend pas le focus à un bouton qu'une boîte
+    ouverte entre-temps recouvre (`covered`, `ConfirmDialog`, 1.12.1). Leur
+    panneau ignore une touche **déjà traitée** (1.9.0) : le
     sélecteur de couleur d'une étiquette n'écoutait pas Échap, et une
     pression fermait toutes les Préférences. Il la prend désormais pour lui,
     en capture sur le document (focus retombé sur `<body>` compris, Safari ne
@@ -11722,6 +11736,12 @@ dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
   des pastilles compte leur voile et celui de la ligne choisie (`badgeInkOn`).
   Mesuré, au pire : 3,1 → 4,5. Les autres thèmes n'ont pas ces deux variables :
   chaque texte y garde l'estompage écrit à côté de lui.
+  Dans le panneau, `--badge-ink` (`veiledInkOn`) fonce l'accent écrit sur son
+  propre voile : pastille à côté du titre de la liste, « Aléatoire », « Actif »
+  et « Enregistré » de l'Administration, touche de la palette ; et
+  `--list-source` est publié un peu plus foncé que la couleur du thème, pour le
+  nom du flux sur l'article ouvert. Mesuré : 4,0 et 4,1 → 5,1 et 4,8. L'accent
+  lui-même ne change pas.
 - **Piège** : `--sidebar-header-from` / `--sidebar-header-to` sont des **clés de
   thème**, pas des variables CSS ; seul `--sidebar-header-bg` est publié.
 - **Ligne « Enregistrer » du thème à 320 px** (1.9.0) : le champ du
@@ -11785,7 +11805,8 @@ quitte. Le survol de la navigation est réservé aux souris
 (`@media (hover: hover)`) : sur iPhone, il restait collé après un toucher.
 Toujours sur téléphone : la liste, cachée pendant la page, revient centrée sur
 la sous-partie quittée (elle repartait du haut), et « Retour » lui rend le
-focus (il tombait sur la page : le Tab suivant repartait de « Réinitialiser ») ; une section dépliée en bas de
+focus (il tombait sur la page : le Tab suivant repartait de « Réinitialiser ») ;
+tourner le téléphone garde la page à sa place (elle revenait en haut) ; une section dépliée en bas de
 liste remonte à l'écran une fois ses sous-titres lus ; une page lue sans aucun
 sous-titre s'ouvre au premier toucher, sauf l'administration, qui charge ses
 comptes dès qu'on la déplie (`SUBS_FROM_SERVER` : ses sous-titres viennent du

@@ -170,6 +170,28 @@ export function badgeInkOn(sidebar: string, color: string, veil: number): string
   return toHex(target);
 }
 
+/**
+ * L'encre d'une pastille du PANNEAU, dans un thème à fort contraste : `color`
+ * écrite sur un voile d'elle-même (`veil`) posé sur `under`. Assombrie (ou
+ * éclaircie) par petits pas, jusqu'à passer sur toutes les surfaces données.
+ */
+export function veiledInkOn(color: string, surfaces: Array<{ under: string; veil: number }>): string {
+  const fg = parseHex(color);
+  const grounds = surfaces.map(({ under, veil }) => {
+    const bg = parseHex(under);
+    return bg && fg ? relativeLuminance(mix(bg, fg, veil)) : null;
+  });
+  if (!fg || !grounds.length || grounds.includes(null)) return color;
+  const lums = grounds as number[];
+  const target: [number, number, number] = Math.min(...lums) < 0.18 ? [255, 255, 255] : [0, 0, 0];
+  for (let step = 0; step <= 20; step++) {
+    const ink = mix(fg, target, step / 20);
+    const lum = relativeLuminance(ink);
+    if (lums.every((l) => ratioOfLuminance(lum, l) >= READABLE)) return toHex(ink);
+  }
+  return toHex(target);
+}
+
 export function readableTextOn(background: string | undefined | null): string {
   const rgb = parseHex(background);
   if (!rgb) return LIGHT_INK;
