@@ -1043,11 +1043,13 @@ les listes (deux colonnes et côte à côte) ; la grille a ses propres réglages
   ligne, et ne descend jamais sous les 80 px d'origine. **`align-self:
   flex-start`** : la ligne étire ses enfants, et une hauteur étirée l'emporte
   sur `aspect-ratio` (80 × 138 au premier déploiement de test).
-- **Petit logo montré à sa taille** : une image que le recadrage agrandirait
-  plus d'une fois et demie (logo de 60 × 60 dans une vignette de 160 px,
+- **Petit logo montré à sa taille** : une image de 100 px de côté au plus, que le
+  recadrage agrandirait plus d'une fois et demie (logo de 60 × 60 dans une vignette de 160 px,
   56 × 20 dans 80 × 64) est marquée `data-small` au chargement et s'affiche
   centrée, sans agrandissement (`object-fit: scale-down`), au lieu d'être floue.
-  Même règle pour la carte de la grille. Mesuré une fois, au chargement : la
+  Même règle pour la carte de la grille. Une photo, même petite, remplit toujours
+  son cadre : sans la limite de 100 px, elle flottait au milieu d'une grande carte
+  (issue #50, 1.12.1). Mesuré une fois, au chargement : la
   vignette agrandie ensuite au curseur garde le choix fait à sa taille d'alors
   (`src/lib/smallThumb.ts`, idée de la campagne 1.9.2, 1.11.4).
 - **Lignes d'attente à la forme du mode** (`ListSkeleton.tsx`, idée de la

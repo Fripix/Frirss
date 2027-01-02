@@ -174,6 +174,8 @@ la release publiée.
   fonctionne aussi.
 
 ### Liste, flux et compteurs
+- **Grille** : les photos remplissent de nouveau leur carte. Les petites restaient
+  au milieu d'un cadre à moitié vide ; seuls les petits logos gardent leur taille.
 - L'article complet ouvert le plus récemment ne quitte plus la mémoire le premier.
 - Une liste qui n'a pas pu se charger se relance seule au retour du réseau.
 - Si la première ouverture échoue, les flux reviennent d'eux-mêmes dès que le

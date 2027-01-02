@@ -15,6 +15,15 @@ describe('isSmallThumb', () => {
     expect(isSmallThumb(56, 20, 80, 64)).toBe(true);
     expect(isSmallThumb(60, 60, 160, 128)).toBe(true);
   });
+  // Issue #50 : la règle prenait aussi des photos, petites au milieu d'une grande carte.
+  it('une photo remplit sa carte, même agrandie plus d’une fois et demie', () => {
+    expect(isSmallThumb(300, 168, 480, 270)).toBe(false);
+    expect(isSmallThumb(300, 168, 480, 640)).toBe(false); // carte en portrait
+    expect(isSmallThumb(120, 90, 242, 136)).toBe(false);
+    expect(isSmallThumb(80, 120, 242, 136)).toBe(false);
+    expect(isSmallThumb(101, 20, 242, 136)).toBe(false);
+    expect(isSmallThumb(100, 100, 242, 136)).toBe(true);
+  });
   it('sans mesure (image pas encore là, boîte cachée), rien ne change', () => {
     expect(isSmallThumb(0, 0, 80, 64)).toBe(false);
     expect(isSmallThumb(56, 20, 0, 0)).toBe(false);

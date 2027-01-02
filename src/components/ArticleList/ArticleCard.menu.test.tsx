@@ -95,7 +95,10 @@ describe('vignette en échec', () => {
 });
 
 describe('vignette d’un petit logo', () => {
-  it('est marquée au chargement, pour s’afficher à sa taille', () => {
+  it.each([
+    ['un logo est marqué au chargement, pour s’afficher à sa taille', 60, 60, true],
+    ['une photo moyenne ne l’est pas : elle remplit la carte (issue #50)', 168, 94, false],
+  ])('%s', (_name, w, h, small) => {
     const article = { ...base, content: '<img src="https://example.com/logo.png"><p>body</p>' } as Article;
     const c = render(
       <ArticleCard article={article} showSource rowActions={DEFAULT_ROW_ACTIONS} active={false}
@@ -103,10 +106,10 @@ describe('vignette d’un petit logo', () => {
     );
     const img = c.container.querySelector('.article-card__thumb img') as HTMLImageElement;
     Object.defineProperties(img, {
-      naturalWidth: { value: 60 }, naturalHeight: { value: 60 },
+      naturalWidth: { value: w }, naturalHeight: { value: h },
       clientWidth: { value: 280 }, clientHeight: { value: 158 },
     });
     fireEvent.load(img);
-    expect(img.hasAttribute('data-small')).toBe(true);
+    expect(img.hasAttribute('data-small')).toBe(small);
   });
 });

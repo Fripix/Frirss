@@ -84,6 +84,7 @@ Du plus récent au plus ancien.
 
 | ID | Corrigé en | Symptôme | Cause | Protection | État |
 |---|---|---|---|---|---|
+| REG-744 | 1.12.1 | Grille : des photos petites au milieu d'une carte à moitié vide (issue #50, depuis la 1.11.4). | La règle des petits logos, montrés à leur taille, ne regardait que l'agrandissement : une photo de 300 px dans une carte de 480 px y tombait. | `smallThumb.test.ts` › une photo remplit sa carte ; `ArticleCard.menu.test.tsx` › une photo moyenne | Couvert |
 | REG-743 | 1.12.1 | « Annuler » d'un « Tout lu », serveur changé pendant l'attente du verrou entre onglets : tout partait au nouveau serveur, annoncé réussi (fenêtre presque nulle). | Le serveur de référence se prenait après le verrou, pas au clic. | `feedStore.serverLeft.test.ts` › le serveur change juste avant l’écriture › « Annuler » qui attend son verrou | Couvert |
 | REG-742 | 1.12.1 | Serveur en panne, puis changé aussitôt : ses flux, lus dans la copie de l'appareil, s'affichaient sous le suivant. | Le serveur n'était pas revérifié après la lecture de la copie. | `feedStore.serverLeft.test.ts` › le serveur change juste avant l’écriture › serveur en panne : sa copie gardée | Couvert |
 | REG-741 | 1.12.1 | « Actualiser », puis changer de serveur avant la réponse : « Actualiser » restait bloqué sur le nouveau serveur jusqu'au rechargement. | La réponse du serveur quitté rallumait l'état « en cours ». | `feedStore.serverLeft.test.ts` › le serveur change juste avant l’écriture › « Actualiser » | Couvert |
