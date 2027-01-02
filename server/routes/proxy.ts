@@ -66,6 +66,32 @@ function deadlineError(): Error {
   return new DOMException('Proxy deadline reached', 'AbortError');
 }
 
+/** Les « Tout lu » que FreshRSS traite encore, par compte et serveur. */
+const bulkMarks = new Map<string, Set<Promise<void>>>();
+function bulkMarkStarted(key: string): () => void {
+  const running = bulkMarks.get(key) ?? new Set();
+  let end = () => {};
+  const mark = new Promise<void>((resolve) => { end = resolve; });
+  bulkMarks.set(key, running.add(mark));
+  return () => {
+    running.delete(mark);
+    if (!running.size) bulkMarks.delete(key);
+    end();
+  };
+}
+async function bulkMarksDone(key: string, signal: AbortSignal): Promise<void> {
+  const running = bulkMarks.get(key);
+  if (!running) return;
+  await Promise.race([
+    Promise.all(running),
+    new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true })),
+  ]);
+}
+const isBulkMark = (target: string) => /\/mark-all-as-read(?:\?|$)/.test(target);
+/** Un `edit-tag` qui pose ou retire « lu » ; une étoile ou une étiquette n'attend pas. */
+const isReadWrite = (target: string, body: unknown) => /\/edit-tag(?:\?|$)/.test(target)
+  && Buffer.isBuffer(body) && ['a', 'r'].some((k) => new URLSearchParams(body.toString('utf8')).getAll(k).some((v) => v.endsWith('/state/com.google/read')));
+
 /**
  * Octets qu'une lecture mise en cache peut accumuler. Elle est lue EN ENTIER
  * avant d'être renvoyée : sans borne, un amont rapide remplissait la mémoire de
@@ -958,6 +984,14 @@ router.all('/', async (req, res) => {
     deadline.abort(deadlineError());
   });
 
+  // « Lu » ou « non lu » derrière un « Tout lu » que FreshRSS n'a pas fini : la page
+  // qui l'a demandé attend d'elle-même, mais rechargée entre-temps elle n'en sait
+  // plus rien, et la fin du marquage effaçait le « non lu » fait après lui.
+  // Dans l'échéance de cette requête : dépassée, le geste reste à renvoyer.
+  if (tokenUrl && isReadWrite(rawTarget, req.body)) await bulkMarksDone(writeTokenKey, deadline.signal);
+  if (deadline.signal.aborted) return finishError(res, deadlineError(), rawTarget);
+  const markDone = tokenUrl && isBulkMark(rawTarget) ? bulkMarkStarted(writeTokenKey) : null;
+
   let upstream: Response;
   try {
     upstream = tokenUrl
@@ -974,6 +1008,8 @@ router.all('/', async (req, res) => {
       return res.status(err.status).json({ error: 'FreshRSS refused the write token request' });
     }
     return finishError(res, err, rawTarget);
+  } finally {
+    markDone?.();
   }
   if (tokenUrl && upstream.status >= 300 && upstream.status < 400) {
     // Redirection vers une autre origine : le corps signé ne l'a pas suivie

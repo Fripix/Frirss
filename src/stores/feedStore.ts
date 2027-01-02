@@ -1994,6 +1994,19 @@ async function adoptUnscopedActions(scope: string): Promise<void> {
  * puis la prochaine écriture l'effaçait du stockage.
  */
 let queueLoading: Promise<void> | null = null;
+/**
+ * Un marquage de masse ou un « Annuler » vient de passer : les « lu » / « non lu »
+ * contraires faits avant lui, et gardés après une panne, sont dépassés. Renvoyés à la
+ * réouverture, ils l'emportaient sur le dernier geste.
+ */
+async function dropOutdatedReads(scope: string, value: boolean, before: number, covers: (a: QueuedAction) => boolean): Promise<void> {
+  await ensureQueue();
+  const kept = actionQueue.filter((a) => !(a.scope === scope && a.type === 'read' && a.value === value && a.at < before && covers(a)));
+  if (kept.length === actionQueue.length) return;
+  actionQueue = kept;
+  useFeedStore.setState(pendingPatch());
+  await saveQueue();
+}
 /** Avant de servir une liste : relancée hors ligne, l'app n'a pas encore lu sa file. */
 async function ensureQueue(): Promise<void> {
   if (!queueLoaded) await loadQueue().catch(() => {});
@@ -2078,11 +2091,11 @@ interface Gesture {
 }
 /** L'heure du dernier geste connu, d'ici ou relu : deux dans la même milliseconde gardent leur ordre. */
 let lastGestureAt = 0;
+const gestureTime = (): number => (lastGestureAt = Math.max(Date.now(), lastGestureAt + 1));
 function gesture(article: CountChange['article'], type: QueuedActionType, value: boolean, labelId?: string): Gesture {
   const scope = offlineScope();
   const change = { article, type, value, labelId };
-  lastGestureAt = Math.max(Date.now(), lastGestureAt + 1);
-  const g: Gesture = { scope, at: lastGestureAt, change, readings: readingsFor(scope, change) };
+  const g: Gesture = { scope, at: gestureTime(), change, readings: readingsFor(scope, change) };
   if (type === 'read' && value) g.undos = pendingUndo.keys(scope);
   unsettledGestures.add(g);
   unrecorded.add(g);
@@ -4379,6 +4392,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Un « Annuler » cliqué à partir d'ici est le dernier geste : il attend ce
     // marquage, qui ne le couvre pas.
     const annulationsAvant = pendingUndo.keys(scopeDemandee);
+    const clic = gestureTime();
+    // Déjà lus ici, seul l'envoi a échoué : « Annuler » n'a pas à les rendre.
+    const dejaLus = new Set(actionQueue.filter((a) => a.scope === scopeDemandee && a.type === 'read' && a.value).map((a) => entryIdUsec(a.articleId) ?? a.articleId));
     const memeContexte = () => {
       const auth = useAuthStore.getState();
       return String(auth.activeServerId ?? '') === serveurDemande && !(sessionDemandee && !auth.backendToken);
@@ -4404,8 +4420,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const remisDepuis = new Map<string, Article>();
     const sources = markedSources(selectedFeed, subscriptions);
     // L'accueil marqué avant que les abonnements soient lus : tout y est.
+    // Un article porte aussi le nom de sa catégorie parmi ses étiquettes, même d'un flux
+    // « visible seulement dans son propre flux », qu'elle ne marque pas.
+    const categorie = !!selectedFeed && subscriptions.some((f) => f.categories?.some((c) => c.id === selectedFeed.id));
     const dansLeFlux = (a: Article) => (!selectedFeed && !subscriptions.length) || sources.has(a.sourceId)
-      || (!!selectedFeed && (selectedFeed.id === STARRED_STREAM ? a.starred : (a.labels ?? []).includes(selectedFeed.id)));
+      || (!!selectedFeed && !categorie && (selectedFeed.id === STARRED_STREAM ? a.starred : (a.labels ?? []).includes(selectedFeed.id)));
     // « Tout lu » par-dessus un autre : pour ce qu'il couvre, lui seul est le dernier
     // geste, même si l'autre a fini son relevé et attend encore FreshRSS. « Plus
     // vieux que… » ne dit qu'après son relevé ce qu'il couvre : il n'y touche pas.
@@ -4438,6 +4457,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         parti = await boundInOrder(scopeDemandee, async () => {
           if (!memeContexte()) return false;
           if (!rien) await (bound === null ? markAllAsRead(streamId) : markAllAsRead(streamId, bound));
+          // Ici, avant les gestes qui attendent derrière : un vieux « non lu » en
+          // train de repartir de la file serait envoyé après le marquage.
+          const ici = new Set(get().articles.filter(dansLeFlux).map((a) => a.id));
+          await dropOutdatedReads(scopeDemandee, false, clic, (a) => !epargne(a.articleId)
+            && ((!selectedFeed && !subscriptions.length) || sources.has(a.sourceId ?? '') || ici.has(a.articleId))).catch(() => {});
           return true;
         });
       } catch (err) {
@@ -4499,8 +4523,17 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // de Non lus à Tous repeignait les lignes non lues jusqu'à la réponse.
       coverUndo(scopeDemandee, selectedFeed?.id ?? '', streamId, sources, (id) => !epargne(id), annulationsAvant);
       markStreamReadInViews(selectedFeed?.id ?? '', sources, emptied ? viewKey(selectedFeed, filter) : null, bound);
+      // Une étiquette traverse les flux : ses lignes connues, dans les listes des leurs.
+      const porteurs = get().articles.filter((a) => !sources.has(a.sourceId) && dansLeFlux(a));
+      if (porteurs.length) {
+        const connus = new Set(porteurs.filter((a) => !epargne(a.id) && !derriere.has(a.id)).map((a) => a.id));
+        reportRangeRead(scopeDemandee, new Set(porteurs.map((a) => a.sourceId)), (a) => connus.has(a.id) || (dansLeFlux(a) && !epargne(a.id) && !derriere.has(a.id)));
+      }
+      // Ce que le marquage a pris dans la liste affichée : toute la vue marquée, ou,
+      // si une autre a été ouverte pendant l'envoi, ses lignes de ces flux.
+      const pris = (a: Article) => !epargne(a.id) && !derriere.has(a.id) && (memeVue() || dansLeFlux(a));
       // Une lecture encore en vol rapporte ces lignes comme non lues.
-      if (vueActive) for (const a of get().articles) if (!epargne(a.id) && !derriere.has(a.id)) noteConfirmed(offlineScope(), a.id, 'read', true);
+      for (const a of get().articles) if (pris(a)) noteConfirmed(offlineScope(), a.id, 'read', true);
       // Les compteurs ne gardent que les arrivées : celles que le relevé a vues
       // après la borne, ou celles que les compteurs ont vues depuis le geste. Le
       // relevé ne dit pas de quel flux elles sont : dans une catégorie ou à
@@ -4550,7 +4583,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       void keptUnread.patch(scopeDemandee, countsLeft); // et la copie du hors ligne
       set((state) => {
         const newCounts = countsLeft(state.unreadCounts);
-        if (!vueActive) return { unreadCounts: newCounts };
+        if (!vueActive) return {
+          unreadCounts: newCounts,
+          articles: state.articles.map((a) => (!a.read && pris(a) ? { ...a, read: true } : a)),
+        };
         const lignes = emptied ? [...restent, ...remis]
           : days && filter === 'unread' ? state.articles.filter((a) => epargne(a.id) || remis.some((b) => b.id === a.id))
             : state.articles;
@@ -4574,7 +4610,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       });
       bumpCountsEpoch(); // écriture locale — voir la garde en tête de fichier
       // La liste gardée sous Non lus a été vidée plus haut : ces lignes y reviennent.
-      if (vueActive && !searching && derriere.size) persistCurrentView(get);
+      if (vueActive ? !searching && derriere.size : get().articles.some(pris)) persistCurrentView(get);
       // Les favoris touchés sont inconnus d'ici : le relevé, parti APRÈS
       // l'accord du serveur et l'epoch posé, lit l'état juste.
       void loadSpecialUnread(set);
@@ -4627,12 +4663,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       // L'identifiant est capturé pour que l'annulation écrive DANS ce
       // bandeau-là plutôt que d'en empiler un autre.
       let toastId = 0;
+      const aRendre = avant?.filter((id) => !dejaLus.has(id));
       toastId = useUiStore.getState().pushToast(
         avant ? i18n.t('toast.markedRead', { count: avant.length }) : i18n.t(rien ? 'toast.markAllNothing' : 'toast.markedReadAll'),
                 // `run` REND la promesse (la signature du toast l'autorise) : sans
         // cela, rien — ni un test, ni un appelant — ne peut attendre la fin de
         // la remise en non lus, qui se fait par lots successifs.
-        avant ? { action: { label: i18n.t('toast.undo'), run: () => (memeContexte() ? restoreUnread(avant, toastId, selectedFeed?.id ?? '') : undoElsewhere(scopeDemandee, avant, toastId, selectedFeed?.id ?? '')) }, keep: true } : undefined,
+        aRendre?.length ? { action: { label: i18n.t('toast.undo'), run: () => (memeContexte() ? restoreUnread(aRendre, toastId, selectedFeed?.id ?? '') : undoElsewhere(scopeDemandee, aRendre, toastId, selectedFeed?.id ?? '')) }, keep: true } : undefined,
       );
       // Issue #35 : vider un flux et passer au suivant, en une seule action.
       // Seulement si l'utilisateur est resté sur la vue vidée ; le bandeau
@@ -4701,6 +4738,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const versEspaceCommun = (id: string) => entryIdUsec(id) ?? id;
     const feedId = selectedFeed?.id ?? '';
     const annulationsAvant = pendingUndo.keys(offlineScope()); // comme pour « Tout lu »
+    const clic = gestureTime();
 
     // Liste triée par publication : ce que l'écran montre au-dessus ou en
     // dessous n'est plus ce qui est arrivé après ou avant (`publishedRange`).
@@ -4935,8 +4973,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       };
       // Une borne ne sait épargner personne : ceux remis non lus AVANT son envoi
       // sont rendus derrière elle. Les suivants l'attendent déjà.
-      const marque = () => coverUndo(scope, feedId, streamId, markedSources(selectedFeed, get().subscriptions),
-        (id) => inEntryRange(bound, id) || !!publiee?.toutes.has(versEspaceCommun(id)), annulationsAvant);
+      const marque = () => {
+        const sources = markedSources(selectedFeed, get().subscriptions);
+        const couvre = (id: string) => inEntryRange(bound, id) || !!publiee?.toutes.has(versEspaceCommun(id));
+        coverUndo(scope, feedId, streamId, sources, couvre, annulationsAvant);
+        void dropOutdatedReads(scope, false, clic, (a) => couvre(a.articleId) && (touchedIds.has(a.articleId) || sources.has(a.sourceId ?? ''))).catch(() => {});
+      };
       const remisAvant = () => [...remis.values()].filter(touche).map((a) => a.id);
       const rendreRemis = async (ids: string[]) => {
         if (!ids.length) return;
@@ -6268,7 +6310,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // n'en saura rien : le registre prend le relais d'`applyQueued`.
           // Sauf si un geste contraire attend déjà derrière lui : c'est lui le dernier.
           if (!outrunHere(action.key, action.at)) noteConfirmed(scope, action.articleId, writeFieldOf(action.type, action.labelId), action.value);
-          if (action.type === 'read' && action.value) pendingUndo.withdraw(scope, [action.articleId]);
+          if (action.type === 'read' && action.value) pendingUndo.withdraw(scope, [action.articleId], pendingUndo.keys(scope, action.at));
           // Le rejeu règle lui aussi les gestes plus anciens encore en vol :
           // sans cela, un « lu » resté bloqué tombait en délai dépassé après
           // l'envoi du « non lu » suivant, entrait en file, et le rejeu
@@ -6652,7 +6694,18 @@ async function tellArrivals(view: string, later: number): Promise<void> {
 async function restoreUnread(ids: readonly string[], toastId: number, stream: string): Promise<void> {
   const scope = offlineScope();
   // Gardé dès le clic : la page peut se fermer au premier lot.
-  const rest = pendingUndo.add(scope, stream, ids);
+  const rest = pendingUndo.add(scope, stream, ids, gestureTime());
+  // La liste à l'écran ne les a pas encore, sa limite non plus : « Tout lu » touché
+  // avant qu'elle soit relue les prenait pour des arrivées, et les laissait non lus.
+  const { selectedFeed, subscriptions, listBound } = useFeedStore.getState();
+  const shown = markedSources(selectedFeed, subscriptions);
+  const given = markedSources(stream ? { id: stream } as Subscription : null, subscriptions);
+  // Une étiquette ne dit pas ses flux : seul l'accueil la recoupe à coup sûr. Ailleurs, la
+  // limite relevée à tort ferait marquer lue une arrivée jamais vue.
+  const overlap = [...given].some((id) => shown.has(id)) || (!given.size && !selectedFeed) || (!stream && !shown.size);
+  if (listBound !== null && (!subscriptions.length || overlap)) {
+    useFeedStore.setState({ listBound: higherBound(listBound, newestEntryId(ids)) });
+  }
   undoing.set(rest, { scope, resumed: false });
   const marks = [...bulkMarks].filter(([, of]) => of === scope).map(([mark]) => mark);
   // Sous le verrou s'il est libre : un onglet ouvert entre-temps ne renvoie pas la même chose.
@@ -6668,7 +6721,7 @@ async function undoElsewhere(scope: string, ids: readonly string[], toastId: num
   const server = auth.servers.find((s) => scopeOf({ ...auth, activeServerId: s.id }) === scope);
   // Déconnecté, autre compte ou serveur supprimé : plus personne à qui le rendre.
   if (!auth.backendToken || !server) return ui.dismissToast(toastId);
-  pendingUndo.add(scope, stream, ids);
+  pendingUndo.add(scope, stream, ids, gestureTime());
   ui.updateToast(toastId, { action: undefined }); // un second clic le garderait deux fois
   const { default: i18n } = await import('../i18n');
   ui.updateToast(toastId, { message: i18n.t('toast.undoLater', { name: server.name || server.url }) });
@@ -6821,6 +6874,7 @@ async function finishUndo(scope: string, rest: UndoRest, toastId: number | null,
             // Le « Tout lu » les avait inscrits « lus » au registre, qui repeignait
             // en lu toute liste gardée, donc tout l'écran sans réseau.
             for (const id of lot.map(greaderEntryId)) { localWrites.correct(scope, id, 'read', false); rendered.add(id); }
+            await dropOutdatedReads(scope, true, rest.at, (a) => rendered.has(a.articleId)).catch(() => {});
             return 'sent' as const;
           }
         });
@@ -6869,6 +6923,12 @@ async function finishUndo(scope: string, rest: UndoRest, toastId: number | null,
         // Une reprise, personne ne l'a demandée : relue, la liste raccourcissait
         // sous le lecteur. Ses lignes sont corrigées en place.
         if (toastId === null) showUnread(rendered);
+        // L'article ouvert n'est pas dans la liste relue : il restait « lu », et la page
+        // rechargée le marquait lu de nouveau.
+        // Sauf rouvert depuis qu'il a été rendu : le registre et la file le disent lu.
+        else useFeedStore.setState((s) => (s.selectedArticle?.read && rendered.has(s.selectedArticle.id)
+          && !localWrites.overlay(scope, applyQueued([{ ...s.selectedArticle, read: false }], scope), 0)[0].read
+          ? { selectedArticle: { ...s.selectedArticle, read: false } } : {}));
         liftZeroFloors(rest.stream.startsWith('feed/') ? rest.stream : '');
         await useFeedStore.getState().syncCounts();
         if (toastId !== null) await useFeedStore.getState().loadArticles();

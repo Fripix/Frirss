@@ -12,7 +12,7 @@ vi.mock('../api/feeds', async () => {
 });
 vi.mock('../lib/offlineStore', async () => {
   const actual = await vi.importActual<typeof import('../lib/offlineStore')>('../lib/offlineStore');
-  return { ...actual, listPut: vi.fn(async () => {}) };
+  return { ...actual, listPut: vi.fn(async () => {}), listsPatch: vi.fn(async () => {}) };
 });
 vi.mock('../i18n', () => ({ default: { t: (k: string, o?: { count?: number }) => (o?.count === undefined ? k : `${k} ${o.count}`) } }));
 
@@ -22,7 +22,7 @@ import { useUiStore } from './uiStore';
 import { useAuthStore } from './authStore';
 import { pendingUndo } from '../lib/pendingUndo';
 import { entryIdUsec } from '../lib/entryId';
-import { listPut } from '../lib/offlineStore';
+import { listPut, listsPatch } from '../lib/offlineStore';
 
 /*
  * Deux « Tout lu » de suite, le second plus large, puis « Annuler » sur le
@@ -43,7 +43,9 @@ const SUBS = [
 /** Les articles 0 à 39, un flux sur quatre ; `lus` : ce que FreshRSS tient pour lu. */
 const ALL = Array.from({ length: 40 }, (_, n) => ({ n, feed: ['feed/1', 'feed/2', 'feed/3', 'feed/9'][n % 4] }));
 const lus = new Set<number>();
+const VEILLE = 'user/-/label/Veille'; // une étiquette : un article sur huit, du flux 1
 const dans = (stream: string) => (n: number) => {
+  if (stream === VEILLE) return n % 8 === 0;
   const { feed } = ALL[n];
   if (stream.startsWith('feed/')) return feed === stream;
   const sub = SUBS.find((s) => s.id === feed)!;
@@ -58,7 +60,7 @@ const attendre = (nom: string) => (retenir === nom ? new Promise<void>((r) => { 
 const retenu = (nom: string) => vi.waitFor(() => expect(retenus.has(nom)).toBe(true));
 const ouvrir = (id: string | null) => useFeedStore.setState({
   selectedFeed: id ? SUBS.find((s) => s.id === id) ?? { id, title: 'Presse' } : null, filter: 'all', listBound: dec(39), listReceptionOrder: true,
-  articles: ALL.filter(({ n }) => dans(id ?? 'accueil')(n)).reverse().map(({ n, feed }) => ({ id: hex(n), title: `t${n}`, sourceId: feed, read: lus.has(n), starred: false, labels: [], tags: [] })),
+  articles: ALL.filter(({ n }) => dans(id ?? 'accueil')(n)).reverse().map(({ n, feed }) => ({ id: hex(n), title: `t${n}`, sourceId: feed, read: lus.has(n), starred: false, labels: n % 8 === 0 ? [VEILLE] : [], tags: [] })),
 } as never);
 const toasts = () => useUiStore.getState().toasts;
 const toutLu = async (id: string | null) => { ouvrir(id); await useFeedStore.getState().markAllAsRead(); return toasts().at(-1)!; };
@@ -90,6 +92,7 @@ beforeEach(() => {
   }) as never);
   vi.mocked(getUnreadCounts).mockResolvedValue([]);
   vi.mocked(listPut).mockResolvedValue(undefined as never);
+  vi.mocked(listsPatch).mockResolvedValue(undefined as never);
   vi.mocked(getStreamContents).mockResolvedValue({ items: [], continuation: null } as never);
   vi.mocked(fetchStreamPage).mockResolvedValue({ items: [], continuation: null } as never);
   useAuthStore.setState({ backendToken: 'jeton', activeServerId: 1, backendUser: { id: 1 } } as never);
@@ -332,4 +335,148 @@ describe('article lu puis remis en non lu pendant l’envoi de « Tout lu »', (
     const [, gardee] = vi.mocked(listPut).mock.calls.filter(([cle]) => String(cle).includes('feed/1')).at(-1)!;
     expect(gardee.map((a) => num(a.id))).toEqual([4]);
   });
+});
+
+const tours = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+const ligneDe = (n: number) => useFeedStore.getState().articles.find((a) => a.id === hex(n))!;
+const panne = { response: { status: 502, headers: {} } };
+
+describe('« Annuler », puis « Tout lu » avant que la liste soit relue', () => {
+  it.each([['des lignes d’autres flux', false], ['une liste vide', true]])('%s à l’écran : tout finit lu, articles rendus compris', async (_nom, vide) => {
+    const premier = await toutLu(vide ? null : 'feed/3');
+    ouvrir(null);
+    useFeedStore.setState((s) => {
+      const articles = s.articles.filter((a) => !lus.has(num(a.id)));
+      return { filter: 'unread', articles, listBound: vide ? '0' : dec(37) } as never;
+    });
+    retenir = 'compteurs'; // la liste n'est relue qu'après les compteurs
+    vi.mocked(getUnreadCounts).mockImplementation(async () => { await attendre('compteurs'); return []; });
+    const annule = await cliquer(premier);
+    await retenu('compteurs');
+    expect(nonLusDe('feed/3')).not.toEqual([]);
+    await useFeedStore.getState().markAllAsRead();
+    expect(nonLusDe('accueil')).toEqual([]);
+    retenus.get('compteurs')!();
+    await annule.fini;
+  });
+
+  it('un autre flux ouvert ensuite : l’annulation ne recule pas sa limite, une arrivée y reste non lue', async () => {
+    const premier = await toutLu('feed/3'); // jusqu'au 38
+    ouvrir('feed/2');
+    useFeedStore.setState((s) => ({ articles: s.articles.filter((a) => num(a.id) < 37), listBound: dec(33) })); // le 37 vient d'arriver
+    retenir = 'compteurs';
+    vi.mocked(getUnreadCounts).mockImplementation(async () => { await attendre('compteurs'); return []; });
+    const annule = await cliquer(premier);
+    await retenu('compteurs');
+    await useFeedStore.getState().markAllAsRead();
+    expect(nonLusDe('feed/2')).toEqual([37]);
+    retenus.get('compteurs')!();
+    await annule.fini;
+  });
+});
+
+describe('un geste resté en file après une panne, puis un geste plus large', () => {
+  const nonLuEnFile = async () => {
+    lus.add(4);
+    ouvrir('feed/1');
+    vi.mocked(markAsUnread).mockRejectedValueOnce(panne);
+    await useFeedStore.getState().toggleRead(ligneDe(4));
+    expect(useFeedStore.getState().pendingActions).toBe(1);
+  };
+  it('« non lu » en file, puis « Tout lu » : il ne revient pas', async () => {
+    await nonLuEnFile();
+    await useFeedStore.getState().markAllAsRead();
+    expect(useFeedStore.getState().pendingActions).toBe(0);
+    await useFeedStore.getState().replayQueue();
+    expect(nonLusDe('feed/1')).toEqual([]);
+  });
+  it('« non lu » en file, puis « Tout lu en dessous » : il ne revient pas', async () => {
+    await nonLuEnFile();
+    await useFeedStore.getState().markReadRelative(ligneDe(20), 'below');
+    await useFeedStore.getState().replayQueue();
+    expect(nonLusDe('feed/1')).toEqual([20, 24, 28, 32, 36]);
+  });
+  it('« non lu » en file d’un autre flux : « Tout lu » n’y touche pas', async () => {
+    await nonLuEnFile();
+    await toutLu('feed/2');
+    await useFeedStore.getState().replayQueue();
+    expect(nonLusDe('feed/1')).toContain(4);
+  });
+  it('« lu » en file, puis « Annuler » : il ne revient pas, l’écran dit non lu', async () => {
+    const toast = await toutLu('feed/1');
+    await useFeedStore.getState().toggleRead(ligneDe(4));
+    vi.mocked(markAsRead).mockRejectedValueOnce(panne);
+    await useFeedStore.getState().toggleRead(ligneDe(4));
+    expect(useFeedStore.getState().pendingActions).toBe(1);
+    await toast.action!.run();
+    expect(useFeedStore.getState().pendingActions).toBe(0);
+    await useFeedStore.getState().replayQueue();
+    expect(nonLusDe('feed/1')).toContain(4);
+  });
+  it('« lu » en file, renvoyé avant l’annulation : l’annulation passe quand même', async () => {
+    const toast = await toutLu('feed/1');
+    await useFeedStore.getState().toggleRead(ligneDe(4));
+    vi.mocked(markAsRead).mockRejectedValueOnce(panne);
+    await useFeedStore.getState().toggleRead(ligneDe(4));
+    await new Promise((r) => setTimeout(r, 3)); // « Annuler » vient après
+    vi.mocked(markAsUnread).mockRejectedValue(panne); // l'annulation attend
+    await toast.action!.run();
+    vi.mocked(markAsUnread).mockImplementation((async (ids: string | string[]) => { for (const id of [ids].flat()) lus.delete(num(id)); }) as never);
+    await useFeedStore.getState().replayQueue();
+    await tours();
+    expect(nonLusDe('feed/1')).toContain(4);
+  });
+});
+
+it('« Annuler » rend aussi l’article ouvert non lu', async () => {
+  const toast = await toutLu('feed/1');
+  useFeedStore.setState({ selectedArticle: ligneDe(4) } as never);
+  expect(useFeedStore.getState().selectedArticle!.read).toBe(true);
+  await toast.action!.run();
+  expect(useFeedStore.getState().selectedArticle!.read).toBe(false);
+  useFeedStore.setState({ selectedArticle: null } as never);
+});
+
+describe('une autre vue ouverte pendant l’envoi de « Tout lu »', () => {
+  const pendant = async (marquee: string | null, ouverte: string | null, avant = () => {}) => {
+    ouvrir(marquee);
+    retenir = 'envoi';
+    const marque = useFeedStore.getState().markAllAsRead();
+    await retenu('envoi');
+    for (const { n } of ALL) lus.delete(n); // relue avant que FreshRSS ait fini
+    ouvrir(ouverte);
+    avant();
+    for (const { n } of ALL) if (dans(marquee ?? 'accueil')(n)) lus.add(n);
+    retenus.get('envoi')!();
+    await marque;
+    await tours();
+    return useFeedStore.getState().articles.filter((a) => !a.read).map((a) => num(a.id));
+  };
+  it('l’accueil marqué, un flux ouvert : ses lignes sont lues', async () => {
+    expect(await pendant(null, 'feed/1')).toEqual([]);
+  });
+  it('un flux marqué, l’accueil ouvert : seules ses lignes', async () => {
+    const restent = await pendant('feed/1', null);
+    expect(restent.filter((n) => n % 4 === 0)).toEqual([]);
+    expect(restent.length).toBeGreaterThan(0);
+  });
+  it('un article arrivé après le clic, ou remis en non lu depuis, le reste', async () => {
+    const restent = await pendant('feed/1', 'feed/1', () => {
+      const [a] = useFeedStore.getState().articles;
+      useFeedStore.setState((s) => ({ filter: 'unread', articles: [{ ...a, id: hex(44) }, ...s.articles] }) as never);
+      void useFeedStore.getState().toggleRead({ ...ligneDe(8), read: true });
+    });
+    expect(restent).toEqual([44, 8]);
+  });
+});
+
+it('« Tout lu » d’une étiquette : les listes gardées des flux et de l’accueil suivent', async () => {
+  vi.mocked(listsPatch).mockClear();
+  await toutLu(VEILLE);
+  await tours();
+  const [cles, change] = vi.mocked(listsPatch).mock.calls.at(-1)!;
+  expect(cles.some((c) => c.endsWith('|feed/1:all'))).toBe(true);
+  expect(cles.some((c) => c.endsWith('|:all') || c.endsWith('|home:all') || /\|[^:]*:all$/.test(c))).toBe(true);
+  const rangee = (n: number, labels: string[]) => ({ id: hex(n), sourceId: 'feed/1', read: false, labels }) as never;
+  expect(change([rangee(8, [VEILLE]), rangee(4, [])]).map((a) => a.read)).toEqual([true, false]);
 });

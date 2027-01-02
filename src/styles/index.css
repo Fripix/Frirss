@@ -2950,7 +2950,7 @@ summary:focus-visible,
   border-radius: 8px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--toast-action, var(--accent));
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   transition: background-color 0.15s ease;
 }

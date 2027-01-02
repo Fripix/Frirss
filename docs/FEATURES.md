@@ -4468,6 +4468,18 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     Un article marqué lu pendant une annulation sort du reste avant que le lot suivant
     parte : le lot le remettait en non lu. « Annuler » cliqué pendant que ce « lu »
     traîne est, lui, le dernier geste : l'article est rendu.
+    **« Tout lu » touché avant que la liste soit relue** reprend tout : l'annulation
+    relève la limite de la liste affichée (`listBound`) jusqu'aux articles rendus.
+    L'article ouvert redevient non lu avec sa ligne. Un « lu » plus ancien resté en
+    file après une panne en sort, comme un « non lu » en file que couvre un « Tout
+    lu » ou « au-dessus / en dessous » réussi (`dropOutdatedReads`). Une autre vue
+    ouverte pendant l'envoi reçoit les lignes marquées, et « Tout lu » d'une étiquette
+    corrige aussi les listes gardées des flux et de l'accueil : ses articles connus,
+    ceux qui portent l'étiquette. « Annuler » ne rend pas un article déjà lu avant le
+    « Tout lu », dont seul l'envoi avait échoué, ni ne défait celui rouvert depuis.
+    **Limite** : étiquette marquée, puis un flux ouvert dans la même seconde ; la limite
+    de ce flux n'est pas relevée, une arrivée jamais vue y passerait.
+    Test : `feedStore.markCross.test.ts`.
     Un relevé qui tombe entre deux lots ne prend pas les articles rendus pour de
     nouveaux articles (`undoHidesArrivals`) ; seule exception, une reprise sous
     Non lus, où ceux qui n'ont plus leur ligne sont annoncés par le bandeau.
@@ -11095,6 +11107,13 @@ l'obtient et signe** : le navigateur ne le demande ni ne l'envoie plus.
   d'étiquette encodé, `feed%2F123`) passent. En filet, `isWriteTokenPath`
   lit aussi les segments résolus comme nginx. ⚠️ Limite : le navigateur voit encore `Auth=` une fois, à la
   connexion ou à l'ajout d'un serveur (`src/api/auth.ts`).
+- **Derrière un « Tout lu »** (1.12.1, `bulkMarksDone`) : un « lu » ou « non lu » reçu
+  pendant que FreshRSS traite un « Tout lu » du même compte sur le même serveur
+  attend sa fin. La page qui l'a demandé attend d'elle-même ; rechargée, elle n'en sait
+  plus rien, et la fin du marquage effaçait le geste. L'attente tient dans
+  l'échéance de la requête (60 s) ; une étoile ou une étiquette n'attend pas.
+  **Limite** : un « Tout lu » de plus de 30 s (`TIMEOUT_MS`) n'est plus attendu. Test :
+  `proxyWriteOrder.test.ts`.
 - **Signature** : une écriture greader (méthode autre que GET/HEAD sous
   `/reader/api/0/`, corps de formulaire ou vide) vers un serveur du compte
   perd tout `T` du client et reçoit le vrai. **Compatibilité** : un onglet
@@ -11717,7 +11736,9 @@ dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
   - **Code couleur au clavier** (1.12.1) : Entrée garde la couleur, Échap rend celle
     d'avant ; les deux rendent le focus à la valeur, et Échap ne ferme pas les
     Préférences. Chaque zone est un groupe nommé, et chaque remise à zéro dit sa
-    couleur.
+    couleur, puis rend le focus à la valeur. `#abc`, `cc3366` et un code collé avec des
+    espaces sont compris (`typedHex`) ; trois chiffres ne valent qu'à Entrée ou en
+    quittant le champ, `#abc` étant aussi le début de `#abcdef`.
   - **Règle de hiérarchie** : la barre latérale reste *plus sombre* que les
     panneaux. En thème sombre elle descend sous eux (`#151410` contre
     `#201f1b`) ; l'inverse la fait flotter.
@@ -11750,7 +11771,7 @@ dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
   reviennent avec leur mode** (1.12.1, `aside` dans le thème affiché) : elles
   étaient perdues sans un mot au passage du clair au sombre. Rangées dans le thème
   affiché, elles suivent le compte et disparaissent avec lui ; jamais dans un thème
-  enregistré. Choisir un autre thème pour ce mode, recharger celui-là à la main ou
+  enregistré (celles qu'une 1.12.0 y avait recopiées sont écartées à la lecture). Choisir un autre thème pour ce mode, recharger celui-là à la main ou
   enregistrer sous son nom les abandonne ; changer le thème de l'autre mode, non. Test : `themeStore.unsavedColors.test.ts`. **Limite** : un thème retouché puis renommé,
   pas encore enregistré, est remplacé si l'on change d'application. Une garde a
   été essayée et retirée : elle laissait un thème sombre à l'écran en plein jour
@@ -11801,7 +11822,8 @@ dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
   (`src/lib/readableText.ts`), qui éclaircit juste assez pour atteindre 4,5:1
   **en gardant la teinte**. **Toute couleur posée dans la barre latérale doit
   passer par là**, jamais par `--accent` ni `--badge-*`, qui appartiennent au
-  panneau.
+  panneau. Les bandeaux ont le même fond : « Annuler » y prend `--toast-action`
+  (1.12.1), l'accent éclairci pour se lire sur son propre voile, survolé compris.
 - **Piège des couleurs en dur** : `--badge-bg` est dérivé de l'accent
   (`--badge-text`, jamais lu, a été retiré en 1.8.0), mais le badge de non-lus de la barre latérale écrivait le menthe
   à 15 % en dur — sur un thème dont l'accent change (« Paper », « High
@@ -11910,7 +11932,8 @@ la sous-partie quittée (elle repartait du haut), et « Retour » lui rend le
 focus (il tombait sur la page : le Tab suivant repartait de « Réinitialiser ») ;
 tourner le téléphone garde la ligne lue à sa hauteur, à l'aller comme au retour
 (`useKeepPlace.ts` ; la page revenait en haut), texte agrandi et bas de page
-compris ; une section dépliée en bas de
+compris, et un champ en saisie revient au-dessus du clavier (`useFieldInView.ts` ;
+Safari d'iPhone couché, avec sa barre d'onglets, n'en laisse pas la place) ; une section dépliée en bas de
 liste remonte à l'écran une fois ses sous-titres lus ; une page lue sans aucun
 sous-titre s'ouvre au premier toucher, sauf l'administration, qui charge ses
 comptes dès qu'on la déplie (`SUBS_FROM_SERVER` : ses sous-titres viennent du

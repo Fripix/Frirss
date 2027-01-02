@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import {
   SHIPPED_THEMES,
@@ -307,6 +308,19 @@ describe('ce qui découle du thème appliqué', () => {
     useThemeStore.getState().loadSavedTheme(CONTRAST_THEME_NAME);
     expect(root().getPropertyValue('--star-inactive')).not.toBe('#d0d1da');
     expect(root().getPropertyValue('--card-read-opacity')).toBe('0.85');
+  });
+
+  // « Annuler » s'y lisait à 2,2:1 dans Paper, 2,8:1 dans Riso.
+  it('« Annuler » d’un bandeau se lit dans tous les thèmes, survolé aussi', () => {
+    for (const { name, colors } of SHIPPED_THEMES) {
+      useThemeStore.getState().loadSavedTheme(name);
+      const ink = root().getPropertyValue('--toast-action');
+      for (const veil of [14, 26]) {
+        const at = (i: number) => Math.round(parseInt(colors['sidebar-bg'].slice(i, i + 2), 16) * (1 - veil / 100) + parseInt(colors.accent.slice(i, i + 2), 16) * (veil / 100)).toString(16).padStart(2, '0');
+        expect(contrastRatio(ink, `#${at(1)}${at(3)}${at(5)}`), `${name} ${veil} %`).toBeGreaterThanOrEqual(4.45);
+      }
+    }
+    expect(fs.readFileSync('src/styles/index.css', 'utf8')).toMatch(/\.toast__action \{[^}]*color: var\(--toast-action/);
   });
 
   it('n’estompe plus les petits textes de la barre latérale en fort contraste, et là seulement', () => {

@@ -83,8 +83,8 @@ export function createPendingUndo() {
 
   return {
     list,
-    add(scope: string, stream: string, ids: readonly string[]): UndoRest {
-      const rest: UndoRest = { key: `${Date.now()}-${Math.random()}`, ids: [...ids], stream, at: Date.now(), tries: 0 };
+    add(scope: string, stream: string, ids: readonly string[], at = Date.now()): UndoRest {
+      const rest: UndoRest = { key: `${Date.now()}-${Math.random()}`, ids: [...ids], stream, at, tries: 0 };
       save(scope, [...list(scope), rest]);
       return rest;
     },
@@ -101,7 +101,8 @@ export function createPendingUndo() {
       if (changed) save(scope, list(scope));
     },
     /** Les « Annuler » demandés jusqu'ici : un marquage de masse ne couvre que ceux d'avant lui. */
-    keys: (scope: string): ReadonlySet<string> => new Set(list(scope).map((r) => r.key)),
+    /** `before` : seulement les « Annuler » cliqués avant cet instant. */
+    keys: (scope: string, before = Infinity): ReadonlySet<string> => new Set(list(scope).filter((r) => r.at < before).map((r) => r.key)),
     /** Un nouveau marquage les veut lus : dans les restes de ces flux, ceux qu'il couvre. */
     cover(scope: string, streams: readonly string[], covers: (id: string) => boolean, among: ReadonlySet<string>): void {
       const rests = list(scope).filter((r) => among.has(r.key) && streams.includes(r.stream));

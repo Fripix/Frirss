@@ -559,7 +559,7 @@
       "imagesResetSizes": "Valeurs recommandées",
       "imagesCached_one": "{{count}} image en cache",
       "imagesCached_other": "{{count}} images en cache",
-      "imagesReport": "{{found}} images trouvées, {{stored}} enregistrées",
+      "imagesReport": "Images trouvées : {{found}}, enregistrées : {{stored}}",
       "imagesBudgetStopped": "arrêté par le budget",
       "imagesDeviceFull": "arrêté : plus de place sur l’appareil",
       "imagesFailed_one": "{{count}} image n’a pas pu être récupérée — c’est courant : certains sites refusent les images demandées depuis un autre serveur.",

@@ -505,7 +505,9 @@ export function ensureShippedThemes(list: Theme[] | null | undefined): Theme[] {
         // que l'utilisateur a réellement choisie n'est jamais touchée — les
         // migrations ne remplacent qu'un ancien défaut exact.
         .filter((t) => !RETIRED_THEME_NAMES.includes(t.name))
-        .map((t) => ({ ...t, colors: migrateColors(withAiColors(t.colors, t.name), t.name) }))
+        // Sans couleurs mises de côté : la 1.12.0 les enregistrait avec le thème, et
+        // « suivre le système » ramenait une couleur abandonnée depuis longtemps.
+        .map((t) => ({ ...withoutAside(t), colors: migrateColors(withAiColors(t.colors, t.name), t.name) }))
     : [];
   const shipped = SHIPPED_THEMES.map(
     (s) => ({ ...s, colors: { ...s.colors }, fontSizes: { ...s.fontSizes } })
@@ -713,6 +715,8 @@ function applyThemeToDOM(theme: Theme): void {
   const sidebarAccent = sidebarInk('accent', 0.12);
   root.style.setProperty('--sidebar-badge-text', sidebarAccent);
   root.style.setProperty('--sidebar-badge-bg', hexToGlow(sidebarAccent));
+  // « Annuler », dans un bandeau : l'accent sur son propre voile (26 %, survolé).
+  root.style.setProperty('--toast-action', veiledInkOn(theme.colors['accent'], [{ under: theme.colors['sidebar-bg'], veil: 0.26 }]));
   // Favoris et « à lire plus tard » comptent aussi dans la barre latérale.
   root.style.setProperty('--sidebar-star', sidebarInk('star-color', 0.15));
   root.style.setProperty('--sidebar-readlater', sidebarInk('readlater-color', 0.15));

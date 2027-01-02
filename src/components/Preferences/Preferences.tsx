@@ -17,6 +17,7 @@ import SettingsSearch from './SettingsSearch';
 import { controlOf, locateSetting, SETTINGS, type Setting } from './settingsIndex';
 import { revealFolds } from './prefsFold';
 import { useKeepPlace } from './useKeepPlace';
+import { useFieldInView } from './useFieldInView';
 import AiTab from './AiTab';
 import { useAiStore, aiEnabled } from '../../stores/aiStore';
 import { COLOR_HIGHLIGHT_MAP } from './colorHighlight';
@@ -203,6 +204,7 @@ export default function Preferences({ fullScreen = false }: { fullScreen?: boole
   // qu'on peut avoir dépliée, puisque la déplier l'ouvre.
   const scrollRef = useRef<HTMLDivElement>(null);
   useKeepPlace(scrollRef);
+  useFieldInView(scrollRef);
   const navListRef = useRef<HTMLUListElement>(null);
   const subListId = useId();
   const themeSelectId = useId();

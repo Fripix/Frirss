@@ -572,7 +572,7 @@
       "imagesCached_other": "{{count}} зображень у кеші",
       "imagesCached_few": "{{count}} зображення в кеші",
       "imagesCached_many": "{{count}} зображень у кеші",
-      "imagesReport": "знайдено {{found}} зображень, збережено {{stored}}",
+      "imagesReport": "Знайдено зображень: {{found}}, збережено: {{stored}}",
       "imagesBudgetStopped": "зупинено бюджетом",
       "imagesDeviceFull": "зупинено: на пристрої закінчилося місце",
       "imagesFailed_one": "Не вдалося отримати {{count}} зображення — це звично: деякі сайти відхиляють запити зображень з іншого сервера.",

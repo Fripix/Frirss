@@ -558,7 +558,7 @@
       "imagesResetSizes": "Empfohlene Werte",
       "imagesCached_one": "{{count}} Bild im Cache",
       "imagesCached_other": "{{count}} Bilder im Cache",
-      "imagesReport": "{{found}} Bilder gefunden, {{stored}} gespeichert",
+      "imagesReport": "Gefundene Bilder: {{found}}, gespeichert: {{stored}}",
       "imagesBudgetStopped": "durch das Budget gestoppt",
       "imagesDeviceFull": "gestoppt: kein Speicherplatz mehr auf dem Gerät",
       "imagesFailed_one": "{{count}} Bild konnte nicht geladen werden – das ist üblich: Manche Seiten lehnen Bildanfragen von anderen Servern ab.",

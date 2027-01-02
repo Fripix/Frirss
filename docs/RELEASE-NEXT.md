@@ -198,8 +198,14 @@ la release publiée.
   rouvert entre-temps : il restait à zéro.
 - **« Annuler » va au bout** : interrompu par une coupure ou une page rechargée,
   il se termine au retour de la connexion. Cliqué pendant un second « Tout lu », il
-  rend bien les articles, sauf ceux que vous marquez lus entre-temps. Cliqué après être passé sur un autre serveur, il attend
+  rend bien les articles, sauf ceux que vous marquez lus entre-temps. L'article ouvert
+  redevient non lu aussi, et « Tout lu » touché juste après reprend tout. Cliqué après être passé sur un autre serveur, il attend
   le retour sur le sien, et le dit.
+- **Le dernier geste compte** : un « lu » ou « non lu » refusé par une panne ne revient
+  plus après un « Tout lu » ou un « Annuler » fait ensuite. Recharger la page pendant un
+  « Tout lu » lent ne perd plus un article remis en non lu.
+- Changer de vue pendant un « Tout lu » lent : ses articles se montrent lus tout de suite.
+- « Tout lu » d'une étiquette se voit aussi hors connexion dans Tous les flux.
 - Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
 - Changer de serveur au mauvais moment (renommage, préparation hors ligne,
   écriture refusée) ne mélange plus les deux serveurs.
@@ -244,6 +250,9 @@ la release publiée.
 - **Charger un thème** par-dessus des couleurs retouchées propose « Annuler ».
 - **Couleurs pas encore enregistrées** : elles reviennent quand l'appareil repasse du
   sombre au clair, ou l'inverse. Elles étaient perdues sans un mot.
+- **Code d'une couleur** : `#abc`, `cc3366` ou un code collé avec des espaces sont compris.
+  Téléphone ou tablette tourné, le champ reste au-dessus du clavier.
+- **« Annuler »** dans les messages se lit bien dans Riso, Paper et High Contrast.
 - **Code couleur au clavier** : Échap annule la saisie sans fermer les Préférences, et
   Entrée garde votre place dans la page.
 - La copie de Night garde sa couleur « À lire plus tard », et « Réinitialiser les
@@ -300,6 +309,7 @@ la release publiée.
   annoncée dans la barre latérale, une confirmation se lit en entier, et les
   boutons qui ouvrent un menu disent s'il est ouvert.
 - Administration : les interrupteurs Inscriptions et SSO disent leur état.
+- Remettre une couleur à zéro au clavier ne perd plus la place dans la page.
 - Menu du téléphone ouvert : un lecteur d'écran ne lit plus la liste derrière.
 - ⌘K par-dessus un menu le ferme : il restait affiché, et prenait le premier Échap.
 - ⌘K par-dessus « Ajouter un flux » : Échap ferme la palette d'abord, et l'adresse

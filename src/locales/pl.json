@@ -572,7 +572,7 @@
       "imagesCached_other": "{{count}} obrazów w pamięci",
       "imagesCached_few": "{{count}} obrazy w pamięci",
       "imagesCached_many": "{{count}} obrazów w pamięci",
-      "imagesReport": "znaleziono {{found}} obrazów, zapisano {{stored}}",
+      "imagesReport": "Znalezione obrazy: {{found}}, zapisane: {{stored}}",
       "imagesBudgetStopped": "zatrzymane przez limit",
       "imagesDeviceFull": "zatrzymane: brak miejsca na urządzeniu",
       "imagesFailed_one": "Nie udało się pobrać {{count}} obrazu — to normalne: niektóre witryny odrzucają obrazy żądane z innego serwera.",

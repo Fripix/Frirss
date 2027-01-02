@@ -153,6 +153,20 @@ describe('couleur retouchée, pas enregistrée, puis clair ↔ sombre', () => {
     expect(app.accent()).toBe(PINK);
   });
 
+  // La 1.12.0 enregistrait aussi les couleurs rangées dans le thème de la liste.
+  it.each(['de ce navigateur', 'du serveur'])('un thème enregistré qui en porte d’anciennes, venu %s : elles ne reviennent pas', async (from) => {
+    const old = { ...(await import('./themeStore')).SHIPPED_THEMES.find((t) => t.name === NIGHT)!, name: 'Ma nuit', aside: { name: DEFAULT, colors: { accent: PINK } } };
+    if (from === 'de ce navigateur') localStorage.setItem('frirss_savedThemes', JSON.stringify([old]));
+    const app = await start();
+    if (from === 'du serveur') app.s().applyServerPrefs({ savedThemes: [old] });
+    app.s().setFollowSystem(true);
+    app.s().setSchemeTheme('dark', 'Ma nuit');
+    app.mode(true);
+    expect(app.s().theme.name).toBe('Ma nuit');
+    app.mode(false);
+    expect(app.accent()).toBe(await shippedAccent(DEFAULT));
+  });
+
   it('une valeur abîmée, venue du serveur, ne casse rien', async () => {
     const app = await start();
     app.s().setFollowSystem(true);

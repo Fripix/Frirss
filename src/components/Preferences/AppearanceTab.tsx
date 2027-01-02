@@ -559,6 +559,16 @@ function swatchHex(value: string | undefined): string {
   return rgb ? `#${rgb.map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}` : '#000000';
 }
 
+/**
+ * Un code tapé ou collé : espaces autour, dièse oublié. Trois chiffres ne valent
+ * qu'une fois la frappe finie (`done`) : `#abc` est aussi le début de `#abcdef`.
+ */
+function typedHex(text: string, done: boolean): string | null {
+  const digits = text.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i)?.[1];
+  if (!digits || (digits.length === 3 && !done)) return null;
+  return `#${digits.length === 3 ? digits.replace(/./g, '$&$&') : digits}`;
+}
+
 interface ColorRowProps {
   label: string;
   value: string;
@@ -581,18 +591,26 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
   const [hex, setHex] = useState(value);
   const before = useRef(value);
   const shown = useRef<HTMLButtonElement>(null);
+  const leaving = useRef(false);
   // Le champ disparaît : sa valeur reprend le focus, sinon Tab repartait du haut de la page.
   function leaveField() {
+    leaving.current = true; // le champ retiré perd le focus : ce départ-là est déjà réglé
     flushSync(() => setEditing(false));
+    leaving.current = false;
     shown.current?.focus();
   }
 
   function handleHexChange(e: ChangeEvent<HTMLInputElement>) {
     const v = e.target.value;
     setHex(v);
-    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
-      onChange(v);
-    }
+    const color = typedHex(v, false);
+    if (color) onChange(color);
+  }
+
+  // La valeur de départ garde son écriture : rien de tapé, ou retapée telle quelle.
+  function finishTyping() {
+    const color = hex === before.current ? hex : typedHex(hex, true);
+    if (color && color !== value) onChange(color);
   }
 
   function handlePickerChange(e: ChangeEvent<HTMLInputElement>) {
@@ -629,7 +647,12 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
           /* La ligne entière épingle la couleur : sans cette coupure, une
              remise à zéro épinglerait aussi, au moment où l'on vient de jeter
              la valeur. */
-          onClick={(e) => { e.stopPropagation(); onReset?.(); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            const focused = document.activeElement === e.currentTarget;
+            flushSync(() => onReset?.());
+            if (focused) shown.current?.focus(); // éteint, le bouton perdait le focus
+          }}
           disabled={!isModified}
           className={`p-0.5 rounded transition-all ${
             isModified ? 'opacity-60 hover:opacity-100 hover-tint' : 'opacity-20 cursor-default'
@@ -659,11 +682,12 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
             type="text"
             value={hex}
             onChange={handleHexChange}
-            onBlur={() => setEditing(false)}
+            onBlur={() => { if (!leaving.current) finishTyping(); setEditing(false); }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== 'Escape') return;
               e.preventDefault(); // Échap : au champ, pas aux Préférences
-              if (e.key === 'Escape' && value !== before.current) onChange(before.current);
+              if (e.key === 'Enter') finishTyping();
+              else if (value !== before.current) onChange(before.current);
               leaveField();
             }}
             aria-label={label}

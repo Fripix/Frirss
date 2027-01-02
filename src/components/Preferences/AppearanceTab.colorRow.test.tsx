@@ -117,4 +117,54 @@ describe('Préférences › Apparence › un code couleur tapé au clavier', () 
     expect(accent()).toBe('#123456');
     expect(document.activeElement).toBe(elsewhere);
   });
+
+  it.each([
+    ['#abc', '#aabbcc'], ['abc', '#aabbcc'], ['cc3366', '#cc3366'], [' #cc3366 ', '#cc3366'], [' CC3366\u00a0', '#CC3366'],
+  ])('« %s » est compris, à Entrée comme en quittant le champ', (typed, color) => {
+    const before = accent();
+    for (const leave of [(f: HTMLInputElement) => fireEvent.keyDown(f, { key: 'Enter' }), (f: HTMLInputElement) => act(() => f.blur())]) {
+      act(() => useThemeStore.getState().setColor('accent', before));
+      cleanup();
+      render(<AppearanceTab onHighlight={() => {}} />);
+      const field = open();
+      fireEvent.change(field, { target: { value: typed } });
+      leave(field);
+      expect(accent()).toBe(color);
+    }
+  });
+
+  it('« #abc » n’est pas appliqué en route vers « #abcdef », ni gardé après Échap', () => {
+    const before = accent();
+    const field = open();
+    fireEvent.change(field, { target: { value: '#abc' } });
+    expect(accent()).toBe(before);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(accent()).toBe(before);
+  });
+
+  it('un champ ouvert puis quitté ne réécrit pas une couleur à trois chiffres', () => {
+    act(() => useThemeStore.getState().setColor('accent', '#fa0'));
+    const field = open();
+    act(() => field.blur());
+    expect(accent()).toBe('#fa0');
+  });
+
+  it('remise à zéro au clavier : le focus passe à la valeur, pas perdu avec le bouton', () => {
+    act(() => useThemeStore.getState().setColor('accent', '#123456'));
+    fireEvent.click(screen.getByRole('button', { name: /customColors/ }));
+    const reset = screen.getByRole('button', { name: `preferences.colors.resetTooltip : ${ACCENT}` });
+    act(() => reset.focus());
+    fireEvent.click(reset);
+    expect(accent()).not.toBe('#123456');
+    expect(document.activeElement).toBe(shown());
+  });
+
+  it('retaper la couleur de départ, à trois chiffres, la remet', () => {
+    act(() => useThemeStore.getState().setColor('accent', '#fa0'));
+    const field = open();
+    fireEvent.change(field, { target: { value: '#123456' } });
+    fireEvent.change(field, { target: { value: '#fa0' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(accent()).toBe('#fa0');
+  });
 });
