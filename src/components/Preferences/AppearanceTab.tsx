@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useId, type ChangeEvent, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useThemeStore, replacesAnother, SHIPPED_THEMES } from '../../stores/themeStore';
+import { useThemeStore, replacesAnother, sameLook, SHIPPED_THEMES } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useModeThemeNotice } from './useModeThemeNotice';
@@ -57,6 +57,9 @@ export default function AppearanceTab({ onHighlight, active = true, fullScreen =
       <PrefFold
         label={t('preferences.appearance.customColors')}
         hint={t('preferences.appearance.customColorsHint', { n: COLOR_SECTIONS.reduce((sum, s) => sum + s.keys.length, 0) })}
+        lead={<ThemeSwatches />}
+        action={{ open: t('preferences.appearance.customize'), close: t('preferences.appearance.hideColors') }}
+        below={<SaveTheme />}
         // Repliées, aucune couleur ne reste encadrée dans l'interface.
         onToggle={(open) => { if (!open) { setFocusedKey(null); setPinnedKey(null); } }}
       >
@@ -74,40 +77,27 @@ export default function AppearanceTab({ onHighlight, active = true, fullScreen =
   );
 }
 
-/* ── Theme sub-section — active theme, save, load, import/export ───── */
+/* ── Theme sub-section — presets, saved themes, import/export ──────── */
 
 function ThemeSection() {
   const { t } = useTranslation();
   const {
     theme,
     savedThemes,
-    setThemeName,
-    saveCurrentTheme,
     loadSavedTheme,
     deleteSavedTheme,
     exportTheme,
     importTheme,
   } = useThemeStore();
-  const pushToast = useUiStore((s) => s.pushToast);
   const sayMode = useModeThemeNotice();
   const [importError, setImportError] = useState('');
   // Le thème dont la suppression attend confirmation (elle se faisait d'un clic).
   const [deleting, setDeleting] = useState<string | null>(null);
-  // Enregistrer sous le nom d'un AUTRE thème le remplacerait : on demande.
-  const [replacing, setReplacing] = useState(false);
-  const typedName = theme.name.trim();
   // Les thèmes livrés, toujours dans `savedThemes`, ont déjà leur vignette plus
   // haut : ils se montraient deux fois. Aucun réglage n'y est caché, une
   // retouche s'enregistre sous un autre nom (`saveCurrentTheme`).
   const ownThemes = savedThemes.filter((st) => !SHIPPED_THEMES.some((sh) => sh.name === st.name));
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  function save() {
-    sayMode(() => {
-      const kept = saveCurrentTheme();
-      if (kept && kept !== typedName) pushToast(t('preferences.themes.savedAs', { name: kept }));
-    });
-  }
 
   function handleImport(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -130,47 +120,6 @@ function ThemeSection() {
     <div className="space-y-5">
       <ThemePresets />
       <FollowSystem />
-
-      {/* Save current */}
-      <div>
-        <PrefGroupTitle>
-          {t('preferences.themes.saveTitle')}
-        </PrefGroupTitle>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={theme.name}
-            onChange={(e) => setThemeName(e.target.value)}
-            placeholder={t('preferences.themes.themeName')}
-            aria-label={t('preferences.themes.themeName')}
-            // `min-w-0` : sans lui, le champ garde sa largeur intrinsèque
-            // (~200 px) et pousse « Enregistrer » hors de la ligne à 320 px.
-            className="flex-1 min-w-0 px-3 py-1.5 text-sm rounded-md"
-            style={{
-              border: '1px solid var(--panel-border)',
-              color: 'var(--list-title)',
-              background: 'var(--panel-header-bg)',
-            }}
-          />
-          <button
-            onClick={() => (replacesAnother(useThemeStore.getState()) ? setReplacing(true) : save())}
-            disabled={!typedName}
-            className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 text-[13px] font-medium rounded-md disabled:opacity-50"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
-          >
-            {t('preferences.themes.save')}
-          </button>
-        </div>
-        <ConfirmDialog
-          open={replacing}
-          title={t('preferences.themes.replaceTitle', { name: typedName })}
-          message={t('preferences.themes.replaceMessage')}
-          confirmLabel={t('preferences.themes.replace')}
-          danger
-          onConfirm={() => { setReplacing(false); save(); }}
-          onCancel={() => setReplacing(false)}
-        />
-      </div>
 
       {/* Saved themes list */}
       {ownThemes.length > 0 && (
@@ -434,6 +383,93 @@ function FollowSystem() {
           </label>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ── Enregistrer — sous « Couleurs », au-dessus d'elles ───────────────
+ * Sous « Thème », rien ne disait qu'il gardait les couleurs d'en dessous. */
+
+/** Les couleurs qu'on reconnaît d'un coup d'œil, une par zone de l'écran. */
+const SWATCHES = ['accent', 'sidebar-bg', 'topbar-bg', 'panel-bg', 'list-title', 'list-summary', 'reading-link', 'star-color'];
+
+function ThemeSwatches() {
+  const colors = useThemeStore((s) => s.theme.colors);
+  return (
+    <span className="prefs-keep-colors flex flex-wrap gap-1 mt-2" aria-hidden="true">
+      {SWATCHES.map((key) => (
+        <span key={key} className="w-4 h-4 flex-shrink-0 rounded-full" style={{ background: colors[key], border: '1px solid var(--panel-border)' }} />
+      ))}
+    </span>
+  );
+}
+
+function SaveTheme() {
+  const { t } = useTranslation();
+  const { theme, savedThemes, setThemeName, saveCurrentTheme } = useThemeStore();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const sayMode = useModeThemeNotice();
+  // Enregistrer sous le nom d'un AUTRE thème le remplacerait : on demande.
+  const [replacing, setReplacing] = useState(false);
+  const typedName = theme.name.trim();
+  // Un thème livré, tel quel, n'est ni à enregistrer ni enregistré : rien à dire.
+  const kept = savedThemes.filter((st) => sameLook(st, theme));
+  const own = kept.some((st) => st.name === typedName && !SHIPPED_THEMES.some((sh) => sh.name === st.name));
+  const state = kept.length === 0 ? 'unsaved' : own ? 'saved' : null;
+
+  function save() {
+    sayMode(() => {
+      const name = saveCurrentTheme();
+      if (name && name !== typedName) pushToast(t('preferences.themes.savedAs', { name }));
+    });
+  }
+
+  return (
+    <div className="px-3 py-3" style={{ borderTop: '1px solid var(--panel-border)' }}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="prefs-label">{t('preferences.themes.saveTitle')}</span>
+        <span role="status" data-testid="theme-save-state" className="text-[12px] font-medium" style={{ color: 'var(--list-title)' }}>
+          {state === 'unsaved' && (
+            <span className="me-1.5 inline-block w-1.5 h-1.5 rounded-full align-middle" style={{ background: 'var(--accent)' }} />
+          )}
+          {state && t(`preferences.themes.${state}`)}
+        </span>
+      </div>
+      <p className="prefs-hint mb-2.5">{t('preferences.themes.saveHint')}</p>
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={theme.name}
+          onChange={(e) => setThemeName(e.target.value)}
+          placeholder={t('preferences.themes.themeName')}
+          aria-label={t('preferences.themes.themeName')}
+          // `min-w-0` : sans lui, le champ garde sa largeur intrinsèque
+          // (~200 px) et pousse « Enregistrer » hors de la ligne à 320 px.
+          className="flex-1 min-w-0 px-3 py-1.5 text-sm rounded-md"
+          style={{
+            border: '1px solid var(--panel-border)',
+            color: 'var(--list-title)',
+            background: 'var(--panel-header-bg)',
+          }}
+        />
+        <button
+          onClick={() => (replacesAnother(useThemeStore.getState()) ? setReplacing(true) : save())}
+          disabled={!typedName}
+          className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 text-[13px] font-medium rounded-md disabled:opacity-50"
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+        >
+          {t('preferences.themes.save')}
+        </button>
+      </div>
+      <ConfirmDialog
+        open={replacing}
+        title={t('preferences.themes.replaceTitle', { name: typedName })}
+        message={t('preferences.themes.replaceMessage')}
+        confirmLabel={t('preferences.themes.replace')}
+        danger
+        onConfirm={() => { setReplacing(false); save(); }}
+        onCancel={() => setReplacing(false)}
+      />
     </div>
   );
 }

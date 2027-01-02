@@ -461,7 +461,10 @@
       "followSystemHint": "Alterna i due temi qui sotto quando il dispositivo passa a chiaro o scuro.",
       "lightTheme": "Tema chiaro",
       "darkTheme": "Tema scuro",
-      "saveTitle": "Salva il tema attuale",
+      "saveTitle": "Salva questi colori come tema",
+      "saveHint": "Conserva i tuoi colori e le dimensioni del testo. Altrimenti, scegliere un altro tema li sostituisce.",
+      "unsaved": "Non ancora salvato",
+      "saved": "Salvato",
       "share": "Condividi",
       "themeName": "Nome del tema",
       "save": "Salva",
@@ -636,7 +639,9 @@
       "previewTitle": "Titolo di esempio dell'articolo",
       "previewSummary": "Questa riga di riepilogo mostra l'effetto delle modifiche alle dimensioni.",
       "previewBody": "Il corpo del testo segue il cursore della dimensione di lettura.",
-      "customColors": "Personalizza i colori",
+      "customColors": "Colori del tema attuale",
+      "customize": "Personalizza",
+      "hideColors": "Comprimi",
       "customColorsHint": "{{n}} colori, zona per zona"
     },
     "nav": {

@@ -11418,10 +11418,16 @@ de l'application, thèmes enregistrables, exportables en CSS, importables et
 partageables par lien. **Six thèmes sont livrés** et le thème peut suivre le
 réglage clair/sombre du système.
 
-**Les couleurs sont repliées** (1.12.1, décision du propriétaire) derrière une
-ligne, « Personnaliser les couleurs », avec leur nombre : l'aperçu et les
-préréglages suffisent à la plupart. Rien n'est supprimé, et la recherche d'un
-réglage ouvre la ligne (voir « Partie repliée » dans *Préférences*).
+**Les couleurs sont repliées** (1.12.1, décision du propriétaire) : l'aperçu et
+les préréglages suffisent à la plupart. Sous « Couleurs », un seul cadre montre
+les couleurs du thème actuel en pastilles, un vrai bouton « Personnaliser »
+(« Replier » une fois ouvert), et **l'enregistrement juste dessous**
+(`SaveTheme`) : il dit ce qu'il garde (couleurs et tailles), et « Pas encore
+enregistré » ou « Enregistré » (`sameLook`). Il était rangé sous « Thème », sans
+lien visible avec les couleurs, et la ligne à déplier ne montrait qu'un petit
+chevron. Il reste au-dessus des 38 couleurs une fois dépliées. Rien n'est
+supprimé, et la recherche d'un réglage ouvre la partie (voir « Partie repliée »
+dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
 
 - **Où** : `src/stores/themeStore.ts`, `src/components/Preferences/AppearanceTab.tsx`,
   `src/components/Preferences/ThemePreview.tsx`, `src/components/Preferences/colorHighlight.ts`
@@ -11718,7 +11724,7 @@ réglage ouvre la ligne (voir « Partie repliée » dans *Préférences*).
   chaque texte y garde l'estompage écrit à côté de lui.
 - **Piège** : `--sidebar-header-from` / `--sidebar-header-to` sont des **clés de
   thème**, pas des variables CSS ; seul `--sidebar-header-bg` est publié.
-- **Ligne « Enregistrer le thème actuel » à 320 px** (1.9.0) : le champ du
+- **Ligne « Enregistrer » du thème à 320 px** (1.9.0) : le champ du
   nom est `flex-1 min-w-0`, le bouton `flex-shrink-0 whitespace-nowrap`.
   Sans `min-w-0`, le champ gardait sa largeur intrinsèque (~200 px) et
   « Enregistrer » sortait de sa ligne dans sept langues (jusqu'à 33 px en
@@ -11868,7 +11874,8 @@ réparti entre Lecture, Clavier et Compte ; un nom de section inconnu ouvre
 Lecture.
 
 **Partie repliée** (1.12.1, `PrefFold` dans `prefsUi.tsx`, `prefsFold.ts`) : une
-ligne cliquable à chevron cache ce qui sert rarement. Le contenu reste monté,
+ligne cliquable à chevron cache ce qui sert rarement (`action` y écrit le geste en
+toutes lettres, `below` garde un bloc visible dans le même cadre). Le contenu reste monté,
 sous `hidden` : la recherche l'y trouve, et `revealFolds(ligne)` l'ouvre avant
 de défiler. Une ouverture vers un endroit précis
 (`openPreferences('feeds', 'refreshToken' | 'servers')`) suit le même chemin

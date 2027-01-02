@@ -170,7 +170,7 @@ describe('index des réglages — ce que chacun voit', () => {
 describe('recherche d’un réglage', () => {
   it('ce qui est replié, et les nouveaux blocs, se trouvent', () => {
     expect(labels('jeton')).toContain('Jeton d’identification maître');
-    expect(labels('personnaliser')[0]).toBe('Personnaliser les couleurs');
+    expect(labels('personnaliser')[0]).toBe('Couleurs du thème actuel');
     expect(labels('deconnecter')).toContain('Déconnecter mes autres appareils');
     expect(labels('etat de l instance')[0] ?? labels('etat')[0]).toBe('État de l’instance');
   });

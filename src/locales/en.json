@@ -460,7 +460,10 @@
       "followSystemHint": "Switches between the two themes below when the device turns light or dark.",
       "lightTheme": "Light theme",
       "darkTheme": "Dark theme",
-      "saveTitle": "Save current theme",
+      "saveTitle": "Save these colors as a theme",
+      "saveHint": "It keeps your colors and text sizes. Otherwise, choosing another theme replaces them.",
+      "unsaved": "Not saved yet",
+      "saved": "Saved",
       "share": "Share",
       "themeName": "Theme name",
       "save": "Save",
@@ -635,7 +638,9 @@
       "previewTitle": "Sample article title",
       "previewSummary": "This summary line shows how size changes affect it.",
       "previewBody": "Body text follows the reading size slider.",
-      "customColors": "Customize the colors",
+      "customColors": "Colors of the current theme",
+      "customize": "Customize",
+      "hideColors": "Collapse",
       "customColorsHint": "{{n}} colors, area by area"
     },
     "nav": {

@@ -106,8 +106,10 @@ la release publiée.
 - **Déconnecter mes autres appareils** : Préférences → Compte montre le compte
   ouvert, et ferme d'un clic les sessions d'un appareil perdu, sans changer de mot
   de passe.
-- **Préférences plus calmes** : les 38 couleurs se déplient à la demande, le jeton
-  maître aussi, et la page Flux commence par les catégories.
+- **Préférences plus calmes** : les 38 couleurs s'ouvrent avec « Personnaliser », le
+  jeton maître aussi se déplie, et la page Flux commence par les catégories.
+- **Enregistrer ses couleurs** : le bouton est maintenant avec les couleurs, et dit ce
+  qu'il garde et si c'est déjà enregistré.
 - **Palette de commandes** (⌘K ou Ctrl+K) : elle change de thème, rafraîchit, ajoute
   un flux et ouvre chaque page des Préférences.
 - **État de l'instance** : en haut de Préférences → Administration, la version,

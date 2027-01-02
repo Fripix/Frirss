@@ -460,7 +460,10 @@
       "followSystemHint": "设备切换浅色/深色时，自动在下方两个主题间切换。",
       "lightTheme": "浅色主题",
       "darkTheme": "深色主题",
-      "saveTitle": "保存当前主题",
+      "saveTitle": "将这些颜色保存为主题",
+      "saveHint": "会保留你的颜色和文字大小；否则，选择其他主题会将其替换。",
+      "unsaved": "尚未保存",
+      "saved": "已保存",
       "share": "分享",
       "themeName": "主题名称",
       "save": "保存",
@@ -635,7 +638,9 @@
       "previewTitle": "示例文章标题",
       "previewSummary": "此行摘要用于展示字号变化的效果。",
       "previewBody": "正文文字跟随阅读字号滑块。",
-      "customColors": "自定义颜色",
+      "customColors": "当前主题的颜色",
+      "customize": "自定义",
+      "hideColors": "收起",
       "customColorsHint": "{{n}} 种颜色，按区域分组"
     },
     "nav": {

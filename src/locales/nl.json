@@ -460,7 +460,10 @@
       "followSystemHint": "Wisselt tussen de twee thema’s hieronder wanneer het apparaat licht of donker wordt.",
       "lightTheme": "Licht thema",
       "darkTheme": "Donker thema",
-      "saveTitle": "Huidig thema opslaan",
+      "saveTitle": "Deze kleuren als thema opslaan",
+      "saveHint": "Je kleuren en tekstgroottes blijven erin bewaard. Anders worden ze vervangen als je een ander thema kiest.",
+      "unsaved": "Nog niet opgeslagen",
+      "saved": "Opgeslagen",
       "share": "Delen",
       "themeName": "Themanaam",
       "save": "Opslaan",
@@ -635,7 +638,9 @@
       "previewTitle": "Voorbeeldtitel van artikel",
       "previewSummary": "Deze samenvattingsregel toont het effect van formaatwijzigingen.",
       "previewBody": "De hoofdtekst volgt de schuifregelaar voor leesgrootte.",
-      "customColors": "Kleuren aanpassen",
+      "customColors": "Kleuren van het huidige thema",
+      "customize": "Aanpassen",
+      "hideColors": "Inklappen",
       "customColorsHint": "{{n}} kleuren, per zone"
     },
     "nav": {

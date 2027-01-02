@@ -97,10 +97,12 @@ export const SETTINGS: readonly Setting[] = [
     { label: 'preferences.themes.followSystem', also: ['preferences.search.words.theme'] },
     { label: 'preferences.themes.lightTheme', near: 'preferences.themes.followSystem' },
     { label: 'preferences.themes.darkTheme', near: 'preferences.themes.followSystem' },
-    { label: 'preferences.themes.saveTitle', also: ['preferences.themes.themeName'] },
     { label: 'preferences.themes.share', also: ['preferences.themes.export', 'preferences.themes.import'] },
   ]),
-  ...part('appearance', 'preferences.appearance.colors', ['preferences.appearance.customColors']),
+  ...part('appearance', 'preferences.appearance.colors', [
+    { label: 'preferences.appearance.customColors', also: ['preferences.appearance.customize'] },
+    { label: 'preferences.themes.saveTitle', also: ['preferences.themes.themeName', 'preferences.themes.saveHint', 'preferences.search.words.theme'] },
+  ]),
   ...COLOR_SECTIONS.flatMap(({ titleKey, keys }) => rows(
     { section: 'appearance', sub: 'preferences.appearance.colors', group: `preferences.colorSections.${titleKey}` },
     keys.map((key) => (key === 'accent'

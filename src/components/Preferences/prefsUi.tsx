@@ -116,11 +116,17 @@ export function PrefRow({ label, hint, control, stacked, disabled, labelFor, hin
  * dessous. Ce qu'on règle rarement (38 couleurs, un jeton) ne s'étale plus sous
  * ce qu'on règle souvent. Le contenu reste monté (`prefsFold.ts`).
  */
-export function PrefFold({ label, hint, value, children, onToggle }: {
+export function PrefFold({ label, hint, value, lead, action, below, children, onToggle }: {
   label: string;
   hint?: string;
   /** L'état en un mot, à droite (« enregistré »). */
   value?: string;
+  /** Un aperçu sous le libellé (les couleurs du thème). */
+  lead?: ReactNode;
+  /** Le geste écrit en toutes lettres, pour une partie que le seul chevron ne montrait pas. */
+  action?: { open: string; close: string };
+  /** Dans le même cadre, sous le bouton : reste visible une fois replié. */
+  below?: ReactNode;
   children: ReactNode;
   onToggle?: (open: boolean) => void;
 }) {
@@ -137,25 +143,34 @@ export function PrefFold({ label, hint, value, children, onToggle }: {
   }, []);
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => { setOpen(!open); onToggle?.(!open); }}
-        className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-[44px] rounded-lg text-left transition-colors hover-tint"
-        style={{ border: '1px solid var(--panel-border)' }}
-      >
-        <span className="min-w-0">
-          <span className="prefs-label block">{label}</span>
-          {hint && <span className="prefs-hint block">{hint}</span>}
-        </span>
-        <span className="flex items-center gap-2 flex-shrink-0 text-[13px]" style={{ color: 'var(--list-summary)' }}>
-          {value}
-          <svg className={`w-3 h-3 transition-transform ${open ? 'rotate-90' : 'rtl:rotate-180'}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
-          </svg>
-        </span>
-      </button>
+      <div className="prefs-card">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => { setOpen(!open); onToggle?.(!open); }}
+          className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-[44px] text-left transition-colors hover-tint"
+        >
+          <span className="min-w-0">
+            <span className="prefs-label block">{label}</span>
+            {hint && <span className="prefs-hint block">{hint}</span>}
+            {lead}
+          </span>
+          <span
+            className={`flex items-center gap-2 flex-shrink-0 text-[13px] ${action ? 'px-3 py-1.5 rounded-md font-medium' : ''}`}
+            style={action
+              ? { color: 'var(--list-title)', background: 'var(--accent-glow)', border: '1px solid var(--accent)' }
+              : { color: 'var(--list-summary)' }}
+          >
+            {value}
+            {action && (open ? action.close : action.open)}
+            <svg className={`w-3 h-3 transition-transform ${action ? (open ? '-rotate-90' : 'rotate-90') : open ? 'rotate-90' : 'rtl:rotate-180'}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
+            </svg>
+          </span>
+        </button>
+        {below}
+      </div>
       <div ref={body} id={id} data-pref-fold="" hidden={!open} className="pt-3">{children}</div>
     </div>
   );

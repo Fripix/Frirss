@@ -470,7 +470,10 @@
       "followSystemHint": "Przełącza między dwoma motywami poniżej, gdy urządzenie przechodzi w tryb jasny lub ciemny.",
       "lightTheme": "Motyw jasny",
       "darkTheme": "Motyw ciemny",
-      "saveTitle": "Zapisz bieżący motyw",
+      "saveTitle": "Zapisz te kolory jako motyw",
+      "saveHint": "Zachowuje Twoje kolory i rozmiary tekstu. W przeciwnym razie wybór innego motywu je zastąpi.",
+      "unsaved": "Jeszcze nie zapisano",
+      "saved": "Zapisano",
       "share": "Udostępnij",
       "themeName": "Nazwa motywu",
       "save": "Zapisz",
@@ -667,7 +670,9 @@
       "previewTitle": "Przykładowy tytuł artykułu",
       "previewSummary": "Ten wiersz podsumowania pokazuje wpływ zmian rozmiaru.",
       "previewBody": "Treść tekstu podąża za suwakiem rozmiaru czytania.",
-      "customColors": "Dostosuj kolory",
+      "customColors": "Kolory bieżącego motywu",
+      "customize": "Dostosuj",
+      "hideColors": "Zwiń",
       "customColorsHint": "Kolory ({{n}}), strefa po strefie"
     },
     "nav": {

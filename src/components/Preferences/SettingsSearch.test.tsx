@@ -314,7 +314,7 @@ describe('Ce qui est replié s’ouvre pour qui vient le chercher', () => {
     render(<Preferences />);
     type('accent');
     fireEvent.click(options().find((o) => o.textContent!.includes('Couleurs'))!);
-    const fold = screen.getByRole('button', { name: /Personnaliser les couleurs/ });
+    const fold = screen.getByRole('button', { name: /Couleurs du thème actuel/ });
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     expect(pointed()).toHaveLength(1);
     expect(pointed()[0].closest('[hidden]')).toBeNull();

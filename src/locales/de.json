@@ -460,7 +460,10 @@
       "followSystemHint": "Wechselt zwischen den beiden Themes unten, wenn das Gerät auf Hell oder Dunkel umschaltet.",
       "lightTheme": "Helles Theme",
       "darkTheme": "Dunkles Theme",
-      "saveTitle": "Aktuelles Theme speichern",
+      "saveTitle": "Diese Farben als Theme speichern",
+      "saveHint": "Ihre Farben und Textgrößen bleiben darin erhalten. Sonst werden sie ersetzt, wenn Sie ein anderes Theme wählen.",
+      "unsaved": "Noch nicht gespeichert",
+      "saved": "Gespeichert",
       "share": "Teilen",
       "themeName": "Theme-Name",
       "save": "Speichern",
@@ -635,7 +638,9 @@
       "previewTitle": "Beispiel-Artikeltitel",
       "previewSummary": "Diese Zusammenfassungszeile zeigt die Wirkung von Größenänderungen.",
       "previewBody": "Der Fließtext folgt dem Schieberegler für die Lesegröße.",
-      "customColors": "Farben anpassen",
+      "customColors": "Farben des aktuellen Themes",
+      "customize": "Anpassen",
+      "hideColors": "Einklappen",
       "customColorsHint": "{{n}} Farben, Bereich für Bereich"
     },
     "nav": {
