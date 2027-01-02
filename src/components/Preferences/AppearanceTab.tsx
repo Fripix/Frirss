@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useId, type ChangeEvent, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useThemeStore, replacesAnother, sameLook, SHIPPED_THEMES } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -513,8 +514,8 @@ function ColorsSection({ shown, isFullScreen, setFocusedKey, pinnedKey, setPinne
         </p>}
       </div>
       {COLOR_SECTIONS.map((section) => (
-        <div key={section.titleKey}>
-          <PrefGroupTitle>
+        <div key={section.titleKey} role="group" aria-labelledby={`color-section-${section.titleKey}`}>
+          <PrefGroupTitle id={`color-section-${section.titleKey}`}>
             {t(`preferences.colorSections.${section.titleKey}`)}
           </PrefGroupTitle>
           <div className="space-y-0.5">
@@ -578,6 +579,13 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [hex, setHex] = useState(value);
+  const before = useRef(value);
+  const shown = useRef<HTMLButtonElement>(null);
+  // Le champ disparaît : sa valeur reprend le focus, sinon Tab repartait du haut de la page.
+  function leaveField() {
+    flushSync(() => setEditing(false));
+    shown.current?.focus();
+  }
 
   function handleHexChange(e: ChangeEvent<HTMLInputElement>) {
     const v = e.target.value;
@@ -628,7 +636,7 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
           }`}
           style={{ color: 'var(--list-summary)' }}
           title={t('preferences.colors.resetTooltip')}
-          aria-label={t('preferences.colors.resetTooltip')}
+          aria-label={t('app.labelValue', { label: t('preferences.colors.resetTooltip'), value: label })}
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
@@ -652,7 +660,12 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
             value={hex}
             onChange={handleHexChange}
             onBlur={() => setEditing(false)}
-            onKeyDown={(e) => e.key === 'Enter' && setEditing(false)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== 'Escape') return;
+              e.preventDefault(); // Échap : au champ, pas aux Préférences
+              if (e.key === 'Escape' && value !== before.current) onChange(before.current);
+              leaveField();
+            }}
             aria-label={label}
             autoFocus
             className="w-20 text-xs px-1.5 py-0.5 rounded font-mono"
@@ -664,7 +677,8 @@ function ColorRow({ label, value, onChange, colorKey, isModified, onReset, onFoc
           />
         ) : (
           <button
-            onClick={() => { setHex(value); setEditing(true); }}
+            ref={shown}
+            onClick={() => { before.current = value; setHex(value); setEditing(true); }}
             aria-label={t('app.labelValue', { label, value })}
             title={value}
             className="prefs-color-value truncate text-xs font-mono px-1.5 py-0.5 rounded hover-tint transition-colors"

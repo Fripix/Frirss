@@ -104,14 +104,26 @@ function shippedOrigin(name: string | undefined): Theme | undefined {
   return SHIPPED_THEMES.find((t) => t.name === name || t.name === name?.replace(/ \d+$/, ''));
 }
 
+/** Le thème de `list` qui partage le plus de couleurs et de tailles ; à égalité, le premier. */
+function closestTheme(theme: Pick<Theme, 'colors'> & Partial<Theme>, list: readonly Theme[]): Theme | undefined {
+  const shared = (t: Theme) => Object.keys(t.colors).filter((k) => t.colors[k] === theme.colors[k]).length
+    + Object.keys(t.fontSizes ?? {}).filter((k) => String(t.fontSizes[k]) === String(theme.fontSizes?.[k])).length;
+  let best: { theme: Theme; score: number } | undefined;
+  for (const t of list) {
+    const score = shared(t);
+    if (!best || score > best.score) best = { theme: t, score };
+  }
+  return best?.theme;
+}
+
 /**
- * `name` : la couleur actuelle du thème livré de ce nom, ou dont ce thème est une variante, n'est pas un ancien
+ * La couleur actuelle du thème livré dont celui-ci vient n'est pas un ancien
  * défaut, même si elle en a la valeur. Le violet « À lire plus tard » de
  * « Night » est l'ancien violet du thème par défaut : il s'assombrissait à
- * chaque ouverture.
+ * chaque ouverture. Ce thème se reconnaît à son nom (`name`), sinon à ses couleurs.
  */
 function migrateColors(colors: Record<string, string>, name?: string): Record<string, string> {
-  const own = shippedOrigin(name)?.colors;
+  const own = (shippedOrigin(name) ?? closestTheme({ colors }, SHIPPED_THEMES))?.colors;
   const out = { ...colors };
   for (const key in COLOR_DEFAULT_MIGRATIONS) {
     const [oldValues, newVal] = COLOR_DEFAULT_MIGRATIONS[key];
@@ -510,6 +522,16 @@ export function sameLook(a: Theme, b: Theme): boolean {
     && Object.keys(defaultTheme.fontSizes).every((k) => String(a.fontSizes?.[k]) === String(b.fontSizes?.[k]));
 }
 
+/** Sans les couleurs mises de côté pour l'autre mode : elles ne sont pas de ce thème. */
+export function withoutAside({ aside: _aside, ...theme }: Theme): Theme {
+  return theme;
+}
+
+/** Un thème chargé à la main garde celles du thème affiché, sauf si c'est lui qu'elles concernent. */
+function keepAside(next: Theme, { aside }: Theme): Theme {
+  return aside && aside.name !== next.name ? { ...next, aside } : next;
+}
+
 /** « FriRSS Night » → « FriRSS Night 2 », ou le premier numéro libre. */
 function freeVariantName(name: string, list: Theme[], same?: Theme): string {
   let n = 2;
@@ -629,8 +651,8 @@ function writeThemeChoice(s: Partial<ThemeChoice>): void {
  */
 function resolveBaseTheme(theme: Theme, savedThemes: Theme[]): Theme {
   const match = savedThemes.find((t) => t.name === theme.name);
-  if (match) return JSON.parse(JSON.stringify(match)); // deep clone
-  return JSON.parse(JSON.stringify(defaultTheme));
+  // Un nom tapé, pas encore enregistré : le plus proche est celui dont il vient.
+  return JSON.parse(JSON.stringify(match ?? closestTheme(theme, savedThemes) ?? defaultTheme)); // deep clone
 }
 
 /**
@@ -845,7 +867,7 @@ function themeToCss(theme: Theme, logo?: string | null): string {
   lines.push('');
   lines.push(`:root {`);
   lines.push(`  /* Theme name / Nom du thème */`);
-  lines.push(`  --frirss-theme-name: "${theme.name}";`);
+  lines.push(`  --frirss-theme-name: "${theme.name.replace(/["\\]/g, '\\$&')}";`);
   if (logo) {
     lines.push('');
     lines.push(`  /* App logo (URL or data URI) / Logo de l'app (URL ou data URI) */`);
@@ -906,8 +928,10 @@ function cssToTheme(cssString: string, unnamed = 'Imported Theme'): ImportedThem
   const theme: ImportedTheme = { name: unnamed, colors: {}, fontSizes: {} };
 
   // Extract theme name: --frirss-theme-name: "My Theme";
-  const nameMatch = cssString.match(/--frirss-theme-name:\s*"([^"]+)"/);
-  if (nameMatch) theme.name = nameMatch[1];
+  // Un guillemet du nom y est précédé d'une barre oblique inverse. Un fichier d'avant
+  // n'en met pas : toute autre barre fait partie du nom.
+  const nameMatch = cssString.match(/--frirss-theme-name:\s*"((?:\\["\\]|[^"\n])+)"/);
+  if (nameMatch) theme.name = nameMatch[1].replace(/\\(["\\])/g, '$1');
 
   // Extract logo: --frirss-logo: url("..."); (handled separately — data URIs contain ';')
   const logoMatch = cssString.match(/--frirss-logo:\s*url\(\s*["']?([^)]*?)["']?\s*\)/i);
@@ -1085,7 +1109,13 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       } else if (name !== s.theme.name) {
         get().setThemeName(name);
       }
-      const snapshot: Theme = JSON.parse(JSON.stringify(get().theme));
+      // Remplacé par ce qui s'enregistre : une retouche d'avant sous ce nom est périmée.
+      if (get().theme.aside?.name === name) {
+        const theme = withoutAside(get().theme);
+        writeLocal('frirss_theme', JSON.stringify(theme));
+        set({ theme });
+      }
+      const snapshot: Theme = JSON.parse(JSON.stringify(withoutAside(get().theme)));
       const exists = savedThemes.findIndex((t) => t.name === name);
       let next: Theme[];
       if (exists >= 0) {
@@ -1102,10 +1132,10 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     },
 
     loadSavedTheme: (name) => {
-      const { savedThemes, followSystem } = get();
+      const { savedThemes, followSystem, theme } = get();
       const found = savedThemes.find((t) => t.name === name);
       if (found) {
-        const loaded: Theme = JSON.parse(JSON.stringify(found)); // deep clone
+        const loaded = keepAside(JSON.parse(JSON.stringify(found)) as Theme, theme); // deep clone
         const chosen = { theme: loaded, ...chooseForMode(followSystem, name) };
         writeThemeChoice(chosen);
         applyThemeToDOM(loaded);
@@ -1168,12 +1198,12 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
         // Gardé dans la liste, sinon le premier autre thème l'emportait. Sous un
         // nom libre si le sien y désigne un autre thème (rien n'est remplacé), ou
         // un thème que FriRSS a retiré (effacé au prochain chargement).
-        const { savedThemes, followSystem } = get();
+        const { savedThemes, followSystem, theme } = get();
         const there = savedThemes.find((t) => t.name === merged.name);
         if (there ? !sameLook(there, merged) : RETIRED_THEME_NAMES.includes(merged.name)) merged.name = freeVariantName(merged.name, savedThemes, merged);
         const known = savedThemes.some((t) => t.name === merged.name);
         const chosen = {
-          theme: merged,
+          theme: keepAside(merged, theme),
           savedThemes: known ? savedThemes : [...savedThemes, JSON.parse(JSON.stringify(merged)) as Theme],
           ...chooseForMode(followSystem, merged.name),
         };
@@ -1264,8 +1294,8 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
 
     // Reset everything to the base theme (the saved snapshot of the current theme)
     resetToDefault: () => {
-      const { baseTheme } = get();
-      const reset: Theme = JSON.parse(JSON.stringify(baseTheme));
+      const { baseTheme, theme } = get();
+      const reset = keepAside(JSON.parse(JSON.stringify(baseTheme)) as Theme, theme);
       writeLocal('frirss_theme', JSON.stringify(reset));
       applyThemeToDOM(reset);
       set({ theme: reset });
@@ -1334,7 +1364,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
     },
 
     syncSystemTheme: () => {
-      const { followSystem, lightThemeName, darkThemeName, savedThemes, theme } = get();
+      const { followSystem, lightThemeName, darkThemeName, savedThemes, theme, baseTheme } = get();
       const target = pickAutoTheme(followSystem, systemPrefersDark(), lightThemeName, darkThemeName, savedThemes);
       if (!target || target.name === theme.name) return;
       // Les tailles de police courantes sont conservées : une bascule
@@ -1343,9 +1373,17 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
       // « Charger » à la main garde, lui, son remplacement complet.
       const next: Theme = {
         ...target,
-        colors: { ...target.colors },
+        // Des couleurs retouchées ici, pas enregistrées, reviennent avec leur mode :
+        // la bascule se fait souvent sans personne, aucun message n'y suffirait.
+        colors: { ...target.colors, ...(theme.aside?.name === target.name ? theme.aside.colors : {}) },
         fontSizes: { ...theme.fontSizes },
       };
+      const retouched = baseTheme.name === theme.name && Object.keys(defaultTheme.colors).some((k) => theme.colors[k] !== baseTheme.colors[k]);
+      // Le mode n'a pas changé, seulement son thème (liste, suppression) : la retouche
+      // rangée est celle de l'autre mode, elle y reste.
+      const autre = systemPrefersDark() ? lightThemeName : darkThemeName;
+      if (theme.aside?.name === autre && target.name !== autre) next.aside = theme.aside;
+      else if (retouched) next.aside = { name: theme.name, colors: { ...theme.colors } };
       writeLocal('frirss_theme', JSON.stringify(next));
       applyThemeToDOM(next);
       set({ theme: next, baseTheme: resolveBaseTheme(next, savedThemes) });
@@ -1366,6 +1404,7 @@ export const useThemeStore = create<ThemeState>()((set, get) => {
           colors: migrateColors({ ...defaultTheme.colors, ...withAiColors(pt.colors, pt.name) }, pt.name),
           fontSizes: { ...defaultTheme.fontSizes, ...pt.fontSizes },
         };
+        if (!merged.aside || typeof merged.aside !== 'object' || !merged.aside.colors || typeof merged.aside.colors !== 'object') delete merged.aside;
         writeLocal('frirss_theme', JSON.stringify(merged));
         applyThemeToDOM(merged);
         patch.theme = merged;

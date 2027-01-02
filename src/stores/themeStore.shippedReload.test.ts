@@ -87,3 +87,31 @@ it('la valeur du serveur l’emporte sur la copie assombrie gardée ici', async 
   expect(fromServer(night).theme.colors['readlater-color']).toBe('#a78bfa');
   expect(JSON.parse(localStorage.getItem('frirss_theme')!).colors['readlater-color']).toBe('#a78bfa');
 });
+
+/*
+ * Un nom à soi : le thème d'où il vient se reconnaît à ses couleurs. La copie de
+ * Night perdait son violet au rechargement, et un nom tapé sans enregistrer
+ * faisait de « Réinitialiser les couleurs » un retour au thème clair.
+ */
+describe('sous un nom à soi, le thème livré d’où il vient', () => {
+  const copie = (over: Record<string, string> = {}): Theme => ({ name: 'Ma nuit', colors: { ...night.colors, ...over }, fontSizes: { ...night.fontSizes } });
+
+  it.each([['intacte', {}], ['au fond changé', { 'panel-bg': '#000000', accent: '#ff0000' }]])('copie de Night, %s : le violet reste, à l’écran et dans la liste', async (_cas, over) => {
+    expect((await restart(copie(over))).theme.colors['readlater-color']).toBe('#a78bfa');
+    expect(fromServer(copie(over)).theme.colors['readlater-color']).toBe('#a78bfa');
+    expect(ensureShippedThemes([copie(over)]).at(-1)!.colors['readlater-color']).toBe('#a78bfa');
+  });
+
+  it('nom tapé, pas enregistré, page rechargée : réinitialiser rend Night, pas le clair', async () => {
+    const s = await restart(copie({ accent: '#ff0000' }));
+    expect(Object.keys(night.colors).filter((k) => s.isColorModified(k))).toEqual(['accent']);
+    s.resetColors();
+    expect((await import('./themeStore')).useThemeStore.getState().theme.colors).toEqual(night.colors);
+  });
+
+  it('le thème par défaut retouché, ou inconnu : toujours le thème par défaut', async () => {
+    const s = await restart({ name: 'Autre', colors: { ...byDefault.colors, accent: '#ff0000' }, fontSizes: { ...byDefault.fontSizes } });
+    expect(s.baseTheme.name).toBe(byDefault.name);
+    expect((await restart({ name: 'Vide', colors: {} })).baseTheme.name).toBe(byDefault.name);
+  });
+});

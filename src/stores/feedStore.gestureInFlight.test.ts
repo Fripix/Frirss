@@ -527,6 +527,56 @@ describe.each([['absents (http)', undefined], ['refusés', { request: () => Prom
     await passe(60_000);
     expect(b.sent.sort()).toEqual(['étoile:a1', 'étoile:a2']);
   });
+
+  it('tuée cachée, et l’horloge recule d’un jour : une seule attente, pas un jour', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    a.kill();
+    avance -= 86_400_000;
+    const b = await open(ok);
+    await passe(70_000);
+    expect(b.sent).toEqual([]);
+    await passe(20_000);
+    expect(b.sent).toEqual(['étoile:a1']);
+    expect(slots()).toEqual([]);
+  });
+
+  it('horloge reculée, et un geste de plus dans la page cachée : celui-là a toute son attente', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    avance -= 86_400_000;
+    const b = await open(ok);
+    await passe(60_000);
+    a.show();
+    void a.store().toggleStar(article(2));
+    a.hide();
+    a.kill();
+    await passe(30_000);
+    expect(b.sent).toEqual([]);
+    await passe(90_000);
+    expect(b.sent.sort()).toEqual(['étoile:a1', 'étoile:a2']);
+  });
+
+  it.each([
+    ['à l’heure', 0, false], ['horloge reculée', -120_000, false], ['page rechargée entre-temps', 0, true],
+  ])('refait puis défait pendant l’attente (%s) : l’ancien geste ne revient pas', async (_cas, recul, rechargee) => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    void a.store().toggleStar(article(2));
+    a.hide();
+    a.kill();
+    avance += recul;
+    let b = await open(ok);
+    await b.store().toggleStar(article(1));
+    await b.store().toggleStar(article(1, { starred: true }));
+    if (rechargee) { b.close(); b = await open(ok); }
+    await passe(300_000);
+    await passe(300_000);
+    expect([...b.sent].filter((s) => s.endsWith(':a1'))).toEqual(rechargee ? [] : ['étoile:a1', 'sans étoile:a1']);
+    expect(b.sent).toContain('étoile:a2');
+  });
 });
 
 describe('stockage', () => {

@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeAll } from 'vitest';
 import i18n, { loadLanguage } from './i18n';
+import ptTexts from './locales/pt.json';
+
+const flatten = (o: object, at = ''): Record<string, string> => Object.assign({}, ...Object.entries(o).map(([k, v]) =>
+  (typeof v === 'string' ? { [at + k]: v } : flatten(v as object, `${at}${k}.`))));
 
 /*
  * En ukrainien, la forme `one` couvre 1, 21, 31, 41… (CLDR : n % 10 = 1 et
@@ -11,6 +15,7 @@ import i18n, { loadLanguage } from './i18n';
 beforeAll(async () => {
   await loadLanguage('uk');
   await loadLanguage('pl');
+  await loadLanguage('pt');
 });
 const uk = (key: string, opts: { count: number }) => i18n.getFixedT('uk')(key, opts);
 const pl = (key: string, opts: { count: number }) => i18n.getFixedT('pl')(key, opts);
@@ -37,5 +42,20 @@ describe('pluriels polonais', () => {
   it('la forme few', () => {
     expect(pl('connection.pending', { count: 4 })).toBe('4 akcje oczekują');
     expect(pl('connection.pending', { count: 22 })).toBe('22 akcje oczekują');
+  });
+});
+
+// i18next compte « pt » comme au Brésil, où zéro est au singulier (« 0 artigo »).
+describe('pluriels portugais, ceux du Portugal', () => {
+  const pt = (key: string, count: number) => i18n.getFixedT('pt')(key, { count });
+  it('zéro est au pluriel, un seul au singulier', () => {
+    const texts = Object.entries(flatten(ptTexts)).filter(([key]) => key.endsWith('_other')).map(([key, text]) => [key.slice(0, -'_other'.length), text]);
+    expect(texts.length).toBeGreaterThan(10);
+    for (const [key, text] of texts) expect(pt(key, 0), key).toBe(text.replaceAll('{{count}}', '0'));
+    expect(pt('connection.pending', 1)).not.toBe(pt('connection.pending', 0).replace('0', '1'));
+  });
+  it('les autres langues ne bougent pas', () => {
+    const fr = (count: number) => i18n.getFixedT('fr')('sidebar.unreadCount', { count });
+    expect(fr(0)).toBe(fr(1).replace('1', '0')); // zéro est au singulier en français
   });
 });

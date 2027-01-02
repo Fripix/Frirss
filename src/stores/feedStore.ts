@@ -2073,6 +2073,8 @@ interface Gesture {
    *  départ : voir `countsAfterGesture` et `keepSettled`. */
   change: CountChange;
   readings: number;
+  /** Les annulations demandées avant ce « lu » : les suivantes passent après lui. */
+  undos?: ReadonlySet<string>;
 }
 /** L'heure du dernier geste connu, d'ici ou relu : deux dans la même milliseconde gardent leur ordre. */
 let lastGestureAt = 0;
@@ -2080,9 +2082,12 @@ function gesture(article: CountChange['article'], type: QueuedActionType, value:
   const scope = offlineScope();
   const change = { article, type, value, labelId };
   lastGestureAt = Math.max(Date.now(), lastGestureAt + 1);
-  const g = { scope, at: lastGestureAt, change, readings: readingsFor(scope, change) };
+  const g: Gesture = { scope, at: lastGestureAt, change, readings: readingsFor(scope, change) };
+  if (type === 'read' && value) g.undos = pendingUndo.keys(scope);
   unsettledGestures.add(g);
   unrecorded.add(g);
+  // Ce qu'une page fermée en avait laissé est plus ancien, quoi que dise l'horloge.
+  if (article.id) flyingGestures.forget(`${scope}|${actionKey(article.id, type, labelId)}`);
   if (away) keepUnrecorded();
   return g;
 }
@@ -2332,6 +2337,10 @@ async function settleAction(
   // avant ce geste : elle compte comme partie avant.
   const field = writeFieldOf(type, labelId);
   localWrites.touch(g.scope, articleId, field);
+  // Relu depuis : un « Annuler » interrompu n'a plus à le rendre non lu. Avant toute
+  // attente : le lot de l'annulation part dès que cette écriture est réglée.
+  // Seulement un « Annuler » d'avant ce geste : cliqué pendant qu'il traînait, il est le dernier.
+  if (type === 'read' && value) pendingUndo.withdraw(g.scope, [articleId], g.undos);
   await loadQueue();
   if (!outrun && !actionQueue.some((a) => a.key === key && a.at > g.at)) {
     reportOnLists(g.scope, article.sourceId, articleId, field, value);
@@ -2341,8 +2350,6 @@ async function settleAction(
   // intention — le retirer laissait le serveur sur « lu » et l'écran sur
   // « non lu », sans rien à rejouer.
   const stale = (a: QueuedAction) => a.key === key && a.at < g.at;
-  // Relu depuis : un « Annuler » interrompu n'a plus à le rendre non lu.
-  if (type === 'read' && value) pendingUndo.withdraw(g.scope, [articleId]);
   if (outrun) unsettledGestures.delete(g);
   else keepSettled(g, actionQueue.find(stale));
   if (!actionQueue.some(stale)) return;
@@ -3969,7 +3976,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     const removedView = viewIdentity(get());
     // Optimistic update — instant UI feedback
     noteWrite(article.id, 'read', newRead);
-    if (!newRead) for (const [since, of] of unreadSinceMarkAll) if (of !== null) since.set(article.id, article);
+    if (!newRead) {
+      for (const since of unreadSinceMarkAll.keys()) since.set(article.id, article);
+      // Un non-lu de plus : tenus à zéro, les compteurs où il entre le cacheraient.
+      const { selectedFeed: shown, subscriptions } = get();
+      const categories = subscriptions.find((s) => s.id === article.sourceId)?.categories ?? [];
+      for (const id of [article.sourceId, shown?.id, ...(article.labels ?? []), ...categories.map((c) => c.id)]) if (id) liftZeroFloors(id);
+    }
     set((state) => {
       const updated = state.articles.map((a) =>
         a.id === article.id ? { ...a, read: newRead } : a
@@ -4389,13 +4402,20 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     beginBulk();
     const marquageFini = bulkMarkStarted(scopeDemandee);
     const remisDepuis = new Map<string, Article>();
-    const flux = `${scopeDemandee} ${streamId}`;
-    // « Tout lu » de nouveau sur le même flux : lui seul est le dernier geste.
-    for (const [since, of] of unreadSinceMarkAll) if (of === flux) since.clear();
-    unreadSinceMarkAll.set(remisDepuis, flux);
+    const sources = markedSources(selectedFeed, subscriptions);
+    // L'accueil marqué avant que les abonnements soient lus : tout y est.
+    const dansLeFlux = (a: Article) => (!selectedFeed && !subscriptions.length) || sources.has(a.sourceId)
+      || (!!selectedFeed && (selectedFeed.id === STARRED_STREAM ? a.starred : (a.labels ?? []).includes(selectedFeed.id)));
+    // « Tout lu » par-dessus un autre : pour ce qu'il couvre, lui seul est le dernier
+    // geste, même si l'autre a fini son relevé et attend encore FreshRSS. « Plus
+    // vieux que… » ne dit qu'après son relevé ce qu'il couvre : il n'y touche pas.
+    if (!days) for (const [since, scope] of unreadSinceMarkAll) if (scope === scopeDemandee) for (const [id, a] of since) if (dansLeFlux(a)) since.delete(id);
+    unreadSinceMarkAll.set(remisDepuis, scopeDemandee);
     try {
       const { bound, ids: avant, count, later, failed } = days ? olderOnly(await plan.reading, plan.at, days) : await plan.reading;
-      unreadSinceMarkAll.set(remisDepuis, null); // un « non lu » attend désormais derrière la borne
+      // Ceux-là sont partis avant la borne, qui va les reprendre : à refaire. Un « non
+      // lu » donné à partir d'ici attend derrière elle : l'écran doit seulement le garder.
+      const avantLaBorne = new Set(remisDepuis.keys());
       if (!memeContexte()) return;
       // FreshRSS n'a pas dit ce qu'il a de non lu, et l'écran ne permet pas de le
       // savoir (borne inconnue, ou liste vide) : rien ne part, et c'est dit. Pareil
@@ -4449,10 +4469,6 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const vueActive = memeVue();
       // Sur la vue quittée aussi : le geste vaut où qu'on soit depuis.
       // Seulement ce que ce marquage a pris : un autre flux, ou une arrivée, n'a rien perdu.
-      const sources = markedSources(selectedFeed, subscriptions);
-      // L'accueil marqué avant que les abonnements soient lus : tout y est.
-      const dansLeFlux = (a: Article) => (!selectedFeed && !subscriptions.length) || sources.has(a.sourceId)
-        || (!!selectedFeed && (selectedFeed.id === STARRED_STREAM ? a.starred : (a.labels ?? []).includes(selectedFeed.id)));
       // D'abord ceux de la liste ; les autres, elle a pu être remplacée depuis (ordre, tirage).
       const affiches = vueActive ? get().articles : [];
       const dernierGeste = putBackUnread(scopeDemandee, [...remisDepuis.values()]);
@@ -4460,6 +4476,8 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         ...affiches.filter((a) => remisDepuis.has(a.id)),
         ...[...remisDepuis.values()].filter((a) => dansLeFlux(a) && !affiches.some((b) => b.id === a.id)),
       ].filter((a) => dernierGeste.has(a.id) && !epargne(a.id));
+      const aRefaire = remis.filter((a) => avantLaBorne.has(a.id));
+      const derriere = new Set(remis.filter((a) => !avantLaBorne.has(a.id)).map((a) => a.id));
       // Sous Non lus la vue se vide, sauf des arrivées déjà à l'écran (entrées
       // pendant que la question était posée).
       const restent = vueActive && emptied && !searching ? get().articles.filter((a) => epargne(a.id)) : [];
@@ -4482,15 +4500,19 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       coverUndo(scopeDemandee, selectedFeed?.id ?? '', streamId, sources, (id) => !epargne(id), annulationsAvant);
       markStreamReadInViews(selectedFeed?.id ?? '', sources, emptied ? viewKey(selectedFeed, filter) : null, bound);
       // Une lecture encore en vol rapporte ces lignes comme non lues.
-      if (vueActive) for (const a of get().articles) if (!epargne(a.id)) noteConfirmed(offlineScope(), a.id, 'read', true);
+      if (vueActive) for (const a of get().articles) if (!epargne(a.id) && !derriere.has(a.id)) noteConfirmed(offlineScope(), a.id, 'read', true);
       // Les compteurs ne gardent que les arrivées : celles que le relevé a vues
       // après la borne, ou celles que les compteurs ont vues depuis le geste. Le
       // relevé ne dit pas de quel flux elles sont : dans une catégorie ou à
       // l'accueil, seul leur total est sûr, et les compteurs de FreshRSS,
       // demandés juste après, disent à qui elles sont.
-      const remisDans = (id: string) => remis.filter((a) => id === selectedFeed?.id || a.sourceId === id).length;
-      const depuis = (counts: Record<string, number>, id: string) =>
-        Math.max(0, (counts[id] ?? 0) - (plan.counts[id] ?? 0) - remisDans(id));
+      // Ceux qui attendent derrière la borne restent comptés, même lus puis remis en
+      // non lus : leur compte n'a pas bougé, et se serait lu « rien de nouveau ».
+      const nombreDans = (rows: readonly Article[], id: string) => rows.filter((a) => id === selectedFeed?.id || a.sourceId === id).length;
+      const gardes = (id: string) => nombreDans(remis.filter((a) => derriere.has(a.id)), id);
+      const arrives = (counts: Record<string, number>, id: string) =>
+        Math.max(0, (counts[id] ?? 0) - (plan.counts[id] ?? 0) - nombreDans(remis, id));
+      const depuis = (counts: Record<string, number>, id: string) => arrives(counts, id) + gardes(id);
       // Une catégorie : ses flux aussi, ceux qu'elle montre. Seule sa clé
       // passait à zéro ; ses flux gardaient leur compteur jusqu'au relevé
       // suivant, et le saut au suivant (issue #35) repartait vers une
@@ -4509,7 +4531,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         for (const id of couverts) newCounts[id] = Math.min(counts[id] ?? 0, depuis(counts, id));
         // Le reste des arrivées se place où il y a de quoi, jamais deux fois : le
         // total est juste même si les compteurs ne répondent pas.
-        let reste = later - [...couverts].reduce((n, id) => n + newCounts[id], 0);
+        let reste = later - [...couverts].reduce((n, id) => n + newCounts[id] - gardes(id), 0);
         for (const id of couverts) {
           const ajout = Math.min((counts[id] ?? 0) - newCounts[id], Math.max(0, reste));
           newCounts[id] += ajout;
@@ -4517,12 +4539,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         }
         // Ce qui n'a pas été marqué reste compté, arrivées comprises : oubliées ici,
         // le relevé suivant les annonçait une seconde fois.
-        const laisses = (id: string) => (days && count !== null ? (counts[id] ?? 0) - count - remisDans(id) : depuis(counts, id));
-        if (selectedFeed) newCounts[selectedFeed.id] = Math.max(later, laisses(selectedFeed.id));
+        const laisses = (id: string) => (days && count !== null ? Math.max(0, (counts[id] ?? 0) - count - nombreDans(remis, id)) + gardes(id) : depuis(counts, id));
+        if (selectedFeed) newCounts[selectedFeed.id] = Math.max(later + gardes(selectedFeed.id), laisses(selectedFeed.id));
         return newCounts;
       };
       const arrivees = later > 0 || failed
-        || [...couverts, ...(selectedFeed ? [selectedFeed.id] : [])].some((id) => depuis(get().unreadCounts, id) > 0);
+        || [...couverts, ...(selectedFeed ? [selectedFeed.id] : [])].some((id) => arrives(get().unreadCounts, id) > 0);
       // Le plancher à zéro d'un flux lu en entier cacherait ses arrivées.
       if (later && selectedFeed) setZeroFloor(selectedFeed.id, false);
       void keptUnread.patch(scopeDemandee, countsLeft); // et la copie du hors ligne
@@ -4530,9 +4552,9 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         const newCounts = countsLeft(state.unreadCounts);
         if (!vueActive) return { unreadCounts: newCounts };
         const lignes = emptied ? [...restent, ...remis]
-          : days && filter === 'unread' ? state.articles.filter((a) => epargne(a.id))
+          : days && filter === 'unread' ? state.articles.filter((a) => epargne(a.id) || remis.some((b) => b.id === a.id))
             : state.articles;
-        const updated = lignes.map((a) => (epargne(a.id) ? a : { ...a, read: true }));
+        const updated = lignes.map((a) => (epargne(a.id) ? a : { ...a, read: !derriere.has(a.id) }));
         // Du plus récent au plus ancien, sous Non lus : la dernière ligne marquée,
         // toute la suite l'est. Gardée, elle promettait une page vide.
         const derniere = state.articles.at(-1);
@@ -4545,12 +4567,14 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // Le geste a pu l'apprendre : un second clic épargne les arrivées.
           // Pas la borne d'un « plus vieux que… » : le « Tout lu » suivant s'y arrêterait.
           listBound: days ? state.listBound : higherBound(state.listBound, bound),
-          selectedArticle: state.selectedArticle && !epargne(state.selectedArticle.id)
+          selectedArticle: state.selectedArticle && !epargne(state.selectedArticle.id) && !derriere.has(state.selectedArticle.id)
             ? { ...state.selectedArticle, read: true }
             : state.selectedArticle,
         };
       });
       bumpCountsEpoch(); // écriture locale — voir la garde en tête de fichier
+      // La liste gardée sous Non lus a été vidée plus haut : ces lignes y reviennent.
+      if (vueActive && !searching && derriere.size) persistCurrentView(get);
       // Les favoris touchés sont inconnus d'ici : le relevé, parti APRÈS
       // l'accord du serveur et l'epoch posé, lit l'état juste.
       void loadSpecialUnread(set);
@@ -4579,7 +4603,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         void get().loadArticles();
       }
       // Remis en non lus depuis le clic : le geste est refait, derrière celui-ci.
-      for (const a of remis) void get().toggleRead({ ...a, read: true });
+      for (const a of aRefaire) void get().toggleRead({ ...a, read: true });
       if (days) {
         // Ce qui reste n'est pas une arrivée : aucun bandeau, seulement les compteurs.
         void get().syncCounts();
@@ -4756,7 +4780,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // Remis en non lus depuis le clic : le dernier geste gagne. Le relevé d'« au-
     // dessus » les nommait encore, et son lot, parti après, les remarquait lus.
     const remis = new Map<string, Article>();
-    unreadSinceMarkAll.set(remis, 'plage');
+    unreadSinceMarkAll.set(remis, scope);
     const plage: RangeMark = {
       view: vueDemandee, doneAt: null, taken: new Set(),
       covers: (a) => touche(a) && !remis.has(a.id),
@@ -6502,11 +6526,11 @@ function endBulk(): void {
 const UNDO_BATCH = 100;
 
 /**
- * Un ensemble par « Tout lu » en préparation, et son flux : les articles remis en non
- * lus depuis son clic. Partis avant lui (son relevé prend une requête par millier d'articles),
+ * Un ensemble par marquage de masse pas encore fini, et sa portée : les articles remis
+ * en non lus depuis son clic. Partis avant lui (son relevé prend une requête par millier d'articles),
  * ils finissaient lus alors que ce geste-là est le dernier.
  */
-const unreadSinceMarkAll = new Map<Map<string, Article>, string | null>();
+const unreadSinceMarkAll = new Map<Map<string, Article>, string>();
 
 /** Les non-lus du flux avant un « Tout lu », partagés par la borne. */
 interface UnreadReading {

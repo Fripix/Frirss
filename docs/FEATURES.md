@@ -4412,7 +4412,8 @@ dialogue**, et **retour en arrière** une fois l'action faite.
   Et la vue est **relue dans tous les cas** : l'ancien code renonçait au
   premier échec, donc l'écran restait sur un état que le serveur n'avait plus —
   d'où « je dois recharger moi-même ». Le compteur aussi : le zéro tenu 30 s sur
-  un flux vidé est levé d'abord (`liftZeroFloors`). La vue est **relue** après coup plutôt que rapiécée : les
+  un flux vidé est levé d'abord (`liftZeroFloors`), comme pour un article remis en
+  non lu à la main (1.12.1 : flux, étiquettes et catégories). La vue est **relue** après coup plutôt que rapiécée : les
   identifiants relevés sont la forme décimale de `stream/items/ids`, quand les
   lignes portent la forme hexadécimale d'`Article.id`.
   - **Le relevé PAGINE** (`UNDO_PAGE` = 1 000 par requête, `UNDO_PAGES` = 25,
@@ -4430,7 +4431,13 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     **Un article remis en non lus pendant que le relevé se fait encore le reste**
     (1.12.1) : parti avant « Tout lu », ce geste était effacé par lui alors qu'il
     est le dernier. Il est refait derrière, et sa ligne reste sous Non lus.
-    « Tout lu » touché de nouveau sur le même flux l'emporte à son tour.
+    « Tout lu » touché de nouveau l'emporte à son tour, pour tout ce qu'il couvre
+    (le même flux, sa catégorie, Tous les flux), même si le premier attend encore
+    FreshRSS. « Plus vieux que… » ne sait ce qu'il couvre qu'après son relevé : il
+    laisse ces articles non lus. Remis en non lu une fois « Tout lu » parti, l'article
+    attend derrière lui et reste non lu à l'écran (il s'y affichait lu), compteur de son
+    flux et liste gardée compris. ⚠️ Limite : si ce second « Tout lu » échoue, l'article
+    s'affiche lu jusqu'à la prochaine lecture de la liste.
     La restauration revérifie serveur et session **avant chaque lot** : un
     changement de serveur en route envoyait les lots suivants au nouveau. Avant
     la reprise d'un lot en échec aussi (1.12.1) : elle partait au nouveau
@@ -4458,6 +4465,9 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     aussi le reste d'un flux « visible seulement dans son propre flux », que
     FreshRSS ne marque pas. Le stockage fait foi entre onglets. Une reprise corrige les
     lignes en place, sans relire la liste : elle raccourcissait sous le lecteur.
+    Un article marqué lu pendant une annulation sort du reste avant que le lot suivant
+    parte : le lot le remettait en non lu. « Annuler » cliqué pendant que ce « lu »
+    traîne est, lui, le dernier geste : l'article est rendu.
     Un relevé qui tombe entre deux lots ne prend pas les articles rendus pour de
     nouveaux articles (`undoHidesArrivals`) ; seule exception, une reprise sous
     Non lus, où ceux qui n'ont plus leur ligne sont annoncés par le bandeau.
@@ -10988,7 +10998,10 @@ mises en file et rejouées au retour.
     `http`), la page écrit en partant qu'elle se ferme : rouverte ou rechargée,
     l'app reprend aussitôt. Seulement cachée, elle peut encore revenir défaire
     son geste : un autre onglet attend 80 s, le temps que toute demande ait
-    réussi ou échoué, puis relit l'emplacement.
+    réussi ou échoué, puis relit l'emplacement. Il n'attend chaque geste qu'une
+    fois : l'horloge de l'appareil reculée, l'attente recommençait sans fin.
+  - **Le même geste refait ici** retire ce qu'une page fermée en gardait
+    (`forget`) : fait puis défait pendant l'attente, l'ancien ne revient plus.
   - **Entre deux onglets, l'heure du geste décide** : le dernier fait l'emporte,
     quel que soit l'ordre dans lequel les onglets se ferment. ⚠️ Limite : un onglet
     resté ouvert garde sa copie de la file, et peut renvoyer un geste qu'un autre
@@ -11694,7 +11707,17 @@ dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
     s'assombrissait en `#8b5cf6` à chaque ouverture
     (`themeStore.shippedReload.test.ts`, tous les thèmes livrés). Même règle
     pour ses variantes, reconnues à leur nom (« FriRSS Night 2 »,
-    `shippedOrigin`), à l'écran comme dans la liste (1.12.1).
+    `shippedOrigin`), à l'écran comme dans la liste (1.12.1). Sous un nom à soi, le
+    thème livré d'où il vient est celui qui partage le plus de ses couleurs
+    (`closestTheme`, 1.12.1) ; la remise à zéro d'un nom tapé, pas enregistré, part
+    de là aussi après un rechargement, au lieu du thème clair.
+  - **Exporter, importer** : un guillemet droit du nom est précédé d'une barre
+    oblique inverse dans le fichier (1.12.1) ; le nom revenait coupé. Les fichiers
+    d'avant se lisent comme avant, sauf deux barres de suite, lues comme une (`themeStore.exportName.test.ts`).
+  - **Code couleur au clavier** (1.12.1) : Entrée garde la couleur, Échap rend celle
+    d'avant ; les deux rendent le focus à la valeur, et Échap ne ferme pas les
+    Préférences. Chaque zone est un groupe nommé, et chaque remise à zéro dit sa
+    couleur.
   - **Règle de hiérarchie** : la barre latérale reste *plus sombre* que les
     panneaux. En thème sombre elle descend sous eux (`#151410` contre
     `#201f1b`) ; l'inverse la fait flotter.
@@ -11723,7 +11746,12 @@ dans *Préférences*). Test : `AppearanceTab.colorsSave.test.tsx`.
   premier plan (`visibilitychange`) — le système bascule souvent pendant que
   l'onglet est masqué, ce qui est le cas courant d'une PWA laissée ouverte.
   Un thème visé qui n'existe plus laisse la place au thème livré dont il vient,
-  sinon à celui du mode (1.12.1). **Limite** : un thème retouché puis renommé,
+  sinon à celui du mode (1.12.1). **Des couleurs retouchées, pas enregistrées,
+  reviennent avec leur mode** (1.12.1, `aside` dans le thème affiché) : elles
+  étaient perdues sans un mot au passage du clair au sombre. Rangées dans le thème
+  affiché, elles suivent le compte et disparaissent avec lui ; jamais dans un thème
+  enregistré. Choisir un autre thème pour ce mode, recharger celui-là à la main ou
+  enregistrer sous son nom les abandonne ; changer le thème de l'autre mode, non. Test : `themeStore.unsavedColors.test.ts`. **Limite** : un thème retouché puis renommé,
   pas encore enregistré, est remplacé si l'on change d'application. Une garde a
   été essayée et retirée : elle laissait un thème sombre à l'écran en plein jour
   quand le thème affiché n'était pas dans la liste.
@@ -14121,7 +14149,8 @@ les suit :
   disposition, la section « Mise en page » et la disposition par flux ;
 - **typographie française** (2d9338d) : apostrophe `’`, espace fine insécable
   (U+202F) avant `? ! ;`, insécable (U+00A0) avant `:` et dans « », « hors
-  ligne » sans trait d'union. Une règle typographique ne s'applique qu'au
+  ligne » sans trait d'union. `src/locales/frTypography.test.ts` refuse une espace
+  ordinaire à ces endroits (1.12.1). Une règle typographique ne s'applique qu'au
   français : une ponctuation partagée passe par `app.labelValue` /
   `app.labelColon`, propres à chaque langue.
 
@@ -14184,7 +14213,7 @@ qu'un terme n'est pas déjà pris avant de le réutiliser.
   place au rendu. `formatArticleDate()` sert désormais les deux, pour qu'ils ne
   puissent plus diverger.
 - **Le portugais est celui du Portugal** (1.12.1) : `localeTag()` (`src/lib/localeTag.ts`)
-  précise `pt` en `pt-PT` pour les dates, les nombres, les noms de langues et la
+  précise `pt` en `pt-PT` pour les pluriels (« 0 artigos », `src/i18n.ts`), les dates, les nombres, les noms de langues et la
   langue déclarée de la page ; `pt` seul y était compris comme brésilien.
 
 ---

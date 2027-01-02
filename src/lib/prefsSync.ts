@@ -48,7 +48,8 @@
 import { getPreferences, savePreferences } from '../api/backend';
 import i18next from 'i18next';
 import { useUiStore, UI_SYNC_KEYS, resetSyncedUiPrefs } from '../stores/uiStore';
-import { useThemeStore, SHIPPED_THEMES, THEME_SYNC_KEYS, resetSyncedThemePrefs } from '../stores/themeStore';
+import { useThemeStore, SHIPPED_THEMES, THEME_SYNC_KEYS, resetSyncedThemePrefs, withoutAside } from '../stores/themeStore';
+import type { Theme } from '../types';
 import { useAiStore } from '../stores/aiStore';
 import { useInstapaperStore } from '../stores/instapaperStore';
 import { setPrefsReader, useFeedStore } from '../stores/feedStore';
@@ -275,10 +276,12 @@ export function forgetPrefsAccount(): void {
  * Ce qu'un compte change pendant que l'affichage est encore celui d'un autre.
  * Une valeur simple ou un thème livré, couleurs intactes, est son choix ; une
  * collection (catégories, réglages par flux…) ou un thème retouché mêle ses
- * entrées à celles de l'autre : abandonné.
+ * entrées à celles de l'autre : abandonné. Les couleurs que l'autre avait mises
+ * de côté dans le thème (`aside`) ne sont pas à lui non plus.
  */
 function ownChoices(prefs: PrefsSnapshot): PrefsSnapshot {
-  return Object.fromEntries(Object.entries(prefs).filter(([k, v]) =>
+  const own = prefs.theme ? { ...prefs, theme: withoutAside(prefs.theme as Theme) } : prefs;
+  return Object.fromEntries(Object.entries(own).filter(([k, v]) =>
     v === null || typeof v !== 'object'
     || (k === 'theme' && SHIPPED_THEMES.some(({ name, colors }) =>
       changedKeys({ name, colors }, v as PrefsSnapshot).length === 0))));

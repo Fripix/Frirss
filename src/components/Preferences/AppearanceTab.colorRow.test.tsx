@@ -79,3 +79,42 @@ describe('Préférences › Apparence › l’aide des couleurs', () => {
     expect(screen.queryByText(/preview(Real|PreviewOnly|Neither|Hint)$/)).toBeNull();
   });
 });
+
+// Entrée fermait le champ sans rendre le focus (Tab repartait du haut de la page),
+// et Échap fermait toutes les Préférences.
+describe('Préférences › Apparence › un code couleur tapé au clavier', () => {
+  const accent = () => useThemeStore.getState().theme.colors.accent;
+  const ACCENT = 'preferences.colorKeys.accent';
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: /customColors/ }));
+    fireEvent.click(screen.getByRole('button', { name: `${ACCENT} : ${accent()}` }));
+    return screen.getByRole('textbox', { name: ACCENT }) as HTMLInputElement;
+  };
+  const shown = () => screen.getByRole('button', { name: `${ACCENT} : ${accent()}` });
+
+  it('Entrée garde la couleur, et le focus revient à sa valeur', () => {
+    const field = open();
+    fireEvent.change(field, { target: { value: '#123456' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(accent()).toBe('#123456');
+    expect(document.activeElement).toBe(shown());
+  });
+
+  it('Échap rend la couleur d’avant, et n’est pas laissé aux Préférences', () => {
+    const before = accent();
+    const field = open();
+    fireEvent.change(field, { target: { value: '#123456' } });
+    expect(fireEvent.keyDown(field, { key: 'Escape' })).toBe(false); // déjà traité
+    expect(accent()).toBe(before);
+    expect(document.activeElement).toBe(shown());
+  });
+
+  it('quitter le champ garde la couleur, sans reprendre le focus', () => {
+    const field = open();
+    fireEvent.change(field, { target: { value: '#123456' } });
+    const elsewhere = screen.getByLabelText('preferences.themes.themeName');
+    act(() => elsewhere.focus());
+    expect(accent()).toBe('#123456');
+    expect(document.activeElement).toBe(elsewhere);
+  });
+});

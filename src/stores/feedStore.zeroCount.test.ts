@@ -119,6 +119,38 @@ describe('flux chargé jusqu’au bout et tout lu : 0, même si FreshRSS compte 
 
 // Le 0 tenu ne disait pas de quel serveur : FreshRSS numérote ses flux à partir
 // de 1, et le flux du même numéro sur l'autre serveur s'affichait à 0.
+describe('un article remis en non lu : le 0 tenu tombe', () => {
+  const unread = () => st().toggleRead({ ...st().articles[0], read: true, sourceId: feed.id });
+  it('sur le flux', async () => {
+    answers([item(5, 'read')]);
+    st().setFilter('all');
+    expect(await counts(feed.id, 1)).toEqual([0, 0]);
+    await unread();
+    expect(await counts(feed.id, 1)).toEqual([1, 1]);
+  });
+
+  it('sur une catégorie déjà vue, depuis le flux', async () => {
+    const category = { id: `user/-/label/C${n}`, title: 'C' } as Subscription;
+    const own = { ...feed, categories: [{ id: category.id, label: 'C' }] } as Subscription;
+    useFeedStore.setState({ selectedFeed: category, subscriptions: [own], unreadCounts: {} });
+    answers([item(5, 'read')]);
+    st().setFilter('all');
+    expect((await counts(category.id, 1))[1]).toBe(0);
+    useFeedStore.setState({ selectedFeed: own });
+    await unread();
+    expect((await counts(category.id, 1))[1]).toBe(1);
+  });
+
+  it('un autre flux garde le sien', async () => {
+    answers([item(5, 'read')]);
+    st().setFilter('all');
+    await flush();
+    useFeedStore.setState({ selectedFeed: null });
+    await st().toggleRead({ ...st().articles[0], read: true, sourceId: 'feed/ailleurs' });
+    expect((await counts(feed.id, 1))[1]).toBe(0);
+  });
+});
+
 describe('le 0 tenu appartient à un serveur', () => {
   it('après un changement de serveur, le flux du même numéro garde son vrai compteur ; au retour, le 0 tient', async () => {
     const on = (activeServerId: string) => useAuthStore.setState({ backendToken: 'jwt', backendUser: { id: 7 } as never, activeServerId, serverUrl: 'https://a.example', isAuthenticated: true });

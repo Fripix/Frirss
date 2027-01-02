@@ -99,6 +99,9 @@ export interface Theme {
   name: string;
   colors: Record<string, string>;
   fontSizes: Record<string, string>;
+  /** Thème affiché seulement : les couleurs retouchées, pas enregistrées, du thème
+   *  de l'autre mode (`syncSystemTheme`). Ici, elles suivent le compte et partent avec lui. */
+  aside?: { name: string; colors: Record<string, string> };
 }
 
 /** Couleur d'un label (Préférences > couleurs de labels). */

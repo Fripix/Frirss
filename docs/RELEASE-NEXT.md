@@ -192,12 +192,13 @@ la release publiée.
 - « Tout lu » ne marque plus les articles arrivés après l'affichage de la liste.
 - Un article remis en non lu pendant ou juste après « Tout lu », ou « Tout lu
   au-dessus / en dessous », le reste. L'article ouvert aussi, quand la page se
-  recharge (il redevenait lu).
+  recharge (il redevenait lu). Le nombre de non lus de son flux suit aussitôt, et
+  « Tout lu » de nouveau le reprend bien.
 - **« Annuler » après « Tout lu »** rend aussi le nombre de non lus du flux, même
   rouvert entre-temps : il restait à zéro.
 - **« Annuler » va au bout** : interrompu par une coupure ou une page rechargée,
   il se termine au retour de la connexion. Cliqué pendant un second « Tout lu », il
-  rend bien les articles. Cliqué après être passé sur un autre serveur, il attend
+  rend bien les articles, sauf ceux que vous marquez lus entre-temps. Cliqué après être passé sur un autre serveur, il attend
   le retour sur le sien, et le dit.
 - Se désabonner ou renommer pendant « Rafraîchir » ne se défait plus.
 - Changer de serveur au mauvais moment (renommage, préparation hors ligne,
@@ -241,6 +242,15 @@ la release publiée.
   disparaissaient. FriRSS les garde maintenant sous un nom à part et le dit.
   Remplacer un autre thème demande confirmation.
 - **Charger un thème** par-dessus des couleurs retouchées propose « Annuler ».
+- **Couleurs pas encore enregistrées** : elles reviennent quand l'appareil repasse du
+  sombre au clair, ou l'inverse. Elles étaient perdues sans un mot.
+- **Code couleur au clavier** : Échap annule la saisie sans fermer les Préférences, et
+  Entrée garde votre place dans la page.
+- La copie de Night garde sa couleur « À lire plus tard », et « Réinitialiser les
+  couleurs » revient au bon thème après un rechargement.
+- Un nom de thème avec des guillemets reste entier après export et import.
+- Lecteur d'écran : chaque couleur est lue avec sa zone.
+- Français : plus de « » » ni de « : » seuls en début de ligne. Portugais : « 0 artigos ».
 - **Thème importé** : il entre dans vos thèmes, et un message le confirme.
 - Rallumer les images hors ligne rend le niveau choisi.
 - Un jeton de relève qui n'a pas pu être enregistré est signalé.

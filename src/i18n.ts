@@ -51,6 +51,12 @@ i18n.use(initReactI18next).init({
   },
 });
 
+// i18next choisit le pluriel avec `pt`, compris comme au Brésil : zéro y est au
+// singulier (« 0 artigo »). `i18nPlurals.test.ts` échoue si sa bibliothèque change.
+const plurals = i18n.services.pluralResolver as { getRule(code: string, options?: object): Intl.PluralRules };
+const ruleFor = plurals.getRule.bind(plurals);
+plurals.getRule = (code, options) => ruleFor(localeTag(code), options);
+
 /**
  * Déclare la langue courante sur `<html>`.
  *

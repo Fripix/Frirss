@@ -36,12 +36,17 @@ function read(key: string): { dead: boolean; actions: QueuedAction[] } {
     return { dead: true, actions: [] };
   }
 }
-/** Combien attendre, sans verrou, avant de tenir la page de cet emplacement pour morte. */
-function aliveFor(key: string): number {
+const idOf = (a: QueuedAction) => `${a.key} ${a.at}`;
+/**
+ * Combien attendre, sans verrou, avant de tenir la page de cet emplacement pour morte.
+ * `waited` : les gestes déjà attendus. Ils ne recomptent pas : avec une horloge
+ * reculée, leur heure est encore à venir, et l'attente recommençait sans fin.
+ */
+function aliveFor(key: string, waited: ReadonlySet<string>): number {
   const { dead, actions } = read(key);
-  if (dead || !actions.length) return 0;
-  // Bornée : l'horloge de l'appareil a pu reculer depuis.
-  return Math.min(ANSWERED_BY_MS, Math.max(0, Math.max(...actions.map((a) => a.at)) + ANSWERED_BY_MS - Date.now()));
+  const fresh = actions.filter((a) => !waited.has(idOf(a)));
+  if (dead || !fresh.length) return 0;
+  return Math.min(ANSWERED_BY_MS, Math.max(0, Math.max(...fresh.map((a) => a.at)) + ANSWERED_BY_MS - Date.now()));
 }
 function remove(key: string): void {
   try { localStorage.removeItem(key); } catch { /* stockage indisponible */ }
@@ -73,14 +78,23 @@ export function createFlyingGestures() {
       locked = true;
       lockManager()?.request(own, () => new Promise<void>(() => {})).catch(() => {});
     },
+    /** Le geste est refait ici : ce que les autres pages en gardaient ne doit plus partir. */
+    forget(action: string): void {
+      for (const key of others()) {
+        const { dead, actions } = read(key);
+        const rest = actions.filter((a) => a.key !== action);
+        if (rest.length < actions.length) writeLocal(key, JSON.stringify({ dead, actions: rest }));
+      }
+    },
     /** `null` quand aucune page n'a rien laissé : le cas de presque toutes les ouvertures. */
     claim(adopt: (actions: QueuedAction[], late: boolean) => Promise<void>): Promise<void> | null {
       const keys = others();
       if (!keys.length) return null;
       const now = (key: string, late = false) => take(key, (actions) => adopt(actions, late));
-      const unlocked = async (key: string, late = false): Promise<void> => {
-        const wait = aliveFor(key);
-        if (wait) setTimeout(() => void unlocked(key, true).catch(() => {}), wait);
+      const unlocked = async (key: string, late = false, waited: ReadonlySet<string> = new Set()): Promise<void> => {
+        const wait = aliveFor(key, waited);
+        const seen = new Set(read(key).actions.map(idOf));
+        if (wait) setTimeout(() => void unlocked(key, true, seen).catch(() => {}), wait);
         else await now(key, late);
       };
       return (async () => {

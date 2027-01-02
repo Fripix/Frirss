@@ -36,6 +36,21 @@ describe('Apparence › Tailles — chaque section est un groupe nommé', () => 
   });
 });
 
+describe('Apparence › Couleurs — chaque zone est un groupe nommé', () => {
+  it('« Fond » se lit dans sa zone, et chaque remise à zéro dit sa couleur', () => {
+    const view = render(<AppearanceTab onHighlight={() => {}} />);
+    fireEvent.click(view.getByRole('button', { name: /customColors/ }));
+    const zones = view.getAllByRole('group').filter((g) => g.getAttribute('aria-labelledby')?.startsWith('color-section-'));
+    expect(zones.length).toBeGreaterThan(5);
+    for (const zone of zones) {
+      expect(document.getElementById(zone.getAttribute('aria-labelledby')!)).toBeTruthy();
+      const names = within(zone).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+      expect(new Set(names).size).toBe(names.length);
+    }
+    expect(view.getByRole('button', { name: 'preferences.colors.resetTooltip : preferences.colorKeys.accent' })).toBeTruthy();
+  });
+});
+
 describe('Mise en page — « Tout réafficher » nommé par sa zone (R-7)', () => {
   it('trois boutons, trois noms', () => {
     useUiStore.setState({ toolbarVisibility: { ...DEFAULT_TOOLBAR_VISIBILITY, listBar: false, random: false, shortcutBar: false } });

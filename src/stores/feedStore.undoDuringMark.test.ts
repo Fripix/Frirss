@@ -10,6 +10,10 @@ vi.mock('../api/feeds', async () => {
     fetchStreamPage: vi.fn(), getStreamItemCount: vi.fn(), itemIdsNewerThanEntry: vi.fn(),
   };
 });
+vi.mock('../lib/offlineStore', async () => {
+  const actual = await vi.importActual<typeof import('../lib/offlineStore')>('../lib/offlineStore');
+  return { ...actual, listPut: vi.fn(async () => {}) };
+});
 vi.mock('../i18n', () => ({ default: { t: (k: string, o?: { count?: number }) => (o?.count === undefined ? k : `${k} ${o.count}`) } }));
 
 import { markAllAsRead, markAsUnread, markAsRead, getUnreadItemIds, getUnreadCounts, getStreamContents, fetchStreamPage, itemIdsNewerThanEntry } from '../api/feeds';
@@ -18,6 +22,7 @@ import { useUiStore } from './uiStore';
 import { useAuthStore } from './authStore';
 import { pendingUndo } from '../lib/pendingUndo';
 import { entryIdUsec } from '../lib/entryId';
+import { listPut } from '../lib/offlineStore';
 
 /*
  * Deux « Tout lu » de suite, le second plus large, puis « Annuler » sur le
@@ -84,6 +89,7 @@ beforeEach(() => {
     return ids;
   }) as never);
   vi.mocked(getUnreadCounts).mockResolvedValue([]);
+  vi.mocked(listPut).mockResolvedValue(undefined as never);
   vi.mocked(getStreamContents).mockResolvedValue({ items: [], continuation: null } as never);
   vi.mocked(fetchStreamPage).mockResolvedValue({ items: [], continuation: null } as never);
   useAuthStore.setState({ backendToken: 'jeton', activeServerId: 1, backendUser: { id: 1 } } as never);
@@ -208,5 +214,122 @@ describe('« Annuler » cliqué pendant un second marquage, plus large', () => {
     await vi.waitFor(() => expect(markAsUnread).toHaveBeenCalledTimes(1));
     retenus.get(instant)!();
     await ailleurs;
+  });
+});
+
+describe('remis en non lu pendant un « Tout lu », puis « Tout lu » de nouveau', () => {
+  const article = (n: number) => useFeedStore.getState().articles.find((a) => a.id === hex(n))!;
+  /** Le premier a fini son relevé et attend FreshRSS ; l'article 4, déjà lu, a été remis en non lu avant. */
+  const premierEnRoute = async () => {
+    lus.add(4);
+    retenir = 'relevé';
+    const premier = toutLu('feed/1');
+    await retenu('relevé');
+    await useFeedStore.getState().toggleRead(article(4));
+    retenir = 'envoi';
+    retenus.get('relevé')!();
+    await retenu('envoi');
+    return { premier };
+  };
+
+  it.each([['le même flux', 'feed/1'], ['sa catégorie', CAT], ['Tous les flux', null]])('%s : le dernier geste l’emporte, il est lu', async (_nom, second) => {
+    const { premier } = await premierEnRoute();
+    const suivant = toutLu(second);
+    retenus.get('envoi')!();
+    await Promise.all([premier, suivant]);
+    expect(nonLusDe('feed/1')).toEqual([]);
+  });
+
+  it('un autre flux : il reste non lu', async () => {
+    const { premier } = await premierEnRoute();
+    const suivant = toutLu('feed/2');
+    retenus.get('envoi')!();
+    await Promise.all([premier, suivant]);
+    expect(nonLusDe('feed/1')).toEqual([4]);
+  });
+
+  it('un seul « Tout lu », article remis en non lu pendant l’envoi : non lu à l’écran aussi', async () => {
+    retenir = 'envoi';
+    const premier = toutLu('feed/1');
+    await retenu('envoi');
+    const remis = useFeedStore.getState().toggleRead({ ...article(4), read: true });
+    retenus.get('envoi')!();
+    await Promise.all([premier, remis]);
+    expect(nonLusDe('feed/1')).toEqual([4]);
+    expect(article(4).read).toBe(false);
+  });
+
+  it('remis en non lu encore après le second : il reste non lu', async () => {
+    const { premier } = await premierEnRoute();
+    const suivant = toutLu('feed/1');
+    const remis = useFeedStore.getState().toggleRead({ ...article(4), read: true });
+    retenus.get('envoi')!();
+    await Promise.all([premier, suivant, remis]);
+    expect(nonLusDe('feed/1')).toEqual([4]);
+  });
+});
+
+it('« Annuler » pendant un second « Tout lu », puis un article marqué lu : il reste lu', async () => {
+  const premier = await toutLu('feed/1');
+  retenir = 'envoi';
+  const large = toutLu(null);
+  await retenu('envoi');
+  const annule = await cliquer(premier);
+  const ligne = useFeedStore.getState().articles.find((a) => a.id === hex(4))!;
+  retenir = 'lot';
+  const lu = useFeedStore.getState().toggleRead({ ...ligne, read: false });
+  retenus.get('envoi')!();
+  await retenu('lot');
+  retenus.get('lot')!();
+  await Promise.all([large, annule.fini, lu]);
+  expect(nonLusDe('feed/1')).toEqual(ALL.filter(({ n, feed }) => feed === 'feed/1' && n !== 4).map(({ n }) => n));
+});
+
+it('article marqué lu, puis « Annuler » avant la réponse : « Annuler » est le dernier geste, il est rendu', async () => {
+  const premier = await toutLu('feed/1');
+  ouvrir('feed/1');
+  const ligne = () => useFeedStore.getState().articles.find((a) => a.id === hex(4))!;
+  await useFeedStore.getState().toggleRead(ligne());
+  retenir = 'lot';
+  const lu = useFeedStore.getState().toggleRead(ligne());
+  await retenu('lot');
+  const annule = await cliquer(premier);
+  retenus.get('lot')!();
+  await Promise.all([lu, annule.fini]);
+  expect(nonLusDe('feed/1')).toEqual(ALL.filter(({ feed }) => feed === 'feed/1').map(({ n }) => n));
+});
+
+describe('article lu puis remis en non lu pendant l’envoi de « Tout lu »', () => {
+  const article = (n: number) => useFeedStore.getState().articles.find((a) => a.id === hex(n))!;
+  const pendantEnvoi = async (id: string | null, { days = 0, filter = 'all', n = 4 } = {}) => {
+    ouvrir(id);
+    const counts = Object.fromEntries(SUBS.map((s) => [s.id, nonLusDe(s.id).length]));
+    useFeedStore.setState({ filter, unreadCounts: { ...counts, [CAT]: nonLusDe(CAT).length } } as never);
+    vi.mocked(getUnreadCounts).mockRejectedValue(new Error('Network Error'));
+    retenir = 'envoi';
+    const marque = useFeedStore.getState().markAllAsRead(days as never);
+    await retenu('envoi');
+    const ligne = article(n);
+    // ouvert : il devient lu, et sa ligne reste en place sous Non lus
+    const gestes = [useFeedStore.getState().toggleRead(ligne, { implicit: true })];
+    gestes.push(useFeedStore.getState().toggleRead({ ...ligne, read: true }));
+    retenus.get('envoi')!();
+    await Promise.all([marque, ...gestes]);
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+  // le deuxième flux de la catégorie : le premier recevait ce qui n'avait pas trouvé sa place
+  it.each([['son flux', 'feed/2'], ['sa catégorie', CAT], ['Tous les flux', null]])('%s : le compteur de son flux dit 1', async (_nom, id) => {
+    await pendantEnvoi(id, { n: 5 });
+    expect(nonLusDe('feed/2')).toEqual([5]);
+    const { unreadCounts } = useFeedStore.getState();
+    expect([unreadCounts['feed/1'] ?? 0, unreadCounts['feed/2']]).toEqual([id === 'feed/2' ? 10 : 0, 1]);
+    if (id) expect(unreadCounts[id]).toBe(1);
+  });
+  it.each([['tout', 0], ['plus vieux que 7 jours', 7]])('sous Non lus, %s : sa ligne reste, non lue', async (_nom, days) => {
+    await pendantEnvoi('feed/1', { days, filter: 'unread' });
+    expect(useFeedStore.getState().articles.map((a) => [num(a.id), a.read])).toEqual([[4, false]]);
+    // et la liste gardée pour le hors ligne la montre aussi
+    const [, gardee] = vi.mocked(listPut).mock.calls.filter(([cle]) => String(cle).includes('feed/1')).at(-1)!;
+    expect(gardee.map((a) => num(a.id))).toEqual([4]);
   });
 });

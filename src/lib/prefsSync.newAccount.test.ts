@@ -756,12 +756,16 @@ describe('un compte garde ses propres réglages, même après un autre', () => {
   });
 });
 
-it('thème livré retouché par Alice : ses couleurs ne partent pas chez Bob, qui change une taille pendant l’attente', async () => {
+it.each([
+  ['thème livré retouché par Alice', (page: Awaited<ReturnType<typeof openPage>>) => page.theme.getState().setColor('accent', '#abcdef')],
+  ['thème livré intact, avec les retouches d’Alice gardées pour l’autre mode', (page: Awaited<ReturnType<typeof openPage>>) =>
+    page.theme.setState((s) => ({ theme: { ...s.theme, aside: { name: 'FriRSS Default', colors: { accent: '#abcdef' } } } }))],
+])('%s : ses couleurs ne partent pas chez Bob, qui change une taille pendant l’attente', async (_cas, retouche) => {
   const server: Server = { [ALICE]: structuredClone(ALICE_PREFS) };
   const page = await openPage(server);
   await page.signIn(ALICE);
   page.theme.getState().loadSavedTheme('FriRSS Night');
-  page.theme.getState().setColor('accent', '#abcdef');
+  retouche(page);
   await vi.advanceTimersByTimeAsync(1000);
   page.signOut();
   page.get.mockRejectedValueOnce(new Error('Network Error'));
