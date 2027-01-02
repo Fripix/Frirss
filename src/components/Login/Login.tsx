@@ -1,6 +1,7 @@
 import { useState, useEffect, type ReactNode, type FormEvent, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/authStore';
+import { loadServers } from '../../hooks/useServerList';
 import { useUiStore } from '../../stores/uiStore';
 import Toaster from '../Toaster';
 import {
@@ -9,7 +10,6 @@ import {
   registerUser,
   addServer as apiAddServer,
   updateServer,
-  getServers,
   getOidcConfig,
   startOidcLogin,
   type OidcConfig,
@@ -506,11 +506,11 @@ function ServerStep() {
   useEffect(() => {
     if (existing !== 'checking') return;
     let cancelled = false;
-    getServers()
+    // Posés aussi : la barre des serveurs sait tout de suite s'il y en a plusieurs.
+    loadServers(() => !cancelled)
       .then((servers) => {
         if (cancelled) return;
-        // La barre des serveurs sait tout de suite s'il y en a plusieurs.
-        useAuthStore.getState().setServers(servers);
+        if (!servers) return setExisting('failed'); // une autre session a pris la place
         const defaultServer = servers.find((s) => s.is_default) || servers[0];
         if (defaultServer?.has_token) {
           // Auto-reconnect (token is injected server-side from the server id)

@@ -18,14 +18,15 @@ vi.mock('../lib/offlineStore', () => ({
   queueGet: vi.fn(async () => structuredClone(idb.queue).sort((a, b) => (String(a.key) < String(b.key) ? -1 : 1))),
   queuePut: vi.fn(async (q: Record<string, unknown>[]) => { const copy = structuredClone(q); await idb.hold; idb.queue = copy; }),
 }));
-vi.mock('../api/feeds', () => ({
+/** Une API par page : commune, la page d'après recevait les envois de la précédente. */
+const freshApi = () => ({
   getSubscriptionList: vi.fn(), getUnreadCounts: vi.fn(), getStreamContents: vi.fn(),
   getStarredItems: vi.fn(async () => ({ items: [], continuation: null })),
   markAsRead: vi.fn(), markAsUnread: vi.fn(), markAsStarred: vi.fn(), removeStarred: vi.fn(),
   markAllAsRead: vi.fn(), getUnreadItemIds: vi.fn(), fetchStreamPage: vi.fn(), subscribeFeed: vi.fn(),
   editFeed: vi.fn(), unsubscribeFeed: vi.fn(), getTagList: vi.fn(async () => []), getStreamItemCount: vi.fn(),
   setArticleLabel: vi.fn(), renameTag: vi.fn(), deleteTag: vi.fn(), clearWriteToken: vi.fn(), itemIdsNewerThanEntry: vi.fn(),
-}));
+});
 vi.mock('../api/backend', () => ({ startActualize: vi.fn(), getActualizeStatus: vi.fn() }));
 vi.mock('../i18n', () => ({ default: { t: (k: string) => k } }));
 
@@ -80,6 +81,8 @@ async function open(answer: Answer, { session = SESSION as Record<string, unknow
     vi.spyOn(target, 'addEventListener').mockImplementation(((type: string, fn: EventListener) => { listeners.push([target, type, fn]); }) as never);
   }
   vi.resetModules();
+  const fresh = freshApi();
+  vi.doMock('../api/feeds', () => fresh);
   const api = await import('../api/feeds');
   const net = { answer };
   const sent: string[] = [];
@@ -106,7 +109,7 @@ async function open(answer: Answer, { session = SESSION as Record<string, unknow
   closers.push(kill);
   return {
     sent, net, store: useFeedStore.getState, set: useFeedStore.setState, auth: useAuthStore,
-    hide: () => view('hidden'), show: () => view('visible'), pagehide: () => only('pagehide', window), kill,
+    hide: () => view('hidden'), show: () => view('visible'), pagehide: () => only('pagehide', window), pageshow: () => only('pageshow', window), kill,
     /** Le système tue l'app cachée, ou l'utilisateur la ferme. */
     close: () => { view('hidden'); only('pagehide', window); kill(); },
   };
@@ -269,6 +272,31 @@ describe('la réponse arrive après coup', () => {
     expect(a.sent).toEqual(['étoile:a1']);
   });
 
+  it('quittée puis rendue par « Retour » : l’emplacement disparaît aussi', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.pagehide();
+    expect(slots()).toHaveLength(1);
+    a.pageshow();
+    expect(slots()).toEqual([]);
+  });
+
+  it('renvoyé par la file avant d’y être rangé : pas une seconde fois à la réouverture', async () => {
+    const a = await open(down);
+    let done = () => {};
+    idb.hold = new Promise((r) => { done = r; });
+    void a.store().toggleStar(article(1));
+    await flush();
+    a.net.answer = ok;
+    void a.store().replayQueue();
+    await flush();
+    expect(a.sent).toEqual(['étoile:a1', 'étoile:a1']);
+    a.close();
+    idb.hold = null;
+    expect((await open(ok)).sent).toEqual([]);
+    done();
+  });
+
   it('le premier geste échoue page cachée, le contraire est encore en route : c’est lui qui part', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1000);
     const a = await open(mute);
@@ -280,7 +308,7 @@ describe('la réponse arrive après coup', () => {
     vi.spyOn(Date, 'now').mockReturnValue(5000);
     fail();
     await flush();
-    expect(idb.queue).toMatchObject([{ value: true, at: 5000 }]);
+    expect(idb.queue).toMatchObject([{ value: true, at: 1000 }]); // l'heure du geste, pas de l'échec
     a.kill();
     expect((await open(ok)).sent).toEqual(['non lu:a1']);
   });
@@ -371,19 +399,133 @@ describe('deux onglets', () => {
     void a.store().toggleStar(article(1));
     a.hide();
     const b = await open(ok);
+    b.set({ articles: [article(1, { starred: true })] });
     await b.store().toggleStar(article(1, { starred: true }));
     a.kill();
     await flush();
     expect(b.sent).toEqual(['sans étoile:a1']);
+    expect(b.store().articles[0].starred).toBe(false);
     expect(idb.queue).toEqual([]);
   });
 
-  it.each([['absents (http)', undefined], ['refusés', { request: () => Promise.reject(new Error('SecurityError')) }]])('verrous %s : repris aussitôt, jamais perdu', async (_name, locks) => {
+  it('confirmé ici, puis défait dans l’autre, qui meurt sans réponse : le dernier geste part', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    const b = await open(ok);
+    await b.store().toggleStar(article(1));
+    b.hide();
+    a.show();
+    void a.store().toggleStar(article(1, { starred: true }));
+    await flush();
+    a.close();
+    await flush();
+    expect(b.sent).toEqual(['étoile:a1', 'sans étoile:a1']);
+  });
+
+  it.each([['encore en route', mute], ['déjà en file', down]])('fermés l’un après l’autre, le plus ancien en dernier : le geste le plus récent part (%s)', async (_nom, answer) => {
+    let now = 1000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    const b = await open(answer);
+    now = 3000;
+    void b.store().toggleStar(article(1, { starred: true }));
+    await flush();
+    now = 5000;
+    b.close();
+    now = 6000;
+    a.pagehide();
+    a.kill();
+    expect((await open(ok)).sent).toEqual(['sans étoile:a1']);
+  });
+});
+
+describe.each([['absents (http)', undefined], ['refusés', { request: () => Promise.reject(new Error('SecurityError')) }]])('verrous %s', (_nom, locks) => {
+  /** Les longues attentes, rendues à la main : `passe(ms)` avance l'horloge et sonne. */
+  const heure = Date.now.bind(Date);
+  let avance = 0;
+  let sonneries: { at: number; fn: () => void }[] = [];
+  const passe = async (ms: number) => {
+    avance += ms;
+    const dues = sonneries.filter((s) => s.at <= Date.now());
+    sonneries = sonneries.filter((s) => !dues.includes(s));
+    for (const s of dues) s.fn();
+    await flush();
+  };
+  beforeEach(() => {
     setLocks(locks);
+    avance = 0;
+    sonneries = [];
+    const real = globalThis.setTimeout;
+    vi.spyOn(Date, 'now').mockImplementation(() => heure() + avance);
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms = 0) => (ms > 1_000 ? sonneries.push({ at: Date.now() + ms, fn }) : real(fn, ms))) as never);
+  });
+
+  it('fermée ou rechargée : la page l’a dit, son geste part aussitôt', async () => {
     const a = await open(mute);
     void a.store().toggleStar(article(1));
     a.close();
     expect((await open(ok)).sent).toEqual(['étoile:a1']);
+  });
+
+  it('cachée, puis revenue défaire son geste : l’autre ne rejoue jamais l’ancien', async () => {
+    const a = await open(mute);
+    let fail = () => {};
+    a.net.answer = () => new Promise((_, no) => { fail = () => no(new AxiosError('Network Error', 'ERR_NETWORK')); });
+    void a.store().toggleStar(article(1));
+    await flush();
+    a.hide();
+    const b = await open(ok);
+    a.show();
+    a.net.answer = ok;
+    void a.store().toggleStar(article(1, { starred: true }));
+    fail();
+    await passe(100_000);
+    await b.store().replayQueue();
+    expect(a.sent).toEqual(['étoile:a1', 'sans étoile:a1']);
+    expect(b.sent).toEqual([]);
+  });
+
+  it('tuée cachée, sans le dire : repris quand sa demande ne peut plus aboutir, et la ligne suit', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    a.kill();
+    const b = await open(ok);
+    b.set({ articles: [article(1)] });
+    await passe(70_000);
+    expect(b.sent).toEqual([]);
+    await passe(20_000);
+    expect(b.sent).toEqual(['étoile:a1']);
+    expect(b.store().articles[0].starred).toBe(true);
+    expect(slots()).toEqual([]);
+  });
+
+  it('tuée cachée, rouverte plus tard : aussitôt', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    a.kill();
+    avance += 100_000;
+    expect((await open(ok)).sent).toEqual(['étoile:a1']);
+  });
+
+  it('un geste de plus, entre-temps : l’emplacement est relu, et attend celui-là aussi', async () => {
+    const a = await open(mute);
+    void a.store().toggleStar(article(1));
+    a.hide();
+    const b = await open(ok);
+    await passe(60_000);
+    a.show();
+    void a.store().toggleStar(article(2));
+    a.hide();
+    await passe(30_000);
+    expect(b.sent).toEqual([]);
+    a.kill();
+    await passe(60_000);
+    expect(b.sent.sort()).toEqual(['étoile:a1', 'étoile:a2']);
   });
 });
 
@@ -405,8 +547,43 @@ describe('stockage', () => {
   it('un emplacement illisible est jeté, sans retenir les autres ni la file', async () => {
     idb.queue = [queued(1)];
     localStorage.setItem(`${PREFIX}x`, '{pas du json');
-    localStorage.setItem(`${PREFIX}y`, JSON.stringify([null, { key: 'k' }, queued(2), queued(3, { type: 'autre' })]));
+    localStorage.setItem(`${PREFIX}y`, JSON.stringify({ dead: true, actions: [null, { key: 'k' }, queued(2), queued(3, { type: 'autre' })] }));
+    localStorage.setItem(`${PREFIX}z`, '[1]');
     expect((await open(ok)).sent.sort()).toEqual(['lu:a1', 'lu:a2']);
     expect(slots()).toEqual([]);
+  });
+
+  describe('base refusée (IndexedDB), file seulement en mémoire', () => {
+    /** Une page dont la base refuse tout. */
+    const openWithoutBase = async (answer: Answer) => {
+      const page = await open(mute, { signIn: false });
+      vi.mocked((await import('../lib/offlineStore')).queuePut).mockImplementation(async () => false);
+      page.net.answer = answer;
+      page.auth.setState(SESSION as never);
+      await flush();
+      return page;
+    };
+
+    it('un geste repris d’une page fermée survit à celle qui n’a pas pu le ranger', async () => {
+      const a = await open(mute);
+      void a.store().toggleStar(article(1));
+      a.close();
+      const b = await openWithoutBase(mute);
+      expect(b.store().pendingActions).toBe(1);
+      b.close();
+      vi.mocked((await import('../lib/offlineStore')).queuePut).mockReset();
+      expect((await open(ok)).sent).toEqual(['étoile:a1']);
+    });
+
+    it('une fois reçu par FreshRSS, il ne revient pas à chaque ouverture', async () => {
+      const a = await openWithoutBase(down);
+      await a.store().toggleStar(article(1));
+      expect(slots()).toHaveLength(1); // même à l'écran : la mémoire seule ne tient pas
+      a.net.answer = ok;
+      await a.store().replayQueue();
+      expect(slots()).toEqual([]);
+      a.close();
+      expect((await open(ok)).sent).toEqual([]);
+    });
   });
 });

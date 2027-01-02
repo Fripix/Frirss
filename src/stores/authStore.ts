@@ -148,8 +148,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   serverCount: Number(localStorage.getItem('frirss_serverCount')) || 0,
   setServers: (servers) => {
     writeLocal('frirss_serverCount', String(servers.length));
-    // Pas depuis un onglet resté sur un autre compte : la copie est celle de la session gardée.
-    if (localStorage.getItem('frirss_backendToken') === get().backendToken) writeLocal('frirss_servers', JSON.stringify(servers));
+    // Ni sans session, ni depuis un onglet resté sur un autre compte : la copie est celle de la session gardée.
+    const token = get().backendToken;
+    if (token && localStorage.getItem('frirss_backendToken') === token) writeLocal('frirss_servers', JSON.stringify(servers));
     set({ servers, serverCount: servers.length });
   },
 

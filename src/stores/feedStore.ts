@@ -1981,7 +1981,7 @@ async function adoptUnscopedActions(scope: string): Promise<void> {
     own.add(key);
     return [{ ...a, key, scope }];
   });
-  await queuePut(actionQueue);
+  await saveQueue();
   useFeedStore.setState(pendingPatch());
 }
 
@@ -1997,18 +1997,24 @@ let queueLoading: Promise<void> | null = null;
 async function ensureQueue(): Promise<void> {
   if (!queueLoaded) await loadQueue().catch(() => {});
 }
+/**
+ * Des actions relues du stockage. La marque « jamais partie » (`unsent`) ne vaut
+ * que dans sa session : la file n'est rangée qu'en fin de rejeu, et une app tuée
+ * pendant un envoi la relisait encore — le geste contraire retirait alors une
+ * action que FreshRSS avait reçue. Relue sans elle, l'action nulle est rejouée
+ * (sûr). Et tout geste à venir est plus récent qu'elles, l'horloge de l'appareil
+ * eût-elle reculé.
+ */
+function readBack(stored: QueuedAction[]): QueuedAction[] {
+  for (const a of stored) lastGestureAt = Math.max(lastGestureAt, a.at);
+  return stored.map(({ unsent: _unsent, ...a }) => a);
+}
 async function loadQueue(): Promise<QueuedAction[]> {
   queueLoading ??= queueGet().then(
     // Les gestes sans réponse d'une page fermée rejoignent la file avant que
     // quiconque la lise : listes servies, compteurs, rejeu.
     (stored): Promise<void> | null => {
-      // Le numéro d'ordre d'un geste ne vaut que dans sa session : relue, une
-      // action est plus ancienne que tout geste à venir (voir `Gesture`).
-      // La marque « jamais partie » (`unsent`) non plus : la file n'est rangée
-      // qu'en fin de rejeu, et une app tuée pendant un envoi la relisait
-      // encore — le geste contraire retirait alors une action que FreshRSS
-      // avait reçue. Relue sans elle, l'action nulle est rejouée (sûr).
-      actionQueue = stored.map(({ seq: _seq, unsent: _unsent, ...a }) => a);
+      actionQueue = readBack(stored);
       return flyingGestures.claim(adoptFlying);
     },
   ).then(
@@ -2048,16 +2054,17 @@ const pendingHere = (scope: string = offlineScope()) =>
  * La portée est celle du moment du geste : l'échec peut arriver jusqu'à 75 s
  * plus tard (`TIMEOUT_DEFAULT_MS`), après un changement de serveur, et
  * l'action était alors rangée — puis rejouée — sous le serveur suivant, où
- * le même numéro désigne un autre article. Le numéro d'ordre départage deux
+ * le même numéro désigne un autre article. L'heure du geste (`at`) départage deux
  * gestes sur le même article, dans les trois sens : un ancien qui échoue
  * après qu'un plus récent a réussi n'entre pas en file ; un ancien qui
  * réussit tard ne retire pas de la file un plus récent qui avait échoué
  * (`settleAction`) ; un ancien qui échoue tard n'y écrase pas un plus récent
- * (`mergeAction`). L'action en file garde ce numéro, en mémoire seulement.
+ * (`mergeAction`). L'action garde cette heure, file rangée, app rouverte et autre
+ * onglet compris : c'est partout la même règle.
  */
 interface Gesture {
   scope: string;
-  seq: number;
+  at: number;
   /** Le navigateur se disait hors ligne au moment de l'envoi (`inOrder`) :
    *  la requête n'est jamais partie. Absent : elle a pu atteindre FreshRSS. */
   offline?: boolean;
@@ -2066,14 +2073,16 @@ interface Gesture {
   change: CountChange;
   readings: number;
 }
-let gestureSeq = 0;
+/** L'heure du dernier geste connu, d'ici ou relu : deux dans la même milliseconde gardent leur ordre. */
+let lastGestureAt = 0;
 function gesture(article: CountChange['article'], type: QueuedActionType, value: boolean, labelId?: string): Gesture {
   const scope = offlineScope();
   const change = { article, type, value, labelId };
-  const g = { scope, seq: ++gestureSeq, change, readings: readingsFor(scope, change) };
+  lastGestureAt = Math.max(Date.now(), lastGestureAt + 1);
+  const g = { scope, at: lastGestureAt, change, readings: readingsFor(scope, change) };
   unsettledGestures.add(g);
   unrecorded.add(g);
-  if (leftAt) keepUnrecorded();
+  if (away) keepUnrecorded();
   return g;
 }
 
@@ -2085,50 +2094,62 @@ function gesture(article: CountChange['article'], type: QueuedActionType, value:
  */
 const unrecorded = new Set<Gesture>();
 const flyingGestures = createFlyingGestures();
-/** L'heure où la page a été cachée ou quittée, 0 tant qu'elle est à l'écran. */
-let leftAt = 0;
+/** La page est cachée ou quittée. */
+let away = false;
 let dying = false;
+/** Le stockage a refusé la file : elle ne tient plus qu'en mémoire. */
+let queueUnsaved = false;
+/** Ce qui mourrait avec la page : rien d'autre que la file refusée tant qu'elle est à l'écran. */
 function keepUnrecorded(): void {
-  const actions = [...unrecorded].flatMap(({ scope, seq, change: { article, type, value, labelId } }): QueuedAction[] => {
+  const actions = [...(away ? unrecorded : [])].flatMap(({ scope, at, change: { article, type, value, labelId } }): QueuedAction[] => {
     if (!article.id) return [];
     const key = `${scope}|${actionKey(article.id, type, labelId)}`;
-    if ((settledGestures.get(key) ?? 0) > seq) return []; // le suivant est déjà passé
-    // Jamais plus vieux que ce que cette page a en file : le geste d'avant a pu
-    // échouer, et y entrer, une fois la page cachée.
-    const at = Math.max(leftAt, actionQueue.find((a) => a.key === key)?.at ?? 0);
+    if ((settledGestures.get(key) ?? 0) >= at) return []; // lui, ou un suivant, est déjà passé
     return [{ key, articleId: article.id, type, value, labelId, at, attempts: 0, scope, sourceId: article.sourceId, unanswered: 1, ...listedMark(type, value, labelId) }];
   });
-  flyingGestures.keep(actions.reduce(mergeAction, []), dying);
+  flyingGestures.keep(actions.reduce(mergeAction, queueUnsaved ? actionQueue : []), dying);
+}
+/** Range la file. Refusée (stockage plein, base fermée), elle suit les gestes sans réponse. */
+async function saveQueue(): Promise<void> {
+  const saved = (await queuePut(actionQueue)) !== false;
+  if (saved && !queueUnsaved) return;
+  queueUnsaved = !saved;
+  keepUnrecorded();
 }
 /** Ce geste a sa réponse, ou sa place en file. Cachée, la page le retire de ce qu'elle a laissé. */
 function recorded(g: Gesture): void {
-  if (unrecorded.delete(g) && leftAt) keepUnrecorded();
+  if (unrecorded.delete(g) && away) keepUnrecorded();
 }
 function leavePage(): void {
-  leftAt = Date.now();
+  away = true;
+  keepUnrecorded();
+}
+/** De retour : la page s'en charge elle-même. */
+function pageBack(): void {
+  if (!away) return;
+  away = false;
+  dying = false;
   keepUnrecorded();
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => { dying = true; leavePage(); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { leavePage(); return; }
-    leftAt = 0;
-    dying = false;
-    flyingGestures.keep([], false); // de retour : la page s'en charge elle-même
-  });
+  window.addEventListener('pageshow', pageBack); // rendue par « Retour », sans être rechargée
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? leavePage() : pageBack()));
 }
+/** Un geste plus récent que `at` sur ce même attribut, confirmé ou encore en route. */
+const outrunHere = (key: string, at: number): boolean => (settledGestures.get(key) ?? 0) > at
+  || [...unsettledGestures].some((g) => g.at > at && !!g.change.article.id
+    && `${g.scope}|${actionKey(g.change.article.id, g.change.type, g.change.labelId)}` === key);
 /**
- * Des gestes laissés par une page fermée entrent dans la file, plus récents que
- * ce qu'elle avait déjà rangé. Une action plus récente qu'eux, mise en file par
- * un autre onglet, reste. `late` : cette page a fini par mourir pendant que
- * celle-ci était ouverte.
+ * Des gestes laissés par une autre page entrent dans la file, à leur heure : un
+ * plus récent, en file ou fait ici, reste. `late` : celle-ci est ouverte depuis un
+ * moment, ses lignes les montrent aussi.
  */
 async function adoptFlying(actions: QueuedAction[], late: boolean): Promise<void> {
-  const newest = new Map(actionQueue.map((a) => [a.key, a.at]));
-  actionQueue = actions.filter((a) => (newest.get(a.key) ?? 0) <= a.at).reduce(mergeAction, actionQueue);
-  await queuePut(actionQueue);
+  actionQueue = readBack(actions).filter((a) => !outrunHere(a.key, a.at)).reduce(mergeAction, actionQueue);
+  await saveQueue();
   if (!late) return;
-  useFeedStore.setState(pendingPatch());
+  useFeedStore.setState((s) => ({ ...pendingPatch(), articles: applyQueued(s.articles, offlineScope()) }));
   void useFeedStore.getState().replayQueue().catch(() => {});
 }
 /** Refusé, ou dépassé par un geste plus récent : plus rien à suivre ni à garder. */
@@ -2203,7 +2224,7 @@ function keepSettled(g: Gesture, replaced: QueuedAction | undefined): void {
     return countsAfterGesture(counts, change);
   }).then(() => { unsettledGestures.delete(g); });
 }
-/** Clé d'action → numéro du dernier geste confirmé en direct par le serveur. */
+/** Clé d'action → heure du dernier geste confirmé en direct par le serveur. */
 const settledGestures = new Map<string, number>();
 /**
  * Les écritures d'un même attribut d'un même article partent dans l'ordre des
@@ -2304,28 +2325,28 @@ async function settleAction(
   recorded(g);
   const articleId = article.id;
   const key = `${g.scope}|${actionKey(articleId, type, labelId)}`;
-  const outrun = (settledGestures.get(key) ?? 0) > g.seq;
-  if (!outrun) settledGestures.set(key, g.seq);
+  const outrun = (settledGestures.get(key) ?? 0) > g.at;
+  if (!outrun) settledGestures.set(key, g.at);
   // Le vol est terminé, et une lecture partie pendant lui a pu passer au serveur
   // avant ce geste : elle compte comme partie avant.
   const field = writeFieldOf(type, labelId);
   localWrites.touch(g.scope, articleId, field);
   await loadQueue();
-  if (!outrun && !actionQueue.some((a) => a.key === key && (a.seq ?? 0) > g.seq)) {
+  if (!outrun && !actionQueue.some((a) => a.key === key && a.at > g.at)) {
     reportOnLists(g.scope, article.sourceId, articleId, field, value);
   }
   // Seulement une action PLUS ANCIENNE que ce geste : le geste suivant, mis
   // en file pendant que celui-ci traînait (un 502 rapide), est la dernière
   // intention — le retirer laissait le serveur sur « lu » et l'écran sur
   // « non lu », sans rien à rejouer.
-  const stale = (a: QueuedAction) => a.key === key && (a.seq ?? 0) < g.seq;
+  const stale = (a: QueuedAction) => a.key === key && a.at < g.at;
   // Relu depuis : un « Annuler » interrompu n'a plus à le rendre non lu.
   if (type === 'read' && value) pendingUndo.withdraw(g.scope, [articleId]);
   if (outrun) unsettledGestures.delete(g);
   else keepSettled(g, actionQueue.find(stale));
   if (!actionQueue.some(stale)) return;
   actionQueue = actionQueue.filter((a) => !stale(a));
-  await queuePut(actionQueue);
+  await saveQueue();
   set(pendingPatch());
 }
 
@@ -2482,14 +2503,14 @@ async function enqueueAction(
   const field = writeFieldOf(type, labelId);
   // Un geste plus récent sur le même article a déjà été confirmé : celui-ci,
   // resté en vol jusqu'au délai d'attente, est dépassé.
-  if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); dropGesture(g); return; }
+  if ((settledGestures.get(key) ?? 0) > g.at) { localWrites.touch(scope, articleId, field); dropGesture(g); return; }
   await loadQueue();
   // Revu après l'attente : les écritures d'un article partant en série
   // (M-12), le geste suivant part dès que celle-ci a échoué, et il a pu être
   // confirmé pendant la lecture de la file.
-  if ((settledGestures.get(key) ?? 0) > g.seq) { localWrites.touch(scope, articleId, field); dropGesture(g); return; }
+  if ((settledGestures.get(key) ?? 0) > g.at) { localWrites.touch(scope, articleId, field); dropGesture(g); return; }
   actionQueue = mergeAction(actionQueue, {
-    key, articleId, type, value, labelId, at: Date.now(), attempts: 0, scope, seq: g.seq, sourceId: article.sourceId,
+    key, articleId, type, value, labelId, at: g.at, attempts: 0, scope, sourceId: article.sourceId,
     ...(g.offline ? { unsent: true } : {}),
     ...(hadNoAnswer(err) ? { unanswered: 1 } : {}), // le prochain relevé la reprend
     ...listedMark(type, value, labelId),
@@ -2504,7 +2525,7 @@ async function enqueueAction(
   // La file prend le relais du registre : c'est elle qui porte désormais la valeur
   // sur les listes servies (`applyQueued`), sans limite de temps.
   localWrites.touch(scope, articleId, field);
-  await queuePut(actionQueue);
+  await saveQueue();
   recorded(g); // pas avant : fermée pendant l'écriture, l'app perdait le geste
   set(pendingPatch());
 }
@@ -4359,7 +4380,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // (2026-09-30). Le total n'est pas connu à cet instant : la barre dit
     // qu'on travaille, sans chiffrer ce qu'elle ignore.
     beginBulk();
-    const marquageFini = bulkMarkStarted();
+    const marquageFini = bulkMarkStarted(scopeDemandee);
     const remisDepuis = new Map<string, Article>();
     const flux = `${scopeDemandee} ${streamId}`;
     // « Tout lu » de nouveau sur le même flux : lui seul est le dernier geste.
@@ -4985,7 +5006,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
     // File vide : l'exécution part tout de suite, dans cet appel — le ✓
     // optimiste doit se voir au clic, pas un tour de boucle plus tard.
     const attente = rangeWaiting++ > 0;
-    const marquageFini = bulkMarkStarted();
+    const marquageFini = bulkMarkStarted(scope);
     const sansRejet = () => executer().catch(() => {});
     const run = (attente ? rangeQueue.then(sansRejet) : sansRejet()).finally(() => {
       rangeWaiting--;
@@ -6181,7 +6202,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
             return;
           }
           const now = actionQueue.find((a) => a.key === action.key);
-          if (!now || now.at !== action.at || (settledGestures.get(action.key) ?? 0) > (action.seq ?? 0)) {
+          if (!now || now.at !== action.at || (settledGestures.get(action.key) ?? 0) > action.at) {
             outdated = true;
             return;
           }
@@ -6215,17 +6236,13 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           // La file se videra en fin de rejeu, et une lecture partie avant cet envoi
           // n'en saura rien : le registre prend le relais d'`applyQueued`.
           // Sauf si un geste contraire attend déjà derrière lui : c'est lui le dernier.
-          const newer = [...unsettledGestures].some(({ scope: of, seq, change: c }) => of === scope
-            && seq > (action.seq ?? 0) && !!c.article.id && `${scope}|${actionKey(c.article.id, c.type, c.labelId)}` === action.key);
-          if (!newer) noteConfirmed(scope, action.articleId, writeFieldOf(action.type, action.labelId), action.value);
+          if (!outrunHere(action.key, action.at)) noteConfirmed(scope, action.articleId, writeFieldOf(action.type, action.labelId), action.value);
           if (action.type === 'read' && action.value) pendingUndo.withdraw(scope, [action.articleId]);
           // Le rejeu règle lui aussi les gestes plus anciens encore en vol :
           // sans cela, un « lu » resté bloqué tombait en délai dépassé après
           // l'envoi du « non lu » suivant, entrait en file, et le rejeu
           // d'après écrasait la dernière intention.
-          if (action.seq && (settledGestures.get(action.key) ?? 0) < action.seq) {
-            settledGestures.set(action.key, action.seq);
-          }
+          if ((settledGestures.get(action.key) ?? 0) < action.at) settledGestures.set(action.key, action.at);
         }
       } catch (err) {
         // Le contexte a changé pendant l'envoi (déconnexion, autre serveur),
@@ -6293,7 +6310,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const again = retry.get(a.key);
       return again ? [again] : [];
     });
-    await queuePut(actionQueue);
+    await saveQueue();
     // Après la file, pas avant : l'app fermée entre les deux relirait sinon des
     // actions déjà comptées.
     for (const { change, readings } of taken) {
@@ -6447,14 +6464,15 @@ function beginBulk(): void {
 
 /**
  * Les « Tout lu » et marquages de plage demandés et pas encore finis, relevé des
- * non-lus compris. Un « Annuler » cliqué pendant ce temps part derrière eux : envoyé
- * tout de suite, il était recouvert par leur écriture, et se disait pourtant réussi.
+ * non-lus compris, et leur portée. Un « Annuler » cliqué pendant ce temps part derrière
+ * ceux de son serveur : envoyé tout de suite, il était recouvert par leur écriture, et
+ * se disait pourtant réussi. Un autre serveur, muet, ne le retient pas.
  */
-const bulkMarks = new Set<Promise<void>>();
-function bulkMarkStarted(): () => void {
+const bulkMarks = new Map<Promise<void>, string>();
+function bulkMarkStarted(scope: string): () => void {
   let end = () => {};
   const mark = new Promise<void>((resolve) => { end = resolve; });
-  bulkMarks.add(mark);
+  bulkMarks.set(mark, scope);
   return () => { bulkMarks.delete(mark); end(); };
 }
 
@@ -6605,7 +6623,7 @@ async function restoreUnread(ids: readonly string[], toastId: number, stream: st
   // Gardé dès le clic : la page peut se fermer au premier lot.
   const rest = pendingUndo.add(scope, stream, ids);
   undoing.set(rest, { scope, resumed: false });
-  const marks = [...bulkMarks];
+  const marks = [...bulkMarks].filter(([, of]) => of === scope).map(([mark]) => mark);
   // Sous le verrou s'il est libre : un onglet ouvert entre-temps ne renvoie pas la même chose.
   await underUndoLock(scope, () => finishUndo(scope, rest, toastId, marks), true);
 }
@@ -6615,8 +6633,8 @@ async function underUndoLock(scope: string, pass: () => Promise<void>, always: b
   else await pass();
 }
 
-/** Des articles sortent des restes : une passe attend de savoir lesquels. */
-let covering: Promise<void> = Promise.resolve();
+/** Des articles sortent des restes de cette portée : une passe attend de savoir lesquels. */
+const covering = new Map<string, Promise<void>>();
 /**
  * Un marquage de masse vient de passer : ce qu'il couvre n'est plus à rendre. Un
  * reste ne dit pas de quel flux viennent ses articles ; quand il est plus large
@@ -6631,10 +6649,10 @@ function coverUndo(scope: string, feedId: string, streamId: string, sources: Rea
   for (const r of pendingUndo.list(scope)) if (before.has(r.key)) for (const id of r.ids) if (covers(id) && (oldest === null || isOlderEntry(id, oldest))) oldest = id;
   const stop = oldest && exclusiveOlderThanEntryId(oldest);
   if (!stop) return;
-  covering = covering.then(async () => {
+  covering.set(scope, (covering.get(scope) ?? Promise.resolve()).then(async () => {
     if (offlineScope() !== scope) return;
     pendingUndo.withdraw(scope, (await itemIdsNewerThanEntry(streamId, stop, true)).filter(covers), before);
-  }).catch(() => {});
+  }).catch(() => {}));
 }
 
 /**
@@ -6732,7 +6750,7 @@ async function finishUndo(scope: string, rest: UndoRest, toastId: number | null,
           for (let essai = 1; ; essai++) {
             // Attendu AVANT de vérifier le serveur : c'est une lecture du réseau, et un
             // serveur changé pendant elle recevait le lot du précédent.
-            await covering;
+            await covering.get(scope);
             if (!memeContexte()) return 'stop' as const;
             // Relu à l'instant de l'envoi : un article rouvert, couvert par un
             // nouveau « Tout lu » ou rendu par un autre onglet n'est plus à rendre.
@@ -7228,7 +7246,7 @@ async function dropUnscopedActions(): Promise<void> {
   await loadQueue();
   if (!actionQueue.some((a) => !a.scope)) return;
   actionQueue = actionQueue.filter((a) => a.scope);
-  await queuePut(actionQueue);
+  await saveQueue();
   useFeedStore.setState(pendingPatch());
 }
 

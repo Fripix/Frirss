@@ -12,6 +12,10 @@ export interface QueuedAction {
   /** Target state, e.g. read = true. */
   value: boolean;
   labelId?: string;
+  /** When the gesture was made, strictly increasing (`feedStore`): the only
+   *  order between two gestures on one article, across sessions and tabs.
+   *  On actions queued before 1.12.1, when it failed: later, still older than
+   *  anything made since. */
   at: number;
   attempts: number;
   /** Account and server it was made under (`user@server`), taken at the
@@ -27,14 +31,10 @@ export interface QueuedAction {
   /** State before the first gesture, once a second one merged onto it: `value`
    *  alone no longer says what to go back to. Absent = `!value`. */
   before?: boolean;
-  /** Order of the gesture within this session (`feedStore`), in memory
-   *  only: dropped when the queue is read back from storage, where every
-   *  action is older than any gesture of the new session. */
-  seq?: number;
   /** Every gesture merged here was made while the browser said it was
    *  offline: no request of it ever left. Absent = one may have reached
    *  FreshRSS (a 5xx, a timeout, a replay attempt), or unknown. In memory
-   *  only, like `seq`: dropped when the queue is read back from storage,
+   *  only: dropped when the queue is read back from storage,
    *  which is written only once a replay ends (an app killed mid-send). */
   unsent?: boolean;
   /** Times it got no answer at all (`hadNoAnswer`), the gesture itself
@@ -67,9 +67,8 @@ export function mergeAction(queue: QueuedAction[], action: QueuedAction): Queued
   const i = queue.findIndex((a) => a.key === action.key);
   if (i === -1) return [...queue, action];
   // An older gesture failing late (a 503 after 10 s) arrived after a newer
-  // one already queued (a 503 after 1 s) and overwrote it. An action read
-  // back from storage carries no number: older than anything of this session.
-  if ((queue[i].seq ?? 0) > (action.seq ?? 0)) return queue;
+  // one already queued (a 503 after 1 s) and overwrote it.
+  if (queue[i].at > action.at) return queue;
   // Back to the state before the first gesture, and nothing of either ever
   // left: there is nothing to send. Kept, the net-null action was replayed
   // and undid what another device had set meanwhile. Not when a request may

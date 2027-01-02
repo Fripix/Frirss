@@ -4,7 +4,7 @@
 // la session d'un autre compte, ouverte entre-temps dans un autre onglet. Le
 // lien était lu sous cette session, puis abandonné avec elle, sans un mot.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, waitFor } from '@testing-library/react';
+import { act, render, cleanup, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 
 const api = vi.hoisted(() => ({ getMe: vi.fn(), getServers: vi.fn() }));
@@ -86,5 +86,25 @@ describe('App — un lien d’article gardé pendant la connexion SSO', () => {
     await waitFor(() => expect(opened).toHaveLength(1));
     await new Promise((r) => { setTimeout(r, 30); });
     expect(opened).toEqual([{ server: 2, article: ARTICLE }]);
+  });
+});
+
+describe('App — retour d’un rattachement SSO', () => {
+  const lie = { id: 2, username: 'bob', oidc_linked: true };
+  const jeton = (id: number) => `h.${btoa(JSON.stringify({ userId: id }))}.s`;
+  it.each([
+    ['la même session', () => {}, lie],
+    ['déconnecté entre-temps', () => useAuthStore.getState().logout(), null],
+    ['un autre compte entre-temps', () => { useAuthStore.getState().setBackendAuth(jeton(1), { id: 1, username: 'alice' } as never); }, { id: 1, username: 'alice' }],
+  ])('%s : l’utilisateur relu va à la session qui l’a demandé', async (_nom, entreTemps, attendu) => {
+    useAuthStore.setState({ backendToken: jeton(2), backendUser: { id: 2, username: 'bob' }, activeServerId: 2, serverUrl: 'https://bob.example', isAuthenticated: true } as never);
+    let repondre = (_: unknown) => {};
+    api.getMe.mockReturnValue(new Promise((r) => { repondre = r; }));
+    window.history.replaceState({}, '', '/#oidc_linked=1');
+    render(<App />);
+    await waitFor(() => expect(api.getMe).toHaveBeenCalled());
+    act(entreTemps);
+    await act(async () => { repondre(lie); });
+    expect(useAuthStore.getState().backendUser).toEqual(attendu);
   });
 });

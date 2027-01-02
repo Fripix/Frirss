@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isOffline } from './lib/network';
-import { useAuthStore } from './stores/authStore';
+import { sessionGuard, useAuthStore } from './stores/authStore';
 import { getMe, getAuthStatus, completeOidcLink, confirmOidcReturn } from './api/backend';
 import { useFeedStore } from './stores/feedStore';
 import { useThemeStore } from './stores/themeStore';
@@ -55,6 +55,14 @@ const MAX_SIDEBAR = 350;
 // Min width of the article-list column — kept ≥ the toolbar (search + Non lus
 // + Favoris + Tout lu) so its controls never wrap or get clipped.
 const MIN_LIST = 340;
+
+/** L'utilisateur relu, pour la seule session qui l'a demandé : sous une autre, ses gestes se rangeaient au nom du premier. */
+async function readUserAgain(): Promise<void> {
+  const stillOurs = sessionGuard();
+  const user = await getMe();
+  const { backendToken, setBackendAuth } = useAuthStore.getState();
+  if (stillOurs() && backendToken) setBackendAuth(backendToken, user);
+}
 
 export default function App() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -209,10 +217,7 @@ export default function App() {
       // Retour d'un rattachement lancé depuis Préférences › Compte :
       // la session n'a pas changé, l'utilisateur relu dit qu'il est lié.
       useUiStore.getState().pushToast(i18n.t('preferences.account.ssoLinkDone'));
-      getMe().then((user) => {
-        const current = useAuthStore.getState().backendToken;
-        if (current) setBackendAuth(current, user);
-      }).catch(() => {});
+      void readUserAgain().catch(() => {});
     } else if (fragment?.kind === 'linkTicket') {
       // Retour d'un rattachement : rien n'est encore écrit. Le ticket ne se
       // valide que depuis la session qui a lancé la liaison — un cookie déposé
@@ -224,10 +229,7 @@ export default function App() {
         completeOidcLink(fragment.ticket)
           .then(() => {
             useUiStore.getState().pushToast(i18n.t('preferences.account.ssoLinkDone'));
-            return getMe().then((user) => {
-              const current = useAuthStore.getState().backendToken;
-              if (current) setBackendAuth(current, user);
-            });
+            return readUserAgain();
           })
           .catch((err: { response?: { data?: { code?: string } } }) => {
             useUiStore.getState().pushToast(

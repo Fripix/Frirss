@@ -483,9 +483,10 @@ export async function queueGet(): Promise<QueuedAction[]> {
  * Tout réécrire à chaque geste faisait 245 000 écritures pour 700 articles
  * lus d'affilée, et l'app fermée aussitôt perdait en silence celles qui
  * attendaient. Chaque geste part tout de suite dans sa transaction, validée
- * sans attendre de réponse (`commit`) : rien n'est retenu dans la page.
+ * sans attendre de réponse (`commit`) : rien n'est retenu dans la page. `false` :
+ * refusé, l'appelant n'a plus que sa mémoire.
  */
-export async function queuePut(actions: QueuedAction[]): Promise<void> {
+export async function queuePut(actions: QueuedAction[]): Promise<boolean> {
   wantedQueue = actions;
   try {
     const db = await openDB();
@@ -496,8 +497,7 @@ export async function queuePut(actions: QueuedAction[]): Promise<void> {
     const wanted = new Map(wantedQueue.map((a) => [a.key, a]));
     const puts = wantedQueue.filter((a) => knownQueue.get(a.key) !== a);
     const gone = [...knownQueue.keys()].filter((key) => !wanted.has(key));
-    if (!puts.length && !gone.length) return;
-    await new Promise<void>((resolve) => {
+    if (puts.length || gone.length) await new Promise<void>((resolve) => {
       const store = tx(db, ACTIONS, 'readwrite');
       // Refusée (stockage plein, connexion perdue) : la prochaine écriture
       // reprend ces clés, retraits compris.
@@ -512,5 +512,9 @@ export async function queuePut(actions: QueuedAction[]): Promise<void> {
       for (const key of gone) { store.delete(key); knownQueue.delete(key); }
       store.transaction.commit?.();
     });
-  } catch { /* storage unavailable — the in-memory queue still serves */ }
+    // Une demande plus récente a pu prendre le relais : la sienne en répond.
+    return actions.every((a) => knownQueue.get(a.key) === a || !wantedQueue.includes(a));
+  } catch {
+    return false; // storage unavailable — the in-memory queue still serves
+  }
 }

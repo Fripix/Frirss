@@ -26,7 +26,7 @@ describe('queuePut', () => {
   it('n’écrit que ce qui change : 700 gestes font 700 écritures', async () => {
     await store.queueGet();
     let queue: QueuedAction[] = [];
-    const writes: Promise<void>[] = [];
+    const writes: Promise<unknown>[] = [];
     for (let i = 0; i < 700; i++) {
       queue = [...queue, action(`a${i}`)];
       writes.push(store.queuePut(queue));
@@ -117,10 +117,10 @@ describe('queuePut', () => {
     expect(stored()).toEqual(['a', 'vieux']);
   });
 
-  it('sans IndexedDB (navigation privée), rien ne casse', async () => {
+  it('sans IndexedDB (navigation privée), rien ne casse, et le refus est dit', async () => {
     idb.unavailable = true;
     await expect(store.queueGet()).resolves.toEqual([]);
-    await expect(store.queuePut([action('a')])).resolves.toBeUndefined();
+    await expect(store.queuePut([action('a')])).resolves.toBe(false);
   });
 
   it('gestes faits pendant l’ouverture de la base : le dernier état est rangé', async () => {

@@ -1,7 +1,22 @@
 import { useEffect } from 'react';
 import { getServers } from '../api/backend';
-import { useAuthStore } from '../stores/authStore';
+import { sessionGuard, useAuthStore } from '../stores/authStore';
 import { useFeedStore } from '../stores/feedStore';
+import type { ServerConnection } from '../types';
+
+/**
+ * Demande les serveurs du compte et les pose. `null`, et rien de posé, si la
+ * session a changé pendant la demande : la liste du compte quitté revenait à
+ * l'écran et sur l'appareil, après la déconnexion, et le suivant la voyait.
+ * `wanted` : l'appelant attend-il toujours cette réponse ?
+ */
+export async function loadServers(wanted: () => boolean = () => true): Promise<ServerConnection[] | null> {
+  const stillOurs = sessionGuard();
+  const servers = await getServers();
+  if (!stillOurs() || !wanted()) return null;
+  useAuthStore.getState().setServers(servers);
+  return servers;
+}
 
 /**
  * Lit les serveurs du compte, une fois par session et par serveur actif.
@@ -25,11 +40,11 @@ export function useServerList(): void {
     let state: 'reading' | 'failed' | 'done' = 'reading';
     const read = () => {
       state = 'reading';
-      getServers()
+      loadServers(() => state !== 'done')
         .then((servers) => {
           if (state === 'done') return;
+          if (!servers) { state = 'failed'; return; } // jeton renouvelé entre-temps : à redemander
           state = 'done';
-          useAuthStore.getState().setServers(servers);
           const active = servers.find((s) => String(s.id) === String(activeServerId));
           useFeedStore.getState().setHasRefreshToken(!!active?.has_refresh_token);
         })

@@ -318,11 +318,14 @@ describe('attente de la portée, puis retour (M4)', () => {
     expect(idb.queue.map((x) => x.value)).toEqual([false]);
   });
 
-  it('une action relue depuis le stockage (sans numéro) est plus ancienne que tout geste de la session', async () => {
+  it('une action relue depuis le stockage est plus ancienne que tout geste de la session, même si l’horloge a reculé', async () => {
     const { api, useFeedStore, useAuthStore } = await load();
     useAuthStore.setState({ backendToken: 'jwt', backendUser: { id: 7 } as never, activeServerId: '1', serverUrl: 'https://a.example', isAuthenticated: true });
-    // Rangée lors d'une session précédente, avec un numéro qui n'a plus de sens ici.
-    idb.queue = [{ ...act('a', '7@1'), value: true, seq: 999 }];
+    // Rangée lors d'une session précédente, quand l'appareil avançait d'un jour.
+    idb.queue = [{ ...act('a', '7@1'), value: true, at: Date.now() + 86_400_000 }];
+    vi.mocked(api.markAsRead).mockRejectedValue(new Error('Network Error'));
+    await useFeedStore.getState().replayQueue();
+    expect(idb.queue).toHaveLength(1);
     useFeedStore.setState({ articles: [article('a', true)], selectedFeed: null, filter: 'all', searchQuery: '' });
     vi.mocked(api.markAsUnread).mockResolvedValue(undefined as never);
     await useFeedStore.getState().toggleRead(article('a', true));
@@ -478,7 +481,7 @@ describe('rejeu : bords (rev-off3)', () => {
     idb.queue = [act('a', '7@1')];
     vi.mocked(api.markAsRead).mockRejectedValue(err401());
     const finalPut = deferred();
-    vi.mocked(store.queuePut).mockImplementationOnce(async (q) => { await finalPut.promise; idb.queue = [...q] as never; });
+    vi.mocked(store.queuePut).mockImplementationOnce(async (q) => { await finalPut.promise; idb.queue = [...q] as never; return true; });
     login(useAuthStore);
     await quiet();
     expect(api.markAsRead).toHaveBeenCalledTimes(1);

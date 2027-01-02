@@ -610,7 +610,9 @@ plus jamais au navigateur (seule sa présence est exposée, `has_token`).
   avec la session. Rouverte hors ligne, l'app n'en montrait qu'un, nommé d'après
   son adresse : les articles préparés des autres étaient hors d'atteinte. Une
   lecture ratée est refaite au retour du réseau ou au premier plan
-  (`src/hooks/useServerList.ts`, `useServerList.test.tsx`). ⚠️ Hors ligne, un
+  (`src/hooks/useServerList.ts`, `useServerList.test.tsx`). Toutes les lectures
+  de la liste passent par `loadServers()` : une réponse arrivée après la
+  déconnexion, ou sous un autre compte, n'est ni affichée ni gardée. ⚠️ Hors ligne, un
   serveur supprimé sur un autre appareil reste affiché jusque-là.
 - **Jeton par serveur** : le jeton maître se configure et s'éprouve depuis la
   ligne de n'importe quel serveur, sans y basculer — les routes sont adressées
@@ -4438,7 +4440,8 @@ dialogue**, et **retour en arrière** une fois l'action faite.
     « Annuler » cliqué pendant qu'un second « Tout lu » ou une plage se fait
     encore, relevé des non-lus compris, est le dernier geste. Il attend la fin de
     ce marquage (`bulkMarks`), puis part derrière lui ; envoyé tout de suite, il
-    était recouvert et se disait réussi. « Tout lu » sur une catégorie laisse
+    était recouvert et se disait réussi. Il n'attend que les marquages du même
+    serveur : un autre, muet, ne le retient pas. « Tout lu » sur une catégorie laisse
     aussi le reste d'un flux « visible seulement dans son propre flux », que
     FreshRSS ne marque pas. Le stockage fait foi entre onglets. Une reprise corrige les
     lignes en place, sans relire la liste : elle raccourcissait sous le lecteur.
@@ -10650,7 +10653,7 @@ mises en file et rejouées au retour.
   atteindre FreshRSS, et une action que le rejeu a commencé d'envoyer aussi :
   l'état final est alors renvoyé, comme avant (`actionQueue.test.ts`,
   `feedStore.offlineRoundTrip.test.ts`). **La marque vit en mémoire
-  seulement**, comme `seq` : `loadQueue` la retire à la relecture. La file
+  seulement** : `readBack` la retire à la relecture. La file
   n'est rangée qu'en fin de rejeu ; une app tuée (ou une PWA suspendue)
   pendant un envoi relisait « jamais partie » pour une action que FreshRSS
   avait reçue, et le geste contraire, fait hors ligne après la relance, la
@@ -10823,10 +10826,13 @@ mises en file et rejouées au retour.
   encore en cours pour l'ancienne portée est attendu (il s'arrête seul), puis
   relancé. Avant, une action qui attendait son serveur n'était rejouée qu'au
   prochain rechargement ou événement `online`.
-- **Le numéro d'ordre du geste départage tout** (`gesture()`, `seq` porté par
-  l'action en file, en mémoire seulement : `loadQueue` le retire à la
-  relecture, donc une action relue est plus ancienne que tout geste de la
-  session) :
+- **L'heure du geste départage tout** (`gesture()`, `at` porté par l'action) :
+  l'heure où il a été fait, jamais celle de son échec ou du départ de la page.
+  Elle est gardée en file, app rouverte et autre onglet compris (1.12.1 ;
+  avant, un numéro d'ordre valable dans la seule session). Elle avance
+  toujours : deux gestes dans la même milliseconde gardent leur ordre, et une
+  action relue est plus ancienne que tout geste à venir, même si l'horloge de
+  l'appareil a reculé (`readBack`) :
   - **un geste direct réussi** retire de la file l'action en attente sur le
     même article et le même attribut (lu, favori, à lire plus tard, une
     étiquette donnée), **seulement si elle est plus ancienne que lui**
@@ -10837,9 +10843,9 @@ mises en file et rejouées au retour.
   - **un geste ancien qui échoue après un plus récent réussi** n'entre pas en
     file (`settledGestures`) ;
   - **un geste ancien qui échoue tard** n'écrase pas en file un geste plus
-    récent qui avait échoué avant lui (`mergeAction` compare les numéros,
+    récent qui avait échoué avant lui (`mergeAction` compare les heures,
     `actionQueue.test.ts`) — défaut antérieur au lot ;
-  - **un envoi réussi du rejeu** inscrit le numéro de l'action dans
+  - **un envoi réussi du rejeu** inscrit l'heure de l'action dans
     `settledGestures`, comme un geste direct réussi : un geste plus ancien
     encore en vol qui échoue après lui n'entre pas en file (un « lu » bloqué
     tombait en délai dépassé après l'envoi du « non lu » suivant, entrait en
@@ -10966,9 +10972,18 @@ mises en file et rejouées au retour.
   - **Un emplacement par page ouverte.** Une page cachée mais vivante tient un
     verrou du navigateur : un autre onglet ne double pas ce qu'elle envoie
     encore, et prend la suite quand elle meurt. Sans verrous (adresse en
-    `http`), il envoie aussitôt : même état final.
+    `http`), la page écrit en partant qu'elle se ferme : rouverte ou rechargée,
+    l'app reprend aussitôt. Seulement cachée, elle peut encore revenir défaire
+    son geste : un autre onglet attend 80 s, le temps que toute demande ait
+    réussi ou échoué, puis relit l'emplacement.
+  - **Entre deux onglets, l'heure du geste décide** : le dernier fait l'emporte,
+    quel que soit l'ordre dans lequel les onglets se ferment.
+  - **Base du navigateur pleine ou refusée** (`queuePut` rend `false`) : la file,
+    qui ne tiendrait qu'en mémoire, est gardée au même endroit jusqu'à l'envoi.
   - ⚠️ Limites : un plantage ou une batterie vide, page à l'écran, perd encore
-    les gestes sans réponse ; stockage plein ou refusé aussi. Si FreshRSS avait
+    les gestes sans réponse ; `localStorage` plein ou refusé aussi. En `http`,
+    une app cachée puis tuée sans avoir pu le dire, et rouverte dans les 80 s,
+    montre l'ancien état jusqu'au bout de ce délai. Si FreshRSS avait
     reçu le geste sans pouvoir répondre, il est envoyé deux fois, comme le fait
     déjà la file. « Tout lu » et les marquages « au-dessus / en dessous » ne sont
     pas gardés : ils ne passent pas par la file.

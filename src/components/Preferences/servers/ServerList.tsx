@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAuthStore } from '../../../stores/authStore';
+import { sessionGuard, useAuthStore } from '../../../stores/authStore';
+import { loadServers } from '../../../hooks/useServerList';
 import { useFeedStore } from '../../../stores/feedStore';
 import { useThemeStore } from '../../../stores/themeStore';
 import {
-  getServers,
   updateServer,
   deleteServer,
   setDefaultServer,
@@ -28,7 +28,6 @@ import AddServerDialog from './AddServerDialog';
 export default function ServerList() {
   const { t } = useTranslation();
   const servers = useAuthStore((s) => s.servers);
-  const setServers = useAuthStore((s) => s.setServers);
   const switchServer = useAuthStore((s) => s.switchServer);
   const activeServerId = useAuthStore((s) => s.activeServerId);
   const serverUrl = useAuthStore((s) => s.serverUrl);
@@ -66,8 +65,8 @@ export default function ServerList() {
 
   async function reload(): Promise<ServerConnection[]> {
     try {
-      const list = await getServers();
-      setServers(list);
+      const list = await loadServers();
+      if (!list) return [];
       const active = list.find(
         (s) => String(s.id) === String(useAuthStore.getState().activeServerId),
       );
@@ -98,7 +97,9 @@ export default function ServerList() {
 
   async function handleAdded(server: ServerConnection) {
     setAddOpen(false);
+    const stillOurs = sessionGuard();
     const list = await reload();
+    if (!stillOurs()) return; // déconnecté : ce serveur n'est plus à ouvrir
     switchServer(server);
     // Le drapeau se lit dans la liste rechargée, pas dans le paramètre, qui
     // peut être en retard sur l'état réel.

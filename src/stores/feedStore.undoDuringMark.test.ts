@@ -188,4 +188,25 @@ describe('« Annuler » cliqué pendant un second marquage, plus large', () => {
     await useFeedStore.getState().replayQueue();
     expect(nonLusDe('feed/9')).toEqual(ALL.filter(({ feed }) => feed === 'feed/9').map(({ n }) => n));
   });
+
+  it.each([['le relevé des non-lus', 'relevé'], ['ce que couvre le premier', 'plage']])('un autre serveur, muet, garde le sien en route (%s) : l’annulation d’ici part tout de suite', async (_nom, instant) => {
+    if (instant === 'plage') {
+      // Une annulation interrompue, puis un « Tout lu » qui demande à FreshRSS ce qu'il en couvre.
+      const premier = await toutLu(CAT);
+      vi.mocked(markAsUnread).mockRejectedValueOnce(new Error('Network Error')).mockRejectedValueOnce(new Error('Network Error'));
+      await premier.action!.run();
+    }
+    retenir = instant;
+    const ailleurs = toutLu(instant === 'plage' ? 'feed/1' : CAT);
+    await retenu(instant);
+    retenir = null;
+    useAuthStore.setState({ activeServerId: 2 } as never);
+    lus.clear();
+    const ici = await toutLu('feed/1');
+    vi.mocked(markAsUnread).mockClear();
+    void ici.action!.run();
+    await vi.waitFor(() => expect(markAsUnread).toHaveBeenCalledTimes(1));
+    retenus.get(instant)!();
+    await ailleurs;
+  });
 });

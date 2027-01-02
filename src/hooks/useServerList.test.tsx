@@ -97,6 +97,22 @@ describe('serveurs du compte', () => {
     expect(autre.auth().servers).toEqual([]);
   });
 
+  it.each([['déconnexion', null], ['déconnexion, puis un autre compte', 8]] as const)('la réponse arrive après la %s : ni à l’écran, ni sur l’appareil', async (_nom, suivant) => {
+    const app = await relancer();
+    app.auth().setBackendAuth(jeton(7), { id: 7, username: 'u' } as never);
+    app.auth().setFreshrssAuth(1, 'https://1.example');
+    let repondre = (_: ServerConnection[]) => {};
+    app.getServers.mockImplementationOnce(() => new Promise((r) => { repondre = r; }));
+    const { loadServers } = await import('./useServerList');
+    const lus = loadServers();
+    app.auth().logout();
+    if (suivant) app.auth().setBackendAuth(jeton(suivant), { id: suivant, username: 'v' } as never);
+    repondre(DEUX);
+    expect(await lus).toBeNull();
+    expect(app.auth().servers).toEqual([]);
+    expect(localStorage.getItem('frirss_servers')).toBeNull();
+  });
+
   it('un onglet resté sur un autre compte n’écrit pas sa liste dans la session de celui-ci', async () => {
     const ancien = await connecter();
     localStorage.setItem('frirss_backendToken', jeton(8));

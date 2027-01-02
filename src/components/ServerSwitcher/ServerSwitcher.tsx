@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/authStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
-import { getServers } from '../../api/backend';
+import { loadServers } from '../../hooks/useServerList';
 import { displayServers } from '../../lib/serverList';
 import { switchToServer } from '../../lib/switchServer';
 
@@ -23,7 +23,6 @@ import { switchToServer } from '../../lib/switchServer';
 export default function ServerSwitcher() {
   const { t } = useTranslation();
   const servers = useAuthStore((s) => s.servers);
-  const setServers = useAuthStore((s) => s.setServers);
   const activeServerId = useAuthStore((s) => s.activeServerId);
   const serverUrl = useAuthStore((s) => s.serverUrl);
   const openPreferences = useThemeStore((s) => s.openPreferences);
@@ -32,10 +31,8 @@ export default function ServerSwitcher() {
   const isMobile = useBreakpoint() === 'mobile';
 
   useEffect(() => {
-    getServers()
-      .then(setServers)
-      .catch(() => { /* garder la liste connue */ });
-  }, [setServers]);
+    loadServers().catch(() => { /* garder la liste connue */ });
+  }, []);
 
   // Le geste vit dans `lib/switchServer` : la palette de commandes l'utilise
   // aussi, et il ne doit pas exister en deux exemplaires.
